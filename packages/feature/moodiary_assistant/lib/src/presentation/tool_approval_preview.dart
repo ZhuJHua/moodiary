@@ -85,9 +85,11 @@ String _str(Object? v) => v?.toString().trim() ?? '';
 
 int _chars(String text) => text.replaceAll(RegExp(r'\s+'), '').length;
 
-String _diaryLabel(Diary diary, Translations l10n) =>
-    '${TimeFormat.monthDay(diary.time)} · '
-    '${diary.title.trim().isEmpty ? l10n.common.untitled : diary.title.trim()}';
+String _diaryLabel(Diary diary) {
+  final date = TimeFormat.monthDay(diary.time);
+  final snippet = diarySnippet(diary.contentText, maxChars: 40);
+  return snippet.isEmpty ? date : '$date · $snippet';
+}
 
 List<ToolApprovalLine> _bodyAdditions(
   Translations l10n,
@@ -111,7 +113,7 @@ Future<ToolApprovalPreview> _createDiary(
         (
           label: '',
           value:
-              '${_str(item['title']).isEmpty ? l10n.common.untitled : _str(item['title'])}'
+              '${diarySnippet(_str(item['content']), maxChars: 40)}'
               ' · ${l10n.assistant.approvalContentNew(count: _chars(_str(item['content'])))}',
         ),
         (
@@ -173,14 +175,6 @@ Future<ToolApprovalPreview> _updateDiary(
     final item = items.single;
     final diary = await diaries.getDiaryByBusinessId(_str(item['id']));
     final lines = <ToolApprovalLine>[];
-    if (item['title'] != null) {
-      lines.add((
-        label: l10n.assistant.approvalFieldTitle,
-        value:
-            '${diary?.title.trim().isEmpty ?? true ? l10n.common.untitled : diary!.title.trim()}'
-            ' → ${_str(item['title'])}',
-      ));
-    }
     if (item.containsKey('categoryId')) {
       lines.add((
         label: l10n.assistant.approvalFieldCategory,
@@ -220,7 +214,7 @@ Future<ToolApprovalPreview> _updateDiary(
       ));
     }
     return ToolApprovalPreview(
-      subtitle: diary == null ? _str(item['id']) : _diaryLabel(diary, l10n),
+      subtitle: diary == null ? _str(item['id']) : _diaryLabel(diary),
       lines: lines,
       warning: rewrites ? l10n.assistant.approvalOverwriteWarning : null,
       confirmLabel: rewrites
@@ -246,7 +240,7 @@ Future<ToolApprovalPreview> _updateDiary(
     final diary = await diaries.getDiaryByBusinessId(_str(item['id']));
     lines.add((
       label: '',
-      value: diary == null ? _str(item['id']) : _diaryLabel(diary, l10n),
+      value: diary == null ? _str(item['id']) : _diaryLabel(diary),
     ));
     lines.addAll(_bodyAdditions(l10n, item));
     lines.addAll(_timeChange(l10n, item, diary));
@@ -277,10 +271,7 @@ Future<ToolApprovalPreview> _diaries(
   final lines = <ToolApprovalLine>[];
   for (final id in ids.take(_kPreviewRows)) {
     final diary = await repo.getDiaryByBusinessId(id);
-    lines.add((
-      label: '',
-      value: diary == null ? id : _diaryLabel(diary, l10n),
-    ));
+    lines.add((label: '', value: diary == null ? id : _diaryLabel(diary)));
   }
   if (ids.length > _kPreviewRows) {
     lines.add((

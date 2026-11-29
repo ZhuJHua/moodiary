@@ -59,14 +59,6 @@ class ImageCard extends StatelessWidget {
   List<Widget> _doc(ExportDoc doc, IrBlockRenderer renderer) {
     final out = <Widget>[];
     if (common.includeMeta) out.addAll(_meta(doc));
-    if (common.includeTitle && doc.title.trim().isNotEmpty) {
-      out.add(
-        Padding(
-          padding: EdgeInsets.only(top: common.includeMeta ? 18 : 0),
-          child: Text(doc.title, style: style.title),
-        ),
-      );
-    }
     final blocks = renderer.blocks(doc.blocks);
     if (blocks.isNotEmpty) {
       out.add(

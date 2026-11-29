@@ -51,7 +51,6 @@ class ParsedMarkdown {
 
 abstract final class MarkdownFrontMatter {
   static final RegExp _fence = RegExp(r'^(---|\.\.\.)[ \t]*$');
-  static final RegExp _heading = RegExp(r'^#[ \t]+(.+?)[ \t]*#*[ \t]*$');
   static final RegExp _leadingDate = RegExp(r'^(\d{4})-(\d{2})-(\d{2})');
   static final RegExp _uuid = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
@@ -172,24 +171,6 @@ abstract final class MarkdownFrontMatter {
     return parsed?.toUtc();
   }
 
-  static (String? title, String body) splitLeadingTitle(String body) {
-    final lines = body.split('\n');
-    var i = 0;
-    while (i < lines.length && lines[i].trim().isEmpty) {
-      i++;
-    }
-    if (i >= lines.length) return (null, body);
-    final match = _heading.firstMatch(lines[i]);
-    if (match == null) return (null, body);
-    final title = _unescape(match.group(1)!).trim();
-    if (title.isEmpty) return (null, body);
-    var rest = lines.sublist(i + 1);
-    while (rest.isNotEmpty && rest.first.trim().isEmpty) {
-      rest = rest.sublist(1);
-    }
-    return (title, rest.join('\n'));
-  }
-
   static DateTime? dateFromFileName(String fileName) {
     final m = _leadingDate.firstMatch(p.basename(fileName));
     if (m == null) return null;
@@ -202,14 +183,4 @@ abstract final class MarkdownFrontMatter {
     if (local.month != mo || local.day != d) return null;
     return local.toUtc();
   }
-
-  static String titleFromFileName(String fileName) {
-    var name = p.basenameWithoutExtension(fileName);
-    name = name.replaceFirst(_leadingDate, '');
-    name = name.replaceFirst(RegExp(r'^[\s_\-–—]+'), '');
-    return name.trim();
-  }
-
-  static String _unescape(String s) =>
-      s.replaceAllMapped(RegExp(r'\\(.)'), (m) => m.group(1)!);
 }

@@ -47,8 +47,8 @@ void main() {
       expect(
         specOf(AssistantTool.createDiary).summaryOf(const {
           'items': [
-            {'title': 'a', 'content': 'x'},
-            {'title': 'b', 'content': 'y'},
+            {'content': 'x'},
+            {'content': 'y'},
           ],
         }, 'Created …'),
         '2 篇',
@@ -77,7 +77,7 @@ void main() {
     test('写入类说的是动了什么，不是「已创建」', () {
       expect(
         specOf(AssistantTool.createDiary)
-            .summaryOf(const {'title': '搬家第一天'}, 'Created "搬家第一天", id=x.'),
+            .summaryOf(const {'content': '搬家第一天'}, 'Created "搬家第一天", id=x.'),
         '搬家第一天',
       );
       expect(

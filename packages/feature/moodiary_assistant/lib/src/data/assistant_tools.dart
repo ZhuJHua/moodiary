@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_tools/moodiary_tools.dart';
@@ -217,7 +218,11 @@ abstract final class AssistantToolRegistry {
       };
     }
     return switch (tool) {
-      .createDiary => _trimToNull(item['title']) ?? l10n.assistant.toolUntitled,
+      .createDiary => diarySnippet(
+        _trimToNull(item['excerpt']) ??
+            _trimToNull(item['content']) ??
+            l10n.assistant.toolDone,
+      ),
       .createCategory ||
       .updateCategory => _trimToNull(item['name']) ?? l10n.assistant.toolDone,
       .rememberFact => _trimToNull(item['text']) ?? l10n.assistant.toolDone,

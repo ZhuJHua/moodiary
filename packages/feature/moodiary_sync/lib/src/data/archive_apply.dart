@@ -299,6 +299,7 @@ class ArchiveApplier {
               decoded['tags'] = tags;
             }
           }
+          _adoptLegacyDocument(decoded);
           var diary = Diary.fromJson(decoded);
           if (diary.id != id) {
             failed++;
@@ -361,7 +362,6 @@ class ArchiveApplier {
             .diaryDownload,
             payload: {
               'diaryId': id,
-              if (diary.title.isNotEmpty) 'title': diary.title,
               'lastModified': diary.lastModified.toIso8601String(),
             },
           );
@@ -669,6 +669,36 @@ class ArchiveApplier {
     );
   }
 
+  static void _adoptLegacyDocument(Map<String, dynamic> decoded) {
+    final type = decoded['type'] as String;
+    final raw = decoded['content'] as String;
+    if (type == 'tiptap' && TiptapContent.rawVersion(raw) >= 3) return;
+    final converted = convertLegacyContentToTiptap(
+      type: type,
+      content: raw,
+      contentText: decoded['contentText'] as String,
+      images: List<String>.from(decoded['imageName'] as List),
+      audios: List<String>.from(decoded['audioName'] as List),
+      videos: List<String>.from(decoded['videoName'] as List),
+      files: List<String>.from(decoded['fileName'] as List? ?? const []),
+    );
+    final content = TiptapContent.embedLegacyTitle(
+      converted,
+      decoded['title'] as String? ?? '',
+      force: true,
+    );
+    final doc = TiptapContent.parse(content);
+    decoded.addAll({
+      'type': 'tiptap',
+      'content': content,
+      'contentText': doc.plainText,
+      'imageName': doc.media.images,
+      'audioName': doc.media.audios,
+      'videoName': doc.media.videos,
+      'fileName': doc.media.files,
+    });
+  }
+
   Future<void> _adoptLegacyAudioNames(
     Map<String, dynamic> decoded,
     SyncManifest manifest,
@@ -677,7 +707,7 @@ class ArchiveApplier {
     final content = decoded['content'];
     if (decoded['type'] != 'tiptap' || content is! String) return;
     final parsed = TiptapContent.parse(content);
-    if (!parsed.isLegacy) return;
+    if (!parsed.isDoc || TiptapContent.rawVersion(content) >= 2) return;
     final named = parsed.mediaNames.keys.toSet();
     final names = <String, String>{};
     for (final src in parsed.media.audios) {

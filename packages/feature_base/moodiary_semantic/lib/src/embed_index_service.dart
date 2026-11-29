@@ -158,20 +158,13 @@ class EmbedIndexService {
       return;
     }
 
-    final texts = <String>[];
-    final spans = <ChunkSpan>[];
-    if (row.title.trim().isNotEmpty) {
-      texts.add(row.title);
-      spans.add((start: -1, len: 0)); // start=-1 是标题块的 sentinel
-    }
-    for (final span in chunkOffsets(row.contentText)) {
-      texts.add(
+    final spans = chunkOffsets(row.contentText);
+    final texts = [
+      for (final span in spans)
         MediaMarkup.strip(
           row.contentText.substring(span.start, span.start + span.len),
         ),
-      );
-      spans.add(span);
-    }
+    ];
     final hashes = [for (final t in texts) _hash(t)];
 
     final unchanged =

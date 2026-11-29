@@ -12,7 +12,7 @@ class TiptapHtmlCodec {
     final blocks = _blocks(fragment.nodes);
     return schema.node(
       'doc',
-      attrs: {'v': 2},
+      attrs: {'v': 3},
       content: blocks.isEmpty ? [schema.node('paragraph')] : blocks,
     );
   }

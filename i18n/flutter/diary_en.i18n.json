@@ -34,7 +34,7 @@
   "graphColorBy": "Color by",
   "graphColorByTime": "Time",
   "graphColorByPlain": "Plain",
-  "graphShowLabels": "Show titles",
+  "graphShowLabels": "Show entry previews",
   "graphResetCamera": "Fit to view",
   "graphEmptyTitle": "No links yet",
   "graphEmptyDesc": "Type [[ in a diary to reference another one, and they'll show up here",

@@ -396,7 +396,7 @@ void main() {
       );
       await tester.pump();
       expect(probes, hasLength(1));
-      await host.swapDocument(content: _document(node), title: 'Next diary');
+      await host.swapDocument(content: _document(node));
       await tester.pump();
       expect(probes, hasLength(2));
       probes.first.complete(_header(height: 80));
@@ -405,7 +405,7 @@ void main() {
       probes[1].complete(_header());
       await tester.pump();
       expect(host.estimateNodeHeight(node, 150), 450);
-      await host.swapDocument(content: _document(node), title: 'Last diary');
+      await host.swapDocument(content: _document(node));
       await tester.pump();
       expect(probes, hasLength(3));
       host.dispose();
@@ -557,7 +557,7 @@ void main() {
     await tester.pump();
     expect(pending, hasLength(4));
     final next = _image('image-next.jpg');
-    await host.swapDocument(content: _document(next), title: 'Next diary');
+    await host.swapDocument(content: _document(next));
     await tester.pump();
     expect(pending, hasLength(4));
     pending.first.complete(_header());
@@ -653,7 +653,7 @@ void main() {
         expect(calls.where((poster) => poster).length, 1);
       }
       await tester.pumpWidget(_view(host, null));
-      await host.swapDocument(content: _document(node), title: 'Next diary');
+      await host.swapDocument(content: _document(node));
       expect(host.estimateNodeHeight(node, 150), 100);
       if (kind == 'file') {
         PaintingBinding.instance.imageCache.evict(
@@ -810,7 +810,7 @@ void main() {
       });
       await tester.pumpWidget(_view(host, node));
       await tester.pumpWidget(_view(host, null));
-      await host.swapDocument(content: _document(node), title: 'Next diary');
+      await host.swapDocument(content: _document(node));
       pending.complete((path: '/file.pdf', mime: 'application/pdf'));
       await tester.pump();
       await tester.pumpWidget(_view(host, node));

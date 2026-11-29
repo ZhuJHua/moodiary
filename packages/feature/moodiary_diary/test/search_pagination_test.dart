@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/src/application/search_controller.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -19,8 +20,7 @@ void main() {
     await repository.insertDiaries([
       for (var i = 0; i < 40; i++)
         Diary.create(
-          title: '第 $i 篇',
-          content: '今天吃了一个苹果',
+          content: TiptapContent.wrapPlainText('今天吃了一个苹果'),
           contentText: '今天吃了一个苹果',
           mood: null,
           imageName: const [],

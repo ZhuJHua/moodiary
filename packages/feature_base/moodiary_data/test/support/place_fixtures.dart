@@ -29,7 +29,6 @@ Future<void> insertDiary(
     .insert(
       DiariesCompanion.insert(
         id: id,
-        title: '',
         content: '',
         contentText: '',
         time: time,

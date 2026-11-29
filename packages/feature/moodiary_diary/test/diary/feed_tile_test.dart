@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_card_parts.dart';
 import 'package:moodiary_diary/src/presentation/widget/feed_tile.dart';
@@ -12,7 +13,6 @@ import 'package:mui/mui.dart';
 final _mui = buildMuiTheme(brightness: Brightness.light);
 
 DiarySummary diary({
-  String title = 'T',
   String text = 'body',
   DiaryMood? mood,
   List<String> images = const [],
@@ -22,8 +22,12 @@ DiarySummary diary({
 }) => diarySummaryFromDiary(
   Diary(
     id: 'test',
-    title: title,
-    content: '',
+    content: TiptapContent.ensureMedia(
+      TiptapContent.wrapPlainText(text),
+      images: images,
+      audios: audios,
+      videos: videos,
+    ),
     contentText: text,
     time: DateTime(2026, 7, 20, 9, 15),
     lastModified: DateTime(2026, 7, 20, 9, 15),
@@ -65,21 +69,20 @@ void main() {
   testWidgets('renders text-only entry inside a ListView without error', (
     t,
   ) async {
-    await t.pumpWidget(wrap(DiaryFeedTile(diary: diary(title: '标题在这'))));
+    await t.pumpWidget(wrap(DiaryFeedTile(diary: diary(text: '正文在这'))));
     expect(t.takeException(), isNull);
-    expect(find.textContaining('标题在这', findRichText: true), findsOneWidget);
+    expect(find.textContaining('正文在这', findRichText: true), findsOneWidget);
   });
 
-  testWidgets('untitled entry promotes the body to the headline', (t) async {
-    await t.pumpWidget(
-      wrap(
-        DiaryFeedTile(
-          diary: diary(title: '', text: '只有正文'),
-        ),
-      ),
-    );
-    expect(t.takeException(), isNull);
-    expect(find.textContaining('只有正文'), findsOneWidget);
+  testWidgets('media reduces the preview from six lines to four', (t) async {
+    for (final images in [
+      <String>[],
+      ['cover.jpg'],
+    ]) {
+      await t.pumpWidget(wrap(DiaryFeedTile(diary: diary(images: images))));
+      final preview = t.widget<DiaryPreviewText>(find.byType(DiaryPreviewText));
+      expect(preview.maxLines, images.isEmpty ? 6 : 4);
+    }
   });
 
   testWidgets('meta line carries date, weather and place in one line', (
@@ -130,12 +133,12 @@ void main() {
     expect(metadata.overflow, TextOverflow.ellipsis);
   });
 
-  testWidgets('selection mark leaves room for the title', (t) async {
+  testWidgets('selection mark leaves room for the preview', (t) async {
     await t.pumpWidget(
       wrap(
         DiaryFeedTile(
           diary: diary(
-            title: 'A long title that should leave room for the mark ' * 20,
+            text: 'A long preview that should leave room for the mark ' * 20,
           ),
           selecting: true,
           selected: true,
@@ -145,62 +148,113 @@ void main() {
     expect(find.byType(MSelectMark), findsOneWidget);
     expect(find.byIcon(LucideIcons.check), findsOneWidget);
     expect(
-      t.getTopRight(find.textContaining('A long title')).dx,
+      t.getTopRight(find.textContaining('A long preview')).dx,
       lessThan(t.getTopLeft(find.byType(MSelectMark)).dx),
     );
   });
 
   testWidgets('audio-only entry shows a microphone', (t) async {
     await t.pumpWidget(
-      wrap(DiaryFeedTile(diary: diary(audios: const ['a.m4a']))),
+      wrap(
+        DiaryFeedTile(
+          diary: diary(text: '', audios: const ['a.m4a']),
+          selecting: true,
+        ),
+      ),
     );
     expect(t.takeException(), isNull);
     expect(find.byIcon(LucideIcons.mic), findsOneWidget);
+    expect(find.byType(DiaryPreviewText), findsNothing);
+    expect(
+      t.getTopRight(find.byIcon(LucideIcons.mic)).dx,
+      lessThan(t.getTopLeft(find.byType(MSelectMark)).dx),
+    );
   });
 
-  testWidgets('feed hero uses single, paired and mosaic layouts', (t) async {
+  testWidgets(
+    'feed uses right square thumb for single media and 3-column grid for multi',
+    (t) async {
+      await t.pumpWidget(
+        wrap(
+          DiaryFeedTile(
+            diary: diary(images: const ['0.jpg']).copyWith(aspect: 2),
+          ),
+        ),
+      );
+      final singleCell = find.byType(DiaryMediaCell);
+      final singleRect = t.getRect(singleCell);
+      final previewRect = t.getRect(find.byType(DiaryPreviewText));
+      expect(singleRect.width, closeTo(76, 0.01));
+      expect(singleRect.height, closeTo(76, 0.01));
+      expect(singleRect.left, greaterThan(previewRect.right));
+
+      for (final count in [2, 3]) {
+        await t.pumpWidget(
+          wrap(
+            DiaryFeedTile(
+              diary: diary(
+                images: List.generate(count, (index) => '$index.jpg'),
+              ).copyWith(aspect: 2),
+            ),
+          ),
+        );
+        final cells = find.byType(DiaryMediaCell);
+        final first = t.getRect(cells.at(0));
+        final second = t.getRect(cells.at(1));
+        expect(cells, findsNWidgets(count));
+        for (var index = 0; index < count; index++) {
+          final cell = cells.at(index);
+          expect(
+            t.widget<DiaryMediaCell>(cell).width,
+            closeTo(t.getSize(cell).width, 0.01),
+          );
+        }
+        expect(second.left - first.right, closeTo(4, 0.01));
+        expect(first.top, second.top);
+        expect(first.size, second.size);
+        expect(first.height, lessThanOrEqualTo(count == 2 ? 96 : 88));
+        expect(
+          first.top,
+          greaterThan(t.getRect(find.byType(DiaryPreviewText)).bottom),
+        );
+      }
+    },
+  );
+
+  testWidgets('photo-only feed cards fill card width for 1, 2 and 3+ media', (
+    t,
+  ) async {
     for (final count in [1, 2, 3]) {
       await t.pumpWidget(
         wrap(
           DiaryFeedTile(
-            diary: diary(images: List.generate(count, (index) => '$index.jpg'))
-                .copyWith(aspect: 2),
+            diary: diary(
+              text: '',
+              images: List.generate(count, (index) => '$index.jpg'),
+            ).copyWith(aspect: 0.75),
           ),
         ),
       );
+      final tileRect = t.getRect(find.byType(DiaryFeedTile));
+      // margin 8 + padding 10 on each side => inner width = tileWidth - 36
+      final expectedInnerWidth = tileRect.width - 36;
       final cells = find.byType(DiaryMediaCell);
-      final first = t.getRect(cells.at(0));
       expect(cells, findsNWidgets(count));
-      expect(
-        find.descendant(
-          of: find.byType(DiaryFeedTile),
-          matching: find.byType(LayoutBuilder),
-        ),
-        findsOneWidget,
-      );
-      for (var index = 0; index < count; index++) {
-        final cell = cells.at(index);
-        expect(
-          t.widget<DiaryMediaCell>(cell).width,
-          closeTo(t.getSize(cell).width, 0.01),
-        );
-      }
+      final first = t.getRect(cells.first);
       if (count == 1) {
-        expect(first.width / first.height, closeTo(2, 0.01));
+        expect(first.width, closeTo(expectedInnerWidth, 0.01));
+        expect(first.height, lessThanOrEqualTo(176));
+      } else if (count == 2) {
+        final second = t.getRect(cells.at(1));
+        expect(second.right - first.left, closeTo(expectedInnerWidth, 0.01));
+        expect(first.size, second.size);
+        expect(first.height, lessThanOrEqualTo(144));
       } else {
         final second = t.getRect(cells.at(1));
-        expect(second.left - first.right, closeTo(3, 0.01));
-        expect(first.top, second.top);
-        if (count == 2) {
-          expect(first.size, second.size);
-          expect(first.height, closeTo((first.width * 2 + 3) * 0.55, 0.01));
-        } else {
-          final third = t.getRect(cells.at(2));
-          expect(first.width, closeTo(second.width * 2, 0.01));
-          expect(second.left, third.left);
-          expect(third.top - second.bottom, closeTo(3, 0.01));
-          expect(first.bottom, closeTo(third.bottom, 0.01));
-        }
+        final third = t.getRect(cells.at(2));
+        expect(second.right - first.left, closeTo(expectedInnerWidth, 0.01));
+        expect(first.bottom, closeTo(third.bottom, 0.01));
+        expect(first.height, lessThanOrEqualTo(156));
       }
     }
   });
@@ -237,8 +291,7 @@ void main() {
     final d = diarySummaryFromDiary(
       Diary(
         id: 'x',
-        title: 'T',
-        content: '',
+        content: TiptapContent.wrapPlainText('body'),
         contentText: 'body',
         time: DateTime(2026, 7, 1, 9, 15),
         lastModified: DateTime(2026, 8, 20, 21, 30),

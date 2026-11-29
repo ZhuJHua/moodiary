@@ -207,14 +207,6 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
           child: Column(
             children: [
               SwitchListTile(
-                value: _common.includeTitle,
-                title: Text(l10n.export.includeTitle),
-                secondary: const Icon(LucideIcons.heading),
-                onChanged: (v) => _update(
-                  _settings.copyWith(common: _common.copyWith(includeTitle: v)),
-                ),
-              ),
-              SwitchListTile(
                 value: _common.includeMeta,
                 title: Text(l10n.export.includeMeta),
                 secondary: const Icon(LucideIcons.info),
@@ -686,7 +678,6 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
             scope: _scope,
             settings: _settings,
             imageStyle: _isImage ? _imageStyle() : null,
-            untitledLabel: l10n.common.untitled,
             videoLabel: l10n.common.video,
             audioLabel: l10n.common.audio,
             attachmentLabel: l10n.export.mediaAttachment,

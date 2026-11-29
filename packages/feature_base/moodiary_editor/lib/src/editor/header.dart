@@ -73,7 +73,6 @@ class _DiaryHeader extends StatelessWidget {
         meta = host._meta,
         readOnly = host.readOnly,
         colors = context.theme.colors,
-        labels = context.l10n.editor.content,
         metaLabels = context.l10n.editor.meta;
     final faint = Color.lerp(colors.surface, colors.onSurfaceVariant, .6)!,
         metaIcon = Color.lerp(colors.surface, colors.onSurfaceVariant, .7)!;
@@ -131,13 +130,6 @@ class _DiaryHeader extends StatelessWidget {
           ),
         ),
       ),
-    );
-    final titleStyle = _textStyle(
-      family: font,
-      size: 28 * scale,
-      height: 1.3,
-      weight: FontWeight.w700,
-      color: colors.onSurface,
     );
     final facts = <Widget>[
       if (!readOnly || weather.isNotEmpty)
@@ -339,103 +331,6 @@ class _DiaryHeader extends StatelessWidget {
             ),
           SizedBox(height: 20 * scale),
         ],
-        if (!readOnly || host.title.text.trim().isNotEmpty)
-          LayoutBuilder(
-            builder: (context, constraints) => Focus(
-              onKeyEvent: (_, event) {
-                final composing = host.title.value.composing;
-                if (composing.isValid && !composing.isCollapsed) {
-                  return KeyEventResult.ignored;
-                }
-                final keyboard = HardwareKeyboard.instance;
-                final mod =
-                    defaultTargetPlatform == TargetPlatform.iOS ||
-                        defaultTargetPlatform == TargetPlatform.macOS
-                    ? keyboard.isMetaPressed
-                    : keyboard.isControlPressed;
-                if (mod && event.logicalKey == LogicalKeyboardKey.keyF) {
-                  if (event is KeyDownEvent) config.controller?.openSearch();
-                  return KeyEventResult.handled;
-                }
-                final key = event.logicalKey;
-                var body =
-                    key == LogicalKeyboardKey.enter ||
-                    key == LogicalKeyboardKey.numpadEnter ||
-                    key == LogicalKeyboardKey.tab;
-                if (key == LogicalKeyboardKey.arrowDown &&
-                    !keyboard.isShiftPressed &&
-                    !mod &&
-                    !keyboard.isAltPressed &&
-                    host.title.selection.isValid) {
-                  final painter = TextPainter(
-                    text: TextSpan(text: host.title.text, style: titleStyle),
-                    textDirection: TextDirection.ltr,
-                  )..layout(maxWidth: constraints.maxWidth);
-                  body =
-                      painter
-                          .getLineBoundary(
-                            TextPosition(
-                              offset: host.title.selection.extentOffset,
-                            ),
-                          )
-                          .end ==
-                      host.title.text.length;
-                  painter.dispose();
-                }
-                if (!body || readOnly) return KeyEventResult.ignored;
-                if (event is KeyDownEvent || event is KeyRepeatEvent) {
-                  host.editor.setSelection(
-                    ft.Selection.near(host.editor.state.doc, 0),
-                  );
-                  unawaited(host.focus());
-                }
-                return KeyEventResult.handled;
-              },
-              child: TextField(
-                onTap: () => config.controller?.panel.showKeyboard(),
-                key: const ValueKey('editor-title'),
-                controller: host.title,
-                focusNode: host.titleFocus,
-                readOnly: readOnly,
-                maxLines: null,
-                textInputAction: TextInputAction.next,
-                keyboardType: TextInputType.text,
-                inputFormatters: [
-                  FilteringTextInputFormatter.deny(
-                    _titleLineBreak,
-                    replacementString: ' ',
-                  ),
-                ],
-                style: titleStyle,
-                decoration: InputDecoration(
-                  filled: false,
-                  fillColor: Colors.transparent,
-                  hoverColor: Colors.transparent,
-                  focusColor: Colors.transparent,
-                  disabledBorder: InputBorder.none,
-                  errorBorder: InputBorder.none,
-                  focusedErrorBorder: InputBorder.none,
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  hintText: readOnly ? null : labels.titlePlaceholder,
-                  hintStyle: titleStyle.copyWith(
-                    color: colors.onSurfaceVariant.withValues(alpha: .55),
-                  ),
-                ),
-                onSubmitted: (_) {
-                  host.editor.setSelection(
-                    ft.Selection.near(host.editor.state.doc, 0),
-                  );
-                  unawaited(host.focus());
-                },
-              ),
-            ),
-          ),
-        if (!readOnly || host.title.text.trim().isNotEmpty)
-          SizedBox(height: 8 * scale),
       ],
     );
   }

@@ -168,21 +168,29 @@ class ImportMediaStage {
       p.basename(p.dirname(path)) == 'file' ||
       p.basename(path).startsWith('file-');
 
-  Future<String> rewrite(String markdown, String markdownPath) async {
+  Future<String> rewrite(
+    String markdown,
+    String markdownPath, {
+    void Function(ImportMediaKind, String)? onSaved,
+  }) async {
     final dir = p.dirname(markdownPath);
     final out = StringBuffer();
     var last = 0;
     for (final m in _link.allMatches(markdown)) {
       out.write(markdown.substring(last, m.start));
       last = m.end;
-      final replaced = await _replace(m, dir);
+      final replaced = await _replace(m, dir, onSaved);
       out.write(replaced ?? m.group(0));
     }
     out.write(markdown.substring(last));
     return out.toString();
   }
 
-  Future<String?> _replace(RegExpMatch m, String dir) async {
+  Future<String?> _replace(
+    RegExpMatch m,
+    String dir,
+    void Function(ImportMediaKind, String)? onSaved,
+  ) async {
     final raw = m.group(3)!;
     var target = raw;
     if (target.startsWith('<')) target = target.substring(1, target.length - 1);
@@ -213,6 +221,7 @@ class ImportMediaStage {
       missing++;
       return degraded;
     }
+    onSaved?.call(kind, name);
     if (kind == .file) {
       _attachments[name] = (
         mime: lookupMimeType(resolved),

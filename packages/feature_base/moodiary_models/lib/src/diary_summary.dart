@@ -16,7 +16,7 @@ abstract class DiaryVisualMedia with _$DiaryVisualMedia {
 class DiarySummary with _$DiarySummary {
   DiarySummary({
     required this.id,
-    required this.title,
+    required this.heading,
     required this.contentPreview,
     required this.time,
     required this.lastModified,
@@ -32,7 +32,7 @@ class DiarySummary with _$DiarySummary {
   }) : visualMedia = List.unmodifiable(visualMedia);
 
   final String id;
-  final String title;
+  final String heading;
   final String contentPreview;
   final DateTime time;
   final DateTime lastModified;

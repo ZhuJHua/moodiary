@@ -41,7 +41,6 @@ class PdfStyle {
   final double pageWidthMm;
   final double pageHeightMm;
   final double pageMarginMm;
-  final bool includeTitle;
   final bool includeMeta;
   final String videoLabel;
   final String audioLabel;
@@ -56,7 +55,6 @@ class PdfStyle {
     required this.pageWidthMm,
     required this.pageHeightMm,
     required this.pageMarginMm,
-    required this.includeTitle,
     required this.includeMeta,
     required this.videoLabel,
     required this.audioLabel,
@@ -73,7 +71,6 @@ class PdfStyle {
       pageWidthMm.hashCode ^
       pageHeightMm.hashCode ^
       pageMarginMm.hashCode ^
-      includeTitle.hashCode ^
       includeMeta.hashCode ^
       videoLabel.hashCode ^
       audioLabel.hashCode ^
@@ -92,7 +89,6 @@ class PdfStyle {
           pageWidthMm == other.pageWidthMm &&
           pageHeightMm == other.pageHeightMm &&
           pageMarginMm == other.pageMarginMm &&
-          includeTitle == other.includeTitle &&
           includeMeta == other.includeMeta &&
           videoLabel == other.videoLabel &&
           audioLabel == other.audioLabel &&

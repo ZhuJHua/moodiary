@@ -123,7 +123,7 @@ void main() {
         'results': [
           {
             'ok': true,
-            'diary': {'title': 'Saved'},
+            'diary': {'excerpt': 'Saved'},
           },
         ],
       }),

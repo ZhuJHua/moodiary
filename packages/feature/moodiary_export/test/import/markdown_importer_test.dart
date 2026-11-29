@@ -93,9 +93,9 @@ tags: ["a"]
 
     final all = await diaries.getAllDiaries();
     expect(all, hasLength(3));
-    final third = all.singleWhere((d) => d.title == '第三天');
-    expect(third.contentText, '小标题\n到家');
-    final first = all.singleWhere((d) => d.title == '第一天');
+    final third = all.singleWhere((d) => d.contentText.startsWith('第三天'));
+    expect(third.contentText, '第三天\n小标题\n到家');
+    final first = all.singleWhere((d) => d.contentText.startsWith('第一天'));
     expect(first.time, DateTime.utc(2026, 9, 1, 8));
     expect(first.mood, isNull);
     expect(first.weather?.temp, '26');
@@ -107,25 +107,45 @@ tags: ["a"]
       ['a', l10n.common.legacySceneTravel],
     );
     expect(first.type, DiaryType.tiptap.value);
-    expect(first.contentText, '出发');
+    expect(first.contentText, '第一天\n出发');
     expect(first.lastModified, DateTime.utc(2026, 9, 6, 12));
 
     final category = (await categories.getAllCategories()).single;
     expect(category.categoryName, '旅行');
-    final withHead = all.where((d) => d.title != '第三天');
+    final withHead = all.where((d) => d.id != third.id);
     expect(withHead.every((d) => d.categoryId == category.id), isTrue);
 
     final place = (await places.getAllPlaces()).single;
     expect(place.id, Place.idForName('西湖'));
     expect(withHead.every((d) => d.placeId == place.id), isTrue);
 
-    expect(all.singleWhere((d) => d.title == '二').contentText, '到达');
+    expect(all.map((diary) => diary.contentText), contains('到达'));
   });
+
+  test(
+    'front matter title is literal text above a different body heading',
+    () async {
+      write('entry.md', '---\ntitle: "**Diary**"\n---\n# Day one\n\nBody');
+      await importer.run(source());
+      final diary = (await diaries.getAllDiaries()).single;
+      final blocks =
+          TiptapContent.parse(diary.content).document!['content'] as List;
+      expect(blocks.first, {
+        'type': 'heading',
+        'attrs': {'level': 1},
+        'content': [
+          {'type': 'text', 'text': '**Diary**'},
+        ],
+      });
+      expect(diary.contentText, '**Diary**\nDay one\nBody');
+    },
+  );
 
   test('已存在的 id 与本批重复的 id 跳过，缺时间用文件名日期', () async {
     const id = '01912345-89ab-7cde-8f01-23456789abcd';
     await diaries.insertADiary(
-      Diary.empty(type: .tiptap).copyWith(id: id, title: '旧'),
+      Diary.empty(type: .tiptap)
+          .copyWith(id: id, content: TiptapContent.wrapPlainText('旧')),
     );
     write('2026-09-03-a.md', '---\nid: "$id"\n---\n新');
     write('2026-09-04-b.md', '---\nid: "$id"\n---\n新');
@@ -135,13 +155,13 @@ tags: ["a"]
     expect(report.skipped, 2);
     expect(report.diaries, 1);
     final imported = (await diaries.getAllDiaries()).singleWhere(
-      (d) => d.title == 'c',
+      (d) => d.contentText == '正文',
     );
     expect(imported.time, DateTime(2026, 9, 5).toUtc());
-    expect((await diaries.getDiaryByBusinessId(id))!.title, '旧');
+    expect((await diaries.getDiaryByBusinessId(id))!.contentText, '旧');
   });
 
-  test('媒体与附件改写后四列由正文派生，正文是 v2', () async {
+  test('媒体与附件改写后四列由正文派生，正文是 v3', () async {
     Directory(p.join(root.path, 'assets', 'file')).createSync(recursive: true);
     File(p.join(root.path, 'assets', 'p.jpg')).writeAsBytesSync([0]);
     File(p.join(root.path, 'assets', 'v.mp4')).writeAsBytesSync([0]);
@@ -161,7 +181,7 @@ tags: ["a"]
     expect(diary.videoName, ['video-2.mp4']);
     expect(diary.fileName, ['file-3.pdf']);
     final doc = jsonDecode(diary.content) as Map<String, dynamic>;
-    expect(doc['attrs'], {'v': 2});
+    expect(doc['attrs'], {'v': 3});
     final types = [for (final n in doc['content'] as List) n['type']];
     expect(types, contains('image'));
     expect(types, contains('video'));

@@ -28,7 +28,6 @@ DiaryGraphData _graph({
         DiaryGraphNode(
           index: i,
           id: 'id-$i',
-          title: i.isEven ? '日记标题 $i' : '',
           time: DateTime(2026, 1, 1).add(Duration(days: i)),
           categoryId: i % 3 == 0 ? null : 'cat-${i % 3}',
           depth: depths?[i],
@@ -235,28 +234,20 @@ void main() {
   });
 
   group('graphNodeLabel', () {
-    DiaryGraphNode node({String title = '', String? preview}) => DiaryGraphNode(
+    DiaryGraphNode node({String? preview}) => DiaryGraphNode(
       index: 0,
       id: 'x',
-      title: title,
       time: DateTime(2026, 3, 7),
       categoryId: null,
       preview: preview,
     );
 
-    test('有标题取标题，超过 10 字截断', () {
-      expect(graphNodeLabel(node(title: '梅雨季的第七天')), '梅雨季的第七天');
-      expect(graphNodeLabel(node(title: '一二三四五六七八九十十一')), '一二三四五六七八九十…');
-      expect(graphNodeLabel(node(title: '一二三四五六七八九十')).length, 10);
-    });
-
-    test('没标题取正文开头，上限 5 字', () {
+    test('取正文开头，上限 5 字', () {
       expect(graphNodeLabel(node(preview: '今天下雨了')), '今天下雨了');
       expect(graphNodeLabel(node(preview: '今天下雨了，很凉快')), '今天下雨了…');
-      expect(graphNodeLabel(node(title: '  ', preview: '正文开头一句')), '正文开头一…');
     });
 
-    test('标题正文都空才回落到日期', () {
+    test('空摘要回落到日期', () {
       expect(graphNodeLabel(node()), '03-07');
       expect(graphNodeLabel(node(preview: '   ')), '03-07');
     });

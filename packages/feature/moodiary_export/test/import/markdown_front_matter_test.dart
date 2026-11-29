@@ -126,7 +126,7 @@ tags: solo
     test('unset mood is omitted from front matter', () {
       final doc = TiptapToIr.convert(
         id: 'x',
-        title: '',
+        fileNameSnippet: '',
         time: DateTime.utc(2026),
         content: '',
         resolvePath: (_, name) => name,
@@ -139,7 +139,7 @@ tags: solo
       final time = DateTime(2026, 9, 6, 10, 30);
       final doc = TiptapToIr.convert(
         id: '01912345-89ab-7cde-8f01-23456789abcd',
-        title: '标题: 带冒号',
+        fileNameSnippet: '标题: 带冒号',
         time: time,
         content: jsonEncode({
           'type': 'doc',
@@ -168,7 +168,7 @@ tags: solo
       final parsed = MarkdownFrontMatter.parse(md);
       final meta = parsed.meta;
       expect(meta.id, '01912345-89ab-7cde-8f01-23456789abcd');
-      expect(meta.title, '标题: 带冒号');
+      expect(meta.title, isNull);
       expect(meta.time, time.toUtc());
       expect(meta.mood, DiaryMood.good);
       expect(meta.category, '旅行');
@@ -176,9 +176,7 @@ tags: solo
       expect(meta.position!.name, '西湖');
       expect(meta.position!.latitude, 30.25);
       expect(meta.tags, ['a', 'b']);
-      final (title, body) = MarkdownFrontMatter.splitLeadingTitle(parsed.body);
-      expect(title, '标题: 带冒号');
-      expect(body.trim(), '正文');
+      expect(parsed.body.trim(), '正文');
     });
   });
 
@@ -201,20 +199,6 @@ tags: solo
   });
 
   group('缺省推导', () {
-    test('正文首个一级标题作标题并从正文取走', () {
-      final (title, body) = MarkdownFrontMatter.splitLeadingTitle(
-        '\n# a\\_b #\n\n\n正文\n',
-      );
-      expect(title, 'a_b');
-      expect(body, '正文\n');
-    });
-
-    test('不是一级标题开头就不动', () {
-      final (title, body) = MarkdownFrontMatter.splitLeadingTitle('## 二级\n正文');
-      expect(title, isNull);
-      expect(body, '## 二级\n正文');
-    });
-
     test('文件名开头的日期', () {
       expect(
         MarkdownFrontMatter.dateFromFileName('2026-09-06-标题.md'),
@@ -222,15 +206,6 @@ tags: solo
       );
       expect(MarkdownFrontMatter.dateFromFileName('2026-02-30-x.md'), isNull);
       expect(MarkdownFrontMatter.dateFromFileName('notes.md'), isNull);
-    });
-
-    test('文件名作标题时去掉日期与分隔符', () {
-      expect(MarkdownFrontMatter.titleFromFileName('2026-09-06-标题.md'), '标题');
-      expect(
-        MarkdownFrontMatter.titleFromFileName('2026-09-06 标题 (2).md'),
-        '标题 (2)',
-      );
-      expect(MarkdownFrontMatter.titleFromFileName('notes.md'), 'notes');
     });
   });
 }

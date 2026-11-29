@@ -1,8 +1,10 @@
+import 'dart:convert' show utf8;
 import 'dart:io';
 
 import 'package:fast_image/fast_image.dart';
 import 'package:fast_press/fast_press.dart' as press;
 import 'package:fast_zip/fast_zip.dart' as archive;
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:moodiary_components/moodiary_components.dart' show MoodPalette;
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
@@ -94,8 +96,6 @@ class ExportService {
     required ExportScope scope,
     required ExportSettings settings,
 
-    required String untitledLabel,
-
     required String videoLabel,
     required String audioLabel,
     required String attachmentLabel,
@@ -154,14 +154,12 @@ class ExportService {
           settings,
           workDir,
           media,
-          untitledLabel,
           token,
         ),
         .docx => await _writeDocx(
           docs,
           settings,
           workDir,
-          untitledLabel,
           videoLabel,
           audioLabel,
           attachmentLabel,
@@ -171,7 +169,6 @@ class ExportService {
           docs,
           settings,
           workDir,
-          untitledLabel,
           videoLabel,
           audioLabel,
           attachmentLabel,
@@ -183,7 +180,6 @@ class ExportService {
           docs,
           settings,
           workDir,
-          untitledLabel,
           imageStyle ??
               (throw ArgumentError('image export needs an ImageCardStyle')),
           images,
@@ -254,7 +250,7 @@ class ExportService {
 
     final doc = TiptapToIr.convert(
       id: diary.id,
-      title: diary.title,
+      fileNameSnippet: diarySnippet(diary.contentText, maxChars: 48),
       time: diary.time.toLocal(),
       content: content,
       mood: diary.mood,
@@ -302,11 +298,9 @@ class ExportService {
     ExportSettings settings,
     Directory workDir,
     _MediaStage media,
-    String untitledLabel,
     press.CancelToken token,
   ) async {
     final options = MarkdownOptions(
-      includeTitle: settings.common.includeTitle,
       includeMetaLine: settings.common.includeMeta,
     );
 
@@ -327,10 +321,9 @@ class ExportService {
       final used = <String>{};
       for (final doc in docs) {
         final name = _uniqueName(
-          _fileName(doc, settings.common.nameTemplate, untitledLabel),
+          _fileName(doc, settings.common.nameTemplate),
           'md',
           used,
-          untitledLabel,
         );
         File(p.join(outDir.path, name))
             .writeAsStringSync(MarkdownWriter.write(doc, options));
@@ -353,7 +346,6 @@ class ExportService {
     List<ExportDoc> docs,
     ExportSettings settings,
     Directory workDir,
-    String untitledLabel,
     String videoLabel,
     String audioLabel,
     String attachmentLabel,
@@ -369,7 +361,6 @@ class ExportService {
       pageWidth: layout.paper.width,
       pageHeight: layout.paper.height,
       pageMargin: layout.margin,
-      includeTitle: settings.common.includeTitle,
       includeMeta: settings.common.includeMeta,
       pageBreakBetween: true,
       videoLabel: videoLabel,
@@ -399,10 +390,9 @@ class ExportService {
     for (final doc in docs) {
       _throwIfCancelled(token);
       final name = _uniqueName(
-        _fileName(doc, settings.common.nameTemplate, untitledLabel),
+        _fileName(doc, settings.common.nameTemplate),
         'docx',
         used,
-        untitledLabel,
       );
       await press.writeDocx(
         docs: _toIr([doc]),
@@ -422,7 +412,6 @@ class ExportService {
     List<ExportDoc> docs,
     ExportSettings settings,
     Directory workDir,
-    String untitledLabel,
     String videoLabel,
     String audioLabel,
     String attachmentLabel,
@@ -441,7 +430,6 @@ class ExportService {
       pageWidthMm: layout.paper.widthMm,
       pageHeightMm: layout.paper.heightMm,
       pageMarginMm: layout.margin * 25.4 / 1440,
-      includeTitle: settings.common.includeTitle,
       includeMeta: settings.common.includeMeta,
       videoLabel: videoLabel,
       audioLabel: audioLabel,
@@ -475,10 +463,9 @@ class ExportService {
     for (final doc in docs) {
       _throwIfCancelled(token);
       final name = _uniqueName(
-        _fileName(doc, settings.common.nameTemplate, untitledLabel),
+        _fileName(doc, settings.common.nameTemplate),
         'pdf',
         used,
-        untitledLabel,
       );
       await press.writePdf(
         docs: _toIr([doc]),
@@ -500,7 +487,6 @@ class ExportService {
     List<ExportDoc> docs,
     ExportSettings settings,
     Directory workDir,
-    String untitledLabel,
     ImageCardStyle style,
     List<String> images,
     void Function(ExportProgress progress)? onProgress,
@@ -536,10 +522,9 @@ class ExportService {
     for (var i = 0; i < docs.length; i++) {
       _throwIfCancelled(token);
       final name = _uniqueName(
-        _fileName(docs[i], settings.common.nameTemplate, untitledLabel),
+        _fileName(docs[i], settings.common.nameTemplate),
         'png',
         used,
-        untitledLabel,
       );
       images.add(await compose([docs[i]], name));
       onProgress?.call(ExportProgress(.writing, i + 1, docs.length));
@@ -564,26 +549,54 @@ class ExportService {
     for (final doc in docs) _toIrDoc(doc),
   ];
 
-  static String _fileName(ExportDoc doc, String template, String untitled) {
+  static String _fileName(ExportDoc doc, String template) {
     final t = doc.time;
     String two(int v) => v.toString().padLeft(2, '0');
     final date = '${t.year}-${two(t.month)}-${two(t.day)}';
-    final title = doc.title.trim().isEmpty ? untitled : doc.title.trim();
-    return template
-        .replaceAll('{date}', date)
-        .replaceAll('{title}', title)
-        .replaceAll('{id}', doc.id);
+    if (doc.fileNameSnippet.isEmpty) {
+      template = template.replaceAllMapped(
+        RegExp(r'[-_ ]*(?:\{title\}[-_ ]*)+'),
+        (match) {
+          if (match.start == 0 || match.end == template.length) return '';
+          final separators = match[0]!.replaceAll('{title}', '');
+          return separators.isEmpty ? '' : separators[0];
+        },
+      );
+    }
+    final name = template
+        .replaceAllMapped(
+          RegExp(r'\{(date|id|title)\}'),
+          (match) => switch (match[1]) {
+            'date' => date,
+            'id' => doc.id,
+            _ => doc.fileNameSnippet,
+          },
+        )
+        .trim();
+    return name.isEmpty ? date : name;
   }
 
-  static String _uniqueName(
-    String raw,
-    String extension,
-    Set<String> used,
-    String untitled,
-  ) {
+  static const int _kMaxBaseNameBytes = 200;
+
+  static String _clipFileNameBase(String base) {
+    final buf = StringBuffer();
+    var bytes = 0;
+    var count = 0;
+    for (final cluster in base.characters) {
+      if (count >= 80) break;
+      final n = utf8.encode(cluster).length;
+      if (bytes + n > _kMaxBaseNameBytes) break;
+      buf.write(cluster);
+      bytes += n;
+      count++;
+    }
+    return buf.toString().trimRight();
+  }
+
+  static String _uniqueName(String raw, String extension, Set<String> used) {
     var base = raw.replaceAll(RegExp(r'[/\\:*?"<>|\x00-\x1f]'), '_').trim();
-    if (base.isEmpty) base = untitled;
-    if (base.length > 80) base = base.substring(0, 80);
+    base = _clipFileNameBase(base);
+    if (base.isEmpty) base = 'diary';
 
     var name = '$base.$extension';
     var n = 2;
@@ -815,7 +828,7 @@ class _MediaStage {
 
   ExportDoc _rebuild(ExportDoc doc, List<IrBlock> blocks) => ExportDoc(
     id: doc.id,
-    title: doc.title,
+    fileNameSnippet: doc.fileNameSnippet,
     time: doc.time,
     mood: doc.mood,
     weather: doc.weather,

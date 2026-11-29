@@ -29,8 +29,6 @@ class ImageCardStyle {
 
   final TextStyle bodyStrong;
 
-  final TextStyle title;
-
   final TextStyle dateAnchor;
 
   final TextStyle meta;
@@ -58,7 +56,6 @@ class ImageCardStyle {
     required this.mediaScrim,
     required this.body,
     required this.bodyStrong,
-    required this.title,
     required this.dateAnchor,
     required this.meta,
     required this.metaStrong,
@@ -106,7 +103,6 @@ class ImageCardStyle {
       mediaScrim: scheme.scrim.withValues(alpha: 0.45),
       body: body,
       bodyStrong: bodyStrong,
-      title: bold.copyWith(fontSize: 22, height: 1.4, color: scheme.onSurface),
       dateAnchor: bold.copyWith(
         fontSize: 20,
         height: 1.3,

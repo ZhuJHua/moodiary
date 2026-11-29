@@ -11,7 +11,6 @@ pub(crate) mod fixture {
     pub fn doc(blocks: Vec<IrBlock>) -> IrDoc {
         IrDoc {
             id: "a".into(),
-            title: "T".into(),
             time: "t".into(),
             weather: vec![],
             position: vec![],

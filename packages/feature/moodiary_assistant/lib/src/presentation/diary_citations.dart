@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
@@ -64,7 +65,9 @@ class _DiaryCitationsState extends ConsumerState<DiaryCitations> {
     return DiaryCitationCard(
       state: state,
       time: diary?.time,
-      title: diary?.title ?? '',
+      preview: diary == null
+          ? ''
+          : diarySnippet(diary.contentText, maxChars: 48),
       mood: diary?.mood,
       weatherIcon: diary?.weather?.icon,
       width: width,

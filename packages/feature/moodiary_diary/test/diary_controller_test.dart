@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -20,8 +21,50 @@ void main() {
     addTearDown(KVStore.resetForTesting);
   });
   Diary makeDiary(String id, String text, {List<String> tagIds = const []}) =>
-      Diary.empty(type: .markdown)
-          .copyWith(id: id, content: text, tagIds: tagIds);
+      Diary.empty(type: .tiptap).copyWith(
+        id: id,
+        content: TiptapContent.wrapPlainText(text),
+        contentText: text,
+        tagIds: tagIds,
+      );
+  test(
+    'a calendar day takes its first cover and first text independently',
+    () async {
+      final day = DateTime(2026, 7, 10);
+      final cover = makeDiary('cover', '').copyWith(
+        time: day.add(const Duration(hours: 1)),
+        mood: .good,
+        videoName: ['morning.mp4'],
+        content: TiptapContent.ensureMedia(
+          TiptapContent.wrapPlainText(''),
+          images: [],
+          audios: [],
+          videos: ['morning.mp4'],
+        ),
+      );
+      await repo.insertDiaries([
+        makeDiary(
+          'text',
+          'Later\nwords',
+        ).copyWith(time: day.add(const Duration(hours: 2)), mood: .bad),
+        cover,
+        makeDiary('empty', '').copyWith(time: day),
+      ]);
+      final container = ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [moodiaryDatabaseProvider.overrideWithValue(db)],
+      );
+      container.listen(dashboardControllerProvider, (_, _) {});
+      final stats = await container.read(dashboardControllerProvider.future);
+      final writing = stats.byDay[day]!;
+      expect(writing.ids, ['empty', 'cover', 'text']);
+      expect(writing.coverName, 'morning.mp4');
+      expect(writing.coverIsVideo, isTrue);
+      expect(writing.preview, 'Later words');
+      expect(writing.mood, DiaryMood.good);
+    },
+  );
+
   test('标签列表跟随日记和标签事件更新', () async {
     final tags = TagRepository(db);
     final first = Tag.create('Trip');

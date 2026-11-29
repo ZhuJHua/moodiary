@@ -9,7 +9,7 @@ const _href = 'https://example.com/$_long';
 /// reference chip and an unbreakable word.
 final referenceDocument = jsonEncode({
   'type': 'doc',
-  'attrs': {'v': 2},
+  'attrs': {'v': 3},
   'content': [
     {
       'type': 'paragraph',

@@ -1,9 +1,5 @@
 part of '../moodiary_editor.dart';
 
-final _titleLineBreak = RegExp('\r\n|[\r\n\u2028\u2029]');
-
-String _singleLineTitle(String title) => title.replaceAll(_titleLineBreak, ' ');
-
 class _EditorChange {
   _EditorChange(this.doc, this.json, this.metadata, this.withText);
 
@@ -51,15 +47,11 @@ class MoodiaryEditorHost extends ChangeNotifier {
               ];
       },
     );
-    title.text = _singleLineTitle(configuration.initialTitle);
     editor.addListener(_changed);
-    title.addListener(_titleChanged);
     bodyFocus.addListener(_focusChanged);
-    titleFocus.addListener(_focusChanged);
     editor.searchStatus.addListener(_searchChanged);
     scroll.addListener(_scrolled);
     _lastDocument = editor.state.doc;
-    _lastTitle = title.text;
     _deriveState();
     if (_loading) {
       _documentLoaded = _finishLoad(
@@ -77,8 +69,7 @@ class MoodiaryEditorHost extends ChangeNotifier {
   }
   MoodiaryEditor _configuration;
   late final ft.TiptapController editor;
-  final title = TextEditingController();
-  final bodyFocus = FocusNode(), titleFocus = FocusNode();
+  final bodyFocus = FocusNode();
   final scroll = ScrollController();
   final editorKey = GlobalKey<ft.TiptapEditorState>();
   final _state = ValueNotifier<EditorState>(EditorState.empty),
@@ -166,7 +157,6 @@ class MoodiaryEditorHost extends ChangeNotifier {
   };
   ft.Selection? _held;
   ft.Node? _heldDocument, _lastDocument;
-  TextSelection? _heldTitle;
   Timer? _save;
   Future<void>? _changeDelivery;
   _EditorChange? _queuedChange, _activeChange;
@@ -203,7 +193,6 @@ class MoodiaryEditorHost extends ChangeNotifier {
   Future<void> get documentLoaded => _documentLoaded;
 
   String? _loadingContent;
-  String _lastTitle = '';
   int _generation = 0, _lastHeading = -2;
   bool get readOnly => _configuration.readOnly || _protected || _loading;
   bool get panelMode => _panelMode;
@@ -222,7 +211,6 @@ class MoodiaryEditorHost extends ChangeNotifier {
         swapDocument(
           content: configuration.initialContent,
           contentText: configuration.initialContentText,
-          title: configuration.initialTitle,
         ),
       );
     }
@@ -281,21 +269,8 @@ class MoodiaryEditorHost extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _titleChanged() {
-    if (_loading ||
-        readOnly ||
-        title.value.composing.isValid && !title.value.composing.isCollapsed) {
-      return;
-    }
-    if (title.text == _lastTitle) return;
-    _lastTitle = title.text;
-    _configuration.onTitleChanged?.call(title.text);
-  }
-
   void _focusChanged() {
-    _focus.value = titleFocus.hasPrimaryFocus
-        ? EditorFocusTarget.title
-        : bodyFocus.hasPrimaryFocus
+    _focus.value = bodyFocus.hasPrimaryFocus
         ? EditorFocusTarget.editor
         : EditorFocusTarget.none;
     _syncSystemPaste();
@@ -330,9 +305,7 @@ class MoodiaryEditorHost extends ChangeNotifier {
     if (_held != null && identical(_heldDocument, editor.state.doc)) {
       editor.setSelection(_held!);
     }
-    if (_heldTitle != null) title.selection = _heldTitle!;
     _held = null;
-    _heldTitle = null;
     _heldDocument = null;
   }
 
@@ -340,10 +313,10 @@ class MoodiaryEditorHost extends ChangeNotifier {
     editorKey.currentState?.finishComposition();
     _held = editor.state.selection;
     _heldDocument = editor.state.doc;
-    _heldTitle = title.selection;
   }
 
   Future<void> focus() async {
+    if (readOnly) return;
     _restore();
     bodyFocus.requestFocus();
     if (!_panelMode) {
@@ -357,25 +330,13 @@ class MoodiaryEditorHost extends ChangeNotifier {
       if (_disposed || readOnly || _panelMode) return;
       if (bodyFocus.hasPrimaryFocus) {
         editorKey.currentState?.requestKeyboard();
-      } else if (titleFocus.hasPrimaryFocus) {
-        unawaited(
-          SystemChannels.textInput.invokeMethod<void>('TextInput.show'),
-        );
       }
     });
-  }
-
-  Future<void> focusTitle() async {
-    _restore();
-    await setPanelMode(false);
-    setScrollY(0);
-    titleFocus.requestFocus();
   }
 
   Future<void> blur() async {
     editorKey.currentState?.finishComposition();
     bodyFocus.unfocus();
-    titleFocus.unfocus();
   }
 
   Future<void> setPanelMode(bool value) async {
@@ -401,10 +362,6 @@ class MoodiaryEditorHost extends ChangeNotifier {
   Future<void> flush() async {
     if (_disposed) return _changeDelivery;
     editorKey.currentState?.finishComposition();
-    if (title.value.composing.isValid && !title.value.composing.isCollapsed) {
-      title.value = title.value.copyWith(composing: TextRange.empty);
-    }
-    _titleChanged();
     _save?.cancel();
     await _deliverChange();
   }
@@ -469,7 +426,6 @@ class MoodiaryEditorHost extends ChangeNotifier {
 
   Future<void> swapDocument({
     required String content,
-    required String title,
     String? contentText,
     double scrollY = 0,
   }) async {
@@ -493,8 +449,6 @@ class MoodiaryEditorHost extends ChangeNotifier {
     _loading = true;
     _protected = false;
     editor.clearSearch();
-    this.title.text = _singleLineTitle(title);
-    _lastTitle = this.title.text;
     _largeDocument = content.length >= _asyncLoadThreshold;
     if (_largeDocument) {
       editor.replaceDocument(_loadDocument('').doc);
@@ -612,9 +566,7 @@ class MoodiaryEditorHost extends ChangeNotifier {
     editor.removeListener(_changed);
     editor.searchStatus.removeListener(_searchChanged);
     editor.dispose();
-    title.dispose();
     bodyFocus.dispose();
-    titleFocus.dispose();
     scroll.dispose();
     _state.dispose();
     _focus.dispose();

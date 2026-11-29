@@ -177,7 +177,10 @@ END''');
               }
               await m.deleteTable('diary_fts');
               await m.addColumn(schema.diaries, schema.diaries.tagsText);
+              await m.addColumn(schema.diaries, schema.diaries.heading);
               await m.create(schema.idxDiariesShowCatLastmod);
+              await _migrateDiaryDocuments();
+              await m.dropColumn(schema.diaries, 'title');
               await m.addColumn(schema.categories, schema.categories.deleted);
               await m.createTable(schema.tags);
               await m.create(schema.idxTagsName);
@@ -235,12 +238,92 @@ ON CONFLICT(id) DO UPDATE SET deleted = 1, last_modified = excluded.last_modifie
               await customStatement(
                 "INSERT INTO diary_fts(diary_fts) VALUES('rebuild')",
               );
+              await customStatement('DROP TABLE IF EXISTS vec_diary_chunks');
+              await customStatement('DELETE FROM diary_chunks');
+              await customStatement(
+                'INSERT OR REPLACE INTO embed_queue (diary_id, enqueued_at) SELECT id, ? FROM diaries',
+                [dbTime(DateTime.timestamp())],
+              );
             },
           ),
         ),
       );
     },
   );
+
+  Future<void> _migrateDiaryDocuments() async {
+    int? cursor;
+    while (true) {
+      final rows = await customSelect(
+        'SELECT rid, id, type, title, content, content_text FROM diaries '
+        '${cursor == null ? '' : 'WHERE rid > ?'} ORDER BY rid LIMIT 100',
+        variables: [if (cursor != null) Variable.withInt(cursor)],
+      ).get();
+      if (rows.isEmpty) return;
+      for (final row in rows) {
+        final id = row.read<String>('id');
+        final type = row.read<String>('type');
+        var content = row.read<String>('content');
+        final text = row.read<String>('content_text');
+        final convert = type != 'tiptap' || content.trim().isEmpty;
+        final eligible = convert || TiptapContent.rawVersion(content) < 3;
+        if (convert) {
+          final media = await customSelect(
+            'SELECT kind, file_name FROM diary_media WHERE diary_id = ? ORDER BY seq',
+            variables: [Variable.withString(id)],
+          ).get();
+          List<String> files(String kind) => [
+            for (final item in media)
+              if (item.read<String>('kind') == kind)
+                item.read<String>('file_name'),
+          ];
+          content = convertLegacyContentToTiptap(
+            type: type,
+            content: content,
+            contentText: text,
+            images: files('image'),
+            audios: files('audio'),
+            videos: files('video'),
+            files: files('file'),
+          );
+        }
+        content = TiptapContent.embedLegacyTitle(
+          content,
+          row.read<String>('title'),
+          force: eligible,
+        );
+        final doc = TiptapContent.parse(content);
+        if (type == 'markdown' && doc.links.isNotEmpty) {
+          await customStatement('DELETE FROM diary_links WHERE src_id = ?', [
+            id,
+          ]);
+          for (final target in doc.links) {
+            await customStatement(
+              'INSERT INTO diary_links (src_id, dst_id) VALUES (?, ?)',
+              [id, target],
+            );
+          }
+        }
+        await customStatement(
+          "UPDATE diaries SET type = 'tiptap', content = ?, content_text = ?, heading = ? WHERE rid = ?",
+          [
+            content,
+            doc.plainText,
+            TiptapContent.extractLeadHeading(content),
+            row.read<int>('rid'),
+          ],
+        );
+        for (final entry in doc.mediaNames.entries) {
+          if (entry.value.isEmpty) continue;
+          await customStatement(
+            'UPDATE diary_media SET name = ? WHERE diary_id = ? AND file_name = ? AND name IS NULL',
+            [entry.value, id, entry.key],
+          );
+        }
+      }
+      cursor = rows.last.read<int>('rid');
+    }
+  }
 
   Future<void> _migratePositionsToPlaces() async {
     final rows = await customSelect(

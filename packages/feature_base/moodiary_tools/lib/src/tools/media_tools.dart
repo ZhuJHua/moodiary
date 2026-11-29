@@ -225,7 +225,7 @@ Future<ToolResult> _listDiaryMedia(String id, ToolContext ctx) async {
   }
   return ToolResult({
     'id': diary.id,
-    'title': diary.title,
+    'preview': diarySnippet(diary.contentText, maxChars: 60),
     'media': entries,
     'count': entries.values.fold<int>(0, (count, rows) => count + rows.length),
   });
@@ -275,7 +275,7 @@ Future<ToolResult> _readDiaryMedia(
   }
   final metadata = <String, dynamic>{
     'id': diary.id,
-    'title': diary.title,
+    'preview': diarySnippet(diary.contentText, maxChars: 60),
     'name': name,
     'kind': kind.name,
     'mimeType': stat.mimeType,
@@ -492,7 +492,7 @@ Future<ToolResult> _persistNode(
     'bytes': saved.bytes,
     'diary': {
       'id': updated.id,
-      'title': updated.title,
+      'preview': diarySnippet(updated.contentText, maxChars: 60),
       'media': mediaLists(updated),
     },
   });
@@ -716,7 +716,7 @@ String _megabytes(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 
 final _listDiaryMediaOutput = objectSchema({
   'id': stringOutputSchema,
-  'title': stringOutputSchema,
+  'preview': stringOutputSchema,
   'media': objectSchema({
     for (final key in ['images', 'audio', 'videos', 'files'])
       key: listOutputSchema(mediaEntryOutputSchema),
@@ -726,7 +726,7 @@ final _listDiaryMediaOutput = objectSchema({
 
 final _readDiaryMediaOutput = objectSchema({
   'id': stringOutputSchema,
-  'title': stringOutputSchema,
+  'preview': stringOutputSchema,
   'name': stringOutputSchema,
   'kind': stringOutputSchema,
   'mimeType': stringOutputSchema,
@@ -741,7 +741,7 @@ final _addDiaryImageOutput = objectSchema({
   'bytes': integerOutputSchema,
   'diary': objectSchema({
     'id': stringOutputSchema,
-    'title': stringOutputSchema,
+    'preview': stringOutputSchema,
     'media': mediaListsOutputSchema,
   }),
 });
@@ -753,7 +753,7 @@ final _addDiaryAttachmentOutput = objectSchema({
   'bytes': integerOutputSchema,
   'diary': objectSchema({
     'id': stringOutputSchema,
-    'title': stringOutputSchema,
+    'preview': stringOutputSchema,
     'media': mediaListsOutputSchema,
   }),
 });

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_editor/src/application/edit_controller.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -144,21 +145,22 @@ void main() {
     expect(repository.indexes, [IndexMode.inline, IndexMode.inline]);
   });
 
-  test('写入期间的标题修改保留并重新索引', () async {
+  test('写入期间重定向同名日记链接仍重新索引', () async {
     final provider = await open();
     final controller = container.read(provider.notifier);
     final gate = _WriteGate();
     repository.updateGate = gate;
-    controller.changeTitle('A');
+    final first = MarkdownToTiptap.convert('[Trip](moodiary://diary/a)')!;
+    final second = MarkdownToTiptap.convert('[Trip](moodiary://diary/b)')!;
+    controller.changeContent(first, contentText: 'Trip');
     final saving = controller.autoSave();
     await gate.started.future;
 
-    controller.changeTitle('');
+    controller.changeContent(second, contentText: 'Trip');
     gate.release.complete();
 
     expect(await saving, DraftSaveResult.saved);
-    expect(container.read(provider).value?.title, '');
-    expect(repository.writes.map((d) => d.title), ['A', '']);
+    expect(repository.writes.map((diary) => diary.content), [first, second]);
     expect(repository.indexes, [IndexMode.inline, IndexMode.inline]);
   });
 
@@ -295,7 +297,6 @@ void main() {
     final external = repository.stored!.copyWith(
       content: 'external',
       contentText: 'external',
-      title: 'external title',
     );
     await repository.updateADiary(newDiary: external);
     await pumpEventQueue();

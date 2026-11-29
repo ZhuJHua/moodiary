@@ -40,7 +40,7 @@ class TiptapMetadata {
 }
 
 class TiptapContent {
-  static const int _schemaVersion = 2;
+  static const int _schemaVersion = 3;
 
   final String _raw;
   final Map<String, dynamic>? _doc;
@@ -54,9 +54,6 @@ class TiptapContent {
   factory TiptapContent.fromDocument(Map<String, dynamic> document) =>
       TiptapContent._('', document);
 
-  /// The normalized document; callers must treat it as read-only.
-  Map<String, dynamic>? get document => _v2;
-
   bool get isDoc => _doc != null;
 
   TiptapMetadata metadata({
@@ -68,7 +65,7 @@ class TiptapContent {
     final count = countCharacters(plainText);
     return TiptapMetadata._(
       plainText: plainText,
-      headings: headings,
+      headings: (renderedContent ?? this).headings,
       characterCount: count,
       contentTextCharacterCount: contentText == null || contentText == plainText
           ? count
@@ -86,23 +83,79 @@ class TiptapContent {
     return null;
   }
 
-  late final Map<String, dynamic>? _v2 = switch (_doc) {
+  /// The normalized document; callers must treat it as read-only.
+  late final Map<String, dynamic>? document = switch (_doc) {
     final doc? => normalizeDoc(doc),
     null => null,
   };
 
   late final String normalized =
-      _doc == null || (_raw.isNotEmpty && identical(_v2, _doc))
+      _doc == null || (_raw.isNotEmpty && identical(document, _doc))
       ? _raw
-      : jsonEncode(_v2);
+      : jsonEncode(document);
 
   static String normalize(String content) =>
       TiptapContent.parse(content).normalized;
 
+  static int rawVersion(String content) => switch (_tryDoc(content)?['attrs']) {
+    {'v': final int version} => version,
+    _ => 1,
+  };
+
+  static String embedLegacyTitle(
+    String content,
+    String title, {
+    bool force = false,
+  }) {
+    final parsed = TiptapContent.parse(content);
+    final doc =
+        parsed.document ??
+        TiptapContent.parse(wrapPlainText(content)).document!;
+    final blocks = doc['content'] as List? ?? const [];
+    final heading = title.trim();
+    if (heading.isNotEmpty && (force || !parsed.isDoc || parsed.isLegacy)) {
+      final first = blocks.firstOrNull;
+      final text = StringBuffer();
+      if (first case {'type': 'heading', 'attrs': {'level': 1}}) {
+        _collectInline(first['content'], text);
+      }
+      if (text.toString().trim() != heading) {
+        return jsonEncode({
+          ...doc,
+          'content': [
+            {
+              'type': 'heading',
+              'attrs': {'level': 1},
+              'content': [
+                {'type': 'text', 'text': heading},
+              ],
+            },
+            ...blocks,
+          ],
+        });
+      }
+    }
+    return parsed.isDoc ? parsed.normalized : jsonEncode(doc);
+  }
+
+  static String extractLeadHeading(String content) {
+    final blocks = TiptapContent.parse(content).document?['content'];
+    if (blocks is! List || blocks.isEmpty) return '';
+    final first = blocks.first;
+    if (first case {'type': 'heading', 'attrs': {'level': 1}}) {
+      final buf = StringBuffer();
+      _collectInline(first['content'], buf);
+      return MediaMarkup.strip(buf.toString())
+          .replaceAll(_whitespace, ' ')
+          .trim();
+    }
+    return '';
+  }
+
   static Map<String, dynamic> normalizeDoc(Map<String, dynamic> doc) {
     final attrs = doc['attrs'];
     final v = attrs is Map ? attrs['v'] : null;
-    if (v is int && v > _schemaVersion) return doc;
+    if (v is num && v > _schemaVersion) return doc;
 
     Map<String, dynamic>? out;
     if (v != _schemaVersion) {
@@ -240,7 +293,7 @@ class TiptapContent {
   late final String plainText = _plainText();
 
   String _plainText() {
-    final doc = _v2;
+    final doc = document;
     if (doc == null) return MediaMarkup.strip(MarkdownConverter.convert(_raw));
     final buf = StringBuffer();
     var first = true;
@@ -318,7 +371,7 @@ class TiptapContent {
     final videos = <String>{};
     final files = <String>{};
 
-    final doc = _v2;
+    final doc = document;
     if (doc == null) {
       for (final m in _markdownMedia.allMatches(_raw)) {
         final name = m.group(1)!;
@@ -375,7 +428,7 @@ class TiptapContent {
   });
 
   Map<String, String> _mediaAttributes(String Function(Map attrs) read) {
-    final doc = _v2;
+    final doc = document;
     if (doc == null) return const {};
     final out = <String, String>{};
     void walk(Object? node) {
@@ -430,7 +483,7 @@ class TiptapContent {
   late final List<String> links = _links();
 
   List<String> _links() {
-    final doc = _v2;
+    final doc = document;
     if (doc == null) return const [];
     final ids = <String>{};
     void walk(Object? node) {
@@ -453,7 +506,7 @@ class TiptapContent {
   late final List<({int level, String text})> headings = _headings();
 
   List<({int level, String text})> _headings() {
-    final doc = _v2;
+    final doc = document;
     if (doc == null) return const [];
     final out = <({int level, String text})>[];
     void walk(Object? node) {
@@ -465,6 +518,18 @@ class TiptapContent {
         final buf = StringBuffer();
         _collectInline(node['content'], buf);
         out.add((level: level, text: buf.toString().trim()));
+        return;
+      }
+      if (!const {
+        'doc',
+        'blockquote',
+        'bulletList',
+        'orderedList',
+        'listItem',
+        'taskList',
+        'taskItem',
+      }.contains(node['type'])) {
+        return;
       }
       final content = node['content'];
       if (content is List) content.forEach(walk);
@@ -520,7 +585,7 @@ class TiptapContent {
     List<String> files = const [],
   }) {
     final parsed = TiptapContent.parse(docJson);
-    final doc = parsed._v2;
+    final doc = parsed.document;
     if (doc == null) return docJson;
 
     final present = parsed.media;
@@ -562,6 +627,7 @@ class TiptapContent {
       if (node is! Map) continue;
       final text = node['text'];
       if (text is String) buf.write(text);
+      if (node['type'] == 'hardBreak') buf.write(' ');
       if (node['type'] == 'diaryLink') buf.write(_diaryLinkText(node['attrs']));
       _collectInline(node['content'], buf);
     }

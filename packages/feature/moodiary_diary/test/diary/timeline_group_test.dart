@@ -5,7 +5,7 @@ import 'package:moodiary_models/moodiary_models.dart';
 DiarySummary diary(DateTime time, {DateTime? modified, String id = 'x'}) =>
     DiarySummary(
       id: id,
-      title: '',
+      heading: '',
       contentPreview: '',
       time: time,
       lastModified: modified ?? time,

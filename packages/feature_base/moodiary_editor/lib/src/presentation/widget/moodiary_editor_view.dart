@@ -27,9 +27,6 @@ class MoodiaryEditorView extends ConsumerStatefulWidget {
   final ValueChanged<String>? onChanged;
   final void Function(String content, String plainText)? onChangedWithText;
 
-  final String initialTitle;
-  final ValueChanged<String>? onTitleChanged;
-
   final MoodiaryEditorController? controller;
 
   final ValueChanged<int>? onActiveHeadingChanged;
@@ -71,8 +68,6 @@ class MoodiaryEditorView extends ConsumerStatefulWidget {
     this.onMetadataChanged,
     this.onChanged,
     this.onChangedWithText,
-    this.initialTitle = '',
-    this.onTitleChanged,
     this.controller,
     this.onActiveHeadingChanged,
     this.editable = true,
@@ -311,17 +306,8 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
   }
 
   String _candidateLabel(Diary d) {
-    final title = d.title.trim();
-    if (title.isNotEmpty) return title;
-    final date = TimeFormat.isoDate(d.time);
-    final snippet = MediaMarkup.strip(d.contentText)
-        .trim()
-        .replaceAll(RegExp(r'\s+'), ' ');
-    if (snippet.isEmpty) return date;
-    final clipped = snippet.length > 16
-        ? '${snippet.substring(0, 16)}…'
-        : snippet;
-    return '$date · $clipped';
+    final snippet = diarySnippet(d.contentText, maxChars: 16);
+    return snippet.isEmpty ? TimeFormat.isoDate(d.time) : snippet;
   }
 
   @override
@@ -345,10 +331,8 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
       initialContent: widget.initialContent,
       initialContentText: widget.initialContentText,
       onMetadataChanged: widget.onMetadataChanged,
-      initialTitle: widget.initialTitle,
       onChanged: widget.onChanged,
       onChangedWithText: widget.onChangedWithText,
-      onTitleChanged: widget.onTitleChanged,
       onActiveHeadingChanged: widget.onActiveHeadingChanged,
       onUrlTap: _openUrl,
       onAttachmentTap: _openAttachment,

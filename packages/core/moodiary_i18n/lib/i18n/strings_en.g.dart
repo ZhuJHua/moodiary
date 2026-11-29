@@ -398,7 +398,7 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get toolCreateTitle => 'Create diary';
 	@override String get toolCreateDes => 'Saves content as a new local diary entry when you ask.';
 	@override String get toolUpdateTitle => 'Edit diary';
-	@override String get toolUpdateDes => 'Change the title, body, mood or category of diaries, several at a time.';
+	@override String get toolUpdateDes => 'Change the body, mood or category of diaries, several at a time.';
 	@override String get toolDeleteTitle => 'Delete diary';
 	@override String get toolDeleteDes => 'Move diaries to the recycle bin, where you can restore them.';
 	@override String get toolListCategoriesTitle => 'View categories';
@@ -515,7 +515,6 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get approvalConfirmTrash => 'Move to recycle bin';
 	@override String get approvalConfirmDelete => 'Delete';
 	@override String get approvalConfirmRemember => 'Remember';
-	@override String get approvalFieldTitle => 'Title';
 	@override String get approvalFieldCategory => 'Category';
 	@override String get approvalFieldContent => 'Text';
 	@override String get approvalFieldAppend => 'Append';
@@ -543,7 +542,6 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String toolMatched({required Object count}) => '${count} entries';
 	@override String toolRead({required Object count}) => '${count} in full';
 	@override String toolListed({required Object count}) => '${count} items';
-	@override String get toolUntitled => 'Untitled';
 	@override String get toolUpdated => 'Updated';
 	@override String get toolTrashed => 'Moved to recycle bin';
 	@override String toolTrashedCount({required Object count}) => '${count} moved to recycle bin';
@@ -665,7 +663,7 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get graphColorBy => 'Color by';
 	@override String get graphColorByTime => 'Time';
 	@override String get graphColorByPlain => 'Plain';
-	@override String get graphShowLabels => 'Show titles';
+	@override String get graphShowLabels => 'Show entry previews';
 	@override String get graphResetCamera => 'Fit to view';
 	@override String get graphEmptyTitle => 'No links yet';
 	@override String get graphEmptyDesc => 'Type [[ in a diary to reference another one, and they\'ll show up here';
@@ -979,10 +977,9 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String get mergeIntoOneFile => 'Merge into one file';
 	@override String get mergeSubtitle => 'When off, one file per entry';
 	@override String get fileNameTemplate => 'File name template';
-	@override String fileNameTemplateHint({required Object date, required Object title, required Object id}) => 'Available placeholders: ${date} date, ${title} title, ${id} entry id';
+	@override String fileNameTemplateHint({required Object date, required Object title, required Object id}) => 'Available placeholders: ${date} date, ${title} content snippet, ${id} entry id';
 	@override String get templateEmpty => 'Template can\'t be empty';
 	@override String get sectionContent => 'Content';
-	@override String get includeTitle => 'Title';
 	@override String get includeMeta => 'Date and weather';
 	@override String get mediaEmbed => 'Embed images';
 	@override String get mediaPlaceholder => 'Placeholder text only';
@@ -1061,7 +1058,7 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String get importSpec => 'Format';
 	@override String get importSpecEntries => 'Every .md file at the top level of the zip is one entry; a single .md file also works.';
 	@override String get importSpecAssets => 'Put images, videos and audio under assets/ (subfolders allowed) and reference them with relative paths.';
-	@override String get importSpecFrontMatter => 'An optional front matter at the top may set title, time, mood, category, tags, weather and position. Without it, the title comes from the first level-1 heading or the file name, and the time from a date at the start of the file name.';
+	@override String get importSpecFrontMatter => 'An optional front matter at the top may set title, time, mood, category, tags, weather and position. A legacy title becomes a level-1 heading. A date at the start of the file name supplies a missing time.';
 	@override String get importSpecRoundTrip => 'Markdown exported by this app without merging can be imported back directly; merged single-file exports are not supported.';
 	@override String get importSpecExample => 'diaries.zip\n├── 2026-09-06-sunny.md\n├── 2026-09-07-walk.md\n└── assets/\n    ├── image/a.jpg\n    └── video/b.mp4\n\n2026-09-06-sunny.md\n---\ntitle: "Sunny"\ntime: 2026-09-06T10:30:00+08:00\nmood: good\ncategory: "Life"\ntags: ["weekend"]\n---\n\nWent out for a walk today.\n![](assets/image/a.jpg)';
 	@override String importRunButton({required Object count}) => 'Import ${count} entries';
@@ -1911,7 +1908,6 @@ class _Translations$editor$content$en extends Translations$editor$content$zh {
 	@override String get videoProgress => 'Video progress';
 	@override String get codeCopy => 'Copy';
 	@override String get codeCopied => 'Copied';
-	@override String get titlePlaceholder => 'Title';
 	@override String get bodyPlaceholder => 'Text';
 	@override String get codeAutoDetect => 'Auto-detect';
 	@override String get plainText => 'Plain text';

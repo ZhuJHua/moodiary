@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_card_parts.dart';
 import 'package:moodiary_diary/src/presentation/widget/timeline_tile.dart';
@@ -13,16 +14,20 @@ import 'package:moodiary_platform/moodiary_platform.dart';
 final _mui = buildMuiTheme(brightness: Brightness.light);
 
 Diary diary({
-  String title = 'T',
+  String text = 'body',
   DiaryMood? mood,
   DiaryWeather? weather,
   List<String> audio = const [],
   List<String> video = const [],
 }) => Diary(
   id: 'test',
-  title: title,
-  content: '',
-  contentText: 'body',
+  content: TiptapContent.ensureMedia(
+    TiptapContent.wrapPlainText(text),
+    images: const [],
+    audios: audio,
+    videos: video,
+  ),
+  contentText: text,
   time: DateTime(2026, 7, 20, 9, 15),
   lastModified: DateTime(2026, 7, 20, 9, 15),
   show: true,
@@ -96,12 +101,12 @@ void main() {
     expect(find.textContaining('9:15'), findsOneWidget);
   });
 
-  testWidgets('selection mark leaves room for the title', (t) async {
+  testWidgets('selection mark leaves room for the preview', (t) async {
     await t.pumpWidget(
       wrap(
         tile(
           d: diary(
-            title: 'A long title that should leave room for the mark ' * 20,
+            text: 'A long preview that should leave room for the mark ' * 20,
           ),
           selecting: true,
           selected: true,
@@ -111,7 +116,7 @@ void main() {
     expect(find.byType(MSelectMark), findsOneWidget);
     expect(find.byIcon(LucideIcons.check), findsOneWidget);
     expect(
-      t.getTopRight(find.textContaining('A long title')).dx,
+      t.getTopRight(find.textContaining('A long preview')).dx,
       lessThan(t.getTopLeft(find.byType(MSelectMark)).dx),
     );
   });
@@ -138,7 +143,8 @@ void main() {
     );
     final cell = find.byType(DiaryMediaCell);
     final size = t.getSize(cell);
-    expect(size.width / size.height, closeTo(1.6, 0.01));
+    expect(size.width, greaterThan(size.height));
+    expect(size.height, lessThanOrEqualTo(148));
     expect(find.byIcon(LucideIcons.video), findsOneWidget);
     expect(find.textContaining('厦门 环岛路'), findsOneWidget);
     expect(
@@ -147,7 +153,7 @@ void main() {
     );
   });
 
-  testWidgets('timeline media uses three square columns', (t) async {
+  testWidgets('timeline media uses three compact columns', (t) async {
     for (final count in [2, 5]) {
       await t.pumpWidget(
         wrap(
@@ -172,16 +178,19 @@ void main() {
         t.widget<DiaryMediaCell>(cells.first).width,
         closeTo(first.width, 0.01),
       );
-      expect(first.width, first.height);
+      expect(first.height, lessThanOrEqualTo(84));
       expect(t.getRect(cells.at(1)).left - first.right, closeTo(4, 0.01));
       expect(find.text('+2'), count == 5 ? findsOneWidget : findsNothing);
     }
   });
 
-  testWidgets('title is optional — body still renders without it', (t) async {
-    await t.pumpWidget(wrap(tile(d: diary(title: ''))));
+  testWidgets('empty entries omit the preview and keep the timestamp', (
+    t,
+  ) async {
+    await t.pumpWidget(wrap(tile(d: diary(text: ''))));
     expect(t.takeException(), isNull);
-    expect(find.text('body'), findsOneWidget);
+    expect(find.byType(DiaryPreviewText), findsNothing);
+    expect(find.textContaining('9:15'), findsOneWidget);
   });
 
   for (final (upper, lower) in <(DiaryMood?, DiaryMood?)>[
@@ -197,8 +206,8 @@ void main() {
       addTearDown(t.view.reset);
 
       const boundaryKey = ValueKey('axis-probe');
-      final top = diary(title: '', mood: upper);
-      final bottom = diary(title: '', mood: lower);
+      final top = diary(mood: upper);
+      final bottom = diary(mood: lower);
 
       await t.pumpWidget(
         wrap(
@@ -243,8 +252,8 @@ void main() {
       final bytes = data!.bytes;
       final width = data.width;
 
-      // 轴心 x：日期列 30 + 间隙 8 + 轴列 20 的中点。
-      const axisX = 48;
+      // 轴心 x：日期列 28 + 间隙 6 + 轴列 16 的中点。
+      const axisX = 42;
       (int, int, int) pixelAt(int y) {
         final offset = (y * width + axisX) * 4;
         return (
@@ -277,7 +286,10 @@ void main() {
         await t.pumpWidget(
           wrap(
             tile(
-              d: diary(mood: null),
+              d: diary().copyWith(
+                content: MarkdownToTiptap.convert('# Heading')!,
+                contentText: 'Heading',
+              ),
               dayStart: big,
               hasAbove: true,
               moodBelow: .great,
@@ -317,14 +329,14 @@ void main() {
         }
 
         final context = t.element(find.byType(DiaryTimelineTile));
-        final style = context.theme.typography.titleMedium.emphasized.onSurface;
-        // 条目顶部留白 4 + 内容上内边距 6，再到标题首行中线
-        final dotY = 4 + 6 + diaryScaledLineHeight(context, style) / 2;
-        expect(pixel(48, dotY).a, 0, reason: 'the center must stay hollow');
-        expect(pixel(48, dotY + (big ? 5 : 3.5)), scheme.outline);
-        expect(pixel(48, 1), scheme.outlineVariant);
+        final style = DiaryPreviewText.headingStyleOf(context);
+        // 条目顶部留白 4 + 内容上内边距 5，再到标题首行中线
+        final dotY = 4 + 5 + diaryScaledLineHeight(context, style) / 2;
+        expect(pixel(42, dotY).a, 0, reason: 'the center must stay hollow');
+        expect(pixel(42, dotY + (big ? 5 : 3.5)), scheme.outline);
+        expect(pixel(42, 1), scheme.outlineVariant);
         expect(
-          pixel(48, size.height - 2),
+          pixel(42, size.height - 2),
           isSameColorAs(
             DiaryMood.great.colorOf(t.element(find.byType(DiaryTimelineTile))),
             threshold: 0.08,

@@ -5,10 +5,12 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_lint/testing.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:sqlite3_simple/sqlite3_simple.dart';
+import 'package:sqlite3_vec/sqlite3_vec.dart';
 
 import 'drift/moodiary/generated/schema.dart';
 import 'drift/moodiary/generated/schema_v1.dart' as v1;
@@ -22,6 +24,7 @@ void main() {
   late SchemaVerifier verifier;
 
   setUpAll(() {
+    loadSqliteVec();
     loadSimpleExtension();
     installJiebaDict();
     verifier = SchemaVerifier(GeneratedHelper());
@@ -207,7 +210,8 @@ void main() {
     await verifier.migrateAndValidate(db, 4);
     final hit = (await DiaryRepository(db).searchDiaries(query: '苹果')).single;
     expect(hit.diary.id, 'd1', reason: "'rebuild' 从 diaries 重灌了整个索引");
-    expect(hit.titleHighlight, '关于${marked('苹果')}的日记');
+    expect(hit.excerpt, contains(marked('苹果')));
+    expect(hit.diary.contentText, '关于苹果的日记\n早上吃了一个苹果，味道不错');
     await db.close();
   });
 
@@ -299,6 +303,13 @@ void main() {
     );
     final keys = await db.customSelect('SELECT "key" FROM tombstones').get();
     expect(keys.map((r) => r.read<String>('key')), ['d:gone']);
+    final repo = DiaryRepository(db);
+    addTearDown(repo.dispose);
+    final items = await repo.getMediaItems(type: .audio);
+    expect(
+      {for (final item in items) item.fileName: item.name},
+      {'audio-1.m4a': '晨间录音', 'audio-2.m4a': '已有名', 'audio-3.m4a': null},
+    );
     await db.close();
   });
 
@@ -425,9 +436,7 @@ void main() {
     },
   );
 
-  test('v3 tags and category tombstones migrate with released triggers installed', () async {
-    final schema = await verifier.schemaAt(3);
-    final old = v3.DatabaseAtV3(schema.newConnection());
+  Future<void> installV3Triggers(v3.DatabaseAtV3 old) async {
     final snapshot = jsonDecode(
       await File(
         '$repoRoot/packages/feature_base/moodiary_data/drift_schemas/moodiary/drift_schema_v3.json',
@@ -438,6 +447,134 @@ void main() {
         await old.customStatement(entity['data']['sql'] as String);
       }
     }
+  }
+
+  test(
+    'v3 documents migrate in place and invalidate derived indexes',
+    () async {
+      final schema = await verifier.schemaAt(3);
+      final old = v3.DatabaseAtV3(schema.newConnection());
+      await installV3Triggers(old);
+      final rows = [
+        (
+          0,
+          'md',
+          'markdown',
+          'Heading',
+          '# **Head**ing\n\n[Trip](moodiary://diary/target)',
+          '',
+        ),
+        (2, 'delta', 'richText', 'Quill', '[{"insert":"delta body\\n"}]', ''),
+        (4, 'hidden', 'tiptap', 'Hidden', '', 'recovered body'),
+        (
+          8,
+          'modern',
+          'tiptap',
+          'obsolete',
+          TiptapContent.wrapPlainText('modern body'),
+          '',
+        ),
+        (12, 'only', 'tiptap', 'Loneword', '', ''),
+        for (var rid = 20; rid <= 120; rid++)
+          (rid, 'page-$rid', 'tiptap', 'Legacy $rid', '', ''),
+      ];
+      for (final (rid, id, type, title, content, text) in rows) {
+        await old.customStatement(
+          'INSERT INTO diaries (rid,id,type,title,content,content_text,time,last_modified,show) VALUES (?,?,?,?,?,?,?,?,?)',
+          [
+            rid,
+            id,
+            type,
+            title,
+            content,
+            text,
+            123,
+            456 + rid,
+            id == 'hidden' ? 0 : 1,
+          ],
+        );
+      }
+      await old.customStatement(
+        "INSERT INTO diary_media (diary_id,kind,seq,file_name) VALUES ('hidden','image',0,'photo.jpg')",
+      );
+      await old.customStatement(
+        "INSERT INTO diary_chunks (diary_id,seq,start_off,len,text_hash) VALUES ('md',0,-1,7,'old')",
+      );
+      await old.customStatement(
+        'CREATE VIRTUAL TABLE vec_diary_chunks USING vec0(embedding float[2])',
+      );
+      await old.close();
+      final db = MoodiaryDatabase.forTesting(schema.newConnection());
+      addTearDown(db.close);
+      await verifier.migrateAndValidate(db, 4);
+      final migrated = {
+        for (final row in await db.select(db.diaries).get()) row.id: row,
+      };
+      for (final (rid, id, _, _, _, _) in rows) {
+        final row = migrated[id]!;
+        expect(
+          (
+            row.rid,
+            row.lastModified,
+            row.type,
+            TiptapContent.rawVersion(row.content),
+          ),
+          (rid, 456 + rid, 'tiptap', 3),
+        );
+        expect(row.contentText, TiptapContent.parse(row.content).plainText);
+        expect(row.heading, TiptapContent.extractLeadHeading(row.content));
+      }
+      expect(migrated['page-120']!.heading, 'Legacy 120');
+      expect(migrated['md']!.contentText, 'Heading\nTrip');
+      expect(migrated['delta']!.contentText, 'Quill\ndelta body');
+      expect(migrated['modern']!.contentText, 'modern body');
+      final hidden = migrated['hidden']!;
+      expect((hidden.show, hidden.contentText), (0, 'Hidden\nrecovered body'));
+      expect(TiptapContent.parse(hidden.content).media.images, ['photo.jpg']);
+      final link = await db.select(db.diaryLinks).getSingle();
+      expect((link.srcId, link.dstId), ('md', 'target'));
+      expect(await db.select(db.diaryChunks).get(), isEmpty);
+      expect(
+        await db
+            .customSelect(
+              "SELECT 1 FROM sqlite_master WHERE name='vec_diary_chunks'",
+            )
+            .get(),
+        isEmpty,
+      );
+      expect(
+        (await db.select(db.embedQueue).get()).map((row) => row.diaryId),
+        unorderedEquals(migrated.keys),
+      );
+      final repo = DiaryRepository(db);
+      expect(
+        (await repo.searchDiaries(query: 'Loneword')).single.excerpt,
+        contains(marked('Loneword')),
+      );
+      await db.customStatement(
+        "UPDATE diaries SET content_text='replacement' WHERE id='only'",
+      );
+      expect(await repo.searchDiaries(query: 'Loneword'), isEmpty);
+      expect(
+        (await repo.searchDiaries(query: 'replacement')).single.diary.id,
+        'only',
+      );
+      await db.customStatement("DELETE FROM diaries WHERE id='only'");
+      expect(
+        await db
+            .customSelect(
+              "SELECT rowid FROM diary_fts WHERE diary_fts MATCH 'replacement'",
+            )
+            .get(),
+        isEmpty,
+      );
+    },
+  );
+
+  test('v3 tags and category tombstones migrate with released triggers installed', () async {
+    final schema = await verifier.schemaAt(3);
+    final old = v3.DatabaseAtV3(schema.newConnection());
+    await installV3Triggers(old);
     for (final (id, show) in [('a', 1), ('b', 0)]) {
       await old
           .into(old.diaries)

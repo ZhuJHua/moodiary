@@ -84,15 +84,14 @@ void main() {
     late Diary b;
     late Diary hidden;
 
-    Diary diary(String title, {bool show = true}) => Diary.create(
-      title: title,
-      content: '',
-      contentText: '$title 的正文',
+    Diary diary(String text, {bool show = true}) => Diary.create(
+      content: text,
+      contentText: text,
       mood: null,
       imageName: const [],
       audioName: const [],
       videoName: const [],
-      type: .richText,
+      type: .markdown,
     ).copyWith(show: show);
 
     setUp(() async {
@@ -148,13 +147,13 @@ void main() {
     test('写类工具：创建、修改、删除各自成组，写优先于读', () async {
       final created = await run(AssistantTool.createDiary, {
         'items': [
-          {'title': '新的一篇', 'content': '正文'},
+          {'content': '正文'},
         ],
       });
       final updated = await run(AssistantTool.updateDiary, {
         'items': [
-          {'id': a.id, 'title': '搬家（改）'},
-          {'id': 'missing-id-0000000000', 'title': 'x'},
+          {'id': a.id, 'append': '搬家（改）'},
+          {'id': 'missing-id-0000000000', 'append': 'x'},
         ],
       });
       final deleted = await run(AssistantTool.deleteDiary, {

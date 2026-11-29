@@ -1997,7 +1997,6 @@ final class Schema4 extends i0.VersionedSchema {
         _column_2,
         _column_3,
         _column_4,
-        _column_5,
         _column_6,
         _column_7,
         _column_8,
@@ -2011,6 +2010,7 @@ final class Schema4 extends i0.VersionedSchema {
         _column_16,
         _column_17,
         _column_92,
+        _column_93,
       ],
       attachedDatabase: database,
     ),
@@ -2211,7 +2211,7 @@ final class Schema4 extends i0.VersionedSchema {
         _column_9,
         _column_70,
         _column_71,
-        _column_93,
+        _column_94,
       ],
       attachedDatabase: database,
     ),
@@ -2287,7 +2287,7 @@ final class Schema4 extends i0.VersionedSchema {
       withoutRowId: false,
       isStrict: false,
       tableConstraints: [],
-      columns: [_column_27, _column_28, _column_93, _column_9],
+      columns: [_column_27, _column_28, _column_94, _column_9],
       attachedDatabase: database,
     ),
     alias: null,
@@ -2302,7 +2302,7 @@ final class Schema4 extends i0.VersionedSchema {
       withoutRowId: false,
       isStrict: false,
       tableConstraints: ['PRIMARY KEY(diary_id, seq)'],
-      columns: [_column_81, _column_21, _column_94],
+      columns: [_column_81, _column_21, _column_95],
       attachedDatabase: database,
     ),
     alias: null,
@@ -2326,8 +2326,8 @@ final class Schema4 extends i0.VersionedSchema {
   late final Shape29 diaryFts = Shape29(
     source: i0.VersionedVirtualTable(
       entityName: 'diary_fts',
-      moduleAndArgs: 'fts5(title, content_text, tags_text, content=\'diaries\', content_rowid=\'rid\', tokenize=\'simple\')',
-      columns: [_column_88, _column_89, _column_95],
+      moduleAndArgs: 'fts5(content_text, tags_text, content=\'diaries\', content_rowid=\'rid\', tokenize=\'simple\')',
+      columns: [_column_89, _column_96],
       attachedDatabase: database,
     ),
     alias: null,
@@ -2353,8 +2353,6 @@ class Shape25 extends i0.VersionedTable {
       columnsByName['id']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<String> get categoryId =>
       columnsByName['category_id']! as i1.GeneratedColumn<String>;
-  i1.GeneratedColumn<String> get title =>
-      columnsByName['title']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<String> get content =>
       columnsByName['content']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<String> get contentText =>
@@ -2379,11 +2377,22 @@ class Shape25 extends i0.VersionedTable {
       columnsByName['weather_temp']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<String> get weatherText =>
       columnsByName['weather_text']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get heading =>
+      columnsByName['heading']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<String> get tagsText =>
       columnsByName['tags_text']! as i1.GeneratedColumn<String>;
 }
 
 i1.GeneratedColumn<String> _column_92(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'heading',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL DEFAULT \'\'',
+      defaultValue: const i1.CustomExpression('\'\''),
+    );
+i1.GeneratedColumn<String> _column_93(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'tags_text',
       aliasedName,
@@ -2409,7 +2418,7 @@ class Shape26 extends i0.VersionedTable {
       columnsByName['deleted']! as i1.GeneratedColumn<int>;
 }
 
-i1.GeneratedColumn<int> _column_93(String aliasedName) =>
+i1.GeneratedColumn<int> _column_94(String aliasedName) =>
     i1.GeneratedColumn<int>(
       'deleted',
       aliasedName,
@@ -2441,7 +2450,7 @@ class Shape28 extends i0.VersionedTable {
       columnsByName['tag_id']! as i1.GeneratedColumn<String>;
 }
 
-i1.GeneratedColumn<String> _column_94(String aliasedName) =>
+i1.GeneratedColumn<String> _column_95(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'tag_id',
       aliasedName,
@@ -2452,15 +2461,13 @@ i1.GeneratedColumn<String> _column_94(String aliasedName) =>
 
 class Shape29 extends i0.VersionedVirtualTable {
   Shape29({required super.source, required super.alias}) : super.aliased();
-  i1.GeneratedColumn<String> get title =>
-      columnsByName['title']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<String> get contentText =>
       columnsByName['content_text']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<String> get tagsText =>
       columnsByName['tags_text']! as i1.GeneratedColumn<String>;
 }
 
-i1.GeneratedColumn<String> _column_95(String aliasedName) =>
+i1.GeneratedColumn<String> _column_96(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'tags_text',
       aliasedName,

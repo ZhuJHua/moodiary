@@ -8,7 +8,7 @@ enum DiaryCitationState { loading, ready, recycled, missing }
 class DiaryCitationCard extends StatelessWidget {
   final DiaryCitationState state;
   final DateTime? time;
-  final String title;
+  final String preview;
   final DiaryMood? mood;
   final String? weatherIcon;
   final VoidCallback? onTap;
@@ -20,7 +20,7 @@ class DiaryCitationCard extends StatelessWidget {
     super.key,
     required this.state,
     this.time,
-    this.title = '',
+    this.preview = '',
     this.mood,
     this.weatherIcon,
     this.onTap,
@@ -82,15 +82,17 @@ class DiaryCitationCard extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 2),
-          Text(
-            title.trim().isEmpty ? l10n.common.untitled : title.trim(),
-            maxLines: 1,
-            overflow: .ellipsis,
-            style: muted
-                ? typography.bodySmall.onSurfaceVariant
-                : typography.bodySmall.onSurface,
-          ),
+          if (preview.trim().isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              preview.trim(),
+              maxLines: 1,
+              overflow: .ellipsis,
+              style: muted
+                  ? typography.bodySmall.onSurfaceVariant
+                  : typography.bodySmall.onSurface,
+            ),
+          ],
         ],
       ),
     };

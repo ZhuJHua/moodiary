@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -258,6 +259,23 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
     if (picked != null) setState(() => _range = picked);
   }
 
+  Widget _diaryTile(Diary diary) {
+    final snippet = diarySnippet(diary.contentText, maxChars: 48);
+    final date = _date(diary.time.toLocal());
+    return CheckboxListTile(
+      value: _pickedIds.contains(diary.id),
+      title: Text(
+        snippet.isEmpty ? date : snippet,
+        maxLines: 1,
+        overflow: .ellipsis,
+      ),
+      subtitle: snippet.isEmpty ? null : Text(date),
+      onChanged: (picked) => setState(() {
+        picked == true ? _pickedIds.add(diary.id) : _pickedIds.remove(diary.id);
+      }),
+    );
+  }
+
   Widget _diaryList(Translations l10n) {
     final scheme = context.theme.colors;
     return Card.filled(
@@ -280,21 +298,7 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
             }),
           ),
           const Divider(height: 1),
-          for (final diary in _diaries)
-            CheckboxListTile(
-              value: _pickedIds.contains(diary.id),
-              title: Text(
-                diary.title.trim().isEmpty ? l10n.common.untitled : diary.title,
-                maxLines: 1,
-                overflow: .ellipsis,
-              ),
-              subtitle: Text(_date(diary.time.toLocal())),
-              onChanged: (v) => setState(() {
-                v == true
-                    ? _pickedIds.add(diary.id)
-                    : _pickedIds.remove(diary.id);
-              }),
-            ),
+          for (final diary in _diaries) _diaryTile(diary),
         ],
       ),
     );

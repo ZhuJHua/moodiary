@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_editor/src/toolbar/divider_picker.dart';
 import 'package:moodiary_editor/src/toolbar/editor_toolbar_host.dart';
@@ -99,7 +100,7 @@ void main() {
   });
 
   testWidgets(
-    'Find shortcut focuses query, preserves diary, Escape restores source body or title',
+    'Find shortcut focuses query, preserves diary, Escape restores body selection',
     (tester) async {
       final c = MoodiaryEditorController();
       await tester.pumpWidget(
@@ -115,7 +116,6 @@ void main() {
               Expanded(
                 child: MoodiaryEditor(
                   controller: c,
-                  initialTitle: 'Title',
                   initialContent: _json([_p('Body text')]),
                 ),
               ),
@@ -132,116 +132,53 @@ void main() {
           }.contains(defaultTargetPlatform)
           ? LogicalKeyboardKey.metaLeft
           : LogicalKeyboardKey.controlLeft;
-      for (final title in [false, true]) {
-        if (title) {
-          await c.focusTitle();
-        } else {
-          await c.focus();
-          editor.setSelection(const ft.TextSelection(2, 5));
-        }
-        await tester.pump();
-        final before = editor.json;
-        await tester.sendKeyDownEvent(mod);
-        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-        await tester.sendKeyUpEvent(mod);
-        await tester.pump();
-        await tester.pump();
-        expect(c.searchOpen.value, true);
-        final query = find
-            .descendant(
-              of: find.byType(EditorFindBar),
-              matching: find.byType(EditableText),
-            )
-            .first;
-        expect(
-          tester.widget<EditableText>(query).focusNode.hasPrimaryFocus,
-          true,
-        );
-        await tester.enterText(query, 'Body');
-        await tester.pump(const Duration(milliseconds: 250));
-        expect(editor.json, before);
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-        await settleEditor(tester);
-        expect(c.searchOpen.value, false);
-        expect(
-          c.focusTarget.value,
-          title ? EditorFocusTarget.title : EditorFocusTarget.editor,
-        );
-        if (!title) {
-          expect(editor.state.selection, const ft.TextSelection(2, 5));
-        }
-      }
+      await c.focus();
+      editor.setSelection(const ft.TextSelection(2, 5));
+      await tester.pump();
+      final before = editor.json;
+      await tester.sendKeyDownEvent(mod);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(mod);
+      await tester.pump();
+      await tester.pump();
+      expect(c.searchOpen.value, true);
+      final query = find
+          .descendant(
+            of: find.byType(EditorFindBar),
+            matching: find.byType(EditableText),
+          )
+          .first;
+      expect(
+        tester.widget<EditableText>(query).focusNode.hasPrimaryFocus,
+        true,
+      );
+      await tester.enterText(query, 'Body');
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(editor.json, before);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settleEditor(tester);
+      expect(c.searchOpen.value, false);
+      expect(c.focusTarget.value, EditorFocusTarget.editor);
+      expect(editor.state.selection, const ft.TextSelection(2, 5));
       await tester.pumpWidget(const SizedBox());
     },
     variant: interactionPlatforms,
   );
 
-  testWidgets(
-    'title stays primary on keyboard re-show; visual arrows, Enter and Tab bridge surfaces',
-    (tester) async {
-      final c = MoodiaryEditorController();
-      await tester.pumpWidget(
-        _app(
-          MoodiaryEditor(
-            controller: c,
-            initialTitle: 'Title',
-            initialContent: _json([_p('Body text')]),
-          ),
-        ),
-      );
-      await settleEditor(tester);
-      await c.focusTitle();
-      await tester.pump();
-      await c.imeTarget.suppressKeyboard(false);
-      await tester.pump();
-      await tester.pump();
-      expect(c.focusTarget.value, EditorFocusTarget.title);
-      expect(_editor(tester).focusNode!.hasPrimaryFocus, false);
-      for (final key in [
-        LogicalKeyboardKey.enter,
-        LogicalKeyboardKey.arrowDown,
-        LogicalKeyboardKey.tab,
-      ]) {
-        await tester.sendKeyEvent(key);
-        await tester.pump();
-        expect(c.focusTarget.value, EditorFocusTarget.editor);
-        expect(_editor(tester).controller.state.selection.head, 1);
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-        await settleEditor(tester);
-        expect(c.focusTarget.value, EditorFocusTarget.title);
-        final title = tester.widget<TextField>(
-          find.byKey(const ValueKey('editor-title')),
-        );
-        expect(
-          title.controller!.selection.extentOffset,
-          title.controller!.text.length,
-        );
-      }
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.pump();
-      expect(c.focusTarget.value, EditorFocusTarget.editor);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-      await settleEditor(tester);
-      expect(c.focusTarget.value, EditorFocusTarget.title);
-      final body = _editor(tester).controller.json;
-      final field = find.descendant(
-        of: find.byKey(const ValueKey('editor-title')),
-        matching: find.byType(EditableText),
-      );
-      await tester.enterText(field, 'One\nTwo\r\nThree');
-      expect(
-        tester.widget<EditableText>(field).controller.text,
-        'One Two Three',
-      );
-      expect(_editor(tester).controller.json, body);
-      await tester.pumpWidget(const SizedBox());
-    },
-    variant: interactionPlatforms,
-  );
+  testWidgets('focus requested before attachment opens the editable body', (
+    tester,
+  ) async {
+    final controller = MoodiaryEditorController()..focusWhenReady();
+    Widget editor({required bool readOnly}) =>
+        _app(MoodiaryEditor(controller: controller, readOnly: readOnly));
+    await tester.pumpWidget(editor(readOnly: true));
+    expect(controller.focusTarget.value, EditorFocusTarget.none);
+    await tester.pumpWidget(editor(readOnly: false));
+    await settleEditor(tester);
+    expect(controller.focusTarget.value, EditorFocusTarget.editor);
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets(
     'Cmd/Ctrl K opens link editor and Escape returns body selection',
@@ -307,13 +244,13 @@ void main() {
     expect(_editor(tester).readOnly, isTrue);
     expect(find.text('editor status'), findsNothing);
 
-    await controller.swapDocument(content: _json([_p('valid')]), title: '');
+    await controller.swapDocument(content: _json([_p('valid')]));
     await settleEditor(tester);
     expect(controller.state.value.contentError, isFalse);
     expect(_editor(tester).readOnly, isFalse);
     expect(find.text('editor status'), findsOneWidget);
 
-    await controller.swapDocument(content: '{broken', title: '');
+    await controller.swapDocument(content: '{broken');
     await settleEditor(tester);
     expect(controller.state.value.contentError, isTrue);
     expect(_editor(tester).readOnly, isTrue);
@@ -463,10 +400,7 @@ void main() {
       expect(find.byIcon(LucideIcons.x), findsNothing);
       pending = Completer<HtmlClipboardContent>();
       final paste = editor.onPasteClipboard!();
-      await controller.swapDocument(
-        content: _json([_p('new diary')]),
-        title: 'New',
-      );
+      await controller.swapDocument(content: _json([_p('new diary')]));
       pending.complete(content);
       await paste;
       await tester.pump();
@@ -503,7 +437,7 @@ void main() {
     await controller.focus();
     await tester.pump();
     expect(enabled, [true]);
-    await controller.focusTitle();
+    await controller.blur();
     await tester.pump();
     expect(enabled, [true, false]);
     await tester.pumpWidget(const SizedBox());
@@ -896,71 +830,40 @@ void main() {
     },
   );
 
-  testWidgets(
-    'title commits through TextInput channel, body API, panel and engine remain stable',
-    (tester) async {
-      final controller = MoodiaryEditorController(),
-          titles = <String>[],
-          saved = <String>[];
-      Widget content() => _app(
-        MoodiaryEditor(
-          key: const ValueKey('editor'),
-          controller: controller,
-          initialContent: _json([_p('Body')]),
-          onTitleChanged: titles.add,
-          onChanged: saved.add,
-        ),
-      );
-      await tester.pumpWidget(content());
-      await settleEditor(tester);
-      await tester.tap(find.byKey(const ValueKey('editor-title')));
-      await tester.pump();
-      tester.testTextInput.updateEditingValue(
-        const TextEditingValue(
-          text: 'Title',
-          selection: TextSelection.collapsed(offset: 5),
-          composing: TextRange(start: 0, end: 5),
-        ),
-      );
-      await tester.pump();
-      expect(titles, isEmpty);
-      tester.testTextInput.updateEditingValue(
-        const TextEditingValue(
-          text: 'Title',
-          selection: TextSelection.collapsed(offset: 5),
-        ),
-      );
-      await tester.pump();
-      expect(titles, ['Title']);
-      final bodyBefore = _editor(tester).controller.json;
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await tester.pump();
-      expect(_editor(tester).controller.json, bodyBefore);
-      expect(_editor(tester).controller.state.storedMarks, isNull);
-      expect(controller.focusTarget.value, EditorFocusTarget.title);
-      await controller.focus();
-      await tester.pump();
-      final ftController = _editor(tester).controller;
-      ftController.setSelection(const ft.TextSelection(1, 5));
-      await controller.holdSelection();
-      await controller.imeTarget.suppressKeyboard(true);
-      await tester.pump();
-      expect(_editor(tester).keyboardEnabled, false);
-      expect(_editor(tester).focusNode!.hasFocus, true);
-      await controller.exec(EditorCommand.toggleBold);
-      await controller.flush();
-      expect(saved, hasLength(1));
-      expect(controller.state.value.has(EditorMark.bold), true);
-      await controller.imeTarget.suppressKeyboard(false);
-      await tester.pumpWidget(content());
-      await tester.pump();
-      expect(_editor(tester).controller, same(ftController));
-      expect(_editor(tester).keyboardEnabled, true);
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
+  testWidgets('body selection and engine survive panel and keyboard switches', (
+    tester,
+  ) async {
+    final controller = MoodiaryEditorController(), saved = <String>[];
+    Widget content() => _app(
+      MoodiaryEditor(
+        key: const ValueKey('editor'),
+        controller: controller,
+        initialContent: _json([_p('Body')]),
+        onChanged: saved.add,
+      ),
+    );
+    await tester.pumpWidget(content());
+    await settleEditor(tester);
+    await controller.focus();
+    await tester.pump();
+    final ftController = _editor(tester).controller;
+    ftController.setSelection(const ft.TextSelection(1, 5));
+    await controller.holdSelection();
+    await controller.imeTarget.suppressKeyboard(true);
+    await tester.pump();
+    expect(_editor(tester).keyboardEnabled, false);
+    expect(_editor(tester).focusNode!.hasFocus, true);
+    await controller.exec(EditorCommand.toggleBold);
+    await controller.flush();
+    expect(saved, hasLength(1));
+    expect(controller.state.value.has(EditorMark.bold), true);
+    await controller.imeTarget.suppressKeyboard(false);
+    await tester.pumpWidget(content());
+    await tester.pump();
+    expect(_editor(tester).controller, same(ftController));
+    expect(_editor(tester).keyboardEnabled, true);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets(
     'suspension holds the selection range and restores body focus after a sheet',
@@ -1049,7 +952,7 @@ void main() {
   );
 
   testWidgets(
-    'metadata callbacks and title scroll together with body; scroll restore and TOC',
+    'metadata scrolls with the body and TOC indices follow navigable rows',
     (tester) async {
       var dates = 0, categories = 0, tags = 0;
       final controller = MoodiaryEditorController();
@@ -1066,19 +969,36 @@ void main() {
           attrs: {'level': 1},
           content: [_schema.node('text', text: 'First')],
         ),
+        TestNodes(_schema).table([
+          _schema.node(
+            'tableRow',
+            content: [
+              TestNodes(_schema).cell([
+                _schema.node(
+                  'heading',
+                  content: [_schema.node('text', text: 'Cell')],
+                ),
+              ]),
+            ],
+          ),
+        ]),
         for (var i = 0; i < 30; i++) _p('Paragraph $i'),
         _schema.node(
-          'heading',
-          attrs: {'level': 2},
-          content: [_schema.node('text', text: 'Last')],
+          'blockquote',
+          content: [
+            _schema.node(
+              'heading',
+              attrs: {'level': 2},
+              content: [_schema.node('text', text: 'Last')],
+            ),
+          ],
         ),
-        _p('end'),
+        for (var i = 0; i < 30; i++) _p('End $i'),
       ];
       await tester.pumpWidget(
         _app(
           MoodiaryEditor(
             controller: controller,
-            initialTitle: 'Diary',
             initialContent: _json(nodes),
             metaJson: meta,
             onPickDate: () => dates++,
@@ -1093,36 +1013,30 @@ void main() {
       await tester.tap(find.text('Personal'));
       await tester.tap(find.byIcon(LucideIcons.hash));
       expect([dates, categories, tags], [1, 1, 1]);
-      final titleTop = tester
-          .getTopLeft(find.byKey(const ValueKey('editor-title')))
-          .dy;
+      final dateTop = tester.getTopLeft(find.text('2026-11-07')).dy;
       final before = _geometry(tester).rowRect(0).top;
       controller.setScrollY(70);
       await tester.pump();
       expect(
-        tester.getTopLeft(find.byKey(const ValueKey('editor-title'))).dy,
-        closeTo(titleTop - 70, .01),
+        tester.getTopLeft(find.text('2026-11-07')).dy,
+        closeTo(dateTop - 70, .01),
       );
       expect(_geometry(tester).rowRect(0).top, closeTo(before - 70, .01));
       expect(controller.getScrollY(), 70);
-      await controller.scrollToHeading(1);
-      await tester.pump();
-      expect(controller.getScrollY(), greaterThan(700));
-      await controller.swapDocument(
-        content: _json(nodes),
-        title: 'Next',
-        scrollY: 100,
+      final headings = TiptapContent.parse(_json(nodes)).headings;
+      expect(headings.map((heading) => heading.text), ['First', 'Last']);
+      await controller.scrollToHeading(
+        headings.indexWhere((heading) => heading.text == 'Last'),
       );
+      await tester.pump();
+      final last = _editor(tester).controller.state.doc
+          .rows()
+          .singleWhere((row) => row.node.textContent == 'Last');
+      expect(_geometry(tester).rowRect(last.position).top, closeTo(0, .01));
+      await controller.swapDocument(content: _json(nodes), scrollY: 100);
       await tester.pump();
       await tester.pump();
       expect(controller.getScrollY(), closeTo(100, .01));
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const ValueKey('editor-title')))
-            .controller!
-            .text,
-        'Next',
-      );
     },
   );
 
@@ -1292,7 +1206,6 @@ void main() {
           MoodiaryEditor(
             controller: controller,
             readOnly: true,
-            initialTitle: 'Read only',
             initialContent: _json(nodes),
             metaJson: jsonEncode({
               'dateText': 'Today',
@@ -1321,12 +1234,7 @@ void main() {
         ),
       );
       await settleEditor(tester);
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const ValueKey('editor-title')))
-            .readOnly,
-        true,
-      );
+      expect(_editor(tester).readOnly, isTrue);
       await tester.tap(find.text('Today'));
       expect(dates, 0);
       final ftController = _editor(tester).controller;

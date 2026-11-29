@@ -4,6 +4,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
@@ -215,7 +216,7 @@ class _MoodInsightsPageState extends ConsumerState<MoodInsightsPage>
                             _scope,
                             bounds.start,
                             bounds.end,
-                            context.l10n.common.untitled,
+                            context.l10n.insights.weekDiaries,
                           )
                         : snapshot.requireData;
                     final scope = data.scope;
@@ -454,16 +455,17 @@ class _MoodInsightsPageState extends ConsumerState<MoodInsightsPage>
                       for (var i = 0; i < 2; i++)
                         Diary(
                           id: 'skeleton-$i',
-                          title: context.l10n.common.untitled,
-                          content: '',
-                          contentText: context.l10n.common.untitled,
+                          content: TiptapContent.wrapPlainText(
+                            context.l10n.insights.weekDiaries,
+                          ),
+                          contentText: context.l10n.insights.weekDiaries,
                           time: day,
                           lastModified: day,
                           show: true,
                           imageName: const [],
                           audioName: const [],
                           videoName: const [],
-                          type: DiaryType.richText.value,
+                          type: DiaryType.tiptap.value,
                         ),
                     ];
                 return MSkeleton(
@@ -514,7 +516,7 @@ class _InsightsData {
     MoodInsightsScope scope,
     DateTime start,
     DateTime end,
-    String title,
+    String preview,
   ) {
     const scores = [4, 3, 5, 2, 4, 1, 3];
     final rows = <MoodInsightEntry>[
@@ -524,8 +526,7 @@ class _InsightsData {
             id: 'skeleton-$i',
             time: moodDayOffset(start, i),
             mood: DiaryMood.fromScore(scores[i % scores.length]),
-            title: title,
-            preview: title,
+            preview: preview,
           ),
     ];
     final summary = summarizeMood(rows);
@@ -723,12 +724,8 @@ class _WeekEntries extends StatelessWidget {
                           .copyWith(fontFeatures: const [.tabularFigures()]),
                     ),
                     Expanded(
-                      child: MediaMarkedText(
-                        entry.title.trim().isNotEmpty
-                            ? entry.title.trim()
-                            : entry.preview.trim().isNotEmpty
-                            ? entry.preview.trim()
-                            : context.l10n.common.untitled,
+                      child: Text(
+                        diarySnippet(entry.preview, maxChars: 60),
                         maxLines: 1,
                         overflow: .ellipsis,
                         style: context.theme.typography.bodyMedium.onSurface,

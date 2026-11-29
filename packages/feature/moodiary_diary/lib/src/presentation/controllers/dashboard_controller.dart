@@ -106,18 +106,32 @@ class DashboardController extends _$DashboardController {
     int Function(int, int) levelOf,
   ) {
     sameDay.sort((a, b) => a.time.compareTo(b.time));
-    final first = sameDay.first;
-    final image = first.imageName.firstOrNull;
-    final video = image == null ? first.videoName.firstOrNull : null;
+    Diary? representative;
+    String? cover;
+    var coverIsVideo = false;
+    var preview = '';
+    for (final diary in sameDay) {
+      if (cover == null) {
+        cover = diary.imageName.firstOrNull ?? diary.videoName.firstOrNull;
+        coverIsVideo = cover != null && diary.imageName.isEmpty;
+      }
+      if (preview.isEmpty) {
+        preview = diarySnippet(diary.contentText, maxChars: 36);
+      }
+      if (cover != null || preview.isNotEmpty) representative ??= diary;
+      if (cover != null && preview.isNotEmpty) break;
+    }
+    final entry = representative ?? sameDay.first;
     return DayWriting(
       count: sameDay.length,
       words: words,
       level: levelOf(sameDay.length, words),
       ids: [for (final d in sameDay) d.id],
-      coverName: image ?? video,
-      coverIsVideo: image == null && video != null,
-      categoryId: first.categoryId,
-      title: first.title,
+      coverName: cover,
+      coverIsVideo: coverIsVideo,
+      categoryId: entry.categoryId,
+      mood: entry.mood,
+      preview: preview,
     );
   }
 
@@ -200,7 +214,8 @@ class DayWriting {
   final bool coverIsVideo;
 
   final String? categoryId;
-  final String title;
+  final String preview;
+  final DiaryMood? mood;
 
   const DayWriting({
     required this.count,
@@ -210,7 +225,8 @@ class DayWriting {
     required this.coverName,
     required this.coverIsVideo,
     required this.categoryId,
-    required this.title,
+    required this.preview,
+    this.mood,
   });
 }
 

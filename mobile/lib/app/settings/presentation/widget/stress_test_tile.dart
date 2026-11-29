@@ -23,6 +23,7 @@ class StressTestTile extends ConsumerStatefulWidget {
 
 class _StressTestTileState extends ConsumerState<StressTestTile> {
   static const _prefix = '『压测』';
+  static final _stressIdPattern = RegExp(r'^stress-\d+-\d+$');
   static const _defaultTotal = 10000;
   static const _minTotal = 2;
   static const _maxTotal = 100000;
@@ -148,6 +149,13 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
     final content = jsonEncode(
       TiptapContent.newDoc([
         {
+          'type': 'heading',
+          'attrs': {'level': 1},
+          'content': [
+            {'type': 'text', 'text': '$_prefix#$i'},
+          ],
+        },
+        {
           'type': 'paragraph',
           'content': [
             for (final t in targets)
@@ -164,7 +172,6 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
     );
     return Diary(
       id: idFor(i),
-      title: '$_prefix#$i',
       content: content,
       contentText: TiptapContent.parse(content).plainText,
       time: time,
@@ -187,7 +194,7 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
       final all = await repository.getAllDiaries();
       final ids = [
         for (final d in all)
-          if (d.title.startsWith(_prefix)) d.id,
+          if (_stressIdPattern.hasMatch(d.id)) d.id,
       ];
       count = ids.length;
       if (ids.isEmpty) {

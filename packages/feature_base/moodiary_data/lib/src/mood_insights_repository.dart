@@ -26,7 +26,7 @@ class MoodInsightsRepository {
   ) async {
     final rows = await _db
         .customSelect(
-          'SELECT id, time, mood_level, title, substr(content_text, 1, 120) AS preview '
+          'SELECT id, time, mood_level, substr(content_text, 1, 240) AS preview '
           'FROM diaries $where '
           'ORDER BY time DESC, id DESC',
           variables: variables,
@@ -39,7 +39,6 @@ class MoodInsightsRepository {
           id: row.read<String>('id'),
           time: dbToTime(row.read<int>('time')),
           mood: DiaryMood.fromScore(row.readNullable<int>('mood_level')),
-          title: row.read<String>('title'),
           preview: row.read<String>('preview'),
         ),
     ];

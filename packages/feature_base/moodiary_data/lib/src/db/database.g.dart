@@ -37,15 +37,6 @@ class Diaries extends Table with TableInfo<Diaries, DiaryRow> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
-  static const VerificationMeta _titleMeta = const VerificationMeta('title');
-  late final GeneratedColumn<String> title = GeneratedColumn<String>(
-    'title',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
   static const VerificationMeta _contentMeta = const VerificationMeta(
     'content',
   );
@@ -170,6 +161,18 @@ class Diaries extends Table with TableInfo<Diaries, DiaryRow> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _headingMeta = const VerificationMeta(
+    'heading',
+  );
+  late final GeneratedColumn<String> heading = GeneratedColumn<String>(
+    'heading',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
   static const VerificationMeta _tagsTextMeta = const VerificationMeta(
     'tagsText',
   );
@@ -187,7 +190,6 @@ class Diaries extends Table with TableInfo<Diaries, DiaryRow> {
     rid,
     id,
     categoryId,
-    title,
     content,
     contentText,
     time,
@@ -200,6 +202,7 @@ class Diaries extends Table with TableInfo<Diaries, DiaryRow> {
     weatherIcon,
     weatherTemp,
     weatherText,
+    heading,
     tagsText,
   ];
   @override
@@ -230,14 +233,6 @@ class Diaries extends Table with TableInfo<Diaries, DiaryRow> {
         _categoryIdMeta,
         categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
       );
-    }
-    if (data.containsKey('title')) {
-      context.handle(
-        _titleMeta,
-        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_titleMeta);
     }
     if (data.containsKey('content')) {
       context.handle(
@@ -338,6 +333,12 @@ class Diaries extends Table with TableInfo<Diaries, DiaryRow> {
         ),
       );
     }
+    if (data.containsKey('heading')) {
+      context.handle(
+        _headingMeta,
+        heading.isAcceptableOrUnknown(data['heading']!, _headingMeta),
+      );
+    }
     if (data.containsKey('tags_text')) {
       context.handle(
         _tagsTextMeta,
@@ -365,10 +366,6 @@ class Diaries extends Table with TableInfo<Diaries, DiaryRow> {
         DriftSqlType.string,
         data['${effectivePrefix}category_id'],
       ),
-      title: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}title'],
-      )!,
       content: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}content'],
@@ -417,6 +414,10 @@ class Diaries extends Table with TableInfo<Diaries, DiaryRow> {
         DriftSqlType.string,
         data['${effectivePrefix}weather_text'],
       ),
+      heading: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}heading'],
+      )!,
       tagsText: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}tags_text'],
@@ -437,7 +438,6 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
   final int rid;
   final String id;
   final String? categoryId;
-  final String title;
   final String content;
   final String contentText;
   final int time;
@@ -450,12 +450,12 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
   final String? weatherIcon;
   final String? weatherTemp;
   final String? weatherText;
+  final String heading;
   final String tagsText;
   const DiaryRow({
     required this.rid,
     required this.id,
     this.categoryId,
-    required this.title,
     required this.content,
     required this.contentText,
     required this.time,
@@ -468,6 +468,7 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
     this.weatherIcon,
     this.weatherTemp,
     this.weatherText,
+    required this.heading,
     required this.tagsText,
   });
   @override
@@ -478,7 +479,6 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
     if (!nullToAbsent || categoryId != null) {
       map['category_id'] = Variable<String>(categoryId);
     }
-    map['title'] = Variable<String>(title);
     map['content'] = Variable<String>(content);
     map['content_text'] = Variable<String>(contentText);
     map['time'] = Variable<int>(time);
@@ -503,6 +503,7 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
     if (!nullToAbsent || weatherText != null) {
       map['weather_text'] = Variable<String>(weatherText);
     }
+    map['heading'] = Variable<String>(heading);
     map['tags_text'] = Variable<String>(tagsText);
     return map;
   }
@@ -514,7 +515,6 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
       categoryId: categoryId == null && nullToAbsent
           ? const Value.absent()
           : Value(categoryId),
-      title: Value(title),
       content: Value(content),
       contentText: Value(contentText),
       time: Value(time),
@@ -539,6 +539,7 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
       weatherText: weatherText == null && nullToAbsent
           ? const Value.absent()
           : Value(weatherText),
+      heading: Value(heading),
       tagsText: Value(tagsText),
     );
   }
@@ -552,7 +553,6 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
       rid: serializer.fromJson<int>(json['rid']),
       id: serializer.fromJson<String>(json['id']),
       categoryId: serializer.fromJson<String?>(json['category_id']),
-      title: serializer.fromJson<String>(json['title']),
       content: serializer.fromJson<String>(json['content']),
       contentText: serializer.fromJson<String>(json['content_text']),
       time: serializer.fromJson<int>(json['time']),
@@ -565,6 +565,7 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
       weatherIcon: serializer.fromJson<String?>(json['weather_icon']),
       weatherTemp: serializer.fromJson<String?>(json['weather_temp']),
       weatherText: serializer.fromJson<String?>(json['weather_text']),
+      heading: serializer.fromJson<String>(json['heading']),
       tagsText: serializer.fromJson<String>(json['tags_text']),
     );
   }
@@ -575,7 +576,6 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
       'rid': serializer.toJson<int>(rid),
       'id': serializer.toJson<String>(id),
       'category_id': serializer.toJson<String?>(categoryId),
-      'title': serializer.toJson<String>(title),
       'content': serializer.toJson<String>(content),
       'content_text': serializer.toJson<String>(contentText),
       'time': serializer.toJson<int>(time),
@@ -588,6 +588,7 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
       'weather_icon': serializer.toJson<String?>(weatherIcon),
       'weather_temp': serializer.toJson<String?>(weatherTemp),
       'weather_text': serializer.toJson<String?>(weatherText),
+      'heading': serializer.toJson<String>(heading),
       'tags_text': serializer.toJson<String>(tagsText),
     };
   }
@@ -596,7 +597,6 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
     int? rid,
     String? id,
     Value<String?> categoryId = const Value.absent(),
-    String? title,
     String? content,
     String? contentText,
     int? time,
@@ -609,12 +609,12 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
     Value<String?> weatherIcon = const Value.absent(),
     Value<String?> weatherTemp = const Value.absent(),
     Value<String?> weatherText = const Value.absent(),
+    String? heading,
     String? tagsText,
   }) => DiaryRow(
     rid: rid ?? this.rid,
     id: id ?? this.id,
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
-    title: title ?? this.title,
     content: content ?? this.content,
     contentText: contentText ?? this.contentText,
     time: time ?? this.time,
@@ -627,6 +627,7 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
     weatherIcon: weatherIcon.present ? weatherIcon.value : this.weatherIcon,
     weatherTemp: weatherTemp.present ? weatherTemp.value : this.weatherTemp,
     weatherText: weatherText.present ? weatherText.value : this.weatherText,
+    heading: heading ?? this.heading,
     tagsText: tagsText ?? this.tagsText,
   );
   DiaryRow copyWithCompanion(DiariesCompanion data) {
@@ -636,7 +637,6 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
       categoryId: data.categoryId.present
           ? data.categoryId.value
           : this.categoryId,
-      title: data.title.present ? data.title.value : this.title,
       content: data.content.present ? data.content.value : this.content,
       contentText: data.contentText.present
           ? data.contentText.value
@@ -659,6 +659,7 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
       weatherText: data.weatherText.present
           ? data.weatherText.value
           : this.weatherText,
+      heading: data.heading.present ? data.heading.value : this.heading,
       tagsText: data.tagsText.present ? data.tagsText.value : this.tagsText,
     );
   }
@@ -669,7 +670,6 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
           ..write('rid: $rid, ')
           ..write('id: $id, ')
           ..write('categoryId: $categoryId, ')
-          ..write('title: $title, ')
           ..write('content: $content, ')
           ..write('contentText: $contentText, ')
           ..write('time: $time, ')
@@ -682,6 +682,7 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
           ..write('weatherIcon: $weatherIcon, ')
           ..write('weatherTemp: $weatherTemp, ')
           ..write('weatherText: $weatherText, ')
+          ..write('heading: $heading, ')
           ..write('tagsText: $tagsText')
           ..write(')'))
         .toString();
@@ -692,7 +693,6 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
     rid,
     id,
     categoryId,
-    title,
     content,
     contentText,
     time,
@@ -705,6 +705,7 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
     weatherIcon,
     weatherTemp,
     weatherText,
+    heading,
     tagsText,
   );
   @override
@@ -714,7 +715,6 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
           other.rid == this.rid &&
           other.id == this.id &&
           other.categoryId == this.categoryId &&
-          other.title == this.title &&
           other.content == this.content &&
           other.contentText == this.contentText &&
           other.time == this.time &&
@@ -727,6 +727,7 @@ class DiaryRow extends DataClass implements Insertable<DiaryRow> {
           other.weatherIcon == this.weatherIcon &&
           other.weatherTemp == this.weatherTemp &&
           other.weatherText == this.weatherText &&
+          other.heading == this.heading &&
           other.tagsText == this.tagsText);
 }
 
@@ -734,7 +735,6 @@ class DiariesCompanion extends UpdateCompanion<DiaryRow> {
   final Value<int> rid;
   final Value<String> id;
   final Value<String?> categoryId;
-  final Value<String> title;
   final Value<String> content;
   final Value<String> contentText;
   final Value<int> time;
@@ -747,12 +747,12 @@ class DiariesCompanion extends UpdateCompanion<DiaryRow> {
   final Value<String?> weatherIcon;
   final Value<String?> weatherTemp;
   final Value<String?> weatherText;
+  final Value<String> heading;
   final Value<String> tagsText;
   const DiariesCompanion({
     this.rid = const Value.absent(),
     this.id = const Value.absent(),
     this.categoryId = const Value.absent(),
-    this.title = const Value.absent(),
     this.content = const Value.absent(),
     this.contentText = const Value.absent(),
     this.time = const Value.absent(),
@@ -765,13 +765,13 @@ class DiariesCompanion extends UpdateCompanion<DiaryRow> {
     this.weatherIcon = const Value.absent(),
     this.weatherTemp = const Value.absent(),
     this.weatherText = const Value.absent(),
+    this.heading = const Value.absent(),
     this.tagsText = const Value.absent(),
   });
   DiariesCompanion.insert({
     this.rid = const Value.absent(),
     required String id,
     this.categoryId = const Value.absent(),
-    required String title,
     required String content,
     required String contentText,
     required int time,
@@ -784,9 +784,9 @@ class DiariesCompanion extends UpdateCompanion<DiaryRow> {
     this.weatherIcon = const Value.absent(),
     this.weatherTemp = const Value.absent(),
     this.weatherText = const Value.absent(),
+    this.heading = const Value.absent(),
     this.tagsText = const Value.absent(),
   }) : id = Value(id),
-       title = Value(title),
        content = Value(content),
        contentText = Value(contentText),
        time = Value(time),
@@ -797,7 +797,6 @@ class DiariesCompanion extends UpdateCompanion<DiaryRow> {
     Expression<int>? rid,
     Expression<String>? id,
     Expression<String>? categoryId,
-    Expression<String>? title,
     Expression<String>? content,
     Expression<String>? contentText,
     Expression<int>? time,
@@ -810,13 +809,13 @@ class DiariesCompanion extends UpdateCompanion<DiaryRow> {
     Expression<String>? weatherIcon,
     Expression<String>? weatherTemp,
     Expression<String>? weatherText,
+    Expression<String>? heading,
     Expression<String>? tagsText,
   }) {
     return RawValuesInsertable({
       if (rid != null) 'rid': rid,
       if (id != null) 'id': id,
       if (categoryId != null) 'category_id': categoryId,
-      if (title != null) 'title': title,
       if (content != null) 'content': content,
       if (contentText != null) 'content_text': contentText,
       if (time != null) 'time': time,
@@ -829,6 +828,7 @@ class DiariesCompanion extends UpdateCompanion<DiaryRow> {
       if (weatherIcon != null) 'weather_icon': weatherIcon,
       if (weatherTemp != null) 'weather_temp': weatherTemp,
       if (weatherText != null) 'weather_text': weatherText,
+      if (heading != null) 'heading': heading,
       if (tagsText != null) 'tags_text': tagsText,
     });
   }
@@ -837,7 +837,6 @@ class DiariesCompanion extends UpdateCompanion<DiaryRow> {
     Value<int>? rid,
     Value<String>? id,
     Value<String?>? categoryId,
-    Value<String>? title,
     Value<String>? content,
     Value<String>? contentText,
     Value<int>? time,
@@ -850,13 +849,13 @@ class DiariesCompanion extends UpdateCompanion<DiaryRow> {
     Value<String?>? weatherIcon,
     Value<String?>? weatherTemp,
     Value<String?>? weatherText,
+    Value<String>? heading,
     Value<String>? tagsText,
   }) {
     return DiariesCompanion(
       rid: rid ?? this.rid,
       id: id ?? this.id,
       categoryId: categoryId ?? this.categoryId,
-      title: title ?? this.title,
       content: content ?? this.content,
       contentText: contentText ?? this.contentText,
       time: time ?? this.time,
@@ -869,6 +868,7 @@ class DiariesCompanion extends UpdateCompanion<DiaryRow> {
       weatherIcon: weatherIcon ?? this.weatherIcon,
       weatherTemp: weatherTemp ?? this.weatherTemp,
       weatherText: weatherText ?? this.weatherText,
+      heading: heading ?? this.heading,
       tagsText: tagsText ?? this.tagsText,
     );
   }
@@ -884,9 +884,6 @@ class DiariesCompanion extends UpdateCompanion<DiaryRow> {
     }
     if (categoryId.present) {
       map['category_id'] = Variable<String>(categoryId.value);
-    }
-    if (title.present) {
-      map['title'] = Variable<String>(title.value);
     }
     if (content.present) {
       map['content'] = Variable<String>(content.value);
@@ -924,6 +921,9 @@ class DiariesCompanion extends UpdateCompanion<DiaryRow> {
     if (weatherText.present) {
       map['weather_text'] = Variable<String>(weatherText.value);
     }
+    if (heading.present) {
+      map['heading'] = Variable<String>(heading.value);
+    }
     if (tagsText.present) {
       map['tags_text'] = Variable<String>(tagsText.value);
     }
@@ -936,7 +936,6 @@ class DiariesCompanion extends UpdateCompanion<DiaryRow> {
           ..write('rid: $rid, ')
           ..write('id: $id, ')
           ..write('categoryId: $categoryId, ')
-          ..write('title: $title, ')
           ..write('content: $content, ')
           ..write('contentText: $contentText, ')
           ..write('time: $time, ')
@@ -949,6 +948,7 @@ class DiariesCompanion extends UpdateCompanion<DiaryRow> {
           ..write('weatherIcon: $weatherIcon, ')
           ..write('weatherTemp: $weatherTemp, ')
           ..write('weatherText: $weatherText, ')
+          ..write('heading: $heading, ')
           ..write('tagsText: $tagsText')
           ..write(')'))
         .toString();
@@ -7126,15 +7126,6 @@ class DiaryFts extends Table
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   DiaryFts(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _titleMeta = const VerificationMeta('title');
-  late final GeneratedColumn<String> title = GeneratedColumn<String>(
-    'title',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: '',
-  );
   static const VerificationMeta _contentTextMeta = const VerificationMeta(
     'contentText',
   );
@@ -7158,7 +7149,7 @@ class DiaryFts extends Table
     $customConstraints: '',
   );
   @override
-  List<GeneratedColumn> get $columns => [title, contentText, tagsText];
+  List<GeneratedColumn> get $columns => [contentText, tagsText];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -7171,12 +7162,6 @@ class DiaryFts extends Table
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
-    if (data.containsKey('title')) {
-      context.handle(
-        _titleMeta,
-        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
-      );
-    }
     if (data.containsKey('content_text')) {
       context.handle(
         _contentTextMeta,
@@ -7201,10 +7186,6 @@ class DiaryFts extends Table
   DiaryFt map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return DiaryFt(
-      title: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}title'],
-      ),
       contentText: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}content_text'],
@@ -7225,20 +7206,16 @@ class DiaryFts extends Table
   bool get dontWriteConstraints => true;
   @override
   String get moduleAndArgs =>
-      'fts5(title, content_text, tags_text, content=\'diaries\', content_rowid=\'rid\', tokenize=\'simple\')';
+      'fts5(content_text, tags_text, content=\'diaries\', content_rowid=\'rid\', tokenize=\'simple\')';
 }
 
 class DiaryFt extends DataClass implements Insertable<DiaryFt> {
-  final String? title;
   final String? contentText;
   final String? tagsText;
-  const DiaryFt({this.title, this.contentText, this.tagsText});
+  const DiaryFt({this.contentText, this.tagsText});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (!nullToAbsent || title != null) {
-      map['title'] = Variable<String>(title);
-    }
     if (!nullToAbsent || contentText != null) {
       map['content_text'] = Variable<String>(contentText);
     }
@@ -7250,9 +7227,6 @@ class DiaryFt extends DataClass implements Insertable<DiaryFt> {
 
   DiaryFtsCompanion toCompanion(bool nullToAbsent) {
     return DiaryFtsCompanion(
-      title: title == null && nullToAbsent
-          ? const Value.absent()
-          : Value(title),
       contentText: contentText == null && nullToAbsent
           ? const Value.absent()
           : Value(contentText),
@@ -7268,7 +7242,6 @@ class DiaryFt extends DataClass implements Insertable<DiaryFt> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return DiaryFt(
-      title: serializer.fromJson<String?>(json['title']),
       contentText: serializer.fromJson<String?>(json['content_text']),
       tagsText: serializer.fromJson<String?>(json['tags_text']),
     );
@@ -7277,24 +7250,20 @@ class DiaryFt extends DataClass implements Insertable<DiaryFt> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'title': serializer.toJson<String?>(title),
       'content_text': serializer.toJson<String?>(contentText),
       'tags_text': serializer.toJson<String?>(tagsText),
     };
   }
 
   DiaryFt copyWith({
-    Value<String?> title = const Value.absent(),
     Value<String?> contentText = const Value.absent(),
     Value<String?> tagsText = const Value.absent(),
   }) => DiaryFt(
-    title: title.present ? title.value : this.title,
     contentText: contentText.present ? contentText.value : this.contentText,
     tagsText: tagsText.present ? tagsText.value : this.tagsText,
   );
   DiaryFt copyWithCompanion(DiaryFtsCompanion data) {
     return DiaryFt(
-      title: data.title.present ? data.title.value : this.title,
       contentText: data.contentText.present
           ? data.contentText.value
           : this.contentText,
@@ -7305,7 +7274,6 @@ class DiaryFt extends DataClass implements Insertable<DiaryFt> {
   @override
   String toString() {
     return (StringBuffer('DiaryFt(')
-          ..write('title: $title, ')
           ..write('contentText: $contentText, ')
           ..write('tagsText: $tagsText')
           ..write(')'))
@@ -7313,41 +7281,35 @@ class DiaryFt extends DataClass implements Insertable<DiaryFt> {
   }
 
   @override
-  int get hashCode => Object.hash(title, contentText, tagsText);
+  int get hashCode => Object.hash(contentText, tagsText);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is DiaryFt &&
-          other.title == this.title &&
           other.contentText == this.contentText &&
           other.tagsText == this.tagsText);
 }
 
 class DiaryFtsCompanion extends UpdateCompanion<DiaryFt> {
-  final Value<String?> title;
   final Value<String?> contentText;
   final Value<String?> tagsText;
   final Value<int> rowid;
   const DiaryFtsCompanion({
-    this.title = const Value.absent(),
     this.contentText = const Value.absent(),
     this.tagsText = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DiaryFtsCompanion.insert({
-    this.title = const Value.absent(),
     this.contentText = const Value.absent(),
     this.tagsText = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   static Insertable<DiaryFt> custom({
-    Expression<String>? title,
     Expression<String>? contentText,
     Expression<String>? tagsText,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
-      if (title != null) 'title': title,
       if (contentText != null) 'content_text': contentText,
       if (tagsText != null) 'tags_text': tagsText,
       if (rowid != null) 'rowid': rowid,
@@ -7355,13 +7317,11 @@ class DiaryFtsCompanion extends UpdateCompanion<DiaryFt> {
   }
 
   DiaryFtsCompanion copyWith({
-    Value<String?>? title,
     Value<String?>? contentText,
     Value<String?>? tagsText,
     Value<int>? rowid,
   }) {
     return DiaryFtsCompanion(
-      title: title ?? this.title,
       contentText: contentText ?? this.contentText,
       tagsText: tagsText ?? this.tagsText,
       rowid: rowid ?? this.rowid,
@@ -7371,9 +7331,6 @@ class DiaryFtsCompanion extends UpdateCompanion<DiaryFt> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (title.present) {
-      map['title'] = Variable<String>(title.value);
-    }
     if (contentText.present) {
       map['content_text'] = Variable<String>(contentText.value);
     }
@@ -7389,7 +7346,6 @@ class DiaryFtsCompanion extends UpdateCompanion<DiaryFt> {
   @override
   String toString() {
     return (StringBuffer('DiaryFtsCompanion(')
-          ..write('title: $title, ')
           ..write('contentText: $contentText, ')
           ..write('tagsText: $tagsText, ')
           ..write('rowid: $rowid')
@@ -7708,21 +7664,21 @@ abstract class _$MoodiaryDatabase extends GeneratedDatabase {
   );
   late final DiaryFts diaryFts = DiaryFts(this);
   late final Trigger diaryFtsAi = Trigger(
-    'CREATE TRIGGER diary_fts_ai AFTER INSERT ON diaries BEGIN INSERT INTO diary_fts ("rowid", title, content_text, tags_text) VALUES (new.rid, new.title, new.content_text, new.tags_text);END',
+    'CREATE TRIGGER diary_fts_ai AFTER INSERT ON diaries BEGIN INSERT INTO diary_fts ("rowid", content_text, tags_text) VALUES (new.rid, new.content_text, new.tags_text);END',
     'diary_fts_ai',
   );
   late final Trigger diaryFtsAd = Trigger(
-    'CREATE TRIGGER diary_fts_ad AFTER DELETE ON diaries BEGIN INSERT INTO diary_fts (diary_fts, "rowid", title, content_text, tags_text) VALUES (\'delete\', old.rid, old.title, old.content_text, old.tags_text);END',
+    'CREATE TRIGGER diary_fts_ad AFTER DELETE ON diaries BEGIN INSERT INTO diary_fts (diary_fts, "rowid", content_text, tags_text) VALUES (\'delete\', old.rid, old.content_text, old.tags_text);END',
     'diary_fts_ad',
   );
   late final Trigger diaryFtsAu = Trigger(
-    'CREATE TRIGGER diary_fts_au AFTER UPDATE OF title, content_text, tags_text ON diaries WHEN old.title IS NOT new.title OR old.content_text IS NOT new.content_text OR old.tags_text IS NOT new.tags_text BEGIN INSERT INTO diary_fts (diary_fts, "rowid", title, content_text, tags_text) VALUES (\'delete\', old.rid, old.title, old.content_text, old.tags_text);INSERT INTO diary_fts ("rowid", title, content_text, tags_text) VALUES (new.rid, new.title, new.content_text, new.tags_text);END',
+    'CREATE TRIGGER diary_fts_au AFTER UPDATE OF content_text, tags_text ON diaries WHEN old.content_text IS NOT new.content_text OR old.tags_text IS NOT new.tags_text BEGIN INSERT INTO diary_fts (diary_fts, "rowid", content_text, tags_text) VALUES (\'delete\', old.rid, old.content_text, old.tags_text);INSERT INTO diary_fts ("rowid", content_text, tags_text) VALUES (new.rid, new.content_text, new.tags_text);END',
     'diary_fts_au',
   );
   late final LegacyMoodScenes legacyMoodScenes = LegacyMoodScenes(this);
   Selectable<BacklinksResult> backlinks(String toId) {
     return customSelect(
-      'SELECT"d"."rid" AS "nested_0.rid", "d"."id" AS "nested_0.id", "d"."category_id" AS "nested_0.category_id", "d"."title" AS "nested_0.title", "d"."content" AS "nested_0.content", "d"."content_text" AS "nested_0.content_text", "d"."time" AS "nested_0.time", "d"."last_modified" AS "nested_0.last_modified", "d"."show" AS "nested_0.show", "d"."mood_level" AS "nested_0.mood_level", "d"."type" AS "nested_0.type", "d"."aspect" AS "nested_0.aspect", "d"."place_id" AS "nested_0.place_id", "d"."weather_icon" AS "nested_0.weather_icon", "d"."weather_temp" AS "nested_0.weather_temp", "d"."weather_text" AS "nested_0.weather_text", "d"."tags_text" AS "nested_0.tags_text" FROM diary_links AS l INNER JOIN diaries AS d ON d.id = l.src_id WHERE l.dst_id = ?1 AND d.show = 1 ORDER BY d.time DESC, d.id DESC',
+      'SELECT"d"."rid" AS "nested_0.rid", "d"."id" AS "nested_0.id", "d"."category_id" AS "nested_0.category_id", "d"."content" AS "nested_0.content", "d"."content_text" AS "nested_0.content_text", "d"."time" AS "nested_0.time", "d"."last_modified" AS "nested_0.last_modified", "d"."show" AS "nested_0.show", "d"."mood_level" AS "nested_0.mood_level", "d"."type" AS "nested_0.type", "d"."aspect" AS "nested_0.aspect", "d"."place_id" AS "nested_0.place_id", "d"."weather_icon" AS "nested_0.weather_icon", "d"."weather_temp" AS "nested_0.weather_temp", "d"."weather_text" AS "nested_0.weather_text", "d"."heading" AS "nested_0.heading", "d"."tags_text" AS "nested_0.tags_text" FROM diary_links AS l INNER JOIN diaries AS d ON d.id = l.src_id WHERE l.dst_id = ?1 AND d.show = 1 ORDER BY d.time DESC, d.id DESC',
       variables: [Variable<String>(toId)],
       readsFrom: {this.diaryLinks, this.diaries},
     ).asyncMap(
@@ -7734,7 +7690,7 @@ abstract class _$MoodiaryDatabase extends GeneratedDatabase {
 
   Selectable<ForwardLinksResult> forwardLinks(String fromId) {
     return customSelect(
-      'SELECT"d"."rid" AS "nested_0.rid", "d"."id" AS "nested_0.id", "d"."category_id" AS "nested_0.category_id", "d"."title" AS "nested_0.title", "d"."content" AS "nested_0.content", "d"."content_text" AS "nested_0.content_text", "d"."time" AS "nested_0.time", "d"."last_modified" AS "nested_0.last_modified", "d"."show" AS "nested_0.show", "d"."mood_level" AS "nested_0.mood_level", "d"."type" AS "nested_0.type", "d"."aspect" AS "nested_0.aspect", "d"."place_id" AS "nested_0.place_id", "d"."weather_icon" AS "nested_0.weather_icon", "d"."weather_temp" AS "nested_0.weather_temp", "d"."weather_text" AS "nested_0.weather_text", "d"."tags_text" AS "nested_0.tags_text" FROM diary_links AS l INNER JOIN diaries AS d ON d.id = l.dst_id WHERE l.src_id = ?1 AND d.id != ?1 AND d.show = 1 ORDER BY d.time DESC, d.id DESC',
+      'SELECT"d"."rid" AS "nested_0.rid", "d"."id" AS "nested_0.id", "d"."category_id" AS "nested_0.category_id", "d"."content" AS "nested_0.content", "d"."content_text" AS "nested_0.content_text", "d"."time" AS "nested_0.time", "d"."last_modified" AS "nested_0.last_modified", "d"."show" AS "nested_0.show", "d"."mood_level" AS "nested_0.mood_level", "d"."type" AS "nested_0.type", "d"."aspect" AS "nested_0.aspect", "d"."place_id" AS "nested_0.place_id", "d"."weather_icon" AS "nested_0.weather_icon", "d"."weather_temp" AS "nested_0.weather_temp", "d"."weather_text" AS "nested_0.weather_text", "d"."heading" AS "nested_0.heading", "d"."tags_text" AS "nested_0.tags_text" FROM diary_links AS l INNER JOIN diaries AS d ON d.id = l.dst_id WHERE l.src_id = ?1 AND d.id != ?1 AND d.show = 1 ORDER BY d.time DESC, d.id DESC',
       variables: [Variable<String>(fromId)],
       readsFrom: {this.diaryLinks, this.diaries},
     ).asyncMap(
@@ -7927,7 +7883,6 @@ typedef $DiariesCreateCompanionBuilder = DiariesCompanion Function({
   Value<int> rid,
   required String id,
   Value<String?> categoryId,
-  required String title,
   required String content,
   required String contentText,
   required int time,
@@ -7940,13 +7895,13 @@ typedef $DiariesCreateCompanionBuilder = DiariesCompanion Function({
   Value<String?> weatherIcon,
   Value<String?> weatherTemp,
   Value<String?> weatherText,
+  Value<String> heading,
   Value<String> tagsText,
 });
 typedef $DiariesUpdateCompanionBuilder = DiariesCompanion Function({
   Value<int> rid,
   Value<String> id,
   Value<String?> categoryId,
-  Value<String> title,
   Value<String> content,
   Value<String> contentText,
   Value<int> time,
@@ -7959,6 +7914,7 @@ typedef $DiariesUpdateCompanionBuilder = DiariesCompanion Function({
   Value<String?> weatherIcon,
   Value<String?> weatherTemp,
   Value<String?> weatherText,
+  Value<String> heading,
   Value<String> tagsText,
 });
 
@@ -8066,11 +8022,6 @@ class $DiariesFilterComposer extends Composer<_$MoodiaryDatabase, Diaries> {
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get title => $composableBuilder(
-    column: $table.title,
-    builder: (column) => ColumnFilters(column),
-  );
-
   ColumnFilters<String> get content => $composableBuilder(
     column: $table.content,
     builder: (column) => ColumnFilters(column),
@@ -8128,6 +8079,11 @@ class $DiariesFilterComposer extends Composer<_$MoodiaryDatabase, Diaries> {
 
   ColumnFilters<String> get weatherText => $composableBuilder(
     column: $table.weatherText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get heading => $composableBuilder(
+    column: $table.heading,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8260,11 +8216,6 @@ class $DiariesOrderingComposer extends Composer<_$MoodiaryDatabase, Diaries> {
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get title => $composableBuilder(
-    column: $table.title,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get content => $composableBuilder(
     column: $table.content,
     builder: (column) => ColumnOrderings(column),
@@ -8325,6 +8276,11 @@ class $DiariesOrderingComposer extends Composer<_$MoodiaryDatabase, Diaries> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get heading => $composableBuilder(
+    column: $table.heading,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get tagsText => $composableBuilder(
     column: $table.tagsText,
     builder: (column) => ColumnOrderings(column),
@@ -8349,9 +8305,6 @@ class $DiariesAnnotationComposer extends Composer<_$MoodiaryDatabase, Diaries> {
     column: $table.categoryId,
     builder: (column) => column,
   );
-
-  GeneratedColumn<String> get title =>
-      $composableBuilder(column: $table.title, builder: (column) => column);
 
   GeneratedColumn<String> get content =>
       $composableBuilder(column: $table.content, builder: (column) => column);
@@ -8398,6 +8351,9 @@ class $DiariesAnnotationComposer extends Composer<_$MoodiaryDatabase, Diaries> {
     column: $table.weatherText,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get heading =>
+      $composableBuilder(column: $table.heading, builder: (column) => column);
 
   GeneratedColumn<String> get tagsText =>
       $composableBuilder(column: $table.tagsText, builder: (column) => column);
@@ -8539,7 +8495,6 @@ class $DiariesTableManager
                 Value<int> rid = const Value.absent(),
                 Value<String> id = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
-                Value<String> title = const Value.absent(),
                 Value<String> content = const Value.absent(),
                 Value<String> contentText = const Value.absent(),
                 Value<int> time = const Value.absent(),
@@ -8552,12 +8507,12 @@ class $DiariesTableManager
                 Value<String?> weatherIcon = const Value.absent(),
                 Value<String?> weatherTemp = const Value.absent(),
                 Value<String?> weatherText = const Value.absent(),
+                Value<String> heading = const Value.absent(),
                 Value<String> tagsText = const Value.absent(),
               }) => DiariesCompanion(
                 rid: rid,
                 id: id,
                 categoryId: categoryId,
-                title: title,
                 content: content,
                 contentText: contentText,
                 time: time,
@@ -8570,6 +8525,7 @@ class $DiariesTableManager
                 weatherIcon: weatherIcon,
                 weatherTemp: weatherTemp,
                 weatherText: weatherText,
+                heading: heading,
                 tagsText: tagsText,
               ),
           createCompanionCallback:
@@ -8577,7 +8533,6 @@ class $DiariesTableManager
                 Value<int> rid = const Value.absent(),
                 required String id,
                 Value<String?> categoryId = const Value.absent(),
-                required String title,
                 required String content,
                 required String contentText,
                 required int time,
@@ -8590,12 +8545,12 @@ class $DiariesTableManager
                 Value<String?> weatherIcon = const Value.absent(),
                 Value<String?> weatherTemp = const Value.absent(),
                 Value<String?> weatherText = const Value.absent(),
+                Value<String> heading = const Value.absent(),
                 Value<String> tagsText = const Value.absent(),
               }) => DiariesCompanion.insert(
                 rid: rid,
                 id: id,
                 categoryId: categoryId,
-                title: title,
                 content: content,
                 contentText: contentText,
                 time: time,
@@ -8608,6 +8563,7 @@ class $DiariesTableManager
                 weatherIcon: weatherIcon,
                 weatherTemp: weatherTemp,
                 weatherText: weatherText,
+                heading: heading,
                 tagsText: tagsText,
               ),
           withReferenceMapper: (p0) => p0
@@ -12806,13 +12762,11 @@ typedef $DiaryTagsProcessedTableManager =
       PrefetchHooks Function({bool diaryId})
     >;
 typedef $DiaryFtsCreateCompanionBuilder = DiaryFtsCompanion Function({
-  Value<String?> title,
   Value<String?> contentText,
   Value<String?> tagsText,
   Value<int> rowid,
 });
 typedef $DiaryFtsUpdateCompanionBuilder = DiaryFtsCompanion Function({
-  Value<String?> title,
   Value<String?> contentText,
   Value<String?> tagsText,
   Value<int> rowid,
@@ -12826,11 +12780,6 @@ class $DiaryFtsFilterComposer extends Composer<_$MoodiaryDatabase, DiaryFts> {
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<String> get title => $composableBuilder(
-    column: $table.title,
-    builder: (column) => ColumnFilters(column),
-  );
-
   ColumnFilters<String> get contentText => $composableBuilder(
     column: $table.contentText,
     builder: (column) => ColumnFilters(column),
@@ -12850,11 +12799,6 @@ class $DiaryFtsOrderingComposer extends Composer<_$MoodiaryDatabase, DiaryFts> {
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<String> get title => $composableBuilder(
-    column: $table.title,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get contentText => $composableBuilder(
     column: $table.contentText,
     builder: (column) => ColumnOrderings(column),
@@ -12875,9 +12819,6 @@ class $DiaryFtsAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get title =>
-      $composableBuilder(column: $table.title, builder: (column) => column);
-
   GeneratedColumn<String> get contentText => $composableBuilder(
     column: $table.contentText,
     builder: (column) => column,
@@ -12915,24 +12856,20 @@ class $DiaryFtsTableManager
               $DiaryFtsAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<String?> title = const Value.absent(),
                 Value<String?> contentText = const Value.absent(),
                 Value<String?> tagsText = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DiaryFtsCompanion(
-                title: title,
                 contentText: contentText,
                 tagsText: tagsText,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                Value<String?> title = const Value.absent(),
                 Value<String?> contentText = const Value.absent(),
                 Value<String?> tagsText = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DiaryFtsCompanion.insert(
-                title: title,
                 contentText: contentText,
                 tagsText: tagsText,
                 rowid: rowid,

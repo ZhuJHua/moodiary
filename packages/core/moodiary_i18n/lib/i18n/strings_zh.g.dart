@@ -1063,8 +1063,8 @@ class Translations$assistant$zh {
 	/// zh: '修改日记'
 	String get toolUpdateTitle => '修改日记';
 
-	/// zh: '按你的要求修改日记的标题、正文、心情或归类，可一次改多篇。'
-	String get toolUpdateDes => '按你的要求修改日记的标题、正文、心情或归类，可一次改多篇。';
+	/// zh: '按你的要求修改日记的正文、心情或归类，可一次改多篇。'
+	String get toolUpdateDes => '按你的要求修改日记的正文、心情或归类，可一次改多篇。';
 
 	/// zh: '删除日记'
 	String get toolDeleteTitle => '删除日记';
@@ -1414,9 +1414,6 @@ class Translations$assistant$zh {
 	/// zh: '记住'
 	String get approvalConfirmRemember => '记住';
 
-	/// zh: '标题'
-	String get approvalFieldTitle => '标题';
-
 	/// zh: '分类'
 	String get approvalFieldCategory => '分类';
 
@@ -1497,9 +1494,6 @@ class Translations$assistant$zh {
 
 	/// zh: '{count} 项'
 	String toolListed({required Object count}) => '${count} 项';
-
-	/// zh: '无标题'
-	String get toolUntitled => '无标题';
 
 	/// zh: '已更新'
 	String get toolUpdated => '已更新';
@@ -1828,8 +1822,8 @@ class Translations$diary$zh {
 	/// zh: '素色'
 	String get graphColorByPlain => '素色';
 
-	/// zh: '显示标题'
-	String get graphShowLabels => '显示标题';
+	/// zh: '显示日记摘要'
+	String get graphShowLabels => '显示日记摘要';
 
 	/// zh: '回到全景'
 	String get graphResetCamera => '回到全景';
@@ -2694,17 +2688,14 @@ class Translations$export$zh {
 	/// zh: '文件名模板'
 	String get fileNameTemplate => '文件名模板';
 
-	/// zh: '可用占位符：{date} 日期、{title} 标题、{id} 日记 id'
-	String fileNameTemplateHint({required Object date, required Object title, required Object id}) => '可用占位符：${date} 日期、${title} 标题、${id} 日记 id';
+	/// zh: '可用占位符：{date} 日期、{title} 正文摘要、{id} 日记 id'
+	String fileNameTemplateHint({required Object date, required Object title, required Object id}) => '可用占位符：${date} 日期、${title} 正文摘要、${id} 日记 id';
 
 	/// zh: '模板不能为空'
 	String get templateEmpty => '模板不能为空';
 
 	/// zh: '内容'
 	String get sectionContent => '内容';
-
-	/// zh: '标题'
-	String get includeTitle => '标题';
 
 	/// zh: '日期与天气'
 	String get includeMeta => '日期与天气';
@@ -2940,8 +2931,8 @@ class Translations$export$zh {
 	/// zh: '图片、视频、音频放在 assets/ 目录（可再分子目录），正文里用相对路径引用。'
 	String get importSpecAssets => '图片、视频、音频放在 assets/ 目录（可再分子目录），正文里用相对路径引用。';
 
-	/// zh: '文件开头可选 front matter，记录标题、时间、心情、分类、标签、天气、位置。没有时标题取正文的第一个一级标题或文件名，时间取文件名开头的日期。'
-	String get importSpecFrontMatter => '文件开头可选 front matter，记录标题、时间、心情、分类、标签、天气、位置。没有时标题取正文的第一个一级标题或文件名，时间取文件名开头的日期。';
+	/// zh: '文件开头可选 front matter，记录标题、时间、心情、分类、标签、天气、位置。旧格式标题会作为一级标题保留。缺少时间时取文件名开头的日期。'
+	String get importSpecFrontMatter => '文件开头可选 front matter，记录标题、时间、心情、分类、标签、天气、位置。旧格式标题会作为一级标题保留。缺少时间时取文件名开头的日期。';
 
 	/// zh: '本应用「不合并」导出的 Markdown 可以直接导回；合并成一个文件的不支持。'
 	String get importSpecRoundTrip => '本应用「不合并」导出的 Markdown 可以直接导回；合并成一个文件的不支持。';
@@ -5192,9 +5183,6 @@ class Translations$editor$content$zh {
 
 	/// zh: '已复制'
 	String get codeCopied => '已复制';
-
-	/// zh: '标题'
-	String get titlePlaceholder => '标题';
 
 	/// zh: '正文'
 	String get bodyPlaceholder => '正文';

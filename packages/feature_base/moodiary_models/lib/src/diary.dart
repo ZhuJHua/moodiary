@@ -14,7 +14,6 @@ abstract class Diary with _$Diary {
   const factory Diary({
     required String id,
     String? categoryId,
-    required String title,
     required String content,
     required String contentText,
     @UtcDateTimeConverter() required DateTime time,
@@ -37,7 +36,6 @@ abstract class Diary with _$Diary {
 
   factory Diary.create({
     String? categoryId,
-    required String title,
     required String content,
     required String contentText,
     DiaryMood? mood,
@@ -53,7 +51,6 @@ abstract class Diary with _$Diary {
     return Diary(
       id: uuidV7(),
       categoryId: categoryId,
-      title: title,
       content: content,
       contentText: contentText,
       time: .timestamp(),
@@ -74,7 +71,6 @@ abstract class Diary with _$Diary {
   factory Diary.empty({required DiaryType type}) {
     return Diary(
       id: uuidV7(),
-      title: '',
       content: '',
       contentText: '',
       time: .timestamp(),

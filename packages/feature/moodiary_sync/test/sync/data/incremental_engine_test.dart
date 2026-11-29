@@ -95,6 +95,54 @@ void main() {
 
   Uint8List jsonBytes(Object v) => .fromList(utf8.encode(jsonEncode(v)));
 
+  test('manifest 4 can mix legacy and single-document diaries', () async {
+    final backend = FakeRemoteBackend();
+    final current = TiptapContent.wrapPlainText('body');
+    final objects = [
+      ('md', 'markdown', '# Heading', 'Heading', 'Heading'),
+      (
+        'legacy',
+        'tiptap',
+        jsonEncode({
+          ...jsonDecode(current) as Map,
+          'attrs': {'v': 2},
+        }),
+        'Title',
+        'Title\nbody',
+      ),
+      ('current', 'tiptap', current, 'stale', 'body'),
+      ('empty', 'tiptap', '', 'Recovered', 'Recovered\nbody'),
+    ];
+    final sources = [
+      for (final (id, _, _, _, _) in objects)
+        buildDiary(id: id, modifiedMs: 123, text: 'body'),
+    ];
+    await seedRemote(backend, diaries: sources);
+    for (final (idx, (_, type, content, title, _)) in objects.indexed) {
+      final diary = sources[idx];
+      backend.objects[SyncKeys.diaryObjectPath(diary.id)] = jsonBytes({
+        ...diary.toJson(),
+        'type': type,
+        'content': content,
+        'title': title,
+      });
+    }
+    final store = FakeDiaryStore();
+    expect((await engineOn(backend, diaries: store).pull()).failed, 0);
+    for (final (id, _, _, _, expected) in objects) {
+      final diary = store.diaries[id]!;
+      expect(
+        (
+          diary.type,
+          TiptapContent.rawVersion(diary.content),
+          diary.contentText,
+          diary.lastModified,
+        ),
+        ('tiptap', 3, expected, atMs(123)),
+      );
+    }
+  });
+
   test(
     'pull converts legacy moods and scene tags in the current UI language',
     () async {
@@ -347,8 +395,8 @@ void main() {
     test('uploads all diaries + categories and writes a v4 manifest', () async {
       final backend = FakeRemoteBackend();
       final store = FakeDiaryStore([
-        buildDiary(id: 'a', modifiedMs: 100, title: 'A'),
-        buildDiary(id: 'b', modifiedMs: 200, title: 'B'),
+        buildDiary(id: 'a', modifiedMs: 100, text: 'A'),
+        buildDiary(id: 'b', modifiedMs: 200, text: 'B'),
       ]);
       final cats = FakeCategoryStore([buildCategory(id: 'c1', modifiedMs: 50)]);
 
@@ -385,8 +433,8 @@ void main() {
     test('skips diaries open in the editor, uploads the rest', () async {
       final backend = FakeRemoteBackend();
       final store = FakeDiaryStore([
-        buildDiary(id: 'open', modifiedMs: 100, title: 'editing'),
-        buildDiary(id: 'closed', modifiedMs: 100, title: 'done'),
+        buildDiary(id: 'open', modifiedMs: 100, text: 'editing'),
+        buildDiary(id: 'closed', modifiedMs: 100, text: 'done'),
       ]);
       env.container.read(openDiaryRegistryProvider).open('open');
       addTearDown(
@@ -428,10 +476,10 @@ void main() {
         final backend = FakeRemoteBackend();
         await seedRemote(
           backend,
-          diaries: [buildDiary(id: 'remote', modifiedMs: 100, title: 'R')],
+          diaries: [buildDiary(id: 'remote', modifiedMs: 100, text: 'R')],
         );
         final store = FakeDiaryStore([
-          buildDiary(id: 'local', modifiedMs: 100, title: 'L'),
+          buildDiary(id: 'local', modifiedMs: 100, text: 'L'),
         ]);
 
         final report = await engineOn(backend, diaries: store).sync();
@@ -875,15 +923,15 @@ void main() {
         final backend = FakeRemoteBackend();
         await seedRemote(
           backend,
-          diaries: [buildDiary(id: 'a', modifiedMs: 1000, title: 'remote')],
+          diaries: [buildDiary(id: 'a', modifiedMs: 1000, text: 'remote')],
         );
 
         final local = FakeDiaryStore([
-          buildDiary(id: 'a', modifiedMs: 2000, title: 'local-newer'),
+          buildDiary(id: 'a', modifiedMs: 2000, text: 'local-newer'),
         ]);
         final report = await engineOn(backend, diaries: local).pull();
         expect(report.diaryCount, 0);
-        expect(local.diaries['a']!.title, 'local-newer');
+        expect(local.diaries['a']!.contentText, 'local-newer');
       },
     );
 
@@ -891,15 +939,15 @@ void main() {
       final backend = FakeRemoteBackend();
       await seedRemote(
         backend,
-        diaries: [buildDiary(id: 'a', modifiedMs: 2000, title: 'remote-newer')],
+        diaries: [buildDiary(id: 'a', modifiedMs: 2000, text: 'remote-newer')],
       );
 
       final local = FakeDiaryStore([
-        buildDiary(id: 'a', modifiedMs: 1000, title: 'local'),
+        buildDiary(id: 'a', modifiedMs: 1000, text: 'local'),
       ]);
       final report = await engineOn(backend, diaries: local).pull();
       expect(report.diaryCount, 1);
-      expect(local.diaries['a']!.title, 'remote-newer');
+      expect(local.diaries['a']!.contentText, 'remote-newer');
     });
 
     test(
@@ -980,13 +1028,13 @@ void main() {
           },
         });
         final local = FakeDiaryStore([
-          buildDiary(id: 'a', modifiedMs: 2000, title: 'edited-after-delete'),
+          buildDiary(id: 'a', modifiedMs: 2000, text: 'edited-after-delete'),
         ]);
 
         final report = await engineOn(backend, diaries: local).pull();
         expect(report.diaryCount, 0);
         expect(
-          local.diaries['a']!.title,
+          local.diaries['a']!.contentText,
           'edited-after-delete',
           reason: '本地比 tombstone 新 → 保留本地活跃版本',
         );
@@ -1147,7 +1195,7 @@ void main() {
         await seedRemote(
           backend,
           diaries: [
-            buildDiary(id: 'a', modifiedMs: 2000, title: 'newer-remote'),
+            buildDiary(id: 'a', modifiedMs: 2000, text: 'newer-remote'),
           ],
         );
         expect(backend.hasObject(SyncKeys.diaryObjectPath('a')), isTrue);
@@ -1610,7 +1658,7 @@ void main() {
         final local = FakeDiaryStore();
         await engineOn(backend, diaries: local).pull();
 
-        expect(local.diaries['a']!.content, content);
+        expect(local.diaries['a']!.content, TiptapContent.normalize(content));
         expect(
           TiptapContent.parse(local.diaries['a']!.content).mediaNames,
           isEmpty,

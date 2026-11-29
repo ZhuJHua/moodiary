@@ -568,10 +568,7 @@ void main() {
         await harness.away(tester);
         switch (action) {
           case 'swapDocument':
-            await harness.host.swapDocument(
-              content: _document([_media(type)]),
-              title: 'new',
-            );
+            await harness.host.swapDocument(content: _document([_media(type)]));
           case 'replaceDocument':
             harness.host.editor.replaceDocument(
               _schema.node('doc', content: [_media(type)]),
@@ -673,10 +670,7 @@ void main() {
       final video = harness.videos.single;
       await tester.tap(find.byTooltip(l10n.editor.content.fullscreen));
       await tester.pump(const Duration(milliseconds: 400));
-      await harness.host.swapDocument(
-        content: _document([_paragraph('new')]),
-        title: 'new',
-      );
+      await harness.host.swapDocument(content: _document([_paragraph('new')]));
       final seeks = video.seeks.length;
       returned.complete(const Duration(seconds: 12));
       await settleEditor(tester);

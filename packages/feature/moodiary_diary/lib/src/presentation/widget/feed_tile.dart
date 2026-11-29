@@ -1,9 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_diary/src/application/diary_stamp.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_card_parts.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_tile_frame.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
+
+const double _kSingleThumbSize = 76.0;
+const double _kPhotoOnlySingleMaxHeight = 176.0;
+const double _kPhotoOnlyPairMaxHeight = 144.0;
+const double _kPhotoOnlyMosaicMaxHeight = 156.0;
+const double _kTextPairMaxHeight = 96.0;
+const double _kTextGridMaxHeight = 88.0;
 
 class DiaryFeedTile extends StatelessWidget {
   final DiarySummary diary;
@@ -31,26 +40,47 @@ class DiaryFeedTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final media = diary.visualMedia;
     final hasMedia = media.isNotEmpty;
-    final title = diary.title.trim();
-    final body = diary.contentPreview;
-    final typography = context.theme.typography;
-    final textRows = <Widget>[
-      if (title.isNotEmpty)
-        Text(
-          title,
-          maxLines: 1,
-          overflow: .ellipsis,
-          style: typography.titleMedium.emphasized.onSurface,
-        ),
-      if (body.isNotEmpty)
-        MediaMarkedText(
-          body,
-          maxLines: title.isNotEmpty ? 2 : (hasMedia ? 3 : 4),
-          overflow: .ellipsis,
-          style: title.isNotEmpty
-              ? typography.bodyMedium.onSurfaceVariant
-              : typography.bodyLarge.onSurface,
-        ),
+    final hasText = diary.heading.isNotEmpty || diary.contentPreview.isNotEmpty;
+    final singleWithText = media.length == 1 && hasText;
+    final pending = syncState == .syncing;
+
+    final preview = hasText
+        ? DiaryPreviewText(
+            heading: diary.heading,
+            body: diary.contentPreview,
+            maxLines: hasMedia ? 4 : 6,
+          )
+        : null;
+    final markOnMedia = hasMedia && (singleWithText || !hasText);
+
+    final rows = <Widget>[
+      if (singleWithText)
+        Row(
+          crossAxisAlignment: .start,
+          spacing: 10,
+          children: [
+            Expanded(child: preview!),
+            SizedBox.square(
+              dimension: _kSingleThumbSize,
+              child: DiaryMediaCell(
+                media.first,
+                width: _kSingleThumbSize,
+                pending: pending,
+              ),
+            ),
+          ],
+        )
+      else ...[
+        ?preview,
+        if (hasMedia)
+          _FeedMedia(
+            media: media,
+            moreCount: diary.moreVisualCount,
+            aspect: diary.aspect,
+            pending: pending,
+            photoOnly: !hasText,
+          ),
+      ],
       DiaryCardMeta(
         diary: diary,
         stamp: TimeFormat.compactDateTime(diaryStampOf(diary, sort)),
@@ -59,11 +89,8 @@ class DiaryFeedTile extends StatelessWidget {
         showMood: true,
       ),
     ];
-    if (selecting && !hasMedia) {
-      textRows[0] = Padding(
-        padding: const .only(right: 26),
-        child: textRows[0],
-      );
+    if (selecting && !markOnMedia) {
+      rows[0] = Padding(padding: const .only(right: 26), child: rows[0]);
     }
 
     return DiaryTileFrame(
@@ -73,117 +100,140 @@ class DiaryFeedTile extends StatelessWidget {
       onLongPress: onLongPress,
       card: true,
       borderRadius: AppBorderRadius.largeBorderRadius,
-      margin: const .symmetric(horizontal: 12),
-      padding: .all(hasMedia ? 10 : 14),
-      markInset: hasMedia ? 16 : 12,
-      child: Column(
-        crossAxisAlignment: .start,
-        children: [
-          if (hasMedia) ...[
-            _HeroMedia(
-              media: media,
-              moreCount: diary.moreVisualCount,
-              aspect: diary.aspect,
-              pending: syncState == .syncing,
-            ),
-            const SizedBox(height: 10),
-          ],
-          Padding(
-            padding: hasMedia ? const .fromLTRB(4, 0, 4, 4) : .zero,
-            child: Column(
-              crossAxisAlignment: .start,
-              spacing: 6,
-              children: textRows,
-            ),
-          ),
-        ],
-      ),
+      margin: const .symmetric(horizontal: 8),
+      padding: const .all(10),
+      markInset: markOnMedia ? 14 : 10,
+      child: Column(crossAxisAlignment: .start, spacing: 8, children: rows),
     );
   }
 }
 
-class _HeroMedia extends StatelessWidget {
+class _FeedMedia extends StatelessWidget {
   final List<DiaryVisualMedia> media;
   final int moreCount;
   final bool pending;
   final double? aspect;
+  final bool photoOnly;
 
-  const _HeroMedia({
+  const _FeedMedia({
     required this.media,
     required this.moreCount,
     required this.aspect,
     required this.pending,
+    required this.photoOnly,
   });
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final width = constraints.maxWidth;
-      if (width <= (media.length == 1 ? 0 : 3)) return const SizedBox.shrink();
-      if (media.length == 1) {
-        // 竖图按 4:3 居中裁切，整宽方图会占掉大半屏
-        final ratio = (media.first.isVideo ? 1.6 : aspect ?? 1.6).clamp(
-          4 / 3,
-          2.0,
-        );
-        return SizedBox(
-          width: width,
-          height: width / ratio,
-          child: DiaryMediaCell(media.first, width: width, pending: pending),
-        );
-      }
-      final mosaic = media.length == 3;
-      final leftWidth = mosaic ? (width - 3) * 2 / 3 : (width - 3) / 2;
-      final rightWidth = (width - 3) / (mosaic ? 3 : 2);
-      return ClipRRect(
-        borderRadius: AppBorderRadius.mediumBorderRadius,
-        child: SizedBox(
-          height: width * (mosaic ? 0.54 : 0.55),
-          child: Row(
-            spacing: 3,
-            crossAxisAlignment: .stretch,
-            children: [
-              Expanded(
-                flex: mosaic ? 2 : 1,
-                child: DiaryMediaCell(
-                  media.first,
-                  width: leftWidth,
-                  pending: pending,
-                ),
+      if (width <= 0) return const SizedBox.shrink();
+      if (photoOnly) return _buildPhotoOnly(width);
+      const gap = 4.0;
+      final count = media.length;
+      final colWidth = (width - gap * (count - 1)) / count;
+      if (colWidth <= 0) return const SizedBox.shrink();
+      final cellHeight = math.min(
+        colWidth,
+        count == 2 ? _kTextPairMaxHeight : _kTextGridMaxHeight,
+      );
+      return Row(
+        spacing: gap,
+        children: [
+          for (final (index, item) in media.indexed)
+            SizedBox(
+              width: colWidth,
+              height: cellHeight,
+              child: DiaryMediaCell(
+                item,
+                width: colWidth,
+                pending: pending,
+                moreCount: index == 2 ? moreCount : 0,
               ),
-              Expanded(
-                child: mosaic
-                    ? Column(
-                        spacing: 3,
-                        crossAxisAlignment: .stretch,
-                        children: [
-                          Expanded(
-                            child: DiaryMediaCell(
-                              media[1],
-                              width: rightWidth,
-                              pending: pending,
-                            ),
-                          ),
-                          Expanded(
-                            child: DiaryMediaCell(
-                              media[2],
-                              width: rightWidth,
-                              pending: pending,
-                              moreCount: moreCount,
-                            ),
-                          ),
-                        ],
-                      )
-                    : DiaryMediaCell(
-                        media[1],
-                        width: rightWidth,
-                        pending: pending,
-                      ),
-              ),
-            ],
-          ),
-        ),
+            ),
+        ],
       );
     },
   );
+
+  Widget _buildPhotoOnly(double width) {
+    if (media.length == 1) {
+      final ratio = (media.first.isVideo ? 1.6 : aspect ?? 1.6).clamp(1.5, 2.0);
+      final height = math.min(width / ratio, _kPhotoOnlySingleMaxHeight);
+      return SizedBox(
+        width: width,
+        height: height,
+        child: DiaryMediaCell(media.first, width: width, pending: pending),
+      );
+    }
+    if (media.length == 2) {
+      const gap = 4.0;
+      final colWidth = (width - gap) / 2;
+      if (colWidth <= 0) return const SizedBox.shrink();
+      final height = math.min(width * 0.42, _kPhotoOnlyPairMaxHeight);
+      return SizedBox(
+        width: width,
+        height: height,
+        child: Row(
+          spacing: gap,
+          crossAxisAlignment: .stretch,
+          children: [
+            for (final item in media)
+              Expanded(
+                child: DiaryMediaCell(item, width: colWidth, pending: pending),
+              ),
+          ],
+        ),
+      );
+    }
+    const gap = 3.0;
+    final leftWidth = (width - gap) * 2 / 3;
+    final rightWidth = (width - gap) / 3;
+    if (rightWidth <= 0) return const SizedBox.shrink();
+    final height = math.min(width * 0.48, _kPhotoOnlyMosaicMaxHeight);
+    return ClipRRect(
+      borderRadius: AppBorderRadius.mediumBorderRadius,
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Row(
+          spacing: gap,
+          crossAxisAlignment: .stretch,
+          children: [
+            Expanded(
+              flex: 2,
+              child: DiaryMediaCell(
+                media.first,
+                width: leftWidth,
+                pending: pending,
+              ),
+            ),
+            Expanded(
+              child: Column(
+                spacing: gap,
+                crossAxisAlignment: .stretch,
+                children: [
+                  Expanded(
+                    child: DiaryMediaCell(
+                      media[1],
+                      width: rightWidth,
+                      pending: pending,
+                    ),
+                  ),
+                  Expanded(
+                    child: DiaryMediaCell(
+                      media[2],
+                      width: rightWidth,
+                      pending: pending,
+                      moreCount: moreCount,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

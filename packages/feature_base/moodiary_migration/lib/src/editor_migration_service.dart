@@ -113,28 +113,11 @@ class EditorMigrationService {
     required DiaryRepository repository,
   }) => repository.getLegacyFormatDiaries();
 
-  static String _toJson(Diary diary) {
-    switch (DiaryType.fromValue(diary.type)) {
-      case .tiptap:
-        return diary.content;
-      case .richText:
-        final converted = QuillDeltaToTiptap.convert(diary.content);
-        if (converted != null) return converted;
-        var plain = QuillDelta.plainText(diary.content) ?? diary.content;
-        if (plain.trim().isEmpty && diary.content.trim().isNotEmpty) {
-          plain = diary.content;
-        }
-        return MarkdownToTiptap.convert(plain) ??
-            TiptapContent.wrapPlainText(plain);
-      case .markdown:
-        return MarkdownToTiptap.convert(diary.content) ??
-            TiptapContent.wrapPlainText(diary.content);
-    }
-  }
-
   static Diary _convertDiary(Diary diary) {
-    final json = TiptapContent.ensureMedia(
-      _toJson(diary),
+    final json = convertLegacyContentToTiptap(
+      type: diary.type,
+      content: diary.content,
+      contentText: diary.contentText,
       images: diary.imageName,
       audios: diary.audioName,
       videos: diary.videoName,

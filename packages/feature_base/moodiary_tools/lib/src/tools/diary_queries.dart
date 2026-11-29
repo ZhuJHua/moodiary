@@ -1,3 +1,4 @@
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
@@ -60,7 +61,7 @@ const int _danglingLimit = 100;
 
 Map<String, dynamic> linkRow(Diary diary) => {
   'id': diary.id,
-  'title': diary.title,
+  'preview': diarySnippet(diary.contentText, maxChars: 60),
   'time': isoUtc(diary.time),
   'timeLocal': isoLocal(diary.time),
 };

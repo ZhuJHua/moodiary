@@ -16,7 +16,6 @@ pub struct _DocxStyle {
     pub page_width: u32,
     pub page_height: u32,
     pub page_margin: u32,
-    pub include_title: bool,
     pub include_meta: bool,
     pub page_break_between: bool,
     pub video_label: String,

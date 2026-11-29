@@ -38,30 +38,6 @@ void main() {
     return h;
   }
 
-  testWidgets('stored multiline titles open as one line without saving', (
-    tester,
-  ) async {
-    final titles = <String>[];
-    final h = MoodiaryEditorHost(
-      MoodiaryEditor(
-        initialContent: _doc('body'),
-        initialTitle: 'Travel\nDay 1',
-        onTitleChanged: titles.add,
-      ),
-    );
-    addTearDown(h.dispose);
-    expect(h.title.text, 'Travel Day 1');
-    await h.swapDocument(
-      content: _doc('other'),
-      title: 'One\r\nTwo\u2028Three',
-    );
-    expect(h.title.text, 'One Two Three');
-    await tester.pump(const Duration(seconds: 1));
-    expect(titles, isEmpty);
-    h.title.text = 'One Two Three!';
-    expect(titles, ['One Two Three!']);
-  });
-
   test('URI-only Android image content uses the Pigeon resolver', () async {
     const channel = BasicMessageChannel<Object?>(
       'dev.flutter.pigeon.moodiary_native.ImageTransferApi.readContentUri',
@@ -198,13 +174,12 @@ void main() {
       expect(events, hasLength(1));
       expect(events.single, contains('first'));
       h.editor.exec('insertText', {'text': ' second'});
-      await h.swapDocument(content: _doc('new'), title: 'new title');
+      await h.swapDocument(content: _doc('new'));
       expect(events, hasLength(2));
       expect(events.last, contains('second'));
       await tester.pump(const Duration(seconds: 1));
       expect(events, hasLength(2));
       expect(h.editor.state.doc.textContent, 'new');
-      expect(h.title.text, 'new title');
       expect(h.state.value.canUndo, isFalse);
       h.editor.exec('insertText', {'text': 'X'});
       await tester.pump(const Duration(milliseconds: 300));
@@ -226,7 +201,7 @@ void main() {
   for (final content in [
     jsonEncode({
       'type': 'doc',
-      'attrs': {'v': 3},
+      'attrs': {'v': 4},
       'content': [
         {
           'type': 'paragraph',
@@ -284,7 +259,7 @@ void main() {
         expect(saved, isEmpty);
         h.update(MoodiaryEditor(initialContent: content, readOnly: false));
         expect(h.readOnly, isTrue);
-        await h.swapDocument(content: _doc('valid'), title: '');
+        await h.swapDocument(content: _doc('valid'));
         expect(h.readOnly, isFalse);
         expect(h.state.value.contentError, isFalse);
       },
@@ -433,7 +408,7 @@ void main() {
         name: 'image.png',
       ),
     );
-    await h.swapDocument(content: _doc('other'), title: '');
+    await h.swapDocument(content: _doc('other'));
     saved.complete('image-test.png');
     await pending;
     expect(h.editor.state.doc.childCount, 1);

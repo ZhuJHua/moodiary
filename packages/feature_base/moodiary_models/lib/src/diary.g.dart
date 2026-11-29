@@ -9,7 +9,6 @@ part of 'diary.dart';
 _Diary _$DiaryFromJson(Map<String, dynamic> json) => _Diary(
   id: json['id'] as String,
   categoryId: json['categoryId'] as String?,
-  title: json['title'] as String,
   content: json['content'] as String,
   contentText: json['contentText'] as String,
   time: const UtcDateTimeConverter().fromJson(json['time'] as String),
@@ -44,7 +43,6 @@ _Diary _$DiaryFromJson(Map<String, dynamic> json) => _Diary(
 Map<String, dynamic> _$DiaryToJson(_Diary instance) => <String, dynamic>{
   'id': instance.id,
   'categoryId': instance.categoryId,
-  'title': instance.title,
   'content': instance.content,
   'contentText': instance.contentText,
   'time': const UtcDateTimeConverter().toJson(instance.time),

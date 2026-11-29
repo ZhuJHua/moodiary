@@ -121,7 +121,7 @@ void main() {
     }
     final doc = TiptapToIr.convert(
       id: 'd',
-      title: '',
+      fileNameSnippet: '',
       time: DateTime(2026),
       content: jsonEncode({
         'type': 'doc',
@@ -140,7 +140,7 @@ void main() {
     );
     final exported = MarkdownWriter.write(
       doc,
-      const MarkdownOptions(frontMatter: false, includeTitle: false),
+      const MarkdownOptions(frontMatter: false),
     );
     final rewritten = await stage.rewrite(exported, md);
     final nodes =
@@ -266,7 +266,7 @@ void main() {
   test('导出的附件链接回读仍是附件：名字带方括号、扩展名像图片', () async {
     final doc = TiptapToIr.convert(
       id: 'd',
-      title: '',
+      fileNameSnippet: '',
       time: DateTime(2026),
       content: jsonEncode({
         'type': 'doc',
@@ -281,7 +281,7 @@ void main() {
     );
     final exported = MarkdownWriter.write(
       doc,
-      const MarkdownOptions(frontMatter: false, includeTitle: false),
+      const MarkdownOptions(frontMatter: false),
     );
     final out = await stage.rewrite(exported, md);
     expect(out, r'[图\[1\]\\.jpg](file-1.jpg)');

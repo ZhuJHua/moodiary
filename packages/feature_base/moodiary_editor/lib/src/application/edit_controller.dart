@@ -108,10 +108,6 @@ class EditController extends _$EditController {
     });
   }
 
-  void changeTitle(String title) {
-    state = state.whenData((current) => current.copyWith(title: title));
-  }
-
   void changeContent(String content, {String? contentText}) {
     state = state.whenData(
       (current) => current.copyWith(
@@ -259,9 +255,7 @@ class EditController extends _$EditController {
             if (operationRef.mounted) _persisted = false;
           }
         } else if (rowDirty) {
-          final indexMode =
-              next.contentText == saved?.contentText &&
-                  next.title == saved?.title
+          final indexMode = next.content == saved?.content
               ? IndexMode.skip
               : IndexMode.inline;
           if (_persisted) {
@@ -287,7 +281,6 @@ class EditController extends _$EditController {
   }
 
   bool _isBlank(Diary d) =>
-      d.title.trim().isEmpty &&
       d.contentText.trim().isEmpty &&
       d.imageName.isEmpty &&
       d.audioName.isEmpty &&

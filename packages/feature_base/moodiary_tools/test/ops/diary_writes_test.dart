@@ -47,7 +47,6 @@ void main() {
     for (final placement in ['append', 'prepend', 'both']) {
       test('$placement preserves existing blocks and media bytes', () async {
         final created = await writes.create(
-          title: 'Keep everything',
           content: jsonEncode(
             TiptapContent.newDoc([
               {
@@ -145,7 +144,7 @@ void main() {
         await diaries.insertADiary(original);
         final before = await diaries.getDiaryByBusinessId(original.id);
         for (final patch in [
-          const DiaryPatch(title: 'Changed', append: 'End'),
+          const DiaryPatch(tags: ['Changed'], append: 'End'),
           const DiaryPatch(prepend: 'Start'),
         ]) {
           await expectLater(
@@ -164,7 +163,7 @@ void main() {
     );
 
     test('ops reject mixed replacement and additions', () async {
-      final original = await writes.create(title: 'Keep', content: 'Old');
+      final original = await writes.create(content: 'Old');
       for (final patch in [
         const DiaryPatch(content: 'New', append: 'End'),
         const DiaryPatch(content: 'New', prepend: 'Start'),
@@ -199,7 +198,6 @@ void main() {
       });
 
       final created = await writes.create(
-        title: 'Raw',
         content: document,
         format: DiaryContentFormat.document,
       );
@@ -223,11 +221,7 @@ void main() {
       ];
       for (final content in invalid) {
         await expectLater(
-          writes.create(
-            title: 'Bad',
-            content: content,
-            format: DiaryContentFormat.document,
-          ),
+          writes.create(content: content, format: DiaryContentFormat.document),
           throwsA(
             isA<DiaryOpsException>().having(
               (error) => error.failure,
@@ -242,7 +236,7 @@ void main() {
     });
 
     test('an invalid document patch leaves the row alone', () async {
-      final created = await writes.create(title: 'Keep', content: 'old body');
+      final created = await writes.create(content: 'old body');
 
       await expectLater(
         writes.update(
@@ -261,7 +255,6 @@ void main() {
   group('existing formats', () {
     test('markdown still converts to a rich document', () async {
       final created = await writes.create(
-        title: 'Markdown',
         content: '**bold** body',
         format: DiaryContentFormat.markdown,
       );
@@ -273,7 +266,6 @@ void main() {
 
     test('plain text keeps literal Markdown syntax', () async {
       final created = await writes.create(
-        title: 'Literal',
         content: '**not bold** # not a heading',
         format: DiaryContentFormat.plainText,
       );
@@ -284,7 +276,6 @@ void main() {
 
     test('markdown media reaches the diary_media columns', () async {
       final created = await writes.create(
-        title: 'Photo',
         content: 'a picture ![pic](image-1.png)',
       );
 
@@ -296,7 +287,7 @@ void main() {
     });
 
     test('a document patch replaces the body and its media', () async {
-      final created = await writes.create(title: 'Media', content: 'no media');
+      final created = await writes.create(content: 'no media');
       final document = jsonEncode(
         TiptapContent.newDoc([
           {
@@ -334,7 +325,7 @@ void main() {
     );
 
     test('create and update reject unsafe media sources', () async {
-      final created = await writes.create(title: 'Keep', content: 'old body');
+      final created = await writes.create(content: 'old body');
       for (final type in ['image', 'audio', 'video', 'attachment']) {
         for (final src in [
           '../database/moodiary.db',
@@ -360,7 +351,6 @@ void main() {
           );
           await expectLater(
             writes.create(
-              title: 'Unsafe',
               content: content,
               format: DiaryContentFormat.document,
               enforceOwnMedia: true,
@@ -382,11 +372,7 @@ void main() {
       }
       const markdown = '![image](../database/moodiary.db)';
       await expectLater(
-        writes.create(
-          title: 'Unsafe',
-          content: markdown,
-          enforceOwnMedia: true,
-        ),
+        writes.create(content: markdown, enforceOwnMedia: true),
         foreignMedia(),
       );
       await expectLater(
@@ -410,7 +396,6 @@ void main() {
       ]) {
         final content = imageDoc(src);
         await writes.create(
-          title: 'Remote',
           content: content,
           format: DiaryContentFormat.document,
           enforceOwnMedia: true,
@@ -427,7 +412,6 @@ void main() {
     test('create refuses any media reference it cannot own', () async {
       // A new diary owns no media, so any media reference is somebody else's.
       final derived = await writes.create(
-        title: 'Attached',
         content: imageDoc('image-1.png'),
         format: DiaryContentFormat.document,
       );
@@ -435,7 +419,6 @@ void main() {
 
       await expectLater(
         writes.create(
-          title: 'Borrowed',
           content: imageDoc('image-9.png'),
           format: DiaryContentFormat.document,
           enforceOwnMedia: true,
@@ -447,7 +430,6 @@ void main() {
 
     test('update refuses media the diary does not own', () async {
       final created = await writes.create(
-        title: 'Owned',
         content: imageDoc('image-1.png'),
         format: DiaryContentFormat.document,
       );
@@ -470,7 +452,6 @@ void main() {
 
     test('update allows owned media and extraAllowedMedia', () async {
       final created = await writes.create(
-        title: 'Owned',
         content: imageDoc('image-1.png'),
         format: DiaryContentFormat.document,
       );

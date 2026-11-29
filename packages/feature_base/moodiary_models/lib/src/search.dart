@@ -4,20 +4,15 @@ enum SearchSort { relevance, timeDesc, timeAsc }
 
 enum DateRangePreset { all, last7Days, last30Days, thisYear, custom }
 
-/// 命中词在 [titleHighlight] / [excerpt] 里由这对哨兵字符包住（正文可能含标签，
+/// 命中词在 [excerpt] 里由这对哨兵字符包住（正文可能含标签，
 /// 所以不用 `<b>`）。
 const String searchHitStart = '';
 const String searchHitEnd = '';
 
 class DiarySearchHit {
-  const DiarySearchHit({
-    required this.diary,
-    required this.titleHighlight,
-    required this.excerpt,
-  });
+  const DiarySearchHit({required this.diary, required this.excerpt});
 
   final Diary diary;
-  final String titleHighlight;
   final String excerpt;
 }
 

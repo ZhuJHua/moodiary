@@ -1,5 +1,6 @@
 library;
 
+export 'src/legacy_content.dart';
 export 'src/markdown_converter.dart';
 export 'src/markdown_to_tiptap.dart';
 export 'src/media_markup.dart';

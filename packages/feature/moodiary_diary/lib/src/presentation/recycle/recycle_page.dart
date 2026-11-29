@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_diary/src/presentation/controllers/diary_controller.dart';
+import 'package:moodiary_diary/src/presentation/widget/diary_card_parts.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
@@ -140,6 +142,13 @@ class _RecycleTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
     final typo = context.theme.typography;
+    final heading = TiptapContent.extractLeadHeading(diary.content);
+    final body = diaryPlainPreview(
+      diary.contentText,
+      heading: heading,
+      maxLines: 3,
+    );
+    final hasText = heading.isNotEmpty || body.isNotEmpty;
     return Card(
       margin: .zero,
       child: Padding(
@@ -147,26 +156,23 @@ class _RecycleTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: .start,
           children: [
-            Text(
-              diary.title.isEmpty ? context.l10n.common.untitled : diary.title,
-              style: typo.titleMedium.onSurface,
-              maxLines: 1,
-              overflow: .ellipsis,
-            ),
-            const SizedBox(height: 4),
+            if (hasText) ...[
+              DiaryPreviewText(heading: heading, body: body, maxLines: 3),
+              const SizedBox(height: 4),
+            ] else if (MediaMarkup.preview(diary.contentText) case final media
+                when media.isNotEmpty) ...[
+              MediaMarkedText(
+                media,
+                maxLines: 1,
+                overflow: .ellipsis,
+                style: typo.bodySmall.onSurfaceVariant,
+              ),
+              const SizedBox(height: 4),
+            ],
             Text(
               TimeFormat.listDateTime(diary.time),
               style: typo.labelSmall.onSurfaceVariant,
             ),
-            if (diary.contentText.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              MediaMarkedText(
-                diary.contentText.trim(),
-                style: typo.bodyMedium.onSurface,
-                maxLines: 2,
-                overflow: .ellipsis,
-              ),
-            ],
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: .end,

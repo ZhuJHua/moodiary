@@ -3,15 +3,14 @@
 library;
 
 import 'package:mcp_dart/mcp_dart.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
-import 'package:moodiary_tools/moodiary_tools.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 
 import '../tools/mcp_results.dart';
 
 /// Completions are capped so a picker stays usable.
 const int _completionLimit = 20;
-final RegExp _whitespace = RegExp(r'\s+');
 final RegExp _datePattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
 const Prompt _dailyReview = Prompt(
@@ -68,7 +67,7 @@ void registerDiaryPrompts(
   required DiaryRepository diaries,
   required MoodInsightsRepository insights,
 }) {
-  final completions = _Completions(insights: insights);
+  final completions = _Completions(diaries: diaries, insights: insights);
 
   registerPrompt(server, _dailyReview, (arguments, call) async {
     final day = _dayArgument(
@@ -108,7 +107,7 @@ void registerDiaryPrompts(
       );
     }
     final diary = await diaries.getDiaryByBusinessId(id);
-    if (diary == null) {
+    if (diary == null || !diary.show) {
       throw McpError(
         ErrorCode.invalidParams.value,
         'find_connections: no diary with id="$id"',
@@ -120,7 +119,7 @@ void registerDiaryPrompts(
         userPromptMessage(
           _findConnectionsInstructions(
             id: diary.id,
-            title: diary.title,
+            preview: diarySnippet(diary.contentText, maxChars: 48),
             time: diary.time,
           ),
         ),
@@ -165,12 +164,10 @@ String _summarizePeriodInstructions(DateTime start, DateTime end) {
 
 String _findConnectionsInstructions({
   required String id,
-  required String title,
+  required String preview,
   required DateTime time,
 }) {
-  final shown = title.trim().isEmpty
-      ? 'the untitled diary $id'
-      : '"${_oneLine(title)}" (id=$id)';
+  final shown = preview.isEmpty ? 'diary $id' : '"$preview" (id=$id)';
   final written =
       '${TimeFormat.isoDate(time.toLocal())} ${_formatClock(time.toLocal())}';
   return 'Find what connects to my diary $shown, written $written.\n'
@@ -231,14 +228,13 @@ DateTime _today() {
 /// `HH:mm` of a local instant, at offset 11 of the same ISO form.
 String _formatClock(DateTime time) => time.toIso8601String().substring(11, 16);
 
-String _oneLine(String text, [int chars = 80]) =>
-    truncate(text.replaceAll(_whitespace, ' ').trim(), chars);
-
 /// Argument completions: the days that hold diaries and the recent diary ids,
 /// the only argument shapes the three prompts take. Every list is capped at
 /// [_completionLimit].
 class _Completions {
-  _Completions({required this.insights});
+  _Completions({required this.diaries, required this.insights});
+
+  final DiaryRepository diaries;
 
   final MoodInsightsRepository insights;
 
@@ -269,17 +265,6 @@ class _Completions {
     return values;
   }
 
-  Future<List<String>> _diaryIds(String partial) async {
-    final entries = await insights.allVisibleEntries();
-    final values = <String>[];
-    for (final entry in entries) {
-      if (values.length >= _completionLimit) break;
-      final matches =
-          partial.isEmpty ||
-          entry.id.toLowerCase().contains(partial) ||
-          entry.title.toLowerCase().contains(partial);
-      if (matches) values.add(entry.id);
-    }
-    return values;
-  }
+  Future<List<String>> _diaryIds(String partial) =>
+      diaries.matchVisibleDiaryIds(partial, limit: _completionLimit);
 }

@@ -165,7 +165,7 @@ void main() {
     final updated = await write('update_diary', {
       'id': id,
       'time': null,
-      'title': 'New',
+      'append': 'New',
     });
     expect(updated['ok'], true);
     expect((await diaries.getDiaryByBusinessId(id))!.time, now.toUtc());

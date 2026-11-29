@@ -87,7 +87,6 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   Diary? _hopTarget;
 
   String? _shownContent;
-  String? _shownTitle;
 
   List<Diary> _outLinks = const [];
   List<Diary> _inLinks = const [];
@@ -131,6 +130,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
       _hops.reset(id);
       _syncEditing();
     } else {
+      if (widget.startInEdit) _editorController.focusWhenReady();
       _guardSub = ref.listenManual(_provider, (_, next) {
         final diary = next.value;
         if (diary != null && _guardId == null) {
@@ -229,24 +229,20 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     if (!mounted || target == null) return;
     setState(() => _hopTarget = target);
     _shownContent = target.content;
-    _shownTitle = target.title;
     await _editorController.swapDocument(
       content: target.content,
       contentText: target.contentText,
-      title: target.title,
     );
   }
 
   void _followExternalEdit(Diary diary) {
     if (_mode != .read || diary.id != _guardId) return;
-    if (diary.content == _shownContent && diary.title == _shownTitle) return;
+    if (diary.content == _shownContent) return;
     _shownContent = diary.content;
-    _shownTitle = diary.title;
     unawaited(
       _editorController.swapDocument(
         content: diary.content,
         contentText: diary.contentText,
-        title: diary.title,
       ),
     );
   }
@@ -297,13 +293,6 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   void _onContentChanged(String content, String plain) {
     _shownContent = content;
     ref.read(_provider.notifier).changeContent(content, contentText: plain);
-    _markDirty();
-    _scheduleAutoSave();
-  }
-
-  void _onTitleChanged(String value) {
-    _shownTitle = value;
-    ref.read(_provider.notifier).changeTitle(value);
     _markDirty();
     _scheduleAutoSave();
   }
@@ -865,7 +854,6 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   Widget _buildBody(Diary diary) {
     _ensureLinksLoaded(diary.id);
     _shownContent ??= diary.content;
-    _shownTitle ??= diary.title;
     final tags = resolveTagNames(
       diary.tagIds,
       ref.watch(tagCatalogProvider).value?.byId ?? const {},
@@ -890,10 +878,8 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         if (!listEquals(_headings.value, headings)) _headings.value = headings;
         _characterCount.value = metadata.contentTextCharacterCount;
       },
-      initialTitle: diary.title,
       editable: _mode == .edit,
       onChanged: _onContentChanged,
-      onTitleChanged: _onTitleChanged,
       editorController: _editorController,
       onActiveHeadingChanged: (i) => _activeHeading.value = i,
       onOpenDiaryLink: _openLinkedDiary,
@@ -1020,19 +1006,12 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
 
   String _linksJson() {
     Map<String, dynamic> item(Diary d) {
-      final hasTitle = d.title.trim().isNotEmpty;
-      final title = hasTitle ? d.title.trim() : TimeFormat.longDate(d.time);
-      var snippet = MediaMarkup.strip(d.contentText)
-          .trim()
-          .replaceAll(RegExp(r'\s+'), ' ');
-      if (snippet.length > 80) snippet = snippet.substring(0, 80);
-      final subtitle = hasTitle && snippet.isNotEmpty
-          ? '${TimeFormat.longDate(d.time)} · $snippet'
-          : snippet;
+      final snippet = diarySnippet(d.contentText, maxChars: 48);
+      final date = TimeFormat.longDate(d.time);
       return {
         'id': d.id,
-        'title': title,
-        if (subtitle.isNotEmpty) 'subtitle': subtitle,
+        'title': snippet.isEmpty ? date : snippet,
+        if (snippet.isNotEmpty) 'subtitle': date,
       };
     }
 
@@ -1147,11 +1126,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     });
     _syncEditing();
     _shownContent = target.content;
-    _shownTitle = target.title;
     await _editorController.swapDocument(
       content: target.content,
       contentText: target.contentText,
-      title: target.title,
       scrollY: scrollY,
     );
     if (!mounted) return;
@@ -1220,7 +1197,7 @@ class _TocDrawer extends StatelessWidget {
                       final h = headings[i];
                       final isActive = active == i;
                       final label = h.text.trim().isEmpty
-                          ? context.l10n.common.untitled
+                          ? 'H${h.level}'
                           : h.text;
                       final level1 = h.level <= 1;
                       final base = level1 ? typo.bodyMedium : typo.bodySmall;

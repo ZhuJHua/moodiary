@@ -54,7 +54,7 @@ void main() {
       expect(
         assistantToolTier(.updateDiary, {
           'items': [
-            {'id': 'd', 'title': 'x'},
+            {'id': 'd', 'append': 'x'},
           ],
         }),
         AssistantToolTier.write,

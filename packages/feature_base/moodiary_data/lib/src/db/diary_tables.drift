@@ -7,7 +7,6 @@ CREATE TABLE diaries (
   rid           INTEGER PRIMARY KEY,
   id            TEXT NOT NULL UNIQUE,
   category_id   TEXT,
-  title         TEXT NOT NULL,
   content       TEXT NOT NULL,
   content_text  TEXT NOT NULL,
   time          INTEGER NOT NULL,
@@ -20,6 +19,7 @@ CREATE TABLE diaries (
   weather_icon  TEXT,
   weather_temp  TEXT,
   weather_text  TEXT,
+  heading       TEXT NOT NULL DEFAULT '',
   tags_text     TEXT NOT NULL DEFAULT ''
 ) AS DiaryRow;
 
@@ -88,7 +88,6 @@ CREATE INDEX idx_diary_links_dst ON diary_links (dst_id);
 
 -- 分词器 simple 由 sqlite3_simple 注册，中文按字切并额外产出拼音同位 token。
 CREATE VIRTUAL TABLE diary_fts USING fts5(
-  title,
   content_text,
   tags_text,
   content='diaries',
@@ -97,22 +96,22 @@ CREATE VIRTUAL TABLE diary_fts USING fts5(
 );
 
 CREATE TRIGGER diary_fts_ai AFTER INSERT ON diaries BEGIN
-  INSERT INTO diary_fts (rowid, title, content_text, tags_text)
-    VALUES (new.rid, new.title, new.content_text, new.tags_text);
+  INSERT INTO diary_fts (rowid, content_text, tags_text)
+    VALUES (new.rid, new.content_text, new.tags_text);
 END;
 
 CREATE TRIGGER diary_fts_ad AFTER DELETE ON diaries BEGIN
-  INSERT INTO diary_fts (diary_fts, rowid, title, content_text, tags_text)
-    VALUES ('delete', old.rid, old.title, old.content_text, old.tags_text);
+  INSERT INTO diary_fts (diary_fts, rowid, content_text, tags_text)
+    VALUES ('delete', old.rid, old.content_text, old.tags_text);
 END;
 
-CREATE TRIGGER diary_fts_au AFTER UPDATE OF title, content_text, tags_text ON diaries
-WHEN old.title IS NOT new.title OR old.content_text IS NOT new.content_text OR old.tags_text IS NOT new.tags_text
+CREATE TRIGGER diary_fts_au AFTER UPDATE OF content_text, tags_text ON diaries
+WHEN old.content_text IS NOT new.content_text OR old.tags_text IS NOT new.tags_text
 BEGIN
-  INSERT INTO diary_fts (diary_fts, rowid, title, content_text, tags_text)
-    VALUES ('delete', old.rid, old.title, old.content_text, old.tags_text);
-  INSERT INTO diary_fts (rowid, title, content_text, tags_text)
-    VALUES (new.rid, new.title, new.content_text, new.tags_text);
+  INSERT INTO diary_fts (diary_fts, rowid, content_text, tags_text)
+    VALUES ('delete', old.rid, old.content_text, old.tags_text);
+  INSERT INTO diary_fts (rowid, content_text, tags_text)
+    VALUES (new.rid, new.content_text, new.tags_text);
 END;
 
 -- Deferred until the stored UI language has loaded; never synced as domain data.

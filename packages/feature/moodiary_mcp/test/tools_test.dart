@@ -435,6 +435,19 @@ void main() {
       expect(periodText, contains('2026-01-01'));
       expect(periodText, contains('2026-01-31'));
 
+      await diaries.insertDiaries([
+        makeDiary('literal', '${'body ' * 65}100%_.*CAFÉ'),
+        makeDiary('hidden', '100%_.*café', show: false),
+        makeDiary('other', '100%_Xcafé'),
+      ]);
+      final ids = completionValues(
+        await client.call('completion/complete', {
+          'ref': {'type': 'ref/prompt', 'name': 'find_connections'},
+          'argument': {'name': 'diaryId', 'value': '100%_.*café'},
+        }),
+      );
+      expect(ids, ['literal']);
+
       final dates = completionValues(
         await client.call('completion/complete', {
           'ref': {'type': 'ref/prompt', 'name': 'daily_review'},

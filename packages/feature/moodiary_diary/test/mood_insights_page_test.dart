@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/src/presentation/mood_insights/mood_calendar.dart';
 import 'package:moodiary_diary/src/presentation/mood_insights/mood_insights_page.dart';
@@ -63,6 +64,9 @@ class _Diaries implements DiaryRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+Diary _textDiary(String text) => Diary.empty(type: .tiptap)
+    .copyWith(content: TiptapContent.wrapPlainText(text), contentText: text);
 
 void main() {
   setUpAll(() async {
@@ -518,9 +522,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(description), findsOneWidget);
     expect(find.text(l10n.insights.view), findsOneWidget);
-    diaries.rows = [
-      Diary.empty(type: .richText).copyWith(title: 'Year heatmap diary'),
-    ];
+    diaries.rows = [_textDiary('Year heatmap diary')];
     await tester.ensureVisible(find.text(l10n.insights.view));
     await tester.tap(find.text(l10n.insights.view));
     await tester.pumpAndSettle();
@@ -1330,9 +1332,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.byType(DiaryEntryTile), findsNothing);
-    diaries.pending!.complete([
-      Diary.empty(type: .richText).copyWith(title: 'Fast day diary'),
-    ]);
+    diaries.pending!.complete([_textDiary('Fast day diary')]);
     await tester.pump();
     await tester.pump();
     expect(find.text('Fast day diary'), findsOneWidget);
@@ -1388,9 +1388,7 @@ void main() {
         tester.widget<MSkeleton>(find.byType(MSkeleton).last).enabled,
         isTrue,
       );
-      diaries.pending!.complete([
-        Diary.empty(type: .richText).copyWith(title: 'Loaded day diary'),
-      ]);
+      diaries.pending!.complete([_textDiary('Loaded day diary')]);
       await tester.pumpAndSettle();
       expect(find.byType(DiaryEntryTile), findsOneWidget);
       expect(find.text('Loaded day diary'), findsOneWidget);
@@ -1440,7 +1438,7 @@ void main() {
           id: 'today',
           time: moodDayKey(now),
           mood: DiaryMood.good,
-          title: 'Today entry',
+          preview: 'Today entry',
         ),
       ];
       await tester.pumpWidget(
@@ -1506,19 +1504,8 @@ void main() {
       ];
       diaries.rows = [
         for (var i = 0; i < count; i++)
-          Diary(
-            id: '$i',
-            title: 'Entry $i',
-            content: '',
-            contentText: 'Body',
-            time: today,
-            lastModified: today,
-            show: true,
-            imageName: const [],
-            audioName: const [],
-            videoName: const [],
-            type: DiaryType.tiptap.value,
-          ),
+          _textDiary('Entry $i')
+              .copyWith(id: '$i', time: today, lastModified: today),
       ];
       await tester.pumpWidget(
         muiTestApp(

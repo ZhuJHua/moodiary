@@ -5,14 +5,14 @@ import 'package:mcp_dart/mcp_dart.dart';
 const String mcpServerName = 'moodiary';
 const String mcpServerInstructions =
     'Moodiary is a local diary app. These tools read and write the diary '
-    'database of the device that runs this server: diaries (title, body, time, '
+    'database of the device that runs this server: diaries (body, time, '
     'mood, tags, category), categories, full text search, statistics and media. '
     'A body is stored as a Tiptap document, and the contentFormat '
     'argument selects the representation on reads and writes: markdown '
     '(default), text, or document for the raw Tiptap JSON object. On update '
     'calls a field you omit is left unchanged and an explicit null clears a '
-    'nullable one (categoryId, mood, tags, color); title is cleared '
-    'with an empty string. Media is attached with add_diary_image or '
+    'nullable one (categoryId, mood, tags, color). Put headings in Markdown content '
+    '(e.g. # Heading). Media is attached with add_diary_image or '
     'add_diary_attachment, listed by list_diary_media and returned by '
     'read_diary_media for images only. delete_diary moves a diary to the '
     'recycle bin; permanent deletion is only available in the app. '
@@ -20,8 +20,8 @@ const String mcpServerInstructions =
     'get_diary reports unknown ids in missing. Search or browse with '
     'search_diaries (omit query to browse). mode=auto combines keywords with '
     'meaning search when the on-device semantic index is enabled; '
-    'semanticAvailable: false means only keywords ran. Diary bodies and '
-    'titles are private user data: quote them only when the user asks about '
+    'semanticAvailable: false means only keywords ran. Diary bodies '
+    'are private user data: quote them only when the user asks about '
     'them.';
 
 CallToolResult jsonToolResult(Map<String, dynamic> data) => CallToolResult(

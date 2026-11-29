@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/src/presentation/controllers/diary_controller.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -58,17 +59,20 @@ class _DiaryManagerPageState extends ConsumerState<DiaryManagerPage> {
                 return ListView.separated(
                   itemBuilder: (context, index) {
                     final d = diaries[index];
+                    final preview = diarySnippet(
+                      d.heading.isNotEmpty ? d.heading : d.contentPreview,
+                      maxChars: 48,
+                    );
+                    final date = TimeFormat.listDateTime(d.time);
                     final picked = _selected.contains(d.id);
                     return CheckboxListTile(
                       value: picked,
                       title: Text(
-                        d.title.isEmpty
-                            ? context.l10n.common.untitled
-                            : d.title,
+                        preview.isEmpty ? date : preview,
                         maxLines: 1,
                         overflow: .ellipsis,
                       ),
-                      subtitle: Text(TimeFormat.listDateTime(d.time)),
+                      subtitle: preview.isEmpty ? null : Text(date),
                       onChanged: (v) {
                         setState(() {
                           if (v == true) {

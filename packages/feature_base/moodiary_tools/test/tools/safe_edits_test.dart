@@ -89,11 +89,7 @@ void main() {
       );
       await diaries.insertADiary(original);
       final before = await diaries.getDiaryByBusinessId(type);
-      final failed = await update({
-        'id': type,
-        'content': 'Replacement',
-        'title': 'Changed',
-      });
+      final failed = await update({'id': type, 'content': 'Replacement'});
       expect(failed['ok'], false);
       expect(
         failed['error'],
@@ -138,7 +134,10 @@ void main() {
           },
           {'id': 'keep', 'content': 'Rewrite', 'append': 'End'},
           {'id': 'keep', 'content': 'Rewrite', 'prepend': 'Start'},
-          {'id': 'keep', 'title': 'Valid'},
+          {
+            'id': 'keep',
+            'tags': ['Valid'],
+          },
         ],
       });
       final rows = result['results'] as List;
@@ -214,7 +213,13 @@ void main() {
           );
           expect(await diaries.getDiaryByBusinessId('long'), original);
         }
-        expect((await update({'id': 'long', 'title': 'Long'}))['ok'], true);
+        expect(
+          (await update({
+            'id': 'long',
+            'tags': ['Long'],
+          }))['ok'],
+          true,
+        );
         expect(
           (await update({
             'id': 'long',
