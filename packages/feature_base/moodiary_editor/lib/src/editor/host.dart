@@ -32,7 +32,9 @@ class MoodiaryEditorHost extends ChangeNotifier {
     final content = configuration.initialContent;
     _largeDocument = content.length >= _asyncLoadThreshold;
     _loading = _largeDocument;
-    final initial = _loading ? _loadDocument('') : _loadDocument(content);
+    final initial = _loading
+        ? _loadDocument('')
+        : _loadDocument(content, contentText: configuration.initialContentText);
     _protected = initial.error != null;
     editor = ft.TiptapController(
       doc: initial.doc,
@@ -60,9 +62,12 @@ class MoodiaryEditorHost extends ChangeNotifier {
         configuration.initialContentText,
       );
     } else {
-      _probeDocumentImages(initial.doc);
+      _indexedImageDoc = editor.state.doc;
+      _imageNodesBySrc = initial.imageNodes;
+      _count.value = initial.metadata.characterCount;
+      _probeDocumentImages(initial.imageNodes);
       _scheduleCount(
-        initial: initial,
+        initial: initial.metadata,
         contentText: configuration.initialContentText,
       );
     }
@@ -107,6 +112,8 @@ class MoodiaryEditorHost extends ChangeNotifier {
     maxSize: 512,
   );
   Iterator<ft.Node>? _pendingImageProbes;
+  ft.Node? _indexedImageDoc;
+  Map<String, List<ft.Node>> _imageNodesBySrc = const {};
   int _activeImageProbes = 0, _imageProbeGeneration = 0;
   _MediaPlayback? _fullscreenMedia;
 
@@ -129,13 +136,22 @@ class MoodiaryEditorHost extends ChangeNotifier {
       _imageNotificationScheduled = false;
       if (_disposed) return;
       final nodes = <ft.Node>[];
-      editor.state.doc.descendants((node, position, parent, index) {
-        if (node.type == 'image' &&
-            _pendingImageHeights.contains(node.attrs['src'])) {
-          nodes.add(node);
+      final doc = editor.state.doc;
+      if (identical(doc, _indexedImageDoc)) {
+        for (final name in _pendingImageHeights) {
+          if (_imageNodesBySrc[name] case final indexed?) {
+            nodes.addAll(indexed);
+          }
         }
-        return !node.isTextblock;
-      });
+      } else {
+        doc.descendants((node, position, parent, index) {
+          if (node.type == 'image' &&
+              _pendingImageHeights.contains(node.attrs['src'])) {
+            nodes.add(node);
+          }
+          return !node.isTextblock;
+        });
+      }
       _pendingImageHeights.clear();
       _imageChanges.notifyListeners();
       editor.invalidateNodeHeights(nodes);
@@ -200,7 +216,7 @@ class MoodiaryEditorHost extends ChangeNotifier {
   ValueListenable<EditorFocusTarget> get focusTarget => _focus;
   ValueListenable<EditorSearchState?> get search => _search;
 
-  void update(MoodiaryEditor configuration) {
+  void update(MoodiaryEditor configuration, {bool notifyView = true}) {
     final previous = _configuration;
     final replacePending =
         _loading && _loadingContent != configuration.initialContent;
@@ -215,11 +231,24 @@ class MoodiaryEditorHost extends ChangeNotifier {
       );
     }
     _deriveState();
+    final viewChanged =
+        notifyView &&
+        (previous.readOnly != configuration.readOnly ||
+            previous.metaReady != configuration.metaReady ||
+            previous.metaJson != configuration.metaJson ||
+            previous.linksJson != configuration.linksJson ||
+            previous.fontScale != configuration.fontScale ||
+            previous.firstLineIndent != configuration.firstLineIndent ||
+            previous.fontResolver?.call() !=
+                configuration.fontResolver?.call());
+    final metaChanged = previous.metaJson != configuration.metaJson;
     // Metadata also drives a route outside the editor subtree. Notify it after
     // didUpdateWidget's build so async place results can refresh the popover.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_disposed) _notifyHost();
-    });
+    if (viewChanged || metaChanged) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_disposed) _notifyHost(view: viewChanged);
+      });
+    }
     if (!replacePending &&
         previous.initialContent == configuration.initialContent &&
         previous.initialContentText != configuration.initialContentText) {
@@ -407,7 +436,7 @@ class MoodiaryEditorHost extends ChangeNotifier {
       json,
       configuration.onChangedWithText == null
           ? null
-          : _metadataForDocument(doc),
+          : _metadataForDocument(doc, json: json),
       configuration.onChangedWithText,
     );
     configuration.onChanged?.call(json);
@@ -437,6 +466,8 @@ class MoodiaryEditorHost extends ChangeNotifier {
     _mediaRequests.clear();
     _imageRatios.clear();
     _pendingImageProbes = null;
+    _indexedImageDoc = null;
+    _imageNodesBySrc = const {};
     _lastHeading = -2;
     _save?.cancel();
     _countTimer?.cancel();
@@ -458,7 +489,10 @@ class MoodiaryEditorHost extends ChangeNotifier {
       if (_disposed || generation != _generation) return;
     } else {
       _loadingContent = null;
-      _installDocument(_loadDocument(content), contentText: contentText);
+      _installDocument(
+        _loadDocument(content, contentText: contentText),
+        contentText: contentText,
+      );
       _notifyHost();
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -549,7 +583,7 @@ class MoodiaryEditorHost extends ChangeNotifier {
       change.deliver(
         metadata is TiptapMetadata
             ? metadata.plainText
-            : TiptapContent.fromDocument(change.doc.toJson()).plainText,
+            : _extractNodeMetadata(change.doc).plainText,
       );
     }
     _activeChange?.delivered = true;
@@ -560,6 +594,8 @@ class MoodiaryEditorHost extends ChangeNotifier {
     _imageRatios.clear();
     _pendingImageHeights.clear();
     _pendingImageProbes = null;
+    _indexedImageDoc = null;
+    _imageNodesBySrc = const {};
     _syncSystemPaste();
     _save?.cancel();
     _countTimer?.cancel();

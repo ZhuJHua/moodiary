@@ -70,9 +70,12 @@ void main() {
         await host.documentLoaded;
       });
       addTearDown(host.dispose);
+      final expectedCount = TiptapContent.countCharacters(
+        TiptapContent.fromDocument(host.editor.state.doc.toJson()).plainText,
+      );
       expect(host.editor.state.doc.textContent, contains('Heading'));
       expect(received, isEmpty);
-      expect(host.characterCount, isNull);
+      expect(host.characterCount, expectedCount);
       await tester.pumpWidget(const SizedBox());
       for (var attempt = 0; received.isEmpty && attempt < 100; attempt++) {
         await tester.runAsync(
@@ -83,12 +86,7 @@ void main() {
       expect(received, hasLength(1));
       expect(received.single.plainText, text);
       expect(received.single.headings, previous.headings);
-      expect(
-        received.single.characterCount,
-        TiptapContent.countCharacters(
-          TiptapContent.fromDocument(host.editor.state.doc.toJson()).plainText,
-        ),
-      );
+      expect(received.single.characterCount, expectedCount);
       expect(host.characterCount, received.single.characterCount);
       expect(received.single.contentTextCharacterCount, host.characterCount);
     });
@@ -345,18 +343,17 @@ void main() {
         find.byType(ft.TiptapEditor),
       );
       expect(editor.controller.state.doc.textContent, contains('Heading'));
-      final before = tester.getTopLeft(find.text('Today'));
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining(
-          l10n.diary.wordCount(
-            count: TiptapContent.countCharacters(
-              TiptapContent.parse(content).plainText,
-            ),
+      final countFinder = find.textContaining(
+        l10n.diary.wordCount(
+          count: TiptapContent.countCharacters(
+            TiptapContent.parse(content).plainText,
           ),
         ),
-        findsOneWidget,
       );
+      expect(countFinder, findsOneWidget);
+      final before = tester.getTopLeft(find.text('Today'));
+      await tester.pumpAndSettle();
+      expect(countFinder, findsOneWidget);
       expect(tester.getTopLeft(find.text('Today')), before);
     },
   );
@@ -404,6 +401,48 @@ void main() {
       expect(editor.focusNode?.hasFocus, isFalse);
       expect(saved, isEmpty);
       await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'metaReady false renders body immediately while hiding only pending category and place chips',
+    (tester) async {
+      final content = _content();
+      final metaJson = jsonEncode({
+        'dateText': 'Today',
+        'subText': '12:00',
+        'weather': {'icon': '100', 'text': 'Sunny'},
+        'position': 'Home',
+        'category': 'Work',
+      });
+      await tester.pumpWidget(
+        _app(
+          MoodiaryEditor(
+            initialContent: content,
+            metaReady: false,
+            metaJson: metaJson,
+          ),
+        ),
+      );
+      final editor = tester.widget<ft.TiptapEditor>(
+        find.byType(ft.TiptapEditor),
+      );
+      expect(editor.controller.state.doc.textContent, contains('Heading'));
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Sunny'), findsOneWidget);
+      expect(find.text('Home'), findsNothing);
+      expect(find.text('Work'), findsNothing);
+      await tester.pumpWidget(
+        _app(
+          MoodiaryEditor(
+            initialContent: content,
+            metaReady: true,
+            metaJson: metaJson,
+          ),
+        ),
+      );
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Work'), findsOneWidget);
     },
   );
 }

@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -147,4 +148,82 @@ void main() {
       expect(resolveTagNames(['b'], await repo.getTagsByIds(['b'])), isEmpty);
     },
   );
+
+  test('tagsByIdProvider includes deleted tags, skips usage, and ignores diary edits', () async {
+    final spy = _SpyTagRepository(db);
+    addTearDown(spy.dispose);
+    final diaries = DiaryRepository(db);
+    addTearDown(diaries.dispose);
+
+    final active = Tag.create('Work');
+    final deleted = Tag.create('Archived').copyWith(deleted: true);
+    await spy.insertATag(active);
+    await spy.insertATag(deleted);
+    spy.resetCounts();
+
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [
+        tagRepositoryProvider.overrideWithValue(spy),
+        diaryRepositoryProvider.overrideWithValue(diaries),
+      ],
+    );
+    container.listen(tagsByIdProvider, (_, _) {});
+    final initial = await container.read(tagsByIdProvider.future);
+    expect(initial, {active.id: active, deleted.id: deleted});
+    expect(spy.allTagsCalls, 1);
+    expect(spy.usageCalls, 0);
+
+    final entry = Diary.empty(type: .tiptap)
+        .copyWith(id: 'd1', tagIds: [active.id]);
+    await diaries.insertADiary(entry, index: .skip);
+    await diaries.updateADiary(
+      newDiary: entry.copyWith(contentText: 'edited'),
+      index: .skip,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    expect(spy.allTagsCalls, 1);
+    expect(spy.usageCalls, 0);
+
+    final addedIds = await spy.ensureTags(['Fresh']);
+    await pumpEventQueue();
+    final refreshed = await container.read(tagsByIdProvider.future);
+    expect(refreshed[addedIds.single]?.name, 'Fresh');
+    expect(spy.allTagsCalls, 2);
+    expect(spy.usageCalls, 0);
+
+    container.listen(tagCatalogProvider, (_, _) {});
+    final catalog = await container.read(tagCatalogProvider.future);
+    expect(catalog.byId, refreshed);
+    expect(catalog.usage.map((u) => (u.name, u.count)), [
+      ('Work', 1),
+      ('Fresh', 0),
+    ]);
+    expect(spy.allTagsCalls, 2);
+    expect(spy.usageCalls, 1);
+  });
+}
+
+class _SpyTagRepository extends TagRepository {
+  _SpyTagRepository(super.db);
+
+  int allTagsCalls = 0;
+  int usageCalls = 0;
+
+  void resetCounts() {
+    allTagsCalls = 0;
+    usageCalls = 0;
+  }
+
+  @override
+  Future<List<Tag>> getAllTags({bool includeDeleted = false}) {
+    allTagsCalls++;
+    return super.getAllTags(includeDeleted: includeDeleted);
+  }
+
+  @override
+  Future<List<TagUsage>> getTagUsage() {
+    usageCalls++;
+    return super.getTagUsage();
+  }
 }

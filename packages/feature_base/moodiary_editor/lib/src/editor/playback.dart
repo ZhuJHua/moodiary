@@ -143,16 +143,9 @@ extension _HostMedia on MoodiaryEditorHost {
     return source;
   }
 
-  void _probeDocumentImages(ft.Node doc) {
-    final images = <String, ft.Node>{};
-    doc.descendants((node, position, parent, index) {
-      if (node.type == 'image') {
-        final name = node.attrs['src'] as String? ?? '';
-        if (_isSafeMediaName(name)) images.putIfAbsent(name, () => node);
-      }
-      return !node.isTextblock && node.type != 'image';
-    });
-    _pendingImageProbes = images.values.iterator;
+  void _probeDocumentImages(Map<String, List<ft.Node>> imageNodes) {
+    _pendingImageProbes = [for (final nodes in imageNodes.values) nodes.first]
+        .iterator;
     _imageProbeGeneration = _generation;
     _pumpImageProbes();
   }

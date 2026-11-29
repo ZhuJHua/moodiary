@@ -9,6 +9,45 @@ part of 'tag_catalog.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 
+@ProviderFor(tagsById)
+final tagsByIdProvider = TagsByIdProvider._();
+
+final class TagsByIdProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<Map<String, Tag>>,
+          Map<String, Tag>,
+          FutureOr<Map<String, Tag>>
+        >
+    with $FutureModifier<Map<String, Tag>>, $FutureProvider<Map<String, Tag>> {
+  TagsByIdProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'tagsByIdProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$tagsByIdHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<Map<String, Tag>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<Map<String, Tag>> create(Ref ref) {
+    return tagsById(ref);
+  }
+}
+
+String _$tagsByIdHash() => r'fb0eccd05b05b47d46d852b06cae0b939e61f200';
+
 @ProviderFor(tagCatalog)
 final tagCatalogProvider = TagCatalogProvider._();
 
@@ -47,4 +86,4 @@ final class TagCatalogProvider
   }
 }
 
-String _$tagCatalogHash() => r'adc17883f56c5a71fd48cb604046fecea2273266';
+String _$tagCatalogHash() => r'77717a6652fcecd9cee421f222eae11397e0af91';

@@ -129,7 +129,7 @@ extension _DocumentSync on _RenderEditorViewport {
       heights.replace(
         range.from,
         range.oldTo,
-        nextDoc.rows(from: range.from, to: range.newTo).map((r) => r.node),
+        _rowNodes(nextDoc, from: range.from, to: range.newTo),
       );
       if (anchor >= range.oldTo) {
         anchor += range.newTo - range.oldTo;
@@ -154,7 +154,37 @@ extension _DocumentSync on _RenderEditorViewport {
         heights.offsetOf(index) < top - .01 &&
         (index < anchor || !_resizing && (_readOnly || index != _headIndex));
     heights.measure(index, height);
+    markNeedsPaint();
     if (correct) _correctScroll(delta);
+  }
+
+  List<m.Node> _rowNodes(m.Node root, {int from = 0, int? to}) {
+    final end = to ?? root.rowCount;
+    if (from >= end) return const [];
+    RangeError.checkValueInInterval(from, 0, root.rowCount - 1, 'from');
+    RangeError.checkValueInInterval(end, from, root.rowCount, 'to');
+    final nodes = <m.Node>[];
+    var row = 0;
+    void visit(m.Node node) {
+      final count = node.rowCount;
+      if (count == 0) return;
+      if (row >= end || row + count <= from) {
+        row += count;
+        return;
+      }
+      if (node.isTextblock || node.isLeaf || node.type == 'tableRow') {
+        nodes.add(node);
+        row++;
+        return;
+      }
+      for (final child in node.content) {
+        if (row >= end) break;
+        visit(child);
+      }
+    }
+
+    visit(root);
+    return nodes;
   }
 
   void _reestimateNodeHeights() {
@@ -168,21 +198,50 @@ extension _DocumentSync on _RenderEditorViewport {
       if (layout != null) _invalidateTableUsers(layout, tables);
     }
     var index = 0;
-    for (final row in _doc.rows()) {
-      var affected = nodes.contains(row.node);
-      if (!affected && row.node.type == 'tableRow') {
-        row.node.descendants((node, position, parent, childIndex) {
-          if (nodes.contains(node)) affected = true;
-          return !affected && !node.isTextblock;
-        });
+    void visit(m.Node node) {
+      if (node.rowCount == 0) return;
+      if (node.isTextblock || node.isLeaf || node.type == 'tableRow') {
+        var affected = nodes.contains(node);
+        if (!affected && node.type == 'tableRow') {
+          node.descendants((child, position, parent, childIndex) {
+            if (nodes.contains(child)) affected = true;
+            return !affected && !child.isTextblock;
+          });
+        }
+        if (affected) {
+          final layout = _layouts[node];
+          if (layout == null &&
+              node.type != 'tableRow' &&
+              _nodeViews.containsKey(node.type)) {
+            final row = _row(index)..fit(_contentWidth, _style);
+            final width = _widthFor(
+              node,
+              math.max(1, _contentWidth - row.indent),
+            );
+            final height = math.max(
+              _nodeSizes.get(node, width)?.height ??
+                  _nodeHeightEstimator?.call(node, width) ??
+                  _style.opaqueBlockHeight,
+              row.minHeight,
+            );
+            _measureRow(
+              index,
+              height + row.codeTop + row.codeBottom + _spacing(index),
+            );
+          } else {
+            if (layout is _TableRowLayout) layout.invalidate();
+            _layoutBlock(index);
+          }
+        }
+        index++;
+        return;
       }
-      if (affected) {
-        final layout = _layouts[row.node];
-        if (layout is _TableRowLayout) layout.invalidate();
-        _layoutBlock(index);
+      for (final child in node.content) {
+        visit(child);
       }
-      index++;
     }
+
+    visit(_doc);
   }
 
   void _restoreMoveAnchor() {

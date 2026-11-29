@@ -290,4 +290,102 @@ void main() {
       variant: const TargetPlatformVariant({TargetPlatform.iOS}),
     );
   }
+
+  testWidgets(
+    'viewport skips no-op update repaints while repainting on width resize and node-view height growth',
+    (tester) async {
+      final mediaHeight = ValueNotifier<double>(60);
+      addTearDown(mediaHeight.dispose);
+      final rebuildTick = ValueNotifier<int>(0);
+      addTearDown(rebuildTick.dispose);
+      final viewportWidth = ValueNotifier<double>(360);
+      addTearDown(viewportWidth.dispose);
+      final nodeViews = <String, ft.TiptapNodeViewBuilder>{
+        'image': (_, _) => ValueListenableBuilder<double>(
+          valueListenable: mediaHeight,
+          builder: (_, h, _) => SizedBox(width: 160, height: h),
+        ),
+      };
+      final doc = schema.node(
+        'doc',
+        content: [
+          schema.node('image', attrs: {'src': 'hero.jpg'}),
+          p('wrapping words ' * 12),
+        ],
+      );
+      final controller = ft.TiptapController(doc: doc);
+      addTearDown(controller.dispose);
+      final key = GlobalKey<ft.TiptapEditorState>();
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: Align(
+            alignment: Alignment.topLeft,
+            child: ValueListenableBuilder<double>(
+              valueListenable: viewportWidth,
+              builder: (_, width, _) => ValueListenableBuilder<int>(
+                valueListenable: rebuildTick,
+                builder: (_, _, _) => SizedBox(
+                  width: width,
+                  height: 480,
+                  child: ft.TiptapEditor(
+                    key: key,
+                    controller: controller,
+                    readOnly: true,
+                    nodeViews: nodeViews,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final boundary = tester
+          .renderObjectList<RenderRepaintBoundary>(
+            find.ancestor(
+              of: find.byWidgetPredicate(
+                (w) => w.runtimeType.toString() == '_EditorViewport',
+              ),
+              matching: find.byType(RepaintBoundary),
+            ),
+          )
+          .first;
+      int paintCount() =>
+          boundary.debugSymmetricPaintCount +
+          boundary.debugAsymmetricPaintCount;
+      Future<List<int>> snapshot() async {
+        final image = await boundary.toImage();
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        image.dispose();
+        return data!.buffer.asUint8List();
+      }
+
+      final baselinePaints = paintCount();
+      rebuildTick.value++;
+      await tester.pump();
+      expect(paintCount(), baselinePaints);
+
+      final beforeResizePixels = (await tester.runAsync(snapshot))!;
+      viewportWidth.value = 180;
+      await tester.pump();
+      final afterWidthPaints = paintCount();
+      expect(afterWidthPaints, greaterThan(baselinePaints));
+      final afterResizePixels = (await tester.runAsync(snapshot))!;
+      expect(afterResizePixels, isNot(equals(beforeResizePixels)));
+
+      final paragraphTopBefore = key.currentState!.geometry!
+          .rowRect(doc.rowAt(1).position)
+          .top;
+      mediaHeight.value = 160;
+      await tester.pump();
+      expect(paintCount(), greaterThan(afterWidthPaints));
+      expect(
+        key.currentState!.geometry!.rowRect(doc.rowAt(1).position).top,
+        closeTo(paragraphTopBefore + 100, .01),
+      );
+      final afterGrowPixels = (await tester.runAsync(snapshot))!;
+      expect(afterGrowPixels, isNot(equals(afterResizePixels)));
+    },
+  );
 }

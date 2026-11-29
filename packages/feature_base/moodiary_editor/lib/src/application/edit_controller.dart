@@ -31,24 +31,33 @@ class EditController extends _$EditController {
     String? diaryId, {
     DiaryType? defaultType,
     String? defaultCategoryId,
-  }) async {
-    final operationRef = ref;
+  }) {
     final repository = ref.watch(diaryRepositoryProvider);
     _persisted = !(diaryId == null || diaryId.isEmpty);
     _wasNewDraft = !_persisted;
-    final Diary diary;
     if (_persisted) {
-      final stored = await repository.getDiaryByBusinessId(diaryId!);
-      if (stored == null) throw StateError('Diary not found: $diaryId');
-      diary = stored;
-    } else {
-      if (defaultType == null) {
-        throw ArgumentError('新建空白日记必须显式提供 defaultType（id 为空时）');
-      }
-      diary = Diary.empty(type: defaultType)
-          .copyWith(categoryId: defaultCategoryId);
+      return _loadExisting(ref, repository, diaryId!);
     }
-    if (!operationRef.mounted) return diary;
+    if (defaultType == null) {
+      throw ArgumentError('新建空白日记必须显式提供 defaultType（id 为空时）');
+    }
+    final diary = Diary.empty(type: defaultType)
+        .copyWith(categoryId: defaultCategoryId);
+    return _attach(ref, diary, repository);
+  }
+
+  Future<Diary> _loadExisting(
+    Ref operationRef,
+    DiaryRepository repository,
+    String diaryId,
+  ) async {
+    final stored = await repository.getDiaryByBusinessId(diaryId);
+    if (stored == null) throw StateError('Diary not found: $diaryId');
+    if (!operationRef.mounted) return stored;
+    return _attach(operationRef, stored, repository);
+  }
+
+  Diary _attach(Ref operationRef, Diary diary, DiaryRepository repository) {
     _latest = diary;
     _saved = diary;
     final sub = repository.diaryEvents.listen((event) {
@@ -72,7 +81,7 @@ class EditController extends _$EditController {
           }
       }
     });
-    ref.onDispose(sub.cancel);
+    operationRef.onDispose(sub.cancel);
     listenSelf((_, next) {
       final value = next.value;
       if (value != null) _latest = value;

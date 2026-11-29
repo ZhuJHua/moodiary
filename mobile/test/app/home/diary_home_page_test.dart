@@ -51,6 +51,26 @@ class _Categories extends Fake implements CategoryRepository {
   Stream<CategoryEvent> get categoryEvents => const Stream.empty();
 }
 
+class _Tags extends Fake implements TagRepository {
+  int allTagsCalls = 0;
+  int usageCalls = 0;
+
+  @override
+  Stream<TagEvent> get tagEvents => const Stream.empty();
+
+  @override
+  Future<List<Tag>> getAllTags({bool includeDeleted = false}) async {
+    allTagsCalls++;
+    return const [];
+  }
+
+  @override
+  Future<List<TagUsage>> getTagUsage() async {
+    usageCalls++;
+    return const [];
+  }
+}
+
 class _Backend extends Fake implements IRemoteSyncBackend {
   @override
   Future<bool> isReady() async => true;
@@ -104,6 +124,7 @@ Future<void> _pumpHome(
   required _Sync sync,
   required _Backend backend,
   required Future<bool> Function() ready,
+  TagRepository? tags,
   bool online = true,
   WidgetBuilder? home,
 }) => tester.pumpWidget(
@@ -116,9 +137,14 @@ Future<void> _pumpHome(
       categoryRepositoryProvider.overrideWithValue(_Categories()),
       secretKvProvider(MoodiarySecureKVs.qweatherKey)
           .overrideWith((_) async => null),
-      tagCatalogProvider.overrideWithValue(
-        const AsyncData((byId: {}, usage: [])),
-      ),
+      if (tags != null)
+        tagRepositoryProvider.overrideWithValue(tags)
+      else ...[
+        tagsByIdProvider.overrideWithValue(const AsyncData({})),
+        tagCatalogProvider.overrideWithValue(
+          const AsyncData((byId: {}, usage: [])),
+        ),
+      ],
       syncBackendReadyProvider.overrideWith((_) => ready()),
       activeSyncBackendProvider.overrideWithValue(backend),
       configuredCloudBackendIdsProvider.overrideWith((_) async => {}),
@@ -163,6 +189,28 @@ void main() {
 
     expect(find.text(l10n.common.appName), findsOneWidget);
     expect(diaries.categoryCountQueries, 0);
+  });
+
+  testWidgets('home keeps tagsByIdProvider warm without querying tag usage', (
+    tester,
+  ) async {
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    final diaries = _Diaries();
+    addTearDown(diaries.events.close);
+    final tags = _Tags();
+    await _pumpHome(
+      tester,
+      diaries: diaries,
+      tags: tags,
+      sync: _Sync(),
+      backend: _Backend(),
+      ready: () async => false,
+    );
+    await tester.pumpAndSettle();
+
+    expect(tags.allTagsCalls, 1);
+    expect(tags.usageCalls, 0);
   });
 
   test('selected tag follows surviving ids and prefers its current name', () {

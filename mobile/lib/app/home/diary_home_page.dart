@@ -146,6 +146,7 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
 
     // Keep editor metadata warm while the home route remains mounted.
     ref.listen(orderedPlacesProvider, (_, _) {});
+    ref.listen(tagsByIdProvider, (_, _) {});
     ref.listen(secretKvProvider(MoodiarySecureKVs.qweatherKey), (_, _) {});
 
     ref.listen(orderedCategoriesProvider, (_, next) {
@@ -184,6 +185,7 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
         if (!didPop) ref.read(diarySelectionProvider.notifier).clear();
       },
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         appBar: selecting
             ? _SelectionAppBar(onDelete: _deleteSelected)
             : _normalAppBar(context, filter),

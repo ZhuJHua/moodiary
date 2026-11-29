@@ -106,6 +106,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
 
   final _headings = ValueNotifier<List<({int level, String text})>>(const []);
   final _characterCount = ValueNotifier<int?>(null);
+  bool _statusBarMounted = false;
 
   EditControllerProvider get _provider => editControllerProvider(
     widget.diaryId,
@@ -138,7 +139,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
           _registry.open(diary.id);
           _syncEditing();
         }
-      });
+      }, fireImmediately: true);
     }
     _linksSub = ref.read(diaryRepositoryProvider).diaryEvents.listen((event) {
       if (_mode != .edit) {
@@ -396,7 +397,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     if (current == null) return;
     final matches = tagIdsWithName(
       current.tagIds,
-      ref.read(tagCatalogProvider).value?.byId ?? const {},
+      ref.read(tagsByIdProvider).value ?? const {},
       name,
     ).toSet();
     final next = current.tagIds.where((id) => !matches.contains(id)).toList();
@@ -579,6 +580,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
       _hopTarget = null;
     }
     final diary = editAsync.value ?? _hopTarget;
+    if (diary == null) _statusBarMounted = false;
     final panel = _editorController.panel;
     return ListenableBuilder(
       listenable: panel,
@@ -740,9 +742,8 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
       if (showWords)
         ValueListenableBuilder<int?>(
           valueListenable: _characterCount,
-          builder: (context, count, _) => AnimatedOpacity(
+          builder: (context, count, _) => Opacity(
             opacity: count == null ? 0 : 1,
-            duration: const Duration(milliseconds: 120),
             child: _pillSeg(
               LucideIcons.text,
               context.l10n.diary.wordCount(count: count ?? 0),
@@ -852,12 +853,21 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   }
 
   Widget _buildBody(Diary diary) {
-    _ensureLinksLoaded(diary.id);
+    if (_mode == .read) _ensureLinksLoaded(diary.id);
+    if (_mode == .edit &&
+        !_statusBarMounted &&
+        _characterCount.value == null &&
+        diary.contentText.length < 24 * 1024) {
+      _characterCount.value = TiptapContent.countCharacters(diary.contentText);
+    }
+    _statusBarMounted = _mode == .edit;
     _shownContent ??= diary.content;
-    final tags = resolveTagNames(
-      diary.tagIds,
-      ref.watch(tagCatalogProvider).value?.byId ?? const {},
-    );
+    final tags = diary.tagIds.isEmpty
+        ? const <({String id, String name})>[]
+        : resolveTagNames(
+            diary.tagIds,
+            ref.watch(tagsByIdProvider).value ?? const {},
+          );
     final references = ref.watch(
       diaryMetaReferencesProvider(
         categoryId: diary.categoryId,
@@ -1041,6 +1051,12 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
       repo.getBacklinks(id),
     ]);
     if (!mounted || token != _linksToken) return;
+    if (_outLinks.isEmpty &&
+        _inLinks.isEmpty &&
+        results[0].isEmpty &&
+        results[1].isEmpty) {
+      return;
+    }
     setState(() {
       _outLinks = results[0];
       _inLinks = results[1];

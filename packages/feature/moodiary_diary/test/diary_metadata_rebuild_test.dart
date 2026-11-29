@@ -49,9 +49,7 @@ void main() {
           overrides: [
             diaryShareHandlerProvider.overrideWithValue((_, _) async {}),
             diaryRepositoryProvider.overrideWithValue(_Repository(diary)),
-            tagCatalogProvider.overrideWithValue(
-              const AsyncData((byId: {}, usage: [])),
-            ),
+            tagsByIdProvider.overrideWithValue(const AsyncData({})),
             categoryControllerProvider.overrideWith(_Categories.new),
             orderedPlacesProvider.overrideWith((ref) => const AsyncData([])),
             secretKvProvider(MoodiarySecureKVs.qweatherKey)

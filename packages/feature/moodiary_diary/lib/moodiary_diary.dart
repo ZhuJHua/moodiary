@@ -1,6 +1,7 @@
 library;
 
 import 'package:moodiary_router/moodiary_router.dart';
+import 'package:mui/mui.dart';
 
 import 'src/presentation/calendar/calendar_page.dart';
 import 'src/presentation/category/category_manager_page.dart';
@@ -26,6 +27,18 @@ export 'src/presentation/widget/feed_view.dart';
 export 'src/presentation/widget/timeline_view.dart';
 export 'src/presentation/widget/view_mode_sheet.dart';
 
+MaterialPage<void> _diaryPage(GoRouterState state) => MaterialPage<void>(
+  key: state.pageKey,
+  name: state.name ?? state.path,
+  arguments: <String, String>{
+    ...state.pathParameters,
+    ...state.uri.queryParameters,
+  },
+  restorationId: state.pageKey.value,
+  allowSnapshotting: false,
+  child: DiaryPage.fromRoute(state),
+);
+
 List<RouteBase> diaryRoutes() => [
   GoRoute(
     path: MoodInsightsRoute.path,
@@ -33,12 +46,9 @@ List<RouteBase> diaryRoutes() => [
   ),
   GoRoute(
     path: NewDiaryRoute.path,
-    builder: (_, state) => DiaryPage.fromRoute(state),
+    pageBuilder: (_, state) => _diaryPage(state),
   ),
-  GoRoute(
-    path: DiaryRoute.path,
-    builder: (_, state) => DiaryPage.fromRoute(state),
-  ),
+  GoRoute(path: DiaryRoute.path, pageBuilder: (_, state) => _diaryPage(state)),
   GoRoute(
     path: DiarySearchRoute.path,
     builder: (_, _) => const DiarySearchPage(),

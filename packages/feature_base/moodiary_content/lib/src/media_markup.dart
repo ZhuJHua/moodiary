@@ -97,8 +97,10 @@ abstract final class MediaMarkup {
   static String mark(MediaKind kind, String name) =>
       '${open(kind)}${sanitizeName(name)}$close';
 
-  static String strip(String text) =>
-      text.contains(_reserved) ? text.replaceAll(_reserved, '') : text;
+  static String strip(String text) {
+    if (!hasMarkup(text)) return text;
+    return text.replaceAll(_reserved, '');
+  }
 
   static String sanitizeName(String name) =>
       strip(name).replaceAll(_lineBreaks, ' ').replaceAll(_edgeSpace, '');
@@ -191,12 +193,12 @@ abstract final class MediaMarkup {
   }
 
   static String body(String text) {
-    if (!text.contains(_reserved)) return text;
+    if (!hasMarkup(text)) return text;
     return parse(text).whereType<TextRun>().map((r) => r.text).join();
   }
 
   static String forModel(String text) {
-    if (!text.contains(_reserved)) return text;
+    if (!hasMarkup(text)) return text;
     return parse(text)
         .map(
           (r) => switch (r) {

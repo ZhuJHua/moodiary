@@ -26,10 +26,16 @@ List<Map<String, dynamic>> _jsonList(Object? value) => value is List
     : [];
 
 class _DiaryHeader extends StatelessWidget {
-  const _DiaryHeader({required this.host, this.font, required this.scale});
+  const _DiaryHeader({
+    required this.host,
+    this.font,
+    required this.scale,
+    this.metaReady = true,
+  });
   final MoodiaryEditorHost host;
   final String? font;
   final double scale;
+  final bool metaReady;
   Future<void> _popover(
     BuildContext anchor,
     String kind, {
@@ -141,14 +147,14 @@ class _DiaryHeader extends StatelessWidget {
               LucideIcons.cloud,
           unset: weather.isEmpty,
         ),
-      if (!readOnly || meta['position'] != null)
+      if (metaReady && (!readOnly || meta['position'] != null))
         button(
           meta['position'] as String? ?? metaLabels.place,
           (anchor) => unawaited(_popover(anchor, 'place')),
           icon: LucideIcons.mapPin,
           unset: meta['position'] == null,
         ),
-      if (!readOnly || meta['category'] != null)
+      if (metaReady && (!readOnly || meta['category'] != null))
         button(
           meta['category'] as String? ?? metaLabels.category,
           (_) => config.onPickCategory?.call(),
@@ -195,19 +201,17 @@ class _DiaryHeader extends StatelessWidget {
         if (readOnly)
           SizedBox(
             width: countWidth,
-            child: AnimatedOpacity(
-              opacity: host.characterCount == null ? 0 : 1,
-              duration: const Duration(milliseconds: 120),
-              child: Text(
-                countText,
-                style: _textStyle(
-                  family: font,
-                  size: 13 * scale,
-                  weight: FontWeight.w400,
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ),
+            child: host.characterCount == null
+                ? null
+                : Text(
+                    countText,
+                    style: _textStyle(
+                      family: font,
+                      size: 13 * scale,
+                      weight: FontWeight.w400,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
           ),
       ],
     );
