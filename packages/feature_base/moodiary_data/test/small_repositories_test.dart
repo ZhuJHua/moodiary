@@ -44,7 +44,6 @@ void main() {
             DiariesCompanion.insert(
               id: 'd1',
               categoryId: Value(c.id),
-              title: '',
               content: '',
               contentText: '',
               time: 0,

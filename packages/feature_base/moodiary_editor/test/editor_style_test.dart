@@ -133,59 +133,46 @@ void main() {
     }, variant: TargetPlatformVariant({platform}));
   }
   for (final brightness in [Brightness.light, Brightness.dark]) {
-    testWidgets(
-      'title is transparent and empty metadata uses faint roles in $brightness',
-      (tester) async {
-        await tester.pumpWidget(
-          _app(
-            MoodiaryEditor(
-              initialTitle: 'Title',
-              metaJson: jsonEncode({
-                'dateText': 'Today',
-                'subText': '',
-                'moods': [],
-                'tags': [],
-              }),
-            ),
-            brightness: brightness,
+    testWidgets('empty metadata uses faint roles in $brightness', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _app(
+          MoodiaryEditor(
+            metaJson: jsonEncode({
+              'dateText': 'Today',
+              'subText': '',
+              'moods': [],
+              'tags': [],
+            }),
           ),
+          brightness: brightness,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final colors = MuiTheme.of(tester.element(find.byType(MoodiaryEditor)))
+          .colors;
+      final faint = Color.lerp(colors.surface, colors.onSurfaceVariant, .6);
+      for (final label in [
+        l10n.editor.meta.weather,
+        l10n.editor.meta.place,
+        l10n.editor.meta.category,
+        l10n.editor.meta.tag,
+      ]) {
+        expect(tester.widget<Text>(find.text(label)).style!.color, faint);
+      }
+      for (final icon in [
+        LucideIcons.cloud,
+        LucideIcons.mapPin,
+        LucideIcons.folder,
+        LucideIcons.hash,
+      ]) {
+        expect(
+          tester.widget<Icon>(find.byIcon(icon)).color,
+          colors.outlineVariant,
         );
-        await tester.pumpAndSettle();
-        final title = tester.widget<TextField>(
-          find.byKey(const ValueKey('editor-title')),
-        );
-        expect(title.decoration!.filled, false);
-        expect(title.decoration!.border, InputBorder.none);
-        expect(title.decoration!.fillColor, Colors.transparent);
-        expect(title.style!.fontSize, 28);
-        expect(title.style!.fontWeight, FontWeight.w700);
-        expect(title.style!.inherit, false);
-        expect(title.style!.letterSpacing, 0);
-        expect(title.style!.fontVariations, isNull);
-        final colors = MuiTheme.of(tester.element(find.byType(MoodiaryEditor)))
-            .colors;
-        final faint = Color.lerp(colors.surface, colors.onSurfaceVariant, .6);
-        for (final label in [
-          l10n.editor.meta.weather,
-          l10n.editor.meta.place,
-          l10n.editor.meta.category,
-          l10n.editor.meta.tag,
-        ]) {
-          expect(tester.widget<Text>(find.text(label)).style!.color, faint);
-        }
-        for (final icon in [
-          LucideIcons.cloud,
-          LucideIcons.mapPin,
-          LucideIcons.folder,
-          LucideIcons.hash,
-        ]) {
-          expect(
-            tester.widget<Icon>(find.byIcon(icon)).color,
-            colors.outlineVariant,
-          );
-        }
-      },
-    );
+      }
+    });
   }
   testWidgets('recorded metadata uses onSurfaceVariant and the icon blend', (
     tester,

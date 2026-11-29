@@ -1,6 +1,5 @@
 pub struct IrDoc {
     pub id: String,
-    pub title: String,
     pub time: String,
     pub weather: Vec<String>,
     pub position: Vec<String>,

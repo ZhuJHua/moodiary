@@ -14,10 +14,10 @@ import 'package:moodiary_storage/testing.dart';
 
 String _resolve(String kind, String name) => '/data/$kind/$name';
 
-ExportDoc _convert(Map<String, dynamic> doc, {String title = '标题'}) =>
+ExportDoc _convert(Map<String, dynamic> doc, {String fileNameSnippet = ''}) =>
     TiptapToIr.convert(
       id: 'diary-1',
-      title: title,
+      fileNameSnippet: fileNameSnippet,
       time: DateTime(2026, 8, 4, 9, 30),
       content: jsonEncode(doc),
       resolvePath: _resolve,
@@ -36,7 +36,7 @@ Map<String, dynamic> _para(List<Map<String, dynamic>> content) => {
   'content': content,
 };
 
-const _noMeta = MarkdownOptions(frontMatter: false, includeTitle: false);
+const _noMeta = MarkdownOptions(frontMatter: false);
 
 Map<String, dynamic> _hr([Map<String, dynamic>? attrs]) => {
   'type': 'horizontalRule',
@@ -62,7 +62,6 @@ ImageCardStyle _cardStyle() {
     mediaScrim: Color(0x73000000),
     body: text,
     bodyStrong: text,
-    title: text,
     dateAnchor: text,
     meta: text,
     metaStrong: text,
@@ -383,7 +382,7 @@ void main() {
     test('非 JSON 内容退化为单段纯文本', () {
       final result = TiptapToIr.convert(
         id: 'd',
-        title: 't',
+        fileNameSnippet: 't',
         time: DateTime(2026),
         content: '这是一篇旧的 markdown 日记',
         resolvePath: _resolve,
@@ -396,10 +395,11 @@ void main() {
   });
 
   group('MarkdownWriter', () {
-    test('front matter 里的标题被引号包住并转义', () {
-      final doc = _convert(_doc([]), title: '标题: 带冒号 "引号"');
+    test('文件名摘要不写入正文或 front matter', () {
+      final doc = _convert(_doc([]), fileNameSnippet: '标题: 带冒号 "引号"');
       final md = MarkdownWriter.write(doc);
-      expect(md, contains(r'title: "标题: 带冒号 \"引号\""'));
+      expect(md, isNot(contains('标题')));
+      expect(md, isNot(contains('title:')));
       expect(md, contains('id: diary-1'));
     });
 
@@ -462,11 +462,7 @@ void main() {
       expect(
         MarkdownWriter.write(
           doc,
-          const MarkdownOptions(
-            frontMatter: false,
-            includeTitle: false,
-            dialect: .commonMark,
-          ),
+          const MarkdownOptions(frontMatter: false, dialect: .commonMark),
         ),
         '- 买菜',
       );
@@ -692,11 +688,7 @@ void main() {
       expect(
         MarkdownWriter.write(
           doc,
-          const MarkdownOptions(
-            frontMatter: false,
-            includeTitle: false,
-            dialect: .commonMark,
-          ),
+          const MarkdownOptions(frontMatter: false, dialect: .commonMark),
         ),
         '重点',
       );
@@ -718,11 +710,7 @@ void main() {
       expect(
         MarkdownWriter.write(
           doc,
-          const MarkdownOptions(
-            frontMatter: false,
-            includeTitle: false,
-            mediaMode: .absolute,
-          ),
+          const MarkdownOptions(frontMatter: false, mediaMode: .absolute),
         ),
         r'[报告\_v2.pdf](/data/file/file-abc.pdf)',
       );
@@ -755,7 +743,7 @@ void main() {
       final docs = [
         ExportDoc(
           id: 'mood',
-          title: '',
+          fileNameSnippet: '',
           time: DateTime(2026),
           mood: .awful,
           blocks: const [],

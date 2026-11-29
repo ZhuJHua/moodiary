@@ -50,16 +50,6 @@
             "dsl_features": []
           },
           {
-            "name": "title",
-            "getter_name": "title",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": "NOT NULL",
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
             "name": "content",
             "getter_name": "content",
             "moor_type": "string",
@@ -176,6 +166,16 @@
             "nullable": true,
             "customConstraints": "",
             "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "heading",
+            "getter_name": "heading",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT ''",
+            "default_dart": "const CustomExpression('\\'\\'')",
             "default_client_dart": null,
             "dsl_features": []
           },
@@ -1669,16 +1669,6 @@
         "was_declared_in_moor": true,
         "columns": [
           {
-            "name": "title",
-            "getter_name": "title",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": "",
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
             "name": "content_text",
             "getter_name": "contentText",
             "moor_type": "string",
@@ -1700,7 +1690,7 @@
           }
         ],
         "is_virtual": true,
-        "create_virtual_stmt": "CREATE VIRTUAL TABLE \"diary_fts\" USING fts5(title, content_text, tags_text, content='diaries', content_rowid='rid', tokenize='simple')",
+        "create_virtual_stmt": "CREATE VIRTUAL TABLE \"diary_fts\" USING fts5(content_text, tags_text, content='diaries', content_rowid='rid', tokenize='simple')",
         "without_rowid": false,
         "constraints": []
       }
@@ -1719,7 +1709,7 @@
           33
         ],
         "name": "diary_fts_ai",
-        "sql": "CREATE TRIGGER diary_fts_ai AFTER INSERT ON diaries BEGIN\n  INSERT INTO diary_fts (rowid, title, content_text, tags_text)\n    VALUES (new.rid, new.title, new.content_text, new.tags_text);\nEND;"
+        "sql": "CREATE TRIGGER diary_fts_ai AFTER INSERT ON diaries BEGIN\n  INSERT INTO diary_fts (rowid, content_text, tags_text)\n    VALUES (new.rid, new.content_text, new.tags_text);\nEND;"
       }
     },
     {
@@ -1736,7 +1726,7 @@
           33
         ],
         "name": "diary_fts_ad",
-        "sql": "CREATE TRIGGER diary_fts_ad AFTER DELETE ON diaries BEGIN\n  INSERT INTO diary_fts (diary_fts, rowid, title, content_text, tags_text)\n    VALUES ('delete', old.rid, old.title, old.content_text, old.tags_text);\nEND;"
+        "sql": "CREATE TRIGGER diary_fts_ad AFTER DELETE ON diaries BEGIN\n  INSERT INTO diary_fts (diary_fts, rowid, content_text, tags_text)\n    VALUES ('delete', old.rid, old.content_text, old.tags_text);\nEND;"
       }
     },
     {
@@ -1753,7 +1743,7 @@
           33
         ],
         "name": "diary_fts_au",
-        "sql": "CREATE TRIGGER diary_fts_au AFTER UPDATE OF title, content_text, tags_text ON diaries\nWHEN old.title IS NOT new.title OR old.content_text IS NOT new.content_text OR old.tags_text IS NOT new.tags_text\nBEGIN\n  INSERT INTO diary_fts (diary_fts, rowid, title, content_text, tags_text)\n    VALUES ('delete', old.rid, old.title, old.content_text, old.tags_text);\n  INSERT INTO diary_fts (rowid, title, content_text, tags_text)\n    VALUES (new.rid, new.title, new.content_text, new.tags_text);\nEND;"
+        "sql": "CREATE TRIGGER diary_fts_au AFTER UPDATE OF content_text, tags_text ON diaries\nWHEN old.content_text IS NOT new.content_text OR old.tags_text IS NOT new.tags_text\nBEGIN\n  INSERT INTO diary_fts (diary_fts, rowid, content_text, tags_text)\n    VALUES ('delete', old.rid, old.content_text, old.tags_text);\n  INSERT INTO diary_fts (rowid, content_text, tags_text)\n    VALUES (new.rid, new.content_text, new.tags_text);\nEND;"
       }
     },
     {
@@ -1812,7 +1802,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"diaries\" (\"rid\" INTEGER PRIMARY KEY, \"id\" TEXT NOT NULL UNIQUE, \"category_id\" TEXT, \"title\" TEXT NOT NULL, \"content\" TEXT NOT NULL, \"content_text\" TEXT NOT NULL, \"time\" INTEGER NOT NULL, \"last_modified\" INTEGER NOT NULL, \"show\" INTEGER NOT NULL, \"mood_level\" INTEGER CHECK (mood_level BETWEEN 1 AND 5), \"type\" TEXT NOT NULL, \"aspect\" REAL, \"place_id\" TEXT, \"weather_icon\" TEXT, \"weather_temp\" TEXT, \"weather_text\" TEXT, \"tags_text\" TEXT NOT NULL DEFAULT '');"
+          "sql": "CREATE TABLE IF NOT EXISTS \"diaries\" (\"rid\" INTEGER PRIMARY KEY, \"id\" TEXT NOT NULL UNIQUE, \"category_id\" TEXT, \"content\" TEXT NOT NULL, \"content_text\" TEXT NOT NULL, \"time\" INTEGER NOT NULL, \"last_modified\" INTEGER NOT NULL, \"show\" INTEGER NOT NULL, \"mood_level\" INTEGER CHECK (mood_level BETWEEN 1 AND 5), \"type\" TEXT NOT NULL, \"aspect\" REAL, \"place_id\" TEXT, \"weather_icon\" TEXT, \"weather_temp\" TEXT, \"weather_text\" TEXT, \"heading\" TEXT NOT NULL DEFAULT '', \"tags_text\" TEXT NOT NULL DEFAULT '');"
         }
       ]
     },
@@ -2109,7 +2099,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE VIRTUAL TABLE IF NOT EXISTS \"diary_fts\" USING fts5(title, content_text, tags_text, content='diaries', content_rowid='rid', tokenize='simple');"
+          "sql": "CREATE VIRTUAL TABLE IF NOT EXISTS \"diary_fts\" USING fts5(content_text, tags_text, content='diaries', content_rowid='rid', tokenize='simple');"
         }
       ]
     },
@@ -2118,7 +2108,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TRIGGER diary_fts_ai AFTER INSERT ON diaries BEGIN INSERT INTO diary_fts (\"rowid\", title, content_text, tags_text) VALUES (new.rid, new.title, new.content_text, new.tags_text);END"
+          "sql": "CREATE TRIGGER diary_fts_ai AFTER INSERT ON diaries BEGIN INSERT INTO diary_fts (\"rowid\", content_text, tags_text) VALUES (new.rid, new.content_text, new.tags_text);END"
         }
       ]
     },
@@ -2127,7 +2117,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TRIGGER diary_fts_ad AFTER DELETE ON diaries BEGIN INSERT INTO diary_fts (diary_fts, \"rowid\", title, content_text, tags_text) VALUES ('delete', old.rid, old.title, old.content_text, old.tags_text);END"
+          "sql": "CREATE TRIGGER diary_fts_ad AFTER DELETE ON diaries BEGIN INSERT INTO diary_fts (diary_fts, \"rowid\", content_text, tags_text) VALUES ('delete', old.rid, old.content_text, old.tags_text);END"
         }
       ]
     },
@@ -2136,7 +2126,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TRIGGER diary_fts_au AFTER UPDATE OF title, content_text, tags_text ON diaries WHEN old.title IS NOT new.title OR old.content_text IS NOT new.content_text OR old.tags_text IS NOT new.tags_text BEGIN INSERT INTO diary_fts (diary_fts, \"rowid\", title, content_text, tags_text) VALUES ('delete', old.rid, old.title, old.content_text, old.tags_text);INSERT INTO diary_fts (\"rowid\", title, content_text, tags_text) VALUES (new.rid, new.title, new.content_text, new.tags_text);END"
+          "sql": "CREATE TRIGGER diary_fts_au AFTER UPDATE OF content_text, tags_text ON diaries WHEN old.content_text IS NOT new.content_text OR old.tags_text IS NOT new.tags_text BEGIN INSERT INTO diary_fts (diary_fts, \"rowid\", content_text, tags_text) VALUES ('delete', old.rid, old.content_text, old.tags_text);INSERT INTO diary_fts (\"rowid\", content_text, tags_text) VALUES (new.rid, new.content_text, new.tags_text);END"
         }
       ]
     },

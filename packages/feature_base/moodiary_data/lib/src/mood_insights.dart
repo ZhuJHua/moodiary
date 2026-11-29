@@ -5,14 +5,12 @@ class MoodInsightEntry {
   final String id;
   final DateTime time;
   final DiaryMood? mood;
-  final String title;
   final String preview;
 
   const MoodInsightEntry({
     required this.id,
     required this.time,
     this.mood,
-    this.title = '',
     this.preview = '',
   });
 }

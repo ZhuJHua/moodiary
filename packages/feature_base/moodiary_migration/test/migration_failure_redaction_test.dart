@@ -112,7 +112,7 @@ void main() {
         .insert(
           DiariesCompanion.insert(
             id: id,
-            title: '',
+
             content: content,
             contentText: '陈旧',
             time: 1,

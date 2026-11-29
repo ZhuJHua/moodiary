@@ -150,7 +150,10 @@ void main() {
       },
       'update_diary': {
         'items': [
-          {'id': 'sample', 'title': 'Updated'},
+          {
+            'id': 'sample',
+            'tags': ['updated'],
+          },
         ],
       },
       'delete_diary': {
@@ -221,7 +224,7 @@ void main() {
         'id': 'diary-1',
       })).data;
       expect(data['id'], 'diary-1');
-      expect(data['title'], 'title-diary-1');
+      expect(data['preview'], 'a day with media');
       expect(data['count'], 3);
       final media = data['media'] as Map<String, dynamic>;
       expect(media['images'], [
@@ -302,7 +305,7 @@ void main() {
 
         final diary = data['diary'] as Map<String, dynamic>;
         expect(diary['id'], 'diary-1');
-        expect(diary['title'], 'title-diary-1');
+        expect(diary['preview'], 'before');
         final media = diary['media'] as Map<String, dynamic>;
         expect(media['images'], [name]);
 
@@ -739,12 +742,7 @@ void main() {
     test('an image comes back as image content plus metadata', () async {
       writeMedia('image', 'image-abc.png', pngBytes);
       await diaries.insertADiary(
-        makeDiary(
-          'diary-1',
-          'body',
-          title: 'A day',
-          media: [imageNode('image-abc.png')],
-        ),
+        makeDiary('diary-1', 'body', media: [imageNode('image-abc.png')]),
       );
 
       final response = await client.toolCall('read_diary_media', {
@@ -759,7 +757,7 @@ void main() {
       final metadata = (response).data;
       expect(metadata, {
         'id': 'diary-1',
-        'title': 'A day',
+        'preview': 'body',
         'name': 'image-abc.png',
         'kind': 'image',
         'mimeType': 'image/png',

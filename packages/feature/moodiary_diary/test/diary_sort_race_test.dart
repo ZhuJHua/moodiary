@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_card_parts.dart';
@@ -26,9 +27,10 @@ class _PagedDiaries extends Fake implements DiaryRepository {
   Completer<List<DiarySummary>>? pendingFirstPage;
   final rows = [
     for (var day = 1; day <= 31; day++)
-      Diary.empty(type: .markdown).copyWith(
+      Diary.empty(type: .tiptap).copyWith(
         id: 'entry-$day',
-        title: 'Entry $day',
+        content: TiptapContent.wrapPlainText('Entry $day'),
+        contentText: 'Entry $day',
         time: DateTime(2026, 1, day, 8),
         lastModified: DateTime(2026, day == 1 ? 3 : 2, 1, 17, day),
       ),
@@ -199,7 +201,7 @@ void main() {
               ('syncing', time),
               ('dirty', time.subtract(const Duration(minutes: 1))),
             ])
-              Diary.empty(type: .markdown).copyWith(
+              Diary.empty(type: .tiptap).copyWith(
                 id: id,
                 time: stamp,
                 lastModified: stamp,
@@ -579,7 +581,7 @@ void main() {
       repository.events.add(DiaryEvent.updated(outside));
       expect(container.read(provider).requireValue.items, same(first.items));
 
-      final changed = outside.copyWith(time: DateTime(2027), title: 'Moved');
+      final changed = outside.copyWith(time: DateTime(2027));
       repository.events.add(DiaryEvent.updated(changed));
       expect(
         container.read(provider).requireValue.items.first,

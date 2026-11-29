@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
@@ -480,7 +481,7 @@ Diary buildDiary({
   int modifiedMs = 0,
   bool show = true,
   String? categoryId,
-  String title = '',
+  String text = '',
   String content = '',
   List<String> images = const [],
   List<String> audios = const [],
@@ -491,9 +492,10 @@ Diary buildDiary({
   return Diary(
     id: id,
     categoryId: categoryId,
-    title: title,
-    content: content,
-    contentText: content,
+    content: content.isEmpty ? TiptapContent.wrapPlainText(text) : content,
+    contentText: content.isEmpty
+        ? text
+        : TiptapContent.parse(content).plainText,
     time: ts,
     lastModified: ts,
     show: show,

@@ -1,3 +1,63 @@
+import 'package:characters/characters.dart';
+
+String diarySnippet(String contentText, {int maxChars = 48}) {
+  if (maxChars <= 0) return '';
+  final text = MediaMarkup.body(contentText)
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  final prefix = text.characters.take(maxChars).toString();
+  return prefix.length == text.length
+      ? text
+      : '${prefix.characters.skipLast(1)}…';
+}
+
+String diaryPlainPreview(
+  String contentText, {
+  String heading = '',
+  bool hasMore = false,
+  int maxLines = 6,
+  int maxChars = 240,
+}) {
+  if (maxLines <= 0 || maxChars <= 0) return '';
+  final raw = contentText.runes
+      .take(MediaMarkup.previewRawLimit + 1)
+      .takeWhile((rune) => rune != 0)
+      .toList();
+  final rawTruncated = hasMore || raw.length > MediaMarkup.previewRawLimit;
+  final body = MediaMarkup.body(
+    String.fromCharCodes(raw.take(MediaMarkup.previewRawLimit)),
+  );
+  var lines = [
+    for (final line in body.split('\n'))
+      if (line.trim() case final trimmed when trimmed.isNotEmpty) trimmed,
+  ];
+  final lead = heading.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (lead.isNotEmpty && lines.isNotEmpty) {
+    var matched = '';
+    var drop = 0;
+    while (drop < lines.length && matched.length < lead.length) {
+      final part = lines[drop].replaceAll(RegExp(r'\s+'), ' ');
+      matched = matched.isEmpty ? part : '$matched $part';
+      drop++;
+      if (matched == lead ||
+          (rawTruncated && drop == lines.length && lead.startsWith(matched))) {
+        lines = lines.sublist(drop);
+        break;
+      }
+    }
+  }
+  if (lines.isEmpty) return '';
+  final lineTruncated = lines.length > maxLines;
+  final joined = lines.take(maxLines).join('\n');
+  final chars = joined.characters;
+  final charTruncated = chars.length > maxChars;
+  if (!rawTruncated && !lineTruncated && !charTruncated) return joined;
+  final clipped = charTruncated
+      ? chars.take(maxChars - 1).toString().trimRight()
+      : joined;
+  return clipped.isEmpty ? '' : '$clipped…';
+}
+
 enum MediaKind { image, video, audio, attachment }
 
 sealed class MarkupRun {

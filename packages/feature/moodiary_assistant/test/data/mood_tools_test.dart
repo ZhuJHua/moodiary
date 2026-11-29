@@ -45,7 +45,7 @@ void main() {
       expect(set.mood, DiaryMood.good);
       await run(.updateDiary, {
         'items': [
-          {'id': set.id, 'title': 'kept'},
+          {'id': set.id, 'append': 'kept'},
         ],
       });
       expect((await repo.getDiaryByBusinessId(set.id))!.mood, DiaryMood.good);

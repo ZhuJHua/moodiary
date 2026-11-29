@@ -3,7 +3,6 @@ import 'dart:typed_data';
 class DiaryGraphNode {
   final int index;
   final String id;
-  final String title;
   final DateTime time;
   final String? categoryId;
 
@@ -15,7 +14,6 @@ class DiaryGraphNode {
     required this.index,
     required this.id,
 
-    required this.title,
     required this.time,
     required this.categoryId,
     this.depth,

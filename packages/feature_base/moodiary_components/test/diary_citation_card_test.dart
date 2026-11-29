@@ -6,14 +6,14 @@ import 'support/pump.dart';
 void main() {
   final time = DateTime.utc(2026, 9, 8, 14);
 
-  testWidgets('就绪态：日期 + 标题，点击可用', (tester) async {
+  testWidgets('就绪态：日期 + 摘要，点击可用', (tester) async {
     var tapped = false;
     await tester.pumpWidget(
       muiTestApp(
         DiaryCitationCard(
           state: .ready,
           time: time,
-          title: '加班到十点',
+          preview: '  加班到十点  ',
           mood: .bad,
           onTap: () => tapped = true,
         ),
@@ -32,7 +32,7 @@ void main() {
         DiaryCitationCard(
           state: .recycled,
           time: time,
-          title: '旧日记',
+          preview: '旧日记',
           onTap: () => tapped = true,
         ),
       ),
@@ -59,7 +59,7 @@ void main() {
       muiTestApp(
         Column(
           children: [
-            DiaryCitationCard(state: .ready, time: time, title: '加班到十点'),
+            DiaryCitationCard(state: .ready, time: time, preview: '加班到十点'),
           ],
         ),
       ),
@@ -75,12 +75,12 @@ void main() {
         DiaryCitationCard(
           state: .ready,
           time: time,
-          title: '',
+          preview: '  ',
           onRemove: () => removed = true,
         ),
       ),
     );
-    expect(find.text('无标题'), findsOneWidget);
+    expect(find.byType(Text), findsOneWidget);
     await tester.tap(find.byIcon(LucideIcons.x));
     expect(removed, isTrue);
   });

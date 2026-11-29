@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -165,7 +166,7 @@ void main() {
           buildDiary(
             id: 'd1',
             modifiedMs: 100,
-            title: 'hello',
+            text: 'hello',
             images: ['img-1.png'],
             audios: ['audio-1.m4a'],
             videos: ['video-abc.mp4'],
@@ -213,7 +214,8 @@ void main() {
       expect(manifest.entries, isNot(contains('c:c2')));
 
       final diaryJson = sink.json('diary/d1.json');
-      expect(diaryJson['title'], 'hello');
+      expect(diaryJson.containsKey('title'), isFalse);
+      expect(diaryJson['contentText'], 'hello');
     });
 
     test('多篇日记共享同一媒体只进包一次，但都写进各自 manifest 条目', () async {
@@ -658,7 +660,11 @@ void main() {
       addTearDown(db.close);
       final archived = buildDiary(id: 'legacy-tags', modifiedMs: 200);
       final local = archived.copyWith(lastModified: atMs(100));
-      final edited = local.copyWith(title: 'Edited', lastModified: atMs(300));
+      final edited = local.copyWith(
+        content: TiptapContent.wrapPlainText('Edited'),
+        contentText: 'Edited',
+        lastModified: atMs(300),
+      );
       final diaries = FakeDiaryStore([local]);
       final tags = _EditingTagRepository(db, diaries, edited);
       final dir = await buildArchiveDir(diaries: [archived]);
@@ -756,7 +762,7 @@ void main() {
         'id': id,
         'title': 't-$id',
         'content': '',
-        'contentText': '',
+        'contentText': 'Recovered body',
         'time': '2026-01-01T00:00:00.000Z',
         'lastModified': '2026-01-01T00:00:00.000Z',
         'show': true,
@@ -813,6 +819,7 @@ void main() {
           );
       expect(report.failed, 0);
       expect(report.diaryCount, 2);
+      expect(diaryStore.diaries['a']!.contentText, 't-a\nRecovered body');
       final xihu = Place.idForName('杭州市 西湖区');
       expect(placeStore.places.keys, [xihu], reason: '同名归并成一个地点');
       expect(diaryStore.diaries['a']!.placeId, xihu);
@@ -823,13 +830,13 @@ void main() {
     test('归档较新 → 覆盖本地；本地较新 → 保留', () async {
       final dir = await buildArchiveDir(
         diaries: [
-          buildDiary(id: 'newer', modifiedMs: 2000, title: 'from-archive'),
-          buildDiary(id: 'older', modifiedMs: 1000, title: 'from-archive'),
+          buildDiary(id: 'newer', modifiedMs: 2000, text: 'from-archive'),
+          buildDiary(id: 'older', modifiedMs: 1000, text: 'from-archive'),
         ],
       );
       final diaryStore = FakeDiaryStore([
-        buildDiary(id: 'newer', modifiedMs: 1000, title: 'local'),
-        buildDiary(id: 'older', modifiedMs: 2000, title: 'local'),
+        buildDiary(id: 'newer', modifiedMs: 1000, text: 'local'),
+        buildDiary(id: 'older', modifiedMs: 2000, text: 'local'),
       ]);
       final report =
           await makeArchive(
@@ -842,8 +849,8 @@ void main() {
           );
       expect(report.failed, 0);
       expect(report.diaryCount, 1);
-      expect(diaryStore.diaries['newer']!.title, 'from-archive');
-      expect(diaryStore.diaries['older']!.title, 'local');
+      expect(diaryStore.diaries['newer']!.contentText, 'from-archive');
+      expect(diaryStore.diaries['older']!.contentText, 'local');
     });
 
     test('新增日记连媒体一起落地', () async {
@@ -949,7 +956,7 @@ void main() {
     test('E5：恢复模式下本机墓碑不否决恢复（误删能找回）', () async {
       final dir = await buildArchiveDir(
         diaries: [
-          buildDiary(id: 'oops', modifiedMs: 1000, title: 'from-archive'),
+          buildDiary(id: 'oops', modifiedMs: 1000, text: 'from-archive'),
         ],
       );
       final diaryStore = FakeDiaryStore();
@@ -970,17 +977,15 @@ void main() {
           );
 
       expect(report.diaryCount, 1);
-      expect(diaryStore.diaries['oops']!.title, 'from-archive');
+      expect(diaryStore.diaries['oops']!.contentText, 'from-archive');
     });
 
     test('恢复模式下本机更新的编辑仍然赢，并计入 skipped', () async {
       final dir = await buildArchiveDir(
-        diaries: [
-          buildDiary(id: 'd1', modifiedMs: 1000, title: 'from-archive'),
-        ],
+        diaries: [buildDiary(id: 'd1', modifiedMs: 1000, text: 'from-archive')],
       );
       final diaryStore = FakeDiaryStore([
-        buildDiary(id: 'd1', modifiedMs: 3000, title: 'local-newer'),
+        buildDiary(id: 'd1', modifiedMs: 3000, text: 'local-newer'),
       ]);
 
       final report =
@@ -994,7 +999,7 @@ void main() {
             mediaFiles: FakeMediaFiles(),
           );
 
-      expect(diaryStore.diaries['d1']!.title, 'local-newer');
+      expect(diaryStore.diaries['d1']!.contentText, 'local-newer');
       expect(report.diaryCount, 0);
       expect(report.skipped, 1, reason: '「跳过」要能和「备份已是最新」区分开');
     });

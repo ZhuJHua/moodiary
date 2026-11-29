@@ -23,7 +23,6 @@ pub struct PdfStyle {
     pub page_width_mm: f64,
     pub page_height_mm: f64,
     pub page_margin_mm: f64,
-    pub include_title: bool,
     pub include_meta: bool,
     pub video_label: String,
     pub audio_label: String,
@@ -180,13 +179,7 @@ impl<'a> Markup<'a> {
             if i > 0 {
                 self.out.push_str("#pagebreak()\n");
             }
-            if self.style.include_title && !doc.title.is_empty() {
-                let _ = writeln!(
-                    self.out,
-                    "#heading(level: 1, {})",
-                    text_call(&doc.title, self.style)
-                );
-            }
+
             if self.style.include_meta {
                 let meta = doc.meta_line();
                 if !meta.is_empty() {
@@ -678,7 +671,6 @@ mod tests {
             page_width_mm: 210.0,
             page_height_mm: 297.0,
             page_margin_mm: 20.0,
-            include_title: true,
             include_meta: true,
             video_label: "Video".into(),
             audio_label: "Audio".into(),
@@ -713,7 +705,6 @@ mod tests {
         };
         let docs = vec![IrDoc {
             id: "a".into(),
-            title: "Title".into(),
             time: "2026-08-04 09:30".into(),
             weather: vec!["Cloudy".into()],
             position: vec!["Hangzhou".into()],
@@ -721,7 +712,7 @@ mod tests {
             category_name: Some("Daily".into()),
             blocks: vec![
                 IrBlock::Heading {
-                    level: 2,
+                    level: 1,
                     spans: vec![fixture::sp("Morning")],
                 },
                 fixture::para(vec![
@@ -798,7 +789,6 @@ mod tests {
         for (i, payload) in payloads.iter().enumerate() {
             let docs = vec![IrDoc {
                 id: format!("p{i}"),
-                title: "inject".into(),
                 ..fixture::doc(vec![fixture::text_para(payload)])
             }];
             write_pdf(docs, &style(), out.clone(), &|| false)
@@ -825,7 +815,6 @@ mod tests {
         }
         let docs = vec![IrDoc {
             id: "huge".into(),
-            title: "长文本测试".into(),
             ..fixture::doc(vec![fixture::text_para(&text)])
         }];
 

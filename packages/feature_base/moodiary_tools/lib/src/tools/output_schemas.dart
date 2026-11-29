@@ -22,7 +22,6 @@ ObjectSchema objectSchema(
 
 final diarySummaryFields = <String, Schema>{
   'id': stringOutputSchema,
-  'title': stringOutputSchema,
   'time': stringOutputSchema,
   'timeLocal': stringOutputSchema,
   'lastModified': stringOutputSchema,
@@ -51,7 +50,7 @@ final mediaListsOutputSchema = objectSchema({
 });
 final linkOutputSchema = objectSchema({
   'id': stringOutputSchema,
-  'title': stringOutputSchema,
+  'preview': stringOutputSchema,
   'time': stringOutputSchema,
   'timeLocal': stringOutputSchema,
 });

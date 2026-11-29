@@ -47,7 +47,7 @@ class Schema {
   }) => Schema(
     opaqueAtomTypes: opaqueAtomTypes,
     nodes: const {
-      'doc': NodeSpec(attrs: {'v': 2}, content: 'block+', group: ''),
+      'doc': NodeSpec(attrs: {'v': 3}, content: 'block+', group: ''),
       'paragraph': NodeSpec(textblock: true),
       'heading': NodeSpec(textblock: true, attrs: {'level': 1}),
       'text': NodeSpec(inline: true, leaf: true, group: 'inline'),

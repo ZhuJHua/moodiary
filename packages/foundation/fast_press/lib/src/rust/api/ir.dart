@@ -95,7 +95,6 @@ enum IrDividerVariant { solid, dashed, dotted, double, wavy, text }
 
 class IrDoc {
   final String id;
-  final String title;
   final String time;
   final List<String> weather;
   final List<String> position;
@@ -105,7 +104,6 @@ class IrDoc {
 
   const IrDoc({
     required this.id,
-    required this.title,
     required this.time,
     required this.weather,
     required this.position,
@@ -117,7 +115,6 @@ class IrDoc {
   @override
   int get hashCode =>
       id.hashCode ^
-      title.hashCode ^
       time.hashCode ^
       weather.hashCode ^
       position.hashCode ^
@@ -131,7 +128,6 @@ class IrDoc {
       other is IrDoc &&
           runtimeType == other.runtimeType &&
           id == other.id &&
-          title == other.title &&
           time == other.time &&
           weather == other.weather &&
           position == other.position &&

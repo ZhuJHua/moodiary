@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -17,9 +18,10 @@ class _TwoMonths extends Fake implements DiaryRepository {
     // 11/1 与 10/31 相邻：时间轴是一根实线一直画到 11 月最后一条的底边
     for (final (month, lastDay) in [(11, 6), (10, 31)])
       for (var i = 0; i < 6; i++)
-        Diary.empty(type: .markdown).copyWith(
+        Diary.empty(type: .tiptap).copyWith(
           id: '$month-$i',
-          title: 'Entry $month-$i',
+          content: TiptapContent.wrapPlainText('Entry $month-$i'),
+          contentText: 'Entry $month-$i',
           mood: .bad,
           time: DateTime(2026, month, lastDay - i, 8),
           lastModified: DateTime(2026, month, lastDay - i, 8),

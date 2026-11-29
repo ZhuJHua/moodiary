@@ -103,17 +103,31 @@ class MarkdownImporter {
           continue;
         }
 
-        var body = parsed.body;
-        var title = meta.title;
-        final (heading, rest) = MarkdownFrontMatter.splitLeadingTitle(body);
-        if (heading != null && (title == null || heading == title.trim())) {
-          title ??= heading;
-          body = rest;
+        final media = <ImportMediaKind, List<String>>{};
+        final body = await stage.rewrite(
+          parsed.body,
+          entry.path,
+          onSaved: (kind, name) => (media[kind] ??= []).add(name),
+        );
+        var content =
+            MarkdownToTiptap.convert(
+              body,
+              attachmentInfo: stage.attachmentInfo,
+            ) ??
+            TiptapContent.ensureMedia(
+              TiptapContent.wrapPlainText(body),
+              images: media[ImportMediaKind.image] ?? const [],
+              audios: media[ImportMediaKind.audio] ?? const [],
+              videos: media[ImportMediaKind.video] ?? const [],
+              files: media[ImportMediaKind.file] ?? const [],
+            );
+        if (meta.title?.trim().isNotEmpty ?? false) {
+          content = TiptapContent.embedLegacyTitle(
+            content,
+            meta.title!,
+            force: true,
+          );
         }
-        title ??= MarkdownFrontMatter.titleFromFileName(entry.name);
-
-        body = await stage.rewrite(body, entry.path);
-        final converted = _toTiptap(body, attachmentInfo: stage.attachmentInfo);
 
         String? categoryId;
         final categoryName = meta.category?.trim();
@@ -147,9 +161,8 @@ class MarkdownImporter {
             Diary(
               id: id ?? uuidV7(),
               categoryId: categoryId,
-              title: title,
-              content: converted.content,
-              contentText: converted.contentText,
+              content: content,
+              contentText: TiptapContent.parse(content).plainText,
               time: time,
               lastModified: now,
               show: true,
@@ -162,7 +175,7 @@ class MarkdownImporter {
                   ? const []
                   : await _tags.ensureTags(meta.tags),
               placeId: placeId,
-              type: converted.type.value,
+              type: DiaryType.tiptap.value,
             ),
           ),
         );
@@ -186,28 +199,6 @@ class MarkdownImporter {
       cancelled: cancelled,
     );
   });
-
-  static ({String content, String contentText, DiaryType type}) _toTiptap(
-    String markdown, {
-    AttachmentInfo? Function(String name)? attachmentInfo,
-  }) {
-    final json = MarkdownToTiptap.convert(
-      markdown,
-      attachmentInfo: attachmentInfo,
-    );
-    if (json != null && json.isNotEmpty) {
-      return (
-        content: json,
-        contentText: TiptapContent.parse(json).plainText,
-        type: DiaryType.tiptap,
-      );
-    }
-    return (
-      content: markdown,
-      contentText: MarkdownConverter.convert(markdown),
-      type: DiaryType.markdown,
-    );
-  }
 
   Future<(String id, bool created)> _resolvePlace(
     MarkdownPosition position,

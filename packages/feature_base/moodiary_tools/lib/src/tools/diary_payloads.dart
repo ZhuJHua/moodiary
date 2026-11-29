@@ -118,7 +118,6 @@ Map<String, dynamic> diarySummary(
   bool includeExcerpt = true,
 }) => {
   'id': diary.id,
-  'title': diary.title,
   'time': isoUtc(diary.time),
   'timeLocal': isoLocal(diary.time),
   'lastModified': isoUtc(diary.lastModified),

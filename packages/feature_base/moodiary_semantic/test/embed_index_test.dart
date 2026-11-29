@@ -48,22 +48,20 @@ final class FakeEmbedder implements SemanticEmbedder {
   Future<Float32List> embedQuery(String text) async => vecOf(text);
 }
 
-Diary makeDiary(String id, String text, {bool show = true, String? title}) =>
-    Diary(
-      id: id,
-      categoryId: null,
-      title: title ?? '',
-      content: text,
-      contentText: text,
-      time: DateTime.utc(2026, 1, 1),
-      lastModified: DateTime.utc(2026, 1, 1),
-      show: show,
-      mood: null,
-      imageName: const [],
-      audioName: const [],
-      videoName: const [],
-      type: 'tiptap',
-    );
+Diary makeDiary(String id, String text, {bool show = true}) => Diary(
+  id: id,
+  categoryId: null,
+  content: text,
+  contentText: text,
+  time: DateTime.utc(2026, 1, 1),
+  lastModified: DateTime.utc(2026, 1, 1),
+  show: show,
+  mood: null,
+  imageName: const [],
+  audioName: const [],
+  videoName: const [],
+  type: 'tiptap',
+);
 
 void main() {
   late MoodiaryDatabase db;
@@ -107,17 +105,17 @@ void main() {
           .read<int>('c');
 
   test('写入入队，排空建块与向量，二次排空幂等跳过', () async {
-    await repo.insertADiary(makeDiary('d1', '今天去旅行了', title: '出门'));
+    await repo.insertADiary(makeDiary('d1', '今天去旅行了'));
     await repo.insertADiary(makeDiary('d2', '今天在工作'));
     expect(await queueCount(), 2);
 
     expect(await index.drain(), 2);
     expect(await queueCount(), 0);
-    expect(await chunkCount(), 3);
-    expect(await vecCount(), 3);
+    expect(await chunkCount(), 2);
+    expect(await vecCount(), 2);
 
     final embedded = embedder.embeddedPassages;
-    await repo.updateADiary(newDiary: makeDiary('d1', '今天去旅行了', title: '出门'));
+    await repo.updateADiary(newDiary: makeDiary('d1', '今天去旅行了'));
     expect(await index.drain(), 1);
     expect(embedder.embeddedPassages, embedded);
   });

@@ -390,7 +390,6 @@ class IncrementalSyncEngine {
           .diaryUpload,
           payload: {
             'diaryId': diary.id,
-            if (diary.title.isNotEmpty) 'title': diary.title,
             'bytes': bytes.length,
             'lastModified': diary.lastModified.toIso8601String(),
           },
@@ -399,11 +398,7 @@ class IncrementalSyncEngine {
         failed++;
         _logger.error(
           .diaryUpload,
-          payload: {
-            'diaryId': diary.id,
-            if (diary.title.isNotEmpty) 'title': diary.title,
-            'detail': e.toString(),
-          },
+          payload: {'diaryId': diary.id, 'detail': e.toString()},
         );
       }
     }

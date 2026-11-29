@@ -15,6 +15,9 @@ _LoadedDocument _loadDocument(String content) {
         throw const FormatException('Expected document');
       }
       final v = (json['attrs'] as Map?)?['v'];
+      if (v is num && v > 3) {
+        throw const FormatException('Newer document schema');
+      }
       doc = schema.fromJson(json);
       void validate(ft.Node node) {
         if (node.isOpaque ||
@@ -28,9 +31,6 @@ _LoadedDocument _loadDocument(String content) {
         validate(node);
         return true;
       });
-      if (v is num && v > 2) {
-        throw const FormatException('Newer document schema');
-      }
     } else {
       if (content.trimLeft().startsWith('{')) {
         throw const FormatException('Expected document');

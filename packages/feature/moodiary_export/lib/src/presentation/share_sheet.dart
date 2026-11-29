@@ -100,7 +100,6 @@ Future<void> _exportSingle(
       settings: settings.copyWith(
         common: settings.common.copyWith(merge: true),
       ),
-      untitledLabel: l10n.common.untitled,
       videoLabel: l10n.common.video,
       audioLabel: l10n.common.audio,
       attachmentLabel: l10n.export.mediaAttachment,

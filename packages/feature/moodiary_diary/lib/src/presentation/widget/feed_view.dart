@@ -61,13 +61,13 @@ class _DiaryFeedViewState extends ConsumerState<DiaryFeedView>
           content = SliverPadding(
             padding: .fromLTRB(
               0,
-              8,
+              6,
               0,
               12 + MediaQuery.paddingOf(context).bottom,
             ),
             sliver: SliverList.separated(
               itemCount: diaries.length + (showFooter ? 1 : 0),
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              separatorBuilder: (_, _) => const SizedBox(height: 6),
               itemBuilder: (context, index) {
                 if (index == diaries.length) {
                   return PaginationFooter(

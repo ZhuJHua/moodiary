@@ -42,7 +42,7 @@ void main() {
     test('doc 结构 + 段落', () {
       final d = _doc('hello world');
       expect(d['type'], 'doc');
-      expect(d['attrs'], {'v': 2});
+      expect(d['attrs'], {'v': 3});
       expect(d['content'][0], {
         'type': 'paragraph',
         'content': [

@@ -1,19 +1,23 @@
+import 'dart:math' as math;
+
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_card_parts.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_tile_frame.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 
-const double _kDateWidth = 30.0;
-const double _kAxisWidth = 20.0;
-const double _kGap = 8.0;
+const double _kDateWidth = 28.0;
+const double _kAxisWidth = 16.0;
+const double _kGap = 6.0;
 const double _kAxisCenter = _kDateWidth + _kGap + _kAxisWidth / 2;
 
-const double _kBreakPad = 14.0;
+const double _kBreakPad = 10.0;
 const double _kTopPad = 4.0;
-const double _kBottomPad = 14.0;
+const double _kBottomPad = 10.0;
 // 选中底色要包住文字：内容上下各留一点，日期列和圆点一起下移
-const double _kFramePadV = 6.0;
+const double _kFramePadV = 5.0;
+const double _kSingleMediaMaxHeight = 148.0;
+const double _kGridCellMaxHeight = 84.0;
 
 class DiaryTimelineTile extends StatelessWidget {
   final DiarySummary diary;
@@ -60,28 +64,20 @@ class DiaryTimelineTile extends StatelessWidget {
     final topPad = _kTopPad + (breakBefore ? _kBreakPad : 0.0);
     final mood = diary.mood?.colorOf(context) ?? colors.outlineVariant;
     final typography = context.theme.typography;
-    final title = diary.title.trim();
-    final body = diary.contentPreview;
-    final bodyStyle = title.isEmpty
-        ? typography.bodyMedium.onSurface
-        : typography.bodyMedium.onSurfaceVariant;
-    final titleStyle = typography.titleMedium.emphasized.onSurface;
     final media = diary.visualMedia;
-    final firstLineStyle = title.isNotEmpty
-        ? titleStyle
-        : body.isNotEmpty
-        ? bodyStyle
+    final hasText = diary.heading.isNotEmpty || diary.contentPreview.isNotEmpty;
+    final firstLineStyle = diary.heading.isNotEmpty
+        ? DiaryPreviewText.headingStyleOf(context)
+        : hasText
+        ? DiaryPreviewText.bodyStyleOf(context)
         : typography.labelSmall.onSurfaceVariant;
-    final mediaFirst = title.isEmpty && body.isEmpty && media.isNotEmpty;
+    final mediaFirst = !hasText && media.isNotEmpty;
     final textRows = <Widget>[
-      if (title.isNotEmpty)
-        Text(title, maxLines: 1, overflow: .ellipsis, style: titleStyle),
-      if (body.isNotEmpty)
-        MediaMarkedText(
-          body,
-          maxLines: title.isNotEmpty ? 2 : 3,
-          overflow: .ellipsis,
-          style: bodyStyle,
+      if (hasText)
+        DiaryPreviewText(
+          heading: diary.heading,
+          body: diary.contentPreview,
+          maxLines: 5,
         ),
       if (media.isNotEmpty)
         _TimelineMedia(
@@ -142,7 +138,7 @@ class DiaryTimelineTile extends StatelessWidget {
             const SizedBox(width: _kGap + _kAxisWidth + _kGap),
             Expanded(
               child: DiaryTileFrame(
-                padding: const .fromLTRB(10, _kFramePadV, 10, _kFramePadV),
+                padding: const .fromLTRB(6, _kFramePadV, 6, _kFramePadV),
                 selecting: selecting,
                 selected: selected,
                 onTap: onTap,
@@ -209,34 +205,42 @@ class _TimelineMedia extends StatelessWidget {
       final width = constraints.maxWidth;
       if (width <= 0) return const SizedBox.shrink();
       if (media.length == 1) {
-        final ratio = media.first.isVideo ? 1.6 : aspect ?? 1.6;
+        final ratio = media.first.isVideo ? 1.8 : aspect ?? 1.8;
         final portrait = ratio < 1;
-        final cellWidth = portrait ? width * 0.5 : width;
-        final cellRatio = portrait
-            ? ratio.clamp(0.75, 1.0)
-            : ratio.clamp(1.6, 2.2);
-        return SizedBox(
-          width: cellWidth,
-          height: cellWidth / cellRatio,
-          child: DiaryMediaCell(
-            media.first,
+        if (portrait) {
+          final cellRatio = ratio.clamp(0.8, 1.0);
+          final cellWidth = math.min(width * 0.44, 120.0);
+          return SizedBox(
             width: cellWidth,
-            pending: pending,
-          ),
+            height: cellWidth / cellRatio,
+            child: DiaryMediaCell(
+              media.first,
+              width: cellWidth,
+              pending: pending,
+            ),
+          );
+        }
+        final cellRatio = ratio.clamp(1.8, 2.2);
+        return SizedBox(
+          width: width,
+          height: math.min(width / cellRatio, _kSingleMediaMaxHeight),
+          child: DiaryMediaCell(media.first, width: width, pending: pending),
         );
       }
       const gap = 4.0;
-      final size = (width - gap * 2) / 3;
-      if (size <= 0) return const SizedBox.shrink();
+      final colWidth = (width - gap * 2) / 3;
+      if (colWidth <= 0) return const SizedBox.shrink();
+      final cellHeight = math.min(colWidth, _kGridCellMaxHeight);
       return Row(
         spacing: gap,
         children: [
           for (final (index, item) in media.indexed)
-            SizedBox.square(
-              dimension: size,
+            SizedBox(
+              width: colWidth,
+              height: cellHeight,
               child: DiaryMediaCell(
                 item,
-                width: size,
+                width: colWidth,
                 pending: pending,
                 moreCount: index == 2 ? moreCount : 0,
               ),

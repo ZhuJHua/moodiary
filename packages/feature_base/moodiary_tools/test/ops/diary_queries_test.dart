@@ -236,9 +236,9 @@ void main() {
       'fusion pages have no repeats or omissions across fixed windows',
       () async {
         await diaries.insertDiaries([
-          makeDiary('A', 'orchard', title: '', time: DateTime.utc(2026, 1, 2)),
-          makeDiary('C', 'orchard', title: '', time: DateTime.utc(2026, 1, 1)),
-          makeDiary('B', 'trees', title: ''),
+          makeDiary('A', 'orchard', time: DateTime.utc(2026, 1, 2)),
+          makeDiary('C', 'orchard', time: DateTime.utc(2026, 1, 1)),
+          makeDiary('B', 'trees'),
         ]);
         final index = _SemanticIndex(['B', 'C']);
         queries = DiaryQueries(
@@ -344,7 +344,6 @@ void main() {
             makeDiary(
               'entry-$index',
               'orchard',
-              title: '',
               time: DateTime.utc(2026, 1, index + 1),
               tagIds: await tagRepo.ensureTags(index == 0 ? ['travel'] : []),
             ),

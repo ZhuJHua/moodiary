@@ -15,7 +15,6 @@ Diary makeDiary(
   String id,
   String text, {
   String? content,
-  String? title,
   List<String> linkTo = const [],
   List<String> images = const [],
   List<String> audios = const [],
@@ -30,7 +29,7 @@ Diary makeDiary(
       content ??
       jsonEncode({
         'type': 'doc',
-        'attrs': {'v': 2},
+        'attrs': {'v': 3},
         'content': [
           {
             'type': 'paragraph',
@@ -62,7 +61,6 @@ Diary makeDiary(
   return Diary(
     id: id,
     categoryId: categoryId,
-    title: title ?? 'title-$id',
     content: doc,
     contentText: text,
     time: time ?? DateTime.utc(2026, 1, 1),
@@ -83,9 +81,9 @@ String v1Doc(List<Map<String, dynamic>> content) =>
 
 String marked(String word) => '$searchHitStart$word$searchHitEnd';
 
-String v2Doc(List<Map<String, dynamic>> content) => jsonEncode({
+String v3Doc(List<Map<String, dynamic>> content) => jsonEncode({
   'type': 'doc',
-  'attrs': {'v': 2},
+  'attrs': {'v': 3},
   'content': content,
 });
 
@@ -215,7 +213,6 @@ void main() {
             sort == .timeAsc ? ['a', 'b', 'c'] : ['c', 'b', 'a'],
           );
           final hit = pages.singleWhere((hit) => hit.diary.id == 'a');
-          expect(hit.titleHighlight, 'title-a');
           expect(hit.excerpt, '苹果');
         }
       },
@@ -271,14 +268,6 @@ void main() {
       expect((await search('苹果')).first.id, 'thrice');
     });
 
-    test('标题命中权重高于正文命中', () async {
-      await repo.insertDiaries([
-        makeDiary('body', '苹果 正文 提到', title: '无关'),
-        makeDiary('title', '完全 无关 的 正文', title: '苹果'),
-      ]);
-      expect((await search('苹果')).first.id, 'title');
-    });
-
     test('分类与时间窗过滤下推', () async {
       await repo.insertDiaries([
         makeDiary('a', '苹果', categoryId: 'c1', time: DateTime.utc(2026, 1, 1)),
@@ -307,12 +296,9 @@ void main() {
     });
 
     test('整句查询切成词，命中处给出高亮与摘要', () async {
-      await repo.insertADiary(
-        makeDiary('d1', '早上吃了一个苹果，味道不错，然后去上班了', title: '关于苹果的日记'),
-      );
+      await repo.insertADiary(makeDiary('d1', '早上吃了一个苹果，味道不错，然后去上班了'));
       final hit = (await repo.searchDiaries(query: '苹果')).single;
       expect(hit.diary.id, 'd1');
-      expect(hit.titleHighlight, '关于${marked('苹果')}的日记');
       expect(hit.excerpt, contains(marked('苹果')));
       expect(hit.excerpt, contains('味道'), reason: '摘要取自原文而非词串');
     });
@@ -359,7 +345,7 @@ void main() {
     });
 
     test('媒体名带标记进纯文本：可搜、摘要带标记，但不计字数', () async {
-      final content = v2Doc([
+      final content = v3Doc([
         {
           'type': 'paragraph',
           'content': [
@@ -647,7 +633,7 @@ void main() {
         makeDiary(
           'a',
           '一',
-          content: v2Doc([
+          content: v3Doc([
             audioNode('audio-1.m4a', ' 晨间 '),
             {
               'type': 'image',
@@ -931,7 +917,7 @@ void main() {
     });
   });
 
-  group('内容 schema v2', () {
+  group('内容 schema v3', () {
     freshDatabasePerTest();
 
     final v1 = v1Doc([
@@ -963,7 +949,6 @@ void main() {
           .insert(
             DiariesCompanion.insert(
               id: d.id,
-              title: d.title,
               content: d.content,
               contentText: d.contentText,
               time: stamp.microsecondsSinceEpoch,
@@ -975,9 +960,9 @@ void main() {
           );
     }
 
-    void expectV2(Diary d) {
+    void expectV3(Diary d) {
       final doc = jsonDecode(d.content) as Map<String, dynamic>;
-      expect(doc['attrs'], {'v': 2});
+      expect(doc['attrs'], {'v': 3});
       expect(d.content, isNot(contains('filename')));
       expect(d.content, isNot(contains('mentionSuggestionChar')));
       expect(d.contentText, '  早x\n');
@@ -985,30 +970,30 @@ void main() {
       expect(d.lastModified, stamp);
     }
 
-    test('insert 漏斗：v1 正文落库即 v2，派生重算，lastModified 不动', () async {
+    test('insert 漏斗：v1 正文落库即 v3，派生重算，lastModified 不动', () async {
       final events = <DiaryEvent>[];
       final sub = repo.diaryEvents.listen(events.add);
       await repo.insertADiary(legacyShaped('a'), fromSync: true);
       await pumpEventQueue();
       await sub.cancel();
-      expectV2((await repo.getDiaryByBusinessId('a'))!);
-      expectV2((events.single as DiaryCreated).diary);
+      expectV3((await repo.getDiaryByBusinessId('a'))!);
+      expectV3((events.single as DiaryCreated).diary);
       expect((await repo.getBacklinks('x')).map((d) => d.id), ['a']);
     });
 
     test('update 漏斗同样归一，index: skip 也不例外', () async {
       await repo.updateADiary(newDiary: legacyShaped('a'), index: .skip);
-      expectV2((await repo.getDiaryByBusinessId('a'))!);
+      expectV3((await repo.getDiaryByBusinessId('a'))!);
     });
 
-    test('已是 v2 的正文原样落库，旧格式类型不碰', () async {
-      final v2 = makeDiary('v2', '正文', images: ['image-1.jpg']);
+    test('已是 v3 的正文原样落库，旧格式类型不碰', () async {
+      final v3 = makeDiary('v3', '正文', images: ['image-1.jpg']);
       final rich = makeDiary(
         'rich',
         '旧',
       ).copyWith(type: 'richText', content: '[{"insert":"旧\\n"}]');
-      await repo.insertDiaries([v2, rich]);
-      expect((await repo.getDiaryByBusinessId('v2'))!.content, v2.content);
+      await repo.insertDiaries([v3, rich]);
+      expect((await repo.getDiaryByBusinessId('v3'))!.content, v3.content);
       expect((await repo.getDiaryByBusinessId('rich'))!.content, rich.content);
     });
 
@@ -1031,10 +1016,13 @@ void main() {
       expect(progress.first, (0, 6));
       expect(progress.last, (6, 6));
       for (var i = 0; i < 5; i++) {
-        expectV2((await repo.getDiaryByBusinessId('d$i'))!);
+        expectV3((await repo.getDiaryByBusinessId('d$i'))!);
       }
       expect(events.every((e) => e is DiaryUpdated && e.fromSync), isTrue);
       expect(events, hasLength(5));
+      for (final row in await db.select(db.diaries).get()) {
+        expect(row.heading, TiptapContent.extractLeadHeading(row.content));
+      }
       expect((await search('早')).map((d) => d.id).toSet(), {
         for (var i = 0; i < 5; i++) 'd$i',
       });
@@ -1066,7 +1054,7 @@ void main() {
       expect(a.content, pulled.content);
       expect(a.lastModified, pulled.lastModified);
       expect(await repo.getDiaryByBusinessId('b'), isNull);
-      expectV2((await repo.getDiaryByBusinessId('c'))!);
+      expectV3((await repo.getDiaryByBusinessId('c'))!);
     });
   });
 
@@ -1102,7 +1090,7 @@ void main() {
         makeDiary(
           'd1',
           '正文',
-          content: v2Doc([audioNode('audio-1.m4a', '海边录音')]),
+          content: v3Doc([audioNode('audio-1.m4a', '海边录音')]),
           audios: ['audio-1.m4a'],
         ).copyWith(contentText: ''),
       );

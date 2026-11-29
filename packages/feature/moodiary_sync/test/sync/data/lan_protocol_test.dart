@@ -4,7 +4,7 @@ import 'package:moodiary_sync/src/data/lan/lan_protocol.dart';
 import 'package:moodiary_sync/src/data/model/manifest.dart';
 
 void main() {
-  test('线上格式指纹：改了任何一项都要连 lanProtoVersion 一起 bump', () {
+  test('LAN 5 保持 manifest 4 的传输格式指纹', () {
     final fingerprint = [
       'proto=$lanProtoVersion',
       'handshake=$lanHandshakePath',

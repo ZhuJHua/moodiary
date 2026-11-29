@@ -30,9 +30,8 @@ class GraphInfoCard extends StatelessWidget {
     final theme = context.theme;
     final cs = theme.colors;
     final l10n = context.l10n;
-    final title = node.title.trim().isEmpty
-        ? TimeFormat.longDate(node.time)
-        : node.title.trim();
+    final preview = node.preview?.trim() ?? '';
+    final date = TimeFormat.longDate(node.time);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 240),
@@ -69,44 +68,46 @@ class GraphInfoCard extends StatelessWidget {
                       mainAxisSize: .min,
                       children: [
                         Text(
-                          title,
+                          preview.isEmpty ? date : preview,
                           maxLines: 1,
                           overflow: .ellipsis,
                           style:
                               theme.typography.titleSmall.emphasized.onSurface,
                         ),
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                TimeFormat.longDate(node.time),
-                                maxLines: 1,
-                                overflow: .ellipsis,
-                                style: theme
-                                    .typography
-                                    .labelSmall
-                                    .onSurfaceVariant,
-                              ),
-                            ),
-                            if (outgoing > 0) ...[
-                              const SizedBox(width: 8),
-                              _LinkChip(
-                                color: cs.primary,
-                                icon: LucideIcons.arrowUpRight,
-                                count: outgoing,
-                              ),
+                        if (preview.isNotEmpty ||
+                            outgoing > 0 ||
+                            incoming > 0) ...[
+                          const SizedBox(height: 3),
+                          Row(
+                            spacing: 6,
+                            children: [
+                              if (preview.isNotEmpty)
+                                Flexible(
+                                  child: Text(
+                                    date,
+                                    maxLines: 1,
+                                    overflow: .ellipsis,
+                                    style: theme
+                                        .typography
+                                        .labelSmall
+                                        .onSurfaceVariant,
+                                  ),
+                                ),
+                              if (outgoing > 0)
+                                _LinkChip(
+                                  color: cs.primary,
+                                  icon: LucideIcons.arrowUpRight,
+                                  count: outgoing,
+                                ),
+                              if (incoming > 0)
+                                _LinkChip(
+                                  color: cs.tertiary,
+                                  icon: LucideIcons.arrowDownLeft,
+                                  count: incoming,
+                                ),
                             ],
-                            if (incoming > 0) ...[
-                              const SizedBox(width: 6),
-                              _LinkChip(
-                                color: cs.tertiary,
-                                icon: LucideIcons.arrowDownLeft,
-                                count: incoming,
-                              ),
-                            ],
-                          ],
-                        ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

@@ -12,9 +12,6 @@ class EditorBody extends StatefulWidget {
   final String? initialContentText;
   final ValueChanged<TiptapMetadata>? onMetadataChanged;
 
-  final String initialTitle;
-  final ValueChanged<String>? onTitleChanged;
-
   final MoodiaryEditorController? editorController;
   final ValueChanged<int>? onActiveHeadingChanged;
 
@@ -53,8 +50,6 @@ class EditorBody extends StatefulWidget {
     this.initialContentText,
     this.onMetadataChanged,
     required this.onChanged,
-    this.initialTitle = '',
-    this.onTitleChanged,
     this.editorController,
     this.onActiveHeadingChanged,
     this.editable = true,
@@ -119,8 +114,6 @@ class _EditorBodyState extends State<EditorBody> {
         initialContent: _content,
         initialContentText: widget.initialContentText,
         onMetadataChanged: widget.onMetadataChanged,
-        initialTitle: widget.initialTitle,
-        onTitleChanged: widget.onTitleChanged,
         controller: widget.editorController,
         onActiveHeadingChanged: widget.onActiveHeadingChanged,
         editable: widget.editable && widget.type.isEditable,

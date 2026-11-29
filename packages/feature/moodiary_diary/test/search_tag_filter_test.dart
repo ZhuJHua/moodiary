@@ -14,7 +14,6 @@ final _travel = Tag.legacy('Travel');
 final _work = Tag.legacy('Work');
 final _hit = DiarySearchHit(
   diary: Diary.empty(type: .tiptap).copyWith(tagIds: [_travel.id, _work.id]),
-  titleHighlight: 'Diary',
   excerpt: 'Excerpt',
 );
 

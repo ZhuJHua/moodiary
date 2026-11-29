@@ -33,14 +33,6 @@ class Diaries extends Table with TableInfo<Diaries, DiariesData> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
-  late final GeneratedColumn<String> title = GeneratedColumn<String>(
-    'title',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
   late final GeneratedColumn<String> content = GeneratedColumn<String>(
     'content',
     aliasedName,
@@ -137,6 +129,15 @@ class Diaries extends Table with TableInfo<Diaries, DiariesData> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  late final GeneratedColumn<String> heading = GeneratedColumn<String>(
+    'heading',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
   late final GeneratedColumn<String> tagsText = GeneratedColumn<String>(
     'tags_text',
     aliasedName,
@@ -151,7 +152,6 @@ class Diaries extends Table with TableInfo<Diaries, DiariesData> {
     rid,
     id,
     categoryId,
-    title,
     content,
     contentText,
     time,
@@ -164,6 +164,7 @@ class Diaries extends Table with TableInfo<Diaries, DiariesData> {
     weatherIcon,
     weatherTemp,
     weatherText,
+    heading,
     tagsText,
   ];
   @override
@@ -189,10 +190,6 @@ class Diaries extends Table with TableInfo<Diaries, DiariesData> {
         DriftSqlType.string,
         data['${effectivePrefix}category_id'],
       ),
-      title: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}title'],
-      )!,
       content: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}content'],
@@ -241,6 +238,10 @@ class Diaries extends Table with TableInfo<Diaries, DiariesData> {
         DriftSqlType.string,
         data['${effectivePrefix}weather_text'],
       ),
+      heading: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}heading'],
+      )!,
       tagsText: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}tags_text'],
@@ -261,7 +262,6 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
   final int rid;
   final String id;
   final String? categoryId;
-  final String title;
   final String content;
   final String contentText;
   final int time;
@@ -274,12 +274,12 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
   final String? weatherIcon;
   final String? weatherTemp;
   final String? weatherText;
+  final String heading;
   final String tagsText;
   const DiariesData({
     required this.rid,
     required this.id,
     this.categoryId,
-    required this.title,
     required this.content,
     required this.contentText,
     required this.time,
@@ -292,6 +292,7 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
     this.weatherIcon,
     this.weatherTemp,
     this.weatherText,
+    required this.heading,
     required this.tagsText,
   });
   @override
@@ -302,7 +303,6 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
     if (!nullToAbsent || categoryId != null) {
       map['category_id'] = Variable<String>(categoryId);
     }
-    map['title'] = Variable<String>(title);
     map['content'] = Variable<String>(content);
     map['content_text'] = Variable<String>(contentText);
     map['time'] = Variable<int>(time);
@@ -327,6 +327,7 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
     if (!nullToAbsent || weatherText != null) {
       map['weather_text'] = Variable<String>(weatherText);
     }
+    map['heading'] = Variable<String>(heading);
     map['tags_text'] = Variable<String>(tagsText);
     return map;
   }
@@ -338,7 +339,6 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
       categoryId: categoryId == null && nullToAbsent
           ? const Value.absent()
           : Value(categoryId),
-      title: Value(title),
       content: Value(content),
       contentText: Value(contentText),
       time: Value(time),
@@ -363,6 +363,7 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
       weatherText: weatherText == null && nullToAbsent
           ? const Value.absent()
           : Value(weatherText),
+      heading: Value(heading),
       tagsText: Value(tagsText),
     );
   }
@@ -376,7 +377,6 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
       rid: serializer.fromJson<int>(json['rid']),
       id: serializer.fromJson<String>(json['id']),
       categoryId: serializer.fromJson<String?>(json['categoryId']),
-      title: serializer.fromJson<String>(json['title']),
       content: serializer.fromJson<String>(json['content']),
       contentText: serializer.fromJson<String>(json['contentText']),
       time: serializer.fromJson<int>(json['time']),
@@ -389,6 +389,7 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
       weatherIcon: serializer.fromJson<String?>(json['weatherIcon']),
       weatherTemp: serializer.fromJson<String?>(json['weatherTemp']),
       weatherText: serializer.fromJson<String?>(json['weatherText']),
+      heading: serializer.fromJson<String>(json['heading']),
       tagsText: serializer.fromJson<String>(json['tagsText']),
     );
   }
@@ -399,7 +400,6 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
       'rid': serializer.toJson<int>(rid),
       'id': serializer.toJson<String>(id),
       'categoryId': serializer.toJson<String?>(categoryId),
-      'title': serializer.toJson<String>(title),
       'content': serializer.toJson<String>(content),
       'contentText': serializer.toJson<String>(contentText),
       'time': serializer.toJson<int>(time),
@@ -412,6 +412,7 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
       'weatherIcon': serializer.toJson<String?>(weatherIcon),
       'weatherTemp': serializer.toJson<String?>(weatherTemp),
       'weatherText': serializer.toJson<String?>(weatherText),
+      'heading': serializer.toJson<String>(heading),
       'tagsText': serializer.toJson<String>(tagsText),
     };
   }
@@ -420,7 +421,6 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
     int? rid,
     String? id,
     Value<String?> categoryId = const Value.absent(),
-    String? title,
     String? content,
     String? contentText,
     int? time,
@@ -433,12 +433,12 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
     Value<String?> weatherIcon = const Value.absent(),
     Value<String?> weatherTemp = const Value.absent(),
     Value<String?> weatherText = const Value.absent(),
+    String? heading,
     String? tagsText,
   }) => DiariesData(
     rid: rid ?? this.rid,
     id: id ?? this.id,
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
-    title: title ?? this.title,
     content: content ?? this.content,
     contentText: contentText ?? this.contentText,
     time: time ?? this.time,
@@ -451,6 +451,7 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
     weatherIcon: weatherIcon.present ? weatherIcon.value : this.weatherIcon,
     weatherTemp: weatherTemp.present ? weatherTemp.value : this.weatherTemp,
     weatherText: weatherText.present ? weatherText.value : this.weatherText,
+    heading: heading ?? this.heading,
     tagsText: tagsText ?? this.tagsText,
   );
   DiariesData copyWithCompanion(DiariesCompanion data) {
@@ -460,7 +461,6 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
       categoryId: data.categoryId.present
           ? data.categoryId.value
           : this.categoryId,
-      title: data.title.present ? data.title.value : this.title,
       content: data.content.present ? data.content.value : this.content,
       contentText: data.contentText.present
           ? data.contentText.value
@@ -483,6 +483,7 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
       weatherText: data.weatherText.present
           ? data.weatherText.value
           : this.weatherText,
+      heading: data.heading.present ? data.heading.value : this.heading,
       tagsText: data.tagsText.present ? data.tagsText.value : this.tagsText,
     );
   }
@@ -493,7 +494,6 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
           ..write('rid: $rid, ')
           ..write('id: $id, ')
           ..write('categoryId: $categoryId, ')
-          ..write('title: $title, ')
           ..write('content: $content, ')
           ..write('contentText: $contentText, ')
           ..write('time: $time, ')
@@ -506,6 +506,7 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
           ..write('weatherIcon: $weatherIcon, ')
           ..write('weatherTemp: $weatherTemp, ')
           ..write('weatherText: $weatherText, ')
+          ..write('heading: $heading, ')
           ..write('tagsText: $tagsText')
           ..write(')'))
         .toString();
@@ -516,7 +517,6 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
     rid,
     id,
     categoryId,
-    title,
     content,
     contentText,
     time,
@@ -529,6 +529,7 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
     weatherIcon,
     weatherTemp,
     weatherText,
+    heading,
     tagsText,
   );
   @override
@@ -538,7 +539,6 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
           other.rid == this.rid &&
           other.id == this.id &&
           other.categoryId == this.categoryId &&
-          other.title == this.title &&
           other.content == this.content &&
           other.contentText == this.contentText &&
           other.time == this.time &&
@@ -551,6 +551,7 @@ class DiariesData extends DataClass implements Insertable<DiariesData> {
           other.weatherIcon == this.weatherIcon &&
           other.weatherTemp == this.weatherTemp &&
           other.weatherText == this.weatherText &&
+          other.heading == this.heading &&
           other.tagsText == this.tagsText);
 }
 
@@ -558,7 +559,6 @@ class DiariesCompanion extends UpdateCompanion<DiariesData> {
   final Value<int> rid;
   final Value<String> id;
   final Value<String?> categoryId;
-  final Value<String> title;
   final Value<String> content;
   final Value<String> contentText;
   final Value<int> time;
@@ -571,12 +571,12 @@ class DiariesCompanion extends UpdateCompanion<DiariesData> {
   final Value<String?> weatherIcon;
   final Value<String?> weatherTemp;
   final Value<String?> weatherText;
+  final Value<String> heading;
   final Value<String> tagsText;
   const DiariesCompanion({
     this.rid = const Value.absent(),
     this.id = const Value.absent(),
     this.categoryId = const Value.absent(),
-    this.title = const Value.absent(),
     this.content = const Value.absent(),
     this.contentText = const Value.absent(),
     this.time = const Value.absent(),
@@ -589,13 +589,13 @@ class DiariesCompanion extends UpdateCompanion<DiariesData> {
     this.weatherIcon = const Value.absent(),
     this.weatherTemp = const Value.absent(),
     this.weatherText = const Value.absent(),
+    this.heading = const Value.absent(),
     this.tagsText = const Value.absent(),
   });
   DiariesCompanion.insert({
     this.rid = const Value.absent(),
     required String id,
     this.categoryId = const Value.absent(),
-    required String title,
     required String content,
     required String contentText,
     required int time,
@@ -608,9 +608,9 @@ class DiariesCompanion extends UpdateCompanion<DiariesData> {
     this.weatherIcon = const Value.absent(),
     this.weatherTemp = const Value.absent(),
     this.weatherText = const Value.absent(),
+    this.heading = const Value.absent(),
     this.tagsText = const Value.absent(),
   }) : id = Value(id),
-       title = Value(title),
        content = Value(content),
        contentText = Value(contentText),
        time = Value(time),
@@ -621,7 +621,6 @@ class DiariesCompanion extends UpdateCompanion<DiariesData> {
     Expression<int>? rid,
     Expression<String>? id,
     Expression<String>? categoryId,
-    Expression<String>? title,
     Expression<String>? content,
     Expression<String>? contentText,
     Expression<int>? time,
@@ -634,13 +633,13 @@ class DiariesCompanion extends UpdateCompanion<DiariesData> {
     Expression<String>? weatherIcon,
     Expression<String>? weatherTemp,
     Expression<String>? weatherText,
+    Expression<String>? heading,
     Expression<String>? tagsText,
   }) {
     return RawValuesInsertable({
       if (rid != null) 'rid': rid,
       if (id != null) 'id': id,
       if (categoryId != null) 'category_id': categoryId,
-      if (title != null) 'title': title,
       if (content != null) 'content': content,
       if (contentText != null) 'content_text': contentText,
       if (time != null) 'time': time,
@@ -653,6 +652,7 @@ class DiariesCompanion extends UpdateCompanion<DiariesData> {
       if (weatherIcon != null) 'weather_icon': weatherIcon,
       if (weatherTemp != null) 'weather_temp': weatherTemp,
       if (weatherText != null) 'weather_text': weatherText,
+      if (heading != null) 'heading': heading,
       if (tagsText != null) 'tags_text': tagsText,
     });
   }
@@ -661,7 +661,6 @@ class DiariesCompanion extends UpdateCompanion<DiariesData> {
     Value<int>? rid,
     Value<String>? id,
     Value<String?>? categoryId,
-    Value<String>? title,
     Value<String>? content,
     Value<String>? contentText,
     Value<int>? time,
@@ -674,13 +673,13 @@ class DiariesCompanion extends UpdateCompanion<DiariesData> {
     Value<String?>? weatherIcon,
     Value<String?>? weatherTemp,
     Value<String?>? weatherText,
+    Value<String>? heading,
     Value<String>? tagsText,
   }) {
     return DiariesCompanion(
       rid: rid ?? this.rid,
       id: id ?? this.id,
       categoryId: categoryId ?? this.categoryId,
-      title: title ?? this.title,
       content: content ?? this.content,
       contentText: contentText ?? this.contentText,
       time: time ?? this.time,
@@ -693,6 +692,7 @@ class DiariesCompanion extends UpdateCompanion<DiariesData> {
       weatherIcon: weatherIcon ?? this.weatherIcon,
       weatherTemp: weatherTemp ?? this.weatherTemp,
       weatherText: weatherText ?? this.weatherText,
+      heading: heading ?? this.heading,
       tagsText: tagsText ?? this.tagsText,
     );
   }
@@ -708,9 +708,6 @@ class DiariesCompanion extends UpdateCompanion<DiariesData> {
     }
     if (categoryId.present) {
       map['category_id'] = Variable<String>(categoryId.value);
-    }
-    if (title.present) {
-      map['title'] = Variable<String>(title.value);
     }
     if (content.present) {
       map['content'] = Variable<String>(content.value);
@@ -748,6 +745,9 @@ class DiariesCompanion extends UpdateCompanion<DiariesData> {
     if (weatherText.present) {
       map['weather_text'] = Variable<String>(weatherText.value);
     }
+    if (heading.present) {
+      map['heading'] = Variable<String>(heading.value);
+    }
     if (tagsText.present) {
       map['tags_text'] = Variable<String>(tagsText.value);
     }
@@ -760,7 +760,6 @@ class DiariesCompanion extends UpdateCompanion<DiariesData> {
           ..write('rid: $rid, ')
           ..write('id: $id, ')
           ..write('categoryId: $categoryId, ')
-          ..write('title: $title, ')
           ..write('content: $content, ')
           ..write('contentText: $contentText, ')
           ..write('time: $time, ')
@@ -773,6 +772,7 @@ class DiariesCompanion extends UpdateCompanion<DiariesData> {
           ..write('weatherIcon: $weatherIcon, ')
           ..write('weatherTemp: $weatherTemp, ')
           ..write('weatherText: $weatherText, ')
+          ..write('heading: $heading, ')
           ..write('tagsText: $tagsText')
           ..write(')'))
         .toString();
@@ -5953,14 +5953,6 @@ class DiaryFts extends Table
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   DiaryFts(this.attachedDatabase, [this._alias]);
-  late final GeneratedColumn<String> title = GeneratedColumn<String>(
-    'title',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: '',
-  );
   late final GeneratedColumn<String> contentText = GeneratedColumn<String>(
     'content_text',
     aliasedName,
@@ -5978,7 +5970,7 @@ class DiaryFts extends Table
     $customConstraints: '',
   );
   @override
-  List<GeneratedColumn> get $columns => [title, contentText, tagsText];
+  List<GeneratedColumn> get $columns => [contentText, tagsText];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -5990,10 +5982,6 @@ class DiaryFts extends Table
   DiaryFtsData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return DiaryFtsData(
-      title: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}title'],
-      ),
       contentText: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}content_text'],
@@ -6014,20 +6002,16 @@ class DiaryFts extends Table
   bool get dontWriteConstraints => true;
   @override
   String get moduleAndArgs =>
-      'fts5(title, content_text, tags_text, content=\'diaries\', content_rowid=\'rid\', tokenize=\'simple\')';
+      'fts5(content_text, tags_text, content=\'diaries\', content_rowid=\'rid\', tokenize=\'simple\')';
 }
 
 class DiaryFtsData extends DataClass implements Insertable<DiaryFtsData> {
-  final String? title;
   final String? contentText;
   final String? tagsText;
-  const DiaryFtsData({this.title, this.contentText, this.tagsText});
+  const DiaryFtsData({this.contentText, this.tagsText});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (!nullToAbsent || title != null) {
-      map['title'] = Variable<String>(title);
-    }
     if (!nullToAbsent || contentText != null) {
       map['content_text'] = Variable<String>(contentText);
     }
@@ -6039,9 +6023,6 @@ class DiaryFtsData extends DataClass implements Insertable<DiaryFtsData> {
 
   DiaryFtsCompanion toCompanion(bool nullToAbsent) {
     return DiaryFtsCompanion(
-      title: title == null && nullToAbsent
-          ? const Value.absent()
-          : Value(title),
       contentText: contentText == null && nullToAbsent
           ? const Value.absent()
           : Value(contentText),
@@ -6057,7 +6038,6 @@ class DiaryFtsData extends DataClass implements Insertable<DiaryFtsData> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return DiaryFtsData(
-      title: serializer.fromJson<String?>(json['title']),
       contentText: serializer.fromJson<String?>(json['contentText']),
       tagsText: serializer.fromJson<String?>(json['tagsText']),
     );
@@ -6066,24 +6046,20 @@ class DiaryFtsData extends DataClass implements Insertable<DiaryFtsData> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'title': serializer.toJson<String?>(title),
       'contentText': serializer.toJson<String?>(contentText),
       'tagsText': serializer.toJson<String?>(tagsText),
     };
   }
 
   DiaryFtsData copyWith({
-    Value<String?> title = const Value.absent(),
     Value<String?> contentText = const Value.absent(),
     Value<String?> tagsText = const Value.absent(),
   }) => DiaryFtsData(
-    title: title.present ? title.value : this.title,
     contentText: contentText.present ? contentText.value : this.contentText,
     tagsText: tagsText.present ? tagsText.value : this.tagsText,
   );
   DiaryFtsData copyWithCompanion(DiaryFtsCompanion data) {
     return DiaryFtsData(
-      title: data.title.present ? data.title.value : this.title,
       contentText: data.contentText.present
           ? data.contentText.value
           : this.contentText,
@@ -6094,7 +6070,6 @@ class DiaryFtsData extends DataClass implements Insertable<DiaryFtsData> {
   @override
   String toString() {
     return (StringBuffer('DiaryFtsData(')
-          ..write('title: $title, ')
           ..write('contentText: $contentText, ')
           ..write('tagsText: $tagsText')
           ..write(')'))
@@ -6102,41 +6077,35 @@ class DiaryFtsData extends DataClass implements Insertable<DiaryFtsData> {
   }
 
   @override
-  int get hashCode => Object.hash(title, contentText, tagsText);
+  int get hashCode => Object.hash(contentText, tagsText);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is DiaryFtsData &&
-          other.title == this.title &&
           other.contentText == this.contentText &&
           other.tagsText == this.tagsText);
 }
 
 class DiaryFtsCompanion extends UpdateCompanion<DiaryFtsData> {
-  final Value<String?> title;
   final Value<String?> contentText;
   final Value<String?> tagsText;
   final Value<int> rowid;
   const DiaryFtsCompanion({
-    this.title = const Value.absent(),
     this.contentText = const Value.absent(),
     this.tagsText = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DiaryFtsCompanion.insert({
-    this.title = const Value.absent(),
     this.contentText = const Value.absent(),
     this.tagsText = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   static Insertable<DiaryFtsData> custom({
-    Expression<String>? title,
     Expression<String>? contentText,
     Expression<String>? tagsText,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
-      if (title != null) 'title': title,
       if (contentText != null) 'content_text': contentText,
       if (tagsText != null) 'tags_text': tagsText,
       if (rowid != null) 'rowid': rowid,
@@ -6144,13 +6113,11 @@ class DiaryFtsCompanion extends UpdateCompanion<DiaryFtsData> {
   }
 
   DiaryFtsCompanion copyWith({
-    Value<String?>? title,
     Value<String?>? contentText,
     Value<String?>? tagsText,
     Value<int>? rowid,
   }) {
     return DiaryFtsCompanion(
-      title: title ?? this.title,
       contentText: contentText ?? this.contentText,
       tagsText: tagsText ?? this.tagsText,
       rowid: rowid ?? this.rowid,
@@ -6160,9 +6127,6 @@ class DiaryFtsCompanion extends UpdateCompanion<DiaryFtsData> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (title.present) {
-      map['title'] = Variable<String>(title.value);
-    }
     if (contentText.present) {
       map['content_text'] = Variable<String>(contentText.value);
     }
@@ -6178,7 +6142,6 @@ class DiaryFtsCompanion extends UpdateCompanion<DiaryFtsData> {
   @override
   String toString() {
     return (StringBuffer('DiaryFtsCompanion(')
-          ..write('title: $title, ')
           ..write('contentText: $contentText, ')
           ..write('tagsText: $tagsText, ')
           ..write('rowid: $rowid')

@@ -178,7 +178,7 @@ class _DiaryTimelineViewState extends ConsumerState<DiaryTimelineView>
           );
 
           content = SliverPadding(
-            padding: const .symmetric(horizontal: 14),
+            padding: const .symmetric(horizontal: 10),
             sliver: SliverMainAxisGroup(slivers: slivers),
           );
         }

@@ -76,7 +76,7 @@ class _ReadyDashboard extends DashboardController {
         coverName: null,
         coverIsVideo: false,
         categoryId: null,
-        title: 'Today',
+        preview: 'Today',
       ),
     },
   );

@@ -680,8 +680,8 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
   DocxStyle dco_decode_docx_style(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 14)
-      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
+    if (arr.length != 13)
+      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
     return DocxStyle(
       eastAsiaFont: dco_decode_String(arr[0]),
       asciiFont: dco_decode_String(arr[1]),
@@ -691,12 +691,11 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
       pageWidth: dco_decode_u_32(arr[5]),
       pageHeight: dco_decode_u_32(arr[6]),
       pageMargin: dco_decode_u_32(arr[7]),
-      includeTitle: dco_decode_bool(arr[8]),
-      includeMeta: dco_decode_bool(arr[9]),
-      pageBreakBetween: dco_decode_bool(arr[10]),
-      videoLabel: dco_decode_String(arr[11]),
-      audioLabel: dco_decode_String(arr[12]),
-      attachmentLabel: dco_decode_String(arr[13]),
+      includeMeta: dco_decode_bool(arr[8]),
+      pageBreakBetween: dco_decode_bool(arr[9]),
+      videoLabel: dco_decode_String(arr[10]),
+      audioLabel: dco_decode_String(arr[11]),
+      attachmentLabel: dco_decode_String(arr[12]),
     );
   }
 
@@ -803,17 +802,16 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
   IrDoc dco_decode_ir_doc(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return IrDoc(
       id: dco_decode_String(arr[0]),
-      title: dco_decode_String(arr[1]),
-      time: dco_decode_String(arr[2]),
-      weather: dco_decode_list_String(arr[3]),
-      position: dco_decode_list_String(arr[4]),
-      tags: dco_decode_list_String(arr[5]),
-      categoryName: dco_decode_opt_String(arr[6]),
-      blocks: dco_decode_list_ir_block(arr[7]),
+      time: dco_decode_String(arr[1]),
+      weather: dco_decode_list_String(arr[2]),
+      position: dco_decode_list_String(arr[3]),
+      tags: dco_decode_list_String(arr[4]),
+      categoryName: dco_decode_opt_String(arr[5]),
+      blocks: dco_decode_list_ir_block(arr[6]),
     );
   }
 
@@ -933,8 +931,8 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
   PdfStyle dco_decode_pdf_style(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 13)
-      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return PdfStyle(
       fontPath: dco_decode_String(arr[0]),
       fontFamily: dco_decode_String(arr[1]),
@@ -944,11 +942,10 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
       pageWidthMm: dco_decode_f_64(arr[5]),
       pageHeightMm: dco_decode_f_64(arr[6]),
       pageMarginMm: dco_decode_f_64(arr[7]),
-      includeTitle: dco_decode_bool(arr[8]),
-      includeMeta: dco_decode_bool(arr[9]),
-      videoLabel: dco_decode_String(arr[10]),
-      audioLabel: dco_decode_String(arr[11]),
-      attachmentLabel: dco_decode_String(arr[12]),
+      includeMeta: dco_decode_bool(arr[8]),
+      videoLabel: dco_decode_String(arr[9]),
+      audioLabel: dco_decode_String(arr[10]),
+      attachmentLabel: dco_decode_String(arr[11]),
     );
   }
 
@@ -1151,7 +1148,6 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
     var var_pageWidth = sse_decode_u_32(deserializer);
     var var_pageHeight = sse_decode_u_32(deserializer);
     var var_pageMargin = sse_decode_u_32(deserializer);
-    var var_includeTitle = sse_decode_bool(deserializer);
     var var_includeMeta = sse_decode_bool(deserializer);
     var var_pageBreakBetween = sse_decode_bool(deserializer);
     var var_videoLabel = sse_decode_String(deserializer);
@@ -1166,7 +1162,6 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
       pageWidth: var_pageWidth,
       pageHeight: var_pageHeight,
       pageMargin: var_pageMargin,
-      includeTitle: var_includeTitle,
       includeMeta: var_includeMeta,
       pageBreakBetween: var_pageBreakBetween,
       videoLabel: var_videoLabel,
@@ -1301,7 +1296,6 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
   IrDoc sse_decode_ir_doc(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_id = sse_decode_String(deserializer);
-    var var_title = sse_decode_String(deserializer);
     var var_time = sse_decode_String(deserializer);
     var var_weather = sse_decode_list_String(deserializer);
     var var_position = sse_decode_list_String(deserializer);
@@ -1310,7 +1304,6 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
     var var_blocks = sse_decode_list_ir_block(deserializer);
     return IrDoc(
       id: var_id,
-      title: var_title,
       time: var_time,
       weather: var_weather,
       position: var_position,
@@ -1506,7 +1499,6 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
     var var_pageWidthMm = sse_decode_f_64(deserializer);
     var var_pageHeightMm = sse_decode_f_64(deserializer);
     var var_pageMarginMm = sse_decode_f_64(deserializer);
-    var var_includeTitle = sse_decode_bool(deserializer);
     var var_includeMeta = sse_decode_bool(deserializer);
     var var_videoLabel = sse_decode_String(deserializer);
     var var_audioLabel = sse_decode_String(deserializer);
@@ -1520,7 +1512,6 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
       pageWidthMm: var_pageWidthMm,
       pageHeightMm: var_pageHeightMm,
       pageMarginMm: var_pageMarginMm,
-      includeTitle: var_includeTitle,
       includeMeta: var_includeMeta,
       videoLabel: var_videoLabel,
       audioLabel: var_audioLabel,
@@ -1877,7 +1868,6 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
     sse_encode_u_32(self.pageWidth, serializer);
     sse_encode_u_32(self.pageHeight, serializer);
     sse_encode_u_32(self.pageMargin, serializer);
-    sse_encode_bool(self.includeTitle, serializer);
     sse_encode_bool(self.includeMeta, serializer);
     sse_encode_bool(self.pageBreakBetween, serializer);
     sse_encode_String(self.videoLabel, serializer);
@@ -2002,7 +1992,6 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
   void sse_encode_ir_doc(IrDoc self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
-    sse_encode_String(self.title, serializer);
     sse_encode_String(self.time, serializer);
     sse_encode_list_String(self.weather, serializer);
     sse_encode_list_String(self.position, serializer);
@@ -2168,7 +2157,6 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
     sse_encode_f_64(self.pageWidthMm, serializer);
     sse_encode_f_64(self.pageHeightMm, serializer);
     sse_encode_f_64(self.pageMarginMm, serializer);
-    sse_encode_bool(self.includeTitle, serializer);
     sse_encode_bool(self.includeMeta, serializer);
     sse_encode_String(self.videoLabel, serializer);
     sse_encode_String(self.audioLabel, serializer);

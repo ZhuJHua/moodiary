@@ -29,9 +29,6 @@ class SearchResultCard extends ConsumerWidget {
       TextSpan(text: text, style: isHit ? highlight : base),
   ];
 
-  static TextSpan _spans(String marked, TextStyle base, TextStyle highlight) =>
-      TextSpan(children: _hits(marked, base, highlight));
-
   static TextSpan _excerptSpans(
     String marked,
     TextStyle base,
@@ -55,7 +52,6 @@ class SearchResultCard extends ConsumerWidget {
       ref.watch(tagCatalogProvider).value?.byId ?? const {},
     );
     final keyword = query.trim().toLowerCase();
-    final title = hit.titleHighlight.removeLineBreaks();
     final excerpt = hit.excerpt.removeLineBreaks();
 
     return Material(
@@ -72,19 +68,6 @@ class SearchResultCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: .start,
             children: [
-              if (title.trim().isNotEmpty) ...[
-                Text.rich(
-                  _spans(
-                    title,
-                    typography.titleMedium.emphasized.onSurface,
-                    typography.titleMedium.emphasized.onPrimaryContainer
-                        .copyWith(backgroundColor: scheme.primaryContainer),
-                  ),
-                  maxLines: 1,
-                  overflow: .ellipsis,
-                ),
-                const SizedBox(height: 6),
-              ],
               Text.rich(
                 _excerptSpans(
                   excerpt,

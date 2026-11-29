@@ -1,9 +1,10 @@
 import 'package:fast_image/fast_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
+import 'package:moodiary_diary/src/presentation/widget/diary_card_parts.dart';
 import 'package:moodiary_files/moodiary_files.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
@@ -20,9 +21,15 @@ class DiaryEntryTile extends ConsumerWidget {
     final colors = theme.colors;
     final category = ref.watch(categoryByIdProvider(diary.categoryId));
     final cover = diary.imageName.firstOrNull;
-    final title = diary.title.trim().isEmpty
-        ? context.l10n.common.untitled
-        : diary.title;
+    final heading = TiptapContent.extractLeadHeading(diary.content);
+    final body = diaryPlainPreview(
+      diary.contentText,
+      heading: heading,
+      maxLines: 2,
+    );
+    final hasText = heading.isNotEmpty || body.isNotEmpty;
+    final attachments =
+        diary.audioName.length + diary.videoName.length + diary.fileName.length;
 
     return Padding(
       padding: const .only(bottom: 8),
@@ -66,15 +73,28 @@ class DiaryEntryTile extends ConsumerWidget {
                     crossAxisAlignment: .start,
                     mainAxisSize: .min,
                     children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: .ellipsis,
-                        style: theme.typography.bodyMedium.emphasized.onSurface,
-                      ),
-                      const SizedBox(height: 3),
+                      if (hasText) ...[
+                        DiaryPreviewText(
+                          heading: heading,
+                          body: body,
+                          maxLines: 2,
+                        ),
+                        const SizedBox(height: 3),
+                      ],
                       Row(
                         children: [
+                          if (!hasText && cover == null && attachments > 0) ...[
+                            Icon(
+                              LucideIcons.paperclip,
+                              size: 12,
+                              color: colors.outline,
+                            ),
+                            Text(
+                              '$attachments',
+                              style: theme.typography.labelSmall.outline,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
                           if (category != null) ...[
                             Container(
                               width: 7,
@@ -88,10 +108,16 @@ class DiaryEntryTile extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(width: 5),
-                            Text(
-                              category.categoryName,
-                              style:
-                                  theme.typography.labelSmall.onSurfaceVariant,
+                            Flexible(
+                              child: Text(
+                                category.categoryName,
+                                maxLines: 1,
+                                overflow: .ellipsis,
+                                style: theme
+                                    .typography
+                                    .labelSmall
+                                    .onSurfaceVariant,
+                              ),
                             ),
                             const SizedBox(width: 6),
                           ],
@@ -103,15 +129,6 @@ class DiaryEntryTile extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      if (diary.contentText.trim().isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        MediaMarkedText(
-                          diary.contentText.trim(),
-                          maxLines: 2,
-                          overflow: .ellipsis,
-                          style: theme.typography.bodySmall.onSurfaceVariant,
-                        ),
-                      ],
                     ],
                   ),
                 ),

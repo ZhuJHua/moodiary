@@ -586,7 +586,6 @@ abstract class FastPressLibApiImplPlatform
     wireObj.page_width = cst_encode_u_32(apiObj.pageWidth);
     wireObj.page_height = cst_encode_u_32(apiObj.pageHeight);
     wireObj.page_margin = cst_encode_u_32(apiObj.pageMargin);
-    wireObj.include_title = cst_encode_bool(apiObj.includeTitle);
     wireObj.include_meta = cst_encode_bool(apiObj.includeMeta);
     wireObj.page_break_between = cst_encode_bool(apiObj.pageBreakBetween);
     wireObj.video_label = cst_encode_String(apiObj.videoLabel);
@@ -711,7 +710,6 @@ abstract class FastPressLibApiImplPlatform
   @protected
   void cst_api_fill_to_wire_ir_doc(IrDoc apiObj, wire_cst_ir_doc wireObj) {
     wireObj.id = cst_encode_String(apiObj.id);
-    wireObj.title = cst_encode_String(apiObj.title);
     wireObj.time = cst_encode_String(apiObj.time);
     wireObj.weather = cst_encode_list_String(apiObj.weather);
     wireObj.position = cst_encode_list_String(apiObj.position);
@@ -760,7 +758,6 @@ abstract class FastPressLibApiImplPlatform
     wireObj.page_width_mm = cst_encode_f_64(apiObj.pageWidthMm);
     wireObj.page_height_mm = cst_encode_f_64(apiObj.pageHeightMm);
     wireObj.page_margin_mm = cst_encode_f_64(apiObj.pageMarginMm);
-    wireObj.include_title = cst_encode_bool(apiObj.includeTitle);
     wireObj.include_meta = cst_encode_bool(apiObj.includeMeta);
     wireObj.video_label = cst_encode_String(apiObj.videoLabel);
     wireObj.audio_label = cst_encode_String(apiObj.audioLabel);
@@ -1862,9 +1859,6 @@ final class wire_cst_docx_style extends ffi.Struct {
   external int page_margin;
 
   @ffi.Bool()
-  external bool include_title;
-
-  @ffi.Bool()
   external bool include_meta;
 
   @ffi.Bool()
@@ -1886,7 +1880,6 @@ final class wire_cst_docx_style extends ffi.Struct {
     required int page_width,
     required int page_height,
     required int page_margin,
-    required bool include_title,
     required bool include_meta,
     required bool page_break_between,
     required ffi.Pointer<wire_cst_list_prim_u_8_strict> video_label,
@@ -1901,7 +1894,6 @@ final class wire_cst_docx_style extends ffi.Struct {
     ..ref.page_width = page_width
     ..ref.page_height = page_height
     ..ref.page_margin = page_margin
-    ..ref.include_title = include_title
     ..ref.include_meta = include_meta
     ..ref.page_break_between = page_break_between
     ..ref.video_label = video_label
@@ -1948,8 +1940,6 @@ final class wire_cst_ir_cell extends ffi.Struct {
 final class wire_cst_ir_doc extends ffi.Struct {
   external ffi.Pointer<wire_cst_list_prim_u_8_strict> id;
 
-  external ffi.Pointer<wire_cst_list_prim_u_8_strict> title;
-
   external ffi.Pointer<wire_cst_list_prim_u_8_strict> time;
 
   external ffi.Pointer<wire_cst_list_String> weather;
@@ -1965,7 +1955,6 @@ final class wire_cst_ir_doc extends ffi.Struct {
   static ffi.Pointer<wire_cst_ir_doc> $allocate(
     ffi.Allocator $allocator, {
     required ffi.Pointer<wire_cst_list_prim_u_8_strict> id,
-    required ffi.Pointer<wire_cst_list_prim_u_8_strict> title,
     required ffi.Pointer<wire_cst_list_prim_u_8_strict> time,
     required ffi.Pointer<wire_cst_list_String> weather,
     required ffi.Pointer<wire_cst_list_String> position,
@@ -1974,7 +1963,6 @@ final class wire_cst_ir_doc extends ffi.Struct {
     required ffi.Pointer<wire_cst_list_ir_block> blocks,
   }) => $allocator<wire_cst_ir_doc>()
     ..ref.id = id
-    ..ref.title = title
     ..ref.time = time
     ..ref.weather = weather
     ..ref.position = position
@@ -2198,9 +2186,6 @@ final class wire_cst_pdf_style extends ffi.Struct {
   external double page_margin_mm;
 
   @ffi.Bool()
-  external bool include_title;
-
-  @ffi.Bool()
   external bool include_meta;
 
   external ffi.Pointer<wire_cst_list_prim_u_8_strict> video_label;
@@ -2219,7 +2204,6 @@ final class wire_cst_pdf_style extends ffi.Struct {
     required double page_width_mm,
     required double page_height_mm,
     required double page_margin_mm,
-    required bool include_title,
     required bool include_meta,
     required ffi.Pointer<wire_cst_list_prim_u_8_strict> video_label,
     required ffi.Pointer<wire_cst_list_prim_u_8_strict> audio_label,
@@ -2233,7 +2217,6 @@ final class wire_cst_pdf_style extends ffi.Struct {
     ..ref.page_width_mm = page_width_mm
     ..ref.page_height_mm = page_height_mm
     ..ref.page_margin_mm = page_margin_mm
-    ..ref.include_title = include_title
     ..ref.include_meta = include_meta
     ..ref.video_label = video_label
     ..ref.audio_label = audio_label

@@ -61,14 +61,10 @@ class MoodiaryEditor extends ConsumerStatefulWidget {
   final String? initialContentText;
   final ValueChanged<TiptapMetadata>? onMetadataChanged;
 
-  final String initialTitle;
-
   final bool readOnly;
 
   final ValueChanged<String>? onChanged;
   final void Function(String content, String plainText)? onChangedWithText;
-
-  final ValueChanged<String>? onTitleChanged;
 
   final ValueChanged<int>? onActiveHeadingChanged;
 
@@ -137,11 +133,9 @@ class MoodiaryEditor extends ConsumerStatefulWidget {
     this.initialContent = '',
     this.initialContentText,
     this.onMetadataChanged,
-    this.initialTitle = '',
     this.readOnly = false,
     this.onChanged,
     this.onChangedWithText,
-    this.onTitleChanged,
     this.onActiveHeadingChanged,
     this.onImageTap,
     this.onUrlTap,
@@ -190,7 +184,7 @@ bool _isSafeMediaName(String name) {
   return false;
 }
 
-enum EditorFocusTarget { none, editor, title }
+enum EditorFocusTarget { none, editor }
 
 typedef EditorSearchState = ({String query, int total, int current});
 
@@ -282,14 +276,13 @@ class MoodiaryEditorController {
   EditorFocusTarget _searchSource = .none;
   ft.Selection? _searchSelection;
   ft.Node? _searchDocument;
-  TextSelection? _searchTitleSelection;
   void openSearch() {
+    _focusPending = false;
     if (_searchOpen.value) return;
     _searchSource = _focus.value;
     if (_host case final host?) {
       _searchSelection = host.editor.state.selection;
       _searchDocument = host.editor.state.doc;
-      _searchTitleSelection = host.title.selection;
     }
     unawaited(holdSelection());
     _searchOpen.value = true;
@@ -301,19 +294,14 @@ class MoodiaryEditorController {
     await exec(.clearSearch);
     final source = _searchSource;
     _searchSource = .none;
-    final selection = _searchSelection,
-        document = _searchDocument,
-        titleSelection = _searchTitleSelection;
+    final selection = _searchSelection, document = _searchDocument;
     _searchSelection = null;
     _searchDocument = null;
-    _searchTitleSelection = null;
     if (_focus.value != .none) return;
     if (_host case final host?
         when identical(document, host.editor.state.doc)) {
       if (selection != null) host.editor.setSelection(selection);
-      if (titleSelection != null) host.title.selection = titleSelection;
     }
-    if (source == .title) await focusTitle();
     if (source == .editor) await focus();
   }
 
@@ -322,11 +310,39 @@ class MoodiaryEditorController {
   }
 
   Future<void> blur() async {
+    _focusPending = false;
     await _host?.blur();
   }
 
-  Future<void> focusTitle() async {
-    await _host?.focusTitle();
+  bool _focusPending = false;
+
+  void focusWhenReady() {
+    if (_searchOpen.value || _suspensions > 0) return;
+    _focusPending = true;
+    _applyPendingFocus();
+  }
+
+  void _applyPendingFocus() {
+    final host = _host;
+    if (!_focusPending ||
+        host == null ||
+        host.readOnly ||
+        _searchOpen.value ||
+        _suspensions > 0) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_focusPending ||
+          !identical(_host, host) ||
+          host.readOnly ||
+          _searchOpen.value ||
+          _suspensions > 0) {
+        return;
+      }
+      _focusPending = false;
+      unawaited(host.focus());
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   Future<void> holdSelection() async {
@@ -334,6 +350,7 @@ class MoodiaryEditorController {
   }
 
   InputSuspension suspendInput() {
+    _focusPending = false;
     if (_suspensions++ == 0) {
       _resumeTo = _focus.value;
       _suspended = _suspend(_resumeTo);
@@ -370,13 +387,7 @@ class MoodiaryEditorController {
     // 权限框、相机等外部界面回来时窗口还没拿回焦点，此时拉不起键盘
     await _appResumed();
     if (_suspensions > 0 || _focus.value != .none) return;
-    switch (target) {
-      case .editor:
-        await focus();
-      case .title:
-        await focusTitle();
-      case .none:
-    }
+    await focus();
   }
 
   Future<void> scrollToHeading(int index) async {
@@ -390,13 +401,11 @@ class MoodiaryEditorController {
       _host?.resumeVideo(name, position);
   Future<void> swapDocument({
     required String content,
-    required String title,
     String? contentText,
     double scrollY = 0,
   }) async {
     await _host?.swapDocument(
       content: content,
-      title: title,
       contentText: contentText,
       scrollY: scrollY,
     );

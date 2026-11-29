@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/home/diary_home_page.dart';
@@ -224,7 +225,10 @@ void main() {
       await pull();
       expect(sync.runs, 1);
       expect(tester.widget<MRefresh>(refresh).refreshEnabled, isFalse);
-      final diary = Diary.empty(type: .markdown).copyWith(title: 'First diary');
+      final diary = Diary.empty(type: .tiptap).copyWith(
+        content: TiptapContent.wrapPlainText('First diary'),
+        contentText: 'First diary',
+      );
       diaries.events.add(DiaryEvent.created(diary, fromSync: true));
       await tester.pump();
       expect(tester.state(refresh), same(state));

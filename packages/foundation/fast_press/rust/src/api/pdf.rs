@@ -16,7 +16,6 @@ pub struct _PdfStyle {
     pub page_width_mm: f64,
     pub page_height_mm: f64,
     pub page_margin_mm: f64,
-    pub include_title: bool,
     pub include_meta: bool,
     pub video_label: String,
     pub audio_label: String,

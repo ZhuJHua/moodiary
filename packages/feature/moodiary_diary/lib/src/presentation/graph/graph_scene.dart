@@ -311,8 +311,6 @@ class GraphScene {
 }
 
 String graphNodeLabel(DiaryGraphNode node) {
-  final title = node.title.trim();
-  if (title.isNotEmpty) return _clipChars(title, GraphTuning.labelMaxChars);
   final body = node.preview?.trim() ?? '';
   if (body.isNotEmpty) return _clipChars(body, GraphTuning.labelMaxCharsBody);
   final t = node.time.toLocal();
@@ -374,7 +372,6 @@ DiaryGraphData filterGraph(
 DiaryGraphNode _reindex(DiaryGraphNode n, int i) => DiaryGraphNode(
   index: i,
   id: n.id,
-  title: n.title,
   time: n.time,
   categoryId: n.categoryId,
   depth: n.depth,

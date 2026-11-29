@@ -1,13 +1,13 @@
 import 'package:fast_image/fast_image.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/src/presentation/controllers/dashboard_controller.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
-import 'package:mui/mui.dart';
 
 import '../widget/diary_entry_tile.dart';
 import '../widget/today_glyph.dart';
@@ -953,9 +953,6 @@ class _TextCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
     final categoryId = writing.categoryId;
-    final title = writing.title.trim().isEmpty
-        ? context.l10n.common.untitled
-        : writing.title;
 
     return ColoredBox(
       color: colors.surfaceContainerHigh,
@@ -981,13 +978,29 @@ class _TextCell extends StatelessWidget {
                 ),
               ),
             Expanded(
-              child: Text(
-                title,
-                maxLines: 2,
-                overflow: .ellipsis,
-                style: context.theme.typography.labelSmall.onSurfaceVariant
-                    .copyWith(fontSize: 9, height: 1.25),
-              ),
+              child: writing.preview.isEmpty
+                  ? Center(
+                      child: Container(
+                        width: 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          shape: .circle,
+                          color:
+                              writing.mood?.colorOf(context) ?? colors.outline,
+                        ),
+                      ),
+                    )
+                  : Text(
+                      writing.preview,
+                      maxLines: 2,
+                      overflow: .ellipsis,
+                      style: context
+                          .theme
+                          .typography
+                          .labelSmall
+                          .onSurfaceVariant
+                          .copyWith(fontSize: 9, height: 1.25),
+                    ),
             ),
           ],
         ),

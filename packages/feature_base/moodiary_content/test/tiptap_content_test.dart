@@ -43,7 +43,7 @@ void main() {
     },
   );
 
-  test('归一未改时返回原字符串，旧版归一为 v2', () {
+  test('归一未改时返回原字符串，旧版归一为 v3', () {
     final content = jsonEncode(
       TiptapContent.newDoc([
         _p([_text('正文')]),
@@ -60,7 +60,7 @@ void main() {
         'content': [
           _p([_text('正文')]),
         ],
-        'attrs': {'v': 2},
+        'attrs': {'v': 3},
       }),
     );
     expect(TiptapContent.normalize('不是 JSON'), same('不是 JSON'));
@@ -501,7 +501,7 @@ void main() {
       expect(c.plainText, '');
     });
 
-    test('产出已是 v2，归一化原样返回', () {
+    test('产出已是 v3，归一化原样返回', () {
       final json = TiptapContent.wrapPlainText('a\nb');
       expect(TiptapContent.normalize(json), same(json));
     });
@@ -528,7 +528,7 @@ void main() {
       expect(media.videos, ['video-lost.mp4']);
     });
 
-    test('补回的节点是 v2 形状（src、附件四个 attrs），文档带 v: 2', () {
+    test('补回的节点是 v3 形状（src、附件四个 attrs），文档带 v: 3', () {
       final ensured = jsonDecode(
         TiptapContent.ensureMedia(
           _doc([
@@ -540,7 +540,7 @@ void main() {
           files: ['file-a.pdf'],
         ),
       ) as Map<String, dynamic>;
-      expect(ensured['attrs'], {'v': 2});
+      expect(ensured['attrs'], {'v': 3});
       expect((ensured['content'] as List).skip(1), [
         {
           'type': 'audio',
@@ -657,7 +657,7 @@ void main() {
     });
   });
 
-  group('TiptapContent.normalize — v1 → v2', () {
+  group('TiptapContent.normalize — v1 → v3', () {
     Map<String, dynamic> norm(Map<String, dynamic> doc) =>
         jsonDecode(TiptapContent.normalize(jsonEncode(doc)))
             as Map<String, dynamic>;
@@ -670,15 +670,15 @@ void main() {
     Map<String, dynamic> first(Map<String, dynamic> doc) =>
         (doc['content'] as List).first as Map<String, dynamic>;
 
-    test('doc 补 attrs.v = 2，保留其它 doc attrs', () {
-      expect(norm(v1([_p([])]))['attrs'], {'v': 2});
+    test('doc 补 attrs.v = 3，保留其它 doc attrs', () {
+      expect(norm(v1([_p([])]))['attrs'], {'v': 3});
       expect(
         norm({
           'type': 'doc',
           'attrs': {'v': 1, 'x': 'y'},
           'content': [_p([])],
         })['attrs'],
-        {'v': 2, 'x': 'y'},
+        {'v': 3, 'x': 'y'},
       );
     });
 
@@ -759,7 +759,7 @@ void main() {
       Map<String, dynamic> folded(Map<String, dynamic> attrs) => first(
         norm({
           'type': 'doc',
-          'attrs': {'v': 2},
+          'attrs': {'v': 3},
           'content': [
             {'type': 'image', 'attrs': attrs},
           ],
@@ -920,10 +920,10 @@ void main() {
       expect(first(norm(v1([unknown]))), unknown);
     });
 
-    test('已是 v2 → 同一个实例（字符串与 Map 都是）', () {
+    test('已是 v3 → 同一个实例（字符串与 Map 都是）', () {
       final json = jsonEncode({
         'type': 'doc',
-        'attrs': {'v': 2},
+        'attrs': {'v': 3},
         'content': [
           {
             'type': 'image',
@@ -981,7 +981,7 @@ void main() {
       expect(TiptapContent.normalize(md), same(md));
       final future = jsonEncode({
         'type': 'doc',
-        'attrs': {'v': 3},
+        'attrs': {'v': 4},
         'content': [
           {
             'type': 'audio',
@@ -1028,7 +1028,7 @@ void main() {
       ],
     });
 
-    test('isLegacy 只认没有 v 或 v 小于 2 的文档', () {
+    test('isLegacy 只认没有 v 或 v 小于 3 的文档', () {
       expect(TiptapContent.parse(v1).isLegacy, isTrue);
       expect(
         TiptapContent.parse(TiptapContent.normalize(v1)).isLegacy,

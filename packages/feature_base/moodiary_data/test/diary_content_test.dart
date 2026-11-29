@@ -14,7 +14,6 @@ Diary _diary({
   List<String> fileName = const [],
 }) => Diary(
   id: 'd1',
-  title: 't',
   content: content,
   contentText: '',
   time: DateTime(2026, 1, 1),
@@ -243,7 +242,6 @@ void main() {
   test('未知 type 按 richText 处理（DiaryType.fromValue 的兜底）', () {
     final diary = Diary(
       id: 'd2',
-      title: 't',
       content: '[]',
       contentText: '',
       time: DateTime(2026, 1, 1),

@@ -131,9 +131,7 @@ void main() {
   );
 
   test('a recycled diary is hidden from read and write tools', () async {
-    await diaries.insertADiary(
-      makeDiary('bin', 'hidden body', title: 'Hidden', show: false),
-    );
+    await diaries.insertADiary(makeDiary('bin', 'hidden body', show: false));
     final before = (await diaries.getDiaryByBusinessId('bin'))!;
     final read = await run('get_diary', {
       'ids': ['bin'],
@@ -184,7 +182,7 @@ void main() {
     final updated = row(
       await run('update_diary', {
         'items': [
-          {'id': 'bin', 'title': 'changed', 'content': 'changed body'},
+          {'id': 'bin', 'content': 'changed body'},
         ],
       }),
     );
@@ -275,9 +273,7 @@ void main() {
         (
           'create_diary',
           {
-            'items': [
-              {'title': 'Missing body'},
-            ],
+            'items': [<String, Object?>{}],
           },
           'content',
         ),
@@ -290,6 +286,20 @@ void main() {
           },
           'content',
         ),
+        for (final name in ['create_diary', 'update_diary'])
+          (
+            name,
+            {
+              'items': [
+                {
+                  if (name == 'update_diary') 'id': 'entry',
+                  'content': 'body',
+                  'title': 'obsolete',
+                },
+              ],
+            },
+            'title',
+          ),
         ('get_diary', {'ids': 'not an array'}, 'ids'),
         ('search_diaries', {'excerpt': 'short'}, 'excerpt'),
       ];
@@ -326,7 +336,7 @@ void main() {
             'items': [
               {
                 'id': 'ghost',
-                if (name == 'update_diary') 'title': 'x' else 'name': 'x',
+                if (name == 'update_diary') 'append': 'x' else 'name': 'x',
               },
             ],
           }),
@@ -503,7 +513,6 @@ void main() {
           makeDiary(
             'entry-$index',
             'orchard',
-            title: 'orchard $index',
             time: DateTime.utc(2026, 1, index + 1),
           ),
       ]);
@@ -520,7 +529,6 @@ void main() {
       expect(page['hasMore'], true);
       final hit = singleHit(page);
       expect(hit['id'], 'entry-1');
-      expect(hit['titleHighlight'], '**orchard** 1');
       expect(hit['excerpt'], '**orchard**');
       expect(hit['preview'], 'orchard');
       final last = await run('search_diaries', {
@@ -566,7 +574,6 @@ void main() {
       await run('create_diary', {
         'items': [
           {
-            'title': 'Morning note',
             'content': 'apple pie and coffee',
             'time': '2026-01-15T08:30:00Z',
             'categoryId': category,
@@ -586,7 +593,7 @@ void main() {
       }),
     );
     for (final data in [summary, read]) {
-      expect(data['title'], 'Morning note');
+      expect(data.containsKey('title'), isFalse);
       expect(data['time'], '2026-01-15T08:30:00.000Z');
       expect(data['categoryId'], category);
       expect(data['categoryName'], 'Journal');
@@ -750,7 +757,7 @@ void main() {
       );
       expect(removed['ok'], true);
       expect(removed['id'], 'trash');
-      expect(removed['title'], 'title-trash');
+      expect(removed['preview'], 'kept body');
       expect(removed['alreadyRecycled'] ?? false, false);
       final stored = (await diaries.getDiaryByBusinessId('trash'))!;
       expect(stored.show, false);
@@ -853,21 +860,18 @@ void main() {
     },
   );
 
-  test(
-    'search_diaries finds body words when the title does not match',
-    () async {
-      await diaries.insertDiaries([
-        makeDiary('found', 'apple pie and coffee', title: 'Breakfast'),
-        makeDiary('other', 'a walk outside', title: 'Evening'),
-        makeDiary('hidden', 'apple', show: false),
-      ]);
-      final found = await run('search_diaries', {'query': 'apple'});
-      expect(found['total'], 1);
-      expect(singleHit(found)['id'], 'found');
-      expect(singleHit(found)['title'], 'Breakfast');
-      expect(singleHit(found)['excerpt'], contains('**apple**'));
-    },
-  );
+  test('search_diaries finds visible entries by body text', () async {
+    await diaries.insertDiaries([
+      makeDiary('found', 'apple pie and coffee'),
+      makeDiary('other', 'a walk outside'),
+      makeDiary('hidden', 'apple', show: false),
+    ]);
+    final found = await run('search_diaries', {'query': 'apple'});
+    expect(found['total'], 1);
+    expect(singleHit(found)['id'], 'found');
+    expect(singleHit(found)['id'], 'found');
+    expect(singleHit(found)['excerpt'], contains('**apple**'));
+  });
 
   test(
     'search_diaries returns an exact zero total and empty page for no hits',
@@ -1191,8 +1195,8 @@ void main() {
       final id = results.first['diary']['id'] as String;
       final updated = await run('update_diary', {
         'items': [
-          {'id': 'missing', 'title': 'bad'},
-          {'id': id, 'title': 'changed'},
+          {'id': 'missing', 'append': 'bad'},
+          {'id': id, 'append': 'changed'},
           {'id': id},
         ],
       });
@@ -1229,7 +1233,7 @@ void main() {
         },
         {
           'items': [
-            {'title': 'no content'},
+            {'content': 'body', 'title': 'obsolete'},
           ],
         },
         {
@@ -1262,7 +1266,6 @@ void main() {
         'items': [
           {
             'content': 'body',
-            'title': 'Title',
             'mood': 'good',
             'tags': ['keep'],
             'categoryId': category,
@@ -1276,7 +1279,6 @@ void main() {
       'items': [
         {
           'id': id,
-          'title': '',
           'mood': null,
           'tags': null,
           'categoryId': null,
@@ -1286,7 +1288,6 @@ void main() {
       ],
     });
     final diary = (await diaries.getDiaryByBusinessId(id))!;
-    expect(diary.title, '');
     expect(diary.mood, null);
     expect(diary.categoryId, null);
     expect(diary.tagIds, isEmpty);

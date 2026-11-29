@@ -2,6 +2,7 @@ library;
 
 import 'package:flutter/foundation.dart' show internal;
 import 'package:json_schema_builder/json_schema_builder.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
@@ -81,17 +82,14 @@ final List<ToolDef> diaryTools = [
         'stores literal paragraphs so Markdown syntax stays visible, and '
         'document expects a Tiptap document JSON object and refuses anything '
         'else with invalid params. The new diary is visible (the summary '
-        'reports it as show); title may be empty. The body may not reference '
+        'reports it as show). Put headings in Markdown content (e.g. # Heading). The body may not reference '
         'media: a body with media nodes is invalid params, because media has '
         'to be added to an existing diary with add_diary_image or '
         'add_diary_attachment (which also creates its media index row).',
     input: (_) => batchItemsSchema(
       S.object(
+        additionalProperties: false,
         properties: {
-          'title': nullableSchema(
-            S.string(description: 'Diary title; may be empty.'),
-            JsonType.string,
-          ),
           'content': S.string(
             description:
                 'Diary body; required. Interpreted according to contentFormat.',
@@ -127,7 +125,7 @@ final List<ToolDef> diaryTools = [
         'Updates the given fields of each diary in the batch and leaves every omitted field '
         'unchanged; lastModified is bumped. Send null to clear a nullable '
         'field: categoryId, mood and tags (null or an empty array); '
-        'title is cleared with an empty string. content and time are '
+        'put headings in Markdown content (e.g. # Heading). content and time are '
         'not nullable, so an explicit null for them is ignored. Prefer append '
         'and/or prepend (Markdown) for additions: they insert blocks and preserve '
         'the existing body and media. Legacy Markdown diaries keep Markdown; '
@@ -148,12 +146,9 @@ final List<ToolDef> diaryTools = [
         'an item error; an unknown diary id also fails only that item.',
     input: (_) => batchItemsSchema(
       S.object(
+        additionalProperties: false,
         properties: {
           'id': diaryIdSchema,
-          'title': nullableSchema(
-            S.string(description: 'New title; an empty string clears it.'),
-            JsonType.string,
-          ),
           'content': nullableSchema(
             S.string(
               description:
@@ -215,8 +210,8 @@ final List<ToolDef> diaryTools = [
     description: (_) =>
         '$toolBatchDescription'
         'Moves each diary in the batch to the recycle bin (show=false). This can be undone '
-        'in the app. Permanent deletion is only available in the app. title '
-        'is the stored title, empty when the diary had none. An unknown id '
+        'in the app. Permanent deletion is only available in the app. preview '
+        'is a short snippet of the diary body. An unknown id '
         'fails only that item.',
     input: (_) => S.object(
       properties: {'ids': toolIdsSchema(diaryIdSchema)},
@@ -243,7 +238,7 @@ final List<ToolDef> diaryTools = [
         'Search or browse visible diaries. Omit query to browse by date, category '
         'or exact tag. Keyword terms combine with AND; prefer one or two specific '
         'words. Chinese text, pinyin and Latin text match. Results contain ids, '
-        'titles, times, moods, categories, tags and excerpts; use get_diary for '
+        'times, moods, categories, tags and excerpts; use get_diary for '
         'the full Markdown body before editing. Page with limit and offset. '
         'timeLocal gives the local date and time including hours and minutes. '
         'If total exceeds returned rows or totalIsLowerBound is true, say so '
@@ -290,7 +285,7 @@ final List<ToolDef> diaryTools = [
     description: (_) =>
         'Lists the diaries this diary links to (forward), the diaries that '
         'link to it (backlinks) and the ids it mentions that do not exist '
-        '(dangling), each with id, title and time. A dangling id is a '
+        '(dangling), each with id, preview and time. A dangling id is a '
         'moodiary://diary/<id> link to a diary that was deleted or never '
         'synced to this device.',
     input: (_) => S.object(properties: {'id': diaryIdSchema}, required: ['id']),
@@ -501,8 +496,7 @@ Future<ToolResult> _createDiary(
   ToolContext ctx,
   Map<String, String> names,
 ) async {
-  final (:content, :contentFormat, :title, :time, :mood, :tags, :categoryId) =
-      input;
+  final (:content, :contentFormat, :time, :mood, :tags, :categoryId) = input;
   final Diary diary;
   try {
     diary =
@@ -511,7 +505,6 @@ Future<ToolResult> _createDiary(
           diaries: ctx.diaries,
           categories: ctx.categories,
         ).create(
-          title: title,
           content: content,
           format: contentFormat,
           mood: mood,
@@ -560,11 +553,13 @@ Future<ToolResult> _deleteDiary(String id, ToolContext ctx) async {
         diaries: ctx.diaries,
         categories: ctx.categories,
       ).delete(id: id);
+      final alreadyRecycled =
+          result.outcome == DiaryDeleteOutcome.alreadyRecycled;
       return ToolResult({
         'id': id,
-        'title': result.diary.title.trim(),
-        if (result.outcome == DiaryDeleteOutcome.alreadyRecycled)
-          'alreadyRecycled': true,
+        if (!alreadyRecycled)
+          'preview': diarySnippet(result.diary.contentText, maxChars: 60),
+        if (alreadyRecycled) 'alreadyRecycled': true,
       });
     } on DiaryOpsException {
       toolFailure('delete_diary: no diary with id="$id".');
@@ -619,10 +614,8 @@ Future<ToolResult> _searchDiaries(
             renderMarkdown: excerpt == 'markdown',
             includeExcerpt: excerpt != 'none',
           ),
-          if (result.keywordHits[row.diary.id] case final hit?) ...{
-            'titleHighlight': _markHighlight(hit.titleHighlight),
+          if (result.keywordHits[row.diary.id] case final hit?)
             'excerpt': _markHighlight(hit.excerpt),
-          },
           if (query.isNotEmpty && excerpt != 'none')
             'preview': excerptOf(
               row.diary,
@@ -696,7 +689,6 @@ _GetDiaryInput _parseGetDiary(Map<String, Object?> raw) {
 typedef _CreateDiaryInput = ({
   String content,
   DiaryContentFormat contentFormat,
-  String title,
   DateTime? time,
   DiaryMood? mood,
   List<String> tags,
@@ -710,7 +702,6 @@ _CreateDiaryInput _parseCreateDiary(
   final args = ToolArguments('create_diary', raw);
   final content = args.requireText('content');
   final contentFormat = _writeFormat(args.optionalText('contentFormat'));
-  final title = args.optionalText('title') ?? '';
   final time = resolveDiaryTime(
     raw['time'],
     reference: now,
@@ -723,7 +714,6 @@ _CreateDiaryInput _parseCreateDiary(
   return (
     content: content,
     contentFormat: contentFormat,
-    title: title,
     time: time,
     mood: mood,
     tags: tags,
@@ -745,7 +735,6 @@ _UpdateDiaryInput _parseUpdateDiary(
   final id = args.requireText('id');
   final contentFormat = _writeFormat(args.optionalText('contentFormat'));
   final patch = DiaryPatch(
-    title: args.contains('title') ? args.text('title') : null,
     content: args.contains('content') ? args.requireText('content') : null,
     append: args.contains('append') ? args.requireText('append') : null,
     prepend: args.contains('prepend') ? args.requireText('prepend') : null,
@@ -829,10 +818,10 @@ final _deleteDiaryOutput = batchOutputSchema(
   objectSchema(
     {
       'id': stringOutputSchema,
-      'title': stringOutputSchema,
+      'preview': stringOutputSchema,
       'alreadyRecycled': booleanOutputSchema,
     },
-    optional: ['alreadyRecycled'],
+    optional: ['preview', 'alreadyRecycled'],
   ),
 );
 
@@ -850,12 +839,11 @@ final _searchDiariesOutput = objectSchema(
       objectSchema(
         {
           ...diarySummaryFields,
-          'titleHighlight': stringOutputSchema,
           'preview': stringOutputSchema,
           'via': stringOutputSchema,
           'similarity': S.combined(type: [JsonType.num, JsonType.nil]),
         },
-        optional: ['excerpt', 'titleHighlight', 'preview', 'via', 'similarity'],
+        optional: ['excerpt', 'preview', 'via', 'similarity'],
       ),
     ),
   },

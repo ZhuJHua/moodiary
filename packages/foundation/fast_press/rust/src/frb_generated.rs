@@ -499,7 +499,6 @@ const _: fn() = || {
         let _: u32 = DocxStyle.page_width;
         let _: u32 = DocxStyle.page_height;
         let _: u32 = DocxStyle.page_margin;
-        let _: bool = DocxStyle.include_title;
         let _: bool = DocxStyle.include_meta;
         let _: bool = DocxStyle.page_break_between;
         let _: String = DocxStyle.video_label;
@@ -588,7 +587,6 @@ const _: fn() = || {
     {
         let IrDoc = None::<crate::api::ir::IrDoc>.unwrap();
         let _: String = IrDoc.id;
-        let _: String = IrDoc.title;
         let _: String = IrDoc.time;
         let _: Vec<String> = IrDoc.weather;
         let _: Vec<String> = IrDoc.position;
@@ -627,7 +625,6 @@ const _: fn() = || {
         let _: f64 = PdfStyle.page_width_mm;
         let _: f64 = PdfStyle.page_height_mm;
         let _: f64 = PdfStyle.page_margin_mm;
-        let _: bool = PdfStyle.include_title;
         let _: bool = PdfStyle.include_meta;
         let _: String = PdfStyle.video_label;
         let _: String = PdfStyle.audio_label;
@@ -787,7 +784,6 @@ impl SseDecode for crate::api::docx::DocxStyle {
         let mut var_pageWidth = <u32>::sse_decode(deserializer);
         let mut var_pageHeight = <u32>::sse_decode(deserializer);
         let mut var_pageMargin = <u32>::sse_decode(deserializer);
-        let mut var_includeTitle = <bool>::sse_decode(deserializer);
         let mut var_includeMeta = <bool>::sse_decode(deserializer);
         let mut var_pageBreakBetween = <bool>::sse_decode(deserializer);
         let mut var_videoLabel = <String>::sse_decode(deserializer);
@@ -802,7 +798,6 @@ impl SseDecode for crate::api::docx::DocxStyle {
             page_width: var_pageWidth,
             page_height: var_pageHeight,
             page_margin: var_pageMargin,
-            include_title: var_includeTitle,
             include_meta: var_includeMeta,
             page_break_between: var_pageBreakBetween,
             video_label: var_videoLabel,
@@ -973,7 +968,6 @@ impl SseDecode for crate::api::ir::IrDoc {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_id = <String>::sse_decode(deserializer);
-        let mut var_title = <String>::sse_decode(deserializer);
         let mut var_time = <String>::sse_decode(deserializer);
         let mut var_weather = <Vec<String>>::sse_decode(deserializer);
         let mut var_position = <Vec<String>>::sse_decode(deserializer);
@@ -982,7 +976,6 @@ impl SseDecode for crate::api::ir::IrDoc {
         let mut var_blocks = <Vec<crate::api::ir::IrBlock>>::sse_decode(deserializer);
         return crate::api::ir::IrDoc {
             id: var_id,
-            title: var_title,
             time: var_time,
             weather: var_weather,
             position: var_position,
@@ -1190,7 +1183,6 @@ impl SseDecode for crate::api::pdf::PdfStyle {
         let mut var_pageWidthMm = <f64>::sse_decode(deserializer);
         let mut var_pageHeightMm = <f64>::sse_decode(deserializer);
         let mut var_pageMarginMm = <f64>::sse_decode(deserializer);
-        let mut var_includeTitle = <bool>::sse_decode(deserializer);
         let mut var_includeMeta = <bool>::sse_decode(deserializer);
         let mut var_videoLabel = <String>::sse_decode(deserializer);
         let mut var_audioLabel = <String>::sse_decode(deserializer);
@@ -1204,7 +1196,6 @@ impl SseDecode for crate::api::pdf::PdfStyle {
             page_width_mm: var_pageWidthMm,
             page_height_mm: var_pageHeightMm,
             page_margin_mm: var_pageMarginMm,
-            include_title: var_includeTitle,
             include_meta: var_includeMeta,
             video_label: var_videoLabel,
             audio_label: var_audioLabel,
@@ -1323,7 +1314,6 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::docx::DocxStyle> {
             self.0.page_width.into_into_dart().into_dart(),
             self.0.page_height.into_into_dart().into_dart(),
             self.0.page_margin.into_into_dart().into_dart(),
-            self.0.include_title.into_into_dart().into_dart(),
             self.0.include_meta.into_into_dart().into_dart(),
             self.0.page_break_between.into_into_dart().into_dart(),
             self.0.video_label.into_into_dart().into_dart(),
@@ -1502,7 +1492,6 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::ir::IrDoc> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.0.id.into_into_dart().into_dart(),
-            self.0.title.into_into_dart().into_dart(),
             self.0.time.into_into_dart().into_dart(),
             self.0.weather.into_into_dart().into_dart(),
             self.0.position.into_into_dart().into_dart(),
@@ -1602,7 +1591,6 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::pdf::PdfStyle> {
             self.0.page_width_mm.into_into_dart().into_dart(),
             self.0.page_height_mm.into_into_dart().into_dart(),
             self.0.page_margin_mm.into_into_dart().into_dart(),
-            self.0.include_title.into_into_dart().into_dart(),
             self.0.include_meta.into_into_dart().into_dart(),
             self.0.video_label.into_into_dart().into_dart(),
             self.0.audio_label.into_into_dart().into_dart(),
@@ -1709,7 +1697,6 @@ impl SseEncode for crate::api::docx::DocxStyle {
         <u32>::sse_encode(self.page_width, serializer);
         <u32>::sse_encode(self.page_height, serializer);
         <u32>::sse_encode(self.page_margin, serializer);
-        <bool>::sse_encode(self.include_title, serializer);
         <bool>::sse_encode(self.include_meta, serializer);
         <bool>::sse_encode(self.page_break_between, serializer);
         <String>::sse_encode(self.video_label, serializer);
@@ -1864,7 +1851,6 @@ impl SseEncode for crate::api::ir::IrDoc {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.id, serializer);
-        <String>::sse_encode(self.title, serializer);
         <String>::sse_encode(self.time, serializer);
         <Vec<String>>::sse_encode(self.weather, serializer);
         <Vec<String>>::sse_encode(self.position, serializer);
@@ -2035,7 +2021,6 @@ impl SseEncode for crate::api::pdf::PdfStyle {
         <f64>::sse_encode(self.page_width_mm, serializer);
         <f64>::sse_encode(self.page_height_mm, serializer);
         <f64>::sse_encode(self.page_margin_mm, serializer);
-        <bool>::sse_encode(self.include_title, serializer);
         <bool>::sse_encode(self.include_meta, serializer);
         <String>::sse_encode(self.video_label, serializer);
         <String>::sse_encode(self.audio_label, serializer);
@@ -2230,7 +2215,6 @@ mod io {
                 page_width: self.page_width.cst_decode(),
                 page_height: self.page_height.cst_decode(),
                 page_margin: self.page_margin.cst_decode(),
-                include_title: self.include_title.cst_decode(),
                 include_meta: self.include_meta.cst_decode(),
                 page_break_between: self.page_break_between.cst_decode(),
                 video_label: self.video_label.cst_decode(),
@@ -2341,7 +2325,6 @@ mod io {
         fn cst_decode(self) -> crate::api::ir::IrDoc {
             crate::api::ir::IrDoc {
                 id: self.id.cst_decode(),
-                title: self.title.cst_decode(),
                 time: self.time.cst_decode(),
                 weather: self.weather.cst_decode(),
                 position: self.position.cst_decode(),
@@ -2475,7 +2458,6 @@ mod io {
                 page_width_mm: self.page_width_mm.cst_decode(),
                 page_height_mm: self.page_height_mm.cst_decode(),
                 page_margin_mm: self.page_margin_mm.cst_decode(),
-                include_title: self.include_title.cst_decode(),
                 include_meta: self.include_meta.cst_decode(),
                 video_label: self.video_label.cst_decode(),
                 audio_label: self.audio_label.cst_decode(),
@@ -2494,7 +2476,6 @@ mod io {
                 page_width: Default::default(),
                 page_height: Default::default(),
                 page_margin: Default::default(),
-                include_title: Default::default(),
                 include_meta: Default::default(),
                 page_break_between: Default::default(),
                 video_label: core::ptr::null_mut(),
@@ -2541,7 +2522,6 @@ mod io {
         fn new_with_null_ptr() -> Self {
             Self {
                 id: core::ptr::null_mut(),
-                title: core::ptr::null_mut(),
                 time: core::ptr::null_mut(),
                 weather: core::ptr::null_mut(),
                 position: core::ptr::null_mut(),
@@ -2612,7 +2592,6 @@ mod io {
                 page_width_mm: Default::default(),
                 page_height_mm: Default::default(),
                 page_margin_mm: Default::default(),
-                include_title: Default::default(),
                 include_meta: Default::default(),
                 video_label: core::ptr::null_mut(),
                 audio_label: core::ptr::null_mut(),
@@ -2923,7 +2902,6 @@ mod io {
         page_width: u32,
         page_height: u32,
         page_margin: u32,
-        include_title: bool,
         include_meta: bool,
         page_break_between: bool,
         video_label: *mut wire_cst_list_prim_u_8_strict,
@@ -3031,7 +3009,6 @@ mod io {
     #[derive(Clone, Copy)]
     pub struct wire_cst_ir_doc {
         id: *mut wire_cst_list_prim_u_8_strict,
-        title: *mut wire_cst_list_prim_u_8_strict,
         time: *mut wire_cst_list_prim_u_8_strict,
         weather: *mut wire_cst_list_String,
         position: *mut wire_cst_list_String,
@@ -3122,7 +3099,6 @@ mod io {
         page_width_mm: f64,
         page_height_mm: f64,
         page_margin_mm: f64,
-        include_title: bool,
         include_meta: bool,
         video_label: *mut wire_cst_list_prim_u_8_strict,
         audio_label: *mut wire_cst_list_prim_u_8_strict,

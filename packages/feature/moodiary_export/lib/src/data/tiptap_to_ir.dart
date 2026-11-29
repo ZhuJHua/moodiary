@@ -15,7 +15,7 @@ class TiptapToIr {
 
   static ExportDoc convert({
     required String id,
-    required String title,
+    required String fileNameSnippet,
     required DateTime time,
     required String content,
     required ResolveMediaPath resolvePath,
@@ -42,7 +42,7 @@ class TiptapToIr {
 
     return ExportDoc(
       id: id,
-      title: title,
+      fileNameSnippet: fileNameSnippet,
       time: time,
       mood: mood,
       weather: weather,

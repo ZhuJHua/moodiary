@@ -305,7 +305,7 @@ void main() {
     final raw = {
       'type': 'doc',
       'attrs': {
-        'v': 2,
+        'v': 3,
         'future': [1],
       },
       'content': [

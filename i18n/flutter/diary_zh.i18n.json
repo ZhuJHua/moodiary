@@ -34,7 +34,7 @@
   "graphColorBy": "着色",
   "graphColorByTime": "时间",
   "graphColorByPlain": "素色",
-  "graphShowLabels": "显示标题",
+  "graphShowLabels": "显示日记摘要",
   "graphResetCamera": "回到全景",
   "graphEmptyTitle": "还没有双链",
   "graphEmptyDesc": "在日记里输入 [[ 引用另一篇日记，它们就会出现在这里",

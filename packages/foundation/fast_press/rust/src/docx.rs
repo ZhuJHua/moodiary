@@ -18,7 +18,6 @@ pub struct DocxStyle {
     pub page_width: u32,
     pub page_height: u32,
     pub page_margin: u32,
-    pub include_title: bool,
     pub include_meta: bool,
     pub page_break_between: bool,
     pub video_label: String,
@@ -91,7 +90,6 @@ pub fn write_docx(
 
     let mut docx = base_docx(style);
     let content_width_emu = content_width_emu(style);
-    let mut bookmark_id = 0usize;
 
     for (i, doc) in docs.iter().enumerate() {
         if cancelled() {
@@ -102,18 +100,7 @@ pub fn write_docx(
                 docx.add_paragraph(Paragraph::new().add_run(Run::new().add_break(BreakType::Page)));
         }
 
-        if style.include_title && !doc.title.is_empty() {
-            let anchor = anchor_of(&doc.id);
-            docx = docx
-                .add_bookmark_start(bookmark_id, anchor)
-                .add_paragraph(
-                    Paragraph::new()
-                        .style("Heading1")
-                        .add_run(fonts(Run::new(), style).bold().add_text(&doc.title)),
-                )
-                .add_bookmark_end(bookmark_id);
-            bookmark_id += 1;
-        }
+        docx = docx.add_bookmark_start(i, anchor_of(&doc.id));
 
         if style.include_meta {
             let meta = doc.meta_line();
@@ -134,7 +121,7 @@ pub fn write_docx(
             ids: &ids,
             content_width_emu,
         };
-        docx = blocks(docx, &doc.blocks, &ctx, 0);
+        docx = blocks(docx, &doc.blocks, &ctx, 0).add_bookmark_end(i);
     }
 
     let file =
@@ -653,7 +640,6 @@ mod tests {
             page_width: 11906,
             page_height: 16838,
             page_margin: 1440,
-            include_title: true,
             include_meta: true,
             page_break_between: true,
             video_label: "视频".into(),
@@ -756,13 +742,16 @@ mod tests {
         };
         let docs = vec![IrDoc {
             id: "0190aa11-2222-3333-4444-555566667777".into(),
-            title: "立秋那天的雨".into(),
             time: "2026-08-04 09:30".into(),
             weather: vec!["多云转雨".into()],
             position: vec!["浙江省".into(), "杭州市".into()],
             tags: vec![],
             category_name: Some("日常".into()),
             blocks: vec![
+                IrBlock::Heading {
+                    level: 1,
+                    spans: vec![fixture::sp("立秋那天的雨")],
+                },
                 IrBlock::Heading {
                     level: 2,
                     spans: vec![fixture::sp("早上")],
@@ -872,7 +861,6 @@ mod tests {
         let docs = vec![
             IrDoc {
                 id: "aaa-bbb".into(),
-                title: "第一篇".into(),
                 blocks: vec![fixture::para(vec![
                     link("去看", "ccc-ddd"),
                     link("外部目标", "not-in-batch"),
@@ -881,7 +869,6 @@ mod tests {
             },
             IrDoc {
                 id: "ccc-ddd".into(),
-                title: "第二篇".into(),
                 ..fixture::doc(vec![])
             },
         ];
@@ -1127,17 +1114,14 @@ mod tests {
         let docs = vec![
             IrDoc {
                 id: "a".into(),
-                title: "第一篇".into(),
                 ..fixture::doc(vec![])
             },
             IrDoc {
                 id: "b".into(),
-                title: "第二篇".into(),
                 ..fixture::doc(vec![])
             },
             IrDoc {
                 id: "c".into(),
-                title: "第三篇".into(),
                 ..fixture::doc(vec![])
             },
         ];

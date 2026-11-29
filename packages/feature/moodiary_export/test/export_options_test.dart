@@ -8,7 +8,6 @@ void main() {
     test('往返不丢字段', () {
       const settings = ExportSettings(
         common: ExportCommon(
-          includeTitle: false,
           includeMeta: false,
           media: .placeholder,
           merge: false,
@@ -35,7 +34,7 @@ void main() {
 
       final restored = ExportSettings.decode(settings.encode());
 
-      expect(restored.common.includeTitle, isFalse);
+      expect(restored.common.includeMeta, isFalse);
       expect(restored.common.media, ExportMediaPolicy.placeholder);
       expect(restored.common.merge, isFalse);
       expect(restored.common.nameTemplate, '{title}');
@@ -59,16 +58,17 @@ void main() {
       expect(ExportSettings.decode('不是 json').common.merge, isTrue);
       expect(ExportSettings.decode('').docx.paper, ExportPaper.a4);
       expect(
-        ExportSettings.decode('{"common": 42}').common.includeTitle,
-        isTrue,
+        ExportSettings.decode('{"common": 42}').common.nameTemplate,
+        '{date}',
       );
     });
 
     test('未知枚举值退回默认', () {
       const raw =
-          '{"common":{"media":"someFutureMode"},'
+          '{"common":{"includeTitle":false,"media":"someFutureMode"},'
           '"docx":{"paper":"B5"}}';
       final settings = ExportSettings.decode(raw);
+      expect(settings.common.nameTemplate, '{date}');
       expect(settings.common.media, ExportMediaPolicy.embed);
       expect(settings.docx.paper, ExportPaper.a4);
     });

@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
@@ -30,29 +31,44 @@ void main() {
     int time = 10,
     int modified = 20,
     String? text,
-  }) => db
-      .into(db.diaries)
-      .insert(
-        DiariesCompanion.insert(
-          id: id,
-          title: 'Title $id',
-          categoryId: Value(category),
-          content: 'Body ' * 2000,
-          contentText: text ?? '',
-          time: time,
-          lastModified: modified,
-          show: show ? 1 : 0,
-          type: DiaryType.tiptap.value,
-          moodLevel: text == null
-              ? const Value.absent()
-              : Value(DiaryMood.okay.score),
-          weatherIcon: text == null ? const Value.absent() : const Value('sun'),
-          weatherTemp: const Value('20'),
-          weatherText: const Value('Sunny'),
-          placeId: text == null ? const Value.absent() : const Value('home'),
-          aspect: text == null ? const Value.absent() : const Value(1.5),
-        ),
-      );
+    String heading = '',
+  }) {
+    final rawText = heading.isEmpty
+        ? (text ?? '')
+        : (text == null || text.isEmpty ? heading : '$heading\n$text');
+    final content = heading.isEmpty
+        ? TiptapContent.wrapPlainText(text ?? '')
+        : TiptapContent.embedLegacyTitle(
+            TiptapContent.wrapPlainText(text ?? ''),
+            heading,
+            force: true,
+          );
+    return db
+        .into(db.diaries)
+        .insert(
+          DiariesCompanion.insert(
+            id: id,
+            categoryId: Value(category),
+            content: content,
+            heading: Value(TiptapContent.extractLeadHeading(content)),
+            contentText: rawText,
+            time: time,
+            lastModified: modified,
+            show: show ? 1 : 0,
+            type: DiaryType.tiptap.value,
+            moodLevel: text == null
+                ? const Value.absent()
+                : Value(DiaryMood.okay.score),
+            weatherIcon: text == null
+                ? const Value.absent()
+                : const Value('sun'),
+            weatherTemp: const Value('20'),
+            weatherText: const Value('Sunny'),
+            placeId: text == null ? const Value.absent() : const Value('home'),
+            aspect: text == null ? const Value.absent() : const Value(1.5),
+          ),
+        );
+  }
 
   setUp(() {
     selects = _Selects();
@@ -69,10 +85,6 @@ void main() {
   test(
     'home summaries match full diaries for filters, sorts and pages',
     () async {
-      const token = '\uFDEF名字😀\uFDD0';
-      final atRuneLimit = '${'😀' * 238}$token${' tail' * 400}';
-      final atRawLimit = '${' ' * 395}ok$token';
-      final exactRawLimit = 'exact${' ' * 395}';
       await db
           .into(db.categories)
           .insert(
@@ -82,15 +94,10 @@ void main() {
               lastModified: 0,
             ),
           );
-      await insertDiary('a', category: 'category', text: atRuneLimit);
-      await insertDiary('b', category: 'category', text: atRawLimit);
-      await insertDiary('c', category: 'orphan', time: 30, text: exactRawLimit);
-      await insertDiary(
-        'd',
-        time: 1,
-        modified: 40,
-        text: '${exactRawLimit}tail',
-      );
+      await insertDiary('a', category: 'category', text: '😀' * 241);
+      await insertDiary('b', category: 'category', text: 'second');
+      await insertDiary('c', category: 'orphan', time: 30, text: 'third');
+      await insertDiary('d', time: 1, modified: 40, text: 'fourth');
       await insertDiary('e', category: 'category', show: false);
       await insertDiary('f', category: 'category', time: 20, modified: 30);
 
@@ -188,7 +195,7 @@ void main() {
       final byId = {for (final summary in all) summary.id: summary};
       expect(all.map((summary) => summary.id), ['c', 'f', 'b', 'a', 'd']);
       final rich = byId['a']!;
-      expect(rich.contentPreview, '${'😀' * 238}…');
+      expect(rich.contentPreview, '${'😀' * 239}…');
       expect(rich.visualMedia, const [
         DiaryVisualMedia(name: 'video1', isVideo: true),
         DiaryVisualMedia(name: 'video2', isVideo: true),
@@ -198,9 +205,6 @@ void main() {
         (rich.moreVisualCount, rich.audioCount, rich.fileCount),
         (2, 2, 1),
       );
-      expect(byId['b']!.contentPreview, 'ok…');
-      expect(byId['c']!.contentPreview, 'exact');
-      expect(byId['d']!.contentPreview, 'exact…');
       expect(byId['f']!.visualMedia, isEmpty);
       expect(byId['f']!.moreVisualCount, 0);
     },
@@ -209,7 +213,12 @@ void main() {
   test(
     'summary SQL selects only needed data and uses the category sort index',
     () async {
-      await insertDiary('a', category: 'category', text: 'before\u0000after');
+      await insertDiary(
+        'a',
+        category: 'category',
+        heading: 'Lead Title',
+        text: 'before\u0000after',
+      );
       selects.queries.clear();
       expect(
         await repo.getDiarySummariesByCategory(categoryId: 'missing'),
@@ -222,10 +231,12 @@ void main() {
         categoryId: 'category',
         sort: .lastModifiedDesc,
       );
+      expect(summaries.single.heading, 'Lead Title');
       expect(summaries.single.contentPreview, 'before');
       expect(selects.queries, hasLength(2));
       final page = selects.queries.first;
       final media = selects.queries.last.sql;
+      expect(page.sql, contains('heading'));
       expect(
         page.sql,
         contains(RegExp(r'SUBSTR\([^,]+,\s*1,\s*400\)', caseSensitive: false)),

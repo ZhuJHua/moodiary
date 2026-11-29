@@ -28,9 +28,8 @@ void main() {
         .insert(
           DiariesCompanion.insert(
             id: id,
-            title: 'Title $id',
             content: '{}',
-            contentText: 'x' * 200,
+            contentText: 'x' * 300,
             time: dbTime(time),
             lastModified: dbTime(time),
             show: visible ? 1 : 0,
@@ -57,8 +56,7 @@ void main() {
     expect(rows.last.time.toLocal(), start);
     expect(rows.last.mood, DiaryMood.good);
     expect(rows.first.mood, isNull);
-    expect(rows.last.title, 'Title first');
-    expect(rows.last.preview.length, 120);
+    expect(rows.last.preview.length, 240);
   });
 
   test(

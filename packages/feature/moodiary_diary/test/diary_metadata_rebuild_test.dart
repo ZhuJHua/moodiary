@@ -63,20 +63,18 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       final before = tester.widget<EditorBody>(find.byType(EditorBody));
-      TiptapMetadata metadata(String title) => TiptapContent.parse(
-        jsonEncode({
-          'type': 'doc',
-          'attrs': {'v': 2},
-          'content': [
+      TiptapMetadata metadata(String heading) => TiptapContent.parse(
+        jsonEncode(
+          TiptapContent.newDoc([
             {
               'type': 'heading',
               'attrs': {'level': 1},
               'content': [
-                {'type': 'text', 'text': title},
+                {'type': 'text', 'text': heading},
               ],
             },
-          ],
-        }),
+          ]),
+        ),
       ).metadata();
       before.onMetadataChanged!(metadata('Heading'));
       await tester.pump();

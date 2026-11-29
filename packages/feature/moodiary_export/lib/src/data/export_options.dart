@@ -39,8 +39,6 @@ enum ExportPaper {
 }
 
 class ExportCommon {
-  final bool includeTitle;
-
   final bool includeMeta;
   final ExportMediaPolicy media;
 
@@ -51,23 +49,20 @@ class ExportCommon {
   final bool includePosition;
 
   const ExportCommon({
-    this.includeTitle = true,
     this.includeMeta = true,
     this.media = .embed,
     this.merge = true,
-    this.nameTemplate = '{date}-{title}',
+    this.nameTemplate = '{date}',
     this.includePosition = false,
   });
 
   ExportCommon copyWith({
-    bool? includeTitle,
     bool? includeMeta,
     ExportMediaPolicy? media,
     bool? merge,
     String? nameTemplate,
     bool? includePosition,
   }) => ExportCommon(
-    includeTitle: includeTitle ?? this.includeTitle,
     includeMeta: includeMeta ?? this.includeMeta,
     media: media ?? this.media,
     merge: merge ?? this.merge,
@@ -76,7 +71,6 @@ class ExportCommon {
   );
 
   Map<String, dynamic> toJson() => {
-    'includeTitle': includeTitle,
     'includeMeta': includeMeta,
     'media': media.name,
     'merge': merge,
@@ -85,14 +79,13 @@ class ExportCommon {
   };
 
   factory ExportCommon.fromJson(Map<String, dynamic> json) => ExportCommon(
-    includeTitle: json['includeTitle'] as bool? ?? true,
     includeMeta: json['includeMeta'] as bool? ?? true,
     media: ExportMediaPolicy.values.firstWhere(
       (m) => m.name == json['media'],
       orElse: () => ExportMediaPolicy.embed,
     ),
     merge: json['merge'] as bool? ?? true,
-    nameTemplate: json['nameTemplate'] as String? ?? '{date}-{title}',
+    nameTemplate: json['nameTemplate'] as String? ?? '{date}',
     includePosition: json['includePosition'] as bool? ?? false,
   );
 }

@@ -54,14 +54,13 @@ void main() {
       heifDecoder: null,
     );
   });
-  Diary diary(String id, String title, int day) => Diary.create(
-    title: title,
-    content: 'A walk',
-    contentText: 'A walk',
+  Diary diary(String id, String text, int day) => Diary.create(
+    content: text,
+    contentText: text,
     imageName: const [],
     audioName: const [],
     videoName: const [],
-    type: .richText,
+    type: .markdown,
   ).copyWith(id: id, time: DateTime.utc(2026, 1, day));
   Future<Map<String, dynamic>> search(Map<String, dynamic> args) async =>
       (jsonDecode(

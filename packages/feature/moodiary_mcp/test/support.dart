@@ -20,7 +20,6 @@ Diary makeDiary(
   String id,
   String text, {
   String? content,
-  String? title,
   String type = 'tiptap',
   List<String> linkTo = const [],
   List<Map<String, dynamic>> media = const [],
@@ -54,7 +53,6 @@ Diary makeDiary(
     Diary(
       id: id,
       categoryId: categoryId,
-      title: title ?? 'title-$id',
       content: doc,
       contentText: text,
       time: time ?? DateTime.utc(2026, 1, 1),

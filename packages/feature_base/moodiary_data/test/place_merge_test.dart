@@ -178,8 +178,7 @@ void main() {
         for (var index = 0; index < 5001; index++)
           DiariesCompanion.insert(
             id: 'moved-$index',
-            title: '标题-$index',
-            content: '',
+            content: '标题-$index',
             contentText: '',
             time: index,
             lastModified: 100,
@@ -209,7 +208,7 @@ void main() {
     expect(boundary.every((diary) => diary.placeId == 'a'), isTrue);
     expect(boundary.every((diary) => diary.lastModified == at), isTrue);
     expect(
-      boundary.map((diary) => diary.title),
+      boundary.map((diary) => diary.content),
       unorderedEquals(['标题-4999', '标题-5000']),
     );
     final untouched = (await diaries.getDiariesByIds(['untouched'])).single;

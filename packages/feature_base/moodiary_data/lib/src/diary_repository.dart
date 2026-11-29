@@ -20,26 +20,29 @@ enum IndexMode { inline, skip }
 
 typedef PlaceFootprint = ({int count, DateTime first, DateTime last});
 
-DiarySummary diarySummaryFromDiary(Diary diary) => _diarySummary(
-  id: diary.id,
-  title: diary.title,
-  contentPreview: MediaMarkup.preview(diary.contentText),
-  time: diary.time,
-  lastModified: diary.lastModified,
-  mood: diary.mood,
-  weatherIcon: diary.weather?.icon,
-  weatherTemp: diary.weather?.temp,
-  placeId: diary.placeId,
-  aspect: diary.aspect,
-  videos: diary.videoName,
-  images: diary.imageName,
-  audioCount: diary.audioName.length,
-  fileCount: diary.fileName.length,
-);
+DiarySummary diarySummaryFromDiary(Diary diary) {
+  final heading = TiptapContent.extractLeadHeading(diary.content);
+  return _diarySummary(
+    id: diary.id,
+    heading: heading,
+    contentPreview: diaryPlainPreview(diary.contentText, heading: heading),
+    time: diary.time,
+    lastModified: diary.lastModified,
+    mood: diary.mood,
+    weatherIcon: diary.weather?.icon,
+    weatherTemp: diary.weather?.temp,
+    placeId: diary.placeId,
+    aspect: diary.aspect,
+    videos: diary.videoName,
+    images: diary.imageName,
+    audioCount: diary.audioName.length,
+    fileCount: diary.fileName.length,
+  );
+}
 
 DiarySummary _diarySummary({
   required String id,
-  required String title,
+  required String heading,
   required String contentPreview,
   required DateTime time,
   required DateTime lastModified,
@@ -54,7 +57,7 @@ DiarySummary _diarySummary({
   required int fileCount,
 }) => DiarySummary(
   id: id,
-  title: title,
+  heading: heading,
   contentPreview: contentPreview,
   time: time,
   lastModified: lastModified,
@@ -101,7 +104,6 @@ class DiaryRepository {
     return Diary(
       id: r.id,
       categoryId: r.categoryId,
-      title: r.title,
       content: r.content,
       contentText: r.contentText,
       time: dbToTime(r.time),
@@ -129,7 +131,7 @@ class DiaryRepository {
   static DiariesCompanion _toCompanion(Diary d) => DiariesCompanion.insert(
     id: d.id,
     categoryId: Value(d.categoryId),
-    title: d.title,
+    heading: Value(TiptapContent.extractLeadHeading(d.content)),
     content: d.content,
     contentText: d.contentText,
     time: dbTime(d.time),
@@ -557,7 +559,7 @@ class DiaryRepository {
     final query = _db.selectOnly(diary)
       ..addColumns([
         diary.id,
-        diary.title,
+        diary.heading,
         excerpt,
         hasMoreContent,
         diary.time,
@@ -596,13 +598,16 @@ class DiaryRepository {
       final id = row.read(diary.id)!;
       final media = mediaById[id];
       final weatherIcon = row.read(diary.weatherIcon);
-      final previewInput = row.read(excerpt)!;
+      final heading = row.read(diary.heading)!;
+      final preview = diaryPlainPreview(
+        row.read(excerpt) ?? '',
+        heading: heading,
+        hasMore: row.read(hasMoreContent) ?? false,
+      );
       return _diarySummary(
         id: id,
-        title: row.read(diary.title)!,
-        contentPreview: MediaMarkup.preview(
-          row.read(hasMoreContent)! ? '$previewInput ' : previewInput,
-        ),
+        heading: heading,
+        contentPreview: preview,
         time: dbToTime(row.read(diary.time)!),
         lastModified: dbToTime(row.read(diary.lastModified)!),
         mood: DiaryMood.fromScore(row.read(diary.moodLevel)),
@@ -673,6 +678,30 @@ class DiaryRepository {
     final q = _db.selectOnly(_db.diaries)..addColumns([count]);
     final row = await q.getSingle();
     return row.read(count)!;
+  }
+
+  Future<List<String>> matchVisibleDiaryIds(
+    String partial, {
+    required int limit,
+  }) async {
+    final diary = _db.diaries;
+    final query = _db.selectOnly(diary)
+      ..addColumns([diary.id])
+      ..where(diary.show.equals(1))
+      ..orderBy([OrderingTerm.desc(diary.time), OrderingTerm.desc(diary.id)])
+      ..limit(limit);
+    if (partial.isNotEmpty) {
+      final literal = RegExp.escape(partial);
+      query.where(
+        diary.id.regexp(literal, caseSensitive: false, unicode: true) |
+            diary.contentText.regexp(
+              literal,
+              caseSensitive: false,
+              unicode: true,
+            ),
+      );
+    }
+    return query.map((row) => row.read(diary.id)!).get();
   }
 
   Future<Diary?> getDiaryByBusinessId(String id) async {
@@ -1011,7 +1040,6 @@ class DiaryRepository {
         for (final diary in await _assemble(await select.get()))
           DiarySearchHit(
             diary: diary,
-            titleHighlight: diary.title,
             excerpt: MediaMarkup.leadingExcerpt(
               diary.contentText,
               excerptLength,
@@ -1019,11 +1047,6 @@ class DiaryRepository {
           ),
       ];
     }
-    final titleHit = fts.highlight(
-      fts.title,
-      before: searchHitStart,
-      after: searchHitEnd,
-    );
     final bodyHit = fts.snippet(
       fts.contentText,
       before: searchHitStart,
@@ -1033,13 +1056,13 @@ class DiaryRepository {
     );
 
     final select = _db.selectOnly(fts)
-      ..addColumns([titleHit, bodyHit])
+      ..addColumns([bodyHit])
       ..join([innerJoin(d, d.rid.equalsExp(_ftsRowId), useColumns: true)])
       ..where(fts.match(match) & predicate);
 
     select.orderBy(switch (sort) {
       .relevance => [
-        OrderingTerm.asc(fts.bm25(weights: const [1.5, 1.0, 1.25])),
+        OrderingTerm.asc(fts.bm25(weights: const [1.0, 1.25])),
         OrderingTerm.desc(d.time),
         OrderingTerm.desc(d.id),
       ],
@@ -1052,11 +1075,7 @@ class DiaryRepository {
     final diaries = await _assemble([for (final r in rows) r.readTable(d)]);
     return [
       for (var i = 0; i < diaries.length; i++)
-        DiarySearchHit(
-          diary: diaries[i],
-          titleHighlight: rows[i].read(titleHit) ?? diaries[i].title,
-          excerpt: rows[i].read(bodyHit) ?? '',
-        ),
+        DiarySearchHit(diary: diaries[i], excerpt: rows[i].read(bodyHit) ?? ''),
     ];
   }
 
@@ -1109,7 +1128,6 @@ class DiaryRepository {
       DiaryGraphNode(
         index: index,
         id: d.id,
-        title: d.title,
         time: dbToTime(d.time),
         categoryId: d.categoryId,
         depth: depth,
@@ -1331,7 +1349,10 @@ class DiaryRepository {
                   content: DiaryContent.of(batch[i]).normalizedContent,
                 ),
               )
-              case final next when next != batch[i])
+              case final next
+              when next != batch[i] ||
+                  rows[i].heading !=
+                      TiptapContent.extractLeadHeading(next.content))
             (rows[i], next),
       ];
       if (updates.isNotEmpty) {

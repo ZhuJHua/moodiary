@@ -5,7 +5,6 @@ pub use crate::ir::{IrBlock, IrCell, IrDividerVariant, IrDoc, IrListItem, IrRow,
 #[frb(mirror(IrDoc))]
 pub struct _IrDoc {
     pub id: String,
-    pub title: String,
     pub time: String,
     pub weather: Vec<String>,
     pub position: Vec<String>,

@@ -23,7 +23,7 @@ export 'package:fast_press/fast_press.dart'
 
 class ExportDoc {
   final String id;
-  final String title;
+  final String fileNameSnippet;
   final DateTime time;
   final DiaryMood? mood;
   final DiaryWeather? weather;
@@ -36,7 +36,7 @@ class ExportDoc {
 
   const ExportDoc({
     required this.id,
-    required this.title,
+    required this.fileNameSnippet,
     required this.time,
     required this.blocks,
     this.mood,
@@ -52,7 +52,6 @@ class ExportDoc {
     final p = place;
     return IrDoc(
       id: id,
-      title: title,
       time: displayTime,
       weather: w == null ? const [] : [w.icon, w.temp ?? '', w.text],
       position: p == null

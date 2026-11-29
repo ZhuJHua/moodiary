@@ -204,6 +204,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
       );
     }
     _fontKey = fontKey;
+    widget.controller?._applyPendingFocus();
     final headerKey = (
       font?.family,
       widget.fontScale,
@@ -245,17 +246,6 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
                 onEditLink: () =>
                     unawaited(widget.controller?.editLink(context)),
                 onEscape: _escape,
-                onBoundaryNavigation: (direction) {
-                  if (host.readOnly ||
-                      !const {'up', 'shiftTab', 'tab'}.contains(direction)) {
-                    return false;
-                  }
-                  host.title.selection = TextSelection.collapsed(
-                    offset: host.title.text.length,
-                  );
-                  unawaited(host.focusTitle());
-                  return true;
-                },
                 header: _header,
                 footer: host.readOnly
                     ? Column(

@@ -739,7 +739,7 @@ void main() {
   void expectHeading(ft.TiptapController c) {
     expect(c.state.doc.toJson(), {
       'type': 'doc',
-      'attrs': {'v': 2},
+      'attrs': {'v': 3},
       'content': [
         {
           'type': 'heading',

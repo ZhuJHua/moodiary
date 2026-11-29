@@ -5,7 +5,6 @@ import 'package:moodiary_models/moodiary_models.dart';
 void main() {
   Diary diary(String id, {required DateTime time, DateTime? modified}) => Diary(
     id: id,
-    title: '',
     content: '',
     contentText: '',
     time: time,

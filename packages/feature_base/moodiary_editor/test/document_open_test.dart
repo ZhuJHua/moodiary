@@ -7,7 +7,7 @@ import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
-String _content({bool large = false, int version = 2, bool broken = false}) =>
+String _content({bool large = false, int version = 3, bool broken = false}) =>
     jsonEncode({
       'type': 'doc',
       'attrs': {'v': version},
@@ -134,7 +134,7 @@ void main() {
       );
       expect(host.characterCount, received.last.characterCount);
     }
-    await host.swapDocument(content: _content(), title: '', contentText: '新');
+    await host.swapDocument(content: _content(), contentText: '新');
     await tester.pumpWidget(const SizedBox());
     expect(received.last.contentTextCharacterCount, 1);
   });
@@ -150,11 +150,11 @@ void main() {
           onMetadataChanged: received.add,
         ),
       );
-      await host.swapDocument(content: '', title: 'new');
+      await host.swapDocument(content: '');
       await tester.pumpWidget(const SizedBox());
       expect(received, hasLength(1));
       expect(received.single.characterCount, 0);
-      await host.swapDocument(content: _content(), title: 'disposed');
+      await host.swapDocument(content: _content());
       host.dispose();
       await tester.pumpWidget(const SizedBox());
       expect(received, hasLength(1));
@@ -212,11 +212,7 @@ void main() {
         ),
       );
       await host.documentLoaded;
-      await host.swapDocument(
-        content: content,
-        title: '',
-        contentText: '中 👨‍👩‍👧‍👦',
-      );
+      await host.swapDocument(content: content, contentText: '中 👨‍👩‍👧‍👦');
     });
     addTearDown(host.dispose);
     expect(received, isEmpty);
@@ -235,15 +231,9 @@ void main() {
   test(
     'large isolate load matches the synchronous schema tree and is silent',
     () async {
-      final content = _content(large: true),
-          saved = <String>[],
-          titles = <String>[];
+      final content = _content(large: true), saved = <String>[];
       final host = MoodiaryEditorHost(
-        MoodiaryEditor(
-          initialContent: content,
-          onChanged: saved.add,
-          onTitleChanged: titles.add,
-        ),
+        MoodiaryEditor(initialContent: content, onChanged: saved.add),
       );
       addTearDown(host.dispose);
       expect(host.editor.state.doc.textContent, isEmpty);
@@ -262,7 +252,6 @@ void main() {
       expect(host.bodyFocus.hasFocus, isFalse);
       await host.flush();
       expect(saved, isEmpty);
-      expect(titles, isEmpty);
     },
   );
 
@@ -273,15 +262,13 @@ void main() {
     addTearDown(host.dispose);
     final initial = host.documentLoaded;
     final pending = host.swapDocument(
-      content: _content(large: true, version: 3),
-      title: 'stale',
+      content: _content(large: true, version: 4),
     );
-    await host.swapDocument(content: _content(), title: 'current');
+    await host.swapDocument(content: _content());
     final current = host.editor.state.doc;
     await initial;
     await pending;
     expect(identical(host.editor.state.doc, current), isTrue);
-    expect(host.title.text, 'current');
     expect(host.readOnly, isFalse);
     expect(host.state.value.contentError, isFalse);
     expect(host.state.value.canUndo, isFalse);
@@ -293,9 +280,7 @@ void main() {
     );
     addTearDown(host.dispose);
     final initial = host.documentLoaded;
-    host.update(
-      MoodiaryEditor(initialContent: _content(), initialTitle: 'updated'),
-    );
+    host.update(MoodiaryEditor(initialContent: _content()));
     await initial;
     expect(
       host.editor.state.doc.toJson(),
@@ -303,7 +288,6 @@ void main() {
           .fromJson(TiptapContent.parse(_content()).document!)
           .toJson(),
     );
-    expect(host.title.text, 'updated');
   });
 
   test('disposing during an isolate load drops its result', () async {
@@ -324,7 +308,7 @@ void main() {
           MoodiaryEditor(
             initialContent: _content(
               large: true,
-              version: broken ? 2 : 3,
+              version: broken ? 3 : 4,
               broken: broken,
             ),
             onChanged: saved.add,
@@ -353,7 +337,6 @@ void main() {
           MoodiaryEditor(
             initialContent: content,
             readOnly: true,
-            initialTitle: 'Title',
             metaJson: jsonEncode({'dateText': 'Today', 'subText': '12:00'}),
           ),
         ),
@@ -362,9 +345,7 @@ void main() {
         find.byType(ft.TiptapEditor),
       );
       expect(editor.controller.state.doc.textContent, contains('Heading'));
-      final before = tester.getTopLeft(
-        find.byKey(const ValueKey('editor-title')),
-      );
+      final before = tester.getTopLeft(find.text('Today'));
       await tester.pumpAndSettle();
       expect(
         find.textContaining(
@@ -376,10 +357,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        tester.getTopLeft(find.byKey(const ValueKey('editor-title'))),
-        before,
-      );
+      expect(tester.getTopLeft(find.text('Today')), before);
     },
   );
 
@@ -391,14 +369,13 @@ void main() {
         _app(
           MoodiaryEditor(
             initialContent: content,
-            initialTitle: 'Large title',
             readOnly: true,
             metaJson: jsonEncode({'dateText': 'Today', 'subText': '12:00'}),
             onChanged: saved.add,
           ),
         ),
       );
-      expect(find.text('Large title'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
       final editor = tester.widget<ft.TiptapEditor>(
         find.byType(ft.TiptapEditor),
       );

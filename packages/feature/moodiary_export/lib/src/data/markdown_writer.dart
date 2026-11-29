@@ -11,8 +11,6 @@ class MarkdownOptions {
 
   final bool frontMatter;
 
-  final bool includeTitle;
-
   final bool includeMetaLine;
 
   final MarkdownMediaMode mediaMode;
@@ -22,7 +20,6 @@ class MarkdownOptions {
   const MarkdownOptions({
     this.dialect = .gfm,
     this.frontMatter = true,
-    this.includeTitle = true,
     this.includeMetaLine = false,
     this.mediaMode = .relative,
     this.assetsDir = 'assets',
@@ -41,10 +38,6 @@ class MarkdownWriter {
     if (options.frontMatter) {
       _frontMatter(doc, buf);
     }
-    if (options.includeTitle && doc.title.isNotEmpty) {
-      buf.writeln('# ${_escape(doc.title)}');
-      buf.writeln();
-    }
     if (options.includeMetaLine) {
       final meta = _metaLine(doc);
       if (meta.isNotEmpty) {
@@ -61,7 +54,6 @@ class MarkdownWriter {
   static void _frontMatter(ExportDoc doc, StringBuffer buf) {
     buf.writeln('---');
     buf.writeln('id: ${doc.id}');
-    buf.writeln('title: ${_yamlString(doc.title)}');
     buf.writeln('time: ${_isoWithOffset(doc.time)}');
     if (doc.mood case final mood?) buf.writeln('mood: ${mood.name}');
     if (doc.categoryName != null) {

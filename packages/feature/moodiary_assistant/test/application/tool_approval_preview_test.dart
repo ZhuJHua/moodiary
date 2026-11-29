@@ -45,7 +45,7 @@ void main() {
       tags: TagRepository(db),
       diaries: diaries,
       categories: categories,
-    ).create(title: 'Original', content: 'Original body', time: originalTime);
+    ).create(content: 'Original body', time: originalTime);
   });
 
   Future<ToolApprovalPreview> preview(List<Map<String, dynamic>> items) =>
@@ -116,7 +116,7 @@ void main() {
     () async {
       final diary = (await diaries.getAllDiaries()).single;
       final result = await preview([
-        {'id': diary.id, 'time': null, 'title': 'New'},
+        {'id': diary.id, 'time': null, 'append': 'New'},
       ]);
       expect(
         result.lines.any(

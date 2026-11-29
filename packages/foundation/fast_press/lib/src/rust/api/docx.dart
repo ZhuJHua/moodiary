@@ -41,7 +41,6 @@ class DocxStyle {
   final int pageWidth;
   final int pageHeight;
   final int pageMargin;
-  final bool includeTitle;
   final bool includeMeta;
   final bool pageBreakBetween;
   final String videoLabel;
@@ -57,7 +56,6 @@ class DocxStyle {
     required this.pageWidth,
     required this.pageHeight,
     required this.pageMargin,
-    required this.includeTitle,
     required this.includeMeta,
     required this.pageBreakBetween,
     required this.videoLabel,
@@ -75,7 +73,6 @@ class DocxStyle {
       pageWidth.hashCode ^
       pageHeight.hashCode ^
       pageMargin.hashCode ^
-      includeTitle.hashCode ^
       includeMeta.hashCode ^
       pageBreakBetween.hashCode ^
       videoLabel.hashCode ^
@@ -95,7 +92,6 @@ class DocxStyle {
           pageWidth == other.pageWidth &&
           pageHeight == other.pageHeight &&
           pageMargin == other.pageMargin &&
-          includeTitle == other.includeTitle &&
           includeMeta == other.includeMeta &&
           pageBreakBetween == other.pageBreakBetween &&
           videoLabel == other.videoLabel &&

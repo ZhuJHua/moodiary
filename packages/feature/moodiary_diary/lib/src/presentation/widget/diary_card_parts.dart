@@ -170,3 +170,66 @@ class DiaryCardMeta extends StatelessWidget {
 double diaryScaledLineHeight(BuildContext context, TextStyle style) =>
     MediaQuery.textScalerOf(context).scale(style.fontSize!) *
     (style.height ?? 1);
+
+class DiaryPreviewText extends StatelessWidget {
+  final String heading;
+  final String body;
+  final int maxLines;
+
+  const DiaryPreviewText({
+    super.key,
+    required this.heading,
+    required this.body,
+    required this.maxLines,
+  }) : assert(maxLines > 0);
+
+  static TextStyle headingStyleOf(BuildContext context) =>
+      context.theme.typography.titleSmall.emphasized.onSurface;
+
+  static TextStyle bodyStyleOf(BuildContext context, {bool dimmed = false}) =>
+      dimmed
+      ? context.theme.typography.bodyMedium.onSurfaceVariant
+      : context.theme.typography.bodyMedium.onSurface;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasHeading = heading.isNotEmpty;
+    final hasBody = body.isNotEmpty;
+    if (!hasHeading && !hasBody) return const SizedBox.shrink();
+    if (!hasHeading) {
+      return Text(
+        body,
+        maxLines: maxLines,
+        overflow: .ellipsis,
+        style: bodyStyleOf(context),
+      );
+    }
+    if (!hasBody || maxLines == 1) {
+      return Text(
+        heading,
+        maxLines: maxLines.clamp(1, 2),
+        overflow: .ellipsis,
+        style: headingStyleOf(context),
+      );
+    }
+    return Column(
+      crossAxisAlignment: .start,
+      mainAxisSize: .min,
+      spacing: 2,
+      children: [
+        Text(
+          heading,
+          maxLines: 1,
+          overflow: .ellipsis,
+          style: headingStyleOf(context),
+        ),
+        Text(
+          body,
+          maxLines: maxLines - 1,
+          overflow: .ellipsis,
+          style: bodyStyleOf(context, dimmed: true),
+        ),
+      ],
+    );
+  }
+}

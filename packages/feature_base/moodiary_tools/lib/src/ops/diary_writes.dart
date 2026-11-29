@@ -50,7 +50,6 @@ class DiaryOpsException implements Exception {
 /// A partial diary edit; an absent field stays unchanged.
 class DiaryPatch {
   const DiaryPatch({
-    this.title,
     this.content,
     this.append,
     this.prepend,
@@ -64,7 +63,6 @@ class DiaryPatch {
     this.tags,
   });
 
-  final String? title;
   final String? content;
   final String? append;
   final String? prepend;
@@ -81,7 +79,6 @@ class DiaryPatch {
   final List<String>? tags;
 
   bool get isEmpty =>
-      title == null &&
       content == null &&
       append == null &&
       prepend == null &&
@@ -110,7 +107,6 @@ class DiaryWrites {
   /// Unknown categories are dropped unless [requireKnownCategory] is set.
   /// [enforceOwnMedia] rejects media references because a new diary owns none.
   Future<Diary> create({
-    required String title,
     required String content,
     DiaryContentFormat format = DiaryContentFormat.markdown,
     DiaryMood? mood,
@@ -133,7 +129,6 @@ class DiaryWrites {
     }
     var diary = Diary.create(
       categoryId: resolved,
-      title: title,
       content: converted.content,
       contentText: converted.contentText,
       mood: mood,
@@ -200,9 +195,6 @@ class DiaryWrites {
     }
 
     var next = existing;
-    if (patch.title case final title?) {
-      next = next.copyWith(title: title);
-    }
     if (patch.content case final content?) {
       final converted = _convert(content, format);
       if (enforceOwnMedia) {
@@ -300,12 +292,6 @@ class DiaryWrites {
         List<dynamic> blocks(String? markdown) {
           if (markdown == null) return const [];
           final converted = _convert(markdown, DiaryContentFormat.markdown);
-          if (converted.type != DiaryType.tiptap) {
-            throw DiaryOpsException(
-              DiaryOpsFailure.invalidDocument,
-              id: existing.id,
-            );
-          }
           return TiptapContent.parse(converted.content).document!['content']
               as List;
         }
@@ -397,28 +383,13 @@ class DiaryWrites {
   }
 
   _Converted _convert(String text, DiaryContentFormat format) {
+    final String content;
     switch (format) {
       case DiaryContentFormat.markdown:
-        final json = MarkdownToTiptap.convert(text);
-        if (json != null && json.isNotEmpty) {
-          return (
-            content: json,
-            contentText: TiptapContent.parse(json).plainText,
-            type: DiaryType.tiptap,
-          );
-        }
-        return (
-          content: text,
-          contentText: MarkdownConverter.convert(text),
-          type: DiaryType.markdown,
-        );
+        content =
+            MarkdownToTiptap.convert(text) ?? TiptapContent.wrapPlainText(text);
       case DiaryContentFormat.plainText:
-        final wrapped = TiptapContent.wrapPlainText(text);
-        return (
-          content: wrapped,
-          contentText: TiptapContent.parse(wrapped).plainText,
-          type: DiaryType.tiptap,
-        );
+        content = TiptapContent.wrapPlainText(text);
       case DiaryContentFormat.document:
         // A document body comes from a JSON aware client, so a malformed shape
         // is the caller's mistake, not an empty diary; normalize it the same
@@ -427,13 +398,13 @@ class DiaryWrites {
         if (!parsed.isDoc) {
           throw const DiaryOpsException(DiaryOpsFailure.invalidDocument);
         }
-        final normalized = parsed.normalized;
-        return (
-          content: normalized,
-          contentText: TiptapContent.parse(normalized).plainText,
-          type: DiaryType.tiptap,
-        );
+        content = parsed.normalized;
     }
+    return (
+      content: content,
+      contentText: TiptapContent.parse(content).plainText,
+      type: DiaryType.tiptap,
+    );
   }
 }
 
