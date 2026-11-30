@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
@@ -68,6 +70,7 @@ class _LockPinPadState extends State<LockPinPad>
   );
 
   String _pin = '';
+  Timer? _verification;
 
   @override
   void initState() {
@@ -86,6 +89,7 @@ class _LockPinPadState extends State<LockPinPad>
 
   @override
   void dispose() {
+    _verification?.cancel();
     widget.controller?._detach(this);
     _shakeCtrl.dispose();
     super.dispose();
@@ -93,6 +97,7 @@ class _LockPinPadState extends State<LockPinPad>
 
   void _clear() {
     if (!mounted) return;
+    _verification?.cancel();
     setState(() => _pin = '');
   }
 
@@ -110,14 +115,13 @@ class _LockPinPadState extends State<LockPinPad>
     setState(() => _pin += d);
     if (_pin.length == kPinLength) {
       final pin = _pin;
-      Future.delayed(kLockPinVerifyDelay, () {
-        if (mounted) widget.onCompleted(pin);
-      });
+      _verification = Timer(kLockPinVerifyDelay, () => widget.onCompleted(pin));
     }
   }
 
   void _onBackspace() {
     if (!widget.enabled || _pin.isEmpty) return;
+    _verification?.cancel();
     HapticFeedback.selectionClick();
     setState(() => _pin = _pin.substring(0, _pin.length - 1));
   }

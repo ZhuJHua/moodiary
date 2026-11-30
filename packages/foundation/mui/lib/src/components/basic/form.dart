@@ -134,6 +134,8 @@ class _MFieldState extends State<MField> {
     final density = context.theme.density;
     final pointer = density.mode == MuiInputMode.pointer;
     final decoration = Theme.of(context).inputDecorationTheme;
+    final filledLine = !plain && !multiline;
+    final compactLine = pointer && filledLine;
     InputBorder? border(InputBorder? themed) {
       if (plain) return InputBorder.none;
       if (multiline && themed is OutlineInputBorder) {
@@ -156,7 +158,11 @@ class _MFieldState extends State<MField> {
           : (widget.expands ? null : widget.maxLines),
       minLines: widget.expands ? null : 1,
       expands: widget.expands && !widget.obscureText,
-      textAlignVertical: widget.expands ? TextAlignVertical.top : null,
+      textAlignVertical: widget.expands
+          ? TextAlignVertical.top
+          : compactLine
+          ? TextAlignVertical.center
+          : null,
       keyboardType: widget.keyboardType,
       inputFormatters: widget.inputFormatters,
       textInputAction: widget.textInputAction ?? (multiline ? .newline : .done),
@@ -167,12 +173,13 @@ class _MFieldState extends State<MField> {
         hintText: widget.hintText,
         errorText: widget.errorText,
         counterText: '',
-        constraints: multiline || plain
-            ? null
-            : BoxConstraints(minHeight: widget.minHeight ?? density.fieldMin),
+        visualDensity: compactLine ? VisualDensity.standard : null,
+        constraints: filledLine
+            ? BoxConstraints(minHeight: widget.minHeight ?? density.fieldMin)
+            : null,
         suffixText: widget.suffixText,
         suffixIcon: _buildTrailing(scheme, pointer && !_hovered && !_focused),
-        suffixIconConstraints: pointer && !multiline && !plain
+        suffixIconConstraints: compactLine
             ? BoxConstraints(
                 minWidth: density.fieldMin,
                 minHeight: density.fieldMin,

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
+import '../../foundation/visible_focus_node.dart';
+
 enum MMenuPurpose { context, dropdown }
 
 sealed class MMenuEntry<T> {
@@ -76,7 +78,7 @@ abstract final class MMenu {
     entries,
     selected,
     purpose,
-  ).then((entry) => entry?.value);
+  ).then(_complete<T>);
   static Future<T?> showAt<T>(
     BuildContext context,
     Offset globalPosition, {
@@ -89,7 +91,13 @@ abstract final class MMenu {
     entries,
     selected,
     purpose,
-  ).then((entry) => entry?.value);
+  ).then(_complete<T>);
+
+  static T? _complete<T>(MMenuEntry<T>? entry) {
+    entry?.onSelected?.call();
+    return entry?.value;
+  }
+
   static List<MMenuEntry<T>> _visible<T>(
     List<MMenuEntry<T>> entries,
     MMenuPurpose purpose,
@@ -196,7 +204,10 @@ class _MenuBody<T> extends StatefulWidget {
 }
 
 class _MenuBodyState<T> extends State<_MenuBody<T>> {
-  late final nodes = List.generate(widget.entries.length, (_) => FocusNode());
+  late final nodes = List.generate(
+    widget.entries.length,
+    (_) => visibleFocusNode(),
+  );
   Timer? hover;
   bool submenuOpen = false;
   @override
@@ -214,7 +225,6 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
     if (!entry.enabled || submenuOpen) return;
     if (entry.submenu.isEmpty) {
       Navigator.of(context).pop(entry);
-      entry.onSelected?.call();
       return;
     }
     nodes[index].requestFocus();

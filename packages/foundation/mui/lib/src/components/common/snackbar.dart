@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -31,13 +32,31 @@ class MSnackbarHost extends StatefulWidget {
 
 class _MSnackbarHostState extends State<MSnackbarHost> {
   final _portal = OverlayPortalController();
+  final _pending = Queue<Widget Function(double)>();
   Widget Function(double)? current;
+  bool _hasAction = false;
 
-  void show(Widget Function(double)? snackbar) {
+  void show(Widget Function(double) snackbar, {required bool hasAction}) {
+    if (!hasAction && (_hasAction || _pending.isNotEmpty)) {
+      _pending.add(snackbar);
+      return;
+    }
     current = snackbar;
-    if (snackbar == null) {
+    _hasAction = hasAction;
+    _portal.show();
+  }
+
+  void remove(Widget Function(double) snackbar) {
+    if (current != snackbar) {
+      _pending.remove(snackbar);
+      return;
+    }
+    _hasAction = false;
+    if (_pending.isEmpty) {
+      current = null;
       _portal.hide();
     } else {
+      current = _pending.removeFirst();
       _portal.show();
     }
   }
@@ -65,12 +84,12 @@ abstract final class MSnackbar {
     if (host == null) {
       _current?.call();
     } else if (host.current != null) {
-      host.show(null);
+      host.remove(host.current!);
     }
   }
 
-  /// Shows [message] over the page, replacing any snackbar already up, and
-  /// returns a callback that dismisses this one.
+  /// Shows [message] and returns a callback that dismisses this snackbar.
+  /// A host queues ordinary messages while an action is available.
   ///
   /// A null [duration] keeps it until it is closed. An [MSnackbarHost] owns
   /// placement. Without a host, [bottom] overrides the default clearance.
@@ -117,7 +136,7 @@ abstract final class MSnackbar {
     );
     remove = () {
       void hide() {
-        if (host.mounted && host.current == snackbar) host.show(null);
+        if (host.mounted) host.remove(snackbar);
       }
 
       if (SchedulerBinding.instance.schedulerPhase ==
@@ -127,7 +146,7 @@ abstract final class MSnackbar {
         hide();
       }
     };
-    host.show(snackbar);
+    host.show(snackbar, hasAction: action != null);
     return remove;
   }
 }

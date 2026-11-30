@@ -108,6 +108,39 @@ void main() {
       48,
     );
   });
+  testWidgets(
+    'macOS paints a centered 32 px pointer field and lays out a 48 px touch field',
+    (tester) async {
+      final controller = TextEditingController(text: 'Diary');
+      addTearDown(controller.dispose);
+      for (final error in [null, 'Required']) {
+        await _pump(
+          tester,
+          const MuiDensity.pointer(),
+          MField(controller: controller, errorText: error),
+        );
+        await tester.pumpAndSettle();
+        final editable = tester.state<EditableTextState>(
+          find.byType(EditableText),
+        );
+        final fill = InputDecorator.containerOf(editable.context)!;
+        final line = editable.renderEditable;
+        expect(fill.size.height, 32);
+        expect(
+          line.localToGlobal(line.size.center(Offset.zero)).dy,
+          closeTo(fill.localToGlobal(fill.size.center(Offset.zero)).dy, 0.5),
+        );
+      }
+      await _pump(
+        tester,
+        const MuiDensity.touch(),
+        MField(controller: controller),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(MField)).height, 48);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
   testWidgets('pointer chips and horizontal circle group use compact metrics', (
     tester,
   ) async {

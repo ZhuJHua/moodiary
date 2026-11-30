@@ -5,6 +5,127 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 
 void main() {
+  testWidgets('menu button only forwards non-null results', (tester) async {
+    final selections = <int?>[];
+    var leafCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: MMenuButton<int?>(
+            entries: [
+              MMenuEntry(
+                value: null,
+                label: 'Clear',
+                onSelected: () => leafCalls++,
+              ),
+            ],
+            onSelected: selections.add,
+            child: const Text('Menu'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Menu'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(selections, isEmpty);
+    expect(leafCalls, 0);
+    await tester.tap(find.text('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(selections, isEmpty);
+    expect(leafCalls, 1);
+  });
+
+  testWidgets('submenu action can open a route after both menus close', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: [GlobalMuiLocalizations.delegate],
+        home: Text('Anchor'),
+      ),
+    );
+    final anchor = tester.element(find.text('Anchor'));
+    final events = <String>[];
+    var anchorWasCurrent = false;
+    late Future<bool?> alertResult;
+    final result = MMenu.showAt<int>(
+      anchor,
+      const Offset(20, 20),
+      entries: [
+        MMenuEntry(
+          value: 1,
+          label: 'More',
+          onSelected: () => events.add('parent'),
+          submenu: [
+            MMenuEntry(
+              value: 2,
+              label: 'Open',
+              onSelected: () {
+                events.add('leaf');
+                anchorWasCurrent = ModalRoute.of(anchor)!.isCurrent;
+                alertResult = MAlert.show<bool>(
+                  anchor,
+                  title: 'Continue?',
+                  actions: const [MAction(label: 'Confirm', value: true)],
+                );
+              },
+            ),
+          ],
+        ),
+      ],
+    ).then((value) => events.add('returned $value'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(events, isEmpty);
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(events, ['leaf', 'returned 2']);
+    expect(anchorWasCurrent, isTrue);
+    await result;
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(await alertResult, isTrue);
+    expect(ModalRoute.of(anchor)!.isCurrent, isTrue);
+  });
+
+  testWidgets('long dropdown reveals autofocus, wrapped focus and typeahead', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 180);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: Text('Anchor')));
+    final result = MMenu.show<int>(
+      anchorContext: tester.element(find.text('Anchor')),
+      entries: [
+        for (var index = 0; index < 40; index++)
+          MMenuEntry(value: index, label: 'Row $index'),
+        const MMenuEntry(value: 40, label: 'Zebra'),
+      ],
+      selected: 40,
+    );
+    Future<void> expectVisibleFocus(String label) async {
+      await tester.pumpAndSettle();
+      final target = find.text(label).hitTestable();
+      expect(target, findsOneWidget);
+      expect(Focus.of(tester.element(target)).hasPrimaryFocus, isTrue);
+    }
+
+    await expectVisibleFocus('Zebra');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await expectVisibleFocus('Row 0');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ, character: 'z');
+    await expectVisibleFocus('Zebra');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(await result, 40);
+  });
+
   for (final (left, top, expected) in [
     (264.0, 180.0, const Rect.fromLTWH(220, 226, 168, 56)),
     (32.0, 760.0, const Rect.fromLTWH(32, 698, 168, 56)),

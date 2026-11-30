@@ -113,10 +113,14 @@ class _BackupSection extends ConsumerWidget {
     );
     if (!confirmed || !context.mounted) return;
 
-    toast.loading(message: l10n.export.restoring);
+    final task = MBlockingTask.run(context, label: l10n.export.restoring);
     try {
-      final result = await ref.read(backupArchiveProvider).import(file.path);
-      await toast.dismiss();
+      final BackupImportResult result;
+      try {
+        result = await ref.read(backupArchiveProvider).import(file.path);
+      } finally {
+        await task.done();
+      }
       final base = l10n.export.restoreSummary(
         diary: result.diaryCount,
         category: result.categoryCount,
@@ -143,7 +147,6 @@ class _BackupSection extends ConsumerWidget {
         toast.success(message: l10n.export.restoreDone(summary: summary));
       }
     } catch (e) {
-      await toast.dismiss();
       toast.error(message: l10n.export.restoreFailed(error: '$e'));
     }
   }
@@ -151,13 +154,15 @@ class _BackupSection extends ConsumerWidget {
   Future<void> _exportBackup(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
     if (!await AppAuth.verify(context, .dataExport) || !context.mounted) return;
-    toast.loading(message: l10n.export.packingBackup);
+    final task = MBlockingTask.run(context, label: l10n.export.packingBackup);
     final String zipPath;
     try {
-      zipPath = await ref.read(backupArchiveProvider).export();
-      await toast.dismiss();
+      try {
+        zipPath = await ref.read(backupArchiveProvider).export();
+      } finally {
+        await task.done();
+      }
     } catch (e) {
-      await toast.dismiss();
       toast.error(message: l10n.export.failed(error: '$e'));
       return;
     }
