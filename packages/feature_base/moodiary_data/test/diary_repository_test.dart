@@ -793,6 +793,14 @@ void main() {
       final graph = await repo.buildEgoGraph('center', depth: 2);
       expect(graph.nodes.map((n) => n.id), ['center']);
     });
+
+    test('buildEgoGraph：节点预览去除媒体占位标记与文件名', () async {
+      await repo.insertADiary(
+        makeDiary('media-node', '晨跑记录', images: ['image-secret.jpg']),
+      );
+      final graph = await repo.buildEgoGraph('media-node');
+      expect(graph.nodes.single.preview, '晨跑记录');
+    });
   });
 
   group('列表与统计', () {

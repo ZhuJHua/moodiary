@@ -137,7 +137,7 @@
   "stressTitle": "压测数据（调试）",
   "stressSubtitle": "批量生成或清除随机双链日记，用于图谱性能测试",
   "stressDialogTitle": "压测数据",
-  "stressDialogMessage": "用于知识图谱等极限性能测试。每篇随机链接 {min}–{max} 篇其它日记，标题以「{prefix}」开头，可一键清除。",
+  "stressDialogMessage": "用于知识图谱等极限性能测试。每篇随机链接 {min}–{max} 篇其它日记，正文首行以「{prefix}」开头，可一键清除。",
   "stressClear": "清除压测",
   "stressGenerate": "生成",
   "stressCountTitle": "生成数量",

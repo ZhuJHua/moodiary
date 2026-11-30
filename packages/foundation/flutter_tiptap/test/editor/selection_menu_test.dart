@@ -228,6 +228,133 @@ void main() {
     expect(controller.state.doc.textContent, 'hello world');
   }, variant: platforms);
 
+  testWidgets(
+    'read-only long-press shows draggable range handles',
+    (tester) async {
+      final controller = ft.TiptapController(
+        doc: schema.node(
+          'doc',
+          content: [
+            schema.node(
+              'paragraph',
+              content: [schema.node('text', text: 'hello world')],
+            ),
+          ],
+        ),
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: ft.TiptapEditor(controller: controller, readOnly: true),
+        ),
+      );
+      await tester.pump();
+      final state = tester.state<ft.TiptapEditorState>(
+        find.byType(ft.TiptapEditor),
+      );
+      final origin = tester.getTopLeft(find.byType(ft.TiptapEditor));
+      await tester.longPressAt(origin + state.geometry!.caretRect(3).center);
+      await tester.pump();
+
+      final start = find.byKey(const ValueKey('tiptap-handle-start'));
+      final end = find.byKey(const ValueKey('tiptap-handle-end'));
+      expect(start, findsOneWidget);
+      expect(end, findsOneWidget);
+      expect(find.byKey(const ValueKey('tiptap-handle-caret')), findsNothing);
+      expect(controller.state.selection.empty, isFalse);
+
+      final initialTo = controller.state.selection.to;
+      await tester.drag(end, const Offset(80, 0));
+      await tester.pump();
+      expect(controller.state.selection.to, greaterThan(initialTo));
+      expect(start, findsOneWidget);
+      expect(end, findsOneWidget);
+
+      // Drag end handle onto start (empty frame) and continue across to the left.
+      controller.setSelection(const ft.TextSelection(7, 12));
+      await tester.pump();
+      final drag = await tester.startGesture(tester.getCenter(end));
+      await tester.pump();
+      await drag.moveTo(origin + state.geometry!.caretRect(7).center);
+      await tester.pump();
+      expect(controller.state.selection.empty, isTrue);
+      expect(end, findsOneWidget);
+      await drag.moveTo(origin + state.geometry!.caretRect(2).center);
+      await tester.pump();
+      await drag.up();
+      await tester.pump();
+      expect(controller.state.selection.from, lessThan(7));
+      expect(controller.state.selection.to, 7);
+      expect(start, findsOneWidget);
+      expect(end, findsOneWidget);
+
+      await tester.tapAt(origin + const Offset(200, 120));
+      await tester.pump();
+      expect(controller.state.selection.empty, isTrue);
+      expect(start, findsNothing);
+      expect(end, findsNothing);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets(
+    'Select All range clears handles when switching to read-only',
+    (tester) async {
+      final controller = ft.TiptapController(
+        doc: schema.node(
+          'doc',
+          content: [
+            schema.node(
+              'paragraph',
+              content: [schema.node('text', text: 'hello world')],
+            ),
+          ],
+        ),
+      );
+      addTearDown(controller.dispose);
+      var readOnly = false;
+      late StateSetter rebuild;
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: StatefulBuilder(
+            builder: (_, setState) {
+              rebuild = setState;
+              return ft.TiptapEditor(
+                controller: controller,
+                autofocus: true,
+                readOnly: readOnly,
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+      final state = tester.state<ft.TiptapEditorState>(
+        find.byType(ft.TiptapEditor),
+      );
+      final origin = tester.getTopLeft(find.byType(ft.TiptapEditor));
+      await tester.longPressAt(origin + state.geometry!.caretRect(3).center);
+      await tester.pump();
+      controller.exec('selectAll');
+      await tester.pump();
+      expect(controller.state.selection, isA<ft.AllSelection>());
+
+      rebuild(() => readOnly = true);
+      await tester.pump();
+      await tester.pump();
+      expect(controller.state.selection.empty, isTrue);
+      expect(find.byKey(const ValueKey('tiptap-handle-start')), findsNothing);
+      expect(find.byKey(const ValueKey('tiptap-handle-end')), findsNothing);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
   testWidgets('iOS system selection menu includes Cut before Copy and Paste', (
     tester,
   ) async {

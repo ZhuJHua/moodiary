@@ -193,6 +193,33 @@ void main() {
     ]);
   });
 
+  test(
+    'queued autosave retries a failed write after the listener closes',
+    () async {
+      final diary = Diary.empty(type: .markdown);
+      repository.stored = diary;
+      final provider = editControllerProvider(diary.id);
+      final subscription = container.listen(provider, (_, _) {});
+      await container.read(provider.future);
+      final controller = container.read(provider.notifier);
+      final gate = _WriteGate();
+      repository.updateGate = gate;
+      controller.changeContent('First edit');
+      final firstSave = controller.autoSave();
+      await gate.started.future;
+
+      controller.changeContent('Final edit');
+      final finalSave = controller.autoSave();
+      subscription.close();
+      await container.pump();
+      gate.release.completeError(StateError('write failed'));
+
+      expect(await firstSave, DraftSaveResult.failed);
+      expect(await finalSave, DraftSaveResult.saved);
+      expect(repository.writes.single.content, 'Final edit');
+    },
+  );
+
   test('新草稿插入 A 时收到 B，后续更新保存 B', () async {
     final provider = await open(existing: false);
     final controller = container.read(provider.notifier);

@@ -46,8 +46,11 @@ final class DeviceLocation: NSObject, LocationApi, CLLocationManagerDelegate {
   }
 
   func lastKnown() throws -> LocationFix? {
-    guard authorization == .granted else { return nil }
-    return manager.location.map(Self.fix)
+    guard authorization == .granted,
+      let location = manager.location,
+      location.horizontalAccuracy >= 0
+    else { return nil }
+    return Self.fix(location)
   }
 
   @MainActor func current(precise: Bool, timeoutMillis: Int64) async throws -> LocationFix? {

@@ -101,6 +101,21 @@ List<ToolApprovalLine> _bodyAdditions(
     (label: l10n.assistant.approvalFieldAppend, value: _str(item['append'])),
 ];
 
+String _formatResolvedTime(
+  Object? raw, {
+  required DateTime reference,
+  required String subject,
+}) {
+  if (raw != null && raw is! String) return _str(raw);
+  try {
+    return TimeFormat.listDateTime(
+      resolveDiaryTime(raw, reference: reference, subject: subject),
+    );
+  } on ToolArgumentException {
+    return _str(raw);
+  }
+}
+
 Future<ToolApprovalPreview> _createDiary(
   Translations l10n,
   List<Map<String, dynamic>> items, {
@@ -118,12 +133,10 @@ Future<ToolApprovalPreview> _createDiary(
         ),
         (
           label: l10n.assistant.approvalFieldTime,
-          value: TimeFormat.listDateTime(
-            resolveDiaryTime(
-              item['time'],
-              reference: now,
-              subject: 'create_diary',
-            ),
+          value: _formatResolvedTime(
+            item['time'],
+            reference: now,
+            subject: 'create_diary',
           ),
         ),
       ],
@@ -144,7 +157,7 @@ List<ToolApprovalLine> _timeChange(
       value: diary == null
           ? _str(item['time'])
           : '${TimeFormat.listDateTime(diary.time)} → '
-                '${TimeFormat.listDateTime(resolveDiaryTime(item['time'], reference: diary.time, subject: 'update_diary'))}',
+                '${_formatResolvedTime(item['time'], reference: diary.time, subject: 'update_diary')}',
     ),
   ];
 }
@@ -165,10 +178,18 @@ Future<ToolApprovalPreview> _updateDiary(
     );
   }
 
-  Future<String> categoryName(Object? id) async {
+  Future<String> categoryName(
+    Object? id, {
+    required bool treatDeletedAsNone,
+  }) async {
     final key = _str(id);
     if (key.isEmpty) return l10n.assistant.approvalNoCategory;
-    return (await categories.getCategoryById(key))?.categoryName ?? key;
+    final category = await categories.getCategoryById(key);
+    if (category == null) return key;
+    if (category.deleted) {
+      return treatDeletedAsNone ? l10n.assistant.approvalNoCategory : key;
+    }
+    return category.categoryName;
   }
 
   if (items.length == 1) {
@@ -179,8 +200,8 @@ Future<ToolApprovalPreview> _updateDiary(
       lines.add((
         label: l10n.assistant.approvalFieldCategory,
         value:
-            '${await categoryName(diary?.categoryId)} → '
-            '${await categoryName(item['categoryId'])}',
+            '${await categoryName(diary?.categoryId, treatDeletedAsNone: true)} → '
+            '${await categoryName(item['categoryId'], treatDeletedAsNone: false)}',
       ));
     }
     if (item['content'] != null) {
@@ -232,7 +253,10 @@ Future<ToolApprovalPreview> _updateDiary(
     l10n.assistant.approvalDiaryCount(count: items.length),
     if (sameCategory)
       l10n.assistant.approvalCategoryTo(
-        name: await categoryName(items.first['categoryId']),
+        name: await categoryName(
+          items.first['categoryId'],
+          treatDeletedAsNone: false,
+        ),
       ),
   ].join(' · ');
   final lines = <ToolApprovalLine>[];
@@ -295,18 +319,20 @@ Future<ToolApprovalPreview> _updateCategory(
   final lines = <ToolApprovalLine>[];
   for (final item in items.take(_kPreviewRows)) {
     final current = await repo.getCategoryById(_str(item['id']));
+    final currentName = (current != null && !current.deleted)
+        ? current.categoryName
+        : _str(item['id']);
     if (item['name'] != null) {
       lines.add((
         label: l10n.assistant.approvalFieldName,
-        value:
-            '${current?.categoryName ?? _str(item['id'])} → ${_str(item['name'])}',
+        value: '$currentName → ${_str(item['name'])}',
       ));
     }
     if (item.containsKey('color')) {
       lines.add((
         label: l10n.assistant.approvalFieldColor,
         value:
-            '${current?.categoryName ?? _str(item['id'])}: ${item['color'] == null ? l10n.assistant.approvalCleared : _str(item['color'])}',
+            '$currentName: ${item['color'] == null ? l10n.assistant.approvalCleared : _str(item['color'])}',
       ));
     }
   }
@@ -328,7 +354,10 @@ Future<ToolApprovalPreview> _categories(
   final lines = <ToolApprovalLine>[];
   for (final id in ids.take(_kPreviewRows)) {
     final category = await repo.getCategoryById(id);
-    lines.add((label: '', value: category?.categoryName ?? id));
+    final name = (category != null && !category.deleted)
+        ? category.categoryName
+        : id;
+    lines.add((label: '', value: name));
   }
   return ToolApprovalPreview(
     subtitle: l10n.assistant.approvalItemCount(count: ids.length),

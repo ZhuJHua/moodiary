@@ -137,7 +137,7 @@
   "stressTitle": "Stress-test data (debug)",
   "stressSubtitle": "Generate or remove randomly linked entries for graph performance tests",
   "stressDialogTitle": "Stress-test data",
-  "stressDialogMessage": "For pushing the knowledge graph and friends to their limits. Each entry links to {min}–{max} random others and its title starts with “{prefix}”, so they can all be removed in one go.",
+  "stressDialogMessage": "For pushing the knowledge graph and friends to their limits. Each entry links to {min}–{max} random others and starts with “{prefix}”, so they can all be removed in one go.",
   "stressClear": "Remove",
   "stressGenerate": "Generate",
   "stressCountTitle": "How many",

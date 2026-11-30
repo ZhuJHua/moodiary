@@ -46,7 +46,8 @@ class _AppLockObserverState extends ConsumerState<AppLockObserver>
       return;
     }
     final router = ref.read(appRouterProvider);
-    final location = router.routerDelegate.currentConfiguration.uri.path;
+    final routes = router.routerDelegate.currentConfiguration;
+    final location = routes.lastOrNull?.matchedLocation ?? routes.uri.path;
     if (_skip.contains(location)) return;
 
     _locking = true;
