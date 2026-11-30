@@ -687,21 +687,31 @@ List<String> _checkEmptyTestDirs() {
   return out;
 }
 
+// A numeric literal as the whole value, negated, or as either branch of a
+// conditional (`rail ? 36 : null`) counts as a hardcoded height.
+bool _hasNumericLiteral(Expression expression) {
+  var e = expression.unParenthesized;
+  if (e is PrefixExpression && e.operator.lexeme == '-') {
+    e = e.operand.unParenthesized;
+  }
+  if (e is IntegerLiteral || e is DoubleLiteral) return true;
+  if (e is ConditionalExpression) {
+    return _hasNumericLiteral(e.thenExpression) ||
+        _hasNumericLiteral(e.elseExpression);
+  }
+  return false;
+}
+
 class _HeightLiteralVisitor extends RecursiveAstVisitor<void> {
   final counts = <String, int>{};
 
   @override
   void visitNamedArgument(NamedArgument node) {
-    if (node.name.lexeme == 'height') {
-      var expression = node.argumentExpression.unParenthesized;
-      if (expression is PrefixExpression && expression.operator.lexeme == '-') {
-        expression = expression.operand.unParenthesized;
-      }
-      if (expression is IntegerLiteral || expression is DoubleLiteral) {
-        final caller = node.parent!.beginToken.previous!.lexeme;
-        final key = '$caller(height: ${node.argumentExpression.toSource()})';
-        counts.update(key, (count) => count + 1, ifAbsent: () => 1);
-      }
+    if (node.name.lexeme == 'height' &&
+        _hasNumericLiteral(node.argumentExpression)) {
+      final caller = node.parent!.beginToken.previous!.lexeme;
+      final key = '$caller(height: ${node.argumentExpression.toSource()})';
+      counts.update(key, (count) => count + 1, ifAbsent: () => 1);
     }
     super.visitNamedArgument(node);
   }
