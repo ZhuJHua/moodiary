@@ -1,4 +1,4 @@
-Sync Notice: 2.10.0 upgrades the sync format. Once synced, older versions can no longer sync with the same cloud remote. Please update all devices to 2.10.0.
+Sync Notice: 2.10.1 upgrades the sync format. Once synced, older versions can no longer sync with the same cloud remote. Please update all devices to 2.10.1.
 
 • Editor improvements: Faster loading and smoother typing, without a separate title field
 • Tags: Add, filter, and manage tags with multi-device sync
