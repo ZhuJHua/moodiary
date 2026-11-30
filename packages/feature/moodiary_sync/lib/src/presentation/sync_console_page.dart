@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_sync/src/application/auto_sync_watcher.dart';
@@ -31,6 +32,7 @@ class SyncConsolePage extends ConsumerStatefulWidget {
 
 class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
   List<SyncEvent> _events = const [];
+  List<SyncLogEntry>? _entries;
   StreamSubscription<SyncEvent>? _sub;
   bool _loading = true;
   List<SyncEvent> _pending = [];
@@ -47,27 +49,40 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
     super.initState();
     // 先订阅再读文件，否则漏掉订阅期间到达的事件
     _sub = ref.read(syncLoggerProvider).events.listen((event) {
-      if (!mounted || !_viewingToday) return;
+      if (!mounted || !_sameDay(event.at.toLocal(), _selectedDay)) return;
       if (_loading) {
         _pending.add(event);
       } else {
-        setState(() => _events = [..._events, event]);
+        setState(() => _setEvents([..._events, event]));
       }
     });
-    _loadDay(.now());
+    _loadDay(_selectedDay, initial: true);
   }
 
-  Future<void> _loadDay(DateTime day) async {
+  void _setEvents(List<SyncEvent> next) {
+    _events = next;
+    _entries = null;
+  }
+
+  Future<void> _loadDay(DateTime day, {bool initial = false}) async {
     final pending = _pending = [];
-    setState(() {
-      _selectedDay = day;
-      _loading = true;
-      _events = const [];
-    });
-    final fromFile = await ref.read(syncLoggerProvider).readDay(day);
+    if (!initial) {
+      setState(() {
+        _selectedDay = day;
+        _loading = true;
+        _setEvents(const []);
+      });
+    }
+    List<SyncEvent> fromFile;
+    try {
+      fromFile = await ref.read(syncLoggerProvider).readDay(day);
+    } catch (error, stack) {
+      logger.e('读取同步日志失败', error: error, stackTrace: stack);
+      fromFile = const [];
+    }
     if (!mounted || !identical(pending, _pending)) return;
     setState(() {
-      _events = [...fromFile, ...pending];
+      _setEvents([...fromFile, ...pending]);
       _loading = false;
     });
   }
@@ -118,10 +133,22 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
       confirmLabel: l10n.diary.recycleClearConfirm,
       isDestructive: true,
     );
-    if (!confirmed) return;
-    await ref.read(syncLoggerProvider).clearAll();
-    if (!mounted) return;
-    setState(() => _events = const []);
+    if (!mounted || !confirmed) return;
+    final pending = _pending = [];
+    setState(() {
+      _setEvents(const []);
+      _loading = true;
+    });
+    try {
+      await ref.read(syncLoggerProvider).clearAll();
+    } catch (error, stack) {
+      logger.e('清空同步日志失败', error: error, stackTrace: stack);
+    }
+    if (!mounted || !identical(pending, _pending)) return;
+    setState(() {
+      _setEvents([...pending]);
+      _loading = false;
+    });
   }
 
   Future<void> _openSettings() async {
@@ -152,7 +179,7 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
         ref.invalidate(syncStatsProvider);
       }
     });
-    final entries = groupSyncRuns(_events);
+    final entries = _entries ??= groupSyncRuns(_events);
     final visible = _problemsOnly
         ? entries.where((e) => e.hasProblem).toList()
         : entries;
@@ -230,7 +257,9 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
           if (_loading)
             const SliverFillRemaining(
               hasScrollBody: false,
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(
+                child: RepaintBoundary(child: CircularProgressIndicator()),
+              ),
             )
           else if (visible.isEmpty)
             const SliverFillRemaining(hasScrollBody: false, child: _Empty())
@@ -253,35 +282,14 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
   }
 }
 
-class _StatusPanel extends ConsumerStatefulWidget {
+class _StatusPanel extends ConsumerWidget {
   final bool configured;
   final Future<void> Function() onSync;
 
   const _StatusPanel({required this.configured, required this.onSync});
 
   @override
-  ConsumerState<_StatusPanel> createState() => _StatusPanelState();
-}
-
-class _StatusPanelState extends ConsumerState<_StatusPanel> {
-  Timer? _ticker;
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _ticker?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(syncControllerProvider);
     final stats = ref.watch(syncStatsProvider);
     final encrypted = ref
@@ -290,33 +298,15 @@ class _StatusPanelState extends ConsumerState<_StatusPanel> {
           data: (key) => key != null && key.isNotEmpty,
           orElse: () => false,
         );
-    return _build(
-      context,
-      status: status,
-      stats: stats,
-      encrypted: encrypted,
-      pendingLocal: ref.watch(syncDirtyDiaryIdsProvider).length,
-      stopping: status.stopping,
-      nextPollAt: ref.watch(autoSyncNextPollAtProvider),
-    );
-  }
-
-  Widget _build(
-    BuildContext context, {
-    required SyncStatus status,
-    required AsyncValue<SyncStats> stats,
-    required bool encrypted,
-    required int pendingLocal,
-    required bool stopping,
-    required DateTime? nextPollAt,
-  }) {
+    final pendingLocal = ref.watch(syncDirtyDiaryIdsProvider).length;
+    final stopping = status.stopping;
+    final nextPollAt = ref.watch(autoSyncNextPollAtProvider);
     final l10n = context.l10n;
     final scheme = context.theme.colors;
     final typography = context.theme.typography;
     final backend = ref.watch(activeSyncBackendProvider);
     final running = status.isRunning;
     final busy = ref.watch(syncOperationBusyProvider);
-    final configured = widget.configured;
     final bad = configured && status.health.isBad;
 
     final led = !configured
@@ -334,6 +324,7 @@ class _StatusPanelState extends ConsumerState<_StatusPanel> {
 
     final (title, sub, warn) = _headline(
       l10n,
+      ref,
       status: status,
       configured: configured,
       backendName: backend.type.label,
@@ -345,7 +336,6 @@ class _StatusPanelState extends ConsumerState<_StatusPanel> {
       _ => null,
     };
     final autoOn = ref.watch(kvValueProvider(MoodiaryKVs.autoSync));
-    final remaining = nextPollAt?.difference(DateTime.now());
 
     return Container(
       decoration: BoxDecoration(
@@ -414,8 +404,10 @@ class _StatusPanelState extends ConsumerState<_StatusPanel> {
                         const SizedBox(height: 10),
                         const ClipRRect(
                           borderRadius: .all(.circular(2)),
-                          // ignore: deprecated_member_use
-                          child: LinearProgressIndicator(year2023: false),
+                          child: RepaintBoundary(
+                            // ignore: deprecated_member_use
+                            child: LinearProgressIndicator(year2023: false),
+                          ),
                         ),
                       ],
                     ],
@@ -506,13 +498,8 @@ class _StatusPanelState extends ConsumerState<_StatusPanel> {
                     style: typography.bodySmall.onSurfaceVariant,
                   ),
                 ),
-                if (autoOn && remaining != null && !running)
-                  Text(
-                    _fmtCountdown(l10n, remaining),
-                    style: typography.bodySmall.outline.copyWith(
-                      fontFeatures: const [.tabularFigures()],
-                    ),
-                  ),
+                if (autoOn && nextPollAt != null && !running)
+                  _PollCountdown(nextPollAt: nextPollAt),
               ],
             ),
           ),
@@ -528,7 +515,7 @@ class _StatusPanelState extends ConsumerState<_StatusPanel> {
                                 .read(syncControllerProvider.notifier)
                                 .stop())
                     : configured && !busy
-                    ? widget.onSync
+                    ? onSync
                     : null,
                 style: FilledButton.styleFrom(
                   shape: const RoundedRectangleBorder(
@@ -549,7 +536,8 @@ class _StatusPanelState extends ConsumerState<_StatusPanel> {
   }
 
   (String, String?, bool) _headline(
-    Translations l10n, {
+    Translations l10n,
+    WidgetRef ref, {
     required SyncStatus status,
     required bool configured,
     required String backendName,
@@ -634,15 +622,6 @@ class _StatusPanelState extends ConsumerState<_StatusPanel> {
         : l10n.sync.minutesSeconds(minutes: m, seconds: s);
   }
 
-  static String _fmtCountdown(Translations l10n, Duration remaining) {
-    final total = remaining.inSeconds < 0 ? 0 : remaining.inSeconds;
-    final m = total ~/ 60;
-    final s = total % 60;
-    return m == 0
-        ? l10n.sync.nextPollInSeconds(seconds: s)
-        : l10n.sync.nextPollIn(minutes: m, seconds: s);
-  }
-
   Widget _hair(BuildContext context) => Padding(
     padding: const .symmetric(horizontal: 18),
     child: Divider(
@@ -657,6 +636,55 @@ class _StatusPanelState extends ConsumerState<_StatusPanel> {
     height: 40,
     color: context.theme.colors.outlineVariant,
   );
+}
+
+class _PollCountdown extends StatefulWidget {
+  const _PollCountdown({required this.nextPollAt});
+
+  final DateTime nextPollAt;
+
+  @override
+  State<_PollCountdown> createState() => _PollCountdownState();
+}
+
+class _PollCountdownState extends State<_PollCountdown> {
+  Timer? _ticker;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (TickerMode.valuesOf(context).enabled) {
+      _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        setState(() {});
+      });
+    } else {
+      _ticker?.cancel();
+      _ticker = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final remaining = widget.nextPollAt.difference(DateTime.now());
+    final total = remaining.inSeconds < 0 ? 0 : remaining.inSeconds;
+    final minutes = total ~/ 60;
+    final seconds = total % 60;
+    return Text(
+      minutes == 0
+          ? l10n.sync.nextPollInSeconds(seconds: seconds)
+          : l10n.sync.nextPollIn(minutes: minutes, seconds: seconds),
+      style: context.theme.typography.bodySmall.outline.copyWith(
+        fontFeatures: const [.tabularFigures()],
+      ),
+    );
+  }
 }
 
 class _ProbeButton extends ConsumerStatefulWidget {
@@ -702,7 +730,9 @@ class _ProbeButtonState extends ConsumerState<_ProbeButton> {
           ? const SizedBox(
               width: 18,
               height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: RepaintBoundary(
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
             )
           : Icon(widget.icon, size: 22, color: scheme.outline),
     );

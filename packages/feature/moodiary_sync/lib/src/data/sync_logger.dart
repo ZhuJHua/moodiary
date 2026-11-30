@@ -149,14 +149,22 @@ class SyncLogger {
       await _sink?.flush();
       final path = p.join(_dir!.path, '$_filePrefix$key$_fileSuffix');
       if (!await File(path).exists()) return const [];
-      return Isolate.run(() => parseDayFile(path));
+      return _parseDayFileInIsolate(path);
     });
   }
+
+  // 必须保持 static，避免嵌套在 _disk.synchronized 闭包内捕获 this（含不可跨 Isolate 的 _sink/_controller）
+  static Future<List<SyncEvent>> _parseDayFileInIsolate(String path) =>
+      Isolate.run(() => parseDayFile(path));
 
   @visibleForTesting
   static List<SyncEvent> parseDayFile(String path) {
     final events = <SyncEvent>[];
-    for (final line in File(path).readAsLinesSync(encoding: utf8)) {
+    final contents = utf8.decode(
+      File(path).readAsBytesSync(),
+      allowMalformed: true,
+    );
+    for (final line in LineSplitter.split(contents)) {
       if (line.trim().isEmpty) continue;
       try {
         final json = jsonDecode(line) as Map<String, Object?>;
@@ -167,21 +175,25 @@ class SyncLogger {
   }
 
   Future<List<DateTime>> availableDays() async {
-    if (_dir == null) return const [];
-    final keys = <String>[];
-    await for (final entity in _dir!.list()) {
-      if (entity is! File) continue;
-      final name = p.basename(entity.path);
-      if (!name.startsWith(_filePrefix) || !name.endsWith(_fileSuffix)) {
-        continue;
+    final dir = _dir;
+    final keys = <String>{};
+    if (dir == null) {
+      keys.addAll(_buffer.map((event) => _dayKey(event.at)));
+    } else {
+      await for (final entity in dir.list()) {
+        if (entity is! File) continue;
+        final name = p.basename(entity.path);
+        if (!name.startsWith(_filePrefix) || !name.endsWith(_fileSuffix)) {
+          continue;
+        }
+        keys.add(
+          name.substring(_filePrefix.length, name.length - _fileSuffix.length),
+        );
       }
-      keys.add(
-        name.substring(_filePrefix.length, name.length - _fileSuffix.length),
-      );
     }
-    keys.sort((a, b) => b.compareTo(a));
+    final sorted = keys.toList()..sort((a, b) => b.compareTo(a));
     return [
-      for (final key in keys)
+      for (final key in sorted)
         if (DateTime.tryParse(key) case final DateTime day) day,
     ];
   }

@@ -19,7 +19,9 @@ class SyncStatusButton extends ConsumerWidget {
           ? const SizedBox(
               width: 18,
               height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: RepaintBoundary(
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
             )
           : Badge(
               isLabelVisible: status.health.isBad,

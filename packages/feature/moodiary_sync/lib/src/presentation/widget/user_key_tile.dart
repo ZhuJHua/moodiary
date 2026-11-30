@@ -164,14 +164,19 @@ class _UserKeyTileState extends ConsumerState<UserKeyTile> {
   bool _probing = false;
 
   Future<void> _open() async {
-    setState(() => _probing = true);
     final backend = ref.read(activeSyncBackendProvider);
-    final mode = await ref
-        .read(syncOperationGuardProvider)
-        .tryRun(() => resolveUserKeySheetMode(backend));
-    if (!mounted) return;
-    setState(() => _probing = false);
-    if (mode != null) await showUserKeySheet(context, ref, mode, backend);
+    setState(() => _probing = true);
+    final UserKeySheetMode? mode;
+    try {
+      mode = await ref
+          .read(syncOperationGuardProvider)
+          .tryRun(() => resolveUserKeySheetMode(backend));
+    } finally {
+      if (mounted) setState(() => _probing = false);
+    }
+    if (mounted && mode != null) {
+      await showUserKeySheet(context, ref, mode, backend);
+    }
   }
 
   @override
