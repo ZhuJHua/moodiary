@@ -5,6 +5,49 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 
 void main() {
+  for (final (left, top, expected) in [
+    (264.0, 180.0, const Rect.fromLTWH(220, 226, 168, 56)),
+    (32.0, 760.0, const Rect.fromLTWH(32, 698, 168, 56)),
+  ]) {
+    testWidgets('touch menu placement for anchor at ($left, $top)', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 1000);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildMuiTheme(
+            brightness: .light,
+            density: const MuiDensity.touch(),
+          ),
+          home: Stack(
+            children: [
+              Positioned(
+                left: left,
+                top: top,
+                width: 80,
+                height: 40,
+                child: MMenuButton<int>(
+                  entries: const [MMenuEntry(value: 1, label: 'One')],
+                  onSelected: (_) {},
+                  child: const Text('Menu'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.tap(find.text('Menu'));
+      await tester.pumpAndSettle();
+      final surface = find.byWidgetPredicate(
+        (widget) => widget is Material && widget.type == MaterialType.card,
+      );
+      expect(tester.getRect(surface), expected);
+    });
+  }
+
   for (final pointer in [true, false]) {
     testWidgets(
       'menu shortcut with pointer=$pointer',

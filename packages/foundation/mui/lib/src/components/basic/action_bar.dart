@@ -1,6 +1,9 @@
 import 'package:mui/mui.dart';
 
+enum MActionRole { none, cancel, confirm }
+
 class MAction<T> {
+  final MActionRole role;
   final T? value;
   final String label;
   final bool isPrimary;
@@ -18,6 +21,7 @@ class MAction<T> {
   const MAction({
     required this.label,
     this.value,
+    this.role = MActionRole.none,
     this.isPrimary = false,
     this.isDestructive = false,
     this.enabled = true,
@@ -35,6 +39,8 @@ class MActionBar<T> extends StatefulWidget {
   final MActionsLayout layout;
   final double height;
   final double gap;
+  final bool alert;
+  final int? autofocusIndex;
 
   const MActionBar({
     super.key,
@@ -42,6 +48,8 @@ class MActionBar<T> extends StatefulWidget {
     required this.layout,
     required this.height,
     required this.gap,
+    this.alert = false,
+    this.autofocusIndex,
   });
 
   @override
@@ -70,6 +78,7 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
   }
 
   Future<void> _tap(int index) async {
+    if (_busyIndex != null) return;
     final action = widget.actions[index];
     final onPressed = action.onPressed;
     if (onPressed != null) {
@@ -95,13 +104,18 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
   Widget _button(int index, TextStyle style) {
     final action = widget.actions[index];
     final busyIndex = _busyIndex;
-    return MActionButton<T>(
-      action: action,
-      textStyle: style,
-      height: widget.height,
-      busy: action.busy || busyIndex == index,
-      enabled: action.enabled && busyIndex == null,
-      onTap: () => _tap(index),
+    return FocusTraversalOrder(
+      key: ValueKey(index),
+      order: NumericFocusOrder(index.toDouble()),
+      child: MActionButton<T>(
+        autofocus: widget.autofocusIndex == index,
+        action: action,
+        textStyle: style,
+        height: widget.height,
+        busy: action.busy || busyIndex == index,
+        enabled: action.enabled && busyIndex == null,
+        onTap: () => _tap(index),
+      ),
     );
   }
 
@@ -115,15 +129,56 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
       canPop: _busyIndex == null,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final pointerAlert =
+              widget.alert &&
+              context.theme.density.mode == MuiInputMode.pointer;
           final horizontal = switch (widget.layout) {
             .horizontal => true,
             .vertical => false,
             .auto =>
               actions.length == 1 ||
-                  (actions.length == 2 &&
+                  ((pointerAlert || actions.length == 2) &&
                       _fitsInRow(context, constraints.maxWidth, style)),
           };
 
+          if (pointerAlert) {
+            final windows =
+                context.theme.raw.platform == TargetPlatform.windows;
+            int rank(MActionRole role) => switch (role) {
+              .cancel => windows ? 2 : 0,
+              .confirm => windows ? 0 : 2,
+              .none => 1,
+            };
+            final order = List.generate(actions.length, (index) => index)
+              ..sort((left, right) {
+                final comparison = rank(actions[left].role)
+                    .compareTo(rank(actions[right].role));
+                return comparison != 0 ? comparison : left.compareTo(right);
+              });
+            return FocusTraversalGroup(
+              policy: OrderedTraversalPolicy(),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: horizontal
+                    ? Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: gap,
+                        runSpacing: gap,
+                        children: [
+                          for (final index in order) _button(index, style),
+                        ],
+                      )
+                    : Column(
+                        mainAxisSize: .min,
+                        crossAxisAlignment: .end,
+                        spacing: gap,
+                        children: [
+                          for (final index in order) _button(index, style),
+                        ],
+                      ),
+              ),
+            );
+          }
           if (horizontal) {
             return Row(
               children: [
@@ -157,6 +212,7 @@ class MActionButton<T> extends StatelessWidget {
   final bool busy;
   final bool enabled;
   final VoidCallback onTap;
+  final bool autofocus;
 
   const MActionButton({
     super.key,
@@ -166,6 +222,7 @@ class MActionButton<T> extends StatelessWidget {
     required this.busy,
     required this.enabled,
     required this.onTap,
+    this.autofocus = false,
   });
 
   @override
@@ -184,7 +241,9 @@ class MActionButton<T> extends StatelessWidget {
       foreground = scheme.onSurfaceVariant;
     }
 
+    final pointer = context.theme.density.mode == MuiInputMode.pointer;
     return FilledButton(
+      autofocus: autofocus,
       onPressed: enabled ? onTap : null,
       style: FilledButton.styleFrom(
         backgroundColor: background,
@@ -195,10 +254,14 @@ class MActionButton<T> extends StatelessWidget {
         disabledForegroundColor: scheme.onSurface.withValues(
           alpha: context.theme.states.disabledOpacity,
         ),
-        minimumSize: .fromHeight(height),
+        minimumSize: Size(pointer ? 0 : double.infinity, height),
+        tapTargetSize: pointer ? MaterialTapTargetSize.shrinkWrap : null,
+        visualDensity: pointer ? VisualDensity.standard : null,
         padding: const .symmetric(horizontal: 12),
         textStyle: textStyle,
-        shape: const RoundedRectangleBorder(borderRadius: MuiRadius.md),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MuiRadius.forHeight(height)),
+        ),
       ),
       child: busy
           ? SizedBox(

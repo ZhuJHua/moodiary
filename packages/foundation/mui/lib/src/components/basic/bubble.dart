@@ -15,15 +15,10 @@ class Bubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: BubblePainter(
-        color: backgroundColor ?? context.theme.colors.surfaceContainerHigh,
-        borderRadius: borderRadius,
-      ),
-      child: Align(
-        alignment: .topCenter,
-        child: Padding(padding: const .all(4.0), child: child),
-      ),
+    return MPopover(
+      backgroundColor: backgroundColor,
+      borderRadius: borderRadius,
+      child: Padding(padding: const EdgeInsets.all(4), child: child),
     );
   }
 }

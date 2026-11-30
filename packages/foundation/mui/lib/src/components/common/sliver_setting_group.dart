@@ -18,21 +18,6 @@ class MSliverSettingGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final radius = Radius.circular(theme.containerRadius(.group));
-    final last = children.length - 1;
-
-    Widget item(int i) {
-      final isFirst = i == 0;
-      final isLast = i == last;
-      if (!isFirst && !isLast) return children[i];
-      return ClipRRect(
-        borderRadius: .vertical(
-          top: isFirst ? radius : Radius.zero,
-          bottom: isLast ? radius : Radius.zero,
-        ),
-        child: children[i],
-      );
-    }
-
     return SliverMainAxisGroup(
       slivers: [
         if (title != null)
@@ -44,7 +29,11 @@ class MSliverSettingGroup extends StatelessWidget {
           ),
           sliver: SliverList.separated(
             itemCount: children.length,
-            itemBuilder: (_, i) => item(i),
+            itemBuilder: (_, index) => MListTile.groupItem(
+              index: index,
+              count: children.length,
+              child: children[index],
+            ),
             separatorBuilder: (_, _) => const MSettingDivider(),
           ),
         ),
