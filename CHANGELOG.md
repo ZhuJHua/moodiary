@@ -4,11 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [2.10.1] - 2026-12-01
 
+> [!NOTE]
+> 从 **2.7.3 及更早版本** 升级的用户请先参考 [v2.10.0 说明](https://github.com/ZhuJHua/moodiary/releases/tag/v2.10.0)，先覆盖安装 2.9.2 完成迁移后再升级。
+
 ### 问题修复
 
 - 修复同步日志无法加载的问题 (#438)
 
 ---
+
+> [!NOTE]
+> Upgrading from **2.7.3 or earlier**? Please see the [v2.10.0 notes](https://github.com/ZhuJHua/moodiary/releases/tag/v2.10.0) and update through 2.9.2 first to migrate your data.
 
 ### Bug Fixes
 
