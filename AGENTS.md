@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Moodiary is a Flutter + Rust diary app. Shared packages under `packages/` form four dependency layers, consumed by **`mobile/`** (Android + iOS, pub name `moodiary_mobile`). The root `pubspec.yaml` coordinates the pub workspace and Melos; it contains no app code.
+Moodiary is a Flutter + Rust diary app. Shared packages under `packages/` form four dependency layers, consumed by **`mobile/`** (Android + iOS, pub name `moodiary_mobile`; `mobile/macos` is a development target for desktop work, not released). The root `pubspec.yaml` coordinates the pub workspace and Melos; it contains no app code.
 
 ## Tech Stack
 
