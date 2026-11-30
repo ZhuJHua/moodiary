@@ -321,7 +321,7 @@ void main() {
       expect(find.byType(type), findsOneWidget);
       expect(
         tester.widget<MSnackbarHost>(find.byType(MSnackbarHost)).bottomInset,
-        width < 600 ? 64 : 0,
+        width < 600 ? MGlassNavBar.barExtent : 0,
       );
     }
   });

@@ -30,7 +30,7 @@ class MAdaptiveScaffold extends StatelessWidget {
     final window = MWindowClass.of(context);
     final compact = window == MWindowClass.compact;
     return MSnackbarHost(
-      bottomInset: bottomInset ?? (compact ? 64 : 0),
+      bottomInset: bottomInset ?? (compact ? MGlassNavBar.barExtent : 0),
       child: Scaffold(
         extendBody: compact,
         body: Row(
