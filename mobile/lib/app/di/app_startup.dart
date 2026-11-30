@@ -97,7 +97,10 @@ Future<void> _initTheme(Ref ref) async {
   try {
     final font = await ref.read(fontRepositoryProvider).getActiveFont();
     settings.initFromBuilt(
-      await builder.buildTheme(customFont: font?.themeDescriptor),
+      await builder.buildTheme(
+        customFont: font?.themeDescriptor,
+        density: ref.read(effectiveDensityProvider),
+      ),
       themeMode: mode,
     );
   } catch (error, stack) {
@@ -107,7 +110,10 @@ Future<void> _initTheme(Ref ref) async {
       stackTrace: stack,
     );
     try {
-      settings.initFromBuilt(await builder.buildTheme(), themeMode: mode);
+      settings.initFromBuilt(
+        await builder.buildTheme(density: ref.read(effectiveDensityProvider)),
+        themeMode: mode,
+      );
     } catch (error, stack) {
       logger.e('default theme build failed', error: error, stackTrace: stack);
     }

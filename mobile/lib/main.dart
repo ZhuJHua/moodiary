@@ -109,34 +109,49 @@ class _EagerInitialization extends ConsumerWidget {
   }
 }
 
-class Moodiary extends ConsumerWidget {
+class Moodiary extends ConsumerStatefulWidget {
   const Moodiary({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<Moodiary> createState() => _MoodiaryState();
+}
+
+class _MoodiaryState extends ConsumerState<Moodiary> {
+  ThemeData? _previousTheme;
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(appSettingsControllerProvider);
+    final brightness = switch (settings.themeMode) {
+      .light => Brightness.light,
+      .dark => Brightness.dark,
+      .system => MediaQuery.platformBrightnessOf(context),
+    };
+    final theme = brightness == Brightness.dark
+        ? settings.darkTheme
+        : settings.lightTheme;
+    final previous = _previousTheme;
+    _previousTheme = theme;
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
     final router = ref.watch(appRouterProvider);
     return MaterialApp.router(
       onGenerateTitle: (context) => context.l10n.common.appName,
       routerConfig: router,
       builder: (context, child) {
-        final brightness = switch (settings.themeMode) {
-          .light => Brightness.light,
-          .dark => Brightness.dark,
-          .system => MediaQuery.platformBrightnessOf(context),
-        };
-        return AnnotatedRegion(
-          value: systemOverlayStyleOf(brightness),
-          // ignore: deprecated_member_use
-          child: MaterialUiCompatibilityBridge(
-            child: MGlassPrivacyOverlay(
-              isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,
-              child: MoodPaletteScope(
-                palette: MoodPalette.fromName(palette),
-                child: ReminderNavigation(
-                  child: AppLockObserver(
-                    child: _RouteToastHost(router: router, child: child!),
+        return MAdaptiveRoot(
+          onDensityChanged: ref.read(effectiveDensityProvider.notifier).update,
+          child: AnnotatedRegion(
+            value: systemOverlayStyleOf(brightness),
+            // ignore: deprecated_member_use
+            child: MaterialUiCompatibilityBridge(
+              child: MGlassPrivacyOverlay(
+                isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,
+                child: MoodPaletteScope(
+                  palette: MoodPalette.fromName(palette),
+                  child: ReminderNavigation(
+                    child: AppLockObserver(
+                      child: _RouteToastHost(router: router, child: child!),
+                    ),
                   ),
                 ),
               ),
@@ -144,6 +159,9 @@ class Moodiary extends ConsumerWidget {
           ),
         );
       },
+      themeAnimationStyle: previous == null
+          ? null
+          : MuiThemeAnimation.forDensityChange(previous, theme),
       theme: settings.lightTheme,
       darkTheme: settings.darkTheme,
       locale: TranslationProvider.of(context).flutterLocale,
@@ -223,7 +241,11 @@ class _RouteToastHostState extends State<_RouteToastHost> {
   Widget build(BuildContext context) => MToastHost(
     navigatorKey: widget.router.routerDelegate.navigatorKey,
     obscured: _path == LockRoute.path,
-    bottomInset: _path == DiaryHomeRoute.path ? MGlassNavBar.barExtent : 0,
+    bottomInset:
+        _path == DiaryHomeRoute.path &&
+            MWindowClass.of(context) == MWindowClass.compact
+        ? MGlassNavBar.barExtent
+        : 0,
     child: widget.child,
   );
 }

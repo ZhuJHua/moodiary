@@ -15,18 +15,18 @@ import 'mood_upgrade_notice.dart';
 
 enum _ShellTab { diary, assistant, me }
 
-MGlassNavDestination _navDestination(BuildContext context, _ShellTab tab) {
+MNavDestination _navDestination(BuildContext context, _ShellTab tab) {
   final l10n = context.l10n;
   return switch (tab) {
-    .diary => MGlassNavDestination(
+    .diary => MNavDestination(
       icon: const Icon(LucideIcons.bookText),
       label: l10n.app.homeNavigatorDiary,
     ),
-    .assistant => MGlassNavDestination(
+    .assistant => MNavDestination(
       icon: const Icon(LucideIcons.astroid),
       label: l10n.app.homeNavigatorAssistant,
     ),
-    .me => MGlassNavDestination(
+    .me => MNavDestination(
       icon: const Icon(LucideIcons.circleUser),
       label: l10n.app.homeNavigatorMe,
     ),
@@ -52,6 +52,7 @@ class _MobileRootShellState extends ConsumerState<MobileRootShell> {
   }
 
   final _scaffoldKey = GlobalKey<ScaffoldState>();
+  final _stackKey = GlobalKey();
 
   late final List<Widget> _pages = [
     DiaryHomePage(
@@ -101,19 +102,60 @@ class _MobileRootShellState extends ConsumerState<MobileRootShell> {
         : const [_ShellTab.diary, _ShellTab.me];
     if (!enabled && _tab == .assistant) _tab = .diary;
     final drawerUsable = _tab == .diary && !selecting;
+    final window = MWindowClass.of(context);
+    final stack = MLazyIndexedStack(
+      key: _stackKey,
+      index: _tab.index,
+      children: _pages,
+    );
+    final compact = window == MWindowClass.compact;
+    final destinations = [
+      for (final tab in tabs) _navDestination(context, tab),
+    ];
+    final action = _navAction(context);
+    final index = tabs.indexOf(_tab);
+    void select(int index) => setState(() => _tab = tabs[index]);
     return Scaffold(
       key: _scaffoldKey,
       resizeToAvoidBottomInset: _tab == .assistant,
-      extendBody: true,
+      extendBody: compact,
       drawer: drawerUsable ? const CategoryDrawer() : null,
       drawerEnableOpenDragGesture: drawerUsable,
-      body: MLazyIndexedStack(index: _tab.index, children: _pages),
-      bottomNavigationBar: MGlassNavBar(
-        selectedIndex: tabs.indexOf(_tab),
-        onDestinationSelected: (index) => setState(() => _tab = tabs[index]),
-        destinations: [for (final tab in tabs) _navDestination(context, tab)],
-        action: _navAction(context),
-      ),
+      body: compact
+          ? stack
+          : Row(
+              children: [
+                SafeArea(
+                  left: Directionality.of(context) == TextDirection.ltr,
+                  right: Directionality.of(context) == TextDirection.rtl,
+                  child: window.isAtLeast(MWindowClass.large)
+                      ? MSidebar(
+                          destinations: destinations,
+                          selectedIndex: index,
+                          onDestinationSelected: select,
+                          newAction: action,
+                        )
+                      : MNavRail(
+                          destinations: destinations,
+                          selectedIndex: index,
+                          onDestinationSelected: select,
+                          newAction: action,
+                        ),
+                ),
+                Expanded(child: stack),
+              ],
+            ),
+      bottomNavigationBar: compact
+          ? MGlassNavBar(
+              selectedIndex: index,
+              onDestinationSelected: select,
+              destinations: [
+                for (final item in destinations)
+                  MGlassNavDestination(icon: item.icon, label: item.label),
+              ],
+              action: action,
+            )
+          : null,
     );
   }
 }
