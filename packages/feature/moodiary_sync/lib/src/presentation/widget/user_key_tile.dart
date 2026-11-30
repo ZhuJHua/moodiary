@@ -181,7 +181,7 @@ class _UserKeyTileState extends ConsumerState<UserKeyTile> {
     final hasKey = dekB64 != null && dekB64.isNotEmpty;
     final scheme = context.theme.colors;
 
-    return SettingListTile(
+    return MListTile(
       title: context.l10n.sync.e2eTitle,
       leading: const Icon(LucideIcons.key),
       subtitle: hasKey ? context.l10n.sync.e2eOn : context.l10n.sync.e2eOff,

@@ -68,13 +68,13 @@ class _FeatureSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.app.sectionFeature,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.diarySettings,
           leading: _lead(context, LucideIcons.fileText),
           trailing: _chevron(context),
           onTap: () => _openSetting(context, const DiarySettingRoute()),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.assistantEntry,
           subtitle: enabled ? null : context.l10n.app.assistantStatusOff,
           leading: _lead(context, LucideIcons.bot),
@@ -82,7 +82,7 @@ class _FeatureSection extends ConsumerWidget {
           onTap: () => _openSetting(context, const AssistantSettingRoute()),
         ),
         if (Platform.isAndroid) const _McpTile(),
-        SettingListTile(
+        MListTile(
           title: context.l10n.reminder.title,
           subtitle: reminderStatusLabel(context.l10n, reminder),
           leading: _lead(context, LucideIcons.bell),
@@ -101,7 +101,7 @@ class _McpTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(kvValueProvider(MoodiaryKVs.mcpEnabled));
     final state = ref.watch(mcpServerStateProvider);
-    return SettingListTile(
+    return MListTile(
       title: context.l10n.app.mcpPageTitle,
       subtitle: _summary(context, state, enabled: enabled),
       leading: _lead(context, LucideIcons.server),
@@ -147,7 +147,7 @@ class _DisplaySection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.app.sectionDisplay,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.themeMode,
           leading: _lead(context, LucideIcons.contrast),
           trailing: _value(
@@ -159,7 +159,7 @@ class _DisplaySection extends ConsumerWidget {
             builder: (_) => const ThemeModeDialog(),
           ),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.accentTitle,
           leading: _lead(context, LucideIcons.palette),
           trailing: _value(context, switch (accent) {
@@ -169,13 +169,13 @@ class _DisplaySection extends ConsumerWidget {
           }),
           onTap: () => AccentSheet.show(context),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.fontStyle,
           leading: _lead(context, LucideIcons.type),
           trailing: _chevron(context),
           onTap: () => _openSetting(context, const FontRoute()),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.moodColors,
           leading: _lead(context, LucideIcons.smile),
           trailing: _value(
@@ -198,10 +198,10 @@ class _PrivacySection extends ConsumerWidget {
       title: context.l10n.app.sectionPrivacy,
       children: [
         const AppLockTile(),
-        SettingSwitchListTile(
+        MListTile.switchTile(
           title: context.l10n.app.backgroundPrivacy,
           subtitle: context.l10n.app.backgroundPrivacySubtitle,
-          secondary: _lead(context, LucideIcons.eyeOff),
+          leading: _lead(context, LucideIcons.eyeOff),
           value: ref.watch(kvValueProvider(MoodiaryKVs.backendPrivacy)),
           onChanged: (v) => MoodiaryKVs.backendPrivacy.set(v),
         ),
@@ -220,7 +220,7 @@ class _DataSection extends StatelessWidget {
       children: [
         const DataRepairTile(),
         const ImageOptimizeTile(),
-        SettingListTile(
+        MListTile(
           title: context.l10n.storage.title,
           leading: _lead(context, LucideIcons.hardDrive),
           trailing: _chevron(context),
@@ -244,13 +244,13 @@ class _MoreSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.app.sectionMore,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.about,
           leading: _lead(context, LucideIcons.info),
           trailing: _chevron(context),
           onTap: () => _openSetting(context, const AboutRoute()),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.language,
           leading: _lead(context, LucideIcons.languages),
           trailing: _value(context, lang.label(context)),
@@ -259,7 +259,7 @@ class _MoreSection extends ConsumerWidget {
             builder: (_) => const LanguageDialog(),
           ),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.services,
           leading: _lead(context, LucideIcons.waypoints),
           trailing: _chevron(context),

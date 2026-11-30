@@ -41,25 +41,25 @@ class _ExportSection extends StatelessWidget {
     return MSliverSettingGroup(
       title: context.l10n.export.sectionExport,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.export.formatImage,
           leading: const FileTypeIcon('PNG'),
           trailing: const Icon(LucideIcons.chevronRight),
           onTap: () => _open(context, .image),
         ),
-        SettingListTile(
+        MListTile(
           title: 'Markdown',
           leading: const FileTypeIcon('MD'),
           trailing: const Icon(LucideIcons.chevronRight),
           onTap: () => _open(context, .markdown),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.export.formatDocx,
           leading: const FileTypeIcon('DOCX'),
           trailing: const Icon(LucideIcons.chevronRight),
           onTap: () => _open(context, .docx),
         ),
-        SettingListTile(
+        MListTile(
           title: 'PDF',
           leading: const FileTypeIcon('PDF'),
           trailing: const Icon(LucideIcons.chevronRight),
@@ -83,7 +83,7 @@ class _MarkdownImportSection extends StatelessWidget {
     return MSliverSettingGroup(
       title: context.l10n.export.sectionImport,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.export.importMarkdown,
           subtitle: context.l10n.export.importMarkdownSubtitle,
           leading: const FileTypeIcon('MD'),
@@ -174,14 +174,14 @@ class _BackupSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.export.sectionBackup,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.export.backupExport,
           subtitle: context.l10n.export.backupExportSubtitle,
           leading: const Icon(LucideIcons.archive),
           trailing: const Icon(LucideIcons.chevronRight),
           onTap: () => _exportBackup(context, ref),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.export.restoreFromBackup,
           subtitle: context.l10n.export.backupRestoreSubtitle,
           leading: const Icon(LucideIcons.archiveRestore),

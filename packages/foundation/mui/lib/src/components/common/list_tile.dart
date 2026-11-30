@@ -5,22 +5,22 @@ const double _kHorizontalPadding = 16;
 const double _kSlotGap = 16;
 
 class MListHeader extends StatelessWidget {
-  const MListHeader({super.key, required this.title, this.subtitle});
+  const MListHeader({
+    super.key,
+    this.title,
+    this.titleWidget,
+    this.subtitle,
+    this.subtitleWidget,
+  }) : assert(title != null || titleWidget != null);
 
-  final dynamic title;
+  final String? title;
+  final Widget? titleWidget;
 
-  final dynamic subtitle;
+  final String? subtitle;
+  final Widget? subtitleWidget;
 
   @override
   Widget build(BuildContext context) {
-    assert(
-      title is String || title is Widget,
-      'title must be a String or a Widget',
-    );
-    assert(
-      subtitle == null || subtitle is String || subtitle is Widget,
-      'subtitle must be a String or a Widget',
-    );
     final theme = context.theme;
     return Padding(
       padding: const .fromLTRB(_kHorizontalPadding, 16, _kHorizontalPadding, 8),
@@ -28,22 +28,25 @@ class MListHeader extends StatelessWidget {
         crossAxisAlignment: .start,
         mainAxisSize: .min,
         children: [
-          _asText(title, theme.typography.titleLarge.primary)!,
-          if (subtitle != null)
-            _asText(subtitle, theme.typography.bodyMedium.onSurfaceVariant)!,
+          _asText(title, titleWidget, theme.typography.titleLarge.primary)!,
+          if (subtitle != null || subtitleWidget != null)
+            _asText(
+              subtitle,
+              subtitleWidget,
+              theme.typography.bodyMedium.onSurfaceVariant,
+            )!,
         ],
       ),
     );
   }
 }
 
-Widget? _asText(dynamic value, TextStyle style) => switch (value) {
-  null => null,
-  String() => Text(value, style: style),
-  Text(style: null, data: final data?) => Text(data, style: style),
-  Widget() => value,
-  _ => throw ArgumentError('必须是 String 或 Widget，收到 ${value.runtimeType}'),
-};
+Widget? _asText(String? text, Widget? widget, TextStyle style) =>
+    switch (widget) {
+      Text(style: null, data: final data?) => Text(data, style: style),
+      null => text == null ? null : Text(text, style: style),
+      _ => widget,
+    };
 
 class MListDivider extends StatelessWidget {
   const MListDivider({super.key});
@@ -62,11 +65,12 @@ class MListDivider extends StatelessWidget {
 class MListTile extends StatelessWidget {
   const MListTile({
     super.key,
-    required this.title,
+    String? title,
     this.titleWidget,
     this.hoverActions = const [],
     this.contextMenu = const [],
     this.subtitle,
+    this.subtitleWidget,
     this.trailing,
     this.onTap,
     this.leading,
@@ -77,46 +81,54 @@ class MListTile extends StatelessWidget {
     this.shape,
     this.selected = false,
     this.canRequestFocus = true,
-  }) : _value = null,
+  }) : assert(title != null || titleWidget != null),
+       title = title ?? '',
+       value = null,
        _switch = false,
-       _onChanged = null;
+       onChanged = null;
 
   const MListTile.switchTile({
     super.key,
-    required this.title,
+    String? title,
     this.titleWidget,
     this.subtitle,
+    this.subtitleWidget,
     this.leading,
-    required bool this._value,
-    required this._onChanged,
+    this.isFirst,
+    this.isLast,
+    required bool this.value,
+    required this.onChanged,
     this.selected = false,
     this.hoverActions = const [],
     this.contextMenu = const [],
-  }) : _switch = true,
+  }) : assert(title != null || titleWidget != null),
+       title = title ?? '',
+       _switch = true,
        trailing = null,
        onTap = null,
-       isFirst = null,
-       isLast = null,
        contentPadding = null,
        tileColor = null,
        shape = null,
        canRequestFocus = false;
   const MListTile.checkbox({
     super.key,
-    required this.title,
+    String? title,
     this.titleWidget,
     this.subtitle,
+    this.subtitleWidget,
     this.leading,
-    required bool this._value,
-    required this._onChanged,
+    this.isFirst,
+    this.isLast,
+    required bool this.value,
+    required this.onChanged,
     this.selected = false,
     this.hoverActions = const [],
     this.contextMenu = const [],
-  }) : _switch = false,
+  }) : assert(title != null || titleWidget != null),
+       title = title ?? '',
+       _switch = false,
        trailing = null,
        onTap = null,
-       isFirst = null,
-       isLast = null,
        contentPadding = null,
        tileColor = null,
        shape = null,
@@ -125,11 +137,12 @@ class MListTile extends StatelessWidget {
   final Widget? titleWidget;
   final List<Widget> hoverActions;
   final List<MMenuEntry<Object?>> contextMenu;
-  final bool? _value;
+  final bool? value;
   final bool _switch;
-  final ValueChanged<bool>? _onChanged;
+  final ValueChanged<bool>? onChanged;
 
-  final dynamic subtitle;
+  final String? subtitle;
+  final Widget? subtitleWidget;
 
   final Widget? trailing;
 
@@ -156,7 +169,7 @@ class MListTile extends StatelessWidget {
     if (hoverActions.isNotEmpty &&
         context.theme.density.mode == MuiInputMode.pointer) {
       return _HoverActions(
-        focusable: canRequestFocus && onTap == null && _value == null,
+        focusable: canRequestFocus && onTap == null && value == null,
         child: Builder(builder: _buildRow),
       );
     }
@@ -167,23 +180,23 @@ class MListTile extends StatelessWidget {
     final theme = context.theme;
     final density = theme.density;
     final pointer = density.mode == MuiInputMode.pointer;
-    final value = _value;
-    final callback = _onChanged;
-    final accessory = value == null
+    final rowValue = value;
+    final callback = onChanged;
+    final accessory = rowValue == null
         ? trailing
         : _switch
-        ? Switch(value: value, onChanged: callback)
+        ? Switch(value: rowValue, onChanged: callback)
         : ExcludeSemantics(
             child: SizedBox.square(
               dimension: 22,
-              child: MSelectMark(selected: value, enabled: callback != null),
+              child: MSelectMark(selected: rowValue, enabled: callback != null),
             ),
           );
-    final tap = value == null
+    final tap = rowValue == null
         ? onTap
         : callback == null
         ? null
-        : () => callback(!value);
+        : () => callback(!rowValue);
     void menu(Offset position) =>
         MMenu.showAt(context, position, entries: contextMenu);
 
@@ -195,8 +208,8 @@ class MListTile extends StatelessWidget {
         ? theme.typography.bodyMedium.onSecondaryContainer
         : theme.typography.bodyMedium.onSurfaceVariant;
 
-    final heading = _asText(titleWidget ?? title, titleStyle)!;
-    final subtitleWidget = _asText(subtitle, subtitleStyle);
+    final heading = _asText(title, titleWidget, titleStyle)!;
+    final detail = _asText(subtitle, subtitleWidget, subtitleStyle);
 
     Widget row = Padding(
       padding:
@@ -218,7 +231,7 @@ class MListTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: .start,
               mainAxisSize: .min,
-              children: [heading, ?subtitleWidget],
+              children: [heading, ?detail],
             ),
           ),
           if (accessory != null) ...[
@@ -236,7 +249,7 @@ class MListTile extends StatelessWidget {
 
     row = ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: subtitleWidget == null
+        minHeight: detail == null
             ? density.rowOneLineMin
             : density.rowTwoLineMin,
       ),
@@ -265,9 +278,13 @@ class MListTile extends StatelessWidget {
       shape: shape,
       child: row,
     );
-    if (value != null && !_switch) {
+    if (rowValue != null && !_switch) {
       row = MergeSemantics(
-        child: Semantics(checked: value, enabled: callback != null, child: row),
+        child: Semantics(
+          checked: rowValue,
+          enabled: callback != null,
+          child: row,
+        ),
       );
     }
     if (selected) row = Semantics(selected: true, child: row);

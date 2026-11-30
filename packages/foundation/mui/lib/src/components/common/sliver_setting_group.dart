@@ -20,8 +20,7 @@ class MSliverSettingGroup extends StatelessWidget {
     final radius = Radius.circular(theme.containerRadius(.group));
     return SliverMainAxisGroup(
       slivers: [
-        if (title != null)
-          SliverToBoxAdapter(child: SettingTitleTile(title: title)),
+        if (title != null) SliverToBoxAdapter(child: MListHeader(title: title)),
         DecoratedSliver(
           decoration: ShapeDecoration(
             color: color ?? theme.colors.surfaceContainerLow,
@@ -34,7 +33,7 @@ class MSliverSettingGroup extends StatelessWidget {
               count: children.length,
               child: children[index],
             ),
-            separatorBuilder: (_, _) => const MSettingDivider(),
+            separatorBuilder: (_, _) => const MListDivider(),
           ),
         ),
       ],

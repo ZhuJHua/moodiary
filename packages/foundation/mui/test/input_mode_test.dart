@@ -26,7 +26,7 @@ void main() {
                 ),
               ),
               Center(
-                child: ExpandTapWidget(
+                child: MHitTarget(
                   onTap: () => expanded++,
                   tapPadding: const EdgeInsets.all(12),
                   child: const SizedBox(width: 24, height: 24),
@@ -38,7 +38,7 @@ void main() {
       );
       expect(
         point,
-        tester.getTopLeft(find.byType(ExpandTapWidget)) - const Offset(4, 4),
+        tester.getTopLeft(find.byType(MHitTarget)) - const Offset(4, 4),
       );
       await mouse.down(point);
       await mouse.up();

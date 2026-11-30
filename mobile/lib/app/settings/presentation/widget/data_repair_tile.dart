@@ -19,7 +19,7 @@ class _DataRepairTileState extends ConsumerState<DataRepairTile> {
 
   @override
   Widget build(BuildContext context) {
-    return SettingListTile(
+    return MListTile(
       isFirst: widget.isFirst,
       isLast: widget.isLast,
       leading: const Icon(LucideIcons.bandage),

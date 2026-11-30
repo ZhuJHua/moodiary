@@ -81,7 +81,7 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
                   Column(
                     crossAxisAlignment: .stretch,
                     children: [
-                      SettingTitleTile(title: l10n.export.importedFonts),
+                      MListHeader(title: l10n.export.importedFonts),
                       Card.filled(
                         color: theme.colors.surfaceContainerLow,
                         margin: .zero,

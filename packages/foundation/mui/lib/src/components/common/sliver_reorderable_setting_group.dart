@@ -40,8 +40,7 @@ class MSliverReorderableSettingGroup<T extends Object> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SliverMainAxisGroup(
     slivers: [
-      if (title != null)
-        SliverToBoxAdapter(child: SettingTitleTile(title: title)),
+      if (title != null) SliverToBoxAdapter(child: MListHeader(title: title)),
       SliverToBoxAdapter(
         child: _ReorderableGroup<T>(
           items: items,
@@ -381,7 +380,7 @@ class _ReorderableGroupState<T extends Object>
           AnimatedOpacity(
             opacity: slot == last || aboveHole ? 0 : 1,
             duration: _fade,
-            child: const MSettingDivider(),
+            child: const MListDivider(),
           ),
         ),
       );
@@ -417,7 +416,7 @@ class _ReorderableGroupState<T extends Object>
             opacity: slot == last
                 ? kAlwaysDismissedAnimation
                 : ReverseAnimation(_lift),
-            child: const MSettingDivider(),
+            child: const MListDivider(),
           ),
         ),
       );

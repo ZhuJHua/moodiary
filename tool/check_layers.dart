@@ -1,5 +1,9 @@
 import 'dart:io';
 
+import 'package:analyzer/dart/analysis/utilities.dart';
+import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/visitor.dart';
+
 const String _baselinePath = 'tool/layer_baseline.txt';
 final _directiveUriRe = RegExp(
   r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''',
@@ -683,9 +687,64 @@ List<String> _checkEmptyTestDirs() {
   return out;
 }
 
+class _HeightLiteralVisitor extends RecursiveAstVisitor<void> {
+  final counts = <String, int>{};
+
+  @override
+  void visitNamedArgument(NamedArgument node) {
+    if (node.name.lexeme == 'height') {
+      var expression = node.argumentExpression.unParenthesized;
+      if (expression is PrefixExpression && expression.operator.lexeme == '-') {
+        expression = expression.operand.unParenthesized;
+      }
+      if (expression is IntegerLiteral || expression is DoubleLiteral) {
+        final caller = node.parent!.beginToken.previous!.lexeme;
+        final key = '$caller(height: ${node.argumentExpression.toSource()})';
+        counts.update(key, (count) => count + 1, ifAbsent: () => 1);
+      }
+    }
+    super.visitNamedArgument(node);
+  }
+}
+
+List<String> muiHeightLiteralKeys(String path, String source) {
+  final visitor = _HeightLiteralVisitor();
+  parseString(content: source, throwIfDiagnostics: false).unit.accept(visitor);
+  return [
+    for (final entry in visitor.counts.entries)
+      for (var occurrence = 1; occurrence <= entry.value; occurrence++)
+        '$path: ${entry.key} #$occurrence',
+  ];
+}
+
+List<String> _checkMuiHeights(bool update) {
+  final components = Directory('packages/foundation/mui/lib/src/components');
+  final keys = [
+    for (final file in components.listSync(recursive: true).whereType<File>())
+      if (file.path.endsWith('.dart'))
+        ...muiHeightLiteralKeys(
+          file.uri.toString().substring(components.uri.toString().length),
+          file.readAsStringSync(),
+        ),
+  ]..sort();
+  final baseline = File('tool/mui_height_baseline.txt');
+  if (update) {
+    baseline.writeAsStringSync(keys.map((key) => '$key\n').join());
+    return [];
+  }
+  final allowed = baseline.readAsLinesSync().toSet();
+  return [
+    for (final key in keys)
+      if (!allowed.contains(key)) 'Use a density, token or named height: $key',
+    for (final key in allowed.difference(keys.toSet()))
+      'Remove stale mui height baseline entry: $key',
+  ];
+}
+
 void main(List<String> args) {
   final update = args.contains('--update-baseline');
   final guardViolations = [
+    ..._checkMuiHeights(update),
     ..._checkNoManualRootContainer(),
     ..._checkUnusedWorkspaceDeps(),
   ]..sort();

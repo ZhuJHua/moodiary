@@ -112,9 +112,9 @@ void main() {
             slivers: [
               MSliverSettingGroup(
                 children: [
-                  SettingListTile(title: 'first', isFirst: true),
-                  SettingListTile(title: 'middle'),
-                  SettingListTile(title: 'last', isLast: true),
+                  MListTile(title: 'first', isFirst: true),
+                  MListTile(title: 'middle'),
+                  MListTile(title: 'last', isLast: true),
                 ],
               ),
             ],
@@ -128,7 +128,7 @@ void main() {
         ('middle', null),
         ('last', last),
       ]) {
-        final tile = find.widgetWithText(SettingListTile, title);
+        final tile = find.widgetWithText(MListTile, title);
         final row = tester.widget(tile);
         final groupClip = find.byWidgetPredicate(
           (widget) => widget is ClipRRect && identical(widget.child, row),
