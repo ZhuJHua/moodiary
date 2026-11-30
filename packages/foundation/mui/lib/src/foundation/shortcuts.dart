@@ -187,6 +187,11 @@ class MShortcuts extends StatelessWidget {
     for (final command in commands) {
       final activator = command.activator;
       if (activator == null) continue;
+      if (defaultTargetPlatform == TargetPlatform.macOS &&
+          _isCommandPeriod(activator)) {
+        bindings[activator] = const DismissIntent();
+        continue;
+      }
       if (!_windowActivator(activator)) {
         assert(false, 'Unsafe window shortcut for ${command.id}');
         continue;
@@ -201,4 +206,21 @@ class MShortcuts extends StatelessWidget {
       ),
     );
   }
+}
+
+bool _isCommandPeriod(ShortcutActivator activator) {
+  if (activator is CharacterActivator) {
+    return activator.character == '.' &&
+        activator.meta &&
+        !activator.control &&
+        !activator.alt;
+  }
+  final chord = _chord(activator);
+  return chord != null &&
+      chord.meta &&
+      !chord.control &&
+      !chord.alt &&
+      !chord.shift &&
+      chord.keys.length == 1 &&
+      chord.keys.single == LogicalKeyboardKey.period;
 }

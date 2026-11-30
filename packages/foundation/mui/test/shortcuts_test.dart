@@ -188,6 +188,15 @@ void main() {
       'command-period honors MAlert barrierDismissible=$dismissible',
       (tester) async {
         final theme = buildMuiTheme(brightness: Brightness.light);
+        final conflict = MCommand(
+          id: 'period',
+          label: 'Period',
+          activator: const SingleActivator(
+            LogicalKeyboardKey.period,
+            meta: true,
+          ),
+          onInvoke: () => fail('Command-period invoked a command'),
+        );
         await tester.pumpWidget(
           MuiTheme(
             data: theme,
@@ -197,7 +206,12 @@ void main() {
                 ...GlobalMaterialLocalizations.delegates,
                 GlobalMuiLocalizations.delegate,
               ],
-              builder: (context, child) => MShortcuts.root(child: child!),
+              builder: (context, child) => MShortcuts.root(
+                commands: [conflict],
+                child: dismissible
+                    ? MShortcuts(commands: [conflict], child: child!)
+                    : child!,
+              ),
               home: Scaffold(
                 body: Builder(
                   builder: (context) => TextButton(

@@ -315,19 +315,17 @@ class _MMenuItem<T> extends StatelessWidget {
                 ),
                 if (entry.shortcut case final shortcut?) ...[
                   const SizedBox(width: 12),
-                  Flexible(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: Text(
-                        MShortcuts.labelOf(
-                          shortcut,
-                          platform: context.theme.raw.platform,
-                        ),
-                        maxLines: 1,
-                        overflow: .ellipsis,
-                        style: context.theme.typography.bodySmall.withColor(
-                          entry.enabled ? scheme.onSurfaceVariant : fg,
-                        ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 96),
+                    child: Text(
+                      MShortcuts.labelOf(
+                        shortcut,
+                        platform: context.theme.raw.platform,
+                      ),
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      style: context.theme.typography.bodySmall.withColor(
+                        entry.enabled ? scheme.onSurfaceVariant : fg,
                       ),
                     ),
                   ),

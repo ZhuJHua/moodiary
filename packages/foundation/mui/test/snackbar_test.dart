@@ -39,6 +39,64 @@ void main() {
 
   const action = MSnackbarAction(label: 'Undo', onPressed: _noop);
 
+  testWidgets('disposing the caller dismisses its hosted snackbar', (
+    tester,
+  ) async {
+    late VoidCallback dismiss;
+    final visible = ValueNotifier(true);
+    addTearDown(visible.dispose);
+    await pump(
+      tester,
+      home: MSnackbarHost(
+        child: ValueListenableBuilder(
+          valueListenable: visible,
+          builder: (_, show, _) =>
+              show ? _OnDispose(onDispose: () => dismiss()) : const SizedBox(),
+        ),
+      ),
+    );
+    dismiss = MSnackbar.show(
+      tester.element(find.byType(_OnDispose)),
+      message: 'Editor',
+      duration: null,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Editor'), findsOneWidget);
+    visible.value = false;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Editor'), findsNothing);
+    expect(find.byType(MSnackbarHost), findsOneWidget);
+  });
+
+  testWidgets('touch can close a persistent snackbar at pointer density', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      home: const MInputScope(child: MSnackbarHost(child: Scaffold())),
+      theme: buildMuiTheme(
+        brightness: Brightness.light,
+        density: const MuiDensity.pointer(),
+      ),
+    );
+    MSnackbar.show(
+      tester.element(find.byType(Scaffold)),
+      message: 'Persistent',
+      duration: null,
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(LucideIcons.x), findsNothing);
+    await tester.tapAt(const Offset(12, 12));
+    await tester.pump();
+    await tester.tap(find.byIcon(LucideIcons.x));
+    await tester.pumpAndSettle();
+    expect(find.text('Persistent'), findsNothing);
+    await mouse.removePointer();
+  });
+
   testWidgets('the ring shows only for a timed snackbar with an action', (
     tester,
   ) async {
@@ -338,12 +396,14 @@ void main() {
   ) async {
     await pump(
       tester,
-      home: const MSnackbarHost(child: Scaffold()),
+      home: const MInputScope(child: MSnackbarHost(child: Scaffold())),
       theme: buildMuiTheme(
         brightness: Brightness.light,
         density: const MuiDensity.pointer(),
       ),
     );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
     MSnackbar.show(
       tester.element(find.byType(Scaffold)),
       message: 'hover',
@@ -352,8 +412,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1200));
     expect(find.byIcon(LucideIcons.x), findsNothing);
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(tester.getCenter(find.text('hover')));
     await tester.pump(const Duration(seconds: 3));
     expect(find.byIcon(LucideIcons.x), findsOneWidget);
@@ -371,3 +429,22 @@ void main() {
 }
 
 void _noop() {}
+
+class _OnDispose extends StatefulWidget {
+  const _OnDispose({required this.onDispose});
+  final VoidCallback onDispose;
+
+  @override
+  State<_OnDispose> createState() => _OnDisposeState();
+}
+
+class _OnDisposeState extends State<_OnDispose> {
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}

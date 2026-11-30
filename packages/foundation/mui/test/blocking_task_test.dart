@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 
@@ -5,6 +6,50 @@ void main() {
   final theme = buildMuiTheme(brightness: Brightness.light);
   late BuildContext page;
   late int taps;
+
+  for (final observe in [false, true]) {
+    testWidgets(
+      'blocking suspends and restores keyboard focus (observer=$observe)',
+      (tester) async {
+        final node = FocusNode();
+        addTearDown(node.dispose);
+        var count = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            navigatorObservers: [if (observe) MBlockingTaskObserver()],
+            home: Scaffold(
+              body: TextButton(
+                focusNode: node,
+                onPressed: () => count++,
+                child: const Text('Run'),
+              ),
+            ),
+          ),
+        );
+        node.requestFocus();
+        await tester.pump();
+        expect(node.hasPrimaryFocus, isTrue);
+        final context = tester.element(find.text('Run'));
+        final first = MBlockingTask.run(context);
+        final second = MBlockingTask.run(context);
+        await tester.pump();
+        first.done();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(count, 0);
+        final done = second.done();
+        await tester.pumpAndSettle();
+        await done;
+        expect(node.hasPrimaryFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(count, 1);
+      },
+    );
+  }
 
   Future<void> pumpWindow(WidgetTester tester, {bool observe = false}) {
     taps = 0;

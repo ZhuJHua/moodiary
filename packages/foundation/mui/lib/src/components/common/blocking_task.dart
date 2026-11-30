@@ -53,6 +53,8 @@ mixin _BlockingTasks {
 }
 
 class _BlockingRoute extends PopupRoute<void> with _BlockingTasks {
+  _BlockingRoute() : super(requestFocus: true);
+
   @override
   bool get barrierDismissible => false;
 
@@ -103,11 +105,23 @@ final class MBlockingTaskObserver extends NavigatorObserver
   Route<dynamic>? _top;
   ModalRoute<dynamic>? _guarded;
   OverlayEntry? _entry;
+  final _focusKey = GlobalKey();
+  FocusNode? _previousFocus;
 
   @override
   void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
     _top = topRoute;
     if (_labels.isNotEmpty) _update();
+    if (_entry != null) _focusAfterLayout();
+  }
+
+  void _focusAfterLayout() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _focusKey.currentContext;
+      if (context != null && _entry != null) {
+        FocusScope.of(context).requestFocus();
+      }
+    });
   }
 
   @override
@@ -123,6 +137,7 @@ final class MBlockingTaskObserver extends NavigatorObserver
       _entry = null;
       _guarded = null;
       _top = null;
+      _previousFocus = null;
       return;
     }
     final top = _top;
@@ -139,22 +154,42 @@ final class MBlockingTaskObserver extends NavigatorObserver
       entry?.remove();
       entry?.dispose();
       _entry = null;
+      final previous = _previousFocus;
+      _previousFocus = null;
+      final context = previous?.context;
+      if (context != null &&
+          context.mounted &&
+          ModalRoute.isCurrentOf(context) == true &&
+          previous!.canRequestFocus) {
+        previous.requestFocus();
+      }
     } else if (entry == null) {
+      final focus = FocusManager.instance.primaryFocus;
+      _previousFocus =
+          focus != null && focus.ancestors.contains(navigator!.focusNode)
+          ? focus
+          : null;
       final created = OverlayEntry(builder: _build);
       navigator!.overlay!.insert(created);
       _entry = created;
+      _focusAfterLayout();
     } else {
       entry.markNeedsBuild();
     }
   }
 
   Widget _build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        const ModalBarrier(dismissible: false, color: Colors.transparent),
-        _BlockingIndicator(label: _labels.values.lastOrNull),
-      ],
+    return FocusScope(
+      autofocus: true,
+      onKeyEvent: (_, _) => KeyEventResult.handled,
+      child: Stack(
+        key: _focusKey,
+        fit: StackFit.expand,
+        children: [
+          const ModalBarrier(dismissible: false, color: Colors.transparent),
+          _BlockingIndicator(label: _labels.values.lastOrNull),
+        ],
+      ),
     );
   }
 }

@@ -52,6 +52,48 @@ Future<void> _pump(WidgetTester tester, {bool scoped = true}) =>
     );
 
 void main() {
+  testWidgets('Tab shows the focused icon tooltip and leaves in one step', (
+    tester,
+  ) async {
+    final next = FocusNode();
+    addTearDown(next.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildMuiTheme(brightness: Brightness.light),
+        home: MInputScope(
+          child: Scaffold(
+            body: Row(
+              children: [
+                MTooltip(
+                  message: 'Search',
+                  child: IconButton(
+                    onPressed: () {},
+                    icon: const Icon(LucideIcons.search),
+                  ),
+                ),
+                TextButton(
+                  focusNode: next,
+                  onPressed: () {},
+                  child: const Text('Next'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(700, 500));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(find.text('Search', findRichText: true), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(next.hasPrimaryFocus, isTrue);
+    expect(find.text('Search', findRichText: true), findsNothing);
+    await mouse.removePointer();
+  });
   for (final (gap, sameTooltip) in [(599, false), (601, false), (599, true)]) {
     testWidgets(
       'first hover waits 500ms, next hover after ${gap}ms (same tooltip: $sameTooltip)',

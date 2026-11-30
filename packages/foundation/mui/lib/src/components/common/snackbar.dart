@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:mui/mui.dart';
 
 class MSnackbarAction {
@@ -91,7 +92,16 @@ abstract final class MSnackbar {
       onClosed: () => remove(),
     );
     remove = () {
-      if (host.mounted && host.current == snackbar) host.show(null);
+      void hide() {
+        if (host.mounted && host.current == snackbar) host.show(null);
+      }
+
+      if (SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks) {
+        SchedulerBinding.instance.addPostFrameCallback((_) => hide());
+      } else {
+        hide();
+      }
     };
     host.show(snackbar);
     return remove;
@@ -329,7 +339,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
     final colors = context.theme.colors;
     final visible =
         widget.bottomInset == null ||
-        context.theme.density.mode == MuiInputMode.touch ||
+        MInputScope.pointerKindOf(context) == MuiInputMode.touch ||
         _hoveringMice > 0;
     final indicator = SizedBox.square(
       dimension: 40,
