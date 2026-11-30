@@ -62,3 +62,8 @@ export 'components/glass/glass_app.dart';
 export 'components/glass/glass_container.dart';
 export 'components/glass/glass_nav_bar.dart';
 export 'components/glass/glass_privacy_overlay.dart';
+export 'components/shell/adaptive_root.dart';
+export 'components/shell/adaptive_scaffold.dart';
+export 'components/shell/list_detail.dart';
+export 'components/shell/navigation.dart';
+export 'components/shell/window_bar.dart';
