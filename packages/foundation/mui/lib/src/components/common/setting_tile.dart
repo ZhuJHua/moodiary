@@ -1,63 +1,11 @@
 import 'package:mui/mui.dart';
 
-const double _kOneLineHeight = 56;
-const double _kTwoLineHeight = 72;
-
-const double _kHorizontalPadding = 16;
-
-const double _kSlotGap = 16;
-
-class SettingTitleTile extends StatelessWidget {
-  const SettingTitleTile({super.key, required this.title, this.subtitle});
-
-  final dynamic title;
-
-  final dynamic subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    assert(
-      title is String || title is Widget,
-      'title must be a String or a Widget',
-    );
-    assert(
-      subtitle == null || subtitle is String || subtitle is Widget,
-      'subtitle must be a String or a Widget',
-    );
-    final theme = context.theme;
-    return Padding(
-      padding: const .fromLTRB(_kHorizontalPadding, 16, _kHorizontalPadding, 8),
-      child: Column(
-        crossAxisAlignment: .start,
-        mainAxisSize: .min,
-        children: [
-          _asText(title, theme.typography.titleLarge.primary)!,
-          if (subtitle != null)
-            _asText(subtitle, theme.typography.bodyMedium.onSurfaceVariant)!,
-        ],
-      ),
-    );
-  }
+class SettingTitleTile extends MListHeader {
+  const SettingTitleTile({super.key, required super.title, super.subtitle});
 }
 
-Widget? _asText(dynamic value, TextStyle style) => switch (value) {
-  null => null,
-  String() => Text(value, style: style),
-  Text(style: null, data: final data?) => Text(data, style: style),
-  Widget() => value,
-  _ => throw ArgumentError('必须是 String 或 Widget，收到 ${value.runtimeType}'),
-};
-
-class MSettingDivider extends StatelessWidget {
+class MSettingDivider extends MListDivider {
   const MSettingDivider({super.key});
-
-  @override
-  Widget build(BuildContext context) => const Divider(
-    height: 0,
-    thickness: 0,
-    indent: _kHorizontalPadding,
-    endIndent: _kHorizontalPadding,
-  );
 }
 
 class SettingListTile extends StatelessWidget {
@@ -103,74 +51,20 @@ class SettingListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.theme;
-    final fg = selected ? theme.colors.onSecondaryContainer : null;
-    final titleStyle = selected
-        ? theme.typography.bodyLarge.emphasized.onSecondaryContainer
-        : theme.typography.bodyLarge.onSurface;
-    final subtitleStyle = selected
-        ? theme.typography.bodyMedium.onSecondaryContainer
-        : theme.typography.bodyMedium.onSurfaceVariant;
-
-    final titleWidget = _asText(title, titleStyle)!;
-    final subtitleWidget = _asText(subtitle, subtitleStyle);
-
-    Widget row = Padding(
-      padding:
-          contentPadding ??
-          const .symmetric(horizontal: _kHorizontalPadding, vertical: 8),
-      child: Row(
-        children: [
-          if (leading != null) ...[
-            IconTheme.merge(
-              data: IconThemeData(color: fg ?? theme.colors.onSurfaceVariant),
-              child: leading!,
-            ),
-            const SizedBox(width: _kSlotGap),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: .start,
-              mainAxisSize: .min,
-              children: [titleWidget, ?subtitleWidget],
-            ),
-          ),
-          if (trailing != null) ...[
-            const SizedBox(width: _kSlotGap),
-            IconTheme.merge(
-              data: IconThemeData(color: fg ?? theme.colors.onSurfaceVariant),
-              child: trailing!,
-            ),
-          ],
-        ],
-      ),
-    );
-
-    row = ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: subtitleWidget == null ? _kOneLineHeight : _kTwoLineHeight,
-      ),
-      child: Align(alignment: .centerLeft, child: row),
-    );
-
-    final background = selected ? theme.colors.secondaryContainer : tileColor;
-    if (background != null) row = ColoredBox(color: background, child: row);
-
-    return MInkWell(
+    return MListTile(
+      title: title is String ? title as String : '',
+      titleWidget: title is Widget ? title as Widget : null,
+      subtitle: subtitle,
+      leading: leading,
+      trailing: trailing,
       onTap: onTap,
-      canRequestFocus: canRequestFocus,
-      borderRadius: shape == null ? _groupRadius(context) : null,
+      isFirst: isFirst,
+      isLast: isLast,
+      contentPadding: contentPadding,
+      tileColor: tileColor,
       shape: shape,
-      child: row,
-    );
-  }
-
-  BorderRadius? _groupRadius(BuildContext context) {
-    if (isFirst != true && isLast != true) return null;
-    final r = Radius.circular(context.theme.containerRadius(.group));
-    return .vertical(
-      top: isFirst == true ? r : Radius.zero,
-      bottom: isLast == true ? r : Radius.zero,
+      selected: selected,
+      canRequestFocus: canRequestFocus,
     );
   }
 }

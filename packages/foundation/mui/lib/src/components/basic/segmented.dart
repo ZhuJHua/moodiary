@@ -92,9 +92,13 @@ class _MSegmentGroupState extends State<MSegmentGroup> {
   @override
   Widget build(BuildContext context) {
     final density = context.theme.density;
-    final height = widget.height ?? density.controlMd;
+    // A null height keeps the group content-sized (e.g. icon-over-label
+    // segments); the radius then follows the default control tier.
+    final height = widget.height;
     final padding = density.mode == MuiInputMode.pointer ? 2.0 : 4.0;
-    final radius = BorderRadius.circular(MuiRadius.forHeight(height));
+    final radius = BorderRadius.circular(
+      MuiRadius.forHeight(height ?? density.controlMd),
+    );
     final enabled = [
       for (final (index, child) in widget.children.indexed)
         if (child is! MSegment || child.onTap != null) index,
@@ -264,7 +268,7 @@ class MSegmentedControl<T> extends StatelessWidget {
     final style = context.theme.typography.labelLarge.onSurface;
     final changed = onChanged;
     return MSegmentGroup._single(
-      height: height,
+      height: height ?? context.theme.density.controlMd,
       children: [
         for (final option in options)
           MSegment(

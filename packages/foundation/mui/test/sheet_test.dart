@@ -32,6 +32,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  void compact(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1080, 1800);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+  }
+
   Offset handleOf(WidgetTester tester) {
     final rect = tester.getRect(find.byType(MSheetScaffold<void>));
     return Offset(rect.center.dx, rect.top - 24);
@@ -101,6 +107,7 @@ void main() {
     });
 
     testWidgets('下拉能关闭（官方默认整卡可拖）', (tester) async {
+      compact(tester);
       var closed = false;
       await tester.pumpWidget(
         host((context) async {
@@ -138,17 +145,65 @@ void main() {
       await open(tester);
     }
 
-    testWidgets('贴住屏幕下沿，宽屏限宽 640 居中', (tester) async {
-      tester.view.physicalSize = const Size(2400, 1800);
-      tester.view.devicePixelRatio = 3;
-      addTearDown(tester.view.reset);
+    testWidgets('touch + compact：360 宽时贴住屏幕下沿', (tester) async {
+      compact(tester);
 
       await openPlain(tester);
       final rect = tester.getRect(find.byType(MSheetScaffold<void>));
       expect(rect.bottom, 600, reason: '不是浮起卡，底边贴屏');
-      expect(rect.width, 640, reason: 'M3 给的宽度上限');
-      expect(rect.center.dx, 400, reason: '超过上限后居中');
+      expect(rect.width, 360);
+      expect(rect.center.dx, 180);
     });
+
+    testWidgets(
+      'medium sheet keeps its form and completes once after resizing',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(800, 600);
+        addTearDown(tester.view.reset);
+        final results = <String?>[];
+        var draft = '';
+        await tester.pumpWidget(
+          host((context) async {
+            results.add(
+              await MSheet.show<String>(
+                context,
+                builder: (context) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(onChanged: (text) => draft = text),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, draft),
+                      child: const Text('Save'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        );
+        await open(tester);
+        final card = find
+            .ancestor(
+              of: find.byType(TextField),
+              matching: find.byType(Material),
+            )
+            .first;
+        expect(tester.getRect(card).center, const Offset(400, 300));
+        expect(tester.getSize(card).width, 560);
+        await tester.enterText(find.byType(TextField), 'draft');
+        for (final width in [360.0, 900.0]) {
+          tester.view.physicalSize = Size(width, 600);
+          await tester.pumpAndSettle();
+          expect(find.byType(Dialog), findsOneWidget);
+          expect(find.text('draft'), findsOneWidget);
+          expect(results, isEmpty);
+        }
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(results, ['draft']);
+      },
+    );
 
     testWidgets('内容超过可用高度时滚动，不再被自定义上限截断', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
@@ -238,6 +293,7 @@ void main() {
 
   group('无障碍', () {
     testWidgets('路由名用「底部弹窗」而不是遮罩的「关闭」', (tester) async {
+      compact(tester);
       final handle = tester.ensureSemantics();
       late MaterialLocalizations localizations;
       await tester.pumpWidget(

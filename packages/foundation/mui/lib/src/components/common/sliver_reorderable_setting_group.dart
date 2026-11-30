@@ -4,6 +4,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/foundation.dart' show clampDouble, listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
 typedef MReorderableItemBuilder<T> = Widget Function(
@@ -309,10 +310,11 @@ class _ReorderableGroupState<T extends Object>
     final drag = _drag;
     final last = items.length - 1;
 
+    final pointer = theme.density.mode == MuiInputMode.pointer;
     Widget handle(int index) => Listener(
       onPointerDown: (e) => _pointerDownOnHandle(e, index),
       child: SizedBox.square(
-        dimension: 48,
+        dimension: pointer ? theme.density.controlMd : 48,
         child: Icon(
           LucideIcons.gripVertical,
           color: theme.colors.onSurfaceVariant,
@@ -322,7 +324,7 @@ class _ReorderableGroupState<T extends Object>
 
     Widget row(int i, Widget divider) {
       final item = items[i];
-      return Semantics(
+      Widget buildRow(BuildContext context, Widget grip) => Semantics(
         customSemanticsActions: {
           if (widget.reorderable && i > 0)
             CustomSemanticsAction(label: l10n.moveUp): () => _moveBy(i, -1),
@@ -337,12 +339,25 @@ class _ReorderableGroupState<T extends Object>
             children: [
               KeyedSubtree(
                 key: _keyOf(item),
-                child: widget.itemBuilder(context, item, handle(i)),
+                child: MListTile.groupItem(
+                  index: i,
+                  count: items.length,
+                  child: Builder(
+                    builder: (context) =>
+                        widget.itemBuilder(context, item, grip),
+                  ),
+                ),
               ),
               Positioned(left: 0, right: 0, bottom: 0, child: divider),
             ],
           ),
         ),
+      );
+      if (!pointer || !widget.reorderable) return buildRow(context, handle(i));
+      return _ReorderRow(
+        handle: handle(i),
+        onMove: (delta) => _moveBy(i, delta),
+        builder: buildRow,
       );
     }
 
@@ -454,4 +469,60 @@ class _DragSession extends Drag {
 
   @override
   void cancel() => onEnd();
+}
+
+class _ReorderRow extends StatefulWidget {
+  const _ReorderRow({
+    required this.handle,
+    required this.onMove,
+    required this.builder,
+  });
+  final Widget handle;
+  final ValueChanged<int> onMove;
+  final Widget Function(BuildContext, Widget) builder;
+  @override
+  State<_ReorderRow> createState() => _ReorderRowState();
+}
+
+class _ReorderRowState extends State<_ReorderRow> {
+  final rowFocus = _RowFocusNode();
+  bool hovered = false;
+  @override
+  void dispose() {
+    rowFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () =>
+          widget.onMove(-1),
+      const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): () =>
+          widget.onMove(1),
+    },
+    child: MouseRegion(
+      onEnter: (_) => setState(() => hovered = true),
+      onExit: (_) => setState(() => hovered = false),
+      child: Focus.withExternalFocusNode(
+        focusNode: rowFocus,
+        child: widget.builder(
+          context,
+          Visibility(
+            visible: hovered,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: widget.handle,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _RowFocusNode extends FocusNode {
+  @override
+  bool get skipTraversal =>
+      traversalDescendants.isNotEmpty || super.skipTraversal;
 }

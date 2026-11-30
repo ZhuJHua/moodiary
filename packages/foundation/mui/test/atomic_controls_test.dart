@@ -335,6 +335,7 @@ void main() {
           children: [
             StatefulBuilder(
               builder: (context, update) => MSegmentGroup(
+                height: 32,
                 children: [
                   for (var day = 1; day <= 7; day++)
                     MSegment(

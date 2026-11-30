@@ -1,56 +1,143 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
-class MMenuEntry<T> {
+enum MMenuPurpose { context, dropdown }
+
+sealed class MMenuEntry<T> {
+  const factory MMenuEntry({
+    required T value,
+    required String label,
+    IconData? icon,
+    ShortcutActivator? shortcut,
+    bool isDestructive,
+    bool enabled,
+    List<MMenuEntry<T>> submenu,
+    VoidCallback? onSelected,
+  }) = _Entry<T>;
+  const MMenuEntry._();
+  T get value;
+  String get label => '';
+  IconData? get icon => null;
+  ShortcutActivator? get shortcut => null;
+  bool get enabled => false;
+  bool get isDestructive => false;
+  List<MMenuEntry<T>> get submenu => const [];
+  VoidCallback? get onSelected => null;
+}
+
+class MMenuDivider extends MMenuEntry<Never> {
+  const MMenuDivider() : super._();
+  @override
+  Never get value => throw StateError('Divider has no value');
+}
+
+class _Entry<T> extends MMenuEntry<T> {
+  @override
+  final List<MMenuEntry<T>> submenu;
+  @override
+  final VoidCallback? onSelected;
+  @override
   final T value;
+  @override
   final String label;
+  @override
   final IconData? icon;
+  @override
   final ShortcutActivator? shortcut;
 
+  @override
   final bool isDestructive;
+  @override
   final bool enabled;
 
-  const MMenuEntry({
+  const _Entry({
     required this.value,
     required this.label,
     this.icon,
     this.shortcut,
+    this.submenu = const [],
+    this.onSelected,
     this.isDestructive = false,
     this.enabled = true,
-  });
+  }) : super._();
 }
-
-const double _kMenuScreenPadding = 12.0;
-const double _kMenuAnchorGap = 6.0;
-const double _kMenuMinWidth = 168.0;
-const double _kMenuMaxWidth = 320.0;
 
 abstract final class MMenu {
   static Future<T?> show<T>({
     required BuildContext anchorContext,
     required List<MMenuEntry<T>> entries,
     T? selected,
-  }) {
-    final navigator = Navigator.of(anchorContext);
-    final button = anchorContext.findRenderObject() as RenderBox;
-    final overlay = navigator.overlay!.context.findRenderObject() as RenderBox;
-    final anchor = Rect.fromPoints(
-      button.localToGlobal(.zero, ancestor: overlay),
-      button.localToGlobal(button.size.bottomRight(.zero), ancestor: overlay),
-    );
-    final preferAbove = anchor.top > overlay.size.height - anchor.bottom;
+    MMenuPurpose purpose = MMenuPurpose.dropdown,
+  }) => _show(
+    anchorContext,
+    anchorContext,
+    entries,
+    selected,
+    purpose,
+  ).then((entry) => entry?.value);
+  static Future<T?> showAt<T>(
+    BuildContext context,
+    Offset globalPosition, {
+    required List<MMenuEntry<T>> entries,
+    T? selected,
+    MMenuPurpose purpose = MMenuPurpose.context,
+  }) => _show(
+    context,
+    globalPosition & Size.zero,
+    entries,
+    selected,
+    purpose,
+  ).then((entry) => entry?.value);
+  static List<MMenuEntry<T>> _visible<T>(
+    List<MMenuEntry<T>> entries,
+    MMenuPurpose purpose,
+    bool nested,
+  ) {
+    final result = <MMenuEntry<T>>[];
+    var divider = false;
+    for (final entry in entries) {
+      if (entry is MMenuDivider) {
+        divider = result.isNotEmpty;
+        continue;
+      }
+      if (purpose == MMenuPurpose.context && !entry.enabled) continue;
+      if (entry.submenu.isNotEmpty &&
+          (nested || _visible(entry.submenu, purpose, true).isEmpty)) {
+        continue;
+      }
+      if (divider) result.add(const MMenuDivider());
+      divider = false;
+      result.add(entry);
+    }
+    return result;
+  }
 
-    return navigator.push(
-      _MMenuRoute<T>(
-        anchor: anchor,
-        entries: entries,
+  static Future<MMenuEntry<T>?> _show<T>(
+    BuildContext context,
+    Object anchor,
+    List<MMenuEntry<T>> entries,
+    T? selected,
+    MMenuPurpose purpose, {
+    bool nested = false,
+  }) {
+    final visible = _visible(entries, purpose, nested);
+    if (visible.isEmpty) return Future.value();
+    return MPopover.show<MMenuEntry<T>>(
+      context,
+      anchor: anchor,
+      side: nested,
+      touchMenuAnchor:
+          !nested &&
+          anchor is BuildContext &&
+          context.theme.density.mode == MuiInputMode.touch,
+      wrapSurface: false,
+      builder: (_) => _MenuBody(
+        entries: visible,
         selected: selected,
-        preferAbove: preferAbove,
-        capturedThemes: InheritedTheme.capture(
-          from: anchorContext,
-          to: navigator.context,
-        ),
-        barrierLabelText: MaterialLocalizations.of(anchorContext)
-            .modalBarrierDismissLabel,
+        purpose: purpose,
+        nested: nested,
       ),
     );
   }
@@ -93,144 +180,164 @@ class MMenuButton<T> extends StatelessWidget {
   }
 }
 
-class _MMenuRoute<T> extends PopupRoute<T> {
-  final Rect anchor;
-  final List<MMenuEntry<T>> entries;
-  final T? selected;
-  final bool preferAbove;
-  final CapturedThemes capturedThemes;
-  final String barrierLabelText;
-
-  _MMenuRoute({
-    required this.anchor,
+class _MenuBody<T> extends StatefulWidget {
+  const _MenuBody({
     required this.entries,
     required this.selected,
-    required this.preferAbove,
-    required this.capturedThemes,
-    required this.barrierLabelText,
+    required this.purpose,
+    required this.nested,
   });
-
+  final List<MMenuEntry<T>> entries;
+  final T? selected;
+  final MMenuPurpose purpose;
+  final bool nested;
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 200);
-
-  @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 130);
-
-  @override
-  bool get barrierDismissible => true;
-
-  @override
-  Color? get barrierColor => null;
-
-  @override
-  String get barrierLabel => barrierLabelText;
-
-  @override
-  Widget buildPage(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-  ) {
-    final screenPadding = MediaQuery.viewPaddingOf(context);
-    final menu = Semantics(
-      scopesRoute: true,
-      explicitChildNodes: true,
-      child: _MMenuBody<T>(route: this, animation: animation),
-    );
-    return CustomSingleChildLayout(
-      delegate: _MMenuLayout(
-        anchor: anchor,
-        preferAbove: preferAbove,
-        screenPadding: screenPadding,
-        textDirection: Directionality.of(context),
-      ),
-      child: capturedThemes.wrap(menu),
-    );
-  }
+  State<_MenuBody<T>> createState() => _MenuBodyState<T>();
 }
 
-class _MMenuBody<T> extends StatefulWidget {
-  final _MMenuRoute<T> route;
-  final Animation<double> animation;
-
-  const _MMenuBody({required this.route, required this.animation});
-
-  @override
-  State<_MMenuBody<T>> createState() => _MMenuBodyState<T>();
-}
-
-class _MMenuBodyState<T> extends State<_MMenuBody<T>> {
-  late final CurvedAnimation _curved = CurvedAnimation(
-    parent: widget.animation,
-    curve: Curves.easeOutCubic,
-    reverseCurve: Curves.easeInCubic,
-  );
-
+class _MenuBodyState<T> extends State<_MenuBody<T>> {
+  late final nodes = List.generate(widget.entries.length, (_) => FocusNode());
+  Timer? hover;
+  bool submenuOpen = false;
   @override
   void dispose() {
-    _curved.dispose();
+    hover?.cancel();
+    for (final node in nodes) {
+      node.dispose();
+    }
     super.dispose();
   }
 
-  int _autofocusIndex(List<MMenuEntry<T>> entries) {
-    final selectedIndex = entries.indexWhere(
-      (e) => e.enabled && e.value == widget.route.selected,
+  Future<void> _activateEntry(int index) async {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    final entry = widget.entries[index];
+    if (!entry.enabled || submenuOpen) return;
+    if (entry.submenu.isEmpty) {
+      Navigator.of(context).pop(entry);
+      entry.onSelected?.call();
+      return;
+    }
+    nodes[index].requestFocus();
+    submenuOpen = true;
+    final result = await MMenu._show(
+      context,
+      nodes[index].context!,
+      entry.submenu,
+      widget.selected,
+      widget.purpose,
+      nested: true,
     );
-    if (selectedIndex != -1) return selectedIndex;
-    return entries.indexWhere((e) => e.enabled);
+    submenuOpen = false;
+    if (mounted && result != null) Navigator.of(context).pop(result);
+  }
+
+  KeyEventResult key(FocusNode _, KeyEvent event) {
+    if (event is KeyUpEvent) return .ignored;
+    final current = nodes.indexWhere((node) => node.hasFocus);
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowLeft && widget.nested) {
+      Navigator.pop(context);
+      return .handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight &&
+        current >= 0 &&
+        widget.entries[current].submenu.isNotEmpty) {
+      _activateEntry(current);
+      return .handled;
+    }
+    final letter = event.character?.toLowerCase();
+    final up = key == LogicalKeyboardKey.arrowUp;
+    final arrow = up || key == LogicalKeyboardKey.arrowDown;
+    if (!arrow && (letter == null || letter.trim().isEmpty)) return .ignored;
+    for (var step = 1; step <= nodes.length; step++) {
+      final index = (current + (up ? -step : step)) % nodes.length;
+      final entry = widget.entries[index];
+      if (entry.enabled &&
+          (arrow || entry.label.toLowerCase().startsWith(letter!))) {
+        nodes[index].requestFocus();
+        return .handled;
+      }
+    }
+    return .ignored;
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    final entries = widget.route.entries;
-    final hasIcon = entries.any((e) => e.icon != null);
-    final hasSelected = entries.any((e) => e.value == widget.route.selected);
-    final autofocusIndex = _autofocusIndex(entries);
-    final alignY = widget.route.preferAbove ? 1.0 : -1.0;
-
-    return AnimatedBuilder(
-      animation: _curved,
-      builder: (context, child) {
-        return Opacity(
-          opacity: _curved.value.clamp(0.0, 1.0),
-          child: Transform.scale(
-            scale: 0.9 + 0.1 * _curved.value,
-            alignment: Alignment(0, alignY),
-            child: child,
+    final entries = widget.entries;
+    final selected = entries.indexWhere(
+      (entry) => entry is! MMenuDivider && entry.value == widget.selected,
+    );
+    final first =
+        widget.purpose == MMenuPurpose.dropdown &&
+            selected >= 0 &&
+            entries[selected].enabled
+        ? selected
+        : entries.indexWhere((entry) => entry.enabled);
+    final icons = entries.any((entry) => entry.icon != null);
+    final pointer = context.theme.density.mode == MuiInputMode.pointer;
+    final radius = BorderRadius.circular(context.theme.containerRadius(.group));
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: key,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: pointer ? context.theme.elevations.high : null,
+        ),
+        child: Material(
+          type: .card,
+          color: context.theme.colors.surfaceContainerHigh,
+          elevation: pointer ? 0 : 8,
+          shadowColor: context.theme.colors.shadow.withValues(alpha: 0.24),
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: pointer
+                ? BorderSide.none
+                : BorderSide(
+                    color: context.theme.colors.outlineVariant,
+                    width: context.theme.borders.hairline,
+                  ),
           ),
-        );
-      },
-      child: Material(
-        type: .card,
-        color: scheme.surfaceContainerHigh,
-        elevation: 8,
-        shadowColor: scheme.shadow.withValues(alpha: 0.24),
-        surfaceTintColor: Colors.transparent,
-        borderRadius: MuiRadius.lg,
-        clipBehavior: .antiAlias,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: _kMenuMinWidth,
-            maxWidth: _kMenuMaxWidth,
-          ),
-          child: IntrinsicWidth(
-            child: SingleChildScrollView(
-              padding: const .all(6),
-              child: FocusTraversalGroup(
+          clipBehavior: .antiAlias,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 168, maxWidth: 320),
+            child: IntrinsicWidth(
+              child: SingleChildScrollView(
+                padding: .all(pointer ? 4 : 6),
                 child: Column(
                   mainAxisSize: .min,
                   crossAxisAlignment: .stretch,
                   children: [
                     for (final (index, entry) in entries.indexed)
-                      _MMenuItem<T>(
-                        entry: entry,
-                        selected: entry.value == widget.route.selected,
-                        showLeadingSlot: hasIcon,
-                        showTrailingSlot: hasSelected,
-                        autofocus: index == autofocusIndex,
-                        onTap: () => Navigator.of(context).pop(entry.value),
-                      ),
+                      if (entry is MMenuDivider)
+                        const Divider(height: 1)
+                      else
+                        MouseRegion(
+                          onEnter: (_) {
+                            hover?.cancel();
+                            if (entry.enabled && entry.submenu.isNotEmpty) {
+                              hover = Timer(
+                                const Duration(milliseconds: 150),
+                                () => _activateEntry(index),
+                              );
+                            }
+                          },
+                          onExit: (_) => hover?.cancel(),
+                          child: _MMenuItem(
+                            entry: entry,
+                            selected: index == selected,
+                            showLeadingSlot: icons,
+                            showTrailingSlot: selected >= 0,
+                            autofocus: index == first,
+                            focusNode: nodes[index],
+                            showShortcut:
+                                widget.purpose != MMenuPurpose.context ||
+                                context.theme.raw.platform !=
+                                    TargetPlatform.macOS,
+                            onTap: () => _activateEntry(index),
+                          ),
+                        ),
                   ],
                 ),
               ),
@@ -248,6 +355,8 @@ class _MMenuItem<T> extends StatelessWidget {
   final bool showLeadingSlot;
   final bool showTrailingSlot;
   final bool autofocus;
+  final FocusNode focusNode;
+  final bool showShortcut;
   final VoidCallback onTap;
 
   const _MMenuItem({
@@ -256,12 +365,16 @@ class _MMenuItem<T> extends StatelessWidget {
     required this.showLeadingSlot,
     required this.showTrailingSlot,
     required this.autofocus,
+    required this.focusNode,
+    required this.showShortcut,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
+    final pointer = context.theme.density.mode == MuiInputMode.pointer;
+    final double inset = pointer ? 4 : 6;
     final Color fg;
     if (!entry.enabled) {
       fg = scheme.onSurface.withValues(
@@ -279,12 +392,25 @@ class _MMenuItem<T> extends StatelessWidget {
       padding: const .symmetric(vertical: 2),
       child: Material(
         color: selected ? scheme.secondaryContainer : Colors.transparent,
-        borderRadius: MuiRadius.md,
+        borderRadius: MuiRadius.inside(
+          BorderRadius.circular(context.theme.containerRadius(.group)),
+          inset,
+        ),
         clipBehavior: .antiAlias,
         child: MInkWell(
+          autofocus: autofocus,
+          focusNode: focusNode,
           onTap: entry.enabled ? onTap : null,
-          child: Padding(
-            padding: .fromLTRB(showLeadingSlot ? 12 : 14, 10, 12, 10),
+          child: Container(
+            constraints: BoxConstraints(
+              minHeight: context.theme.density.menuItemMin,
+            ),
+            padding: .fromLTRB(
+              showLeadingSlot ? 12 : 14,
+              pointer ? 4 : 10,
+              12,
+              pointer ? 4 : 10,
+            ),
             child: Row(
               children: [
                 if (showLeadingSlot) ...[
@@ -301,19 +427,11 @@ class _MMenuItem<T> extends StatelessWidget {
                     entry.label,
                     maxLines: 1,
                     overflow: .ellipsis,
-                    style:
-                        (selected
-                                ? context.theme.typography.bodyMedium.emphasized
-                                : context
-                                      .theme
-                                      .typography
-                                      .bodyMedium
-                                      .emphasized)
-                            .onSurface
-                            .copyWith(color: fg),
+                    style: context.theme.typography.bodyMedium.emphasized
+                        .withColor(fg),
                   ),
                 ),
-                if (entry.shortcut case final shortcut?) ...[
+                if (entry.shortcut case final shortcut? when showShortcut) ...[
                   const SizedBox(width: 12),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 96),
@@ -330,6 +448,8 @@ class _MMenuItem<T> extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (entry.submenu.isNotEmpty)
+                  Icon(LucideIcons.chevronRight, size: 16, color: fg),
                 if (showTrailingSlot) ...[
                   const SizedBox(width: 12),
                   SizedBox(
@@ -345,69 +465,5 @@ class _MMenuItem<T> extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _MMenuLayout extends SingleChildLayoutDelegate {
-  final Rect anchor;
-  final bool preferAbove;
-  final EdgeInsets screenPadding;
-  final TextDirection textDirection;
-
-  _MMenuLayout({
-    required this.anchor,
-    required this.preferAbove,
-    required this.screenPadding,
-    required this.textDirection,
-  });
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    return BoxConstraints.loose(constraints.biggest)
-        .deflate(const EdgeInsets.all(_kMenuScreenPadding) + screenPadding);
-  }
-
-  @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    final topLimit = _kMenuScreenPadding + screenPadding.top;
-    final bottomLimit =
-        size.height - _kMenuScreenPadding - screenPadding.bottom;
-    final belowSpace = bottomLimit - anchor.bottom;
-    final aboveSpace = anchor.top - topLimit;
-
-    double y;
-    if (!preferAbove && childSize.height <= belowSpace) {
-      y = anchor.bottom + _kMenuAnchorGap;
-    } else if (preferAbove && childSize.height <= aboveSpace) {
-      y = anchor.top - _kMenuAnchorGap - childSize.height;
-    } else if (belowSpace >= aboveSpace) {
-      y = anchor.bottom + _kMenuAnchorGap;
-    } else {
-      y = anchor.top - _kMenuAnchorGap - childSize.height;
-    }
-    y = y.clamp(
-      topLimit,
-      (bottomLimit - childSize.height).clamp(topLimit, bottomLimit),
-    );
-
-    final leftLimit = _kMenuScreenPadding + screenPadding.left;
-    final rightLimit = size.width - _kMenuScreenPadding - screenPadding.right;
-    double x = textDirection == .rtl
-        ? anchor.right - childSize.width
-        : anchor.left;
-    x = x.clamp(
-      leftLimit,
-      (rightLimit - childSize.width).clamp(leftLimit, rightLimit),
-    );
-
-    return Offset(x, y);
-  }
-
-  @override
-  bool shouldRelayout(_MMenuLayout oldDelegate) {
-    return anchor != oldDelegate.anchor ||
-        preferAbove != oldDelegate.preferAbove ||
-        screenPadding != oldDelegate.screenPadding ||
-        textDirection != oldDelegate.textDirection;
   }
 }

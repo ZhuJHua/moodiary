@@ -8,9 +8,38 @@ abstract final class MSheet {
   static Future<T?> show<T>(
     BuildContext context, {
     required WidgetBuilder builder,
+    Object? anchor,
     bool showHandle = true,
     bool barrierDismissible = true,
   }) {
+    final windowClass = MWindowClass.of(context);
+    if (windowClass.isAtLeast(.expanded) && anchor != null) {
+      return MPopover.show<T>(
+        context,
+        anchor: anchor,
+        rootNavigator: true,
+        barrierDismissible: barrierDismissible,
+        builder: (context) => SizedBox(width: 560, child: builder(context)),
+      );
+    }
+    if (windowClass.isAtLeast(.medium)) {
+      return showDialog<T>(
+        context: context,
+        barrierDismissible: barrierDismissible,
+        barrierColor: context.theme.colors.scrim.withValues(alpha: 0.32),
+        builder: (context) => Dialog(
+          constraints: const BoxConstraints.tightFor(width: 560),
+          backgroundColor: context.theme.colors.surfaceContainer,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(
+              context.theme.containerRadius(.modal),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Builder(builder: builder),
+        ),
+      );
+    }
     return showModalBottomSheet<T>(
       context: context,
       useRootNavigator: true,
@@ -40,6 +69,7 @@ abstract final class MSheet {
 
   static Future<T?> notice<T>(
     BuildContext context, {
+    Object? anchor,
     required String title,
     String? subtitle,
     IconData? icon,
@@ -50,6 +80,7 @@ abstract final class MSheet {
   }) {
     return MSheet.show<T>(
       context,
+      anchor: anchor,
       builder: (sheetContext) => MSheetScaffold<T>(
         title: title,
         subtitle: subtitle,
@@ -79,6 +110,7 @@ abstract final class MSheet {
 
   static Future<T?> picker<T>(
     BuildContext context, {
+    Object? anchor,
     required String title,
     String? subtitle,
     IconData? icon,
@@ -89,6 +121,7 @@ abstract final class MSheet {
   }) {
     return MSheet.show<T>(
       context,
+      anchor: anchor,
       builder: (sheetContext) => MSheetScaffold<T>(
         title: title,
         subtitle: subtitle,
