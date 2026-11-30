@@ -1,1 +1,7 @@
-Fixed known issues
+Sync Notice: 2.10.0 upgrades the sync format. Once synced, older versions can no longer sync with the same cloud remote. Please update all devices to 2.10.0.
+
+• Editor improvements: Faster loading and smoother typing, without a separate title field
+• Tags: Add, filter, and manage tags with multi-device sync
+• Writing reminders: Local scheduled reminders for journaling
+• AI Assistant improvements: Option to hide the assistant, set diary date/time, and safer edits
+• Improvements & fixes: Pull-to-sync, attachments in the media library, merge duplicate places, plus stability improvements and bug fixes
