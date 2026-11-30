@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
 class MTimeWheel extends StatefulWidget {
@@ -26,6 +27,17 @@ class _MTimeWheelState extends State<MTimeWheel> {
   int? _pendingHour;
   int? _pendingMinute;
   bool _syncScheduled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (context.theme.density.mode == MuiInputMode.touch &&
+        !_hours.hasClients) {
+      _pendingHour = widget.hour;
+      _pendingMinute = widget.minute;
+      _scheduleSync();
+    }
+  }
 
   @override
   void didUpdateWidget(covariant MTimeWheel oldWidget) {
@@ -75,6 +87,38 @@ class _MTimeWheelState extends State<MTimeWheel> {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
+    if (theme.density.mode == MuiInputMode.pointer) {
+      final labels = MaterialLocalizations.of(context);
+      Widget field(bool hours) => Flexible(
+        child: _TimeField(
+          value: hours ? widget.hour : widget.minute,
+          max: hours ? 23 : 59,
+          label: hours
+              ? labels.timePickerHourLabel
+              : labels.timePickerMinuteLabel,
+          onCommit: (value) => widget.onChanged(
+            hours ? value : widget.hour,
+            hours ? widget.minute : value,
+          ),
+          onStep: (value, direction, accelerated) {
+            final hour = hours ? value : widget.hour;
+            final minute = hours ? widget.minute : value;
+            final step = accelerated
+                ? 10
+                : hours
+                ? 60
+                : 1;
+            final total = (hour * 60 + minute + direction * step) % (24 * 60);
+            widget.onChanged(total ~/ 60, total % 60);
+          },
+        ),
+      );
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [field(true), const Text(':'), field(false)],
+      );
+    }
     Widget column(
       int count,
       FixedExtentScrollController controller,
@@ -161,4 +205,106 @@ class _MTimeWheelState extends State<MTimeWheel> {
       ),
     );
   }
+}
+
+class _TimeField extends StatefulWidget {
+  const _TimeField({
+    required this.value,
+    required this.max,
+    required this.label,
+    required this.onCommit,
+    required this.onStep,
+  });
+  final int value;
+  final int max;
+  final String label;
+  final ValueChanged<int> onCommit;
+  final void Function(int value, int direction, bool accelerated) onStep;
+
+  @override
+  State<_TimeField> createState() => _TimeFieldState();
+}
+
+class _TimeFieldState extends State<_TimeField> {
+  late final _text = TextEditingController(text: _format(widget.value));
+  final _focus = FocusNode();
+  bool _edited = false;
+  String _format(int value) => value.toString().padLeft(2, '0');
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_focusChanged);
+  }
+
+  void _focusChanged() {
+    if (!_focus.hasFocus) _commit();
+  }
+
+  int get _parsed {
+    final value = int.tryParse(_text.text);
+    return value != null && value >= 0 && value <= widget.max
+        ? value
+        : widget.value;
+  }
+
+  void _commit() {
+    if (!_edited) return;
+    _edited = false;
+    final value = _parsed;
+    _text.text = _format(value);
+    if (value != widget.value) widget.onCommit(value);
+  }
+
+  void _step(int direction, bool accelerated) {
+    final value = _parsed;
+    _edited = false;
+    _text.text = _format(value);
+    widget.onStep(value, direction, accelerated);
+  }
+
+  @override
+  void didUpdateWidget(_TimeField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      _edited = false;
+      _text.text = _format(widget.value);
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.enter): _commit,
+      const SingleActivator(LogicalKeyboardKey.numpadEnter): _commit,
+      for (final shift in [false, true]) ...{
+        SingleActivator(LogicalKeyboardKey.arrowUp, shift: shift): () =>
+            _step(1, shift),
+        SingleActivator(LogicalKeyboardKey.arrowDown, shift: shift): () =>
+            _step(-1, shift),
+      },
+    },
+    child: SizedBox(
+      width: 80,
+      child: MField(
+        controller: _text,
+        focusNode: _focus,
+        label: widget.label,
+        minHeight: context.theme.density.fieldMin,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.done,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        showClear: false,
+        onChanged: (_) => _edited = true,
+        onSubmitted: (_) => _commit(),
+      ),
+    ),
+  );
 }
