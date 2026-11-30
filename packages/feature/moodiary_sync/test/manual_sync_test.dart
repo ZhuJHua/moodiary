@@ -199,12 +199,15 @@ void main() {
       addTearDown(guard.dispose);
       late WidgetRef ref;
       late BuildContext context;
+      final navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [syncLoggerProvider.overrideWithValue(logger)],
           child: MaterialApp(
             theme: buildMuiTheme(brightness: .light),
-            builder: FlutterSmartDialog.init(),
+            navigatorKey: navigatorKey,
+            builder: (_, child) =>
+                MToastHost(navigatorKey: navigatorKey, child: child!),
             localizationsDelegates: const [
               ...GlobalMaterialLocalizations.delegates,
               GlobalMuiLocalizations.delegate,
@@ -316,12 +319,15 @@ void main() {
       addTearDown(guard.dispose);
       late WidgetRef ref;
       late BuildContext context;
+      final navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [syncLoggerProvider.overrideWithValue(logger)],
           child: MaterialApp(
             theme: buildMuiTheme(brightness: .light),
-            builder: FlutterSmartDialog.init(),
+            navigatorKey: navigatorKey,
+            builder: (_, child) =>
+                MToastHost(navigatorKey: navigatorKey, child: child!),
             localizationsDelegates: const [
               ...GlobalMaterialLocalizations.delegates,
               GlobalMuiLocalizations.delegate,
@@ -410,12 +416,15 @@ void main() {
       addTearDown(guard.dispose);
       late WidgetRef ref;
       late BuildContext context;
+      final navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [syncLoggerProvider.overrideWithValue(logger)],
           child: MaterialApp(
             theme: buildMuiTheme(brightness: .light),
-            builder: FlutterSmartDialog.init(),
+            navigatorKey: navigatorKey,
+            builder: (_, child) =>
+                MToastHost(navigatorKey: navigatorKey, child: child!),
             localizationsDelegates: const [
               ...GlobalMaterialLocalizations.delegates,
               GlobalMuiLocalizations.delegate,
@@ -465,6 +474,7 @@ void main() {
       late WidgetRef ref;
       late BuildContext context;
       final backend = _Backend();
+      final navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
         ProviderScope(
           retry: (_, _) => null,
@@ -474,7 +484,9 @@ void main() {
           ],
           child: MaterialApp(
             theme: buildMuiTheme(brightness: .light),
-            builder: FlutterSmartDialog.init(),
+            navigatorKey: navigatorKey,
+            builder: (_, child) =>
+                MToastHost(navigatorKey: navigatorKey, child: child!),
             localizationsDelegates: const [
               ...GlobalMaterialLocalizations.delegates,
               GlobalMuiLocalizations.delegate,

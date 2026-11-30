@@ -114,9 +114,10 @@ class Moodiary extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(appSettingsControllerProvider);
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
+    final router = ref.watch(appRouterProvider);
     return MaterialApp.router(
       onGenerateTitle: (context) => context.l10n.common.appName,
-      routerConfig: ref.watch(appRouterProvider),
+      routerConfig: router,
       builder: (context, child) {
         final brightness = switch (settings.themeMode) {
           .light => Brightness.light,
@@ -133,7 +134,23 @@ class Moodiary extends ConsumerWidget {
                 palette: MoodPalette.fromName(palette),
                 child: ReminderNavigation(
                   child: AppLockObserver(
-                    child: FlutterSmartDialog.init()(context, child!),
+                    child: ListenableBuilder(
+                      listenable: router.routerDelegate,
+                      child: child!,
+                      builder: (_, navigator) {
+                        final matches =
+                            router.routerDelegate.currentConfiguration;
+                        final path = matches.lastOrNull?.matchedLocation;
+                        return MToastHost(
+                          navigatorKey: router.routerDelegate.navigatorKey,
+                          obscured: path == LockRoute.path,
+                          bottomInset: path == DiaryHomeRoute.path
+                              ? MGlassNavBar.barExtent
+                              : 0,
+                          child: navigator!,
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
