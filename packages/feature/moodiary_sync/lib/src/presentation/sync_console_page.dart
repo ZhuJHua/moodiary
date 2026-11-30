@@ -32,7 +32,6 @@ class SyncConsolePage extends ConsumerStatefulWidget {
 
 class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
   List<SyncEvent> _events = const [];
-  List<SyncLogEntry>? _entries;
   StreamSubscription<SyncEvent>? _sub;
   bool _loading = true;
   List<SyncEvent> _pending = [];
@@ -49,30 +48,23 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
     super.initState();
     // 先订阅再读文件，否则漏掉订阅期间到达的事件
     _sub = ref.read(syncLoggerProvider).events.listen((event) {
-      if (!mounted || !_sameDay(event.at.toLocal(), _selectedDay)) return;
+      if (!mounted || !_viewingToday) return;
       if (_loading) {
         _pending.add(event);
       } else {
-        setState(() => _setEvents([..._events, event]));
+        setState(() => _events = [..._events, event]);
       }
     });
-    _loadDay(_selectedDay, initial: true);
+    _loadDay(.now());
   }
 
-  void _setEvents(List<SyncEvent> next) {
-    _events = next;
-    _entries = null;
-  }
-
-  Future<void> _loadDay(DateTime day, {bool initial = false}) async {
+  Future<void> _loadDay(DateTime day) async {
     final pending = _pending = [];
-    if (!initial) {
-      setState(() {
-        _selectedDay = day;
-        _loading = true;
-        _setEvents(const []);
-      });
-    }
+    setState(() {
+      _selectedDay = day;
+      _loading = true;
+      _events = const [];
+    });
     List<SyncEvent> fromFile;
     try {
       fromFile = await ref.read(syncLoggerProvider).readDay(day);
@@ -82,7 +74,7 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
     }
     if (!mounted || !identical(pending, _pending)) return;
     setState(() {
-      _setEvents([...fromFile, ...pending]);
+      _events = [...fromFile, ...pending];
       _loading = false;
     });
   }
@@ -134,21 +126,9 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
       isDestructive: true,
     );
     if (!mounted || !confirmed) return;
-    final pending = _pending = [];
-    setState(() {
-      _setEvents(const []);
-      _loading = true;
-    });
-    try {
-      await ref.read(syncLoggerProvider).clearAll();
-    } catch (error, stack) {
-      logger.e('清空同步日志失败', error: error, stackTrace: stack);
-    }
-    if (!mounted || !identical(pending, _pending)) return;
-    setState(() {
-      _setEvents([...pending]);
-      _loading = false;
-    });
+    await ref.read(syncLoggerProvider).clearAll();
+    if (!mounted) return;
+    setState(() => _events = const []);
   }
 
   Future<void> _openSettings() async {
@@ -179,7 +159,7 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
         ref.invalidate(syncStatsProvider);
       }
     });
-    final entries = _entries ??= groupSyncRuns(_events);
+    final entries = groupSyncRuns(_events);
     final visible = _problemsOnly
         ? entries.where((e) => e.hasProblem).toList()
         : entries;
@@ -257,9 +237,7 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
           if (_loading)
             const SliverFillRemaining(
               hasScrollBody: false,
-              child: Center(
-                child: RepaintBoundary(child: CircularProgressIndicator()),
-              ),
+              child: Center(child: CircularProgressIndicator()),
             )
           else if (visible.isEmpty)
             const SliverFillRemaining(hasScrollBody: false, child: _Empty())
@@ -730,9 +708,7 @@ class _ProbeButtonState extends ConsumerState<_ProbeButton> {
           ? const SizedBox(
               width: 18,
               height: 18,
-              child: RepaintBoundary(
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
+              child: CircularProgressIndicator(strokeWidth: 2),
             )
           : Icon(widget.icon, size: 22, color: scheme.outline),
     );

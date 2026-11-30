@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
@@ -16,16 +15,10 @@ void main() {
   });
 
   test(
-    'reads disk events with an isolate-bound listener and open sink',
+    'reads persisted disk events via isolate without capturing SyncLogger',
     () async {
       final logger = await SyncLogger.create();
       addTearDown(logger.dispose);
-      final port = ReceivePort();
-      addTearDown(port.close);
-      final subscription = logger.events.listen((event) {
-        port.sendPort.send(event.kind);
-      });
-      addTearDown(subscription.cancel);
 
       final day = DateTime(2026, 1, 3);
       final events = [

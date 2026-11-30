@@ -153,7 +153,7 @@ class SyncLogger {
     });
   }
 
-  // 必须保持 static，避免嵌套在 _disk.synchronized 闭包内捕获 this（含不可跨 Isolate 的 _sink/_controller）
+  // 必须保持 static，避免嵌套在 _disk.synchronized 闭包内通过外层 Context 捕获 this（_disk 持有的 _Future 不可跨 Isolate 发送）
   static Future<List<SyncEvent>> _parseDayFileInIsolate(String path) =>
       Isolate.run(() => parseDayFile(path));
 
