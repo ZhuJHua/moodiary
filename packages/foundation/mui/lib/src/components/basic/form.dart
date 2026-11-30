@@ -19,7 +19,7 @@ class MField extends StatefulWidget {
 
   final bool expands;
 
-  final double minHeight;
+  final double? minHeight;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final List<TextInputFormatter>? inputFormatters;
@@ -46,7 +46,7 @@ class MField extends StatefulWidget {
     this.maxLength,
     this.maxLines = 1,
     this.expands = false,
-    this.minHeight = kMoodiaryFieldHeight,
+    this.minHeight,
     this.keyboardType,
     this.textInputAction,
     this.inputFormatters,
@@ -69,6 +69,8 @@ class MField extends StatefulWidget {
 
 class _MFieldState extends State<MField> {
   late bool _obscured = widget.obscureText;
+  bool _hovered = false;
+  bool _focused = false;
 
   @override
   void initState() {
@@ -98,7 +100,7 @@ class _MFieldState extends State<MField> {
     if (mounted) setState(() {});
   }
 
-  Widget? _buildTrailing(ColorScheme scheme) {
+  Widget? _buildTrailing(ColorScheme scheme, bool hideClear) {
     if (widget.trailing != null) return widget.trailing;
     if (!widget.enabled) return null;
     if (widget.obscureText) {
@@ -109,7 +111,7 @@ class _MFieldState extends State<MField> {
         onPressed: () => setState(() => _obscured = !_obscured),
       );
     }
-    if (!widget.showClear) return null;
+    if (!widget.showClear || hideClear) return null;
     if (widget.controller.text.isEmpty) return null;
     return IconButton(
       icon: const Icon(LucideIcons.x, size: 18),
@@ -129,9 +131,20 @@ class _MFieldState extends State<MField> {
     final multiline =
         !widget.obscureText && (widget.expands || (widget.maxLines ?? 2) > 1);
     final plain = widget.variant == MFieldVariant.plain;
-    final InputBorder? noBorder = plain ? InputBorder.none : null;
+    final density = context.theme.density;
+    final pointer = density.mode == MuiInputMode.pointer;
+    final decoration = Theme.of(context).inputDecorationTheme;
+    InputBorder? border(InputBorder? themed) {
+      if (plain) return InputBorder.none;
+      if (multiline && themed is OutlineInputBorder) {
+        return themed.copyWith(
+          borderRadius: BorderRadius.circular(context.theme.radii.md),
+        );
+      }
+      return null;
+    }
 
-    final field = TextField(
+    Widget field = TextField(
       controller: widget.controller,
       focusNode: widget.focusNode,
       autofocus: widget.autofocus,
@@ -156,23 +169,42 @@ class _MFieldState extends State<MField> {
         counterText: '',
         constraints: multiline || plain
             ? null
-            : BoxConstraints(minHeight: widget.minHeight),
+            : BoxConstraints(minHeight: widget.minHeight ?? density.fieldMin),
         suffixText: widget.suffixText,
-        suffixIcon: _buildTrailing(scheme),
+        suffixIcon: _buildTrailing(scheme, pointer && !_hovered && !_focused),
+        suffixIconConstraints: pointer && !multiline && !plain
+            ? BoxConstraints(
+                minWidth: density.fieldMin,
+                minHeight: density.fieldMin,
+              )
+            : null,
         filled: plain ? false : null,
         isCollapsed: plain ? true : null,
         contentPadding: plain
             ? (widget.contentPadding ?? EdgeInsets.zero)
-            : widget.contentPadding,
-        border: noBorder,
-        enabledBorder: noBorder,
-        disabledBorder: noBorder,
-        focusedBorder: noBorder,
-        errorBorder: noBorder,
-        focusedErrorBorder: noBorder,
+            : widget.contentPadding ??
+                  (multiline
+                      ? const EdgeInsets.symmetric(horizontal: 16, vertical: 13)
+                      : null),
+        border: border(decoration.border),
+        enabledBorder: border(decoration.enabledBorder),
+        disabledBorder: border(decoration.disabledBorder),
+        focusedBorder: border(decoration.focusedBorder),
+        errorBorder: border(decoration.errorBorder),
+        focusedErrorBorder: border(decoration.focusedErrorBorder),
       ),
     );
 
+    field = MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (focused) => setState(() => _focused = focused),
+        child: field,
+      ),
+    );
     if (widget.label == null) return field;
     return Column(
       crossAxisAlignment: .stretch,
