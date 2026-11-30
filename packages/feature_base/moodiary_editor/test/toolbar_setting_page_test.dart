@@ -39,8 +39,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final row = find.byType(SettingListTile).first;
-      final label = tester.widget<SettingListTile>(row).title as String;
+      final row = find.byType(MListTile).first;
+      final label = tester.widget<MListTile>(row).title;
       expect(
         tester.getSemantics(row).getSemanticsData().flagsCollection.isChecked,
         CheckedState.none,

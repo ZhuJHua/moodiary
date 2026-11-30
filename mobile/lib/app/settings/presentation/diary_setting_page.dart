@@ -32,7 +32,7 @@ class DiarySettingPage extends StatelessWidget {
                   kv: .showWordCount,
                   title: context.l10n.app.showWordCount,
                 ),
-                SettingListTile(
+                MListTile(
                   title: context.l10n.editor.toolbar.settingsTitle,
                   trailing: Icon(
                     LucideIcons.chevronRight,
@@ -80,7 +80,7 @@ class _KvSwitchTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final value = ref.watch(kvValueProvider(kv));
-    return SettingSwitchListTile(
+    return MListTile.switchTile(
       title: title,
       subtitle: subtitle,
       value: value,
@@ -110,7 +110,7 @@ class _GatedKvSwitchTile extends ConsumerWidget {
     if (ready) {
       return _KvSwitchTile(kv: kv, title: title, subtitle: subtitle);
     }
-    return SettingListTile(
+    return MListTile(
       title: title,
       subtitle: context.l10n.app.qweatherRequired,
       trailing: const Switch(value: false, onChanged: null),

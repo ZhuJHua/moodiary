@@ -223,7 +223,7 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
     return Card.filled(
       color: scheme.surfaceContainerLow,
       margin: .zero,
-      child: SettingListTile(
+      child: MListTile(
         isFirst: true,
         isLast: true,
         title: l10n.export.dateRange,

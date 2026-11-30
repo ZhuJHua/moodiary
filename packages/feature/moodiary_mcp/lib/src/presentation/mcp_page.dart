@@ -268,26 +268,26 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
   ) {
     final l10n = context.l10n.app;
     return [
-      SettingSwitchListTile(
+      MListTile.switchTile(
         title: l10n.mcpLanTitle,
-        secondary: const Icon(LucideIcons.wifi),
+        leading: const Icon(LucideIcons.wifi),
         value: lan,
         onChanged: (on) => unawaited(_setLan(on)),
       ),
-      SettingListTile(
+      MListTile(
         title: l10n.mcpPortTitle,
         leading: const Icon(LucideIcons.plug),
         trailing: _value(context, '${_port(state)}'),
         onTap: () => unawaited(_editPort(state)),
       ),
-      SettingListTile(
+      MListTile(
         title: l10n.mcpTokenTitle,
         leading: const Icon(LucideIcons.key),
         trailing: const Icon(LucideIcons.chevronRight),
         onTap: () => unawaited(_openToken()),
       ),
       if (Platform.isAndroid)
-        SettingListTile(
+        MListTile(
           title: l10n.mcpKeepAlivePermissionTitle,
           leading: const Icon(LucideIcons.batteryCharging),
           trailing: Row(

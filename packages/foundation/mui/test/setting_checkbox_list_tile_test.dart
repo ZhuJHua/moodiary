@@ -13,17 +13,17 @@ void main() {
         home: Scaffold(
           body: Column(
             children: [
-              SettingSwitchListTile(
+              MListTile.switchTile(
                 title: 'Switch',
                 value: false,
                 onChanged: (_) => calls.add('switch'),
               ),
-              SettingCheckboxListTile(
+              MListTile.checkbox(
                 title: 'Checkbox',
                 value: false,
                 onChanged: (_) => calls.add('checkbox'),
               ),
-              SettingListTile(title: 'Next', onTap: () => calls.add('next')),
+              MListTile(title: 'Next', onTap: () => calls.add('next')),
             ],
           ),
         ),
@@ -49,7 +49,7 @@ void main() {
           theme: buildMuiTheme(brightness: .light),
           home: Scaffold(
             body: StatefulBuilder(
-              builder: (context, setState) => SettingCheckboxListTile(
+              builder: (context, setState) => MListTile.checkbox(
                 title: 'Clean cache',
                 subtitle: 'Temporary files',
                 value: selected,
@@ -71,7 +71,7 @@ void main() {
   testWidgets('row and round select mark toggle once per tap', (tester) async {
     final calls = <bool>[];
     await pumpTile(tester, onChanged: calls.add);
-    final tile = tester.widget<SettingListTile>(find.byType(SettingListTile));
+    final tile = tester.widget<MListTile>(find.byType(MListTile));
     expect(tile.leading, isNull);
     expect(find.byType(Checkbox), findsNothing);
     expect(mark(tester).selected, isFalse);
@@ -82,10 +82,7 @@ void main() {
     expect(mark(tester).selected, isTrue);
     expect(find.byIcon(LucideIcons.check), findsOneWidget);
     // 选中状态只由勾选标记表达，整行着色会盖住分割线
-    expect(
-      tester.widget<SettingListTile>(find.byType(SettingListTile)).tileColor,
-      isNull,
-    );
+    expect(tester.widget<MListTile>(find.byType(MListTile)).tileColor, isNull);
 
     await tester.tap(find.byType(MSelectMark));
     await tester.pump();
@@ -97,10 +94,7 @@ void main() {
     tester,
   ) async {
     await pumpTile(tester);
-    expect(
-      tester.widget<SettingListTile>(find.byType(SettingListTile)).onTap,
-      isNull,
-    );
+    expect(tester.widget<MInkWell>(find.byType(MInkWell)).onTap, isNull);
     expect(mark(tester).enabled, isFalse);
     await tester.tap(find.text('Clean cache'));
     await tester.pump();
@@ -113,7 +107,7 @@ void main() {
     try {
       await pumpTile(tester, onChanged: (_) {});
       expect(
-        tester.getSemantics(find.byType(SettingCheckboxListTile)),
+        tester.getSemantics(find.byType(MListTile)),
         matchesSemantics(
           label: 'Clean cache\nTemporary files',
           hasCheckedState: true,
@@ -126,7 +120,7 @@ void main() {
       await tester.tap(find.text('Clean cache'));
       await tester.pump();
       expect(
-        tester.getSemantics(find.byType(SettingCheckboxListTile)),
+        tester.getSemantics(find.byType(MListTile)),
         matchesSemantics(
           label: 'Clean cache\nTemporary files',
           hasCheckedState: true,
@@ -138,7 +132,7 @@ void main() {
       );
       await pumpTile(tester);
       expect(
-        tester.getSemantics(find.byType(SettingCheckboxListTile)),
+        tester.getSemantics(find.byType(MListTile)),
         matchesSemantics(
           label: 'Clean cache\nTemporary files',
           hasCheckedState: true,

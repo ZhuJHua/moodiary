@@ -36,7 +36,7 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
 
   @override
   Widget build(BuildContext context) {
-    return SettingListTile(
+    return MListTile(
       isFirst: widget.isFirst,
       isLast: widget.isLast,
       leading: const Icon(LucideIcons.gauge),

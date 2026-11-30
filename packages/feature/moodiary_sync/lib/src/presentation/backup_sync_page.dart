@@ -165,7 +165,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
     return MSliverSettingGroup(
       title: context.l10n.sync.cloudSection,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.method,
           leading: const Icon(LucideIcons.arrowRightLeft),
           trailing: Text(
@@ -174,12 +174,12 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
           ),
           onTap: busy ? null : () => _pickProvider(context, current),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.methodConfig(name: current.label),
           leading: Icon(
             current == .webdav ? LucideIcons.cloud : LucideIcons.database,
           ),
-          subtitle: _backendSubtitle(context, configured),
+          subtitleWidget: _backendSubtitle(context, configured),
           trailing: const Icon(LucideIcons.chevronRight),
           onTap: busy
               ? null
@@ -198,7 +198,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
                 },
         ),
         if (conflicts.contains(current.value))
-          SettingListTile(
+          MListTile(
             title: context.l10n.sync.keyConflictTitle,
             subtitle: context.l10n.sync.keyConflictSubtitle,
             leading: Icon(
@@ -208,14 +208,14 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
             trailing: const Icon(LucideIcons.chevronRight),
             onTap: busy ? null : _unlockRemoteKey,
           ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.testConnection,
           leading: const Icon(LucideIcons.plugZap),
           trailing: const Icon(LucideIcons.chevronRight),
           onTap: configured && !busy ? _testConnection : null,
         ),
         if (status.isRunning)
-          SettingListTile(
+          MListTile(
             title: stopping
                 ? context.l10n.sync.stopping
                 : context.l10n.sync.stop,
@@ -236,7 +236,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
                   },
           )
         else
-          SettingListTile(
+          MListTile(
             title: context.l10n.sync.syncNow,
             subtitle: millis > 0
                 ? context.l10n.sync.lastSync(
@@ -249,7 +249,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
             trailing: const Icon(LucideIcons.chevronRight),
             onTap: configured && !busy ? _syncNow : null,
           ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.logEntry,
           subtitle: context.l10n.sync.logEntrySubtitle,
           leading: const Icon(LucideIcons.history),
@@ -289,7 +289,7 @@ class _LanSection extends StatelessWidget {
     return MSliverSettingGroup(
       title: context.l10n.sync.lanSection,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.lanSend,
           subtitle: context.l10n.sync.lanSendSubtitle,
           leading: const Icon(LucideIcons.radioTower),
@@ -301,7 +301,7 @@ class _LanSection extends StatelessWidget {
             const LanSendRoute().push(context);
           },
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.lanReceive,
           subtitle: context.l10n.sync.lanReceiveSubtitle,
           leading: const Icon(LucideIcons.wifi),
@@ -348,16 +348,16 @@ class _AutoSyncSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.sync.autoSection,
       children: [
-        SettingSwitchListTile(
+        MListTile.switchTile(
           title: context.l10n.sync.autoSync,
           subtitle: context.l10n.sync.autoSyncSubtitleDetail(
             interval: _fmtInterval(seconds),
           ),
-          secondary: const Icon(LucideIcons.refreshCw),
+          leading: const Icon(LucideIcons.refreshCw),
           value: enabled,
           onChanged: (v) => MoodiaryKVs.autoSync.set(v),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.pollInterval,
           subtitle: context.l10n.sync.pollIntervalSubtitle,
           leading: const Icon(LucideIcons.timer),
@@ -433,7 +433,7 @@ class _NetworkSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.sync.networkSection,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.concurrency,
           subtitle: context.l10n.sync.concurrencySubtitle,
           leading: const Icon(LucideIcons.server),

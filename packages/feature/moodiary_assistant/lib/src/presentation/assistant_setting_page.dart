@@ -28,8 +28,8 @@ class AssistantSettingPage extends StatelessWidget {
             slivers: [
               MSliverSettingGroup(
                 children: [
-                  SettingSwitchListTile(
-                    secondary: const Icon(LucideIcons.bot),
+                  MListTile.switchTile(
+                    leading: const Icon(LucideIcons.bot),
                     title: context.l10n.assistant.enableAssistant,
                     subtitle: enabled
                         ? null
@@ -125,7 +125,7 @@ class _ProviderEntryTileState extends ConsumerState<_ProviderEntryTile> {
         : active == null
         ? l10n.assistant.providerEntryEmpty
         : '${active.name} · ${active.defaultModel}';
-    return SettingListTile(
+    return MListTile(
       title: l10n.assistant.modelProviderTitle,
       subtitle: subtitle,
       leading: const Icon(LucideIcons.cloud),
@@ -151,7 +151,7 @@ class _PersonalSectionState extends State<_PersonalSection> {
     return MSliverSettingGroup(
       title: l10n.assistant.personalSectionTitle,
       children: [
-        SettingListTile(
+        MListTile(
           title: l10n.assistant.notesTitle,
           subtitle: notes.isEmpty
               ? l10n.assistant.notesEmpty
@@ -163,7 +163,7 @@ class _PersonalSectionState extends State<_PersonalSection> {
             if (mounted) setState(() {});
           },
         ),
-        SettingListTile(
+        MListTile(
           title: l10n.assistant.memoryTitle,
           subtitle: l10n.assistant.memoryTileSubtitle,
           leading: const Icon(LucideIcons.brain),
@@ -209,7 +209,7 @@ class _ToolSectionState extends State<_ToolSection> {
         MSliverSettingGroup(
           title: l10n.assistant.tool,
           children: [
-            SettingListTile(
+            MListTile(
               title: l10n.assistant.permissionTitle,
               subtitle: permissionModeLabel(l10n, _mode),
               leading: const Icon(LucideIcons.shieldCheck),
@@ -234,7 +234,7 @@ class _ToolSectionState extends State<_ToolSection> {
 
   Widget _toolTile(BuildContext context, AssistantTool tool) {
     final display = assistantToolDisplay(context, tool);
-    return SettingListTile(
+    return MListTile(
       leading: Icon(display.icon),
       title: display.title,
       subtitle: display.description,

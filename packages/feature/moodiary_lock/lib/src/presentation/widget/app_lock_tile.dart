@@ -68,15 +68,15 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
       future: _bioIcon,
       builder: (context, snapshot) {
         final rows = <Widget>[
-          SettingSwitchListTile(
+          MListTile.switchTile(
             title: context.l10n.lock.title,
             subtitle: context.l10n.lock.subtitle,
-            secondary: const Icon(LucideIcons.lock),
+            leading: const Icon(LucideIcons.lock),
             value: lock,
             onChanged: _toggleLock,
           ),
           if (lock) ...[
-            SettingListTile(
+            MListTile(
               title: context.l10n.lock.changePassword,
               leading: const Icon(LucideIcons.keyRound),
               onTap: _changePassword,
@@ -84,10 +84,10 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
             ValueListenableBuilder(
               valueListenable: MoodiaryKVs.lockNow.getNotifier(),
               builder: (context, lockNow, _) {
-                return SettingSwitchListTile(
+                return MListTile.switchTile(
                   title: context.l10n.lock.lockNow,
                   subtitle: context.l10n.lock.lockNowSubtitle,
-                  secondary: const Icon(LucideIcons.lockKeyhole),
+                  leading: const Icon(LucideIcons.lockKeyhole),
                   value: lockNow,
                   onChanged: (v) => MoodiaryKVs.lockNow.set(v),
                 );
@@ -97,10 +97,10 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
               ValueListenableBuilder(
                 valueListenable: MoodiaryKVs.supportBiometrics.getNotifier(),
                 builder: (context, bio, _) {
-                  return SettingSwitchListTile(
+                  return MListTile.switchTile(
                     title: context.l10n.lock.biometric,
                     subtitle: context.l10n.lock.biometricSubtitle,
-                    secondary: Icon(icon),
+                    leading: Icon(icon),
                     value: bio,
                     onChanged: _toggleBiometric,
                   );
@@ -111,7 +111,7 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
         return Column(
           children: [
             for (var i = 0; i < rows.length; i++) ...[
-              if (i > 0) const MSettingDivider(),
+              if (i > 0) const MListDivider(),
               rows[i],
             ],
           ],

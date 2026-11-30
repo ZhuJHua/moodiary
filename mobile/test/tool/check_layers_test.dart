@@ -3,6 +3,25 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../tool/check_layers.dart' as layers;
 
 void main() {
+  test('mui height baseline counts literal arguments including duplicates', () {
+    final keys = layers.muiHeightLiteralKeys('sample.dart', '''
+void build() {
+  SizedBox(height: 12);
+  SizedBox(height:\n12);
+  Box(height: (-2.5));
+  Box(height: size);
+  Box(height: 2 * size);
+  Box(minHeight: 5);
+  print('height: 10'); // SizedBox(height: 8)
+}
+''');
+    expect(keys, [
+      'sample.dart: SizedBox(height: 12) #1',
+      'sample.dart: SizedBox(height: 12) #2',
+      'sample.dart: Box(height: (-2.5)) #1',
+    ]);
+  });
+
   test('manual containers are production violations, not comment matches', () {
     final violations = layers.findManualRootContainerInDart(
       '  // ProviderContainer(\n/// UncontrolledProviderScope(\n'

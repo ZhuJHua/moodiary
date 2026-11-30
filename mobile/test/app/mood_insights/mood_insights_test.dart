@@ -155,10 +155,7 @@ void main() {
         child: _app(router),
       ),
     );
-    final tile = find.widgetWithText(
-      SettingListTile,
-      l10n.diary.tagManagerTitle,
-    );
+    final tile = find.widgetWithText(MListTile, l10n.diary.tagManagerTitle);
     await tester.scrollUntilVisible(
       tile,
       250,
