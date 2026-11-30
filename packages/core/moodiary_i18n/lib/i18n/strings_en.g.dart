@@ -90,6 +90,10 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get sectionDisplay => 'Display';
 	@override String get diarySettings => 'Entry preferences';
 	@override String get themeMode => 'Theme';
+	@override String get interfaceDensity => 'Interface density';
+	@override String get densityAuto => 'Automatic';
+	@override String get densityTouch => 'Comfortable';
+	@override String get densityPointer => 'Compact';
 	@override String get fontStyle => 'Font';
 	@override String get sectionPrivacy => 'Privacy';
 	@override String get backgroundPrivacy => 'Hide content in the app switcher';

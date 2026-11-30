@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
+import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/home/diary_home_page.dart';
+import 'package:moodiary_mobile/app/shell/root_shell.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
@@ -132,6 +134,12 @@ Future<void> _pumpHome(
     retry: (_, _) => null,
     overrides: [
       diaryRepositoryProvider.overrideWithValue(diaries),
+      dashboardControllerProvider.overrideWithBuild(
+        (_, _) => Completer<Never>().future,
+      ),
+      moodInsightsControllerProvider.overrideWithBuild(
+        (_, _) => Completer<Never>().future,
+      ),
       orderedCategoriesProvider.overrideWithValue(const AsyncData([])),
       orderedPlacesProvider.overrideWithValue(const AsyncData([])),
       categoryRepositoryProvider.overrideWithValue(_Categories()),
@@ -171,6 +179,85 @@ Future<void> _pumpHome(
 );
 
 void main() {
+  testWidgets('root shell adapts across widths and keeps the selected tab', (
+    tester,
+  ) async {
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    final diaries = _Diaries();
+    addTearDown(diaries.events.close);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await _pumpHome(
+      tester,
+      diaries: diaries,
+      sync: _Sync(),
+      backend: _Backend(),
+      ready: () async => false,
+      home: (_) => const MobileRootShell(),
+    );
+    await tester.pump();
+    expect(find.byType(MGlassNavBar), findsOneWidget);
+    expect(find.byType(MNavRail), findsNothing);
+    expect(find.byType(MSidebar), findsNothing);
+    final stack = tester.state(find.byType(MLazyIndexedStack));
+    tester.view.padding = const FakeViewPadding(top: 24, left: 40);
+    void expectSafeNavigation(Type type) {
+      final controls = find.descendant(
+        of: find.byType(type),
+        matching: find.byType(MInkWell),
+      );
+      for (final control in [controls.at(0), controls.at(1)]) {
+        final bounds = tester.getRect(control);
+        expect(bounds.left, greaterThanOrEqualTo(40));
+        expect(bounds.top, greaterThanOrEqualTo(24));
+      }
+    }
+
+    tester.view.physicalSize = const Size(900, 844);
+    await tester.pump();
+    expect(find.byType(MGlassNavBar), findsNothing);
+    expect(find.byType(MNavRail), findsOneWidget);
+    expectSafeNavigation(MNavRail);
+    expect(find.byType(MSidebar), findsNothing);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(MNavRail),
+        matching: find.byIcon(LucideIcons.circleUser),
+      ),
+    );
+    await tester.pump();
+    expect(tester.widget<MNavRail>(find.byType(MNavRail)).selectedIndex, 2);
+    expect(
+      tester.widget<MLazyIndexedStack>(find.byType(MLazyIndexedStack)).index,
+      2,
+    );
+    tester.view.physicalSize = const Size(1300, 844);
+    await tester.pump();
+    expect(find.byType(MGlassNavBar), findsNothing);
+    expect(find.byType(MNavRail), findsNothing);
+    final sidebar = tester.widget<MSidebar>(find.byType(MSidebar));
+    expectSafeNavigation(MSidebar);
+    expect(sidebar.selectedIndex, 2);
+    expect(sidebar.newAction!.tooltip, l10n.app.settingsTitle);
+    expect(tester.state(find.byType(MLazyIndexedStack)), same(stack));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(MSidebar),
+        matching: find.byIcon(LucideIcons.bookText),
+      ),
+    );
+    await tester.pump();
+    expect(
+      tester.widget<MSidebar>(find.byType(MSidebar)).newAction!.tooltip,
+      l10n.app.homePageAddDiaryButton,
+    );
+    await tester.tap(find.byTooltip(l10n.diary.allCategories));
+    await tester.pumpAndSettle();
+    expect(find.byType(CategoryDrawer), findsOneWidget);
+  });
+
   testWidgets('all diaries title does not query category counts', (
     tester,
   ) async {

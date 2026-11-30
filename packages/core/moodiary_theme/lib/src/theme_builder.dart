@@ -24,8 +24,11 @@ class BuiltTheme {
   final ({String family, String path})? editorFont;
 
   bool get supportDynamic => systemAccentSeed != null;
-  ThemeData exportTheme(Brightness brightness) =>
-      buildMuiTheme(brightness: brightness, font: fontConfig);
+  ThemeData exportTheme(
+    Brightness brightness, {
+    MuiDensity density = const MuiDensity.touch(),
+  }) =>
+      buildMuiTheme(brightness: brightness, font: fontConfig, density: density);
 }
 
 class ThemeBuilder {
@@ -76,7 +79,10 @@ class ThemeBuilder {
     return unified;
   }
 
-  Future<BuiltTheme> buildTheme({ActiveFontDescriptor? customFont}) async {
+  Future<BuiltTheme> buildTheme({
+    ActiveFontDescriptor? customFont,
+    MuiDensity density = const MuiDensity.touch(),
+  }) async {
     final seed = await (_systemSeed ??= _findDynamicColor());
     final editorFont = customFont == null
         ? null
@@ -98,19 +104,35 @@ class ThemeBuilder {
               _unifyFontWeights(customFont.wghtAxis.cast<String, double>()),
             ),
     );
-    final accent = _resolveAccent(seed);
+    return buildResolvedTheme(
+      systemAccentSeed: seed,
+      font: font,
+      editorFont: editorFont,
+      density: density,
+    );
+  }
+
+  BuiltTheme buildResolvedTheme({
+    Color? systemAccentSeed,
+    MuiFontConfig font = const MuiFontConfig(),
+    ({String family, String path})? editorFont,
+    MuiDensity density = const MuiDensity.touch(),
+  }) {
+    final accent = _resolveAccent(systemAccentSeed);
     return BuiltTheme(
       lightTheme: buildMuiTheme(
         brightness: Brightness.light,
+        density: density,
         accent: accent,
         font: font,
       ),
       darkTheme: buildMuiTheme(
         brightness: Brightness.dark,
+        density: density,
         accent: accent,
         font: font,
       ),
-      systemAccentSeed: seed,
+      systemAccentSeed: systemAccentSeed,
       fontConfig: font,
       editorFont: editorFont,
     );

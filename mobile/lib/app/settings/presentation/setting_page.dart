@@ -144,6 +144,15 @@ class _DisplaySection extends ConsumerWidget {
         ? ThemeAccentMode.values[index]
         : ThemeAccentMode.neutral;
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
+    final density = ref.watch(kvValueProvider(MoodiaryKVs.densityPreference));
+    final densityLabels = {
+      MuiDensityPreference.auto.name: context.l10n.app.densityAuto,
+      MuiDensityPreference.touch.name: context.l10n.app.densityTouch,
+      MuiDensityPreference.pointer.name: context.l10n.app.densityPointer,
+    };
+    final selectedDensity = densityLabels.containsKey(density)
+        ? density
+        : MuiDensityPreference.auto.name;
     return MSliverSettingGroup(
       title: context.l10n.app.sectionDisplay,
       children: [
@@ -158,6 +167,23 @@ class _DisplaySection extends ConsumerWidget {
             context: context,
             builder: (_) => const ThemeModeDialog(),
           ),
+        ),
+        MListTile(
+          title: context.l10n.app.interfaceDensity,
+          leading: _lead(context, LucideIcons.alignJustify),
+          trailing: _value(context, densityLabels[selectedDensity]!),
+          onTap: () async {
+            final choice = await MSheet.picker<String>(
+              context,
+              title: context.l10n.app.interfaceDensity,
+              selected: selectedDensity,
+              options: [
+                for (final option in densityLabels.entries)
+                  MSheetOption(value: option.key, label: option.value),
+              ],
+            );
+            if (choice != null) MoodiaryKVs.densityPreference.set(choice);
+          },
         ),
         MListTile(
           title: context.l10n.app.accentTitle,

@@ -157,6 +157,18 @@ class Translations$app$zh {
 	/// zh: '主题模式'
 	String get themeMode => '主题模式';
 
+	/// zh: '界面密度'
+	String get interfaceDensity => '界面密度';
+
+	/// zh: '自动'
+	String get densityAuto => '自动';
+
+	/// zh: '舒适'
+	String get densityTouch => '舒适';
+
+	/// zh: '紧凑'
+	String get densityPointer => '紧凑';
+
 	/// zh: '字体样式'
 	String get fontStyle => '字体样式';
 

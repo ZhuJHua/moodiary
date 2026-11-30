@@ -57,6 +57,8 @@ enum MoodiaryKVs<T extends Object> {
 
   themeMode<int>(defaultValue: 0),
 
+  densityPreference<String>(defaultValue: 'auto'),
+
   fontTheme<int>(defaultValue: 0),
 
   customFont<String>(defaultValue: ''),

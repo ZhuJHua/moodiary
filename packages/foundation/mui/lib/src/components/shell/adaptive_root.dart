@@ -124,7 +124,7 @@ class _DensityObserverState extends State<_DensityObserver> {
 }
 
 abstract final class MuiThemeAnimation {
-  /// Returns [AnimationStyle.noAnimation] when [next] differs from [previous]
+  /// Returns a zero-duration style when [next] differs from [previous]
   /// only in density, so geometry switches in a single frame instead of being
   /// interpolated by `AnimatedTheme`; returns null otherwise (keep the app's
   /// normal theme animation, e.g. for brightness or accent changes).
@@ -143,6 +143,6 @@ abstract final class MuiThemeAnimation {
         previous.colorScheme == next.colorScheme &&
         previous.textTheme == next.textTheme &&
         before.copyWith(density: after.density) == after;
-    return onlyDensity ? AnimationStyle.noAnimation : null;
+    return onlyDensity ? const AnimationStyle(duration: Duration.zero) : null;
   }
 }

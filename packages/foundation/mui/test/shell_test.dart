@@ -510,7 +510,7 @@ void main() {
     );
     expect(
       MuiThemeAnimation.forDensityChange(touch, pointer),
-      AnimationStyle.noAnimation,
+      const AnimationStyle(duration: Duration.zero),
     );
     expect(MuiThemeAnimation.forDensityChange(touch, touch), isNull);
     expect(
