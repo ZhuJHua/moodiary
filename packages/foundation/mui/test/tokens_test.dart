@@ -2,6 +2,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 
 void main() {
+  test('external focus ring has independent width and gap', () {
+    const borders = MuiBorders();
+    const wider = MuiBorders(focusRing: 4);
+    expect(borders.ring, 1.5);
+    expect(borders.focusRing, 2);
+    expect(borders.ringOffset, 2);
+    expect(borders, isNot(wider));
+    expect(MuiBorders.lerp(borders, wider, 0.5).focusRing, 3);
+  });
   test('同心圆角：内层 = 外层 − 间距', () {
     expect(
       MuiRadius.inside(MuiRadius.xl, 8),

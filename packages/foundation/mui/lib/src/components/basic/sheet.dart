@@ -1,9 +1,5 @@
 import 'package:mui/mui.dart';
 
-const RoundedRectangleBorder _kSheetShape = RoundedRectangleBorder(
-  borderRadius: .vertical(top: .circular(24)),
-);
-
 const double _kSheetActionHeight = 52;
 const double _kSheetActionGap = 12;
 const double _kSheetPadding = 20;
@@ -22,7 +18,11 @@ abstract final class MSheet {
       useSafeArea: true,
       isDismissible: barrierDismissible,
       showDragHandle: showHandle,
-      shape: _kSheetShape,
+      shape: RoundedRectangleBorder(
+        borderRadius: .vertical(
+          top: .circular(context.theme.containerRadius(.modal)),
+        ),
+      ),
       clipBehavior: .antiAlias,
       barrierColor: context.theme.colors.scrim.withValues(alpha: 0.32),
       builder: (sheetContext) => Semantics(

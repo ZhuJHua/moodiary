@@ -142,6 +142,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final colors = theme.colors;
+    final radius = BorderRadius.circular(theme.containerRadius(.group));
     final media = MediaQuery.of(context);
     final action = widget.action;
     final bottom =
@@ -183,9 +184,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                       child: DecoratedBox(
                         decoration: ShapeDecoration(
                           color: colors.surfaceBright,
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: MuiRadius.lg,
-                          ),
+                          shape: RoundedRectangleBorder(borderRadius: radius),
                           shadows: theme.elevations.high,
                         ),
                         child: Padding(
@@ -216,10 +215,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                               if (action != null)
                                 MInkWell(
                                   onTap: _act,
-                                  borderRadius: MuiRadius.inside(
-                                    MuiRadius.lg,
-                                    4,
-                                  ),
+                                  borderRadius: MuiRadius.inside(radius, 4),
                                   child: Container(
                                     height: 40,
                                     alignment: .center,

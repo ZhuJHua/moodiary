@@ -1,3 +1,6 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 
@@ -66,6 +69,357 @@ class _ProbeState extends State<_Probe> {
 }
 
 void main() {
+  testWidgets('list viewport clips a scrolling focus ring and restores it', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      host(
+        MInputScope(
+          child: SizedBox(
+            width: 120,
+            height: 100,
+            child: SingleChildScrollView(
+              controller: controller,
+              child: Column(
+                children: [
+                  const SizedBox(height: 20),
+                  MInkWell(
+                    onTap: () {},
+                    child: const SizedBox(width: 80, height: 40),
+                  ),
+                  const SizedBox(height: 200),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final ring = find.byType(CompositedTransformFollower);
+    final clip = find.descendant(of: ring, matching: find.byType(ClipRect));
+    Rect visible() =>
+        tester.widget<ClipRect>(clip).clipper!.getClip(tester.getSize(clip));
+    expect(tester.getSize(clip), const Size(88, 48));
+    final painter = find.descendant(
+      of: clip,
+      matching: find.byType(CustomPaint),
+    );
+    expect(
+      painter,
+      paints..rrect(
+        strokeWidth: 2,
+        rrect: RRect.fromRectAndRadius(
+          const Rect.fromLTWH(1, 1, 86, 46),
+          const Radius.circular(3),
+        ),
+      ),
+    );
+    expect(visible(), const Rect.fromLTWH(0, 0, 88, 48));
+    controller.jumpTo(30);
+    await tester.pump();
+    expect(visible(), const Rect.fromLTRB(0, 14, 88, 48));
+    expect(clip, paints..clipRect(rect: visible()));
+    controller.jumpTo(80);
+    await tester.pump();
+    expect(visible().isEmpty, isTrue);
+    expect(clip, paints..clipRect(rect: visible()));
+    controller.jumpTo(0);
+    await tester.pump();
+    expect(visible(), const Rect.fromLTWH(0, 0, 88, 48));
+    expect(clip, paints..clipRect(rect: visible()));
+  });
+  testWidgets(
+    'touch drags starting on a foreground button respect its hit behavior',
+    (tester) async {
+      var drags = 0;
+      for (final active in [true, false]) {
+        await tester.pumpWidget(
+          host(
+            Stack(
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onVerticalDragStart: (_) => drags++,
+                  ),
+                ),
+                Center(
+                  child: MInkWell(
+                    onTap: active ? () {} : null,
+                    child: const SizedBox.square(dimension: 48),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.dragFrom(
+          tester.getCenter(find.byType(MInkWell)),
+          const Offset(0, 100),
+        );
+        expect(drags, active ? 0 : 1);
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets(
+    'filled circle button uses its foreground for mouse hover and touch press',
+    (tester) async {
+      await tester.pumpWidget(
+        host(MCircleButton(icon: const SizedBox(), onPressed: () {})),
+      );
+      final ink = find.byType(MInkWell);
+      final theme = tester.element(ink).theme;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(ink));
+      await tester.pumpAndSettle();
+      expect(
+        overlayColorOf(tester, ink),
+        theme.colors.onPrimary.withValues(alpha: theme.states.hoverOpacity),
+      );
+      final touch = await tester.startGesture(tester.getCenter(ink));
+      await tester.pump();
+      expect(
+        find.descendant(of: ink, matching: find.byType(ColoredBox)),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(
+        overlayColorOf(tester, ink),
+        theme.colors.onPrimary.withValues(alpha: theme.states.pressedOpacity),
+      );
+      expect(isPressed(tester, ink), isTrue);
+      await touch.up();
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+    },
+  );
+  testWidgets('macOS control-click invokes only the secondary callback', (
+    tester,
+  ) async {
+    Offset? position;
+    var taps = 0;
+    var longPresses = 0;
+    await tester.pumpWidget(
+      host(
+        MInkWell(
+          onTap: () => taps++,
+          onLongPress: () => longPresses++,
+          onSecondaryTapAt: (value) => position = value,
+          child: const SizedBox(width: 100, height: 40),
+        ),
+      ),
+    );
+    final point = tester.getCenter(find.byType(MInkWell));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    final mouse = await tester.startGesture(
+      point,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump(const Duration(milliseconds: 800));
+    await mouse.up();
+    expect(longPresses, 0);
+    expect(taps, 0);
+    expect(position, point);
+    await tester.pumpAndSettle();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  testWidgets('mouse hover animates the overlay and selects the cursor', (
+    tester,
+  ) async {
+    Future<void> mount(bool enabled) => tester.pumpWidget(
+      host(
+        MInkWell(
+          enabled: enabled,
+          onTap: () {},
+          child: const SizedBox(width: 100, height: 40),
+        ),
+      ),
+    );
+    await mount(true);
+    final ink = find.byType(MInkWell);
+    final overlay = find.descendant(
+      of: find.descendant(
+        of: ink,
+        matching: find.byType(TweenAnimationBuilder<double>),
+      ),
+      matching: find.byType(ColoredBox),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(ink));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ColoredBox>(overlay).color.a, closeTo(0.08, 0.002));
+    MouseCursor? cursor() =>
+        RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1);
+    expect(cursor(), SystemMouseCursors.click);
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(overlay, findsNothing);
+    await mount(false);
+    await mouse.moveTo(tester.getCenter(ink));
+    await tester.pumpAndSettle();
+    expect(cursor(), SystemMouseCursors.basic);
+    expect(overlay, findsNothing);
+    await mouse.removePointer();
+  });
+
+  testWidgets(
+    'one keyboard stop activates once and draws outside the parent clip',
+    (tester) async {
+      final node = FocusNode();
+      final empty = FocusNode();
+      addTearDown(node.dispose);
+      addTearDown(empty.dispose);
+      var taps = 0;
+      await tester.pumpWidget(
+        host(
+          MInputScope(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MInkWell(focusNode: empty, child: const SizedBox(height: 20)),
+                ClipRRect(
+                  child: MInkWell(
+                    onTap: () => taps++,
+                    focusNode: node,
+                    child: const SizedBox(width: 80, height: 40),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final ink = find.byType(MInkWell).last;
+      final ring = find.byType(CompositedTransformFollower);
+      final mouse = await tester.startGesture(
+        tester.getCenter(ink),
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(node.hasPrimaryFocus, isTrue);
+      expect(ring, findsNothing);
+      node.unfocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(empty.canRequestFocus, isFalse);
+      expect(node.hasPrimaryFocus, isTrue);
+      expect(ring, findsOneWidget);
+      final clip = tester.renderObject(find.byType(ClipRRect));
+      for (
+        RenderObject? ancestor = tester.renderObject(ring);
+        ancestor != null;
+        ancestor = ancestor.parent
+      ) {
+        expect(ancestor, isNot(same(clip)));
+      }
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      expect(taps, 2);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(taps, 3);
+    },
+  );
+
+  testWidgets(
+    'secondary tap reports global coordinates and preserves primary action',
+    (tester) async {
+      Offset? position;
+      var taps = 0;
+      await tester.pumpWidget(
+        host(
+          MInkWell(
+            onTap: () => taps++,
+            onSecondaryTapAt: (value) => position = value,
+            child: const SizedBox(width: 80, height: 40),
+          ),
+        ),
+      );
+      final point =
+          tester.getCenter(find.byType(MInkWell)) + const Offset(5, 6);
+      final mouse = await tester.startGesture(
+        point,
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await mouse.up();
+      expect(position, point);
+      expect(taps, 0);
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'keyboard highlight uses the content color and none removes the indicator',
+    (tester) async {
+      Future<void> mount(MFocusIndicator indicator) => tester.pumpWidget(
+        host(
+          MInputScope(
+            child: IconTheme(
+              data: const IconThemeData(color: Color(0xff123456)),
+              child: DefaultTextStyle(
+                style: const TextStyle(color: Color(0xff654321)),
+                child: MInkWell.fade(
+                  onTap: () {},
+                  focusIndicator: indicator,
+                  child: const SizedBox(width: 100, height: 40),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await mount(MFocusIndicator.highlight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final overlay = find.descendant(
+        of: find.byType(MInkWell),
+        matching: find.byType(ColoredBox),
+      );
+      expect(
+        tester.widget<ColoredBox>(overlay).color,
+        const Color(0xff123456).withValues(alpha: 0.10),
+      );
+      expect(find.byType(CompositedTransformFollower), findsNothing);
+      await mount(MFocusIndicator.none);
+      await tester.pumpAndSettle();
+      expect(overlay, findsNothing);
+      expect(find.byType(CompositedTransformFollower), findsNothing);
+    },
+  );
+
+  testWidgets('touch semantics keep the GestureDetector node count', (
+    tester,
+  ) async {
+    const label = Text('Open');
+    final semantics = tester.ensureSemantics();
+    int count(SemanticsNode node) =>
+        1 +
+        node
+            .debugListChildrenInOrder(DebugSemanticsDumpOrder.traversalOrder)
+            .fold<int>(0, (total, child) => total + count(child));
+    int nodes() => count(
+      tester
+          .renderObject(find.byType(Scaffold))
+          .owner!
+          .semanticsOwner!
+          .rootSemanticsNode!,
+    );
+    await tester.pumpWidget(host(GestureDetector(onTap: () {}, child: label)));
+    final before = nodes();
+    await tester.pumpWidget(host(MInkWell(onTap: () {}, child: label)));
+    expect(nodes(), before);
+    semantics.dispose();
+  });
   testWidgets('按下出现遮罩，快速点按也至少留 100ms 再淡出', (tester) async {
     var taps = 0;
     await tester.pumpWidget(

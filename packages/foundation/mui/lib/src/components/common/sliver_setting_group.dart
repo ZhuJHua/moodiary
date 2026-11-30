@@ -17,7 +17,7 @@ class MSliverSettingGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final radius = Radius.circular(theme.radii.lg);
+    final radius = Radius.circular(theme.containerRadius(.group));
     final last = children.length - 1;
 
     Widget item(int i) {

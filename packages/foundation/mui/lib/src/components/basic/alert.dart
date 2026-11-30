@@ -282,7 +282,7 @@ class _AlertScaffold extends StatelessWidget {
               elevation: 8,
               shadowColor: context.theme.colors.shadow.withValues(alpha: 0.24),
               surfaceTintColor: Colors.transparent,
-              borderRadius: MuiRadius.xl,
+              borderRadius: .circular(context.theme.containerRadius(.modal)),
               clipBehavior: .antiAlias,
               child: child,
             ),
