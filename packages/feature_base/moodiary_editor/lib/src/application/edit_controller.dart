@@ -224,20 +224,34 @@ class EditController extends _$EditController {
     }
   }
 
-  Future<DraftSaveResult> autoSave() async {
+  Future<DraftSaveResult> autoSave({
+    ({String content, String contentText})? finalEdit,
+  }) async {
     final operationRef = ref;
-    while (_inFlight != null) {
-      await _inFlight;
-      if (!operationRef.mounted) return .failed;
-    }
-    final repository = operationRef.read(diaryRepositoryProvider);
     final keepAlive = operationRef.keepAlive();
-    final future = _doAutoSave(operationRef, repository);
-    _inFlight = future;
     try {
-      return await future;
+      if (finalEdit != null) {
+        _latest = _latest?.copyWith(
+          content: finalEdit.content,
+          contentText: finalEdit.contentText,
+        );
+      }
+      while (_inFlight != null) {
+        await _inFlight;
+        if (!operationRef.mounted) return .failed;
+      }
+      final repository = operationRef.read(diaryRepositoryProvider);
+      // 销毁期落盘放到微任务，避免树锁定时触发监听
+      final future = finalEdit == null
+          ? _doAutoSave(operationRef, repository)
+          : Future.microtask(() => _doAutoSave(operationRef, repository));
+      _inFlight = future;
+      try {
+        return await future;
+      } finally {
+        if (identical(_inFlight, future)) _inFlight = null;
+      }
     } finally {
-      if (identical(_inFlight, future)) _inFlight = null;
       keepAlive.close();
     }
   }

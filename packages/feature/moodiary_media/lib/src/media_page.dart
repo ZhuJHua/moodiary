@@ -146,6 +146,7 @@ class _MediaBody extends ConsumerWidget {
               : null,
           onRefresh: () async {
             if (type == .file) ref.invalidate(attachmentSizeProvider);
+            if (type == .audio) ref.invalidate(audioDurationProvider);
             await ref.read(provider.notifier).refresh();
             return const MRefreshOutcome();
           },

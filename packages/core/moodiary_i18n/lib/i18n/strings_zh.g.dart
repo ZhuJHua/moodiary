@@ -475,8 +475,8 @@ class Translations$app$zh {
 	/// zh: '压测数据'
 	String get stressDialogTitle => '压测数据';
 
-	/// zh: '用于知识图谱等极限性能测试。每篇随机链接 {min}–{max} 篇其它日记，标题以「{prefix}」开头，可一键清除。'
-	String stressDialogMessage({required Object min, required Object max, required Object prefix}) => '用于知识图谱等极限性能测试。每篇随机链接 ${min}–${max} 篇其它日记，标题以「${prefix}」开头，可一键清除。';
+	/// zh: '用于知识图谱等极限性能测试。每篇随机链接 {min}–{max} 篇其它日记，正文首行以「{prefix}」开头，可一键清除。'
+	String stressDialogMessage({required Object min, required Object max, required Object prefix}) => '用于知识图谱等极限性能测试。每篇随机链接 ${min}–${max} 篇其它日记，正文首行以「${prefix}」开头，可一键清除。';
 
 	/// zh: '清除压测'
 	String get stressClear => '清除压测';

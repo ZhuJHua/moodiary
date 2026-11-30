@@ -1121,7 +1121,7 @@ class DiaryRepository {
   static const _graphPreviewChars = 24;
 
   static String? _graphPreview(String contentText) {
-    final flat = MediaMarkup.strip(contentText)
+    final flat = MediaMarkup.body(contentText)
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (flat.isEmpty) return null;

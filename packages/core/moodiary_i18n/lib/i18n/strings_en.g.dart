@@ -196,7 +196,7 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get stressTitle => 'Stress-test data (debug)';
 	@override String get stressSubtitle => 'Generate or remove randomly linked entries for graph performance tests';
 	@override String get stressDialogTitle => 'Stress-test data';
-	@override String stressDialogMessage({required Object min, required Object max, required Object prefix}) => 'For pushing the knowledge graph and friends to their limits. Each entry links to ${min}–${max} random others and its title starts with “${prefix}”, so they can all be removed in one go.';
+	@override String stressDialogMessage({required Object min, required Object max, required Object prefix}) => 'For pushing the knowledge graph and friends to their limits. Each entry links to ${min}–${max} random others and starts with “${prefix}”, so they can all be removed in one go.';
 	@override String get stressClear => 'Remove';
 	@override String get stressGenerate => 'Generate';
 	@override String get stressCountTitle => 'How many';

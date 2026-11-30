@@ -36,8 +36,6 @@
 	<string>开启应用锁后，Moodiary 使用面容 ID 解锁 App。</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Moodiary 使用本地网络，在同一 Wi-Fi 下与你的其它设备互传日记数据。</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Moodiary 仅在你使用 App 时获取位置，用于为日记添加地点和天气，不会在后台追踪你的位置。</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Moodiary 在你使用 App 时获取位置，用于为日记添加地点和天气。</string>
 	<key>NSMicrophoneUsageDescription</key>

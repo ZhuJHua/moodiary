@@ -52,7 +52,11 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
 
   _Mode _mode = .read;
 
+  bool _active = true;
+
   bool _dirty = false;
+
+  ({String content, String contentText})? _exitEdit;
 
   int _editRevision = 0;
 
@@ -84,6 +88,8 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
 
   bool _selfReplace = false;
 
+  int _routeRevision = 0;
+
   Diary? _hopTarget;
 
   String? _shownContent;
@@ -108,7 +114,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   final _characterCount = ValueNotifier<int?>(null);
   bool _statusBarMounted = false;
 
-  EditControllerProvider get _provider => editControllerProvider(
+  late EditControllerProvider _provider = _routeProvider;
+
+  EditControllerProvider get _routeProvider => editControllerProvider(
     widget.diaryId,
     defaultType: .tiptap,
     defaultCategoryId: widget.initialCategoryId,
@@ -173,6 +181,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   @override
   void didPop() {
     unawaited(_editorController.blur());
+    unawaited(_editorController.flush());
     FocusManager.instance.primaryFocus?.unfocus();
   }
 
@@ -180,15 +189,17 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   void didUpdateWidget(covariant DiaryPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.diaryId == widget.diaryId) return;
+    final revision = ++_routeRevision;
     final self = _selfReplace;
     _selfReplace = false;
     final newId = widget.diaryId;
     if (newId == null) return;
-    if (!self) {
-      _hops.reset(newId);
-      unawaited(_applyExternalSwap(newId));
+    if (self) {
+      _onDiaryChanged(newId);
+    } else {
+      // flush 可能更新 Riverpod 状态，放到 build 外执行
+      unawaited(Future.microtask(() => _applyExternalSwap(newId, revision)));
     }
-    _onDiaryChanged(newId);
   }
 
   void _onDiaryChanged(String newId) {
@@ -200,7 +211,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     }
     _guardId = newId;
     if (oldId != newId) _registry.open(newId);
-    _notifier = ref.read(_provider.notifier);
+    _provider = _routeProvider;
     _mode = widget.startInEdit ? .edit : .read;
     _dirty = false;
     _saveStatus = 'idle';
@@ -223,11 +234,25 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     _editingId = id;
   }
 
-  Future<void> _applyExternalSwap(String id) async {
+  Future<void> _applyExternalSwap(String id, int revision) async {
+    if (!_active || revision != _routeRevision) return;
+    await _editorController.flush();
+    if (!_active || revision != _routeRevision) return;
+    if (_dirty) unawaited(_notifier.autoSave());
+    setState(() {
+      _hops.reset(id);
+      _hopTarget = null;
+      _onDiaryChanged(id);
+    });
     final target = await ref
         .read(diaryRepositoryProvider)
         .getDiaryByBusinessId(id);
-    if (!mounted || target == null) return;
+    if (!_active ||
+        widget.diaryId != id ||
+        revision != _routeRevision ||
+        target == null) {
+      return;
+    }
     setState(() => _hopTarget = target);
     _shownContent = target.content;
     await _editorController.swapDocument(
@@ -237,8 +262,12 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   }
 
   void _followExternalEdit(Diary diary) {
-    if (_mode != .read || diary.id != _guardId) return;
+    final targetId = _hopTarget?.id ?? _guardId;
+    if (!_active || _mode != .read || diary.id != targetId) return;
     if (diary.content == _shownContent) return;
+    if (_hopTarget?.id == diary.id) {
+      setState(() => _hopTarget = diary);
+    }
     _shownContent = diary.content;
     unawaited(
       _editorController.swapDocument(
@@ -246,6 +275,18 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         contentText: diary.contentText,
       ),
     );
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _active = true;
+  }
+
+  @override
+  void deactivate() {
+    _active = false;
+    super.deactivate();
   }
 
   @override
@@ -266,7 +307,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     // ignore: discarded_futures
     () async {
       try {
-        if (_dirty) await _notifier.autoSave();
+        if (_dirty) await _notifier.autoSave(finalEdit: _exitEdit);
       } finally {
         guardSub?.close();
         if (guardId != null) _registry.close(guardId);
@@ -293,8 +334,13 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
 
   void _onContentChanged(String content, String plain) {
     _shownContent = content;
-    ref.read(_provider.notifier).changeContent(content, contentText: plain);
     _markDirty();
+    if (!_active) {
+      // 树销毁阶段不能改 state，暂存末次快照交由 dispose 落盘
+      _exitEdit = (content: content, contentText: plain);
+      return;
+    }
+    _notifier.changeContent(content, contentText: plain);
     _scheduleAutoSave();
   }
 
@@ -304,20 +350,21 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   }
 
   void _scheduleAutoSave() {
-    if (_mode != .edit) return;
+    if (!_active || _mode != .edit) return;
     _autoSaveTimer?.cancel();
     _autoSaveTimer = Timer(_autoSaveDebounce, _flushAutoSave);
   }
 
   Future<void> _flushAutoSave() async {
+    if (!_active) return;
     final notifier = _notifier;
-    if (mounted) setState(() => _saveStatus = 'saving');
+    setState(() => _saveStatus = 'saving');
     while (true) {
       _autoSaveTimer?.cancel();
       _autoSaveTimer = null;
       final revision = _editRevision;
       final result = await notifier.autoSave();
-      if (!mounted || !identical(notifier, _notifier)) return;
+      if (!_active || !identical(notifier, _notifier)) return;
       final ok = result == .saved;
       if (ok && revision != _editRevision) continue;
       if (ok) _dirty = false;
@@ -576,10 +623,12 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     ref.listen(categoryControllerProvider, (_, _) {});
     ref.listen(orderedPlacesProvider, (_, _) {});
     final editAsync = ref.watch(_provider);
-    if (editAsync.hasValue && _hopTarget?.id == widget.diaryId) {
+    _notifier = ref.read(_provider.notifier);
+    if (_hopTarget case final target?
+        when target.id == widget.diaryId && editAsync.value?.id == target.id) {
       _hopTarget = null;
     }
-    final diary = editAsync.value ?? _hopTarget;
+    final diary = _hopTarget ?? editAsync.value;
     if (diary == null) _statusBarMounted = false;
     final panel = _editorController.panel;
     return ListenableBuilder(
