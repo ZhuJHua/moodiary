@@ -2,6 +2,72 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.10.0] - 2026-11-30
+
+> [!WARNING]
+> **升级提醒：旧版数据库迁移移除 & 同步升级**
+>
+> **1. 移除旧版（Isar）数据库迁移（仅影响 Android 2.7.3 及更早版本）** (#421)
+> - **2.8.1 及以后版本**不受影响，可直接升级。
+> - **2.7.3 及更早版本**请先**覆盖安装 2.9.2** 并打开完成迁移，再升级 2.10.0。
+> - **已直接安装 2.10.0** 的用户会看到提示页（旧数据完好保留），可选择放弃旧数据，或按以下方式恢复：
+>   1. 导出备份并保存到应用外，卸载心绪日记 2.10.0，保留备份文件。
+>   2. 安装 2.7.3，导入刚刚保存的 ZIP 备份。
+>   3. 覆盖安装 2.9.2，打开应用并完成数据迁移。
+>   4. 覆盖安装 2.10.0。
+> - **2.7.3 及更早版本的备份 ZIP 无法直接导入 2.10.0**，需先在 2.7.3 导入后再升级至 2.9.2 完成迁移。
+>
+> **2. 同步格式升级** (#406)
+> - 云端同步（v4）、局域网传输（v5）及本地备份格式已升级。2.10.0 首次同步云端后会自动升级远端格式，**2.9.2 及更早版本将无法再同步或进行局域网传输**，请将所有设备更新至 2.10.0。
+
+### 更新内容
+
+- **编辑器体验优化**：重构编辑器，打开与输入更流畅，取消独立标题栏 (#387, #434, #435)
+- **标签功能**：支持添加、筛选、管理标签并跨设备同步 (#406, #408)
+- **写日记提醒**：新增本地定时提醒 (#396)
+- **AI 助手与 MCP**：新增隐藏助手开关；支持设置日记时间；Android 新增本地 MCP 服务 (#385, #402, #405)
+- **更多功能与优化**：新增下拉同步、媒体库查看附件与合并地点，优化首页加载与滑动体验 (#331, #365, #428, #429, #430)
+
+### 问题修复
+
+- 修复 AI 助手编辑日记时可能丢失原有内容，以及工具审批预览中时间与已删分类显示异常的问题 (#401, #436)
+- 修复退出或切换日记时末次编辑未能及时保存，以及阅读模式下拖选文本手柄异常的问题 (#436)
+- 修复 iOS 端本地 AI 模型（ONNX Runtime）无法下载及定位偶发返回无效缓存的问题 (#418, #436)
+- 修复首页分页加载不稳定、部分页面应用锁判断异常及媒体库刷新后音频时长未更新的问题 (#428, #436)
+
+---
+
+> [!WARNING]
+> **Important: Legacy Database Migration Removed & Sync Upgrade**
+>
+> **1. Legacy (Isar) migration removed (Android 2.7.3 and earlier only)** (#421)
+> - Users on **2.8.1 or later** are unaffected and can update directly.
+> - Users on **2.7.3 or earlier** must first **update to 2.9.2 without uninstalling**, open the app to finish migrating, then update to 2.10.0.
+> - If you **already installed 2.10.0 directly**, a notice screen will appear with your old data intact. You can continue without it, or recover it:
+>   1. Export and save the backup outside the app, then uninstall Moodiary 2.10.0 while keeping the backup file.
+>   2. Install version 2.7.3 and import the backup ZIP.
+>   3. Update to 2.9.2 without uninstalling. Open the app and finish the migration.
+>   4. Update to 2.10.0 without uninstalling.
+> - **Backup ZIPs from 2.7.3 or earlier cannot be imported directly into 2.10.0**; restore in 2.7.3 and upgrade through 2.9.2 first.
+>
+> **2. Sync format upgrade** (#406)
+> - Cloud sync (v4), LAN transfer (v5), and local backup formats have been upgraded. Once 2.10.0 syncs with your cloud remote, **2.9.2 and earlier can no longer sync with it or transfer over LAN**. Please update all devices to 2.10.0.
+
+### What's New
+
+- **Editor improvements**: Rebuilt editor for faster loading and smoother typing, without a separate title field (#387, #434, #435)
+- **Tags**: Add, filter, and manage tags with multi-device sync (#406, #408)
+- **Writing reminders**: Local scheduled reminders for journaling (#396)
+- **AI Assistant & MCP**: Option to hide the assistant, set diary date/time, and local MCP server on Android (#385, #402, #405)
+- **More improvements**: Pull-to-sync, attachments in the media library, merge duplicate places, and faster home scrolling (#331, #365, #428, #429, #430)
+
+### Bug Fixes
+
+- Fixed AI assistant edits potentially losing existing diary content, and fixed time/deleted-category display in tool approval previews (#401, #436)
+- Fixed final edits sometimes not saving when leaving or switching diaries, and fixed text selection handles in read mode (#436)
+- Fixed on-device AI model (ONNX Runtime) downloads on iOS and invalid cached location readings (#418, #436)
+- Fixed home pagination instability, app lock detection on certain routes, and stale audio durations after refreshing the media library (#428, #436)
+
 ## [2.9.2] - 2026-11-02
 
 ### 🚀 Features
