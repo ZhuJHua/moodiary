@@ -33,3 +33,4 @@ common/time_wheel.dart: Container(height: 44) #1
 common/time_wheel.dart: SizedBox(height: 176) #1
 common/video/video_playback_port.dart: VideoPortSnapshot(height: 0) #1
 shell/navigation.dart: Container(height: 40) #1
+shell/navigation.dart: Container(height: rail ? 36 : null) #1

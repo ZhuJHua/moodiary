@@ -12,6 +12,8 @@ void build() {
   Box(height: size);
   Box(height: 2 * size);
   Box(minHeight: 5);
+  Box(height: rail ? 36 : null);
+  Box(height: rail ? size : null);
   print('height: 10'); // SizedBox(height: 8)
 }
 ''');
@@ -19,6 +21,7 @@ void build() {
       'sample.dart: SizedBox(height: 12) #1',
       'sample.dart: SizedBox(height: 12) #2',
       'sample.dart: Box(height: (-2.5)) #1',
+      'sample.dart: Box(height: rail ? 36 : null) #1',
     ]);
   });
 
