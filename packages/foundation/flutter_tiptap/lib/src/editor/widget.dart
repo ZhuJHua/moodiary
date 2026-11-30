@@ -328,11 +328,16 @@ class TiptapEditorState extends State<TiptapEditor>
 
   // A range and its menu belong to the mode they were picked in.
   void _dropRange() {
+    if (_dragging) _endDrag(showMenu: false);
     _hideContextMenu();
     _hideCaretHandle();
     final selection = widget.controller.state.selection;
     if (selection is m.TextSelection && !selection.empty) {
       widget.controller.setSelection(m.TextSelection(selection.head));
+    } else if (selection is m.AllSelection) {
+      widget.controller.setSelection(
+        m.Selection.near(widget.controller.state.doc, selection.to, bias: -1),
+      );
     } else if (selection is m.NodeSelection) {
       widget.controller.setSelection(
         m.Selection.beside(widget.controller.state.doc, selection.to),
@@ -548,8 +553,9 @@ class TiptapEditorState extends State<TiptapEditor>
     return _touch &&
         selection is! m.NodeSelection &&
         selection is! m.GapSelection &&
-        _focusNode.hasPrimaryFocus &&
-        !(widget.readOnly && selection.empty);
+        (widget.readOnly
+            ? (!selection.empty || (_dragging && !_dragCollapsed))
+            : _focusNode.hasPrimaryFocus);
   }
 
   // The caret ring and the end handle hang below the line; keep them in view.
@@ -846,9 +852,12 @@ class TiptapEditorState extends State<TiptapEditor>
                               _handle(
                                 selection.from,
                                 start: true,
-                                collapsed: selection.empty,
+                                collapsed:
+                                    selection.empty &&
+                                    !(_dragging && !_dragCollapsed),
                               ),
-                              if (!selection.empty)
+                              if (!selection.empty ||
+                                  (_dragging && !_dragCollapsed))
                                 _handle(
                                   selection.to,
                                   start: false,
