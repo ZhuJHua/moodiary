@@ -7,8 +7,11 @@ export 'package:material_ui/material_ui.dart';
 export 'package:skeletonizer/skeletonizer.dart' show Skeleton, Bone;
 
 export 'src/components.dart';
+export 'src/components/basic/tooltip.dart';
+export 'src/components/common/blocking_task.dart';
 export 'src/foundation/input_mode.dart';
 export 'src/foundation/offscreen_size.dart';
+export 'src/foundation/shortcuts.dart';
 export 'src/foundation/window_class.dart';
 export 'src/i18n/localizations.dart';
 export 'src/themes/build.dart';
