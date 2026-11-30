@@ -9,6 +9,27 @@ import 'tag_repository.dart';
 part 'tag_catalog.g.dart';
 
 @riverpod
+Future<Map<String, Tag>> tagsById(Ref ref) async {
+  final repo = ref.watch(tagRepositoryProvider);
+  Timer? timer;
+  final sub = repo.tagEvents.listen((event) {
+    timer?.cancel();
+    if (event.fromSync) {
+      timer = Timer(const Duration(milliseconds: 200), ref.invalidateSelf);
+    } else {
+      ref.invalidateSelf();
+    }
+  });
+  ref.onDispose(() {
+    timer?.cancel();
+    sub.cancel();
+  });
+  return {
+    for (final tag in await repo.getAllTags(includeDeleted: true)) tag.id: tag,
+  };
+}
+
+@riverpod
 Future<({Map<String, Tag> byId, List<TagUsage> usage})> tagCatalog(
   Ref ref,
 ) async {
@@ -19,23 +40,18 @@ Future<({Map<String, Tag> byId, List<TagUsage> usage})> tagCatalog(
     timer = Timer(const Duration(milliseconds: 200), ref.invalidateSelf);
   }
 
-  final tags = repo.tagEvents.listen(invalidate);
   final diaries = ref
       .watch(diaryRepositoryProvider)
       .diaryEvents
       .listen(invalidate);
   ref.onDispose(() {
     timer?.cancel();
-    tags.cancel();
     diaries.cancel();
   });
-  return (
-    byId: {
-      for (final tag in await repo.getAllTags(includeDeleted: true))
-        tag.id: tag,
-    },
-    usage: await repo.getTagUsage(),
-  );
+  final byIdFuture = ref.watch(tagsByIdProvider.future);
+  final usageFuture = repo.getTagUsage();
+  await Future.wait<Object?>([byIdFuture, usageFuture]);
+  return (byId: await byIdFuture, usage: await usageFuture);
 }
 
 List<({String id, String name})> resolveTagNames(

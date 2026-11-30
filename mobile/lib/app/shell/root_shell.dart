@@ -103,6 +103,7 @@ class _MobileRootShellState extends ConsumerState<MobileRootShell> {
     final drawerUsable = _tab == .diary && !selecting;
     return Scaffold(
       key: _scaffoldKey,
+      resizeToAvoidBottomInset: _tab == .assistant,
       extendBody: true,
       drawer: drawerUsable ? const CategoryDrawer() : null,
       drawerEnableOpenDragGesture: drawerUsable,

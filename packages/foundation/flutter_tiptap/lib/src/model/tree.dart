@@ -292,16 +292,35 @@ class BlockTree extends Iterable<Node> {
     return BlockTree._(_join(_join(a, BlockTree(nodes)._root), b));
   }
 
-  Iterable<Node> _walk(_Tree? tree) sync* {
-    if (tree == null) return;
-    if (tree.node case final node?) {
-      yield node;
-    } else {
-      yield* _walk(tree.left);
-      yield* _walk(tree.right);
-    }
-  }
+  @override
+  Iterator<Node> get iterator => _TreeIterator(_root);
+}
+
+class _TreeIterator implements Iterator<Node> {
+  _TreeIterator(this._next);
+  _Tree? _next;
+  final List<_Tree> _right = [];
+  Node? _current;
 
   @override
-  Iterator<Node> get iterator => _walk(_root).iterator;
+  Node get current => _current!;
+
+  @override
+  bool moveNext() {
+    var tree = _next;
+    if (tree == null) {
+      if (_right.isEmpty) {
+        _current = null;
+        return false;
+      }
+      tree = _right.removeLast();
+    }
+    while (tree!.node == null) {
+      _right.add(tree.right!);
+      tree = tree.left;
+    }
+    _current = tree.node;
+    _next = null;
+    return true;
+  }
 }

@@ -213,22 +213,32 @@ class _RenderEditorViewport extends RenderBox
     Map<String, TiptapNodeViewBuilder> nodeViews,
     TiptapNodeHeightEstimator? nodeHeightEstimator,
   ) {
+    var needsPaint = false;
     if (_header != header ||
         _footer != footer ||
         _codeBlockHeader != codeBlockHeader) {
       markNeedsLayout();
+      needsPaint = true;
     }
     _header = header;
     _footer = footer;
     _codeBlockHeader = codeBlockHeader;
+    if (!mapEquals(_nodeViews, nodeViews) ||
+        _nodeHeightEstimator != nodeHeightEstimator) {
+      needsPaint = true;
+    }
     _nodeViews = nodeViews;
     _nodeHeightEstimator = nodeHeightEstimator;
     if (!identical(_highlighter, highlighter)) {
       _highlighter = highlighter;
       _highlights = Expando<TextSpan>();
       markNeedsLayout();
+      needsPaint = true;
     }
-    if (_readOnly != readOnly) markNeedsSemanticsUpdate();
+    if (_readOnly != readOnly) {
+      markNeedsSemanticsUpdate();
+      needsPaint = true;
+    }
     _readOnly = readOnly;
     _onTaskToggle = onTaskToggle;
     if (_bottomMargin != bottomMargin) {
@@ -251,6 +261,7 @@ class _RenderEditorViewport extends RenderBox
         _controller._nodeHeights.addListener(_nodeHeightsChanged);
       }
       markNeedsLayout();
+      needsPaint = true;
     }
     if (!identical(offset, _offset)) {
       if (attached) _offset.removeListener(_scrolled);
@@ -258,17 +269,20 @@ class _RenderEditorViewport extends RenderBox
       _moveAnchorPosition = null;
       if (attached) _offset.addListener(_scrolled);
       markNeedsLayout();
+      needsPaint = true;
     }
     if (style != _style) {
       _invalidateLayout(heights: true, styles: true);
       _style = style;
       markNeedsLayout();
+      needsPaint = true;
     }
     if (placeholder != _placeholder) {
       _placeholder = placeholder;
       _placeholderParagraph = null;
+      needsPaint = true;
     }
-    markNeedsPaint();
+    if (needsPaint) markNeedsPaint();
   }
 
   @override
@@ -320,12 +334,14 @@ class _RenderEditorViewport extends RenderBox
     }
     markNeedsSemanticsUpdate();
     markNeedsLayout();
+    markNeedsPaint();
   }
 
   void _changed() => _documentChanged();
   void _nodeHeightsChanged() {
     _invalidatedNodeHeights.addAll(_controller._invalidatedNodeHeights);
     markNeedsLayout();
+    markNeedsPaint();
   }
 
   void _scheduleGeometry() {
@@ -447,6 +463,9 @@ class _RenderEditorViewport extends RenderBox
 
   @override
   void performLayout() {
+    final previousContentTop = _contentTop,
+        previousFirst = _firstVisible,
+        previousLast = _lastVisible;
     _inLayout = true;
     _visibleLayouts.clear();
     _headIndex = _indexForPosition(_controller.state.selection.head);
@@ -462,7 +481,7 @@ class _RenderEditorViewport extends RenderBox
     if (_heights == null) {
       _controller.diagnostics.fullDocumentScans++;
       _heights = TiptapHeightIndex(
-        _doc.rows().map((r) => r.node),
+        _rowNodes(_doc),
         style: _style,
         width: _contentWidth,
         estimateHeight: (node, width) {
@@ -485,6 +504,7 @@ class _RenderEditorViewport extends RenderBox
       heights.setWidth(_contentWidth);
       _correctScroll(heights.offsetOf(anchor) - oldY);
       _placeholderParagraph = null;
+      markNeedsPaint();
     }
     _offset.applyViewportDimension(size.height);
     _reestimateNodeHeights();
@@ -538,6 +558,12 @@ class _RenderEditorViewport extends RenderBox
     _positionNodeViews();
     _layoutOffset = _offset.pixels;
     _inLayout = false;
+    if (_paintOffset != _layoutOffset ||
+        _contentTop != previousContentTop ||
+        _firstVisible != previousFirst ||
+        _lastVisible != previousLast) {
+      markNeedsPaint();
+    }
     _paintOffset = _layoutOffset;
     _onCaretLayout(this);
     _resizing = false;

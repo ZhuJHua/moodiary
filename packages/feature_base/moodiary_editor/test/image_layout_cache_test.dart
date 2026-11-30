@@ -354,6 +354,7 @@ void main() {
           geometry.rowRect(host.editor.state.doc.content.size - 1).top,
           greaterThan(360),
         );
+        final layoutsBefore = host.editor.diagnostics.blockLayouts;
         probes['image-above.jpg']!.complete(_header());
         double? afterAbove;
         if (!together) {
@@ -368,6 +369,7 @@ void main() {
         expect(host.scroll.offset, greaterThan(scrollBefore));
         if (depth == 0) {
           expect(host.scroll.offset, closeTo(scrollBefore + 350, .01));
+          expect(host.editor.diagnostics.blockLayouts, layoutsBefore);
         }
         if (afterAbove != null) {
           expect(host.scroll.offset, closeTo(afterAbove, .01));
@@ -650,7 +652,7 @@ void main() {
       expect(tester.getSize(find.byType(Image)).height, 450);
       if (kind == 'file') {
         expect(calls.where((poster) => !poster).length, 1);
-        expect(calls.where((poster) => poster).length, 1);
+        expect(calls.where((poster) => poster).length, 0);
       }
       await tester.pumpWidget(_view(host, null));
       await host.swapDocument(content: _document(node));
@@ -670,7 +672,7 @@ void main() {
       await tester.pumpAndSettle();
       if (kind == 'file') {
         expect(calls.where((poster) => !poster).length, 2);
-        expect(calls.where((poster) => poster).length, 2);
+        expect(calls.where((poster) => poster).length, 0);
       }
       expect(host.estimateNodeHeight(node, 150), 450);
     });
@@ -817,4 +819,76 @@ void main() {
       expect(calls, 2);
     },
   );
+
+  testWidgets('header arrival after an edit invalidates cloned image nodes', (
+    tester,
+  ) async {
+    final pending = Completer<FastImageProbe>();
+    final node = _image('image-edited.jpg');
+    final host = MoodiaryEditorHost(
+      MoodiaryEditor(
+        initialContent: jsonEncode(
+          _schema
+              .node(
+                'doc',
+                attrs: {'v': 3},
+                content: [
+                  _schema.node(
+                    'paragraph',
+                    content: [_schema.node('text', text: 'Lead')],
+                  ),
+                  node,
+                ],
+              )
+              .toJson(),
+        ),
+        mediaResolver: (name, {poster = false}) async =>
+            poster ? null : (path: '/edited.jpg', mime: 'image/jpeg'),
+      ),
+      imageProbe: ({required filePath}) => pending.future,
+    );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      host.dispose();
+    });
+    await tester.pumpWidget(
+      _view(
+        host,
+        null,
+        child: SizedBox(
+          width: 150,
+          height: 600,
+          child: ft.TiptapEditor(
+            key: host.editorKey,
+            controller: host.editor,
+            scrollController: host.scroll,
+            nodeViews: host.nodeViews,
+            nodeHeightEstimator: host.estimateNodeHeight,
+            style: const ft.TiptapEditorStyle(
+              cacheExtent: 0,
+              padding: EdgeInsets.zero,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final end = host.editor.state.doc.content.size;
+    host.editor.apply(
+      host.editor.state.tr.replace(
+        end,
+        end,
+        ft.Slice(ft.Fragment([_schema.fromJson(node.toJson())]), 0, 0),
+      ),
+    );
+    await tester.pumpAndSettle();
+    pending.complete(_header());
+    await tester.pumpAndSettle();
+    final geometry = host.editorKey.currentState!.geometry!;
+    final rows = host.editor.state.doc.rows().toList();
+    expect(rows.where((r) => r.node.type == 'image'), hasLength(2));
+    for (final row in rows.where((r) => r.node.type == 'image')) {
+      expect(geometry.rowRect(row.position).height, 450);
+    }
+  });
 }

@@ -32,7 +32,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
   (Brightness, String?, double, bool)? _styleKey;
   late final ft.TiptapCodeHighlighter _codeHighlight = _highlight;
   (String, String?)? _fontKey;
-  (String?, double, String?, bool)? _headerKey;
+  (String?, double, String?, bool, bool)? _headerKey;
   Widget? _header;
   late final ft.TiptapNodeViewBuilder _codeBlockHeader = _buildCodeHeader;
   Widget _buildCodeHeader(BuildContext context, ft.TiptapNodeView node) =>
@@ -112,7 +112,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
       oldWidget.controller?._unbind(host);
       widget.controller?._bind(host);
     }
-    host.update(widget);
+    host.update(widget, notifyView: false);
   }
 
   @override
@@ -178,7 +178,6 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.metaReady) return const SizedBox.expand();
     final colors = context.theme.colors, font = widget.fontResolver?.call();
     final styleKey = (
       context.theme.brightness,
@@ -210,6 +209,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
       widget.fontScale,
       widget.metaJson,
       host.readOnly,
+      widget.metaReady,
     );
     if (_header == null || _headerKey != headerKey) {
       _headerKey = headerKey;
@@ -217,6 +217,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
         host: host,
         font: font?.family,
         scale: widget.fontScale,
+        metaReady: widget.metaReady,
       );
     }
     return Material(

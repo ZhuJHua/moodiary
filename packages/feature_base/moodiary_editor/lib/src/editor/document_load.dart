@@ -1,27 +1,162 @@
 part of '../moodiary_editor.dart';
 
-const _asyncLoadThreshold = 64 * 1024;
+const _asyncLoadThreshold = 24 * 1024;
 
-typedef _LoadedDocument = ({ft.Node doc, String? error, TiptapContent source});
+final _standardSchema = ft.Schema.standard();
 
-_LoadedDocument _loadDocument(String content) {
-  final schema = ft.Schema.standard();
-  final source = TiptapContent.parse(content);
+typedef _LoadedDocument = ({
+  ft.Node doc,
+  String? error,
+  TiptapMetadata metadata,
+  Map<String, List<ft.Node>> imageNodes,
+});
+
+const _nodeMediaKinds = {
+  'image': MediaKind.image,
+  'video': MediaKind.video,
+  'audio': MediaKind.audio,
+  'attachment': MediaKind.attachment,
+};
+
+String _nodeDiaryLinkText(Map<String, Object?> attrs) {
+  final label = attrs['label'];
+  if (label is String && label.isNotEmpty) return label;
+  final id = attrs['id'];
+  return id is String ? id : '';
+}
+
+void _collectNodeInline(ft.Fragment content, StringBuffer buf) {
+  for (final node in content) {
+    if (node.text case final text?) buf.write(text);
+    if (node.type == 'hardBreak') buf.write(' ');
+    if (node.type == ft.referenceNodeType) {
+      buf.write(_nodeDiaryLinkText(node.attrs));
+    }
+    if (node.content.isNotEmpty) _collectNodeInline(node.content, buf);
+  }
+}
+
+TiptapMetadata _extractNodeMetadata(
+  ft.Node doc, {
+  String? contentText,
+  Map<String, List<ft.Node>>? imageNodes,
+}) {
+  var matchOffset = contentText == null ? -1 : 0;
+  StringBuffer? buf;
+  void emit(String chunk) {
+    if (chunk.isEmpty) return;
+    if (matchOffset >= 0) {
+      if (contentText!.startsWith(chunk, matchOffset)) {
+        matchOffset += chunk.length;
+        return;
+      }
+      buf = StringBuffer();
+      if (matchOffset > 0) buf!.write(contentText.substring(0, matchOffset));
+      matchOffset = -1;
+    }
+    (buf ??= StringBuffer()).write(chunk);
+  }
+
+  var first = true;
+  void separate() {
+    if (first) {
+      first = false;
+    } else {
+      emit('\n');
+    }
+  }
+
+  final headings = <({int level, String text})>[];
+  void walk(ft.Node node, {required bool collectHeadings}) {
+    final type = node.type;
+    switch (type) {
+      case 'text':
+        if (node.text case final text?) emit(MediaMarkup.strip(text));
+      case 'hardBreak':
+        emit('\n');
+      case ft.referenceNodeType:
+        emit(MediaMarkup.strip(_nodeDiaryLinkText(node.attrs)));
+      case 'horizontalRule':
+        return;
+      default:
+        if (_nodeMediaKinds[type] case final kind?) {
+          if (kind == MediaKind.image && imageNodes != null) {
+            final src = node.attrs['src'];
+            if (src is String && _isSafeMediaName(src)) {
+              (imageNodes[src] ??= <ft.Node>[]).add(node);
+            }
+          }
+          final rawName = node.attrs['name'];
+          final name = rawName is String
+              ? MediaMarkup.sanitizeName(rawName)
+              : '';
+          if (name.isEmpty) return;
+          separate();
+          emit(MediaMarkup.mark(kind, name));
+          return;
+        }
+        if (type == 'heading' && collectHeadings) {
+          final rawLevel = node.attrs['level'];
+          final level = rawLevel is int ? rawLevel.clamp(1, 6) : 1;
+          final headingBuf = StringBuffer();
+          _collectNodeInline(node.content, headingBuf);
+          headings.add((level: level, text: headingBuf.toString().trim()));
+        }
+        if (node.isTextblock) separate();
+        final nextHeadings = collectHeadings && type != 'table';
+        for (final child in node.content) {
+          walk(child, collectHeadings: nextHeadings);
+        }
+    }
+  }
+
+  for (final child in doc.content) {
+    walk(child, collectHeadings: true);
+  }
+
+  final String plainText;
+  if (matchOffset >= 0) {
+    plainText = matchOffset == contentText!.length
+        ? contentText
+        : contentText.substring(0, matchOffset);
+  } else {
+    plainText = buf?.toString() ?? '';
+  }
+  return TiptapMetadata.fromExtracted(
+    plainText: plainText,
+    headings: headings,
+    contentText: contentText,
+  );
+}
+
+_LoadedDocument _loadDocument(String content, {String? contentText}) {
+  final schema = _standardSchema;
+  Map<String, dynamic>? rawDoc;
   try {
-    final json = source.document;
+    final startsWithBrace =
+        content.isNotEmpty &&
+        (content.codeUnitAt(0) == 0x7B || content.trimLeft().startsWith('{'));
     ft.Node doc;
-    if (json != null) {
-      if (json['type'] != 'doc') {
+    if (startsWithBrace) {
+      final decoded = jsonDecode(content);
+      if (decoded is! Map<String, dynamic> || decoded['type'] != 'doc') {
         throw const FormatException('Expected document');
       }
-      final v = (json['attrs'] as Map?)?['v'];
+      rawDoc = decoded;
+      final attrs = decoded['attrs'];
+      final v = attrs is Map ? attrs['v'] : null;
       if (v is num && v > 3) {
         throw const FormatException('Newer document schema');
       }
+      final json = v is int && v == 3
+          ? decoded
+          : TiptapContent.normalizeDoc(decoded);
       doc = schema.fromJson(json);
       void validate(ft.Node node) {
-        if (node.isOpaque ||
-            !node.isLeaf && !schema.validContent(node.type, node.content)) {
+        if (node.isOpaque) {
+          throw FormatException('Invalid node: ${node.type}');
+        }
+        if (!node.isLeaf && !schema.validContent(node.type, node.content)) {
           throw FormatException('Invalid node: ${node.type}');
         }
       }
@@ -29,12 +164,9 @@ _LoadedDocument _loadDocument(String content) {
       validate(doc);
       doc.descendants((node, position, parent, index) {
         validate(node);
-        return true;
+        return !node.isTextblock;
       });
     } else {
-      if (content.trimLeft().startsWith('{')) {
-        throw const FormatException('Expected document');
-      }
       doc = schema.node(
         'doc',
         content: [
@@ -46,81 +178,73 @@ _LoadedDocument _loadDocument(String content) {
         ],
       );
     }
-    return (doc: doc, error: null, source: source);
+    final fixed = ft.fixTables(doc);
+    final imageNodes = <String, List<ft.Node>>{};
+    return (
+      doc: fixed,
+      error: null,
+      metadata: _extractNodeMetadata(
+        fixed,
+        contentText: contentText,
+        imageNodes: imageNodes,
+      ),
+      imageNodes: imageNodes,
+    );
   } catch (error) {
     final message = error.toString();
     // Keep readable portions without ever replacing the persisted source.
+    ft.Node? fallback;
     try {
-      final raw = jsonDecode(content);
+      final raw = rawDoc ?? jsonDecode(content);
       if (raw is Map && raw['type'] == 'doc') {
         final parsed = schema.fromJson(raw.cast<String, dynamic>());
         bool valid(ft.Node n) =>
             !n.isOpaque &&
             (n.isLeaf || schema.validContent(n.type, n.content)) &&
             n.content.every(valid);
-        if (valid(parsed)) return (doc: parsed, error: message, source: source);
-        return (
-          error: message,
-          source: source,
-          doc: schema.node(
-            'doc',
-            content: [
-              schema.node(
-                'paragraph',
+        fallback = valid(parsed)
+            ? ft.fixTables(parsed)
+            : schema.node(
+                'doc',
                 content: [
-                  if (parsed.textContent.isNotEmpty)
-                    schema.node('text', text: parsed.textContent),
+                  schema.node(
+                    'paragraph',
+                    content: [
+                      if (parsed.textContent.isNotEmpty)
+                        schema.node('text', text: parsed.textContent),
+                    ],
+                  ),
                 ],
-              ),
-            ],
-          ),
-        );
+              );
       }
     } catch (_) {}
+    fallback ??= schema.node(
+      'doc',
+      content: [
+        schema.node(
+          'paragraph',
+          content: [if (content.isNotEmpty) schema.node('text', text: content)],
+        ),
+      ],
+    );
+    final imageNodes = <String, List<ft.Node>>{};
     return (
+      doc: fallback,
       error: message,
-      source: source,
-      doc: schema.node(
-        'doc',
-        content: [
-          schema.node(
-            'paragraph',
-            content: [
-              if (content.isNotEmpty) schema.node('text', text: content),
-            ],
-          ),
-        ],
+      metadata: _extractNodeMetadata(
+        fallback,
+        contentText: contentText,
+        imageNodes: imageNodes,
       ),
+      imageNodes: imageNodes,
     );
   }
 }
 
-Future<_LoadedDocument> _loadDocumentAsync(String content) =>
-    Isolate.run(() => _loadDocument(content));
-
-TiptapMetadata _documentMetadata(
-  ft.Node? doc,
-  TiptapContent? source,
+Future<_LoadedDocument> _loadDocumentAsync(
+  String content, {
   String? contentText,
-  bool useRenderedContent,
-) {
-  final rendered = source == null || useRenderedContent
-      ? TiptapContent.fromDocument(doc!.toJson())
-      : null;
-  return (source ?? rendered!).metadata(
-    contentText: contentText,
-    renderedContent: rendered,
-  );
-}
-
-Future<TiptapMetadata> _documentMetadataAsync(
-  ft.Node? doc,
-  TiptapContent? source,
-  String? contentText,
-  bool useRenderedContent,
-) => Isolate.run(
-  () => _documentMetadata(doc, source, contentText, useRenderedContent),
-);
+}) => Isolate.run(() => _loadDocument(content, contentText: contentText));
 
 Future<TiptapMetadata> _metadataForContentText(
   TiptapMetadata metadata,
@@ -130,7 +254,7 @@ Future<TiptapMetadata> _metadataForContentText(
     : metadata.forContentText(contentText);
 
 extension _HostLoading on MoodiaryEditorHost {
-  FutureOr<TiptapMetadata> _metadataForDocument(ft.Node doc) {
+  FutureOr<TiptapMetadata> _metadataForDocument(ft.Node doc, {String? json}) {
     if (identical(doc, _metadataDocument) && _metadata != null) {
       return _metadata!;
     }
@@ -138,10 +262,13 @@ extension _HostLoading on MoodiaryEditorHost {
       return _countResult!;
     }
     _countDocument = doc;
-    final FutureOr<TiptapMetadata> result =
-        _largeDocument || doc.content.size >= _asyncLoadThreshold
-        ? _documentMetadataAsync(doc, null, null, false)
-        : _documentMetadata(doc, null, null, false);
+    final FutureOr<TiptapMetadata> result;
+    if (_largeDocument || doc.content.size >= _asyncLoadThreshold) {
+      final encoded = json ?? doc.toJsonString();
+      result = Isolate.run(() => TiptapContent.parse(encoded).metadata());
+    } else {
+      result = _extractNodeMetadata(doc);
+    }
     _countResult = result;
     return result;
   }
@@ -153,18 +280,25 @@ extension _HostLoading on MoodiaryEditorHost {
   ) async {
     _loadingContent = content;
     final configuration = _configuration;
-    final result = await _loadDocumentAsync(content);
+    final loaded = await _loadDocumentAsync(content, contentText: contentText);
+    if (_disposed || generation != _generation) return;
+    final effectiveContentText =
+        configuration.initialContent == content &&
+            configuration.initialContentText == contentText &&
+            _configuration.initialContent == content
+        ? _configuration.initialContentText
+        : contentText;
+    final metadata = effectiveContentText == contentText
+        ? loaded.metadata
+        : await _metadataForContentText(loaded.metadata, effectiveContentText);
     if (_disposed || generation != _generation) return;
     _loadingContent = null;
-    _installDocument(
-      result,
-      contentText:
-          configuration.initialContent == content &&
-              configuration.initialContentText == contentText &&
-              _configuration.initialContent == content
-          ? _configuration.initialContentText
-          : contentText,
-    );
+    _installDocument((
+      doc: loaded.doc,
+      error: loaded.error,
+      metadata: metadata,
+      imageNodes: loaded.imageNodes,
+    ), contentText: effectiveContentText);
     _notifyHost();
   }
 
@@ -172,15 +306,18 @@ extension _HostLoading on MoodiaryEditorHost {
     _protected = result.error != null;
     editor.replaceDocument(result.doc);
     _lastDocument = editor.state.doc;
+    _indexedImageDoc = editor.state.doc;
+    _imageNodesBySrc = result.imageNodes;
     _loading = false;
-    _probeDocumentImages(result.doc);
+    _count.value = result.metadata.characterCount;
+    _probeDocumentImages(result.imageNodes);
     _deriveState();
-    _scheduleCount(initial: result, contentText: contentText);
+    _scheduleCount(initial: result.metadata, contentText: contentText);
   }
 
   void _scheduleCount({
     bool debounce = false,
-    _LoadedDocument? initial,
+    TiptapMetadata? initial,
     String? contentText,
   }) {
     _countTimer?.cancel();
@@ -190,29 +327,7 @@ extension _HostLoading on MoodiaryEditorHost {
         initial != null && contentText == configuration.initialContentText;
     Future<void> count() async {
       if (_disposed || _loading || !identical(doc, editor.state.doc)) return;
-      final useRenderedContent =
-          initial != null &&
-          (initial.error != null ||
-              !initial.source.isDoc ||
-              !identical(initial.doc, doc));
-      final FutureOr<TiptapMetadata> pending = initial == null
-          ? _metadataForDocument(doc)
-          : _largeDocument ||
-                doc.content.size >= _asyncLoadThreshold ||
-                (contentText?.length ?? 0) >= _asyncLoadThreshold
-          ? _documentMetadataAsync(
-              useRenderedContent ? doc : null,
-              initial.source,
-              contentText,
-              useRenderedContent,
-            )
-          : _documentMetadata(
-              doc,
-              initial.source,
-              contentText,
-              useRenderedContent,
-            );
-      var value = pending is Future<TiptapMetadata> ? await pending : pending;
+      var value = initial ?? await _metadataForDocument(doc);
       if (_disposed || _loading || !identical(doc, editor.state.doc)) return;
       if (followContentText &&
           configuration.initialContent == _configuration.initialContent &&

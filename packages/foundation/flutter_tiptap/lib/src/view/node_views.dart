@@ -360,7 +360,7 @@ extension _NodeViewLayout on _RenderEditorViewport {
     while (child != null) {
       final data = child.parentData! as _NodeViewParentData;
       final target = targets[data.row];
-      data.offset = data.row == -1
+      final nextOffset = data.row == -1
           ? Offset(_style.padding.left, _style.padding.top - _offset.pixels)
           : data.row == -2
           ? Offset(
@@ -370,6 +370,10 @@ extension _NodeViewLayout on _RenderEditorViewport {
           : target == null
           ? Offset.zero
           : target.origin + target.offset;
+      if (data.offset != nextOffset) {
+        data.offset = nextOffset;
+        markNeedsPaint();
+      }
       child = data.nextSibling;
     }
   }

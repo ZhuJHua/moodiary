@@ -1104,6 +1104,35 @@ void main() {
     });
   });
 
+  test('getDiaryByBusinessId 并行组装保留媒体与标签顺序且缺失返回 null', () async {
+    db = openDb();
+    addTearDown(db.close);
+    repo = DiaryRepository(db);
+    final tags = TagRepository(db);
+    for (final id in ['t-z', 't-a', 't-m']) {
+      await tags.insertATag(Tag.legacy(id).copyWith(id: id));
+    }
+    expect(await repo.getDiaryByBusinessId('missing'), isNull);
+
+    final diary = makeDiary(
+      'd-full',
+      'hello',
+      images: ['image-2.jpg', 'image-1.jpg'],
+      audios: ['audio-2.m4a', 'audio-1.m4a'],
+      videos: ['video-2.mp4', 'video-1.mp4'],
+      files: ['doc-2.pdf', 'doc-1.pdf'],
+      tagIds: ['t-z', 't-a', 't-m'],
+    );
+    await repo.insertADiary(diary, index: .skip);
+
+    final loaded = (await repo.getDiaryByBusinessId('d-full'))!;
+    expect(loaded.imageName, ['image-2.jpg', 'image-1.jpg']);
+    expect(loaded.audioName, ['audio-2.m4a', 'audio-1.m4a']);
+    expect(loaded.videoName, ['video-2.mp4', 'video-1.mp4']);
+    expect(loaded.fileName, ['doc-2.pdf', 'doc-1.pdf']);
+    expect(loaded.tagIds, ['t-z', 't-a', 't-m']);
+  });
+
   test('clearAll 清空后句柄仍可用', () async {
     db = openDb();
     addTearDown(db.close);

@@ -153,23 +153,24 @@ class DiaryRepository {
     final ids = [for (final r in rows) r.id];
     for (var start = 0; start < ids.length; start += _inChunk) {
       final chunk = ids.sublist(start, min(start + _inChunk, ids.length));
-      final media =
-          await (_db.select(_db.diaryMedia)
+      final mediaFuture =
+          (_db.select(_db.diaryMedia)
                 ..where((m) => m.diaryId.isIn(chunk))
                 ..orderBy([(m) => OrderingTerm(expression: m.seq)]))
               .get();
-      for (final m in media) {
+      final tagsFuture =
+          (_db.select(_db.diaryTags)
+                ..where((t) => t.diaryId.isIn(chunk))
+                ..orderBy([(t) => OrderingTerm(expression: t.seq)]))
+              .get();
+      await Future.wait<Object?>([mediaFuture, tagsFuture]);
+      for (final m in await mediaFuture) {
         mediaById
             .putIfAbsent(m.diaryId, () => {})
             .putIfAbsent(m.kind, () => [])
             .add(m.fileName);
       }
-      final tags =
-          await (_db.select(_db.diaryTags)
-                ..where((t) => t.diaryId.isIn(chunk))
-                ..orderBy([(t) => OrderingTerm(expression: t.seq)]))
-              .get();
-      for (final t in tags) {
+      for (final t in await tagsFuture) {
         tagsById.putIfAbsent(t.diaryId, () => []).add(t.tagId);
       }
     }
@@ -185,9 +186,6 @@ class DiaryRepository {
         ),
     ];
   }
-
-  Future<Diary?> _assembleOne(DiaryRow? row) async =>
-      row == null ? null : (await _assemble([row])).first;
 
   Future<int> _upsertRow(Diary d) async {
     final companion = _toCompanion(d);
@@ -705,10 +703,34 @@ class DiaryRepository {
   }
 
   Future<Diary?> getDiaryByBusinessId(String id) async {
-    final row = await (_db.select(
+    final rowFuture = (_db.select(
       _db.diaries,
     )..where((d) => d.id.equals(id))).getSingleOrNull();
-    return _assembleOne(row);
+    final mediaFuture =
+        (_db.select(_db.diaryMedia)
+              ..where((m) => m.diaryId.equals(id))
+              ..orderBy([(m) => OrderingTerm(expression: m.seq)]))
+            .get();
+    final tagsFuture =
+        (_db.select(_db.diaryTags)
+              ..where((t) => t.diaryId.equals(id))
+              ..orderBy([(t) => OrderingTerm(expression: t.seq)]))
+            .get();
+    await Future.wait<Object?>([rowFuture, mediaFuture, tagsFuture]);
+    final row = await rowFuture;
+    if (row == null) return null;
+    final mediaByKind = <String, List<String>>{};
+    for (final m in await mediaFuture) {
+      mediaByKind.putIfAbsent(m.kind, () => []).add(m.fileName);
+    }
+    return _toDiary(
+      row,
+      images: mediaByKind['image'] ?? const [],
+      audios: mediaByKind['audio'] ?? const [],
+      videos: mediaByKind['video'] ?? const [],
+      files: mediaByKind['file'] ?? const [],
+      tagIds: [for (final t in await tagsFuture) t.tagId],
+    );
   }
 
   Future<List<Diary>> getDiariesByDateRange(

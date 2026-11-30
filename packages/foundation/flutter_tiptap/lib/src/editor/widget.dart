@@ -134,7 +134,7 @@ class TiptapEditorState extends State<TiptapEditor>
   double? _viewportHeight;
   double? _revealTarget;
   int _lastRevealLayout = -1;
-  String? _geometrySignature;
+  String _geometrySignature = '';
   PointerDeviceKind _pointerKind =
       defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS
@@ -523,12 +523,33 @@ class TiptapEditorState extends State<TiptapEditor>
     _updateCaret(render);
     _input.updateGeometry();
     widget.controller._updateHostGeometry(render);
-    final signature =
-        '${widget.controller.revision}:${render.size}:${render.scrollOffset}:${_focusNode.hasPrimaryFocus}:${widget.controller.composing}';
+    final selection = widget.controller.state.selection;
+    final String signature;
+    if (_showsHandles) {
+      final start = selection.empty
+          ? render._visualCaretRect(selection.from)
+          : render.caretRect(selection.from);
+      final end = selection.empty ? Rect.zero : render.caretRect(selection.to);
+      signature =
+          '$start:$end:${render.scrollOffset}:${_magnifier != null ? render.size.width : null}';
+    } else if (_magnifier != null) {
+      signature = 'm:${render.size.width}';
+    } else {
+      signature = '';
+    }
     if (_geometrySignature != signature) {
       _geometrySignature = signature;
       setState(() {});
     }
+  }
+
+  bool get _showsHandles {
+    final selection = widget.controller.state.selection;
+    return _touch &&
+        selection is! m.NodeSelection &&
+        selection is! m.GapSelection &&
+        _focusNode.hasPrimaryFocus &&
+        !(widget.readOnly && selection.empty);
   }
 
   // The caret ring and the end handle hang below the line; keep them in view.
@@ -821,12 +842,7 @@ class TiptapEditorState extends State<TiptapEditor>
                                 ),
                               ),
                             ),
-                            if (_touch &&
-                                selection is! m.NodeSelection &&
-                                selection is! m.GapSelection &&
-                                _focusNode.hasPrimaryFocus &&
-                                geometry != null &&
-                                !(widget.readOnly && selection.empty)) ...[
+                            if (_showsHandles && geometry != null) ...[
                               _handle(
                                 selection.from,
                                 start: true,

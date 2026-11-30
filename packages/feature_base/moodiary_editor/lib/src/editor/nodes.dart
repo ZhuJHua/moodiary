@@ -17,7 +17,7 @@ class _MediaNode extends StatefulWidget {
 
 class _MediaNodeState extends State<_MediaNode> {
   late Future<({String path, String mime})?> _source;
-  late Future<({String path, String mime})?> _poster;
+  Future<({String path, String mime})?>? _poster;
   late int _generation;
   String? _imagePath;
   ImageProvider? _imageProvider;
@@ -44,7 +44,9 @@ class _MediaNodeState extends State<_MediaNode> {
       _playback?.addListener(_updated);
     }
     _source = _playback?.source ?? widget.host._resolveMedia(widget.view.node);
-    _poster = widget.host._resolveMedia(widget.view.node, poster: true);
+    _poster = widget.view.node.type == 'video'
+        ? widget.host._resolveMedia(widget.view.node, poster: true)
+        : null;
   }
 
   @override

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:characters/characters.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 
@@ -654,6 +655,35 @@ void main() {
       expect(TiptapContent.countCharacters('👨‍👩‍👧'), 1);
       expect(TiptapContent.countCharacters('é'), 1);
       expect(TiptapContent.countCharacters('🇨🇳 好'), 2);
+    });
+
+    test('多文字体系、组合字符与 MediaMarkup 边界与字素簇一致', () {
+      const samples = [
+        'Hello, world! 12345',
+        '原生编辑器压力测试：第 1 节——“混合排版”…（测试）、《目录》￥100 · 完',
+        'かなカナ㐀䶵一龥\n\uFDD1封面😀\uFDD0\n正文',
+        '前\uFDD1封面\uFDD0 \t\n\u00A0\u1680\u2000\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF后',
+        'e \u0301',
+        'e\uFDD2海边\uFDD0 \u0301',
+        'a\u00ADb',
+        'か\u3099半\uFF9E',
+        '©\uFE0F 👨‍👩‍👧‍👦 🇨🇳 👍🏽',
+        '\u1100 \u1161\u11A8 한글',
+        'नमस्ते ไทย العربية',
+        '孤立结束\uFDD0保留后文',
+        '未闭合\uFDD4丢到末尾😀',
+        '\uFDEF未知类型\uFDD0',
+      ];
+      for (final sample in samples) {
+        expect(
+          TiptapContent.countCharacters(sample),
+          MediaMarkup.body(sample)
+              .replaceAll(RegExp(r'\s+'), '')
+              .characters
+              .length,
+          reason: 'sample=$sample',
+        );
+      }
     });
   });
 

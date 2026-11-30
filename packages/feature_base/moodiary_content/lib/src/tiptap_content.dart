@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:characters/characters.dart';
 
@@ -24,6 +25,23 @@ class TiptapMetadata {
     required this.characterCount,
     required this.contentTextCharacterCount,
   }) : headings = List.unmodifiable(headings);
+
+  factory TiptapMetadata.fromExtracted({
+    required String plainText,
+    required List<({int level, String text})> headings,
+    String? contentText,
+  }) {
+    final resolved = contentText == plainText ? contentText! : plainText;
+    final count = TiptapContent.countCharacters(resolved);
+    return TiptapMetadata._(
+      plainText: resolved,
+      headings: headings,
+      characterCount: count,
+      contentTextCharacterCount: contentText == null || contentText == resolved
+          ? count
+          : TiptapContent.countCharacters(contentText),
+    );
+  }
 
   TiptapMetadata forContentText(String? contentText) {
     final count = contentText == null || contentText == plainText
@@ -59,19 +77,11 @@ class TiptapContent {
   TiptapMetadata metadata({
     String? contentText,
     TiptapContent? renderedContent,
-  }) {
-    final extracted = (renderedContent ?? this).plainText;
-    final plainText = contentText == extracted ? contentText! : extracted;
-    final count = countCharacters(plainText);
-    return TiptapMetadata._(
-      plainText: plainText,
-      headings: (renderedContent ?? this).headings,
-      characterCount: count,
-      contentTextCharacterCount: contentText == null || contentText == plainText
-          ? count
-          : countCharacters(contentText),
-    );
-  }
+  }) => TiptapMetadata.fromExtracted(
+    plainText: (renderedContent ?? this).plainText,
+    headings: (renderedContent ?? this).headings,
+    contentText: contentText,
+  );
 
   static Map<String, dynamic>? _tryDoc(String content) {
     final trimmed = content.trimLeft();
@@ -356,8 +366,87 @@ class TiptapContent {
 
   static final RegExp _whitespace = RegExp(r'\s+');
 
-  static int countCharacters(String text) =>
-      MediaMarkup.body(text).replaceAll(_whitespace, '').characters.length;
+  static bool _isWhitespace(int unit) {
+    if (unit > 0x20) {
+      if (unit < 0xA0) return false;
+      if (unit > 0x3000) return unit == 0xFEFF;
+      return unit == 0x3000 ||
+          (unit >= 0x2000 && unit <= 0x200A) ||
+          unit == 0xA0 ||
+          unit == 0x1680 ||
+          unit == 0x2028 ||
+          unit == 0x2029 ||
+          unit == 0x202F ||
+          unit == 0x205F;
+    }
+    return unit == 0x20 || (unit >= 0x09 && unit <= 0x0D);
+  }
+
+  static bool _isStandaloneGrapheme(int unit) {
+    if (unit <= 0x7E) return unit >= 0x21;
+    if (unit >= 0x4E00) {
+      if (unit <= 0x9FFF) return true;
+      return (unit >= 0xFF01 && unit <= 0xFF9D) ||
+          (unit >= 0xFFE0 && unit <= 0xFFEE);
+    }
+    if (unit >= 0x3001) {
+      return unit <= 0x4DBF &&
+          (unit < 0x302A || unit > 0x302F) &&
+          unit != 0x3099 &&
+          unit != 0x309A;
+    }
+    if (unit <= 0x02FF) return unit >= 0x00A1 && unit != 0x00AD;
+    return (unit >= 0x2010 && unit <= 0x2027) ||
+        (unit >= 0x2030 && unit <= 0x205E);
+  }
+
+  static int countCharacters(String text) {
+    final length = text.length;
+    if (length == 0) return 0;
+    var count = 0;
+    var inMedia = false;
+    for (var i = 0; i < length; i++) {
+      final unit = text.codeUnitAt(i);
+      if (inMedia) {
+        if (unit == 0xFDD0) inMedia = false;
+        continue;
+      }
+      if (unit >= 0xFDD0 && unit <= 0xFDEF) {
+        inMedia = unit != 0xFDD0;
+        continue;
+      }
+      if (_isWhitespace(unit)) continue;
+      if (!_isStandaloneGrapheme(unit)) return _countGraphemes(text);
+      count++;
+    }
+    return count;
+  }
+
+  static int _countGraphemes(String text) {
+    final length = text.length;
+    Uint16List? units;
+    var out = 0;
+    var inMedia = false;
+    for (var i = 0; i < length; i++) {
+      final unit = text.codeUnitAt(i);
+      final isReserved = unit >= 0xFDD0 && unit <= 0xFDEF;
+      if (isReserved || inMedia || _isWhitespace(unit)) {
+        if (isReserved) inMedia = unit != 0xFDD0;
+        if (units == null) {
+          units = Uint16List(length);
+          for (var j = 0; j < i; j++) {
+            units[j] = text.codeUnitAt(j);
+          }
+          out = i;
+        }
+      } else if (units != null) {
+        units[out++] = unit;
+      }
+    }
+    if (units == null) return text.characters.length;
+    if (out == 0) return 0;
+    return String.fromCharCodes(units, 0, out).characters.length;
+  }
 
   static final RegExp _markdownMedia = RegExp(
     r'!\[[^\]]*\]\((image-[^\s)]+|audio-[^\s)]+|video-[^\s)]+)\)',
