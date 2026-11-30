@@ -14,22 +14,15 @@ void main() {
   late MoodiaryDatabase db;
   late TagRepository tags;
   late DiaryRepository diaries;
-  late SmartConfigCustom previousCustom;
 
   setUpAll(setupPluralResolvers);
 
   setUp(() async {
-    previousCustom = SmartDialog.config.custom;
-    SmartDialog.config.custom = SmartConfigCustom(debounceTime: Duration.zero);
     db = MoodiaryDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     await db.customStatement('PRAGMA foreign_keys = ON');
     tags = TagRepository(db);
     diaries = DiaryRepository(db);
-  });
-
-  tearDown(() {
-    SmartDialog.config.custom = previousCustom;
   });
 
   Future<ProviderContainer> open(
@@ -68,7 +61,6 @@ void main() {
             const .data((byCategory: <String, int>{}, total: 0)),
           ),
         ],
-        builder: FlutterSmartDialog.init(),
       ),
     );
     await tester.pumpAndSettle();

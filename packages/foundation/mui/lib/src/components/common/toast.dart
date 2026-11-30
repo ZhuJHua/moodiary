@@ -1,5 +1,55 @@
 import 'package:mui/mui.dart';
 
+class MToastHost extends StatefulWidget {
+  const MToastHost({
+    super.key,
+    required this.navigatorKey,
+    required this.child,
+    this.bottomInset = 0,
+    this.obscured = false,
+  });
+
+  final GlobalKey<NavigatorState> navigatorKey;
+  final Widget child;
+  final double bottomInset;
+  final bool obscured;
+
+  @override
+  State<MToastHost> createState() => _MToastHostState();
+}
+
+class _MToastHostState extends State<MToastHost> {
+  final loading = <MBlockingTaskHandle>[];
+
+  @override
+  void initState() {
+    super.initState();
+    toast._hosts.add(this);
+  }
+
+  @override
+  void dispose() {
+    toast._hosts.remove(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MSnackbarHost(
+    bottomInset: widget.bottomInset,
+    obscured: widget.obscured || loading.isNotEmpty,
+    honorExplicitBottom: true,
+    child: widget.child,
+  );
+
+  void start(MBlockingTaskHandle task) => setState(() => loading.add(task));
+
+  Future<void> finish() {
+    final task = loading.last;
+    setState(loading.removeLast);
+    return task.done();
+  }
+}
+
 class Toast {
   Toast._();
 
@@ -7,141 +57,63 @@ class Toast {
 
   factory Toast() => _instance;
 
-  void info({required String message}) {
-    SmartDialog.show(
-      alignment: .center,
-      animationType: .centerFade_otherSlide,
-      clickMaskDismiss: false,
-      usePenetrate: true,
-      displayTime: const Duration(seconds: 2),
-      backType: .ignore,
-      debounce: true,
-      bindPage: false,
-      maskColor: Colors.transparent,
-      builder: (context) {
-        return _build(
-          context: context,
-          message: message,
-          icon: Icon(
-            LucideIcons.info,
-            color: context.theme.colors.onInverseSurface,
-            size: 24,
-          ),
-        );
-      },
+  final _hosts = <_MToastHostState>[];
+
+  BuildContext? get _context {
+    final context =
+        _hosts.lastOrNull?.widget.navigatorKey.currentState?.overlay?.context;
+    // Without a mounted MToastHost (tests, helper trees) a toast is a no-op,
+    // matching the old SmartDialog behaviour; log it so a missing host shows up.
+    if (context == null) {
+      debugPrint('toast ignored: no MToastHost with a mounted root Navigator.');
+    }
+    return context;
+  }
+
+  void info({required String message}) =>
+      _show(LucideIcons.info, (_) => message);
+
+  void success({String? message}) => _show(
+    LucideIcons.circleCheck,
+    (context) => message ?? context.muiL10n.toastSuccess,
+  );
+
+  void error({String? message}) => _show(
+    LucideIcons.circleAlert,
+    (context) => message ?? context.muiL10n.toastError,
+  );
+
+  void _show(IconData icon, String Function(BuildContext) message) {
+    final context = _context;
+    if (context == null) return;
+    MSnackbar.show(
+      context,
+      message: message(context),
+      icon: icon,
+      duration: const Duration(seconds: 3),
     );
   }
 
   void loading({String? message}) {
-    SmartDialog.showLoading(
-      msg: '',
-      animationType: .centerFade_otherSlide,
-      alignment: .center,
-      clickMaskDismiss: false,
-      maskColor: Colors.transparent,
-      backType: .block,
-      builder: (context) {
-        return _build(
-          context: context,
-          message: message ?? context.muiL10n.toastLoading,
-          icon: SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(
-              padding: .zero,
-              strokeWidth: 2.5,
-              color: context.theme.colors.onInverseSurface,
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  void error({String? message}) {
-    SmartDialog.show(
-      alignment: .center,
-      animationType: .centerFade_otherSlide,
-      displayTime: const Duration(seconds: 2),
-      clickMaskDismiss: false,
-      maskColor: Colors.transparent,
-      backType: .ignore,
-      usePenetrate: true,
-      debounce: true,
-      bindPage: false,
-      builder: (context) {
-        return _build(
-          context: context,
-          message: message ?? context.muiL10n.toastError,
-          icon: Icon(
-            LucideIcons.circleX,
-            color: context.theme.colors.onInverseSurface,
-            size: 24,
-          ),
-        );
-      },
-    );
-  }
-
-  void success({String? message}) {
-    SmartDialog.show(
-      alignment: .center,
-      animationType: .centerFade_otherSlide,
-      displayTime: const Duration(seconds: 2),
-      clickMaskDismiss: false,
-      usePenetrate: true,
-      backType: .ignore,
-      maskColor: Colors.transparent,
-      debounce: true,
-      bindPage: false,
-      builder: (context) {
-        return _build(
-          context: context,
-          message: message ?? context.muiL10n.toastSuccess,
-          icon: Icon(
-            LucideIcons.circleCheck,
-            color: context.theme.colors.onInverseSurface,
-            size: 24,
-          ),
-        );
-      },
+    final context = _context;
+    if (context == null) return;
+    _hosts.last.start(
+      MBlockingTask.run(
+        context,
+        label: message ?? context.muiL10n.toastLoading,
+      ),
     );
   }
 
   Future<void> dismiss() async {
-    await SmartDialog.dismiss();
-  }
-
-  Widget _build({
-    required BuildContext context,
-    required String message,
-    required Widget icon,
-  }) {
-    Widget? widget;
-    final size = MediaQuery.sizeOf(context);
-    widget = Column(
-      mainAxisSize: .min,
-      spacing: 8.0,
-      children: [
-        icon,
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: size.width, minWidth: 60),
-          child: Text(
-            message,
-            textAlign: .center,
-            style: context.theme.typography.titleSmall.onInverseSurface,
-          ),
-        ),
-      ],
-    );
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.theme.colors.inverseSurface.withValues(alpha: 0.9),
-        borderRadius: MuiRadius.md,
-      ),
-      child: Padding(padding: const .all(16.0), child: widget),
-    );
+    final context = _context;
+    if (context == null) return;
+    final host = _hosts.last;
+    if (host.loading.isNotEmpty) {
+      await host.finish();
+    } else {
+      MSnackbar.dismiss(context);
+    }
   }
 }
 

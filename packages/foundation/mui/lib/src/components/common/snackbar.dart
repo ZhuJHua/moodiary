@@ -12,10 +12,18 @@ class MSnackbarAction {
 }
 
 class MSnackbarHost extends StatefulWidget {
-  const MSnackbarHost({super.key, required this.child, this.bottomInset = 0});
+  const MSnackbarHost({
+    super.key,
+    required this.child,
+    this.bottomInset = 0,
+    this.obscured = false,
+    this.honorExplicitBottom = false,
+  });
 
   final Widget child;
   final double bottomInset;
+  final bool obscured;
+  final bool honorExplicitBottom;
 
   @override
   State<MSnackbarHost> createState() => _MSnackbarHostState();
@@ -38,7 +46,12 @@ class _MSnackbarHostState extends State<MSnackbarHost> {
   Widget build(BuildContext context) => Overlay.wrap(
     child: OverlayPortal(
       controller: _portal,
-      overlayChildBuilder: (_) => current!(widget.bottomInset),
+      overlayChildBuilder: (_) => Positioned.fill(
+        child: Offstage(
+          offstage: widget.obscured,
+          child: Stack(children: [current!(widget.bottomInset)]),
+        ),
+      ),
       child: widget.child,
     ),
   );
@@ -46,6 +59,15 @@ class _MSnackbarHostState extends State<MSnackbarHost> {
 
 abstract final class MSnackbar {
   static _Handle? _current;
+
+  static void dismiss(BuildContext context) {
+    final host = context.findAncestorStateOfType<_MSnackbarHostState>();
+    if (host == null) {
+      _current?.call();
+    } else if (host.current != null) {
+      host.show(null);
+    }
+  }
 
   /// Shows [message] over the page, replacing any snackbar already up, and
   /// returns a callback that dismisses this one.
@@ -88,7 +110,9 @@ abstract final class MSnackbar {
       icon: icon,
       duration: duration,
       bottom: bottom,
-      bottomInset: bottomInset,
+      bottomInset: host.widget.honorExplicitBottom && bottom != null
+          ? null
+          : bottomInset,
       onClosed: () => remove(),
     );
     remove = () {
