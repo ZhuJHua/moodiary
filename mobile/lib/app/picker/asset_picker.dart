@@ -150,11 +150,11 @@ abstract final class MAssetPicker {
   }
 
   static Future<List<XFile>> _materialize(List<AssetEntity> assets) async {
-    toast.loading();
+    final task = toast.block();
     try {
       return await assetsToFiles(assets);
     } finally {
-      await toast.dismiss();
+      await task.done();
     }
   }
 }

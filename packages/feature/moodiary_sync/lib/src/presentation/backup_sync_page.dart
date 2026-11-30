@@ -103,15 +103,18 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
   }
 
   Future<void> _testConnection() async {
-    toast.loading(message: l10n.sync.testing);
+    final task = MBlockingTask.run(context, label: l10n.sync.testing);
     try {
-      final tested = await ref
-          .read(syncControllerProvider.notifier)
-          .testConnection();
-      await toast.dismiss();
+      final bool tested;
+      try {
+        tested = await ref
+            .read(syncControllerProvider.notifier)
+            .testConnection();
+      } finally {
+        await task.done();
+      }
       if (tested) toast.success(message: l10n.sync.connectOk);
     } on SyncException catch (e) {
-      await toast.dismiss();
       toast.error(message: e.message);
     }
   }

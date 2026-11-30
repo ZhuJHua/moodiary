@@ -17,6 +17,51 @@ const _list = ColoredBox(key: ValueKey('list'), color: Colors.white);
 const _detail = ColoredBox(key: ValueKey('detail'), color: Colors.black);
 
 void main() {
+  for (final rail in [false, true]) {
+    testWidgets('wrapped keyboard focus scrolls destinations (rail=$rail)', (
+      tester,
+    ) async {
+      final destinations = List.generate(
+        20,
+        (index) => MNavDestination(
+          label: 'Destination $index',
+          icon: Text('Icon $index'),
+        ),
+      );
+      final selections = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Align(
+            child: SizedBox(
+              height: 160,
+              child: MSidebar(
+                collapsed: rail,
+                destinations: destinations,
+                selectedIndex: 0,
+                onDestinationSelected: selections.add,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      for (final (key, index) in [
+        (LogicalKeyboardKey.arrowUp, 19),
+        (LogicalKeyboardKey.arrowDown, 0),
+      ]) {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        final target = find.text('Icon $index').hitTestable();
+        expect(target, findsOneWidget);
+        expect(Focus.of(tester.element(target)).hasPrimaryFocus, isTrue);
+      }
+      expect(selections, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(selections, [0]);
+    });
+  }
+
   testWidgets('rail geometry, selection, shortcut and roving Tab stop', (
     tester,
   ) async {
@@ -303,26 +348,57 @@ void main() {
       expect(published, [touch]);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       const point = Offset(40, 40);
-      await mouse.down(point);
+      await mouse.addPointer(location: point);
+      await mouse.moveTo(point + const Offset(1, 0));
       await tester.pump(delay);
       expect(published, [touch]);
-      await mouse.up();
+      final trackpad = await tester.createGesture(
+        kind: PointerDeviceKind.trackpad,
+      );
+      await trackpad.panZoomStart(point);
+      await trackpad.panZoomUpdate(point, pan: const Offset(5, 0), scale: 1.2);
+      await trackpad.panZoomEnd();
+      await tester.pump(delay);
+      expect(published, [touch]);
+      void scroll() => tester.binding.handlePointerEvent(
+        const PointerScrollEvent(position: point, scrollDelta: Offset(0, 10)),
+      );
+      scroll();
       await tester.pump(delay);
       expect(published, [touch, pointer]);
+      final pen = await tester.createGesture(kind: PointerDeviceKind.stylus);
+      await pen.addPointer(location: point);
+      await pen.moveTo(point + const Offset(2, 0));
+      await tester.pump(delay);
+      expect(published, [touch, pointer]);
+      await pen.down(point);
+      await pen.up();
+      await pen.removePointer();
+      await tester.pump(delay);
+      expect(published, [touch, pointer]);
+      await tester.tapAt(point);
+      await tester.pump(delay);
+      expect(published, [touch, pointer, touch]);
+      await mouse.down(point);
+      await tester.pump(delay);
+      expect(published, [touch, pointer, touch]);
+      await mouse.up();
+      await tester.pump(delay);
+      expect(published, [touch, pointer, touch, pointer]);
       await tester.tapAt(point);
       await tester.pump(const Duration(milliseconds: 100));
       await mouse.down(point);
       await mouse.up();
       await tester.pump(delay);
-      expect(published, [touch, pointer]);
+      expect(published, [touch, pointer, touch, pointer]);
       await tester.tapAt(point);
       await tester.pump(delay);
-      expect(published, [touch, pointer, touch]);
+      expect(published, [touch, pointer, touch, pointer, touch]);
       await show(.touch);
       await mouse.down(point);
       await mouse.up();
       await tester.pump(delay);
-      expect(published, [touch, pointer, touch]);
+      expect(published, [touch, pointer, touch, pointer, touch]);
       await mouse.removePointer();
     },
   );

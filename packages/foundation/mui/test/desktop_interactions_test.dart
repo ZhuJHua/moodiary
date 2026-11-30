@@ -87,6 +87,39 @@ void main() {
     expect(pins, ['1034']);
   });
 
+  testWidgets('editing, clearing or rejecting cancels pending PIN submission', (
+    tester,
+  ) async {
+    final pins = <String>[];
+    final controller = LockPinPadController();
+    await tester.pumpWidget(
+      _host(
+        LockPinPad(title: 'PIN', controller: controller, onCompleted: pins.add),
+      ),
+    );
+    await tester.pump();
+    Future<void> enterPin() async {
+      for (var index = 0; index < kPinLength; index++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+      }
+    }
+
+    for (final cancel in [controller.clear, controller.reject]) {
+      await enterPin();
+      cancel();
+      await tester.pump(kLockPinVerifyDelay);
+      expect(pins, isEmpty);
+    }
+    await enterPin();
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(pins, isEmpty);
+    await tester.pump(kLockPinVerifyDelay);
+    expect(pins, ['1112']);
+  });
+
   testWidgets(
     'time fields validate on blur and Enter and step across midnight',
     (tester) async {

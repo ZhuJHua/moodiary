@@ -1,4 +1,9 @@
+import 'package:flutter/foundation.dart' show internal;
 import 'package:mui/mui.dart';
+
+@internal
+VoidCallback? obscureBlockingTaskHost(BuildContext context) =>
+    context.findAncestorStateOfType<_MToastHostState>()?.beginTask();
 
 class MToastHost extends StatefulWidget {
   const MToastHost({
@@ -19,7 +24,7 @@ class MToastHost extends StatefulWidget {
 }
 
 class _MToastHostState extends State<MToastHost> {
-  final loading = <MBlockingTaskHandle>[];
+  int _tasks = 0;
 
   @override
   void initState() {
@@ -36,17 +41,16 @@ class _MToastHostState extends State<MToastHost> {
   @override
   Widget build(BuildContext context) => MSnackbarHost(
     bottomInset: widget.bottomInset,
-    obscured: widget.obscured || loading.isNotEmpty,
+    obscured: widget.obscured || _tasks > 0,
     honorExplicitBottom: true,
     child: widget.child,
   );
 
-  void start(MBlockingTaskHandle task) => setState(() => loading.add(task));
-
-  Future<void> finish() {
-    final task = loading.last;
-    setState(loading.removeLast);
-    return task.done();
+  VoidCallback beginTask() {
+    setState(() => _tasks++);
+    return () {
+      if (mounted) setState(() => _tasks--);
+    };
   }
 }
 
@@ -58,6 +62,7 @@ class Toast {
   factory Toast() => _instance;
 
   final _hosts = <_MToastHostState>[];
+  final _legacyTasks = <MBlockingTaskHandle>[];
 
   BuildContext? get _context {
     final context =
@@ -94,25 +99,27 @@ class Toast {
     );
   }
 
-  void loading({String? message}) {
+  MBlockingTaskHandle block({String? message}) {
     final context = _context;
-    if (context == null) return;
-    _hosts.last.start(
-      MBlockingTask.run(
-        context,
-        label: message ?? context.muiL10n.toastLoading,
-      ),
+    if (context == null) return MBlockingTaskHandle.completed();
+    return MBlockingTask.run(
+      context,
+      label: message ?? context.muiL10n.toastLoading,
     );
   }
 
+  @Deprecated(
+    'Use MBlockingTask.run(context) or toast.block() and retain the handle.',
+  )
+  void loading({String? message}) => _legacyTasks.add(block(message: message));
+
+  @Deprecated('Use the task handle’s done() or MSnackbar.dismiss(context).')
   Future<void> dismiss() async {
-    final context = _context;
-    if (context == null) return;
-    final host = _hosts.last;
-    if (host.loading.isNotEmpty) {
-      await host.finish();
+    if (_legacyTasks.isNotEmpty) {
+      await _legacyTasks.removeLast().done();
     } else {
-      MSnackbar.dismiss(context);
+      final context = _context;
+      if (context != null) MSnackbar.dismiss(context);
     }
   }
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
+import '../../foundation/visible_focus_node.dart';
+
 class MNavDestination {
   const MNavDestination({
     required this.icon,
@@ -126,7 +128,7 @@ class _NavigationColumnState extends State<_NavigationColumn> {
       _nodes.removeLast().dispose();
     }
     while (_nodes.length < widget.destinations.length) {
-      _nodes.add(FocusNode());
+      _nodes.add(visibleFocusNode());
     }
     _setTabIndex(widget.selectedIndex);
   }

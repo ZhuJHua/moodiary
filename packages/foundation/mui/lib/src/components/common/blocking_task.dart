@@ -1,5 +1,7 @@
 import 'package:mui/mui.dart';
 
+import 'toast.dart' show obscureBlockingTaskHost;
+
 abstract final class MBlockingTask {
   static final _routes = Expando<_BlockingRoute>();
 
@@ -7,7 +9,7 @@ abstract final class MBlockingTask {
     final navigator = Navigator.of(context, rootNavigator: true);
     final observers = navigator.widget.observers
         .whereType<MBlockingTaskObserver>();
-    if (observers.isNotEmpty) return observers.single._start(label);
+    if (observers.isNotEmpty) return observers.single._start(label, navigator);
 
     var route = _routes[navigator];
     if (route == null || !route.isActive) {
@@ -15,17 +17,22 @@ abstract final class MBlockingTask {
       _routes[navigator] = route;
       navigator.push(route);
     }
-    return route._start(label);
+    return route._start(label, navigator);
   }
 }
 
 final class MBlockingTaskHandle {
-  MBlockingTaskHandle._(this._tasks);
+  MBlockingTaskHandle._(this._tasks, this._releaseHost);
+
+  MBlockingTaskHandle.completed() : _completion = Future<void>.value();
 
   _BlockingTasks? _tasks;
+  VoidCallback? _releaseHost;
   Future<void>? _completion;
 
   Future<void> done() {
+    _releaseHost?.call();
+    _releaseHost = null;
     final tasks = _tasks;
     _tasks = null;
     return _completion ??= tasks!._finish(this);
@@ -35,8 +42,11 @@ final class MBlockingTaskHandle {
 mixin _BlockingTasks {
   final _labels = <MBlockingTaskHandle, String?>{};
 
-  MBlockingTaskHandle _start(String? label) {
-    final handle = MBlockingTaskHandle._(this);
+  MBlockingTaskHandle _start(String? label, NavigatorState navigator) {
+    final handle = MBlockingTaskHandle._(
+      this,
+      obscureBlockingTaskHost(navigator.context),
+    );
     _labels[handle] = label;
     _update();
     return handle;

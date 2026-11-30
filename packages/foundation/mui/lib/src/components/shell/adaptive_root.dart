@@ -31,7 +31,6 @@ class _DensityObserver extends StatefulWidget {
 }
 
 class _DensityObserverState extends State<_DensityObserver> {
-  late MInputTracker _tracker;
   late int _viewId;
   MuiInputMode _recent = switch (defaultTargetPlatform) {
     TargetPlatform.windows ||
@@ -54,7 +53,6 @@ class _DensityObserverState extends State<_DensityObserver> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _viewId = View.of(context).viewId;
-    _tracker = MInputScope.maybeOf(context)!;
     _schedule();
   }
 
@@ -74,11 +72,11 @@ class _DensityObserverState extends State<_DensityObserver> {
         event is PointerPanZoomEndEvent) {
       _active.remove(event.pointer);
     }
-    if (event.kind != PointerDeviceKind.unknown &&
-        event is! PointerRemovedEvent &&
-        event is! PointerUpEvent &&
-        event is! PointerCancelEvent) {
-      _recent = _tracker.pointerKind;
+    if (event is PointerDownEvent && event.kind == PointerDeviceKind.touch) {
+      _recent = MuiInputMode.touch;
+    } else if (event.kind == PointerDeviceKind.mouse &&
+        (event is PointerDownEvent || event is PointerScrollEvent)) {
+      _recent = MuiInputMode.pointer;
     }
     _schedule();
   }

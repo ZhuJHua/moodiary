@@ -39,23 +39,27 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
   Future<void> _import() async {
     final l10n = context.l10n;
     final picked = await FontManager.pickFont(ref.read(filePickerProvider));
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
 
-    toast.loading(message: l10n.export.importingFont);
+    final task = MBlockingTask.run(context, label: l10n.export.importingFont);
     try {
-      final name = await FontManager.getFontName(filePath: picked.path);
-      if (name == null) {
-        await toast.dismiss();
+      String? fileName;
+      try {
+        final name = await FontManager.getFontName(filePath: picked.path);
+        if (name != null) {
+          fileName = '$name${p.extension(picked.path)}';
+          await picked.saveTo(AppFiles.getRealPath('font', fileName));
+        }
+      } finally {
+        await task.done();
+      }
+      if (fileName == null) {
         toast.error(message: l10n.export.fontNameUnreadable);
         return;
       }
-      final fileName = '$name${p.extension(picked.path)}';
-      await picked.saveTo(AppFiles.getRealPath('font', fileName));
-      await toast.dismiss();
       await _load();
       if (mounted) Navigator.of(context).pop(fileName);
     } catch (e) {
-      await toast.dismiss();
       toast.error(message: l10n.export.importFailed(error: '$e'));
     }
   }
