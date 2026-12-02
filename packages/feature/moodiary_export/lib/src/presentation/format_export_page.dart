@@ -132,19 +132,15 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
                 ),
                 onTap: _pickScope,
               ),
-              SwitchListTile(
+              MListTile.switchTile(
                 value: _common.merge,
-                title: Text(
-                  _isImage
-                      ? l10n.export.imageMerge
-                      : l10n.export.mergeIntoOneFile,
-                ),
-                subtitle: Text(
-                  _isImage
-                      ? l10n.export.imageMergeSubtitle
-                      : l10n.export.mergeSubtitle,
-                ),
-                secondary: const Icon(LucideIcons.package),
+                title: _isImage
+                    ? l10n.export.imageMerge
+                    : l10n.export.mergeIntoOneFile,
+                subtitle: _isImage
+                    ? l10n.export.imageMergeSubtitle
+                    : l10n.export.mergeSubtitle,
+                leading: const Icon(LucideIcons.package),
                 onChanged: (v) => _update(
                   _settings.copyWith(common: _common.copyWith(merge: v)),
                 ),
@@ -206,19 +202,19 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
           margin: .zero,
           child: Column(
             children: [
-              SwitchListTile(
+              MListTile.switchTile(
                 value: _common.includeMeta,
-                title: Text(l10n.export.includeMeta),
-                secondary: const Icon(LucideIcons.info),
+                title: l10n.export.includeMeta,
+                leading: const Icon(LucideIcons.info),
                 onChanged: (v) => _update(
                   _settings.copyWith(common: _common.copyWith(includeMeta: v)),
                 ),
               ),
-              SwitchListTile(
+              MListTile.switchTile(
                 value: _common.includePosition,
-                title: Text(l10n.export.includePosition),
-                subtitle: Text(l10n.export.includePositionSubtitle),
-                secondary: const Icon(LucideIcons.mapPin),
+                title: l10n.export.includePosition,
+                subtitle: l10n.export.includePositionSubtitle,
+                leading: const Icon(LucideIcons.mapPin),
                 onChanged: (v) => _update(
                   _settings.copyWith(
                     common: _common.copyWith(includePosition: v),
@@ -441,10 +437,10 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
                 trailing: const Icon(LucideIcons.chevronRight),
                 onTap: _pickLineSpacing,
               ),
-              SwitchListTile(
+              MListTile.switchTile(
                 value: layout.firstLineIndent,
-                title: Text(l10n.export.firstLineIndent),
-                secondary: const Icon(LucideIcons.indentIncrease),
+                title: l10n.export.firstLineIndent,
+                leading: const Icon(LucideIcons.indentIncrease),
                 onChanged: (v) =>
                     _updateLayout(layout.copyWith(firstLineIndent: v)),
               ),

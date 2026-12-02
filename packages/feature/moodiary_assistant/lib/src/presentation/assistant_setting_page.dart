@@ -167,7 +167,8 @@ class _PersonalSectionState extends State<_PersonalSection> {
           title: l10n.assistant.memoryTitle,
           subtitle: l10n.assistant.memoryTileSubtitle,
           leading: const Icon(LucideIcons.brain),
-          trailing: Switch(
+          trailing: MSwitch(
+            semanticLabel: l10n.assistant.memoryTitle,
             value: memoryOn,
             onChanged: (v) {
               MoodiaryKVs.assistantMemoryEnabled.set(v);

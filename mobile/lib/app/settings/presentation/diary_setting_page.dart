@@ -113,7 +113,7 @@ class _GatedKvSwitchTile extends ConsumerWidget {
     return MListTile(
       title: title,
       subtitle: context.l10n.app.qweatherRequired,
-      trailing: const Switch(value: false, onChanged: null),
+      trailing: MSwitch(semanticLabel: title, value: false, onChanged: null),
       onTap: () => const ServicesRoute().push(context),
     );
   }
