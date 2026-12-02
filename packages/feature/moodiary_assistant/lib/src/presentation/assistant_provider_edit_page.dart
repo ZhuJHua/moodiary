@@ -461,21 +461,21 @@ class _AssistantProviderEditPageState
             style: context.theme.typography.bodySmall.onSurfaceVariant,
           ),
         ),
-        _CapabilitySwitch(
-          icon: LucideIcons.wrench,
-          label: l10n.assistant.tool,
+        MListTile.switchTile(
+          leading: const Icon(LucideIcons.wrench),
+          title: l10n.assistant.tool,
           value: _toolCall,
           onChanged: (v) => setState(() => _toolCall = v),
         ),
-        _CapabilitySwitch(
-          icon: LucideIcons.brain,
-          label: l10n.assistant.modelProviderBadgeReasoning,
+        MListTile.switchTile(
+          leading: const Icon(LucideIcons.brain),
+          title: l10n.assistant.modelProviderBadgeReasoning,
           value: _reasoning,
           onChanged: (v) => setState(() => _reasoning = v),
         ),
-        _CapabilitySwitch(
-          icon: LucideIcons.image,
-          label: l10n.assistant.modelProviderBadgeVision,
+        MListTile.switchTile(
+          leading: const Icon(LucideIcons.image),
+          title: l10n.assistant.modelProviderBadgeVision,
           value: _attachment,
           onChanged: (v) => setState(() => _attachment = v),
         ),
@@ -628,41 +628,6 @@ class _LabeledField extends StatelessWidget {
         ),
         child,
       ],
-    );
-  }
-}
-
-class _CapabilitySwitch extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  const _CapabilitySwitch({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    return Padding(
-      padding: const .symmetric(vertical: 2),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              label,
-              style: context.theme.typography.bodyMedium.onSurface,
-            ),
-          ),
-          Switch(value: value, onChanged: onChanged),
-        ],
-      ),
     );
   }
 }

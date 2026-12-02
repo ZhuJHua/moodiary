@@ -370,19 +370,10 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
           ),
           if (!showMap && widget.existing != null) ...[
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.diary.placeRelocate,
-                    style: theme.typography.bodyMedium.onSurface,
-                  ),
-                ),
-                Switch(
-                  value: _draft.relocate,
-                  onChanged: (v) => setState(() => _draft.relocate = v),
-                ),
-              ],
+            MSwitchField(
+              label: l10n.diary.placeRelocate,
+              value: _draft.relocate,
+              onChanged: (v) => setState(() => _draft.relocate = v),
             ),
           ],
         ],
