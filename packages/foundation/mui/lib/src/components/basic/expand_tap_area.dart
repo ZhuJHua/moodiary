@@ -7,8 +7,8 @@ Color debugPaintExpandAreaColor = const Color(0xFFFF0000)
 
 Color debugPaintClipAreaColor = const Color(0xFF0000FF).withValues(alpha: 0.02);
 
-class ExpandTapWidget extends SingleChildRenderObjectWidget {
-  const ExpandTapWidget({
+class MHitTarget extends SingleChildRenderObjectWidget {
+  const MHitTarget({
     super.key,
     super.child,
     required this.onTap,

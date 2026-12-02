@@ -77,18 +77,33 @@ ThemeData buildMuiTheme({
     radius: radii.md,
   );
 
-  final smRadius = BorderRadius.circular(radii.sm);
-  final mdRadius = BorderRadius.circular(radii.md);
+  final pointer = density.mode == MuiInputMode.pointer;
+  final fieldRadius = BorderRadius.circular(
+    MuiRadius.forHeight(density.fieldMin),
+  );
   final lgRadius = BorderRadius.circular(radii.lg);
   final groupRadius = BorderRadius.circular(tokens.containerRadius(.group));
   final modalRadius = BorderRadius.circular(tokens.containerRadius(.modal));
 
   final buttonShape = WidgetStatePropertyAll<OutlinedBorder>(
-    RoundedRectangleBorder(borderRadius: mdRadius),
+    RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(density.controlRadius),
+    ),
+  );
+  final buttonStyle = ButtonStyle(
+    shape: buttonShape,
+    minimumSize: pointer
+        ? WidgetStatePropertyAll(Size(0, density.controlMd))
+        : null,
+    padding: pointer
+        ? const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12))
+        : null,
+    visualDensity: pointer ? VisualDensity.standard : null,
+    tapTargetSize: pointer ? MaterialTapTargetSize.shrinkWrap : null,
   );
 
   InputBorder fieldBorder(Color color, double width) => OutlineInputBorder(
-    borderRadius: mdRadius,
+    borderRadius: fieldRadius,
     borderSide: color == Colors.transparent
         ? BorderSide.none
         : BorderSide(color: color, width: width),
@@ -142,28 +157,17 @@ ThemeData buildMuiTheme({
       shape: RoundedRectangleBorder(borderRadius: groupRadius),
     ),
 
-    filledButtonTheme: FilledButtonThemeData(
-      style: ButtonStyle(shape: buttonShape),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: ButtonStyle(shape: buttonShape),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: ButtonStyle(shape: buttonShape),
-    ),
+    filledButtonTheme: FilledButtonThemeData(style: buttonStyle),
+    textButtonTheme: TextButtonThemeData(style: buttonStyle),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: buttonStyle),
     elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ButtonStyle(
-        shape: buttonShape,
-        elevation: const WidgetStatePropertyAll(0),
-      ),
+      style: buttonStyle.copyWith(elevation: const WidgetStatePropertyAll(0)),
     ),
-    iconButtonTheme: IconButtonThemeData(
-      style: ButtonStyle(shape: buttonShape),
-    ),
+    iconButtonTheme: IconButtonThemeData(style: buttonStyle),
 
     segmentedButtonTheme: SegmentedButtonThemeData(
       selectedIcon: const Icon(LucideIcons.check),
-      style: ButtonStyle(shape: buttonShape),
+      style: buttonStyle,
     ),
 
     chipTheme: ChipThemeData(
@@ -209,7 +213,9 @@ ThemeData buildMuiTheme({
       filled: true,
       isDense: true,
       fillColor: cs.surfaceContainerHighest,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      contentPadding: pointer
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 4)
+          : const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       border: fieldBorder(Colors.transparent, 0),
       enabledBorder: fieldBorder(Colors.transparent, 0),
       disabledBorder: fieldBorder(Colors.transparent, 0),
@@ -257,7 +263,7 @@ ThemeData buildMuiTheme({
         backgroundColor: WidgetStatePropertyAll(cs.surfaceContainer),
         shape: WidgetStatePropertyAll<OutlinedBorder>(
           RoundedRectangleBorder(
-            borderRadius: lgRadius,
+            borderRadius: groupRadius,
             side: BorderSide(color: cs.outlineVariant, width: borders.hairline),
           ),
         ),
@@ -266,7 +272,7 @@ ThemeData buildMuiTheme({
     popupMenuTheme: PopupMenuThemeData(
       color: cs.surfaceContainer,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: lgRadius),
+      shape: RoundedRectangleBorder(borderRadius: groupRadius),
     ),
 
     datePickerTheme: DatePickerThemeData(
@@ -278,8 +284,8 @@ ThemeData buildMuiTheme({
     ),
     searchBarTheme: SearchBarThemeData(
       elevation: WidgetStateProperty.all(0),
-      shape: WidgetStatePropertyAll<OutlinedBorder>(
-        RoundedRectangleBorder(borderRadius: mdRadius),
+      shape: const WidgetStatePropertyAll<OutlinedBorder>(
+        RoundedRectangleBorder(borderRadius: MuiRadius.sm),
       ),
     ),
     searchViewTheme: SearchViewThemeData(
@@ -290,9 +296,14 @@ ThemeData buildMuiTheme({
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
         color: cs.inverseSurface,
-        borderRadius: smRadius,
+        borderRadius: BorderRadius.circular(MuiRadius.forHeight(28)),
+        boxShadow: pointer ? tokens.elevations.high : null,
       ),
-      textStyle: text.bodySmall?.copyWith(color: cs.onInverseSurface),
+      textStyle: text.bodySmall?.copyWith(
+        color: cs.onInverseSurface,
+        fontSize: pointer ? 12 : null,
+        height: pointer ? 16 / 12 : null,
+      ),
     ),
 
     scrollbarTheme: ScrollbarThemeData(

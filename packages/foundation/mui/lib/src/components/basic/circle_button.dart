@@ -67,7 +67,14 @@ class MCircleButton extends StatelessWidget {
         child: SizedBox.square(
           dimension: size,
           child: IconTheme.merge(
-            data: IconThemeData(size: iconSize ?? size * 0.45, color: ink),
+            data: IconThemeData(
+              size:
+                  iconSize ??
+                  (theme.density.mode == MuiInputMode.pointer
+                      ? theme.density.icon
+                      : size * 0.45),
+              color: ink,
+            ),
             child: Center(child: icon),
           ),
         ),

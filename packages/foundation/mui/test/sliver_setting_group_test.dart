@@ -22,7 +22,7 @@ Widget _host({
             title: title,
             children: [
               for (var i = 0; i < itemCount; i++)
-                SettingListTile(title: 'item$i', onTap: () {}),
+                MListTile(title: 'item$i', onTap: () {}),
             ],
           ),
         ],
@@ -34,8 +34,8 @@ Widget _host({
 void main() {
   testWidgets('n 项之间 n-1 条分隔线，首尾不画', (tester) async {
     await tester.pumpWidget(_host(itemCount: 3));
-    expect(find.byType(SettingListTile), findsNWidgets(3));
-    expect(find.byType(MSettingDivider), findsNWidgets(2));
+    expect(find.byType(MListTile), findsNWidgets(3));
+    expect(find.byType(MListDivider), findsNWidgets(2));
   });
 
   testWidgets('分隔线是一个设备像素：thickness 0 即 Skia hairline', (tester) async {
@@ -47,10 +47,10 @@ void main() {
 
   testWidgets('给了标题才有标题行', (tester) async {
     await tester.pumpWidget(_host(itemCount: 2));
-    expect(find.byType(SettingTitleTile), findsNothing);
+    expect(find.byType(MListHeader), findsNothing);
 
     await tester.pumpWidget(_host(itemCount: 2, title: '显示'));
-    expect(find.byType(SettingTitleTile), findsOneWidget);
+    expect(find.byType(MListHeader), findsOneWidget);
     expect(find.text('显示'), findsOneWidget);
   });
 
@@ -84,7 +84,7 @@ void main() {
     int visibleDividers(WidgetTester tester) => tester
         .widgetList<AnimatedOpacity>(
           find.ancestor(
-            of: find.byType(MSettingDivider),
+            of: find.byType(MListDivider),
             matching: find.byType(AnimatedOpacity),
           ),
         )
@@ -101,7 +101,7 @@ void main() {
 
     testWidgets('只在相邻行之间画分隔线', (tester) async {
       await pumpHost(tester);
-      expect(find.byType(SettingListTile), findsNWidgets(3));
+      expect(find.byType(MListTile), findsNWidgets(3));
       expect(visibleDividers(tester), 2);
     });
 
@@ -121,7 +121,7 @@ void main() {
     testWidgets('长按整行也能拖', (tester) async {
       await pumpHost(tester);
       final gesture = await tester.startGesture(
-        tester.getCenter(find.byType(SettingListTile).at(2)),
+        tester.getCenter(find.byType(MListTile).at(2)),
       );
       await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
       await gesture.moveBy(const Offset(0, -160));
@@ -177,7 +177,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final press = await tester.startGesture(
-        tester.getCenter(find.byType(SettingListTile).at(2)),
+        tester.getCenter(find.byType(MListTile).at(2)),
       );
       await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
       await press.moveBy(const Offset(0, -160));
@@ -270,7 +270,7 @@ class _ReorderHostState extends State<_ReorderHost> {
               _items.insert(to, _items.removeAt(from));
             }),
             itemBuilder: (_, item, handle) =>
-                SettingListTile(title: item, trailing: handle),
+                MListTile(title: item, trailing: handle),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 2000)),
         ],

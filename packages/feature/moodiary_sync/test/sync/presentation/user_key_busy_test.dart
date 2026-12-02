@@ -31,6 +31,7 @@ void main() {
       late WidgetRef capturedRef;
       late BuildContext capturedContext;
 
+      final navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
         ProviderScope(
           retry: (_, _) => null,
@@ -41,7 +42,9 @@ void main() {
               child: MaterialApp(
                 theme: theme,
                 locale: const Locale('zh'),
-                builder: FlutterSmartDialog.init(),
+                navigatorKey: navigatorKey,
+                builder: (_, child) =>
+                    MToastHost(navigatorKey: navigatorKey, child: child!),
                 localizationsDelegates: const [
                   ...GlobalMaterialLocalizations.delegates,
                   GlobalMuiLocalizations.delegate,

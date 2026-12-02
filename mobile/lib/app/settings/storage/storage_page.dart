@@ -182,7 +182,7 @@ class StoragePage extends ConsumerWidget {
                   name: _itemName(sheetContext, item),
                   bytes: item.bytes,
                 ),
-              const MSettingDivider(),
+              const MListDivider(),
               _SheetLine(
                 name: sheetContext.l10n.storage.total,
                 bytes: state.selectedBytes,
@@ -372,7 +372,7 @@ class _Category extends ConsumerWidget {
           ),
       ],
     );
-    return SettingListTile(
+    return MListTile(
       onTap: route == null
           ? null
           : () async {
@@ -432,7 +432,7 @@ class _ReclaimTile extends ConsumerWidget {
         : item.status.isLoading
         ? context.l10n.storage.counting
         : parts.join(' · ');
-    return SettingCheckboxListTile(
+    return MListTile.checkbox(
       title: _itemName(context, item),
       subtitle: subtitle,
       value: state.checked.contains(item.kind),

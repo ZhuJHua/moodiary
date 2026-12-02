@@ -39,6 +39,71 @@ void main() {
 
   const action = MSnackbarAction(label: 'Undo', onPressed: _noop);
 
+  testWidgets('success toast waits for the active undo action', (tester) async {
+    final navigatorKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: _mui,
+        navigatorKey: navigatorKey,
+        localizationsDelegates: const [GlobalMuiLocalizations.delegate],
+        builder: (_, child) =>
+            MToastHost(navigatorKey: navigatorKey, child: child!),
+        home: const Scaffold(),
+      ),
+    );
+    final context = tester.element(find.byType(Scaffold));
+    MSnackbar.show(context, message: 'Previous', action: action);
+    var undone = false;
+    MSnackbar.show(
+      context,
+      message: 'Merged',
+      action: MSnackbarAction(label: 'Undo', onPressed: () => undone = true),
+    );
+    toast.success(message: 'Saved');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Previous'), findsNothing);
+    expect(find.text('Merged'), findsOneWidget);
+    expect(find.text('Saved'), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(undone, isTrue);
+    expect(find.text('Saved'), findsOneWidget);
+  });
+
+  testWidgets(
+    'queued messages survive action replacement and expire in order',
+    (tester) async {
+      await pump(tester, home: const MSnackbarHost(child: Scaffold()));
+      final context = tester.element(find.byType(Scaffold));
+      final stale = MSnackbar.show(
+        context,
+        message: 'Old action',
+        action: action,
+      );
+      MSnackbar.show(context, message: 'First', duration: null);
+      final cancel = MSnackbar.show(context, message: 'Cancelled');
+      MSnackbar.show(context, message: 'Second', duration: null);
+      MSnackbar.show(
+        context,
+        message: 'Replacement',
+        action: action,
+        duration: const Duration(milliseconds: 500),
+      );
+      stale();
+      cancel();
+      await tester.pump();
+      expect(find.text('Replacement'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('First'), findsOneWidget);
+      MSnackbar.dismiss(context);
+      await tester.pumpAndSettle();
+      expect(find.text('Second'), findsOneWidget);
+    },
+  );
+
   testWidgets('disposing the caller dismisses its hosted snackbar', (
     tester,
   ) async {

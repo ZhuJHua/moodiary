@@ -107,13 +107,13 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        SettingTitleTile(title: l10n.export.sectionScope),
+        MListHeader(title: l10n.export.sectionScope),
         Card.filled(
           color: theme.colors.surfaceContainerLow,
           margin: .zero,
           child: Column(
             children: [
-              SettingListTile(
+              MListTile(
                 isFirst: true,
                 title: l10n.export.selectDiaries,
                 subtitle: _scopeLabel(l10n),
@@ -150,7 +150,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
                 ),
               ),
               if (!_common.merge)
-                SettingListTile(
+                MListTile(
                   isLast: true,
                   title: l10n.common.fileName,
                   subtitle: _common.nameTemplate,
@@ -200,7 +200,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        SettingTitleTile(title: l10n.export.sectionContent),
+        MListHeader(title: l10n.export.sectionContent),
         Card.filled(
           color: theme.colors.surfaceContainerLow,
           margin: .zero,
@@ -225,7 +225,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
                   ),
                 ),
               ),
-              SettingListTile(
+              MListTile(
                 isLast: true,
                 title: l10n.common.media,
                 subtitle: _mediaLabel(l10n, _common.media),
@@ -282,13 +282,13 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        SettingTitleTile(title: l10n.export.sectionImage),
+        MListHeader(title: l10n.export.sectionImage),
         Card.filled(
           color: theme.colors.surfaceContainerLow,
           margin: .zero,
           child: Column(
             children: [
-              SettingListTile(
+              MListTile(
                 isFirst: true,
                 title: l10n.export.imageBrightness,
                 subtitle: _brightnessLabel(l10n, image.brightness),
@@ -296,7 +296,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
                 trailing: const Icon(LucideIcons.chevronRight),
                 onTap: _pickBrightness,
               ),
-              SettingListTile(
+              MListTile(
                 title: l10n.export.imageSize,
                 subtitle: l10n.export.imageSizeValue(
                   width: image.widthDp.toStringAsFixed(0),
@@ -307,11 +307,11 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
                 trailing: const Icon(LucideIcons.chevronRight),
                 onTap: _pickImageSize,
               ),
-              SettingSwitchListTile(
+              MListTile.switchTile(
                 isLast: true,
                 value: image.watermark,
                 title: l10n.export.imageWatermark,
-                secondary: const Icon(LucideIcons.bookOpen),
+                leading: const Icon(LucideIcons.bookOpen),
                 onChanged: (v) => _update(
                   _settings.copyWith(image: image.copyWith(watermark: v)),
                 ),
@@ -397,13 +397,13 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        SettingTitleTile(title: l10n.export.sectionLayout),
+        MListHeader(title: l10n.export.sectionLayout),
         Card.filled(
           color: theme.colors.surfaceContainerLow,
           margin: .zero,
           child: Column(
             children: [
-              SettingListTile(
+              MListTile(
                 isFirst: true,
                 title: isPdf ? l10n.export.font : l10n.export.eastAsiaFont,
                 subtitle: isPdf && layout.eastAsiaFont.isEmpty
@@ -416,14 +416,14 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
                     : () => _editFontName(eastAsia: true),
               ),
               if (!isPdf)
-                SettingListTile(
+                MListTile(
                   title: l10n.export.asciiFont,
                   subtitle: layout.asciiFont,
                   leading: const Icon(LucideIcons.type),
                   trailing: const Icon(LucideIcons.chevronRight),
                   onTap: () => _editFontName(eastAsia: false),
                 ),
-              SettingListTile(
+              MListTile(
                 title: l10n.export.fontSize,
                 subtitle: l10n.export.fontSizeValue(
                   size: layout.fontSizePt.toStringAsFixed(0),
@@ -432,7 +432,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
                 trailing: const Icon(LucideIcons.chevronRight),
                 onTap: _pickFontSize,
               ),
-              SettingListTile(
+              MListTile(
                 title: l10n.export.lineSpacing,
                 subtitle: l10n.export.lineSpacingValue(
                   value: layout.lineSpacing.toStringAsFixed(1),
@@ -448,7 +448,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
                 onChanged: (v) =>
                     _updateLayout(layout.copyWith(firstLineIndent: v)),
               ),
-              SettingListTile(
+              MListTile(
                 isLast: true,
                 title: l10n.export.paper,
                 subtitle: layout.paper.label,

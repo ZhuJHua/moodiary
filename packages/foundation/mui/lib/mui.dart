@@ -1,6 +1,5 @@
 library;
 
-export 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 export 'package:lucide_icons_flutter/lucide_icons.dart';
 
 export 'package:material_ui/material_ui.dart';

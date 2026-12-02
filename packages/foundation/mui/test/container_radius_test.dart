@@ -66,6 +66,12 @@ void main() {
       Navigator.of(page).pop();
       await tester.pumpAndSettle();
 
+      // The bottom-sheet form (top corners only) is the compact layout; wider
+      // windows open MSheet as a centered dialog.
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpAndSettle();
       unawaited(MSheet.show<void>(page, builder: (_) => const Text('sheet')));
       await tester.pumpAndSettle();
       expect(corners(surface('sheet').shape), sheetCorners);
@@ -96,7 +102,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('setting rows clip only outside corners at $group', (
+    testWidgets('setting group and row clipping at radius $group', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -106,41 +112,51 @@ void main() {
             slivers: [
               MSliverSettingGroup(
                 children: [
-                  SettingListTile(title: 'first', isFirst: true),
-                  SettingListTile(title: 'middle'),
-                  SettingListTile(title: 'last', isLast: true),
+                  MListTile(title: 'first', isFirst: true),
+                  MListTile(title: 'middle'),
+                  MListTile(title: 'last', isLast: true),
                 ],
               ),
             ],
           ),
         ),
       );
-      Finder ancestor(String row, Type type) =>
-          find.ancestor(of: find.text(row), matching: find.byType(type));
       final first = BorderRadius.vertical(top: Radius.circular(group));
       final last = BorderRadius.vertical(bottom: Radius.circular(group));
-      expect(
-        tester
-            .widget<ClipRRect>(ancestor('first', ClipRRect).last)
-            .borderRadius,
-        first,
-      );
-      expect(
-        tester.widget<ClipRRect>(ancestor('last', ClipRRect).last).borderRadius,
-        last,
-      );
-      expect(
-        tester.widget<MInkWell>(ancestor('first', MInkWell)).borderRadius,
-        first,
-      );
-      expect(
-        tester.widget<MInkWell>(ancestor('middle', MInkWell)).borderRadius,
-        isNull,
-      );
-      expect(
-        tester.widget<MInkWell>(ancestor('last', MInkWell)).borderRadius,
-        last,
-      );
+      for (final (title, corners) in [
+        ('first', first),
+        ('middle', null),
+        ('last', last),
+      ]) {
+        final tile = find.widgetWithText(MListTile, title);
+        final row = tester.widget(tile);
+        final groupClip = find.byWidgetPredicate(
+          (widget) => widget is ClipRRect && identical(widget.child, row),
+        );
+        if (corners == null) {
+          expect(groupClip, findsNothing);
+        } else {
+          expect(tester.widget<ClipRRect>(groupClip).borderRadius, corners);
+        }
+        final ink = find.descendant(of: tile, matching: find.byType(MInkWell));
+        final pointer =
+            theme.extension<MuiTokens>()!.density.mode == MuiInputMode.pointer;
+        // Pointer rows are inset 4 px on every side, so all four inner corners shrink by 4.
+        final inkCorners = pointer ? BorderRadius.circular(group - 4) : corners;
+        expect(tester.widget<MInkWell>(ink).borderRadius, inkCorners);
+        final inkClip = find.descendant(
+          of: ink,
+          matching: find.byType(ClipRRect),
+        );
+        if (inkCorners == null) {
+          expect(inkClip, findsNothing);
+        } else {
+          expect(tester.widget<ClipRRect>(inkClip).borderRadius, inkCorners);
+        }
+        if (pointer) {
+          expect(tester.getRect(ink), tester.getRect(tile).deflate(4));
+        }
+      }
     });
   }
 }

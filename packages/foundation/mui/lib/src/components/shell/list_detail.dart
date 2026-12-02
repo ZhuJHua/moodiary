@@ -1,0 +1,174 @@
+import 'package:flutter/services.dart';
+import 'package:mui/mui.dart';
+
+class MSplitter extends StatefulWidget {
+  const MSplitter({super.key, required this.onDelta, required this.onReset});
+  static const hitWidth = 8.0;
+  final ValueChanged<double> onDelta;
+  final VoidCallback onReset;
+
+  @override
+  State<MSplitter> createState() => _MSplitterState();
+}
+
+class _MSplitterState extends State<MSplitter> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.theme.colors;
+    return Focus(
+      onFocusChange: (value) => setState(() => _focused = value),
+      onKeyEvent: (node, event) {
+        if (event is KeyUpEvent) return KeyEventResult.ignored;
+        final delta = switch (event.logicalKey) {
+          LogicalKeyboardKey.arrowLeft => -8.0,
+          LogicalKeyboardKey.arrowRight => 8.0,
+          _ => 0.0,
+        };
+        if (delta == 0) return KeyEventResult.ignored;
+        widget.onDelta(delta);
+        return KeyEventResult.handled;
+      },
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeColumn,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragUpdate: (details) => widget.onDelta(details.delta.dx),
+          onDoubleTap: widget.onReset,
+          child: SizedBox(
+            width: MSplitter.hitWidth,
+            height: double.infinity,
+            child: Center(
+              child: Container(
+                width: 1 / MediaQuery.devicePixelRatioOf(context),
+                color: _hovered || _focused
+                    ? colors.outline
+                    : colors.outlineVariant,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum MSinglePane { list, detail }
+
+class MListDetail extends StatefulWidget {
+  const MListDetail({
+    super.key,
+    required this.list,
+    required this.detail,
+    this.listWidth,
+    this.minDetailWidth = 400,
+    this.onListWidthChanged,
+    this.onNeedsCompact,
+    this.singlePane = MSinglePane.list,
+  }) : assert(minDetailWidth >= 0);
+  final Widget list;
+  final Widget detail;
+  final double? listWidth;
+  final double minDetailWidth;
+  final ValueChanged<double>? onListWidthChanged;
+  final VoidCallback? onNeedsCompact;
+  final MSinglePane singlePane;
+
+  @override
+  State<MListDetail> createState() => _MListDetailState();
+}
+
+class _MListDetailState extends State<MListDetail> {
+  double? _preferred;
+  bool _compactRequested = false;
+
+  @override
+  void didUpdateWidget(MListDetail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.listWidth != widget.listWidth) _preferred = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final defaultWidth = MWindowClass.of(context).isAtLeast(MWindowClass.large)
+        ? 360.0
+        : 320.0;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maximum = constraints.maxWidth - widget.minDetailWidth;
+        final fits = maximum >= 280;
+        final requestCompact =
+            !fits && !_compactRequested && widget.onNeedsCompact != null;
+        if (requestCompact) {
+          _compactRequested = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _compactRequested) {
+              widget.onNeedsCompact?.call();
+              setState(() {});
+            }
+          });
+        } else if (fits) {
+          _compactRequested = false;
+        }
+        double currentWidth() =>
+            (_preferred ?? widget.listWidth ?? defaultWidth).clamp(
+              280.0,
+              maximum,
+            );
+        final width = fits
+            ? currentWidth()
+            : requestCompact
+            ? constraints.maxWidth.clamp(0.0, 280.0)
+            : constraints.maxWidth;
+        void resize(double value) {
+          final next = value.clamp(280.0, maximum);
+          if (next == currentWidth()) return;
+          setState(() => _preferred = next);
+          widget.onListWidthChanged?.call(next);
+        }
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            if (fits || requestCompact || widget.singlePane == MSinglePane.list)
+              PositionedDirectional(
+                key: const ValueKey(MSinglePane.list),
+                start: 0,
+                top: 0,
+                bottom: 0,
+                width: width,
+                child: widget.list,
+              ),
+            if (fits ||
+                requestCompact ||
+                widget.singlePane == MSinglePane.detail)
+              PositionedDirectional(
+                key: const ValueKey(MSinglePane.detail),
+                start: fits || requestCompact ? width : 0,
+                end: 0,
+                top: 0,
+                bottom: 0,
+                child: widget.detail,
+              ),
+            if (fits)
+              PositionedDirectional(
+                start: width - MSplitter.hitWidth / 2,
+                top: 0,
+                bottom: 0,
+                child: MSplitter(
+                  onDelta: (delta) =>
+                      resize(currentWidth() + (rtl ? -delta : delta)),
+                  onReset: () => resize(defaultWidth),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}

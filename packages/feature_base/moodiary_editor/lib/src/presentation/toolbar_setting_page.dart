@@ -123,7 +123,7 @@ class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
                       child: Semantics(
                         checked: removing == null ? null : selected,
                         enabled: removing == null ? null : true,
-                        child: SettingListTile(
+                        child: MListTile(
                           leading: Icon(tool.icon),
                           title: tool.label(context),
                           onTap: removing == null ? null : () => _toggle(tool),
@@ -157,7 +157,7 @@ class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
                   title: t.availableSection,
                   children: [
                     for (final tool in available)
-                      SettingListTile(
+                      MListTile(
                         leading: Icon(tool.icon),
                         title: tool.label(context),
                         trailing: IconButton(
