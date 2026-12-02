@@ -158,11 +158,7 @@ class _SemanticSectionState extends ConsumerState<_SemanticSection> {
             title: context.l10n.app.semanticRebuildTitle,
             subtitle: context.l10n.app.semanticRebuildSubtitle,
             trailing: _rebuilding
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const MSpinner()
                 : const Icon(LucideIcons.chevronRight),
             onTap: _rebuilding ? null : _rebuild,
           ),
@@ -271,11 +267,7 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
       title: spec.displayName,
       subtitle: subtitle,
       trailing: downloading
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const MSpinner()
           : (downloaded && !isActive)
           ? IconButton(
               icon: Icon(LucideIcons.trash2, color: scheme.onSurfaceVariant),

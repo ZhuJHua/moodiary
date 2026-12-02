@@ -101,7 +101,7 @@ class _LanReceivePageState extends ConsumerState<LanReceivePage> {
               ),
             )
           : !_ready
-          ? const Center(child: CircularProgressIndicator())
+          ? const MSpinner.page()
           : ListView(
               padding: const .fromLTRB(20, 8, 20, 32),
               children: [
@@ -207,10 +207,9 @@ class _StatusLine extends StatelessWidget {
           const SizedBox(height: 12),
           SizedBox(
             width: 220,
-            child: LinearProgressIndicator(
+            child: MProgressBar(
               value: (total != null && total > 0) ? received / total : null,
-              minHeight: 8,
-              borderRadius: .circular(999),
+              height: MProgressBar.thick,
             ),
           ),
           const SizedBox(height: 8),

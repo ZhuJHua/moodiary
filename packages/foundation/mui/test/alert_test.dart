@@ -341,7 +341,7 @@ void main() {
       await tester.tap(find.text('确认'));
       await tester.pump();
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(MSpinner), findsOneWidget);
       final cancel = tester.widget<FilledButton>(
         find.ancestor(of: find.text('取消'), matching: find.byType(FilledButton)),
       );
@@ -647,7 +647,7 @@ void main() {
       await tester.tap(find.text('确定'));
       await tester.pump();
       expect(find.text('确定'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(MSpinner), findsOneWidget);
       final cancel = tester.widget<FilledButton>(
         find.ancestor(of: find.text('取消'), matching: find.byType(FilledButton)),
       );
@@ -687,7 +687,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('新建地点'), findsOneWidget);
       expect(find.text('确定'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(MSpinner), findsNothing);
       expect(result, isNull);
 
       await tester.tap(find.text('取消'));

@@ -843,11 +843,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         return Row(
           mainAxisSize: .min,
           children: [
-            const SizedBox(
-              width: 11,
-              height: 11,
-              child: CircularProgressIndicator(strokeWidth: 1.6),
-            ),
+            const MSpinner(size: MSpinner.xs),
             const SizedBox(width: 4),
             Text(
               context.l10n.diary.saving,

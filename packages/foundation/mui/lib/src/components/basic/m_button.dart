@@ -55,18 +55,7 @@ class MButton extends StatelessWidget {
             mainAxisAlignment: .center,
             spacing: 6,
             children: [
-              if (busy)
-                SizedBox.square(
-                  dimension: density.icon,
-                  child: Builder(
-                    builder: (context) => CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: IconTheme.of(context).color,
-                    ),
-                  ),
-                )
-              else
-                ?icon,
+              if (busy) MSpinner(size: density.icon) else ?icon,
               Flexible(child: Text(label)),
             ],
           ),

@@ -281,7 +281,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 450));
       await tester.pump();
       expect(calls, 1);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(MSpinner), findsOneWidget);
       var complete = false;
       final refresh = key.currentState!.refresh().then((_) => complete = true);
       expect(complete, isFalse);
@@ -291,7 +291,7 @@ void main() {
       await refresh;
       expect(calls, 1);
       expect(complete, isTrue);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(MSpinner), findsNothing);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);

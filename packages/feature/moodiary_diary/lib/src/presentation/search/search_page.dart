@@ -277,10 +277,7 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
 
   Widget _buildBody(BuildContext context, DiarySearchState state) {
     if (state.isSearching && state.results.isEmpty) {
-      return const Center(
-        key: ValueKey('loading'),
-        child: CircularProgressIndicator(),
-      );
+      return const MSpinner.page(key: ValueKey('loading'));
     }
     if (state.results.isNotEmpty) {
       return Stack(
@@ -298,7 +295,7 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
                 itemBuilder: (context, index) => index == state.results.length
                     ? const Padding(
                         padding: .symmetric(vertical: 16),
-                        child: Center(child: CircularProgressIndicator()),
+                        child: Center(child: MSpinner()),
                       )
                     : SearchResultCard(
                         hit: state.results[index],
@@ -316,7 +313,7 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
                 color: context.theme.colors.surfaceContainer.withValues(
                   alpha: 0.8,
                 ),
-                child: const Center(child: CircularProgressIndicator()),
+                child: const MSpinner.page(),
               ),
             ),
         ],
@@ -467,11 +464,7 @@ class _SearchIndexBannerState extends ConsumerState<_SearchIndexBanner> {
               if (_rebuilding)
                 const Padding(
                   padding: .symmetric(horizontal: 10),
-                  child: SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  child: MSpinner(),
                 )
               else
                 TextButton(

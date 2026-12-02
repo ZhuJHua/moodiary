@@ -26,11 +26,7 @@ class _DataRepairTileState extends ConsumerState<DataRepairTile> {
       title: context.l10n.app.repairTitle,
       subtitle: context.l10n.app.repairSubtitle,
       trailing: _repairing
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const MSpinner()
           : const Icon(LucideIcons.chevronRight),
       onTap: _repairing ? null : _confirmAndRepair,
     );

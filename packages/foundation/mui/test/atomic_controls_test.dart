@@ -6,6 +6,7 @@ import 'package:mui/mui.dart';
 Future<void> _pump(WidgetTester tester, MuiDensity density, Widget child) =>
     tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: const [GlobalMuiLocalizations.delegate],
         theme: buildMuiTheme(brightness: .light, density: density),
         home: Scaffold(body: Center(child: child)),
       ),
@@ -344,10 +345,7 @@ void main() {
           onPressed: busy ? () => calls++ : null,
         ),
       );
-      expect(
-        find.byType(CircularProgressIndicator),
-        busy ? findsOneWidget : findsNothing,
-      );
+      expect(find.byType(MSpinner), busy ? findsOneWidget : findsNothing);
       await tester.tap(find.text('Save'));
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);

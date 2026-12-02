@@ -146,11 +146,7 @@ class DiarySyncBadge extends StatelessWidget {
     if (state == .none) return const SizedBox.shrink();
     final color = context.theme.colors.primary;
     return state == .syncing
-        ? SizedBox(
-            width: 12,
-            height: 12,
-            child: CircularProgressIndicator(strokeWidth: 1.6, color: color),
-          )
+        ? const MSpinner(size: MSpinner.xs)
         : Icon(LucideIcons.cloudUpload, size: 14, color: color);
   }
 }

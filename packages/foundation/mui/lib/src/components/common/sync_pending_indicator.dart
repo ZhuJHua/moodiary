@@ -25,14 +25,7 @@ class SyncPendingSummaryCard extends StatelessWidget {
         padding: const .symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
-            SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: scheme.primary,
-              ),
-            ),
+            const MSpinner(size: MSpinner.sm),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

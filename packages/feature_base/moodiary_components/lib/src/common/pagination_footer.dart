@@ -11,10 +11,7 @@ class PaginationFooter extends StatelessWidget {
     height: 48,
     child: Center(
       child: onRetry == null
-          ? const SizedBox.square(
-              dimension: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const MSpinner()
           : TextButton(
               onPressed: onRetry,
               child: Text(context.l10n.common.retry),

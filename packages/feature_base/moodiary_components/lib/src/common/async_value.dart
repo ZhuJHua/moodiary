@@ -35,7 +35,7 @@ extension AsyncValueExtension<T> on AsyncValue<T> {
           ),
         );
       },
-      loading: loading ?? () => const MLoading(),
+      loading: loading ?? () => const MSpinner.page(),
     );
   }
 

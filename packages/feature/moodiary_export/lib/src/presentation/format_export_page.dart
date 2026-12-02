@@ -585,11 +585,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
                               ? null
                               : _run),
                     icon: _running
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
+                        ? const MSpinner(size: MSpinner.sm)
                         : const Icon(LucideIcons.download, size: 18),
                     label: Text(
                       _running
@@ -634,14 +630,8 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
             style: context.theme.typography.bodySmall.onSurfaceVariant,
           ),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: .circular(3),
-            child: LinearProgressIndicator(
-              minHeight: 4,
-              value: progress.total == 0
-                  ? null
-                  : progress.done / progress.total,
-            ),
+          MProgressBar(
+            value: progress.total == 0 ? null : progress.done / progress.total,
           ),
         ],
       ),

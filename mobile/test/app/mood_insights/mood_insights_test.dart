@@ -262,7 +262,7 @@ void main() {
           ),
         );
         await tester.pump();
-        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.byType(MSpinner), findsNothing);
         final card = find.byType(MoodInsightsCard);
         expect(card, findsOneWidget);
         expect(find.byType(MSkeleton), findsNothing);

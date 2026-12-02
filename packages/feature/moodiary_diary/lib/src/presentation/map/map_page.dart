@@ -757,10 +757,7 @@ class _PlaceSheetState extends ConsumerState<_PlaceSheet> {
               builder: (context, snapshot) {
                 final list = snapshot.data;
                 if (list == null) {
-                  return const SizedBox(
-                    height: 120,
-                    child: Center(child: MLoading()),
-                  );
+                  return const SizedBox(height: 120, child: MSpinner.page());
                 }
                 return ListView.builder(
                   shrinkWrap: true,

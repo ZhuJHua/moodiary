@@ -26,12 +26,12 @@ void main() {
     final logger = _ControlledSyncLogger();
     addTearDown(logger.dispose);
     await _pumpConsole(tester, logger);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(MSpinner), findsOneWidget);
 
     logger.day.complete([SyncEvent.now(level: .info, kind: .manifestRead)]);
     await tester.pumpAndSettle();
 
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(MSpinner), findsNothing);
     expect(find.text(l10n.sync.kindManifestRead), findsOneWidget);
   });
 
@@ -41,14 +41,14 @@ void main() {
     final logger = _ControlledSyncLogger();
     addTearDown(logger.dispose);
     await _pumpConsole(tester, logger);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(MSpinner), findsOneWidget);
     logger.log(SyncEvent.now(level: .warn, kind: .manifestWrite));
     await tester.pump();
 
     logger.day.completeError(StateError('read failed'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(MSpinner), findsNothing);
     expect(find.text(l10n.sync.kindManifestWrite), findsOneWidget);
   });
 }
