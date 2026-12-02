@@ -158,4 +158,125 @@ void main() {
     expect(status().health, SyncHealth.unknown);
     expect(status().healthDetail, isNull);
   });
+
+  test('SyncStatus / SyncActivity 值相等，且 SyncOutcome 保持引用相等', () {
+    final startedAt = DateTime(2026, 4, 1, 12);
+    final activityA = SyncActivity(
+      trigger: .manual,
+      direction: .sync,
+      startedAt: startedAt,
+      backendName: 'WebDAV',
+    );
+    final activityB = SyncActivity(
+      trigger: .manual,
+      direction: .sync,
+      startedAt: DateTime(2026, 4, 1, 12),
+      backendName: 'WebDAV',
+    );
+    expect(activityA, equals(activityB));
+    expect(activityA.hashCode, equals(activityB.hashCode));
+
+    final outcome1 = SyncOutcome(
+      at: startedAt,
+      trigger: .manual,
+      direction: .sync,
+      kind: .upToDate,
+      elapsed: Duration.zero,
+    );
+    final outcome2 = SyncOutcome(
+      at: startedAt,
+      trigger: .manual,
+      direction: .sync,
+      kind: .upToDate,
+      elapsed: Duration.zero,
+    );
+    expect(outcome1, isNot(equals(outcome2)));
+
+    final statusA = SyncStatus(
+      running: activityA,
+      stopping: true,
+      last: (outcome: outcome1, bannerDismissed: false),
+      health: .reachable,
+      healthSince: startedAt,
+      healthDetail: 'ok',
+    );
+    final statusB = SyncStatus(
+      running: activityB,
+      stopping: true,
+      last: (outcome: outcome1, bannerDismissed: false),
+      health: .reachable,
+      healthSince: DateTime(2026, 4, 1, 12),
+      healthDetail: 'ok',
+    );
+    final statusDifferentRun = statusA.copyWith(
+      last: (outcome: outcome2, bannerDismissed: false),
+    );
+
+    expect(statusA, equals(statusB));
+    expect(statusA.hashCode, equals(statusB.hashCode));
+    expect(statusA.isRunning, isTrue);
+    expect(statusA.copyWith(running: null).isRunning, isFalse);
+    expect(statusA, isNot(equals(statusDifferentRun)));
+  });
+
+  test('相同健康状态重复 probe 不触发多余通知，并保留 healthSince 与既有 detail', () async {
+    var notifications = 0;
+    env.container.listen(syncControllerProvider, (_, _) => notifications++);
+
+    await probe();
+    expect(status().health, SyncHealth.reachable);
+    final reachableSince = status().healthSince;
+    expect(reachableSince, isNotNull);
+    expect(notifications, 1);
+
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await probe();
+    expect(status().health, SyncHealth.reachable);
+    expect(status().healthSince, equals(reachableSince));
+    expect(notifications, 1, reason: '重复 reachable probe 状态未变化，不应重复通知');
+
+    backend.beforeOp = (op, key) {
+      throw const SyncException('[network] timeout', kind: .network);
+    };
+    await expectLater(probe(), throwsA(isA<SyncException>()));
+    expect(status().health, SyncHealth.unreachable);
+    expect(status().healthDetail, 'timeout');
+    final unreachableSince = status().healthSince;
+    expect(unreachableSince, isNotNull);
+    expect(notifications, 2);
+
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await expectLater(probe(), throwsA(isA<SyncException>()));
+    expect(status().health, SyncHealth.unreachable);
+    expect(status().healthDetail, 'timeout');
+    expect(status().healthSince, equals(unreachableSince));
+    expect(
+      notifications,
+      2,
+      reason: '相同 health 与 detail 重复失败不触发通知且保留 healthSince',
+    );
+
+    runner.markUnreachable();
+    expect(status().healthSince, equals(unreachableSince));
+    expect(status().healthDetail, 'timeout');
+    expect(notifications, 2);
+
+    backend.beforeOp = (op, key) {
+      throw const SyncException('[network] dns failed', kind: .network);
+    };
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await expectLater(probe(), throwsA(isA<SyncException>()));
+    expect(status().health, SyncHealth.unreachable);
+    expect(status().healthDetail, 'dns failed');
+    expect(status().healthSince, equals(unreachableSince));
+    expect(notifications, 3);
+
+    backend.beforeOp = null;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await probe();
+    expect(status().health, SyncHealth.reachable);
+    expect(status().healthDetail, isNull);
+    expect(status().healthSince, isNot(equals(unreachableSince)));
+    expect(notifications, 4);
+  });
 }

@@ -1,22 +1,20 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+part 'mood_insights_controller.freezed.dart';
 part 'mood_insights_controller.g.dart';
 
-class MoodInsightsCardData {
-  final MoodInsightsSummary month;
-  final double? delta;
-  final List<MoodInsightDay?> lastSevenDays;
-  final bool hasRecordedMood;
-  final DateTime today;
-  const MoodInsightsCardData({
-    required this.month,
-    required this.delta,
-    required this.lastSevenDays,
-    required this.hasRecordedMood,
-    required this.today,
-  });
+@freezed
+abstract class MoodInsightsCardData with _$MoodInsightsCardData {
+  const factory MoodInsightsCardData({
+    required MoodInsightsSummary month,
+    required double? delta,
+    required List<MoodInsightDay?> lastSevenDays,
+    required bool hasRecordedMood,
+    required DateTime today,
+  }) = _MoodInsightsCardData;
 }
 
 @riverpod

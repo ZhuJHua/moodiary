@@ -1,8 +1,10 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+part 'dashboard_controller.freezed.dart';
 part 'dashboard_controller.g.dart';
 
 @riverpod
@@ -201,57 +203,32 @@ int Function(int count, int words) heatmapLevelResolver(
   };
 }
 
-class DayWriting {
-  final int count;
-  final int words;
-
-  final int level;
-
-  final List<String> ids;
-
-  final String? coverName;
-
-  final bool coverIsVideo;
-
-  final String? categoryId;
-  final String preview;
-  final DiaryMood? mood;
-
-  const DayWriting({
-    required this.count,
-    required this.words,
-    required this.level,
-    required this.ids,
-    required this.coverName,
-    required this.coverIsVideo,
-    required this.categoryId,
-    required this.preview,
-    this.mood,
-  });
+@freezed
+abstract class DayWriting with _$DayWriting {
+  const factory DayWriting({
+    required int count,
+    required int words,
+    required int level,
+    required List<String> ids,
+    required String? coverName,
+    required bool coverIsVideo,
+    required String? categoryId,
+    required String preview,
+    DiaryMood? mood,
+  }) = _DayWriting;
 }
 
-class DashboardStats {
-  final int journalDays;
-  final int diaryCount;
-  final int wordCount;
-  final int categoryCount;
-  final int streakDays;
-  final int thisMonthCount;
-  final int tagCount;
-
-  final Map<DateTime, DayWriting> byDay;
-
-  final int lastYearCount;
-
-  const DashboardStats({
-    required this.journalDays,
-    required this.diaryCount,
-    required this.wordCount,
-    required this.categoryCount,
-    required this.streakDays,
-    required this.thisMonthCount,
-    required this.tagCount,
-    required this.byDay,
-    required this.lastYearCount,
-  });
+@freezed
+abstract class DashboardStats with _$DashboardStats {
+  const factory DashboardStats({
+    required int journalDays,
+    required int diaryCount,
+    required int wordCount,
+    required int categoryCount,
+    required int streakDays,
+    required int thisMonthCount,
+    required int tagCount,
+    required Map<DateTime, DayWriting> byDay,
+    required int lastYearCount,
+  }) = _DashboardStats;
 }

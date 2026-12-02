@@ -100,4 +100,39 @@ void main() {
     await notifier.refreshIfStale();
     expect(repository.loads, 2);
   });
+
+  test('MoodInsightsCardData supports value equality and copyWith', () {
+    final day = MoodInsightDay([
+      MoodInsightEntry(id: 'a', time: DateTime(2026, 4, 10), mood: .good),
+    ]);
+    final summary = MoodInsightsSummary(
+      days: {DateTime(2026, 4, 10): day},
+      average: 4,
+      entryCount: 1,
+      recordedDays: 1,
+      longestGoodStreak: 1,
+      distribution: const {DiaryMood.good: 1},
+    );
+    final a = MoodInsightsCardData(
+      month: summary,
+      delta: 0.5,
+      lastSevenDays: [null, day],
+      hasRecordedMood: true,
+      today: DateTime(2026, 4, 10),
+    );
+    final b = MoodInsightsCardData(
+      month: summary,
+      delta: 0.5,
+      lastSevenDays: [null, day],
+      hasRecordedMood: true,
+      today: DateTime(2026, 4, 10),
+    );
+
+    expect(a, equals(b));
+    expect(a.hashCode, equals(b.hashCode));
+    expect(a, isNot(equals(a.copyWith(delta: null))));
+    expect(a, isNot(equals(a.copyWith(hasRecordedMood: false))));
+    expect(a, isNot(equals(a.copyWith(lastSevenDays: [day, null]))));
+    expect(a, isNot(equals(a.copyWith(today: DateTime(2026, 4, 11)))));
+  });
 }

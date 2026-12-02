@@ -9,7 +9,7 @@ sealed class SyncLogEntry {
   bool get hasProblem;
 }
 
-class SyncLogRun extends SyncLogEntry {
+final class SyncLogRun extends SyncLogEntry {
   final List<SyncEvent> events;
   final List<SyncEvent> starts;
   final List<SyncEvent> ends;
@@ -80,7 +80,7 @@ class SyncLogRun extends SyncLogEntry {
   bool get hasProblem => events.any((e) => e.level != .info);
 }
 
-class SyncLogSingle extends SyncLogEntry {
+final class SyncLogSingle extends SyncLogEntry {
   final SyncEvent event;
 
   const SyncLogSingle(this.event);
