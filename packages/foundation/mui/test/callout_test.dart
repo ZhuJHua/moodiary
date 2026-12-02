@@ -15,11 +15,7 @@ void main() {
   testWidgets('each level picks its icon and accent', (tester) async {
     final theme = MuiThemeData(_theme);
     for (final (level, icon, color) in [
-      (
-        MCalloutLevel.info,
-        LucideIcons.info,
-        theme.colors.harmonize(theme.info),
-      ),
+      (MCalloutLevel.info, LucideIcons.info, theme.info),
       (MCalloutLevel.success, LucideIcons.circleCheck, theme.success),
       (MCalloutLevel.warning, LucideIcons.triangleAlert, theme.warning),
       (MCalloutLevel.error, LucideIcons.circleAlert, theme.colors.error),

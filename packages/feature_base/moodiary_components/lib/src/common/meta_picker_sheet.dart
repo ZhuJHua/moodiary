@@ -207,7 +207,7 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
             Icon(
               LucideIcons.tag,
               size: 32,
-              color: context.theme.colors.outline,
+              color: context.theme.colors.onSurfaceVariant,
             ),
             Text(context.l10n.diary.tagEmpty, textAlign: .center),
             Text(context.l10n.diary.tagEmptyBody, textAlign: .center),

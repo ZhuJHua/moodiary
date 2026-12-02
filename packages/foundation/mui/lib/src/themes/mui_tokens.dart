@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mui/src/themes/color_scheme.dart';
 import 'package:mui/src/themes/density.dart';
 import 'package:mui/src/themes/tokens.dart';
 import 'package:mui/src/themes/typography.dart';
@@ -8,6 +9,7 @@ import 'package:mui/src/themes/value.dart';
 class MuiTokens extends ThemeExtension<MuiTokens> with MuiValue {
   const MuiTokens({
     required this.onMedia,
+    required this.dim,
     required this.success,
     required this.info,
     required this.warning,
@@ -23,9 +25,17 @@ class MuiTokens extends ThemeExtension<MuiTokens> with MuiValue {
 
   final Color onMedia;
 
-  final Color success;
-  final Color info;
-  final Color warning;
+  final MuiDimColors dim;
+
+  final MuiStatusColors success;
+  final MuiStatusColors info;
+  final MuiStatusColors warning;
+
+  MuiStatusColors status(MuiStatus status) => switch (status) {
+    .info => info,
+    .success => success,
+    .warning => warning,
+  };
 
   final MuiFontConfig font;
   final MuiRadii radii;
@@ -42,6 +52,7 @@ class MuiTokens extends ThemeExtension<MuiTokens> with MuiValue {
   @override
   List<Object?> get props => [
     onMedia,
+    dim,
     success,
     info,
     warning,
@@ -58,9 +69,10 @@ class MuiTokens extends ThemeExtension<MuiTokens> with MuiValue {
   @override
   MuiTokens copyWith({
     Color? onMedia,
-    Color? success,
-    Color? info,
-    Color? warning,
+    MuiDimColors? dim,
+    MuiStatusColors? success,
+    MuiStatusColors? info,
+    MuiStatusColors? warning,
     MuiFontConfig? font,
     MuiRadii? radii,
     MuiDensity? density,
@@ -71,6 +83,7 @@ class MuiTokens extends ThemeExtension<MuiTokens> with MuiValue {
     MuiStateTokens? states,
   }) => MuiTokens(
     onMedia: onMedia ?? this.onMedia,
+    dim: dim ?? this.dim,
     success: success ?? this.success,
     info: info ?? this.info,
     warning: warning ?? this.warning,
@@ -90,9 +103,10 @@ class MuiTokens extends ThemeExtension<MuiTokens> with MuiValue {
     final second = t < 0.5 ? this : other;
     return MuiTokens(
       onMedia: Color.lerp(onMedia, other.onMedia, t)!,
-      success: Color.lerp(success, other.success, t)!,
-      info: Color.lerp(info, other.info, t)!,
-      warning: Color.lerp(warning, other.warning, t)!,
+      dim: MuiDimColors.lerp(dim, other.dim, t),
+      success: MuiStatusColors.lerp(success, other.success, t),
+      info: MuiStatusColors.lerp(info, other.info, t),
+      warning: MuiStatusColors.lerp(warning, other.warning, t),
       font: second.font,
       radii: second.radii,
       density: second.density,
@@ -104,26 +118,22 @@ class MuiTokens extends ThemeExtension<MuiTokens> with MuiValue {
     );
   }
 
-  static Color successFor(Brightness brightness) =>
-      brightness == .dark ? const Color(0xFF7CD992) : const Color(0xFF1E7F4F);
-
-  static Color infoFor(Brightness brightness) =>
-      brightness == .dark ? const Color(0xFFB4C5FF) : const Color(0xFF0053DB);
-
-  static Color warningFor(Brightness brightness) =>
-      brightness == .dark ? const Color(0xFFFFB95F) : const Color(0xFF855300);
-
-  factory MuiTokens.fallback(Brightness brightness) => MuiTokens(
-    onMedia: const Color(0xFFFFFFFF),
-    success: successFor(brightness),
-    info: infoFor(brightness),
-    warning: warningFor(brightness),
-    font: const MuiFontConfig(),
-    radii: const MuiRadii(),
-    spacing: const MuiSpacing(),
-    motion: const MuiMotion(),
-    borders: const MuiBorders(),
-    elevations: MuiElevations.of(brightness),
-    states: const MuiStateTokens(),
-  );
+  factory MuiTokens.fallback(Brightness brightness) {
+    final roles = resolveColorRoles(brightness, const MuiAccent.neutral());
+    final status = roles.status;
+    return MuiTokens(
+      onMedia: const Color(0xFFFFFFFF),
+      dim: roles.dim,
+      success: status[MuiStatus.success]!,
+      info: status[MuiStatus.info]!,
+      warning: status[MuiStatus.warning]!,
+      font: const MuiFontConfig(),
+      radii: const MuiRadii(),
+      spacing: const MuiSpacing(),
+      motion: const MuiMotion(),
+      borders: const MuiBorders(),
+      elevations: MuiElevations.of(brightness),
+      states: const MuiStateTokens(),
+    );
+  }
 }

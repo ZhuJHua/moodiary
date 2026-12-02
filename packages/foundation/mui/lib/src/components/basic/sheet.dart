@@ -199,7 +199,9 @@ class MSheetOptionTile<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
     final typography = context.theme.typography;
-    final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
+    final foreground = selected
+        ? scheme.onSecondaryContainer
+        : scheme.onSurface;
     return Semantics(
       selected: selected,
       enabled: option.enabled,
@@ -207,7 +209,7 @@ class MSheetOptionTile<T> extends StatelessWidget {
         padding: const .only(bottom: 6),
         child: Material(
           color: selected
-              ? scheme.primaryContainer
+              ? scheme.secondaryContainer
               : scheme.surfaceContainerHighest,
           clipBehavior: .antiAlias,
           shape: const RoundedRectangleBorder(borderRadius: MuiRadius.md),

@@ -124,7 +124,8 @@ class MoodCalendar extends StatelessWidget {
                           .copyWith(
                             color: future
                                 ? colors.outlineVariant
-                                : level?.textColorOf(context) ?? colors.outline,
+                                : level?.textColorOf(context) ??
+                                      colors.onSurfaceVariant,
                             fontFeatures: const [.tabularFigures()],
                           ),
                     ),

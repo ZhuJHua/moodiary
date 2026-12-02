@@ -20,7 +20,10 @@ dependencies:
   glassmorphism: 4.0.0
   liquid_glass_widgets: 1.21.0
   lucide_icons_flutter: 4.0.3
-  material_color_utilities: 0.13.0
+  m3_color_utilities:
+    git:
+      url: https://github.com/ZhuJHua/m3_color_utilities.git
+      ref: 900d9928297933be1022ca4a3b4ba99c4d47c029
   material_ui: 1.11.1
   skeletonizer: 3.0.0
   slang: 4.19.2 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml

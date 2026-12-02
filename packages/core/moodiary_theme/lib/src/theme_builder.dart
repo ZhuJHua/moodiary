@@ -143,13 +143,18 @@ class ThemeBuilder {
     final mode = index >= 0 && index < ThemeAccentMode.values.length
         ? ThemeAccentMode.values[index]
         : ThemeAccentMode.neutral;
+    final style = colorStyleOf(MoodiaryKVs.themeColorStyle.get());
+    const neutral = MuiAccent.neutral();
     return switch (mode) {
-      .neutral => const MuiAccent.neutral(),
+      .neutral => neutral,
       .system => switch (seed) {
-        final seed? => MuiAccent.seeded(seed),
-        _ => const MuiAccent.neutral(),
+        final seed? => MuiAccent.seeded(seed, style: style),
+        _ => neutral,
       },
-      .custom => MuiAccent.seeded(Color(MoodiaryKVs.themeAccentColor.get()!)),
+      .custom => MuiAccent.seeded(
+        Color(MoodiaryKVs.themeAccentColor.get()!),
+        style: style,
+      ),
     };
   }
 

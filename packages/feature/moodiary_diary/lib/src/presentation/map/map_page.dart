@@ -675,7 +675,7 @@ class _PlaceTile extends StatelessWidget {
                 Icon(
                   LucideIcons.chevronRight,
                   size: 18,
-                  color: theme.colors.outline,
+                  color: theme.colors.onSurfaceVariant,
                 ),
               ],
             ),

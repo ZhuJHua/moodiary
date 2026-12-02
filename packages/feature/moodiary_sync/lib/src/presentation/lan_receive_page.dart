@@ -125,7 +125,7 @@ class _LanReceivePageState extends ConsumerState<LanReceivePage> {
                 Center(
                   child: Text(
                     context.l10n.sync.lanPinHelp,
-                    style: context.theme.typography.bodySmall.outline,
+                    style: context.theme.typography.bodySmall.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -249,7 +249,7 @@ class _StatusLine extends StatelessWidget {
                 : context.l10n.sync.lanDoneHint,
             style: report.failed > 0 || report.cancelled
                 ? typography.bodySmall.error
-                : typography.bodySmall.outline,
+                : typography.bodySmall.onSurfaceVariant,
           ),
         ],
       ),
@@ -271,7 +271,7 @@ class _StatusLine extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 context.l10n.sync.lanFailedHint,
-                style: typography.bodySmall.outline,
+                style: typography.bodySmall.onSurfaceVariant,
               ),
             ],
           ],
@@ -333,7 +333,7 @@ class _AddressCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             context.l10n.sync.lanReceiveHint,
-            style: typography.bodySmall.outline,
+            style: typography.bodySmall.onSurfaceVariant,
           ),
         ],
       ),

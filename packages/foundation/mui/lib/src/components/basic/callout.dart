@@ -27,7 +27,7 @@ class MCallout extends StatelessWidget {
     final theme = context.theme;
     final colors = theme.colors;
     final accent = switch (level) {
-      .info => colors.harmonize(theme.info),
+      .info => theme.info,
       .success => theme.success,
       .warning => theme.warning,
       .error => colors.error,

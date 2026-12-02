@@ -7,6 +7,7 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_lock/moodiary_lock.dart';
 import 'package:moodiary_mcp/moodiary_mcp.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/accent_sheet.dart';
+import 'package:moodiary_mobile/app/settings/presentation/widget/color_style_tile.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/data_repair_tile.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/image_optimize_tile.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/language_dialog.dart';
@@ -143,6 +144,13 @@ class _DisplaySection extends ConsumerWidget {
     final accent = index >= 0 && index < ThemeAccentMode.values.length
         ? ThemeAccentMode.values[index]
         : ThemeAccentMode.neutral;
+    final accentSeed = switch (accent) {
+      .neutral => null,
+      .system => ref.watch(appSettingsControllerProvider).systemAccentSeed,
+      .custom => Color(
+        ref.watch(kvValueProvider(MoodiaryKVs.themeAccentColor)),
+      ),
+    };
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
     return MSliverSettingGroup(
       title: context.l10n.app.sectionDisplay,
@@ -169,6 +177,12 @@ class _DisplaySection extends ConsumerWidget {
           }),
           onTap: () => AccentSheet.show(context),
         ),
+        if (accentSeed != null)
+          ColorStyleTile(
+            seed: accentSeed,
+            leading: _lead(context, LucideIcons.swatchBook),
+            trailing: (value) => _value(context, value),
+          ),
         MListTile(
           title: context.l10n.app.fontStyle,
           leading: _lead(context, LucideIcons.type),

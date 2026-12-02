@@ -190,9 +190,9 @@ class MuiElevations with MuiValue {
 class MuiStateTokens with MuiValue {
   const MuiStateTokens({
     this.disabledOpacity = 0.38,
-    this.disabledContainerOpacity = 0.12,
+    this.disabledContainerOpacity = 0.10,
     this.hoverOpacity = 0.08,
-    this.pressedOpacity = 0.12,
+    this.pressedOpacity = 0.10,
     this.pressedContentOpacity = 0.55,
     this.focusOpacity = 0.10,
     this.dragOpacity = 0.16,

@@ -698,9 +698,8 @@ class _YearMonthCard extends StatelessWidget {
                             ),
                             textAlign: .center,
                             maxLines: 1,
-                            style: theme.typography.labelSmall.outline.copyWith(
-                              fontSize: 8,
-                            ),
+                            style: theme.typography.labelSmall.onSurfaceVariant
+                                .copyWith(fontSize: 8),
                           ),
                         ),
                     ],
@@ -732,7 +731,7 @@ class _YearMonthCard extends StatelessWidget {
                                       .labelSmall
                                       .emphasized
                                       .onSurface
-                                : theme.typography.labelSmall.outline;
+                                : theme.typography.labelSmall.onSurfaceVariant;
                             return Expanded(
                               child: Center(
                                 child: Text(
@@ -809,7 +808,10 @@ class _DayCell extends StatelessWidget {
                 textAlign: .center,
                 maxLines: 1,
                 overflow: .ellipsis,
-                style: typo.labelSmall.outline.copyWith(fontSize: 8, height: 1),
+                style: typo.labelSmall.onSurfaceVariant.copyWith(
+                  fontSize: 8,
+                  height: 1,
+                ),
               ),
             ],
           ],
@@ -876,7 +878,7 @@ class _CellHeader extends StatelessWidget {
         (onCover
                 ? typo.labelSmall.onMedia
                 : count == 0
-                ? typo.labelSmall.outline
+                ? typo.labelSmall.onSurfaceVariant
                 : typo.labelSmall.onSurfaceVariant)
             .copyWith(fontFeatures: tabular);
 

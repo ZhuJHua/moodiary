@@ -340,7 +340,7 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: .min,
         children: [
-          Icon(LucideIcons.cloudOff, size: 48, color: scheme.outline),
+          Icon(LucideIcons.cloudOff, size: 48, color: scheme.onSurfaceVariant),
           const SizedBox(height: 12),
           Text(
             l10n.assistant.modelProviderEmptyTitle,
@@ -349,7 +349,7 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             l10n.assistant.modelProviderEmptyHint,
-            style: context.theme.typography.bodySmall.outline,
+            style: context.theme.typography.bodySmall.onSurfaceVariant,
           ),
         ],
       ),

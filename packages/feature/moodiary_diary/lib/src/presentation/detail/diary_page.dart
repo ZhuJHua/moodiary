@@ -796,7 +796,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
             child: _pillSeg(
               LucideIcons.text,
               context.l10n.diary.wordCount(count: count ?? 0),
-              typo.bodySmall.outline,
+              typo.bodySmall.onSurfaceVariant,
             ),
           ),
         ),
@@ -806,14 +806,14 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
           builder: (_, sec, _) => _pillSeg(
             LucideIcons.timer,
             _fmtDuration(sec),
-            typo.bodySmall.outline,
+            typo.bodySmall.onSurfaceVariant,
           ),
         ),
     ];
     return Row(
       children: [
         for (final (i, seg) in stats.indexed) ...[
-          if (i > 0) Text(' · ', style: typo.bodySmall.outline),
+          if (i > 0) Text(' · ', style: typo.bodySmall.onSurfaceVariant),
           seg,
         ],
         const Spacer(),
@@ -849,7 +849,10 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
               child: CircularProgressIndicator(strokeWidth: 1.6),
             ),
             const SizedBox(width: 4),
-            Text(context.l10n.diary.saving, style: typo.bodySmall.outline),
+            Text(
+              context.l10n.diary.saving,
+              style: typo.bodySmall.onSurfaceVariant,
+            ),
           ],
         );
       case 'saved':
