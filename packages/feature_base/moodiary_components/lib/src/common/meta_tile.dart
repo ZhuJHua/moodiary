@@ -30,10 +30,9 @@ class MetaTile<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
-    return Card.filled(
+    return MSurface(
       margin: const .symmetric(vertical: 4),
-      color: selected ? colors.secondaryContainer : colors.surfaceContainerLow,
-      clipBehavior: .antiAlias,
+      color: selected ? colors.secondaryContainer : null,
       child: ListTile(
         selected: selected,
         onTap: onTap,

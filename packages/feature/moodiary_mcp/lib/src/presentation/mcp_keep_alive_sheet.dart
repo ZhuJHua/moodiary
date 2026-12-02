@@ -41,7 +41,6 @@ class _McpKeepAliveSheetState extends ConsumerState<McpKeepAliveSheet>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n.app;
-    final colors = context.theme.colors;
     final tiles = [
       for (final status in _statuses) _permissionTile(context, status),
       MListTile(
@@ -55,12 +54,7 @@ class _McpKeepAliveSheetState extends ConsumerState<McpKeepAliveSheet>
       title: l10n.mcpKeepAlivePermissionTitle,
       icon: LucideIcons.batteryCharging,
       actions: [MAction(label: l10n.mcpKeepAliveDone, isPrimary: true)],
-      child: Material(
-        color: colors.surfaceContainerHigh,
-        clipBehavior: .antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(context.theme.radii.lg),
-        ),
+      child: MSurface(
         child: Column(
           mainAxisSize: .min,
           crossAxisAlignment: .stretch,

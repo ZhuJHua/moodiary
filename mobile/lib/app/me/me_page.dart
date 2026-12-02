@@ -141,14 +141,11 @@ class _HeatmapCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
     final typo = context.theme.typography;
     final l10n = context.l10n;
     final data = stats;
 
-    return Card.filled(
-      color: colors.surfaceContainerLow,
-      margin: .zero,
+    return MSurface(
       child: Padding(
         padding: const .all(14),
         child: data == null || data.diaryCount == 0
@@ -315,9 +312,7 @@ class _StatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Card.filled(
-      color: context.theme.colors.surfaceContainerLow,
-      margin: .zero,
+    return MSurface(
       child: Padding(
         padding: const .symmetric(horizontal: 8, vertical: 14),
         child: Row(
@@ -436,26 +431,21 @@ class _RecallTile extends StatelessWidget {
     );
     final fg = enabled ? colors.onSurface : disabled;
 
-    return Material(
-      color: colors.surfaceContainerLow,
-      borderRadius: const .all(.circular(18)),
-      clipBehavior: .antiAlias,
-      child: MInkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const .all(14),
-          child: Column(
-            crossAxisAlignment: .start,
-            children: [
-              Icon(
-                icon,
-                size: 20,
-                color: enabled ? colors.onSurfaceVariant : disabled,
-              ),
-              const SizedBox(height: 20),
-              Text(label, style: typo.bodyMedium.onSurface.copyWith(color: fg)),
-            ],
-          ),
+    return MSurface(
+      onTap: onTap,
+      child: Padding(
+        padding: const .all(14),
+        child: Column(
+          crossAxisAlignment: .start,
+          children: [
+            Icon(
+              icon,
+              size: 20,
+              color: enabled ? colors.onSurfaceVariant : disabled,
+            ),
+            const SizedBox(height: 20),
+            Text(label, style: typo.bodyMedium.onSurface.copyWith(color: fg)),
+          ],
         ),
       ),
     );
@@ -491,9 +481,7 @@ class _ManageRows extends StatelessWidget {
             ],
           );
 
-    return Card.filled(
-      color: colors.surfaceContainerLow,
-      margin: .zero,
+    return MSurface(
       child: Column(
         children: [
           MListTile(

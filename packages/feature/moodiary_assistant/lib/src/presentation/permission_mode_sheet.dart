@@ -61,37 +61,33 @@ class _ModeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
     final typography = context.theme.typography;
-    return Material(
-      color: selected ? colors.surfaceContainerHighest : Colors.transparent,
-      borderRadius: MuiRadius.md,
-      clipBehavior: .antiAlias,
-      child: MInkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const .symmetric(horizontal: 12, vertical: 12),
-          child: Row(
-            children: [
-              Icon(
-                selected ? LucideIcons.circleCheck : LucideIcons.circle,
-                size: 20,
-                color: selected ? colors.onSurface : colors.onSurfaceVariant,
+    return MSurface(
+      color: selected ? colors.secondaryContainer : null,
+      onTap: onTap,
+      child: Padding(
+        padding: const .symmetric(horizontal: 12, vertical: 12),
+        child: Row(
+          children: [
+            Icon(
+              selected ? LucideIcons.circleCheck : LucideIcons.circle,
+              size: 20,
+              color: selected ? colors.onSurface : colors.onSurfaceVariant,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: .start,
+                children: [
+                  Text(label, style: typography.bodyMedium.onSurface),
+                  const SizedBox(height: 2),
+                  Text(
+                    description,
+                    style: typography.labelSmall.onSurfaceVariant,
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: .start,
-                  children: [
-                    Text(label, style: typography.bodyMedium.onSurface),
-                    const SizedBox(height: 2),
-                    Text(
-                      description,
-                      style: typography.labelSmall.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

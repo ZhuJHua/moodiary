@@ -51,9 +51,7 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
       crossAxisAlignment: .stretch,
       children: [
         MListHeader(title: l10n.export.importSectionFile),
-        Card.filled(
-          color: theme.colors.surfaceContainerLow,
-          margin: .zero,
+        MSurface(
           child: Column(
             children: [
               MListTile(
@@ -106,9 +104,7 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
       crossAxisAlignment: .stretch,
       children: [
         MListHeader(title: l10n.export.importSpec),
-        Card.filled(
-          color: theme.colors.surfaceContainerLow,
-          margin: .zero,
+        MSurface(
           child: Padding(
             padding: const .fromLTRB(16, 14, 16, 16),
             child: Column(

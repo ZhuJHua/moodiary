@@ -9,7 +9,6 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
-import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 
 class AssistantProviderListPage extends ConsumerStatefulWidget {
@@ -191,112 +190,100 @@ class _ProviderCard extends StatelessWidget {
     final l10n = context.l10n;
     return Padding(
       padding: const .fromLTRB(12, 4, 12, 4),
-      child: Material(
-        color: scheme.surfaceContainerLow,
-        borderRadius: AppBorderRadius.mediumBorderRadius,
-        clipBehavior: .antiAlias,
-        child: MInkWell(
-          onTap: onTap,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: AppBorderRadius.mediumBorderRadius,
-              border: .all(color: scheme.outlineVariant, width: 1),
-            ),
-            padding: const .fromLTRB(12, 12, 4, 12),
-            child: Row(
-              crossAxisAlignment: .center,
-              children: [
-                Padding(
-                  padding: const .only(right: 12),
-                  child: ProviderLogo(
-                    logoUrl: ProviderLogo.urlOf(provider.presetId),
-                  ),
+      child: MSurface.outlined(
+        onTap: onTap,
+        child: Padding(
+          padding: const .fromLTRB(12, 12, 4, 12),
+          child: Row(
+            crossAxisAlignment: .center,
+            children: [
+              Padding(
+                padding: const .only(right: 12),
+                child: ProviderLogo(
+                  logoUrl: ProviderLogo.urlOf(provider.presetId),
                 ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: .start,
-                    mainAxisSize: .min,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              provider.name,
-                              maxLines: 1,
-                              overflow: .ellipsis,
-                              style: context
-                                  .theme
-                                  .typography
-                                  .titleMedium
-                                  .onSurface,
-                            ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: .start,
+                  mainAxisSize: .min,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            provider.name,
+                            maxLines: 1,
+                            overflow: .ellipsis,
+                            style:
+                                context.theme.typography.titleMedium.onSurface,
                           ),
-                          if (isDefault) ...[
-                            const SizedBox(width: 8),
-                            _Badge(
-                              text: l10n.assistant.modelProviderDefault,
-                              color: scheme.secondaryContainer,
-                              onColor: scheme.onSecondaryContainer,
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        provider.defaultModel,
-                        maxLines: 1,
-                        overflow: .ellipsis,
-                        style:
-                            context.theme.typography.bodySmall.onSurfaceVariant,
-                      ),
-                      if (!hasKey) ...[
-                        const SizedBox(height: 8),
-                        _Badge(
-                          text: l10n.assistant.modelProviderNoKey,
-                          color: scheme.errorContainer,
-                          onColor: scheme.onErrorContainer,
                         ),
+                        if (isDefault) ...[
+                          const SizedBox(width: 8),
+                          _Badge(
+                            text: l10n.assistant.modelProviderDefault,
+                            color: scheme.secondaryContainer,
+                            onColor: scheme.onSecondaryContainer,
+                          ),
+                        ],
                       ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      provider.defaultModel,
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      style:
+                          context.theme.typography.bodySmall.onSurfaceVariant,
+                    ),
+                    if (!hasKey) ...[
+                      const SizedBox(height: 8),
+                      _Badge(
+                        text: l10n.assistant.modelProviderNoKey,
+                        color: scheme.errorContainer,
+                        onColor: scheme.onErrorContainer,
+                      ),
                     ],
-                  ),
-                ),
-                ReorderableDragStartListener(
-                  index: dragIndex,
-                  child: Padding(
-                    padding: const .symmetric(horizontal: 4, vertical: 12),
-                    child: Icon(
-                      LucideIcons.gripVertical,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                MMenuButton<String>(
-                  tooltip: l10n.common.more,
-                  onSelected: (v) => v == 'edit' ? onEdit() : onDelete(),
-                  entries: [
-                    MMenuEntry(
-                      value: 'edit',
-                      label: l10n.assistant.diaryEdit,
-                      icon: LucideIcons.squarePen,
-                    ),
-                    MMenuEntry(
-                      value: 'delete',
-                      label: l10n.common.delete,
-                      icon: LucideIcons.trash2,
-                      isDestructive: true,
-                    ),
                   ],
-                  child: Padding(
-                    padding: const .all(12),
-                    child: Icon(
-                      LucideIcons.ellipsisVertical,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                ),
+              ),
+              ReorderableDragStartListener(
+                index: dragIndex,
+                child: Padding(
+                  padding: const .symmetric(horizontal: 4, vertical: 12),
+                  child: Icon(
+                    LucideIcons.gripVertical,
+                    size: 20,
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
-              ],
-            ),
+              ),
+              MMenuButton<String>(
+                tooltip: l10n.common.more,
+                onSelected: (v) => v == 'edit' ? onEdit() : onDelete(),
+                entries: [
+                  MMenuEntry(
+                    value: 'edit',
+                    label: l10n.assistant.diaryEdit,
+                    icon: LucideIcons.squarePen,
+                  ),
+                  MMenuEntry(
+                    value: 'delete',
+                    label: l10n.common.delete,
+                    icon: LucideIcons.trash2,
+                    isDestructive: true,
+                  ),
+                ],
+                child: Padding(
+                  padding: const .all(12),
+                  child: Icon(
+                    LucideIcons.ellipsisVertical,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

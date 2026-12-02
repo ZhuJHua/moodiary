@@ -220,8 +220,9 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
         metaReady: widget.metaReady,
       );
     }
-    return Material(
+    return MSurface(
       color: context.theme.colors.surface,
+      radius: 0,
       child: MediaQuery.withNoTextScaling(
         child: Stack(
           fit: StackFit.expand,
@@ -283,9 +284,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
                   left: 16,
                   right: 16,
                   bottom: 8,
-                  child: Material(
-                    color: context.theme.colors.surfaceContainer,
-                    borderRadius: BorderRadius.circular(12),
+                  child: MSurface(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 180),
                       child: ListView(

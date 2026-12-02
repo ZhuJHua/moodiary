@@ -108,9 +108,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
       crossAxisAlignment: .stretch,
       children: [
         MListHeader(title: l10n.export.sectionScope),
-        Card.filled(
-          color: theme.colors.surfaceContainerLow,
-          margin: .zero,
+        MSurface(
           child: Column(
             children: [
               MListTile(
@@ -192,14 +190,11 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
 
   Widget _contentSection() {
     final l10n = context.l10n;
-    final theme = context.theme;
     return Column(
       crossAxisAlignment: .stretch,
       children: [
         MListHeader(title: l10n.export.sectionContent),
-        Card.filled(
-          color: theme.colors.surfaceContainerLow,
-          margin: .zero,
+        MSurface(
           child: Column(
             children: [
               MListTile.switchTile(
@@ -273,15 +268,12 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
 
   Widget _imageSection() {
     final l10n = context.l10n;
-    final theme = context.theme;
     final image = _settings.image;
     return Column(
       crossAxisAlignment: .stretch,
       children: [
         MListHeader(title: l10n.export.sectionImage),
-        Card.filled(
-          color: theme.colors.surfaceContainerLow,
-          margin: .zero,
+        MSurface(
           child: Column(
             children: [
               MListTile(
@@ -386,7 +378,6 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
 
   Widget _layoutSection() {
     final l10n = context.l10n;
-    final theme = context.theme;
     final layout = _layout;
     final isPdf = widget.format == .pdf;
 
@@ -394,9 +385,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
       crossAxisAlignment: .stretch,
       children: [
         MListHeader(title: l10n.export.sectionLayout),
-        Card.filled(
-          color: theme.colors.surfaceContainerLow,
-          margin: .zero,
+        MSurface(
           child: Column(
             children: [
               MListTile(

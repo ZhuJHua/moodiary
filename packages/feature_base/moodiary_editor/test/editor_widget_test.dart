@@ -773,6 +773,19 @@ void main() {
       await settleEditor(tester);
       final mood = find.byKey(const ValueKey('meta-mood'));
       expect(mood, findsOneWidget);
+      final shadows = tester.element(mood).theme.elevations.high;
+      expect(
+        find.descendant(
+          of: mood,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DecoratedBox &&
+                widget.decoration is BoxDecoration &&
+                (widget.decoration as BoxDecoration).boxShadow == shadows,
+          ),
+        ),
+        findsOneWidget,
+      );
       expect(tester.getSize(mood).width, 300);
       expect(tester.getTopLeft(mood).dy, lessThan(200));
       await tester.tap(find.text('Sad'));
