@@ -28,6 +28,7 @@ void main() {
     ft.TiptapContextMenuBuilder? menu,
     bool systemMenu = false,
     ft.TiptapPasteText? onPasteText,
+    bool Function()? onEscape,
   }) async {
     final key = GlobalKey<ft.TiptapEditorState>();
     await tester.pumpWidget(
@@ -44,6 +45,7 @@ void main() {
           autofocus: autofocus,
           style: style,
           onPasteText: onPasteText,
+          onEscape: onEscape,
           placeholder: 'Write…',
           contextMenuBuilder: menu,
         ),
@@ -1389,6 +1391,39 @@ void main() {
     await tester.pump();
     expect(c.state.doc.childCount, 2);
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+  testWidgets('Escape cancels the composition in the IME, not the editor', (
+    tester,
+  ) async {
+    var escapes = 0;
+    final c = controller([paragraph('')]);
+    final key = await mount(
+      tester,
+      c,
+      onEscape: () {
+        escapes++;
+        return true;
+      },
+    );
+    await delta(
+      tester,
+      key,
+      text: 'ni',
+      composing: const TextRange(start: 1, end: 3),
+    );
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.escape), isFalse);
+    expect(escapes, 0);
+    expect(c.composing.isCollapsed, isFalse);
+    key.currentState!.debugApplyDeltas([
+      TextEditingDeltaNonTextUpdate(
+        oldText: key.currentState!.debugInputValue.text,
+        selection: const TextSelection.collapsed(offset: 3),
+        composing: TextRange.empty,
+      ),
+    ]);
+    await tester.pump();
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.escape), isTrue);
+    expect(escapes, 1);
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
   testWidgets('Enter and IME typing leave a selected atom intact', (
     tester,
   ) async {

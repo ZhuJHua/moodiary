@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'package:flutter/scheduler.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -107,49 +109,48 @@ class _EagerInitialization extends ConsumerWidget {
   }
 }
 
-class Moodiary extends ConsumerWidget {
+class Moodiary extends ConsumerStatefulWidget {
   const Moodiary({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<Moodiary> createState() => _MoodiaryState();
+}
+
+class _MoodiaryState extends ConsumerState<Moodiary> {
+  ThemeData? _previousTheme;
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(appSettingsControllerProvider);
+    final brightness = switch (settings.themeMode) {
+      .light => Brightness.light,
+      .dark => Brightness.dark,
+      .system => MediaQuery.platformBrightnessOf(context),
+    };
+    final theme = brightness == Brightness.dark
+        ? settings.darkTheme
+        : settings.lightTheme;
+    final previous = _previousTheme;
+    _previousTheme = theme;
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
     final router = ref.watch(appRouterProvider);
     return MaterialApp.router(
       onGenerateTitle: (context) => context.l10n.common.appName,
       routerConfig: router,
       builder: (context, child) {
-        final brightness = switch (settings.themeMode) {
-          .light => Brightness.light,
-          .dark => Brightness.dark,
-          .system => MediaQuery.platformBrightnessOf(context),
-        };
-        return AnnotatedRegion(
-          value: systemOverlayStyleOf(brightness),
-          // ignore: deprecated_member_use
-          child: MaterialUiCompatibilityBridge(
-            child: MGlassPrivacyOverlay(
-              isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,
-              child: MoodPaletteScope(
-                palette: MoodPalette.fromName(palette),
-                child: ReminderNavigation(
-                  child: AppLockObserver(
-                    child: ListenableBuilder(
-                      listenable: router.routerDelegate,
-                      child: child!,
-                      builder: (_, navigator) {
-                        final matches =
-                            router.routerDelegate.currentConfiguration;
-                        final path = matches.lastOrNull?.matchedLocation;
-                        return MToastHost(
-                          navigatorKey: router.routerDelegate.navigatorKey,
-                          obscured: path == LockRoute.path,
-                          bottomInset: path == DiaryHomeRoute.path
-                              ? MGlassNavBar.barExtent
-                              : 0,
-                          child: navigator!,
-                        );
-                      },
+        return MAdaptiveRoot(
+          onDensityChanged: ref.read(effectiveDensityProvider.notifier).update,
+          child: AnnotatedRegion(
+            value: systemOverlayStyleOf(brightness),
+            // ignore: deprecated_member_use
+            child: MaterialUiCompatibilityBridge(
+              child: MGlassPrivacyOverlay(
+                isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,
+                child: MoodPaletteScope(
+                  palette: MoodPalette.fromName(palette),
+                  child: ReminderNavigation(
+                    child: AppLockObserver(
+                      child: _RouteToastHost(router: router, child: child!),
                     ),
                   ),
                 ),
@@ -158,6 +159,9 @@ class Moodiary extends ConsumerWidget {
           ),
         );
       },
+      themeAnimationStyle: previous == null
+          ? null
+          : MuiThemeAnimation.forDensityChange(previous, theme),
       theme: settings.lightTheme,
       darkTheme: settings.darkTheme,
       locale: TranslationProvider.of(context).flutterLocale,
@@ -169,4 +173,79 @@ class Moodiary extends ConsumerWidget {
       supportedLocales: AppLocaleUtils.supportedLocales,
     );
   }
+}
+
+/// Mounts [MToastHost] for the current route: toasts hide behind the lock
+/// screen and clear the home nav bar. The router notifies while the first
+/// frame is still building, so route changes landing mid-build are applied
+/// after that frame instead of calling setState during build.
+class _RouteToastHost extends StatefulWidget {
+  const _RouteToastHost({required this.router, required this.child});
+
+  final GoRouter router;
+  final Widget child;
+
+  @override
+  State<_RouteToastHost> createState() => _RouteToastHostState();
+}
+
+class _RouteToastHostState extends State<_RouteToastHost> {
+  String? _path;
+
+  String? _currentPath() => widget
+      .router
+      .routerDelegate
+      .currentConfiguration
+      .lastOrNull
+      ?.matchedLocation;
+
+  @override
+  void initState() {
+    super.initState();
+    _path = _currentPath();
+    widget.router.routerDelegate.addListener(_onRouteChanged);
+  }
+
+  @override
+  void didUpdateWidget(_RouteToastHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.router != widget.router) {
+      oldWidget.router.routerDelegate.removeListener(_onRouteChanged);
+      widget.router.routerDelegate.addListener(_onRouteChanged);
+      _path = _currentPath();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.router.routerDelegate.removeListener(_onRouteChanged);
+    super.dispose();
+  }
+
+  void _onRouteChanged() {
+    final scheduler = SchedulerBinding.instance;
+    if (scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      scheduler.addPostFrameCallback((_) => _syncPath());
+    } else {
+      _syncPath();
+    }
+  }
+
+  void _syncPath() {
+    final next = _currentPath();
+    if (!mounted || next == _path) return;
+    setState(() => _path = next);
+  }
+
+  @override
+  Widget build(BuildContext context) => MToastHost(
+    navigatorKey: widget.router.routerDelegate.navigatorKey,
+    obscured: _path == LockRoute.path,
+    bottomInset:
+        _path == DiaryHomeRoute.path &&
+            MWindowClass.of(context) == MWindowClass.compact
+        ? MGlassNavBar.barExtent
+        : 0,
+    child: widget.child,
+  );
 }

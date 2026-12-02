@@ -298,6 +298,7 @@ extension on TiptapEditorState {
         const [
           LogicalKeyboardKey.enter,
           LogicalKeyboardKey.numpadEnter,
+          LogicalKeyboardKey.escape,
           LogicalKeyboardKey.backspace,
           LogicalKeyboardKey.delete,
           LogicalKeyboardKey.arrowLeft,
