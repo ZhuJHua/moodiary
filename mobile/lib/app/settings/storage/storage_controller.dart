@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:freezed_annotation/freezed_annotation.dart' hide checked;
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_migration/moodiary_migration.dart';
@@ -7,6 +8,7 @@ import 'package:moodiary_ml/moodiary_ml.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+part 'storage_controller.freezed.dart';
 part 'storage_controller.g.dart';
 
 @riverpod
@@ -26,16 +28,19 @@ Stream<StorageReport> storageReport(Ref ref) async* {
   );
 }
 
-class StorageDisplay {
-  /// What the page draws: the latest finished report, or the partial one on
-  /// first open, before any scan has finished.
-  final StorageReport? report;
-  final bool scanning;
-  final Object? error;
+@freezed
+abstract class StorageDisplay with _$StorageDisplay {
+  const StorageDisplay._();
+
+  const factory StorageDisplay({
+    /// What the page draws: the latest finished report, or the partial one on
+    /// first open, before any scan has finished.
+    StorageReport? report,
+    @Default(true) bool scanning,
+    Object? error,
+  }) = _StorageDisplay;
 
   bool get canClean => !scanning && error == null;
-
-  const StorageDisplay({this.report, this.scanning = true, this.error});
 }
 
 /// Rescans keep the last finished report on screen until the new scan completes.
@@ -62,11 +67,7 @@ class StorageDisplayController extends _$StorageDisplayController {
   void dropCleaned(Set<StorageCleanupKind> kinds) {
     final report = state.report;
     if (report == null || kinds.isEmpty) return;
-    state = StorageDisplay(
-      report: report.without(kinds),
-      scanning: state.scanning,
-      error: state.error,
-    );
+    state = state.copyWith(report: report.without(kinds));
   }
 }
 
@@ -120,30 +121,23 @@ List<Reclaimable> storageReclaimables(
         ),
 ];
 
-class StorageSelectionState {
-  final Set<StorageCleanupKind> checked;
-  final bool cleaning;
+@freezed
+abstract class StorageSelectionState with _$StorageSelectionState {
+  const StorageSelectionState._();
 
-  const StorageSelectionState({
-    this.checked = const {
-      .retiredModel,
-      .unusedModel,
-      .partialDownload,
-      .cache,
-    },
-    this.cleaning = false,
-  });
+  const factory StorageSelectionState({
+    @Default({
+      StorageCleanupKind.retiredModel,
+      StorageCleanupKind.unusedModel,
+      StorageCleanupKind.partialDownload,
+      StorageCleanupKind.cache,
+    })
+    Set<StorageCleanupKind> checked,
+    @Default(false) bool cleaning,
+  }) = _StorageSelectionState;
 
   List<Reclaimable> selected(List<Reclaimable> items) =>
       items.where((i) => i.available && checked.contains(i.kind)).toList();
-
-  StorageSelectionState copyWith({
-    Set<StorageCleanupKind>? checked,
-    bool? cleaning,
-  }) => StorageSelectionState(
-    checked: checked ?? this.checked,
-    cleaning: cleaning ?? this.cleaning,
-  );
 }
 
 @riverpod

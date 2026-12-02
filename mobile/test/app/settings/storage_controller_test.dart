@@ -1210,4 +1210,80 @@ void main() {
     });
     expect(_items(container).single.kind, StorageCleanupKind.partialDownload);
   });
+
+  test('duplicate rescan ticks with the same shown report do not re-notify listeners while scanning transitions do', () async {
+    final second = StreamController<StorageReport>();
+    addTearDown(second.close);
+    var round = 0;
+    final initial = _report(
+      candidates: {
+        .cache: [_cache],
+      },
+    );
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [
+        storageReportProvider.overrideWith(
+          (ref) => round++ == 0 ? Stream.value(initial) : second.stream,
+        ),
+      ],
+    );
+    _listen(container);
+    await _complete(container);
+
+    final notifications = <StorageDisplay>[];
+    container.listen(storageDisplayControllerProvider, (_, next) {
+      notifications.add(next);
+    });
+
+    // Rescan starts: scanning transitions false -> true (notifies once).
+    container.invalidate(storageReportProvider);
+    await pumpEventQueue();
+    expect(notifications, hasLength(1));
+    expect(notifications.last.scanning, isTrue);
+    expect(notifications.last.report, same(initial));
+
+    // Intermediate incomplete ticks keep the same `shown` report + scanning=true:
+    // value equality suppresses redundant notifications.
+    second.add(
+      StorageReport(bytes: const {}, done: const {}, area: .model, files: 1),
+    );
+    await pumpEventQueue();
+    second.add(
+      StorageReport(
+        bytes: const {},
+        done: const {.model},
+        area: .cache,
+        files: 2,
+      ),
+    );
+    await pumpEventQueue();
+    expect(notifications, hasLength(1));
+
+    // Rescan completes: scanning transitions true -> false with new report (notifies).
+    final finished = _report();
+    second.add(finished);
+    await pumpEventQueue();
+    expect(notifications, hasLength(2));
+    expect(notifications.last.scanning, isFalse);
+    expect(notifications.last.report, same(finished));
+  });
+
+  test('StorageSelectionState uses deep set equality', () {
+    final firstSet = {StorageCleanupKind.cache, StorageCleanupKind.unusedMedia};
+    final secondSet = {
+      StorageCleanupKind.unusedMedia,
+      StorageCleanupKind.cache,
+    };
+    final a = StorageSelectionState(checked: firstSet);
+    final b = StorageSelectionState(checked: secondSet);
+    final differentSet = a.copyWith(checked: {StorageCleanupKind.cache});
+    final differentCleaning = a.copyWith(cleaning: true);
+
+    expect(identical(a.checked, b.checked), isFalse);
+    expect(a, equals(b));
+    expect(a.hashCode, equals(b.hashCode));
+    expect(a, isNot(equals(differentSet)));
+    expect(a, isNot(equals(differentCleaning)));
+  });
 }

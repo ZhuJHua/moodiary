@@ -1,6 +1,10 @@
 import 'dart:convert';
 import 'dart:ui' show Brightness;
 
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'export_options.freezed.dart';
+
 enum ExportFormat {
   markdown('markdown', 'md'),
   docx('docx', 'docx'),
@@ -38,37 +42,17 @@ enum ExportPaper {
       ExportPaper.values.firstWhere((p) => p.label == label, orElse: () => a4);
 }
 
-class ExportCommon {
-  final bool includeMeta;
-  final ExportMediaPolicy media;
+@Freezed(fromJson: false, toJson: false)
+abstract class ExportCommon with _$ExportCommon {
+  const ExportCommon._();
 
-  final bool merge;
-
-  final String nameTemplate;
-
-  final bool includePosition;
-
-  const ExportCommon({
-    this.includeMeta = true,
-    this.media = .embed,
-    this.merge = true,
-    this.nameTemplate = '{date}',
-    this.includePosition = false,
-  });
-
-  ExportCommon copyWith({
-    bool? includeMeta,
-    ExportMediaPolicy? media,
-    bool? merge,
-    String? nameTemplate,
-    bool? includePosition,
-  }) => ExportCommon(
-    includeMeta: includeMeta ?? this.includeMeta,
-    media: media ?? this.media,
-    merge: merge ?? this.merge,
-    nameTemplate: nameTemplate ?? this.nameTemplate,
-    includePosition: includePosition ?? this.includePosition,
-  );
+  const factory ExportCommon({
+    @Default(true) bool includeMeta,
+    @Default(ExportMediaPolicy.embed) ExportMediaPolicy media,
+    @Default(true) bool merge,
+    @Default('{date}') String nameTemplate,
+    @Default(false) bool includePosition,
+  }) = _ExportCommon;
 
   Map<String, dynamic> toJson() => {
     'includeMeta': includeMeta,
@@ -90,44 +74,19 @@ class ExportCommon {
   );
 }
 
-class LayoutExportOptions {
-  final ExportPaper paper;
+@Freezed(fromJson: false, toJson: false)
+abstract class LayoutExportOptions with _$LayoutExportOptions {
+  const LayoutExportOptions._();
 
-  final int margin;
-  final double fontSizePt;
-  final double lineSpacing;
-  final bool firstLineIndent;
-
-  final String eastAsiaFont;
-  final String asciiFont;
-
-  const LayoutExportOptions({
-    this.paper = .a4,
-    this.margin = 1440,
-    this.fontSizePt = 11,
-    this.lineSpacing = 1.5,
-    this.firstLineIndent = true,
-    this.eastAsiaFont = '',
-    this.asciiFont = 'Georgia',
-  });
-
-  LayoutExportOptions copyWith({
-    ExportPaper? paper,
-    int? margin,
-    double? fontSizePt,
-    double? lineSpacing,
-    bool? firstLineIndent,
-    String? eastAsiaFont,
-    String? asciiFont,
-  }) => LayoutExportOptions(
-    paper: paper ?? this.paper,
-    margin: margin ?? this.margin,
-    fontSizePt: fontSizePt ?? this.fontSizePt,
-    lineSpacing: lineSpacing ?? this.lineSpacing,
-    firstLineIndent: firstLineIndent ?? this.firstLineIndent,
-    eastAsiaFont: eastAsiaFont ?? this.eastAsiaFont,
-    asciiFont: asciiFont ?? this.asciiFont,
-  );
+  const factory LayoutExportOptions({
+    @Default(ExportPaper.a4) ExportPaper paper,
+    @Default(1440) int margin,
+    @Default(11) double fontSizePt,
+    @Default(1.5) double lineSpacing,
+    @Default(true) bool firstLineIndent,
+    @Default('') String eastAsiaFont,
+    @Default('Georgia') String asciiFont,
+  }) = _LayoutExportOptions;
 
   Map<String, dynamic> toJson() => {
     'paper': paper.label,
@@ -151,34 +110,16 @@ class LayoutExportOptions {
       );
 }
 
-class ImageExportOptions {
-  final Brightness? brightness;
+@Freezed(fromJson: false, toJson: false)
+abstract class ImageExportOptions with _$ImageExportOptions {
+  const ImageExportOptions._();
 
-  final double widthDp;
-
-  final int scale;
-
-  final bool watermark;
-
-  const ImageExportOptions({
-    this.brightness,
-    this.widthDp = 360,
-    this.scale = 3,
-    this.watermark = true,
-  });
-
-  ImageExportOptions copyWith({
+  const factory ImageExportOptions({
     Brightness? brightness,
-    bool clearBrightness = false,
-    double? widthDp,
-    int? scale,
-    bool? watermark,
-  }) => ImageExportOptions(
-    brightness: clearBrightness ? null : (brightness ?? this.brightness),
-    widthDp: widthDp ?? this.widthDp,
-    scale: scale ?? this.scale,
-    watermark: watermark ?? this.watermark,
-  );
+    @Default(360) double widthDp,
+    @Default(3) int scale,
+    @Default(true) bool watermark,
+  }) = _ImageExportOptions;
 
   Map<String, dynamic> toJson() => {
     'brightness': brightness?.name ?? 'system',
@@ -200,30 +141,16 @@ class ImageExportOptions {
       );
 }
 
-class ExportSettings {
-  final ExportCommon common;
-  final LayoutExportOptions docx;
-  final LayoutExportOptions pdf;
-  final ImageExportOptions image;
+@Freezed(fromJson: false, toJson: false)
+abstract class ExportSettings with _$ExportSettings {
+  const ExportSettings._();
 
-  const ExportSettings({
-    this.common = const ExportCommon(),
-    this.docx = const LayoutExportOptions(eastAsiaFont: '宋体'),
-    this.pdf = const LayoutExportOptions(),
-    this.image = const ImageExportOptions(),
-  });
-
-  ExportSettings copyWith({
-    ExportCommon? common,
-    LayoutExportOptions? docx,
-    LayoutExportOptions? pdf,
-    ImageExportOptions? image,
-  }) => ExportSettings(
-    common: common ?? this.common,
-    docx: docx ?? this.docx,
-    pdf: pdf ?? this.pdf,
-    image: image ?? this.image,
-  );
+  const factory ExportSettings({
+    @Default(ExportCommon()) ExportCommon common,
+    @Default(LayoutExportOptions(eastAsiaFont: '宋体')) LayoutExportOptions docx,
+    @Default(LayoutExportOptions()) LayoutExportOptions pdf,
+    @Default(ImageExportOptions()) ImageExportOptions image,
+  }) = _ExportSettings;
 
   String encode() => jsonEncode({
     'common': common.toJson(),

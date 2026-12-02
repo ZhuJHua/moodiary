@@ -85,7 +85,7 @@ final class StorageDisplayControllerProvider
 }
 
 String _$storageDisplayControllerHash() =>
-    r'ab359c6410f4ca7e0c8f47f3af9636eeb5588c6f';
+    r'c054ac689c673cc0f2176125754209211d78d359';
 
 /// Rescans keep the last finished report on screen until the new scan completes.
 

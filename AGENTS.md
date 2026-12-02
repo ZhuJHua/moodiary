@@ -102,6 +102,13 @@ Routes carry no path or query parameters, because the app never targets the web.
 - `tool/check_layers.dart` forbids manual `ProviderContainer` / `UncontrolledProviderScope` construction in production `lib/`.
 - Construct repositories directly in tests (`XxxRepository(MoodiaryDatabase.forTesting(...))`). Above repositories, supply doubles via `ProviderContainer.test(retry: (_, _) => null, overrides: [...])` or a widget `ProviderScope(retry: (_, _) => null, overrides: [...])`.
 
+#### State classes
+
+- **`@freezed`** (Freezed 4, with `when: false, map: false` in `build.yaml`): use for immutable Riverpod / UI state classes in `build_runner`-enabled packages where `copyWith` (especially clearing nullable fields) or deep collection equality earns its cost.
+- **Dart `Record` typedefs**: use for small structural values (<= 4 fields) where every field already has value equality (no `List`/`Map`/`Set`, no `copyWith`).
+- **Handwritten `sealed class` (with `final class` leaves)**: use for exhaustive state machines or unions with polymorphic methods or identity-based event streams; use `@freezed sealed class` when value equality + `copyWith` are needed.
+- **Keep handwritten / non-Freezed**: zero-codegen foundation packages (`mui`, `flutter_tiptap`), subclassable base classes (`PagedList<T>`), imperative controllers (`ChangeNotifier` / `ValueNotifier`), GPU or typed-data caches, release-validated constructors, and compact wire JSON.
+
 ### mui: a supplement to material, not a replacement
 
 - material is exported only through `package:mui/mui.dart`; business code imports mui, never material. `tool/check_layers.dart` guards it; the allowlist has one entry (`picker_theme.dart`, wechat_assets_picker needs a legacy ThemeData).

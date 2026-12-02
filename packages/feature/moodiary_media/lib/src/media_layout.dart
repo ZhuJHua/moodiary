@@ -24,13 +24,13 @@ sealed class MediaEntry {
   const MediaEntry();
 }
 
-class MediaHeader extends MediaEntry {
+final class MediaHeader extends MediaEntry {
   final int group;
 
   const MediaHeader(this.group);
 }
 
-class MediaCell extends MediaEntry {
+final class MediaCell extends MediaEntry {
   final int group;
   final int index;
 

@@ -33,145 +33,126 @@ class AssistantReasoning {
       effort = '';
 }
 
-enum AssistantStreamKind {
-  text,
-  reasoning,
-  tool,
-  toolStarted,
-  toolFinished,
-  usage,
-  turn,
-  turnDiscarded,
-}
-
 typedef AssistantToolGate = Future<bool> Function(
   String callId,
   String name,
   String argsJson,
 );
 
-class AssistantStreamEvent {
-  final AssistantStreamKind kind;
+sealed class AssistantStreamEvent {
+  const AssistantStreamEvent();
+
+  const factory AssistantStreamEvent.text(String text) = AssistantTextDelta;
+
+  const factory AssistantStreamEvent.reasoning(String text) =
+      AssistantReasoningDelta;
+
+  const factory AssistantStreamEvent.tool(String name) = AssistantToolCallEvent;
+
+  const factory AssistantStreamEvent.toolStarted({
+    required String callId,
+    required String name,
+    required String argsJson,
+  }) = AssistantToolStartedEvent;
+
+  const factory AssistantStreamEvent.toolFinished({
+    required String callId,
+    required String result,
+  }) = AssistantToolFinishedEvent;
+
+  const factory AssistantStreamEvent.usage(
+    int inputTokens,
+    int outputTokens, {
+    int cachedInputTokens,
+    int cacheWriteTokens,
+  }) = AssistantUsageEvent;
+
+  const factory AssistantStreamEvent.turn({
+    required int turn,
+    required String finishReason,
+    required int inputTokens,
+    required int outputTokens,
+    required int cachedInputTokens,
+  }) = AssistantTurnEvent;
+
+  const factory AssistantStreamEvent.turnDiscarded(int turn) =
+      AssistantTurnDiscardedEvent;
+}
+
+final class AssistantTextDelta extends AssistantStreamEvent {
   final String text;
-  final int inputTokens;
-  final int outputTokens;
 
-  final int cachedInputTokens;
+  const AssistantTextDelta(this.text);
+}
 
-  final int cacheWriteTokens;
+final class AssistantReasoningDelta extends AssistantStreamEvent {
+  final String text;
 
+  const AssistantReasoningDelta(this.text);
+}
+
+final class AssistantToolCallEvent extends AssistantStreamEvent {
+  final String name;
+
+  const AssistantToolCallEvent(this.name);
+}
+
+final class AssistantToolStartedEvent extends AssistantStreamEvent {
   final String callId;
-
+  final String name;
   final String argsJson;
 
-  final int turn;
+  const AssistantToolStartedEvent({
+    required this.callId,
+    required this.name,
+    required this.argsJson,
+  });
+}
 
-  final String finishReason;
+final class AssistantToolFinishedEvent extends AssistantStreamEvent {
+  final String callId;
+  final String result;
 
-  const AssistantStreamEvent(
-    this.kind,
-    this.text, {
-    this.inputTokens = 0,
-    this.outputTokens = 0,
+  const AssistantToolFinishedEvent({
+    required this.callId,
+    required this.result,
+  });
+}
+
+final class AssistantUsageEvent extends AssistantStreamEvent {
+  final int inputTokens;
+  final int outputTokens;
+  final int cachedInputTokens;
+  final int cacheWriteTokens;
+
+  const AssistantUsageEvent(
+    this.inputTokens,
+    this.outputTokens, {
     this.cachedInputTokens = 0,
     this.cacheWriteTokens = 0,
-    this.callId = '',
-    this.argsJson = '',
-    this.turn = 0,
-    this.finishReason = '',
   });
+}
 
-  const AssistantStreamEvent.turn({
+final class AssistantTurnEvent extends AssistantStreamEvent {
+  final int turn;
+  final String finishReason;
+  final int inputTokens;
+  final int outputTokens;
+  final int cachedInputTokens;
+
+  const AssistantTurnEvent({
     required this.turn,
     required this.finishReason,
     required this.inputTokens,
     required this.outputTokens,
     required this.cachedInputTokens,
-  }) : kind = .turn,
-       text = '',
-       cacheWriteTokens = 0,
-       callId = '',
-       argsJson = '';
+  });
+}
 
-  const AssistantStreamEvent.turnDiscarded(this.turn)
-    : kind = .turnDiscarded,
-      text = '',
-      inputTokens = 0,
-      outputTokens = 0,
-      cachedInputTokens = 0,
-      cacheWriteTokens = 0,
-      callId = '',
-      argsJson = '',
-      finishReason = '';
+final class AssistantTurnDiscardedEvent extends AssistantStreamEvent {
+  final int turn;
 
-  const AssistantStreamEvent.text(this.text)
-    : kind = .text,
-      inputTokens = 0,
-      outputTokens = 0,
-      cachedInputTokens = 0,
-      cacheWriteTokens = 0,
-      callId = '',
-      argsJson = '',
-      turn = 0,
-      finishReason = '';
-
-  const AssistantStreamEvent.reasoning(this.text)
-    : kind = .reasoning,
-      inputTokens = 0,
-      outputTokens = 0,
-      cachedInputTokens = 0,
-      cacheWriteTokens = 0,
-      callId = '',
-      argsJson = '',
-      turn = 0,
-      finishReason = '';
-
-  const AssistantStreamEvent.tool(this.text)
-    : kind = .tool,
-      inputTokens = 0,
-      outputTokens = 0,
-      cachedInputTokens = 0,
-      cacheWriteTokens = 0,
-      callId = '',
-      argsJson = '',
-      turn = 0,
-      finishReason = '';
-
-  const AssistantStreamEvent.toolStarted({
-    required this.callId,
-    required this.text,
-    required this.argsJson,
-  }) : kind = .toolStarted,
-       inputTokens = 0,
-       outputTokens = 0,
-       cachedInputTokens = 0,
-       cacheWriteTokens = 0,
-       turn = 0,
-       finishReason = '';
-
-  const AssistantStreamEvent.toolFinished({
-    required this.callId,
-    required this.text,
-  }) : kind = .toolFinished,
-       argsJson = '',
-       inputTokens = 0,
-       outputTokens = 0,
-       cachedInputTokens = 0,
-       cacheWriteTokens = 0,
-       turn = 0,
-       finishReason = '';
-
-  const AssistantStreamEvent.usage(
-    this.inputTokens,
-    this.outputTokens, {
-    this.cachedInputTokens = 0,
-    this.cacheWriteTokens = 0,
-  }) : kind = .usage,
-       text = '',
-       callId = '',
-       argsJson = '',
-       turn = 0,
-       finishReason = '';
+  const AssistantTurnDiscardedEvent(this.turn);
 }
 
 class AssistantMessage {
