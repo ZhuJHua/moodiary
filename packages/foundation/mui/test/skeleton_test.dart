@@ -7,6 +7,73 @@ import 'package:skeletonizer/skeletonizer.dart'
     show SkeletonizerConfig, SolidColorEffect;
 
 void main() {
+  testWidgets('completion before the reveal frame skips the placeholder', (
+    tester,
+  ) async {
+    final builds = <bool>[];
+    Widget build(bool loading) => MDelayedLoading(
+      loading: loading,
+      minVisible: const Duration(seconds: 1),
+      builder: (_, visible) {
+        builds.add(visible);
+        return const SizedBox();
+      },
+    );
+    await tester.pumpWidget(build(true));
+    await tester.pumpWidget(
+      build(false),
+      duration: const Duration(milliseconds: 350),
+    );
+    expect(builds, [false, false]);
+  });
+
+  testWidgets(
+    'visible loading holds from reveal, cancels hide on reload and resets on key change',
+    (tester) async {
+      Future<void> show(bool loading, int request) => tester.pumpWidget(
+        MDelayedLoading(
+          loading: loading,
+          loadKey: request,
+          minVisible: const Duration(milliseconds: 500),
+          builder: (_, visible) => SizedBox(key: ValueKey(visible)),
+        ),
+      );
+      final visible = find.byKey(const ValueKey(true));
+      Future<void> advance(int ms) => tester.pump(Duration(milliseconds: ms));
+      await show(true, 0);
+      await advance(299);
+      expect(visible, findsNothing);
+      await advance(1);
+      expect(visible, findsOneWidget);
+      await advance(200);
+      await show(false, 0);
+      await advance(299);
+      expect(visible, findsOneWidget);
+      await advance(1);
+      expect(visible, findsNothing);
+      await show(true, 1);
+      await advance(300);
+      await show(false, 1);
+      await advance(250);
+      await show(true, 1);
+      await advance(250);
+      expect(visible, findsOneWidget);
+      await show(false, 1);
+      expect(visible, findsNothing);
+      await show(true, 2);
+      await advance(300);
+      await show(false, 2);
+      await show(true, 3);
+      await advance(299);
+      expect(visible, findsNothing);
+      await advance(1);
+      expect(visible, findsOneWidget);
+      await advance(200);
+      expect(visible, findsOneWidget);
+      await show(false, 3);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
   testWidgets('delayed loading cancels and restarts for each request', (
     tester,
   ) async {
