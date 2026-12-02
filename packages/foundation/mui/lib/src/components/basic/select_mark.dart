@@ -22,7 +22,7 @@ class MSelectMark extends StatelessWidget {
             shape: .circle,
             color: selected ? colors.primary : colors.surfaceContainerLowest,
             border: .all(
-              color: selected ? colors.primary : colors.outline,
+              color: selected ? colors.primary : colors.onSurfaceVariant,
               width: 1.25,
             ),
           ),

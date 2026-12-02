@@ -105,7 +105,7 @@ class MoodiaryPickerDelegate
                 child: Icon(
                   LucideIcons.imageOff,
                   size: 20,
-                  color: _t.colors.outline,
+                  color: _t.colors.onSurfaceVariant,
                 ),
               ),
             ),

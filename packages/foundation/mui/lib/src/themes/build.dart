@@ -51,16 +51,22 @@ ThemeData buildMuiTheme({
   MuiElevations? elevations,
   MuiStateTokens states = const MuiStateTokens(),
   Color onMedia = const Color(0xFFFFFFFF),
-  Color? success,
+  double contrastLevel = 0,
 }) {
-  final cs = resolveColorScheme(brightness, accent);
+  final roles = resolveColorRoles(
+    brightness,
+    accent,
+    contrastLevel: contrastLevel,
+  );
+  final cs = roles.scheme;
   final text = buildTextTheme(font, cs.onSurface);
 
   final tokens = MuiTokens(
     onMedia: onMedia,
-    success: success ?? MuiTokens.successFor(brightness),
-    info: MuiTokens.infoFor(brightness),
-    warning: MuiTokens.warningFor(brightness),
+    dim: roles.dim,
+    success: roles.status[MuiStatus.success]!,
+    info: roles.status[MuiStatus.info]!,
+    warning: roles.status[MuiStatus.warning]!,
     font: font,
     radii: radii,
     density: density,
@@ -173,23 +179,25 @@ ThemeData buildMuiTheme({
     chipTheme: ChipThemeData(
       // 设了 color 后 RawChip 不再画悬停层，交互态只能在这里叠；用 fromMap 保住 ThemeData 的值相等。
       color: WidgetStateProperty.fromMap({
-        WidgetState.disabled: cs.onSurface.withValues(alpha: 0.12),
+        WidgetState.disabled: cs.onSurface.withValues(
+          alpha: states.disabledContainerOpacity,
+        ),
         WidgetState.selected &
             (WidgetState.pressed | WidgetState.focused): Color.alphaBlend(
-          cs.onPrimaryContainer.withValues(alpha: 0.10),
-          cs.primaryContainer,
+          cs.onSecondaryContainer.withValues(alpha: states.pressedOpacity),
+          cs.secondaryContainer,
         ),
         WidgetState.selected & WidgetState.hovered: Color.alphaBlend(
-          cs.onPrimaryContainer.withValues(alpha: 0.08),
-          cs.primaryContainer,
+          cs.onSecondaryContainer.withValues(alpha: states.hoverOpacity),
+          cs.secondaryContainer,
         ),
-        WidgetState.selected: cs.primaryContainer,
+        WidgetState.selected: cs.secondaryContainer,
         WidgetState.pressed | WidgetState.focused: Color.alphaBlend(
-          cs.onSurfaceVariant.withValues(alpha: 0.10),
+          cs.onSurfaceVariant.withValues(alpha: states.pressedOpacity),
           cs.surfaceContainerHighest,
         ),
         WidgetState.hovered: Color.alphaBlend(
-          cs.onSurfaceVariant.withValues(alpha: 0.08),
+          cs.onSurfaceVariant.withValues(alpha: states.hoverOpacity),
           cs.surfaceContainerHighest,
         ),
         WidgetState.any: cs.surfaceContainerHighest,
@@ -198,13 +206,13 @@ ThemeData buildMuiTheme({
         color: WidgetStateColor.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) return cs.onSurface;
           return states.contains(WidgetState.selected)
-              ? cs.onPrimaryContainer
+              ? cs.onSecondaryContainer
               : cs.onSurfaceVariant;
         }),
       ),
       side: BorderSide.none,
       shape: const StadiumBorder(),
-      checkmarkColor: cs.onPrimaryContainer,
+      checkmarkColor: cs.onSecondaryContainer,
       elevation: 0,
       pressElevation: 0,
     ),

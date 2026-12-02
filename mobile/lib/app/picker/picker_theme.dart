@@ -25,7 +25,7 @@ legacy.ThemeData buildPickerTheme(MuiThemeData mui) {
     scaffoldBackgroundColor: colors.surface,
     cardColor: colors.surface,
     dividerColor: colors.outlineVariant,
-    unselectedWidgetColor: colors.outline,
+    unselectedWidgetColor: colors.onSurfaceVariant,
     focusColor: colors.surfaceContainerHigh,
     splashColor: colors.onSurface.withValues(alpha: 0.12),
     iconTheme: legacy.IconThemeData(color: colors.onSurface),

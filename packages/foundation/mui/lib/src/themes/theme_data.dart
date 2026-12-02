@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mui/src/themes/color_scheme.dart';
 import 'package:mui/src/themes/density.dart';
 import 'package:mui/src/themes/mui_tokens.dart';
 import 'package:mui/src/themes/tokens.dart';
@@ -29,11 +30,14 @@ class MuiThemeData with MuiValue {
 
   Color get onMedia => tokens.onMedia;
 
+  MuiDimColors get dim => tokens.dim;
+
   Color get overlay => colors.surfaceContainerLowest.withValues(alpha: 0.9);
 
-  Color get success => tokens.success;
-  Color get info => tokens.info;
-  Color get warning => tokens.warning;
+  Color get success => tokens.success.color;
+  Color get info => tokens.info.color;
+  Color get warning => tokens.warning.color;
+  MuiStatusColors status(MuiStatus status) => tokens.status(status);
 
   MuiFontConfig get font => tokens.font;
   MuiRadii get radii => tokens.radii;

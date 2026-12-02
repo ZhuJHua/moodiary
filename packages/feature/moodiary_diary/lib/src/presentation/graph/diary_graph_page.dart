@@ -641,7 +641,11 @@ class _FilteredEmpty extends StatelessWidget {
       child: Column(
         mainAxisSize: .min,
         children: [
-          Icon(LucideIcons.filterX, size: 40, color: theme.colors.outline),
+          Icon(
+            LucideIcons.filterX,
+            size: 40,
+            color: theme.colors.onSurfaceVariant,
+          ),
           const SizedBox(height: 12),
           Text(
             context.l10n.diary.graphFilterEmpty,

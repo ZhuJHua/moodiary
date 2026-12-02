@@ -34,7 +34,10 @@ class _AccentPageState extends ConsumerState<AccentPage> {
   Widget build(BuildContext context) {
     final scheme = resolveColorScheme(
       context.theme.brightness,
-      MuiAccent.seeded(_seed),
+      MuiAccent.seeded(
+        _seed,
+        style: colorStyleOf(MoodiaryKVs.themeColorStyle.get()),
+      ),
     );
 
     return Scaffold(

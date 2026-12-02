@@ -140,12 +140,6 @@ void main() {
     );
     expect(seen.colors, mui.colorScheme);
     expect(seen.tokens, mui.extension<MuiTokens>());
-    expect(
-      seen.colors.surface,
-      ColorScheme.fromSeed(
-        seedColor: const Color(0xFF000000),
-        dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
-      ).surface,
-    );
+    expect(seen.colors.primary, const Color(0xFF000000));
   });
 }

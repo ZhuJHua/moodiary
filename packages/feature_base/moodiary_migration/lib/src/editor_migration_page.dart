@@ -903,7 +903,7 @@ class _Header extends StatelessWidget {
         const SizedBox(height: 20),
         Text(
           subtitle,
-          style: theme.typography.bodyMedium.secondary,
+          style: theme.typography.bodyMedium.onSurfaceVariant,
           textAlign: .center,
         ),
       ],
@@ -981,7 +981,7 @@ class _StepRow extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         subtitle!,
-                        style: theme.typography.bodySmall.secondary,
+                        style: theme.typography.bodySmall.onSurfaceVariant,
                       ),
                     ],
                   ],
@@ -993,7 +993,7 @@ class _StepRow extends StatelessWidget {
                   trailing!,
                   style: trailingError
                       ? theme.typography.bodySmall.error
-                      : theme.typography.bodySmall.secondary,
+                      : theme.typography.bodySmall.onSurfaceVariant,
                 ),
               ],
             ],
@@ -1024,7 +1024,7 @@ class _SummaryRow extends StatelessWidget {
           Expanded(
             child: Text(label, style: theme.typography.bodyMedium.onSurface),
           ),
-          Text(value, style: theme.typography.bodyMedium.secondary),
+          Text(value, style: theme.typography.bodyMedium.onSurfaceVariant),
         ],
       ),
     );
@@ -1042,7 +1042,7 @@ class _Footnote extends StatelessWidget {
       padding: const .only(top: 16, bottom: 24),
       child: Text(
         text,
-        style: context.theme.typography.bodySmall.secondary,
+        style: context.theme.typography.bodySmall.onSurfaceVariant,
         textAlign: .center,
       ),
     );

@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_color_utilities/material_color_utilities.dart' as mcu;
+import 'package:m3_color_utilities/m3_color_utilities.dart' as mcu;
 import 'package:mui/mui.dart';
 
 Map<String, int> _structuralOf(ColorScheme s) => {
@@ -116,30 +116,23 @@ void main() {
     group('有彩档（系统与自定义共用）', () {
       const seed = Color(0xFF2E59A7);
 
-      mcu.TonalPalette primaryPaletteOf(Brightness brightness) =>
-          mcu.SchemeTonalSpot(
-            sourceColorHct: mcu.Hct.fromInt(seed.toARGB32()),
-            isDark: brightness == Brightness.dark,
-            contrastLevel: 0,
-          ).primaryPalette;
-
-      test('on*Container 走 Tone 30/90，不是 legacy 的 Tone 10', () {
+      test('按 2025 规范的 tonal spot 解算', () {
         for (final brightness in Brightness.values) {
           final scheme = resolveColorScheme(
             brightness,
             const MuiAccent.seeded(seed),
           );
-          final palette = primaryPaletteOf(brightness);
-          final legacyTone = palette.get(brightness == .dark ? 90 : 10);
-          final modernTone = palette.get(brightness == .dark ? 90 : 30);
-          expect(
-            scheme.onPrimaryContainer.toARGB32(),
-            modernTone,
-            reason: '$brightness 的 onPrimaryContainer 不是 tone 30/90',
+          final spec = mcu.SchemeTonalSpot(
+            sourceColorHct: mcu.Hct.fromInt(seed.toARGB32()),
+            isDark: brightness == Brightness.dark,
+            specVersion: mcu.SpecVersion.spec2025,
           );
-          if (brightness == .light) {
-            expect(scheme.onPrimaryContainer.toARGB32(), isNot(legacyTone));
-          }
+          expect(scheme.primary.toARGB32(), spec.primary);
+          expect(scheme.onPrimaryContainer.toARGB32(), spec.onPrimaryContainer);
+          expect(scheme.surface.toARGB32(), spec.surface);
+          expect(scheme.onSurface.toARGB32(), spec.onSurface);
+          expect(scheme.outlineVariant.toARGB32(), spec.outlineVariant);
+          expect(scheme.errorContainer.toARGB32(), spec.errorContainer);
         }
       });
 
@@ -163,6 +156,194 @@ void main() {
           expect(scheme.surfaceTint, scheme.primary, reason: '高程染色应为 primary');
         }
       });
+    });
+
+    double ratio(Color a, Color b) => mcu.Contrast.ratioOfTones(
+      mcu.Hct.fromInt(a.toARGB32()).tone,
+      mcu.Hct.fromInt(b.toARGB32()).tone,
+    );
+
+    test('默认（无强调色）就是规范的 Monochrome', () {
+      for (final brightness in Brightness.values) {
+        for (final contrast in [0.0, 0.5, 1.0]) {
+          final ours = resolveColorScheme(
+            brightness,
+            const MuiAccent.neutral(),
+            contrastLevel: contrast,
+          );
+          final mono = mcu.SchemeMonochrome(
+            sourceColorHct: mcu.Hct.fromInt(0xFF000000),
+            isDark: brightness == Brightness.dark,
+            contrastLevel: contrast,
+          );
+          final label = '$brightness $contrast';
+          expect(ours.primary.toARGB32(), mono.primary, reason: label);
+          expect(
+            ours.secondaryContainer.toARGB32(),
+            mono.secondaryContainer,
+            reason: label,
+          );
+          expect(ours.surface.toARGB32(), mono.surface, reason: label);
+          expect(
+            ours.surfaceContainerLow.toARGB32(),
+            mono.surfaceContainerLow,
+            reason: label,
+          );
+          expect(
+            ours.onSurfaceVariant.toARGB32(),
+            mono.onSurfaceVariant,
+            reason: label,
+          );
+          expect(ours.outline.toARGB32(), mono.outline, reason: label);
+          expect(
+            ours.errorContainer.toARGB32(),
+            mono.errorContainer,
+            reason: label,
+          );
+        }
+      }
+    });
+
+    test('风格对应 2025 规范的同名变体', () {
+      const seed = Color(0xFF2E59A7);
+      final source = mcu.Hct.fromInt(seed.toARGB32());
+      final expected = {
+        MuiColorStyle.tonalSpot: mcu.SchemeTonalSpot(
+          sourceColorHct: source,
+          isDark: false,
+          specVersion: mcu.SpecVersion.spec2025,
+        ),
+        MuiColorStyle.neutral: mcu.SchemeNeutral(
+          sourceColorHct: source,
+          isDark: false,
+          specVersion: mcu.SpecVersion.spec2025,
+        ),
+        MuiColorStyle.vibrant: mcu.SchemeVibrant(
+          sourceColorHct: source,
+          isDark: false,
+          specVersion: mcu.SpecVersion.spec2025,
+        ),
+        MuiColorStyle.expressive: mcu.SchemeExpressive(
+          sourceColorHct: source,
+          isDark: false,
+          specVersion: mcu.SpecVersion.spec2025,
+        ),
+      };
+      for (final entry in expected.entries) {
+        final roles = resolveColorRoles(
+          .light,
+          MuiAccent.seeded(seed, style: entry.key),
+        );
+        expect(roles.scheme.primary.toARGB32(), entry.value.primary);
+        expect(roles.scheme.tertiary.toARGB32(), entry.value.tertiary);
+        expect(roles.dim.primary.toARGB32(), entry.value.primaryDim);
+      }
+    });
+
+    test('Dim 与基色至少差 5 级明度，并在 surfaceContainerHigh 上可读', () {
+      double tone(Color c) => mcu.Hct.fromInt(c.toARGB32()).tone;
+      for (final brightness in Brightness.values) {
+        for (final accent in [
+          const MuiAccent.neutral(),
+          for (final style in MuiColorStyle.values)
+            MuiAccent.seeded(const Color(0xFFB33C86), style: style),
+        ]) {
+          final roles = resolveColorRoles(brightness, accent);
+          final s = roles.scheme;
+          final label = '$brightness ${accent.props}';
+          expect(
+            (tone(roles.dim.primary) - tone(s.primary)).abs(),
+            greaterThanOrEqualTo(4.5),
+            reason: label,
+          );
+          expect(
+            ratio(roles.dim.primary, s.surfaceContainerHigh),
+            greaterThanOrEqualTo(4.4),
+            reason: label,
+          );
+          expect(
+            ratio(s.onPrimary, roles.dim.primary),
+            greaterThanOrEqualTo(4.5),
+            reason: label,
+          );
+        }
+      }
+    });
+
+    test('contrastLevel 拉开文字与表面的对比', () {
+      for (final accent in [
+        const MuiAccent.neutral(),
+        const MuiAccent.seeded(Color(0xFF2E59A7)),
+      ]) {
+        final standard = resolveColorScheme(.light, accent);
+        final high = resolveColorScheme(.light, accent, contrastLevel: 1);
+        expect(
+          ratio(high.onSurfaceVariant, high.surface),
+          greaterThan(ratio(standard.onSurfaceVariant, standard.surface)),
+        );
+      }
+    });
+  });
+
+  group('状态色', () {
+    double tone(Color c) => mcu.Hct.fromInt(c.toARGB32()).tone;
+    double hue(Color c) => mcu.Hct.fromInt(c.toARGB32()).hue;
+
+    for (final brightness in Brightness.values) {
+      for (final accent in [
+        const MuiAccent.neutral(),
+        const MuiAccent.seeded(Color(0xFF2E59A7)),
+        const MuiAccent.seeded(Color(0xFFB33C86)),
+      ]) {
+        test('$brightness ${accent.seed} 四个角色沿用 error 家族的明度', () {
+          final roles = resolveColorRoles(brightness, accent);
+          final cs = roles.scheme;
+          for (final status in MuiStatus.values) {
+            final s = roles.status[status]!;
+            expect(tone(s.color), closeTo(tone(cs.error), 0.5));
+            expect(tone(s.onColor), closeTo(tone(cs.onError), 0.5));
+            expect(tone(s.container), closeTo(tone(cs.errorContainer), 0.5));
+            expect(
+              tone(s.onContainer),
+              closeTo(tone(cs.onErrorContainer), 0.5),
+            );
+          }
+        });
+      }
+
+      test('$brightness 有彩档的状态色向强调色协调（Blend 最多转 15°，彩度不同再偏一点）', () {
+        final neutral = resolveColorRoles(
+          brightness,
+          const MuiAccent.neutral(),
+        ).status;
+        final seeded = resolveColorRoles(
+          brightness,
+          const MuiAccent.seeded(Color(0xFFB33C86)),
+        ).status;
+        for (final status in MuiStatus.values) {
+          final delta =
+              (hue(neutral[status]!.color) - hue(seeded[status]!.color)).abs();
+          final wrapped = delta > 180 ? 360 - delta : delta;
+          expect(wrapped, inInclusiveRange(0.5, 18), reason: '$status');
+        }
+      });
+    }
+
+    test('主题上的状态色与解算结果一致', () {
+      final theme = MuiTheme.viewOf(
+        buildMuiTheme(
+          brightness: .dark,
+          accent: const MuiAccent.seeded(Color(0xFF2E59A7)),
+        ),
+      );
+      final roles = resolveColorRoles(
+        .dark,
+        const MuiAccent.seeded(Color(0xFF2E59A7)),
+      );
+      expect(theme.status(.success), roles.status[MuiStatus.success]);
+      expect(theme.success, roles.status[MuiStatus.success]!.color);
+      expect(theme.warning, roles.status[MuiStatus.warning]!.color);
+      expect(theme.info, roles.status[MuiStatus.info]!.color);
     });
   });
 

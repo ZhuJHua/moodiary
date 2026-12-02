@@ -229,7 +229,10 @@ class _SectionHeader extends StatelessWidget {
     padding: const .fromLTRB(16, 4, 16, 6),
     child: Row(
       children: [
-        Text(label, style: context.theme.typography.labelMedium.outline),
+        Text(
+          label,
+          style: context.theme.typography.labelMedium.onSurfaceVariant,
+        ),
         const Spacer(),
         SizedBox.square(
           dimension: 40,
@@ -252,7 +255,10 @@ class _EmptyHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const .fromLTRB(28, 0, 28, 8),
-    child: Text(label, style: context.theme.typography.bodySmall.outline),
+    child: Text(
+      label,
+      style: context.theme.typography.bodySmall.onSurfaceVariant,
+    ),
   );
 }
 
@@ -337,7 +343,7 @@ class _Tile extends StatelessWidget {
                           style:
                               (selected
                                       ? typo.labelMedium.emphasized.onSurface
-                                      : typo.labelMedium.outline)
+                                      : typo.labelMedium.onSurfaceVariant)
                                   .copyWith(
                                     fontFeatures: const [.tabularFigures()],
                                   ),

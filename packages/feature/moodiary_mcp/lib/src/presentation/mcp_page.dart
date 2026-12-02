@@ -189,7 +189,7 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
                     l10n.mcpPortInUse(port: _port(state)),
                     maxLines: 2,
                     overflow: .ellipsis,
-                    style: typography.bodySmall.outline,
+                    style: typography.bodySmall.onSurfaceVariant,
                   ),
                 ],
               ],
@@ -236,7 +236,7 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
                   maxLines: 1,
                   overflow: .ellipsis,
                   style: uri == null
-                      ? typography.titleMedium.outline
+                      ? typography.titleMedium.onSurfaceVariant
                       : typography.titleMedium.emphasized.onSurface.tabular,
                 ),
               ],

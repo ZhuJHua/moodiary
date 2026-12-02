@@ -213,7 +213,7 @@ class _InlineError extends StatelessWidget {
       padding: const .only(top: 32),
       child: Column(
         children: [
-          Icon(LucideIcons.cloudOff, size: 40, color: scheme.outline),
+          Icon(LucideIcons.cloudOff, size: 40, color: scheme.onSurfaceVariant),
           const SizedBox(height: 12),
           Text(
             l10n.assistant.llmPickerLoadFailed,
@@ -249,7 +249,7 @@ class _UpdatedFooter extends StatelessWidget {
       child: Center(
         child: Text(
           parts.join(' · '),
-          style: context.theme.typography.labelSmall.outline,
+          style: context.theme.typography.labelSmall.onSurfaceVariant,
         ),
       ),
     );

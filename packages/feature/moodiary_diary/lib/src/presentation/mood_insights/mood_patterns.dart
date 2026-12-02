@@ -94,7 +94,7 @@ class MoodWeekdayPattern extends StatelessWidget {
             alignment: .centerLeft,
             child: Text(
               '3.0',
-              style: context.theme.typography.labelSmall.outline,
+              style: context.theme.typography.labelSmall.onSurfaceVariant,
             ),
           ),
         ),
