@@ -42,6 +42,41 @@ void build() {
     ]);
   });
 
+  test('material leaf widgets are flagged outside mui, not their M twins', () {
+    const source =
+        'void build() { // Card(\n'
+        'MSurface(child: Card(child: x));\n'
+        'Card.filled();\n'
+        'MDivider();\nconst Divider(height: 1);\n'
+        'Badge.count(count: 2);\nMBadge();\n'
+        'FloatingActionButton.extended();\n'
+        'switch (x) {}\nSwitch(value: v);\n'
+        'Material(type: MaterialType.transparency);\n'
+        'const Card /* wrapped */\n.outlined();\n'
+        'Badge. /* wrapped */\ncount(count: 2);\n'
+        'print("Card.filled()"); /* Material(\nchild: Divider()) */\nMaterial.of(context);\n}';
+    expect(layers.findMaterialLeafWidgetsInDart(source, 'f'), [
+      'f:2: Card → MSurface',
+      'f:3: Card → MSurface',
+      'f:5: Divider → MDivider',
+      'f:6: Badge → MBadge',
+      'f:8: FloatingActionButton → MFab',
+      'f:10: Switch → MSwitch',
+      'f:11: Material → MSurface',
+      'f:12: Card → MSurface',
+      'f:14: Badge → MBadge',
+    ]);
+    expect(
+      layers.findMaterialLeafWidgetsInDart(
+        'void build() {\nMaterial(type: MaterialType.transparency);\n'
+            'const Material(type: MaterialType.canvas);\n}',
+        'f',
+        allowMaterialHost: true,
+      ),
+      ['f:3: Material → MSurface'],
+    );
+  });
+
   test('commented package URIs do not count as Dart dependency usage', () {
     expect(
       layers.referencedDartPkgsInSource(
