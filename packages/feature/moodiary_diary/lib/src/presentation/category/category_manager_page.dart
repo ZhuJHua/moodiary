@@ -28,10 +28,10 @@ class _CategoryManagerPageState extends ConsumerState<CategoryManagerPage> {
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.diary.categoryManagerTitle)),
       floatingActionButton: (async.value?.isNotEmpty ?? false)
-          ? FloatingActionButton(
+          ? MFab(
               heroTag: 'categoryManagerFab',
               onPressed: _onAddCategory,
-              child: const Icon(LucideIcons.plus),
+              icon: const Icon(LucideIcons.plus),
             )
           : null,
       body: async.buildLoading(

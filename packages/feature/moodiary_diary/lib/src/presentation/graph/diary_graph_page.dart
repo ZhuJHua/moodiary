@@ -616,15 +616,13 @@ class _MiniFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.theme.colors;
-    return FloatingActionButton.small(
+    return MFab(
+      size: .small,
       heroTag: null,
       tooltip: tooltip,
-      elevation: 2,
-      backgroundColor: cs.surfaceContainerHigh,
-      foregroundColor: cs.onSurfaceVariant,
+      tone: .surface,
       onPressed: onTap,
-      child: Icon(icon),
+      icon: Icon(icon),
     );
   }
 }

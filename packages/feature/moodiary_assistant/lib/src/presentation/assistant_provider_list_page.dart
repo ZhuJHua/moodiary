@@ -100,7 +100,8 @@ class _AssistantProviderListPageState
     final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.assistant.modelProviderTitle)),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: MFab(
+        size: .extended,
         heroTag: 'assistantProviderFab',
         onPressed: () => const AssistantProviderPickerRoute().push(context),
         icon: const Icon(LucideIcons.plus),

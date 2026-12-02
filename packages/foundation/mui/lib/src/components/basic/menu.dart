@@ -321,7 +321,7 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
                   children: [
                     for (final (index, entry) in entries.indexed)
                       if (entry is MMenuDivider)
-                        const Divider(height: 1)
+                        const MDivider(space: 1)
                       else
                         MouseRegion(
                           onEnter: (_) {

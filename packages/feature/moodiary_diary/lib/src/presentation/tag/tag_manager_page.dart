@@ -33,10 +33,10 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.diary.tagManagerTitle)),
       floatingActionButton: catalog.value?.usage.isNotEmpty == true
-          ? FloatingActionButton(
+          ? MFab(
               heroTag: 'tagManagerFab',
               onPressed: () => _edit(),
-              child: const Icon(LucideIcons.plus),
+              icon: const Icon(LucideIcons.plus),
             )
           : null,
       body: catalog.buildLoading(

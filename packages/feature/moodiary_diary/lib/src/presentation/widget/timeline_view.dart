@@ -282,9 +282,7 @@ class _MonthHeader extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(width: 10),
-                Expanded(
-                  child: Divider(height: 1, color: colors.outlineVariant),
-                ),
+                const Expanded(child: MDivider(space: 1)),
               ],
             ),
           ),

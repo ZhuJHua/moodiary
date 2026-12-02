@@ -303,11 +303,7 @@ class _DrawerMenuButton extends ConsumerWidget {
     return IconButton(
       tooltip: context.l10n.diary.allCategories,
       onPressed: onPressed,
-      icon: Badge(
-        isLabelVisible: hasPending,
-        smallSize: 7,
-        child: const Icon(LucideIcons.menu),
-      ),
+      icon: MBadge(isVisible: hasPending, child: const Icon(LucideIcons.menu)),
     );
   }
 }

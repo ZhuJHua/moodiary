@@ -4,9 +4,7 @@ basic/alert.dart: SizedBox(height: 16) #1
 basic/alert.dart: SizedBox(height: 20) #1
 basic/alert.dart: SizedBox(height: 8) #1
 basic/alert.dart: SizedBox(height: 8) #2
-basic/circle_button_group.dart: Divider(height: 1) #1
 basic/form.dart: SizedBox(height: 44) #1
-basic/menu.dart: Divider(height: 1) #1
 basic/notice_item.dart: Container(height: 36) #1
 basic/sheet.dart: Container(height: 40) #1
 basic/sheet.dart: SizedBox(height: 16) #1
@@ -21,7 +19,6 @@ common/file_type_icon.dart: TextStyle(height: 1) #2
 common/heatmap.dart: Container(height: 10) #1
 common/line_chart.dart: Positioned(height: 20) #1
 common/line_chart.dart: Positioned(height: 22) #1
-common/list_tile.dart: Divider(height: 0) #1
 common/lock_pin_pad.dart: AnimatedContainer(height: 14) #1
 common/lock_pin_pad.dart: SizedBox(height: 16) #1
 common/lock_pin_pad.dart: SizedBox(height: 24) #1

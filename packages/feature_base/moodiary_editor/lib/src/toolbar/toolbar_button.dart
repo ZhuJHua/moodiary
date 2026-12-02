@@ -187,11 +187,7 @@ class ToolbarDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 20,
-      child: VerticalDivider(
-        width: margin * 2 + 1,
-        thickness: 1,
-        color: context.theme.colors.outlineVariant,
-      ),
+      child: MDivider.vertical(space: margin * 2 + 1),
     );
   }
 }

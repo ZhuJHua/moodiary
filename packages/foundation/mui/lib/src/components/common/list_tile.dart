@@ -52,11 +52,8 @@ class MListDivider extends StatelessWidget {
   const MListDivider({super.key});
 
   @override
-  Widget build(BuildContext context) => Divider(
-    height: 0,
-    thickness: context.theme.density.mode == MuiInputMode.pointer
-        ? 1 / MediaQuery.devicePixelRatioOf(context)
-        : 0,
+  Widget build(BuildContext context) => const MDivider(
+    space: 0,
     indent: _kHorizontalPadding,
     endIndent: _kHorizontalPadding,
   );

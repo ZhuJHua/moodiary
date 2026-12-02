@@ -96,7 +96,7 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
         crossAxisAlignment: .stretch,
         children: [
           _header(context, state, lan),
-          _hair(context),
+          const MDivider(space: 1, indent: 18, endIndent: 18),
           const Gap(6),
           _addressRow(context, l10n.mcpAddressLocal, local),
           _addressRow(
@@ -290,15 +290,6 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
         ),
     ];
   }
-
-  Widget _hair(BuildContext context) => Padding(
-    padding: const .symmetric(horizontal: 18),
-    child: Divider(
-      height: 1,
-      thickness: 0,
-      color: context.theme.colors.outlineVariant,
-    ),
-  );
 
   int _port(McpServerState state) => state.port ?? McpService.configuredPort;
 

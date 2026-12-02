@@ -58,10 +58,10 @@ class _PlaceManagerPageState extends ConsumerState<PlaceManagerPage> {
           ],
         ),
         floatingActionButton: (async.value?.isNotEmpty ?? false) && !_selecting
-            ? FloatingActionButton(
+            ? MFab(
                 heroTag: 'placeManagerFab',
                 onPressed: _onAddPlace,
-                child: const Icon(LucideIcons.plus),
+                icon: const Icon(LucideIcons.plus),
               )
             : null,
         body: async.buildLoading(

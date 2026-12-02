@@ -285,7 +285,7 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
               }
             }),
           ),
-          const Divider(height: 1),
+          const MDivider(space: 1),
           for (final diary in _diaries) _diaryTile(diary),
         ],
       ),

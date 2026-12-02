@@ -84,7 +84,7 @@ class _DiaryManagerPageState extends ConsumerState<DiaryManagerPage> {
                       },
                     );
                   },
-                  separatorBuilder: (_, _) => const Divider(height: 0),
+                  separatorBuilder: (_, _) => const MDivider(space: 0),
                   itemCount: diaries.length,
                 );
               },
