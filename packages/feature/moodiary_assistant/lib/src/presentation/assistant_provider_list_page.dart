@@ -108,7 +108,7 @@ class _AssistantProviderListPageState
         label: Text(l10n.assistant.modelProviderAdd),
       ),
       body: !_loaded
-          ? const Center(child: CircularProgressIndicator())
+          ? const MSpinner.page()
           : _providers.isEmpty
           ? const _EmptyState()
           : ReorderableListView.builder(

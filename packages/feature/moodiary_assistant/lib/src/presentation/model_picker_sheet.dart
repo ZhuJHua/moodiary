@@ -408,14 +408,7 @@ class _CatalogRow extends StatelessWidget {
             child: Row(
               children: [
                 if (busy)
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  )
+                  const MSpinner(size: MSpinner.sm)
                 else
                   Icon(
                     LucideIcons.cloudDownload,

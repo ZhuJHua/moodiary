@@ -115,7 +115,7 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.export.selectDiaries)),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const MSpinner.page()
           : ListView(
               padding: const .symmetric(horizontal: 8, vertical: 8),
               children: [

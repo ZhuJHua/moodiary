@@ -93,11 +93,7 @@ class _AssistantNoticeState extends State<AssistantNotice>
     final fg = scheme.onSurfaceVariant;
 
     final Widget leading = widget.icon == null
-        ? SizedBox(
-            width: 13,
-            height: 13,
-            child: CircularProgressIndicator(strokeWidth: 2, color: fg),
-          )
+        ? const MSpinner(size: MSpinner.sm)
         : Icon(widget.icon, size: 15, color: fg);
 
     final summaryOpacity = widget.hideSummaryWhenExpanded ? 1 - factor : 1.0;

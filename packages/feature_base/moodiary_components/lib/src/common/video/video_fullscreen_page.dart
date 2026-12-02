@@ -779,7 +779,7 @@ class _MVideoPlayerPageState extends ConsumerState<MVideoPlayerPage>
           ),
         ),
         _ when state.isBusy => const Center(
-          child: MLoading(color: Colors.white),
+          child: MSpinner(size: MSpinner.lg, color: Colors.white),
         ),
         VideoCompleted() || VideoReady() => Center(
           child: _RoundIcon(

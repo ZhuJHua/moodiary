@@ -424,11 +424,7 @@ class _AssistantProviderEditPageState
               TextButton.icon(
                 onPressed: _refreshingCatalog ? null : _refreshCatalog,
                 icon: _refreshingCatalog
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const MSpinner(size: MSpinner.sm)
                     : const Icon(LucideIcons.rotateCw, size: 18),
                 label: Text(l10n.assistant.modelListUpdate),
               )
@@ -441,11 +437,7 @@ class _AssistantProviderEditPageState
               TextButton.icon(
                 onPressed: _fetchingModels ? null : _fetchModels,
                 icon: _fetchingModels
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const MSpinner(size: MSpinner.sm)
                     : const Icon(LucideIcons.rotateCw, size: 18),
                 label: Text(l10n.assistant.modelListFetch),
               ),
@@ -508,11 +500,7 @@ class _AssistantProviderEditPageState
                 ? const Center(
                     child: Padding(
                       padding: .symmetric(horizontal: 12),
-                      child: SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                      child: MSpinner(),
                     ),
                   )
                 : TextButton(
@@ -523,7 +511,7 @@ class _AssistantProviderEditPageState
         ],
       ),
       body: !_loaded
-          ? const Center(child: CircularProgressIndicator())
+          ? const MSpinner.page()
           : GestureDetector(
               behavior: .translucent,
               onTap: () => FocusScope.of(context).unfocus(),

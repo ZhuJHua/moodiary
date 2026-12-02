@@ -294,7 +294,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
                           if (suggestion.loading)
                             const Padding(
                               padding: EdgeInsets.all(12),
-                              child: Center(child: CircularProgressIndicator()),
+                              child: Center(child: MSpinner(size: MSpinner.lg)),
                             ),
                           for (final item in suggestion.items)
                             ListTile(

@@ -738,7 +738,7 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
             ],
           )
         else
-          const LinearProgressIndicator(),
+          const MProgressBar(),
         FilledButton(
           onPressed: _busy ? null : _export,
           child: Text(l10n.editor.legacyExport),
@@ -753,9 +753,7 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
           title: l10n.editor.legacyExporting,
           subtitle: l10n.editor.legacyProgress(done: _completed, total: _total),
         ),
-        LinearProgressIndicator(
-          value: _total == 0 ? null : _completed / _total,
-        ),
+        MProgressBar(value: _total == 0 ? null : _completed / _total),
         _Footnote(text: l10n.editor.legacyKeepOpen),
         TextButton(
           onPressed: _cancelRequested
@@ -1000,7 +998,7 @@ class _StepRow extends StatelessWidget {
           ),
           if (showProgress) ...[
             const SizedBox(height: 12),
-            LinearProgressIndicator(value: progress),
+            MProgressBar(value: progress),
           ],
         ],
       ),

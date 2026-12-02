@@ -226,11 +226,7 @@ class _PeerList extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            const MSpinner(size: MSpinner.sm),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -380,11 +376,7 @@ class _ProgressCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
+              const MSpinner(size: MSpinner.sm),
               const SizedBox(width: 12),
               Text(label, style: typography.titleSmall.onSurface),
               const Spacer(),
@@ -399,10 +391,9 @@ class _ProgressCard extends StatelessWidget {
           ),
           if (phase == .uploading) ...[
             const SizedBox(height: 12),
-            LinearProgressIndicator(
+            MProgressBar(
               value: (total != null && total > 0) ? sent / total : null,
-              minHeight: 8,
-              borderRadius: .circular(999),
+              height: MProgressBar.thick,
             ),
             const SizedBox(height: 8),
             Text(

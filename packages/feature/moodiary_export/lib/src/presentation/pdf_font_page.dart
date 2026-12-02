@@ -72,7 +72,7 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.export.pdfFontPageTitle)),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const MSpinner.page()
           : ListView(
               padding: const .symmetric(horizontal: 8, vertical: 8),
               children: [

@@ -251,11 +251,7 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
                 child: FilledButton.icon(
                   onPressed: _bands.isEmpty || _busy ? null : _share,
                   icon: _busy
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const MSpinner(size: MSpinner.sm)
                       : const Icon(LucideIcons.share2, size: 18),
                   label: Text(l10n.share.share),
                 ),
@@ -288,7 +284,7 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
         child: Column(
           mainAxisSize: .min,
           children: [
-            const CircularProgressIndicator(),
+            const MSpinner(size: MSpinner.lg),
             const SizedBox(height: 16),
             Text(
               l10n.share.rendering,

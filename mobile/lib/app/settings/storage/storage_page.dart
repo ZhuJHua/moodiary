@@ -138,13 +138,7 @@ class StoragePage extends ConsumerWidget {
             onPressed: !display.canClean || selected.isEmpty || state.cleaning
                 ? null
                 : () => _clean(context, ref, state),
-            child: state.cleaning
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(label),
+            child: state.cleaning ? const MSpinner() : Text(label),
           ),
         ),
       ),

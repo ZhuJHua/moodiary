@@ -72,11 +72,7 @@ class _AssistantProviderPickerPageState
             tooltip: l10n.assistant.llmPickerRefresh,
             onPressed: _refreshing ? null : _refresh,
             icon: _refreshing
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const MSpinner()
                 : const Icon(LucideIcons.rotateCw),
           ),
         ],
@@ -103,10 +99,7 @@ class _AssistantProviderPickerPageState
             const SizedBox(height: 12),
           ],
           if (waiting)
-            const Padding(
-              padding: .only(top: 32),
-              child: Center(child: CircularProgressIndicator()),
-            )
+            const Padding(padding: .only(top: 32), child: MSpinner.page())
           else if (hasError)
             _InlineError(onRetry: _refresh)
           else if (all.isEmpty)

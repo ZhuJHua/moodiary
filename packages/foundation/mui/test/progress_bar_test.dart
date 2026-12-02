@@ -22,6 +22,34 @@ Widget _host(
 void main() {
   final bar = find.byType(MProgressBar);
   final fill = find.descendant(of: bar, matching: find.byType(DecoratedBox));
+  for (final reduced in [false, true]) {
+    testWidgets('empty track in AlertDialog (reduced motion: $reduced)', (
+      tester,
+    ) async {
+      Widget dialog(double? value) => MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: reduced),
+          child: AlertDialog(content: MProgressBar(value: value)),
+        ),
+      );
+      void expectEmptyTrack() {
+        expect(tester.takeException(), isNull);
+        expect(fill, findsNothing);
+        final track = tester.renderObject<RenderBox>(bar);
+        expect(track.getMaxIntrinsicWidth(double.infinity).isFinite, isTrue);
+        expect(track.size.width, greaterThan(0));
+      }
+
+      await tester.pumpWidget(dialog(0));
+      expectEmptyTrack();
+      await tester.pumpWidget(dialog(null));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(fill, findsOneWidget);
+      await tester.pumpWidget(dialog(0));
+      await tester.pumpAndSettle();
+      expectEmptyTrack();
+    });
+  }
   testWidgets(
     'heights, theme roles, radius overrides and percentage semantics',
     (tester) async {

@@ -103,6 +103,7 @@ class _MProgressBarState extends State<MProgressBar>
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     final radius =
         widget.borderRadius ?? BorderRadius.circular(widget.height / 2);
     return Semantics(
@@ -114,28 +115,25 @@ class _MProgressBarState extends State<MProgressBar>
           borderRadius: radius,
           child: ColoredBox(
             color: widget.trackColor ?? colors.surfaceContainerHighest,
-            child: LayoutBuilder(
-              builder: (context, bounds) => AnimatedBuilder(
-                animation: Listenable.merge([_travel, _transition]),
-                builder: (context, child) {
-                  final segment = _segment(widget.value);
-                  return Stack(
-                    children: [
-                      PositionedDirectional(
-                        start: segment.start * bounds.maxWidth,
-                        width: (segment.end - segment.start) * bounds.maxWidth,
-                        top: 0,
-                        bottom: 0,
-                        child: child!,
-                      ),
-                    ],
-                  );
-                },
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: widget.color ?? colors.primary,
-                    borderRadius: radius,
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_travel, _transition]),
+              builder: (context, child) {
+                final segment = _segment(widget.value);
+                final width = segment.end - segment.start;
+                if (width <= 0) return const SizedBox.shrink();
+                return FractionalTranslation(
+                  translation: Offset(rtl ? -segment.start : segment.start, 0),
+                  child: FractionallySizedBox(
+                    alignment: AlignmentDirectional.centerStart,
+                    widthFactor: width,
+                    child: child,
                   ),
+                );
+              },
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: widget.color ?? colors.primary,
+                  borderRadius: radius,
                 ),
               ),
             ),

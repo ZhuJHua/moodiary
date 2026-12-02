@@ -16,6 +16,7 @@ void main() {
         var count = 0;
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: const [GlobalMuiLocalizations.delegate],
             theme: theme,
             navigatorObservers: [if (observe) MBlockingTaskObserver()],
             home: Scaffold(
@@ -57,6 +58,7 @@ void main() {
       MuiTheme(
         data: theme,
         child: MaterialApp(
+          localizationsDelegates: const [GlobalMuiLocalizations.delegate],
           theme: theme,
           navigatorObservers: [
             if (observe)
@@ -111,6 +113,7 @@ void main() {
     var outerTaps = 0;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: const [GlobalMuiLocalizations.delegate],
         home: Scaffold(
           body: Column(
             children: [
@@ -169,7 +172,7 @@ void main() {
         await tester.pump();
         expect(find.text('Second'), findsOneWidget);
         expect(find.text('First'), findsNothing);
-        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.byType(MSpinner), findsOneWidget);
         expect(ModalRoute.of(tester.element(find.text('Second'))), same(popup));
 
         final done = (oldestFirst ? first : second).done();
@@ -276,11 +279,9 @@ void main() {
     final navigator = Navigator.of(page);
     final task = MBlockingTask.run(page);
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(MSpinner), findsOneWidget);
     expect(find.byType(Text), findsNothing);
-    final popup = ModalRoute.of(
-      tester.element(find.byType(CircularProgressIndicator)),
-    )!;
+    final popup = ModalRoute.of(tester.element(find.byType(MSpinner)))!;
     final next = MaterialPageRoute<void>(
       builder: (_) => const Scaffold(body: Text('Next')),
     );

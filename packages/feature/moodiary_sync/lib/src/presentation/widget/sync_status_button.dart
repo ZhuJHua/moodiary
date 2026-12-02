@@ -16,11 +16,7 @@ class SyncStatusButton extends ConsumerWidget {
           ? context.l10n.sync.statusRunning
           : context.l10n.sync.consoleTitle,
       icon: running
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const MSpinner()
           : Badge(
               isLabelVisible: status.health.isBad,
               smallSize: 7,

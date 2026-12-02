@@ -1,4 +1,3 @@
-basic/action_bar.dart: SizedBox(height: 18) #1
 basic/alert.dart: Container(height: 44) #1
 basic/alert.dart: SizedBox(height: 12) #1
 basic/alert.dart: SizedBox(height: 16) #1
@@ -28,7 +27,6 @@ common/lock_pin_pad.dart: SizedBox(height: 16) #1
 common/lock_pin_pad.dart: SizedBox(height: 24) #1
 common/lock_pin_pad.dart: SizedBox(height: 32) #1
 common/snackbar.dart: Container(height: 40) #1
-common/sync_pending_indicator.dart: SizedBox(height: 14) #1
 common/time_wheel.dart: Container(height: 44) #1
 common/time_wheel.dart: SizedBox(height: 176) #1
 common/video/video_playback_port.dart: VideoPortSnapshot(height: 0) #1

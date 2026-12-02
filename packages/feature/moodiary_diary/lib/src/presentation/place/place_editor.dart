@@ -478,7 +478,7 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
                   child: Column(
                     mainAxisAlignment: .center,
                     children: [
-                      const MLoading(),
+                      const MSpinner(size: MSpinner.lg),
                       const SizedBox(height: 10),
                       Text(
                         context.l10n.diary.positionLocating,

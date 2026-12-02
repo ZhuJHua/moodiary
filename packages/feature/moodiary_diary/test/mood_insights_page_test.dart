@@ -1222,7 +1222,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 299));
       expect(find.byType(MSkeleton), findsNothing);
       await tester.pump(const Duration(milliseconds: 1));
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(MSpinner), findsNothing);
       final skeleton = find.byType(MSkeleton);
       expect(tester.widget<MSkeleton>(skeleton).enabled, isTrue);
       expect(
@@ -1382,7 +1382,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 299));
       expect(find.byType(DiaryEntryTile), findsNothing);
       await tester.pump(const Duration(milliseconds: 1));
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(MSpinner), findsNothing);
       expect(find.byType(DiaryEntryTile), findsNWidgets(2));
       expect(
         tester.widget<MSkeleton>(find.byType(MSkeleton).last).enabled,
