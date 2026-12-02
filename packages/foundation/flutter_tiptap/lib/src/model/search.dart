@@ -18,6 +18,19 @@ class SearchStatus {
   final String query;
   final int total, current;
   final bool complete;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SearchStatus &&
+          other.runtimeType == runtimeType &&
+          other.query == query &&
+          other.total == total &&
+          other.current == current &&
+          other.complete == complete;
+
+  @override
+  int get hashCode => Object.hash(query, total, current, complete);
 }
 
 /// Literal ProseMirror search over identity-cached textblocks. Each row can be

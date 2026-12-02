@@ -6,6 +6,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 
+@immutable
 class AudioProgress {
   final Duration position;
   final Duration duration;
@@ -28,6 +29,18 @@ class AudioProgress {
     duration: duration ?? this.duration,
     playing: playing ?? this.playing,
   );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AudioProgress &&
+          other.runtimeType == runtimeType &&
+          other.position == position &&
+          other.duration == duration &&
+          other.playing == playing;
+
+  @override
+  int get hashCode => Object.hash(position, duration, playing);
 }
 
 class AudioPlaybackController {
@@ -137,17 +150,11 @@ class AudioPlaybackController {
 
   void _emit({Duration? position, Duration? duration, bool? playing}) {
     if (_disposed) return;
-    final next = progress.value.copyWith(
+    progress.value = progress.value.copyWith(
       position: position,
       duration: duration,
       playing: playing,
     );
-    if (next.position == progress.value.position &&
-        next.duration == progress.value.duration &&
-        next.playing == progress.value.playing) {
-      return;
-    }
-    progress.value = next;
   }
 
   Future<void> _resetAfterCompletion() async {

@@ -496,4 +496,59 @@ void main() {
     expect(releases, 0);
     expect(b.progress.value.playing, true);
   });
+
+  test('AudioProgress compares position, duration, and playing by value', () {
+    final sec = int.parse('1');
+    final base = AudioProgress(
+      position: Duration(seconds: sec),
+      duration: const Duration(seconds: 5),
+      playing: true,
+    );
+    final same = AudioProgress(
+      position: Duration(seconds: sec),
+      duration: const Duration(seconds: 5),
+      playing: true,
+    );
+
+    expect(base, equals(same));
+    expect(base.hashCode, equals(same.hashCode));
+    expect(
+      base,
+      isNot(equals(base.copyWith(position: const Duration(seconds: 2)))),
+    );
+    expect(
+      base,
+      isNot(equals(base.copyWith(duration: const Duration(seconds: 6)))),
+    );
+    expect(base, isNot(equals(base.copyWith(playing: false))));
+  });
+
+  test(
+    'AudioPlaybackController deduplicates identical progress emissions',
+    () async {
+      final player = _FakePlayer();
+      final audio = AudioPlaybackController.forTesting('/audio.mp3', player);
+      addTearDown(audio.dispose);
+
+      await audio.prepare();
+      await _pump();
+
+      var notifications = 0;
+      audio.progress.addListener(() => notifications += 1);
+
+      player.positions.add(Duration.zero);
+      player.durations.add(const Duration(seconds: 2));
+      player.emitState(playing: false, processingState: ProcessingState.ready);
+      await _pump();
+      expect(notifications, 0);
+
+      player.positions.add(const Duration(seconds: 1));
+      await _pump();
+      expect(notifications, 1);
+
+      player.positions.add(const Duration(seconds: 1));
+      await _pump();
+      expect(notifications, 1);
+    },
+  );
 }
