@@ -31,6 +31,8 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
   late final McpService _service = ref.read(mcpServiceProvider);
   late final McpKeepAlive _keepAlive = ref.read(mcpKeepAliveProvider);
 
+  bool _enabledBusy = false;
+  bool _lanBusy = false;
   String? _lanHost;
   List<KeepAlivePermissionStatus> _permissions = const [];
 
@@ -138,71 +140,55 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
       lan ? l10n.mcpAddressLan : l10n.mcpMicroLocal,
       l10n.mcpMicroPort(port: _port(state)),
     ].join(' · ');
-    return Padding(
-      padding: const .fromLTRB(18, 18, 12, 16),
-      child: Row(
+    return MListTile.switchTile(
+      value: ref.watch(kvValueProvider(MoodiaryKVs.mcpEnabled)),
+      busy: _enabledBusy,
+      onChanged: _setEnabled,
+      titleWidget: Column(
         crossAxisAlignment: .start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: .start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        shape: .circle,
-                        color: led,
-                        boxShadow: [
-                          BoxShadow(
-                            color: led.withValues(alpha: 0.6),
-                            blurRadius: 8,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Gap(8),
-                    Expanded(
-                      child: Text(
-                        micro,
-                        maxLines: 1,
-                        overflow: .ellipsis,
-                        style: typography.labelSmall.onSurfaceVariant.copyWith(
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: .circle,
+                  color: led,
+                  boxShadow: [
+                    BoxShadow(color: led.withValues(alpha: 0.6), blurRadius: 8),
                   ],
                 ),
-                const Gap(6),
-                Text(
-                  title,
-                  style: state.status == .failed
-                      ? typography.headlineSmall.error
-                      : typography.headlineSmall.onSurface,
-                ),
-                if (state.status == .failed && state.failure == .portInUse) ...[
-                  const Gap(4),
-                  Text(
-                    l10n.mcpPortInUse(port: _port(state)),
-                    maxLines: 2,
-                    overflow: .ellipsis,
-                    style: typography.bodySmall.onSurfaceVariant,
+              ),
+              const Gap(8),
+              Expanded(
+                child: Text(
+                  micro,
+                  maxLines: 1,
+                  overflow: .ellipsis,
+                  style: typography.labelSmall.onSurfaceVariant.copyWith(
+                    letterSpacing: 0.8,
                   ),
-                ],
-              ],
-            ),
+                ),
+              ),
+            ],
           ),
-          const Gap(4),
-          Padding(
-            padding: const .only(top: 6),
-            child: Switch(
-              value: ref.watch(kvValueProvider(MoodiaryKVs.mcpEnabled)),
-              onChanged: (on) => unawaited(_setEnabled(on)),
-            ),
+          const Gap(6),
+          Text(
+            title,
+            style: state.status == .failed
+                ? typography.headlineSmall.error
+                : typography.headlineSmall.onSurface,
           ),
+          if (state.status == .failed && state.failure == .portInUse) ...[
+            const Gap(4),
+            Text(
+              l10n.mcpPortInUse(port: _port(state)),
+              maxLines: 2,
+              overflow: .ellipsis,
+              style: typography.bodySmall.onSurfaceVariant,
+            ),
+          ],
         ],
       ),
     );
@@ -272,6 +258,7 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
         title: l10n.mcpLanTitle,
         leading: const Icon(LucideIcons.wifi),
         value: lan,
+        busy: _lanBusy,
         onChanged: (on) => unawaited(_setLan(on)),
       ),
       MListTile(
@@ -407,6 +394,8 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
   }
 
   Future<void> _setEnabled(bool on) async {
+    if (_enabledBusy) return;
+    setState(() => _enabledBusy = true);
     try {
       if (on) {
         await _service.enable();
@@ -417,21 +406,29 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
       logger.e('切换 MCP 服务失败', error: e, stackTrace: s);
       if (!mounted) return;
       toast.error(message: context.l10n.common.loadFailed);
+    } finally {
+      if (mounted) setState(() => _enabledBusy = false);
     }
   }
 
   Future<void> _setLan(bool lan) async {
-    if (lan) {
-      final confirmed = await MAlert.confirm(
-        context,
-        title: context.l10n.app.mcpLanConfirmTitle,
-        message: context.l10n.app.mcpLanConfirmMessage,
-        confirmLabel: context.l10n.app.mcpLanConfirm,
-      );
-      if (!confirmed || !mounted) return;
+    if (_lanBusy) return;
+    setState(() => _lanBusy = true);
+    try {
+      if (lan) {
+        final confirmed = await MAlert.confirm(
+          context,
+          title: context.l10n.app.mcpLanConfirmTitle,
+          message: context.l10n.app.mcpLanConfirmMessage,
+          confirmLabel: context.l10n.app.mcpLanConfirm,
+        );
+        if (!confirmed || !mounted) return;
+      }
+      await _service.updateConfig(lan: lan);
+      if (mounted) _onStateChanged();
+    } finally {
+      if (mounted) setState(() => _lanBusy = false);
     }
-    await _service.updateConfig(lan: lan);
-    if (mounted) _onStateChanged();
   }
 
   Future<void> _openToken() async {
