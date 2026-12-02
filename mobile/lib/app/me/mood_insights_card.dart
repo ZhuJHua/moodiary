@@ -136,16 +136,11 @@ class MoodInsightsCard extends StatelessWidget {
         ],
       ),
     );
-    return Card.filled(
-      color: context.theme.colors.surfaceContainerLow,
-      margin: .zero,
-      clipBehavior: .antiAlias,
-      child: data.hasRecordedMood
-          ? MInkWell(
-              onTap: () => const MoodInsightsRoute().push(context),
-              child: content,
-            )
-          : content,
+    return MSurface(
+      onTap: data.hasRecordedMood
+          ? () => const MoodInsightsRoute().push(context)
+          : null,
+      child: content,
     );
   }
 }

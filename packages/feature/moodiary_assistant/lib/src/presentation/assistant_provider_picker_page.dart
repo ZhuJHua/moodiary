@@ -135,10 +135,8 @@ class _CustomTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
     final l10n = context.l10n;
-    return Material(
+    return MSurface(
       color: scheme.secondaryContainer,
-      borderRadius: AppBorderRadius.mediumBorderRadius,
-      clipBehavior: .antiAlias,
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: scheme.onSecondaryContainer,
@@ -171,13 +169,9 @@ class _PresetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
     final l10n = context.l10n;
     final name = preset.name;
-    return Material(
-      color: scheme.surfaceContainerLow,
-      borderRadius: AppBorderRadius.mediumBorderRadius,
-      clipBehavior: .antiAlias,
+    return MSurface(
       child: ListTile(
         leading: ProviderLogo(logoUrl: preset.logoUrl),
         title: Text(name),

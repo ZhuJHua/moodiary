@@ -349,28 +349,23 @@ class _AddressChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      borderRadius: .circular(10),
-      child: MInkWell(
-        borderRadius: .circular(10),
-        onTap: () => onCopy(address),
-        child: Padding(
-          padding: const .symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: .min,
-            children: [
-              Text(
-                address,
-                style: context.theme.typography.bodyMedium.onSurface.copyWith(
-                  fontFamily: 'monospace',
-                  fontFeatures: const [.tabularFigures()],
-                ),
+    return MSurface(
+      onTap: () => onCopy(address),
+      child: Padding(
+        padding: const .symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          mainAxisSize: .min,
+          children: [
+            Text(
+              address,
+              style: context.theme.typography.bodyMedium.onSurface.copyWith(
+                fontFamily: 'monospace',
+                fontFeatures: const [.tabularFigures()],
               ),
-              const SizedBox(width: 6),
-              Icon(LucideIcons.copy, size: 14, color: scheme.onSurfaceVariant),
-            ],
-          ),
+            ),
+            const SizedBox(width: 6),
+            Icon(LucideIcons.copy, size: 14, color: scheme.onSurfaceVariant),
+          ],
         ),
       ),
     );

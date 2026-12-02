@@ -383,58 +383,49 @@ class _ListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final shape = RoundedRectangleBorder(
-      borderRadius: AppBorderRadius.largeBorderRadius,
-      side: BorderSide(color: theme.colors.outlineVariant),
-    );
-    return Material(
-      color: theme.colors.surfaceContainer,
-      shape: shape,
-      child: MInkWell(
-        shape: shape,
-        onTap: onTap,
-        child: Padding(
-          padding: const .all(12),
-          child: Row(
-            children: [
-              leading,
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisSize: .min,
-                  crossAxisAlignment: .start,
-                  children: [
+    return MSurface.outlined(
+      onTap: onTap,
+      child: Padding(
+        padding: const .all(12),
+        child: Row(
+          children: [
+            leading,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: .min,
+                crossAxisAlignment: .start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: theme.typography.bodyMedium.emphasized.onSurface,
+                  ),
+                  if (subtitle case final subtitle?) ...[
+                    const SizedBox(height: 2),
                     Text(
-                      title,
+                      subtitle,
                       maxLines: 1,
                       overflow: .ellipsis,
-                      style: theme.typography.bodyMedium.emphasized.onSurface,
+                      style:
+                          theme.typography.bodySmall.onSurfaceVariant.tabular,
                     ),
-                    if (subtitle case final subtitle?) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: .ellipsis,
-                        style:
-                            theme.typography.bodySmall.onSurfaceVariant.tabular,
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
-              if (trailing case final trailing?) ...[
-                const SizedBox(width: 8),
-                trailing,
-              ],
+            ),
+            if (trailing case final trailing?) ...[
               const SizedBox(width: 8),
-              Icon(
-                LucideIcons.chevronRight,
-                size: 16,
-                color: theme.colors.onSurfaceVariant,
-              ),
+              trailing,
             ],
-          ),
+            const SizedBox(width: 8),
+            Icon(
+              LucideIcons.chevronRight,
+              size: 16,
+              color: theme.colors.onSurfaceVariant,
+            ),
+          ],
         ),
       ),
     );

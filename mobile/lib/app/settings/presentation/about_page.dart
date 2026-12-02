@@ -111,9 +111,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
           spacing: 32,
           children: [
             _LogoTitle(appVersion: appVersion, systemVersion: _systemVersion),
-            Card.filled(
-              color: scheme.surfaceContainerLow,
-              margin: .zero,
+            MSurface(
               child: Column(
                 children: [
                   if (Platform.isAndroid)

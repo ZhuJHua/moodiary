@@ -75,11 +75,7 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
     final language = resolveCodeLanguage(widget.name);
     final highlighted = _highlight(widget.code, language, base, theme);
 
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      shape: const RoundedRectangleBorder(
-        borderRadius: AppBorderRadius.mediumBorderRadius,
-      ),
+    return MSurface(
       child: Column(
         crossAxisAlignment: .stretch,
         children: [

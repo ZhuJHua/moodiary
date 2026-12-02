@@ -368,45 +368,36 @@ class _AssistantProviderEditPageState
       children: [
         _LabeledField(
           label: l10n.assistant.modelProviderDefaultModel,
-          child: Material(
-            color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-            borderRadius: AppBorderRadius.mediumBorderRadius,
-            clipBehavior: .antiAlias,
-            child: MInkWell(
-              onTap: _pickDefaultModel,
-              child: Padding(
-                padding: const .symmetric(horizontal: 12, vertical: 14),
-                child: Row(
-                  children: [
-                    Icon(
-                      LucideIcons.cpu,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
+          child: MSurface(
+            onTap: _pickDefaultModel,
+            child: Padding(
+              padding: const .symmetric(horizontal: 12, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(
+                    LucideIcons.cpu,
+                    size: 20,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _defaultModel.isEmpty
+                          ? l10n.assistant.modelProviderNeedModel
+                          : _defaultModel,
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      style: _defaultModel.isEmpty
+                          ? context.theme.typography.bodyMedium.onSurfaceVariant
+                          : context.theme.typography.bodyMedium.onSurface,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        _defaultModel.isEmpty
-                            ? l10n.assistant.modelProviderNeedModel
-                            : _defaultModel,
-                        maxLines: 1,
-                        overflow: .ellipsis,
-                        style: _defaultModel.isEmpty
-                            ? context
-                                  .theme
-                                  .typography
-                                  .bodyMedium
-                                  .onSurfaceVariant
-                            : context.theme.typography.bodyMedium.onSurface,
-                      ),
-                    ),
-                    Icon(
-                      LucideIcons.chevronRight,
-                      size: 18,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ],
-                ),
+                  ),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
               ),
             ),
           ),

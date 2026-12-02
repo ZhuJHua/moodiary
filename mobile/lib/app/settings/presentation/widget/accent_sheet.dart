@@ -86,47 +86,37 @@ class _AccentModeRow extends StatelessWidget {
       selected: selected,
       child: Padding(
         padding: const .only(bottom: 6),
-        child: Material(
-          color: selected ? scheme.surfaceContainerLow : Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppBorderRadius.mediumBorderRadius,
-            side: BorderSide(
-              color: selected ? scheme.primary : scheme.outlineVariant,
-              width: selected ? 1.5 : 1,
-            ),
-          ),
-          child: MInkWell(
-            borderRadius: AppBorderRadius.mediumBorderRadius,
-            onTap: onTap,
-            child: Padding(
-              padding: const .symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                spacing: 12,
-                children: [
-                  SizedBox(width: 28, height: 28, child: _swatch(context)),
-                  Expanded(
-                    child: Text(
-                      _label(context),
-                      style: selected
-                          ? context
-                                .theme
-                                .typography
-                                .bodyLarge
-                                .emphasized
-                                .onSurface
-                          : context.theme.typography.bodyLarge.onSurface,
-                    ),
+        child: MSurface.outlined(
+          color: selected ? scheme.secondaryContainer : null,
+          onTap: onTap,
+          child: Padding(
+            padding: const .symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              spacing: 12,
+              children: [
+                SizedBox(width: 28, height: 28, child: _swatch(context)),
+                Expanded(
+                  child: Text(
+                    _label(context),
+                    style: selected
+                        ? context
+                              .theme
+                              .typography
+                              .bodyLarge
+                              .emphasized
+                              .onSurface
+                        : context.theme.typography.bodyLarge.onSurface,
                   ),
-                  if (selected)
-                    Icon(LucideIcons.check, size: 18, color: scheme.primary)
-                  else if (mode == .custom)
-                    Icon(
-                      LucideIcons.chevronRight,
-                      size: 18,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                ],
-              ),
+                ),
+                if (selected)
+                  Icon(LucideIcons.check, size: 18, color: scheme.primary)
+                else if (mode == .custom)
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+              ],
             ),
           ),
         ),

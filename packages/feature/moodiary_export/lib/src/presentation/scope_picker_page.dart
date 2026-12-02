@@ -109,7 +109,6 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final scheme = context.theme.colors;
     final built = _build(l10n);
 
     return Scaffold(
@@ -119,9 +118,7 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
           : ListView(
               padding: const .symmetric(horizontal: 8, vertical: 8),
               children: [
-                Card.filled(
-                  color: scheme.surfaceContainerLow,
-                  margin: .zero,
+                MSurface(
                   child: RadioGroup<_ScopeKind>(
                     groupValue: _kind,
                     onChanged: (v) => setState(() => _kind = v!),
@@ -175,15 +172,12 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
       : null;
 
   Widget _categoryList(Translations l10n) {
-    final scheme = context.theme.colors;
     final active = _categories.map((c) => c.id).toSet();
     final uncategorized = _diaries
         .where((d) => !active.contains(d.categoryId))
         .length;
 
-    return Card.filled(
-      color: scheme.surfaceContainerLow,
-      margin: .zero,
+    return MSurface(
       child: Column(
         children: [
           if (uncategorized > 0)
@@ -218,11 +212,8 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
   }
 
   Widget _rangeTile(Translations l10n) {
-    final scheme = context.theme.colors;
     final range = _range;
-    return Card.filled(
-      color: scheme.surfaceContainerLow,
-      margin: .zero,
+    return MSurface(
       child: MListTile(
         isFirst: true,
         isLast: true,
@@ -277,10 +268,7 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
   }
 
   Widget _diaryList(Translations l10n) {
-    final scheme = context.theme.colors;
-    return Card.filled(
-      color: scheme.surfaceContainerLow,
-      margin: .zero,
+    return MSurface(
       child: Column(
         children: [
           CheckboxListTile(
