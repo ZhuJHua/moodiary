@@ -275,6 +275,132 @@ List<String> findManualRootContainerInDart(String content, String filePath) {
   ];
 }
 
+const Map<String, String> _materialLeafReplacements = {
+  'Card': 'MSurface',
+  'Material': 'MSurface',
+  'CircularProgressIndicator': 'MSpinner',
+  'LinearProgressIndicator': 'MProgressBar',
+  'Divider': 'MDivider',
+  'VerticalDivider': 'MDivider.vertical',
+  'Badge': 'MBadge',
+  'FloatingActionButton': 'MFab',
+  'Switch': 'MSwitch',
+  'SwitchListTile': 'MListTile.switchTile',
+};
+
+/// Transparent drag proxies: a bare Material only hosts the dragged row.
+const Map<String, String> _materialHostAllowlist = {
+  'packages/feature/moodiary_assistant/lib/src/presentation/assistant_provider_list_page.dart':
+      '排序拖拽代理的透明墨水宿主',
+  'packages/feature/moodiary_diary/lib/src/presentation/category/category_manager_page.dart':
+      '排序拖拽代理的透明墨水宿主',
+  'packages/feature/moodiary_diary/lib/src/presentation/place/place_manager_page.dart':
+      '排序拖拽代理的透明墨水宿主',
+};
+
+class _MaterialLeafVisitor extends RecursiveAstVisitor<void> {
+  _MaterialLeafVisitor(this.unit, this.filePath, this.allowMaterialHost);
+
+  final CompilationUnit unit;
+  final String filePath;
+  final bool allowMaterialHost;
+  final violations = <String>[];
+
+  void _check(
+    String name,
+    int offset,
+    ArgumentList arguments, {
+    required bool unnamed,
+  }) {
+    final replacement = _materialLeafReplacements[name];
+    if (replacement == null) return;
+    if (allowMaterialHost &&
+        name == 'Material' &&
+        unnamed &&
+        arguments.arguments.whereType<NamedArgument>().any(
+          (argument) =>
+              argument.name.lexeme == 'type' &&
+              argument.argumentExpression.toSource() ==
+                  'MaterialType.transparency',
+        )) {
+      return;
+    }
+    final line = unit.lineInfo.getLocation(offset).lineNumber;
+    violations.add('$filePath:$line: $name → $replacement');
+  }
+
+  @override
+  void visitInstanceCreationExpression(InstanceCreationExpression node) {
+    final constructor = node.constructorName;
+    final type = constructor.type;
+    final prefix = type.importPrefix?.name;
+    final named =
+        prefix != null && _materialLeafReplacements.containsKey(prefix.lexeme);
+    final name = named ? prefix : type.name;
+    _check(
+      name.lexeme,
+      name.offset,
+      node.argumentList,
+      unnamed: !named && constructor.name == null,
+    );
+    super.visitInstanceCreationExpression(node);
+  }
+
+  @override
+  void visitMethodInvocation(MethodInvocation node) {
+    final target = node.target;
+    final receiver = switch (target) {
+      SimpleIdentifier() => target,
+      PrefixedIdentifier() => target.identifier,
+      _ => null,
+    };
+    final named =
+        receiver != null &&
+        _materialLeafReplacements.containsKey(receiver.name);
+    final name = named ? receiver : node.methodName;
+    if (!named ||
+        const {
+          'filled',
+          'outlined',
+          'extended',
+          'small',
+          'large',
+          'adaptive',
+          'count',
+          'new',
+        }.contains(node.methodName.name)) {
+      _check(name.name, name.offset, node.argumentList, unnamed: !named);
+    }
+    super.visitMethodInvocation(node);
+  }
+}
+
+List<String> findMaterialLeafWidgetsInDart(
+  String content,
+  String filePath, {
+  bool allowMaterialHost = false,
+}) {
+  final unit = parseString(content: content, throwIfDiagnostics: false).unit;
+  final visitor = _MaterialLeafVisitor(unit, filePath, allowMaterialHost);
+  unit.accept(visitor);
+  return visitor.violations;
+}
+
+List<String> _checkMaterialLeafWidgets() => [
+  for (final dir in _workspaceDirs)
+    if (!dir.endsWith('/mui'))
+      for (final file in _dartFiles('$dir/lib'))
+        if (!file.path.endsWith('.g.dart') &&
+            !file.path.endsWith('.freezed.dart'))
+          ...findMaterialLeafWidgetsInDart(
+            file.readAsStringSync(),
+            file.path.replaceAll('\\', '/'),
+            allowMaterialHost: _materialHostAllowlist.containsKey(
+              file.path.replaceAll('\\', '/'),
+            ),
+          ),
+];
+
 List<String> _checkNoManualRootContainer() => [
   for (final dir in _workspaceDirs)
     for (final file in _dartFiles('$dir/lib'))
@@ -756,6 +882,7 @@ void main(List<String> args) {
   final guardViolations = [
     ..._checkMuiHeights(update),
     ..._checkNoManualRootContainer(),
+    ..._checkMaterialLeafWidgets(),
     ..._checkUnusedWorkspaceDeps(),
   ]..sort();
   if (guardViolations.isNotEmpty) {

@@ -93,7 +93,7 @@ class _CategoryManagerPageState extends ConsumerState<CategoryManagerPage> {
           return Transform.scale(
             scale: 1 + 0.03 * t,
             child: Material(
-              color: Colors.transparent,
+              type: MaterialType.transparency,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: .circular(12),
