@@ -1,26 +1,21 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+part 'sync_pending.freezed.dart';
 part 'sync_pending.g.dart';
 
-class SyncPendingState {
-  final Set<String> newDiaryIds;
+@freezed
+abstract class SyncPendingState with _$SyncPendingState {
+  const factory SyncPendingState({
+    @Default(<String>{}) Set<String> newDiaryIds,
+    @Default(<String>{}) Set<String> updateDiaryIds,
+    @Default(<String>{}) Set<String> newCategoryIds,
+    @Default(<String>{}) Set<String> updateCategoryIds,
+  }) = _SyncPendingState;
 
-  final Set<String> updateDiaryIds;
+  const SyncPendingState._();
 
-  final Set<String> newCategoryIds;
-  final Set<String> updateCategoryIds;
-
-  SyncPendingState({
-    Set<String> newDiaryIds = const {},
-    Set<String> updateDiaryIds = const {},
-    Set<String> newCategoryIds = const {},
-    Set<String> updateCategoryIds = const {},
-  }) : newDiaryIds = Set.unmodifiable(newDiaryIds),
-       updateDiaryIds = Set.unmodifiable(updateDiaryIds),
-       newCategoryIds = Set.unmodifiable(newCategoryIds),
-       updateCategoryIds = Set.unmodifiable(updateCategoryIds);
-
-  static final SyncPendingState empty = SyncPendingState();
+  static const SyncPendingState empty = SyncPendingState();
 
   bool get isEmpty =>
       newDiaryIds.isEmpty &&
@@ -53,11 +48,9 @@ class SyncPendingTracker extends _$SyncPendingTracker {
     if (!v.newDiaryIds.contains(id) && !v.updateDiaryIds.contains(id)) {
       return;
     }
-    state = SyncPendingState(
+    state = v.copyWith(
       newDiaryIds: {...v.newDiaryIds}..remove(id),
       updateDiaryIds: {...v.updateDiaryIds}..remove(id),
-      newCategoryIds: v.newCategoryIds,
-      updateCategoryIds: v.updateCategoryIds,
     );
   }
 
@@ -66,9 +59,7 @@ class SyncPendingTracker extends _$SyncPendingTracker {
     if (!v.newCategoryIds.contains(id) && !v.updateCategoryIds.contains(id)) {
       return;
     }
-    state = SyncPendingState(
-      newDiaryIds: v.newDiaryIds,
-      updateDiaryIds: v.updateDiaryIds,
+    state = v.copyWith(
       newCategoryIds: {...v.newCategoryIds}..remove(id),
       updateCategoryIds: {...v.updateCategoryIds}..remove(id),
     );

@@ -876,22 +876,29 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
           .listen(
             (event) {
               if (gen != _generation) return;
-              switch (event.kind) {
-                case .text:
-                  _appendDelta(event.text);
-                case .reasoning:
-                  _appendReasoning(event.text);
-                case .tool:
+              switch (event) {
+                case AssistantTextDelta(:final text):
+                  _appendDelta(text);
+                case AssistantReasoningDelta(:final text):
+                  _appendReasoning(text);
+                case AssistantToolCallEvent():
                   _freezeThinkingOnTool();
-                case .toolStarted:
-                  _applyToolStarted(event.callId, event.text, event.argsJson);
-                case .toolFinished:
-                  _applyToolFinished(event.callId, event.text);
-                case .usage:
-                  _applyUsage(event.inputTokens, event.outputTokens);
-                case .turn:
+                case AssistantToolStartedEvent(
+                  :final callId,
+                  :final name,
+                  :final argsJson,
+                ):
+                  _applyToolStarted(callId, name, argsJson);
+                case AssistantToolFinishedEvent(:final callId, :final result):
+                  _applyToolFinished(callId, result);
+                case AssistantUsageEvent(
+                  :final inputTokens,
+                  :final outputTokens,
+                ):
+                  _applyUsage(inputTokens, outputTokens);
+                case AssistantTurnEvent():
                   _applyTurn(event);
-                case .turnDiscarded:
+                case AssistantTurnDiscardedEvent():
                   _discardTurn();
               }
             },
@@ -1129,7 +1136,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     _syncModelSwitchNotices();
   }
 
-  void _applyTurn(AssistantStreamEvent event) {
+  void _applyTurn(AssistantTurnEvent event) {
     _truncated = event.finishReason == 'length';
     if (event.inputTokens > 0) _lastTurnInputTokens = event.inputTokens;
   }
@@ -2625,13 +2632,13 @@ sealed class _HistoryEntry {
   const _HistoryEntry();
 }
 
-class _HistoryHeader extends _HistoryEntry {
+final class _HistoryHeader extends _HistoryEntry {
   final SessionHistoryBucket bucket;
 
   const _HistoryHeader(this.bucket);
 }
 
-class _HistoryRow extends _HistoryEntry {
+final class _HistoryRow extends _HistoryEntry {
   final ChatSession session;
   final SessionHistoryBucket bucket;
 

@@ -115,11 +115,11 @@ class RigAssistantService implements AssistantService {
         ) =>
           AssistantStreamEvent.toolStarted(
             callId: callId,
-            text: name,
+            name: name,
             argsJson: argsJson,
           ),
         rust.RigStreamEvent_ToolFinished(:final callId, :final result) =>
-          AssistantStreamEvent.toolFinished(callId: callId, text: result),
+          AssistantStreamEvent.toolFinished(callId: callId, result: result),
         rust.RigStreamEvent_Usage(
           :final inputTokens,
           :final outputTokens,

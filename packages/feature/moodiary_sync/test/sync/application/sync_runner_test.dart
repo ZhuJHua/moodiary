@@ -56,7 +56,7 @@ void main() {
     expect(outcome!.kind, SyncOutcomeKind.upToDate);
     expect(outcome.trigger, SyncTrigger.close);
     expect(status().running != null, isFalse);
-    expect(status().last?.outcome, same(outcome));
+    expect(status().last, same(outcome));
     expect(status().health, SyncHealth.reachable);
     expect(seen.first, isTrue);
     expect(seen.last, isFalse);
@@ -157,5 +157,66 @@ void main() {
     runner.resetHealth();
     expect(status().health, SyncHealth.unknown);
     expect(status().healthDetail, isNull);
+  });
+
+  test('相同健康状态重复 probe 不触发多余通知，并保留 healthSince 与既有 detail', () async {
+    var notifications = 0;
+    env.container.listen(syncControllerProvider, (_, _) => notifications++);
+
+    await probe();
+    expect(status().health, SyncHealth.reachable);
+    final reachableSince = status().healthSince;
+    expect(reachableSince, isNotNull);
+    expect(notifications, 1);
+
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await probe();
+    expect(status().health, SyncHealth.reachable);
+    expect(status().healthSince, equals(reachableSince));
+    expect(notifications, 1, reason: '重复 reachable probe 状态未变化，不应重复通知');
+
+    backend.beforeOp = (op, key) {
+      throw const SyncException('[network] timeout', kind: .network);
+    };
+    await expectLater(probe(), throwsA(isA<SyncException>()));
+    expect(status().health, SyncHealth.unreachable);
+    expect(status().healthDetail, 'timeout');
+    final unreachableSince = status().healthSince;
+    expect(unreachableSince, isNotNull);
+    expect(notifications, 2);
+
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await expectLater(probe(), throwsA(isA<SyncException>()));
+    expect(status().health, SyncHealth.unreachable);
+    expect(status().healthDetail, 'timeout');
+    expect(status().healthSince, equals(unreachableSince));
+    expect(
+      notifications,
+      2,
+      reason: '相同 health 与 detail 重复失败不触发通知且保留 healthSince',
+    );
+
+    runner.markUnreachable();
+    expect(status().healthSince, equals(unreachableSince));
+    expect(status().healthDetail, 'timeout');
+    expect(notifications, 2);
+
+    backend.beforeOp = (op, key) {
+      throw const SyncException('[network] dns failed', kind: .network);
+    };
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await expectLater(probe(), throwsA(isA<SyncException>()));
+    expect(status().health, SyncHealth.unreachable);
+    expect(status().healthDetail, 'dns failed');
+    expect(status().healthSince, equals(unreachableSince));
+    expect(notifications, 3);
+
+    backend.beforeOp = null;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await probe();
+    expect(status().health, SyncHealth.reachable);
+    expect(status().healthDetail, isNull);
+    expect(status().healthSince, isNot(equals(unreachableSince)));
+    expect(notifications, 4);
   });
 }

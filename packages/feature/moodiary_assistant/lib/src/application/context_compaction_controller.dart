@@ -120,7 +120,7 @@ class ContextCompactionController {
 
     final buffer = StringBuffer();
     await for (final event in _service.chat(request)) {
-      if (event.kind == .text) buffer.write(event.text);
+      if (event case AssistantTextDelta(:final text)) buffer.write(text);
     }
     return buffer.toString();
   }

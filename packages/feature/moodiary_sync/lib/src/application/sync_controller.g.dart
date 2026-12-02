@@ -41,7 +41,7 @@ final class SyncControllerProvider
   }
 }
 
-String _$syncControllerHash() => r'7b5648204eef31dc3517db4cf71ebac28bdf7628';
+String _$syncControllerHash() => r'040c99b4cfe61a643732894aeb32ad5230ca07a6';
 
 abstract class _$SyncController extends $Notifier<SyncStatus> {
   SyncStatus build();

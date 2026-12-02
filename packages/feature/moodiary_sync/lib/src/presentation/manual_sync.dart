@@ -1,5 +1,6 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -87,5 +88,25 @@ Future<ManualSyncResult> triggerManualSync({
         : ManualSyncFailed(error);
   } catch (error) {
     return ManualSyncFailed(error);
+  }
+}
+
+void showManualSyncToast(ManualSyncResult result) {
+  switch (result) {
+    case ManualSyncCompleted(:final outcome):
+      switch (outcome.kind) {
+        case .failed:
+          toast.error(message: l10n.sync.failedToast(message: outcome.message));
+        case .partial || .stopped:
+          toast.error(message: outcome.message);
+        case .changed || .upToDate:
+          toast.success(message: l10n.sync.doneToast(message: outcome.message));
+      }
+    case ManualSyncUnreachable():
+      toast.error(message: l10n.sync.pullUnreachable);
+    case ManualSyncFailed():
+      toast.error(message: l10n.sync.pullFailed);
+    case ManualSyncBusy() || ManualSyncCancelled():
+      break;
   }
 }

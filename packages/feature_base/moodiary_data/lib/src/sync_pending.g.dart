@@ -42,7 +42,7 @@ final class SyncPendingTrackerProvider
 }
 
 String _$syncPendingTrackerHash() =>
-    r'fcc117e125019ae9b5f2a916163711e4184fc914';
+    r'e03970e859fa54fa2f5dc34b4e6eaf13a0c64591';
 
 abstract class _$SyncPendingTracker extends $Notifier<SyncPendingState> {
   SyncPendingState build();

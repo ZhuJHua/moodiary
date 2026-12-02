@@ -8,8 +8,6 @@ import 'package:mui/mui.dart';
 
 import '../data/export_scope.dart';
 
-enum _ScopeKind { all, category, dateRange, picked }
-
 class ScopePickerPage extends ConsumerStatefulWidget {
   final ExportScope initial;
 
@@ -20,12 +18,7 @@ class ScopePickerPage extends ConsumerStatefulWidget {
 }
 
 class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
-  late _ScopeKind _kind = switch (widget.initial) {
-    AllDiariesScope() => _ScopeKind.all,
-    CategoryScope() => _ScopeKind.category,
-    DateRangeScope() => _ScopeKind.dateRange,
-    PickedScope() => _ScopeKind.picked,
-  };
+  late ExportScopeKind _kind = widget.initial.kind;
 
   final Set<String?> _categoryIds = {};
   DateTimeRange? _range;
@@ -122,13 +115,13 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
                 Card.filled(
                   color: scheme.surfaceContainerLow,
                   margin: .zero,
-                  child: RadioGroup<_ScopeKind>(
+                  child: RadioGroup<ExportScopeKind>(
                     groupValue: _kind,
                     onChanged: (v) => setState(() => _kind = v!),
                     child: Column(
                       children: [
-                        for (final kind in _ScopeKind.values)
-                          RadioListTile<_ScopeKind>(
+                        for (final kind in ExportScopeKind.values)
+                          RadioListTile<ExportScopeKind>(
                             value: kind,
                             title: Text(_kindLabel(l10n, kind)),
                             subtitle: _kindHint(l10n, kind),
@@ -163,14 +156,14 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
     );
   }
 
-  String _kindLabel(Translations l10n, _ScopeKind kind) => switch (kind) {
+  String _kindLabel(Translations l10n, ExportScopeKind kind) => switch (kind) {
     .all => l10n.export.scopeAll,
     .category => l10n.export.scopeByCategory,
     .dateRange => l10n.export.scopeByDate,
     .picked => l10n.export.scopePicked,
   };
 
-  Widget? _kindHint(Translations l10n, _ScopeKind kind) => kind == .all
+  Widget? _kindHint(Translations l10n, ExportScopeKind kind) => kind == .all
       ? Text(l10n.export.entryCount(count: _diaries.length))
       : null;
 

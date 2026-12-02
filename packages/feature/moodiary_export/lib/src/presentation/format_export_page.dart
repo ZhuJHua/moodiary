@@ -348,10 +348,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
     if (picked == null) return;
     _update(
       _settings.copyWith(
-        image: _settings.image.copyWith(
-          brightness: values[picked],
-          clearBrightness: values[picked] == null,
-        ),
+        image: _settings.image.copyWith(brightness: values[picked]),
       ),
     );
   }

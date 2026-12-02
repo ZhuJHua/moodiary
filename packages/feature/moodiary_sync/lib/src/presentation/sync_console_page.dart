@@ -141,15 +141,7 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
       ref: ref,
       canPrompt: () => mounted && (ModalRoute.of(context)?.isCurrent ?? false),
     );
-    if (!mounted) return;
-    switch (result) {
-      case ManualSyncUnreachable():
-        toast.error(message: context.l10n.sync.pullUnreachable);
-      case ManualSyncFailed():
-        toast.error(message: context.l10n.sync.pullFailed);
-      default:
-        break;
-    }
+    showManualSyncToast(result);
   }
 
   @override
@@ -564,7 +556,7 @@ class _StatusPanel extends ConsumerWidget {
         true,
       );
     }
-    final last = status.last?.outcome;
+    final last = status.last;
     if (last != null) {
       final stamp =
           '${TimeFormat.timeHms(last.at)} · ${syncTriggerLabel(l10n, last.trigger)}';

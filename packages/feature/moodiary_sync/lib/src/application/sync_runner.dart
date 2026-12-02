@@ -1,8 +1,11 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_sync/src/data/incremental_engine.dart';
 import 'package:moodiary_sync/src/data/model/sync_event.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_cancellation_token.dart';
+
+part 'sync_runner.freezed.dart';
 
 enum SyncDirection { push, pull, sync }
 
@@ -22,18 +25,14 @@ enum SyncHealth {
 
 enum SyncOutcomeKind { upToDate, changed, partial, stopped, failed }
 
-class SyncActivity {
-  final SyncTrigger trigger;
-  final SyncDirection direction;
-  final DateTime startedAt;
-  final String backendName;
-
-  const SyncActivity({
-    required this.trigger,
-    required this.direction,
-    required this.startedAt,
-    required this.backendName,
-  });
+@freezed
+abstract class SyncActivity with _$SyncActivity {
+  const factory SyncActivity({
+    required SyncTrigger trigger,
+    required SyncDirection direction,
+    required DateTime startedAt,
+    required String backendName,
+  }) = _SyncActivity;
 }
 
 class SyncOutcome {
@@ -60,48 +59,20 @@ class SyncOutcome {
   bool get ok => kind == .upToDate || kind == .changed;
 }
 
-typedef SyncLastRun = ({SyncOutcome outcome, bool bannerDismissed});
-
-class SyncStatus {
-  final SyncActivity? running;
-  final SyncLastRun? last;
-  final bool stopping;
-  final SyncHealth health;
-
-  final DateTime? healthSince;
-
-  final String? healthDetail;
-
-  const SyncStatus({
-    this.running,
-    this.stopping = false,
-    this.last,
-    this.health = .unknown,
-    this.healthSince,
-    this.healthDetail,
-  });
-
-  bool get isRunning => running != null;
-
-  SyncStatus copyWith({
+@freezed
+abstract class SyncStatus with _$SyncStatus {
+  const factory SyncStatus({
     SyncActivity? running,
-    bool clearRunning = false,
-    bool? stopping,
-    SyncLastRun? last,
-    SyncHealth? health,
+    @Default(false) bool stopping,
+    SyncOutcome? last,
+    @Default(SyncHealth.unknown) SyncHealth health,
     DateTime? healthSince,
     String? healthDetail,
-    bool clearHealthDetail = false,
-  }) => SyncStatus(
-    running: clearRunning ? null : (running ?? this.running),
-    last: last ?? this.last,
-    stopping: stopping ?? this.stopping,
-    health: health ?? this.health,
-    healthSince: healthSince ?? this.healthSince,
-    healthDetail: clearHealthDetail
-        ? null
-        : (healthDetail ?? this.healthDetail),
-  );
+  }) = _SyncStatus;
+
+  const SyncStatus._();
+
+  bool get isRunning => running != null;
 }
 
 class SyncRunner {

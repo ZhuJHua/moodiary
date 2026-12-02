@@ -14,28 +14,28 @@ sealed class LanReceiveState {
   const LanReceiveState();
 }
 
-class LanReceiveWaiting extends LanReceiveState {
+final class LanReceiveWaiting extends LanReceiveState {
   const LanReceiveWaiting();
 }
 
-class LanReceiveReceiving extends LanReceiveState {
+final class LanReceiveReceiving extends LanReceiveState {
   final int received;
   final int? total;
 
   const LanReceiveReceiving({required this.received, this.total});
 }
 
-class LanReceiveImporting extends LanReceiveState {
+final class LanReceiveImporting extends LanReceiveState {
   const LanReceiveImporting();
 }
 
-class LanReceiveDone extends LanReceiveState {
+final class LanReceiveDone extends LanReceiveState {
   final SyncReport report;
 
   const LanReceiveDone(this.report);
 }
 
-class LanReceiveFailed extends LanReceiveState {
+final class LanReceiveFailed extends LanReceiveState {
   final String message;
 
   final bool locked;

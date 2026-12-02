@@ -86,10 +86,8 @@ class SyncController extends _$SyncController {
       return outcome;
     } finally {
       state = state.copyWith(
-        clearRunning: true,
-        last: outcome == null
-            ? null
-            : (outcome: outcome, bannerDismissed: false),
+        running: null,
+        last: outcome ?? state.last,
         stopping: false,
       );
     }
@@ -128,19 +126,10 @@ class SyncController extends _$SyncController {
     if (_runner.stop()) state = state.copyWith(stopping: true);
   }
 
-  void dismissBanner() {
-    final last = state.last;
-    if (last != null && !last.bannerDismissed) {
-      state = state.copyWith(
-        last: (outcome: last.outcome, bannerDismissed: true),
-      );
-    }
-  }
-
   void resetHealth() => state = state.copyWith(
     health: .unknown,
     healthSince: DateTime.now(),
-    clearHealthDetail: true,
+    healthDetail: null,
   );
 
   void markUnreachable() {
@@ -177,9 +166,8 @@ class SyncController extends _$SyncController {
     }
     state = current.copyWith(
       health: health,
-      healthSince: changed ? DateTime.now() : null,
-      healthDetail: detail,
-      clearHealthDetail: detail == null && changed,
+      healthSince: changed ? DateTime.now() : current.healthSince,
+      healthDetail: changed ? detail : (detail ?? current.healthDetail),
     );
   }
 }

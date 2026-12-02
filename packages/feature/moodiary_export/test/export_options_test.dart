@@ -34,6 +34,8 @@ void main() {
 
       final restored = ExportSettings.decode(settings.encode());
 
+      expect(restored, settings);
+      expect(restored.hashCode, settings.hashCode);
       expect(restored.common.includeMeta, isFalse);
       expect(restored.common.media, ExportMediaPolicy.placeholder);
       expect(restored.common.merge, isFalse);

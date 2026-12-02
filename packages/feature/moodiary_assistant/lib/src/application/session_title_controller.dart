@@ -81,7 +81,7 @@ class SessionTitleController {
         .chat(request)
         .listen(
           (event) {
-            if (event.kind == .text) buffer.write(event.text);
+            if (event case AssistantTextDelta(:final text)) buffer.write(text);
           },
           onError: (_) {
             if (!done.isCompleted) done.complete(false);

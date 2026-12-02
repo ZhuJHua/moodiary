@@ -16,7 +16,7 @@ sealed class ExportScope {
   String? get detail => null;
 }
 
-class AllDiariesScope extends ExportScope {
+final class AllDiariesScope extends ExportScope {
   const AllDiariesScope();
 
   @override
@@ -30,7 +30,7 @@ class AllDiariesScope extends ExportScope {
 }
 
 // categoryIds 里的 null 代表「未分类」
-class CategoryScope extends ExportScope {
+final class CategoryScope extends ExportScope {
   final Set<String?> categoryIds;
 
   final String names;
@@ -63,7 +63,7 @@ class CategoryScope extends ExportScope {
   String? get detail => names;
 }
 
-class DateRangeScope extends ExportScope {
+final class DateRangeScope extends ExportScope {
   final DateTime from;
   final DateTime to;
 
@@ -95,7 +95,7 @@ class DateRangeScope extends ExportScope {
       '${t.year}/${t.month.toString().padLeft(2, '0')}/${t.day.toString().padLeft(2, '0')}';
 }
 
-class PickedScope extends ExportScope {
+final class PickedScope extends ExportScope {
   final Set<String> diaryIds;
 
   const PickedScope(this.diaryIds);
