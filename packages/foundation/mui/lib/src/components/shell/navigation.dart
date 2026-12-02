@@ -21,7 +21,7 @@ class MNavDestination {
   Widget iconFor(bool selected, {bool showBadge = true}) {
     final glyph = selected ? selectedIcon ?? icon : icon;
     return badge != null && showBadge
-        ? Badge(label: badge, child: glyph)
+        ? MBadge(label: badge, child: glyph)
         : glyph;
   }
 }

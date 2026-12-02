@@ -89,7 +89,7 @@ void main() {
     );
     expect(tester.getSize(find.byType(MNavRail)).width, 72);
     expect(find.byIcon(LucideIcons.star), findsOneWidget);
-    expect(find.byType(Badge), findsOneWidget);
+    expect(find.byType(MBadge), findsOneWidget);
     final items = find.byType(MInkWell);
     expect(tester.getSize(items.at(0)), const Size(40, 40));
     expect(tester.getSize(items.at(1)), const Size(48, 36));

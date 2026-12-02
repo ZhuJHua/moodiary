@@ -235,7 +235,7 @@ void main() {
     await submit(tester, '# New');
     await settleChanges(tester);
     expect(find.text('New'), findsOneWidget);
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byType(MFab));
     await tester.pumpAndSettle();
     await submit(tester, 'New');
     expect(find.text('标签已存在'), findsOneWidget);

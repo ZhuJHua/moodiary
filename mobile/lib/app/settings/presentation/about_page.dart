@@ -232,7 +232,7 @@ class _LogoTitle extends StatelessWidget {
           mainAxisAlignment: .center,
           children: [
             Text(appVersion, style: theme.typography.labelSmall.primary),
-            const SizedBox(height: 10, child: VerticalDivider(thickness: 2)),
+            const SizedBox(height: 10, child: MDivider.vertical(space: 16)),
             Text(systemVersion, style: theme.typography.labelSmall.onSurface),
           ],
         ),

@@ -137,7 +137,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Disabled'), findsNothing);
-      expect(find.byType(Divider), findsNothing);
+      expect(find.byType(MDivider), findsNothing);
       expect(find.text('⌘O'), findsNothing);
       final item = tester.getRect(find.text('Open'));
       expect(item.right, lessThan(799));

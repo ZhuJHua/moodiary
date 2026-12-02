@@ -111,13 +111,7 @@ class _CategoryDrawerState extends ConsumerState<CategoryDrawer> {
                       leading: const Icon(LucideIcons.bookOpen, size: 18),
                       onTap: () => _pick(const .all()),
                     ),
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      indent: 28,
-                      endIndent: 28,
-                      color: colors.outlineVariant,
-                    ),
+                    const MDivider(space: 1, indent: 28, endIndent: 28),
                   ],
                   _SectionHeader(
                     label: context.l10n.common.category,

@@ -925,8 +925,7 @@ class _Card extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0)
-              const Divider(thickness: 0, height: 1, indent: 16, endIndent: 16),
+            if (i > 0) const MDivider(space: 1, indent: 16, endIndent: 16),
             children[i],
           ],
         ],

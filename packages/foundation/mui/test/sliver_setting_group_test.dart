@@ -38,11 +38,15 @@ void main() {
     expect(find.byType(MListDivider), findsNWidgets(2));
   });
 
-  testWidgets('分隔线是一个设备像素：thickness 0 即 Skia hairline', (tester) async {
+  testWidgets('分隔线高一个设备像素，不占列表高度', (tester) async {
     await tester.pumpWidget(_host(itemCount: 2));
-    final divider = tester.widget<Divider>(find.byType(Divider));
-    expect(divider.thickness, 0, reason: '改成 1/devicePixelRatio 会跨两行各画一半');
-    expect(divider.height, 0, reason: '线本身不该占额外高度');
+    final divider = find.byType(MDivider);
+    final line = find.descendant(
+      of: divider,
+      matching: find.byType(ColoredBox),
+    );
+    expect(tester.getSize(line).height, 1 / tester.view.devicePixelRatio);
+    expect(tester.getSize(divider).height, 0);
   });
 
   testWidgets('给了标题才有标题行', (tester) async {

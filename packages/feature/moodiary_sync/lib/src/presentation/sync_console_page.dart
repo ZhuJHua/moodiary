@@ -399,7 +399,7 @@ class _StatusPanel extends ConsumerWidget {
               ],
             ),
           ),
-          _hair(context),
+          const MDivider(space: 1, indent: 18, endIndent: 18),
           Padding(
             padding: const .fromLTRB(10, 14, 10, 14),
             child: Row(
@@ -450,7 +450,7 @@ class _StatusPanel extends ConsumerWidget {
                   style: typography.bodySmall.error,
                 ),
               ),
-          _hair(context),
+          const MDivider(space: 1, indent: 18, endIndent: 18),
           Padding(
             padding: const .fromLTRB(18, 12, 18, 12),
             child: Row(
@@ -593,15 +593,6 @@ class _StatusPanel extends ConsumerWidget {
         ? l10n.sync.minutes(count: m)
         : l10n.sync.minutesSeconds(minutes: m, seconds: s);
   }
-
-  Widget _hair(BuildContext context) => Padding(
-    padding: const .symmetric(horizontal: 18),
-    child: Divider(
-      height: 1,
-      thickness: 0,
-      color: context.theme.colors.outlineVariant,
-    ),
-  );
 
   Widget _divider(BuildContext context) => Container(
     width: 1,

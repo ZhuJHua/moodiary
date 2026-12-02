@@ -254,7 +254,6 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n.sync;
-    final scheme = context.theme.colors;
     final on = widget.mode == .on;
 
     return MSheetScaffold<String>(
@@ -300,10 +299,7 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
                   onSubmitted: (_) => _submit(),
                 ),
                 if (on) ...[
-                  Divider(
-                    height: 12,
-                    color: scheme.outlineVariant.withValues(alpha: 0.6),
-                  ),
+                  const MDivider(space: 12),
                   MDangerRow(
                     label: l10n.keyTurnOff,
                     icon: LucideIcons.shieldOff,
@@ -357,10 +353,7 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
             icon: const Icon(LucideIcons.lockKeyholeOpen, size: 18),
             label: Text(l10n.keyUnlockAction),
           ),
-        Divider(
-          height: 12,
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
-        ),
+        const MDivider(space: 12),
         MDangerRow(
           label: l10n.keyForgotReset,
           icon: LucideIcons.rotateCcw,

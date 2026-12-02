@@ -17,10 +17,8 @@ class SyncStatusButton extends ConsumerWidget {
           : context.l10n.sync.consoleTitle,
       icon: running
           ? const MSpinner()
-          : Badge(
-              isLabelVisible: status.health.isBad,
-              smallSize: 7,
-              backgroundColor: context.theme.colors.error,
+          : MBadge(
+              isVisible: status.health.isBad,
               child: const Icon(LucideIcons.refreshCw),
             ),
       onPressed: () => const SyncLogRoute().push(context),

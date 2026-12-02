@@ -107,7 +107,7 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
               ),
             ],
           ),
-          Divider(height: 1, color: scheme.outlineVariant),
+          const MDivider(space: 1),
           SingleChildScrollView(
             scrollDirection: .horizontal,
             padding: const .all(14),

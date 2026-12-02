@@ -309,14 +309,13 @@ class _DiaryEgoGraphPageState extends ConsumerState<DiaryEgoGraphPage>
               scale: _canvas.userMoved ? 1 : 0,
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOut,
-              child: FloatingActionButton.small(
+              child: MFab(
+                size: .small,
                 heroTag: null,
                 tooltip: l10n.diary.graphBackToCenter,
-                elevation: 2,
-                backgroundColor: cs.surfaceContainerHigh,
-                foregroundColor: cs.onSurfaceVariant,
+                tone: .surface,
                 onPressed: _canvas.fit,
-                child: const Icon(LucideIcons.focus),
+                icon: const Icon(LucideIcons.focus),
               ),
             ),
           ),

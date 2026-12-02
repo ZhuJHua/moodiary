@@ -202,7 +202,7 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
             ),
           if (selectedChips.isNotEmpty)
             Wrap(spacing: 8, runSpacing: 8, children: selectedChips),
-          if (multi) const Divider(height: 1),
+          if (multi) const MDivider(space: 1),
           if (multi && query.isEmpty && options.isEmpty) ...[
             Icon(
               LucideIcons.tag,
