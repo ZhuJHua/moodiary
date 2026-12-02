@@ -41,6 +41,7 @@ class MuiLocalizationsDataEn extends MuiLocalizationsData with BaseTranslations<
 	@override String get back => 'Back';
 	@override String get colorPickerTitle => 'Pick a color';
 	@override String get toastLoading => 'Loading';
+	@override String get completed => 'Completed';
 	@override String get toastSuccess => 'Success';
 	@override String get toastError => 'Error';
 	@override String get configured => 'Configured';

@@ -52,6 +52,9 @@ class MuiLocalizationsData with BaseTranslations<MuiLocale, MuiLocalizationsData
 	/// zh: '加载中'
 	String get toastLoading => '加载中';
 
+	/// zh: '已完成'
+	String get completed => '已完成';
+
 	/// zh: '成功'
 	String get toastSuccess => '成功';
 
