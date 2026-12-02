@@ -84,6 +84,7 @@ class MListTile extends StatelessWidget {
   }) : assert(title != null || titleWidget != null),
        title = title ?? '',
        value = null,
+       busy = false,
        _switch = false,
        onChanged = null;
 
@@ -98,6 +99,7 @@ class MListTile extends StatelessWidget {
     this.isLast,
     required bool this.value,
     required this.onChanged,
+    this.busy = false,
     this.selected = false,
     this.hoverActions = const [],
     this.contextMenu = const [],
@@ -127,6 +129,7 @@ class MListTile extends StatelessWidget {
   }) : assert(title != null || titleWidget != null),
        title = title ?? '',
        _switch = false,
+       busy = false,
        trailing = null,
        onTap = null,
        contentPadding = null,
@@ -139,6 +142,7 @@ class MListTile extends StatelessWidget {
   final List<MMenuEntry<Object?>> contextMenu;
   final bool? value;
   final bool _switch;
+  final bool busy;
   final ValueChanged<bool>? onChanged;
 
   final String? subtitle;
@@ -165,18 +169,21 @@ class MListTile extends StatelessWidget {
   final bool canRequestFocus;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _switch ? _SwitchTile(this) : _build(context);
+
+  Widget _build(BuildContext context, [GlobalKey<MSwitchState>? switchKey]) {
     if (hoverActions.isNotEmpty &&
         context.theme.density.mode == MuiInputMode.pointer) {
       return _HoverActions(
         focusable: canRequestFocus && onTap == null && value == null,
-        child: Builder(builder: _buildRow),
+        child: Builder(builder: (context) => _buildRow(context, switchKey)),
       );
     }
-    return _buildRow(context);
+    return _buildRow(context, switchKey);
   }
 
-  Widget _buildRow(BuildContext context) {
+  Widget _buildRow(BuildContext context, GlobalKey<MSwitchState>? switchKey) {
     final theme = context.theme;
     final density = theme.density;
     final pointer = density.mode == MuiInputMode.pointer;
@@ -185,7 +192,12 @@ class MListTile extends StatelessWidget {
     final accessory = rowValue == null
         ? trailing
         : _switch
-        ? Switch(value: rowValue, onChanged: callback)
+        ? MSwitch(
+            key: switchKey,
+            value: rowValue,
+            onChanged: callback,
+            busy: busy,
+          )
         : ExcludeSemantics(
             child: SizedBox.square(
               dimension: 22,
@@ -194,8 +206,10 @@ class MListTile extends StatelessWidget {
           );
     final tap = rowValue == null
         ? onTap
-        : callback == null
+        : callback == null || busy
         ? null
+        : switchKey != null
+        ? () => switchKey.currentState?.requestToggle()
         : () => callback(!rowValue);
     void menu(Offset position) =>
         MMenu.showAt(context, position, entries: contextMenu);
@@ -241,7 +255,10 @@ class MListTile extends StatelessWidget {
               child: accessory,
             ),
           ],
-          if (pointer && hoverActions.isNotEmpty && _HoverValue.of(context))
+          if (!busy &&
+              pointer &&
+              hoverActions.isNotEmpty &&
+              _HoverValue.of(context))
             ...hoverActions,
         ],
       ),
@@ -267,6 +284,7 @@ class MListTile extends StatelessWidget {
         : _groupRadius(context);
 
     row = MInkWell(
+      enabled: !busy,
       focusIndicator: .highlight,
       onSecondaryTapAt: contextMenu.isEmpty ? null : menu,
       onLongPressStart: contextMenu.isEmpty
@@ -278,7 +296,9 @@ class MListTile extends StatelessWidget {
       shape: shape,
       child: row,
     );
-    if (rowValue != null && !_switch) {
+    if (_switch) {
+      row = MergeSemantics(child: row);
+    } else if (rowValue != null) {
       row = MergeSemantics(
         child: Semantics(
           checked: rowValue,
@@ -323,6 +343,21 @@ class MListTile extends StatelessWidget {
       bottom: isLast == true ? r : Radius.zero,
     );
   }
+}
+
+class _SwitchTile extends StatefulWidget {
+  const _SwitchTile(this.tile);
+  final MListTile tile;
+
+  @override
+  State<_SwitchTile> createState() => _SwitchTileState();
+}
+
+class _SwitchTileState extends State<_SwitchTile> {
+  final _switchKey = GlobalKey<MSwitchState>();
+
+  @override
+  Widget build(BuildContext context) => widget.tile._build(context, _switchKey);
 }
 
 class _HoverValue extends InheritedWidget {
