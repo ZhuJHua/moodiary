@@ -1,4 +1,8 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
 import 'diary.dart';
+
+part 'search.freezed.dart';
 
 enum SearchSort { relevance, timeDesc, timeAsc }
 
@@ -9,11 +13,12 @@ enum DateRangePreset { all, last7Days, last30Days, thisYear, custom }
 const String searchHitStart = '';
 const String searchHitEnd = '';
 
-class DiarySearchHit {
-  const DiarySearchHit({required this.diary, required this.excerpt});
-
-  final Diary diary;
-  final String excerpt;
+@freezed
+abstract class DiarySearchHit with _$DiarySearchHit {
+  const factory DiarySearchHit({
+    required Diary diary,
+    required String excerpt,
+  }) = _DiarySearchHit;
 }
 
 List<(String, bool)> splitSearchHighlight(String marked) {

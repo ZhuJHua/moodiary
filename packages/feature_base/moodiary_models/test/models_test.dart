@@ -98,4 +98,43 @@ void main() {
       expect(AssistantProviderType.openaiResponses.isAnthropic, isFalse);
     });
   });
+
+  group('DiarySearchHit', () {
+    Diary makeDiary({String id = 'd1', List<String> tags = const ['t1']}) =>
+        Diary(
+          id: id,
+          content: '{"type":"doc"}',
+          contentText: 'hello',
+          time: DateTime.utc(2026, 1, 2),
+          lastModified: DateTime.utc(2026, 1, 2),
+          show: true,
+          imageName: const [],
+          audioName: const [],
+          videoName: const [],
+          tagIds: tags,
+          type: DiaryType.tiptap.value,
+        );
+
+    test('supports deep equality, hashCode and copyWith', () {
+      final a = DiarySearchHit(
+        diary: makeDiary(tags: ['t1']),
+        excerpt: 'hello',
+      );
+      final b = DiarySearchHit(
+        diary: makeDiary(tags: ['t1']),
+        excerpt: 'hello',
+      );
+      final c = a.copyWith(excerpt: 'world');
+      final d = DiarySearchHit(
+        diary: makeDiary(id: 'd2'),
+        excerpt: 'hello',
+      );
+
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+      expect(a, isNot(equals(c)));
+      expect(c.diary, equals(a.diary));
+      expect(a, isNot(equals(d)));
+    });
+  });
 }

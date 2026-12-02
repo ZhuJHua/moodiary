@@ -74,7 +74,7 @@ extension _HostDerivedState on MoodiaryEditorHost {
           : EditorSelectionKind.text,
       node: nodeType == null
           ? null
-          : (type: nodeType, attrs: actionNode!.attrs),
+          : EditorSelectedNode(type: nodeType, attrs: actionNode!.attrs),
       inTable: t.inTable,
       link: link == null
           ? null

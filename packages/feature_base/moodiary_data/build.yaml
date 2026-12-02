@@ -12,3 +12,7 @@ targets:
             options:
               version: "3.49"
               modules: [fts5]
+      freezed:
+        options:
+          when: false
+          map: false

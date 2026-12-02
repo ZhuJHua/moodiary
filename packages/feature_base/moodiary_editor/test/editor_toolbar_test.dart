@@ -155,7 +155,7 @@ void main() {
                         context,
                         state: EditorState(
                           selection: .node,
-                          node: (
+                          node: EditorSelectedNode(
                             type: type,
                             attrs: {'src': 'audio-1.m4a', 'name': name},
                           ),

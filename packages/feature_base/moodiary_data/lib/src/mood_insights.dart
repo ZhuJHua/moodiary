@@ -1,18 +1,17 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
-/// A lightweight projection; rich content and media are loaded only on demand.
-class MoodInsightEntry {
-  final String id;
-  final DateTime time;
-  final DiaryMood? mood;
-  final String preview;
+part 'mood_insights.freezed.dart';
 
-  const MoodInsightEntry({
-    required this.id,
-    required this.time,
-    this.mood,
-    this.preview = '',
-  });
+/// A lightweight projection; rich content and media are loaded only on demand.
+@freezed
+abstract class MoodInsightEntry with _$MoodInsightEntry {
+  const factory MoodInsightEntry({
+    required String id,
+    required DateTime time,
+    DiaryMood? mood,
+    @Default('') String preview,
+  }) = _MoodInsightEntry;
 }
 
 DateTime moodDayKey(DateTime time) {
@@ -58,13 +57,15 @@ double? _mean(Iterable<num> values) {
   return count == 0 ? null : sum / count;
 }
 
-class MoodInsightDay {
-  final List<MoodInsightEntry> entries;
-  final double? average;
-  DiaryMood? get level => moodLevel(average);
+@freezed
+abstract class MoodInsightDay with _$MoodInsightDay {
+  const factory MoodInsightDay(List<MoodInsightEntry> entries) =
+      _MoodInsightDay;
 
-  MoodInsightDay(this.entries)
-    : average = _mean(entries.map((e) => e.mood?.score).nonNulls);
+  const MoodInsightDay._();
+
+  double? get average => _mean(entries.map((e) => e.mood?.score).nonNulls);
+  DiaryMood? get level => moodLevel(average);
 }
 
 Map<DateTime, MoodInsightDay> moodDays(Iterable<MoodInsightEntry> entries) {
@@ -98,22 +99,16 @@ Map<DateTime, double?> _moodPeriodAverages(
   };
 }
 
-class MoodInsightsSummary {
-  final Map<DateTime, MoodInsightDay> days;
-  final double? average;
-  final int entryCount;
-  final int recordedDays;
-  final int longestGoodStreak;
-  final Map<DiaryMood, int> distribution;
-
-  const MoodInsightsSummary({
-    required this.days,
-    required this.average,
-    required this.entryCount,
-    required this.recordedDays,
-    required this.longestGoodStreak,
-    required this.distribution,
-  });
+@freezed
+abstract class MoodInsightsSummary with _$MoodInsightsSummary {
+  const factory MoodInsightsSummary({
+    required Map<DateTime, MoodInsightDay> days,
+    required double? average,
+    required int entryCount,
+    required int recordedDays,
+    required int longestGoodStreak,
+    required Map<DiaryMood, int> distribution,
+  }) = _MoodInsightsSummary;
 }
 
 MoodInsightsSummary summarizeMood(Iterable<MoodInsightEntry> entries) {
