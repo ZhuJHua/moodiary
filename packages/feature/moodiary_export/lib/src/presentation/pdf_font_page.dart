@@ -67,7 +67,6 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = context.theme;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.export.pdfFontPageTitle)),
@@ -82,9 +81,7 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
                     crossAxisAlignment: .stretch,
                     children: [
                       MListHeader(title: l10n.export.importedFonts),
-                      Card.filled(
-                        color: theme.colors.surfaceContainerLow,
-                        margin: .zero,
+                      MSurface(
                         child: Column(
                           children: [for (final font in _fonts) _tile(font)],
                         ),

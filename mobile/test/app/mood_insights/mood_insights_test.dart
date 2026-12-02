@@ -292,6 +292,10 @@ void main() {
         expect(find.byWidgetPredicate((w) => w is Bone), findsNothing);
         expect(tester.getSize(card).height, loadingHeight);
         if (recorded) {
+          expect(
+            find.descendant(of: card, matching: find.byType(MInkWell)),
+            findsOneWidget,
+          );
           expect(find.text('5.0'), findsOneWidget);
           expect(
             find.text(

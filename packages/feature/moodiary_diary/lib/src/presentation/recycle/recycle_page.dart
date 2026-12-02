@@ -149,8 +149,7 @@ class _RecycleTile extends StatelessWidget {
       maxLines: 3,
     );
     final hasText = heading.isNotEmpty || body.isNotEmpty;
-    return Card(
-      margin: .zero,
+    return MSurface(
       child: Padding(
         padding: const .all(12),
         child: Column(

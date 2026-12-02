@@ -553,9 +553,7 @@ class _Block extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const .only(bottom: 12),
-    child: Card.filled(
-      color: context.theme.colors.surfaceContainerLow,
-      margin: .zero,
+    child: MSurface(
       child: Padding(
         padding: .symmetric(horizontal: 14 - inkBleed, vertical: 14),
         child: Column(

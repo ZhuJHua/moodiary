@@ -1763,31 +1763,29 @@ class _StatusBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
     final typography = context.theme.typography.bodyMedium;
-    return Material(
+    return MSurface(
       color: error ? scheme.errorContainer : scheme.secondaryContainer,
-      child: MInkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const .all(12),
-          child: Row(
-            children: [
-              Icon(
-                LucideIcons.triangleAlert,
-                color: error
-                    ? scheme.onErrorContainer
-                    : scheme.onSecondaryContainer,
+      onTap: onTap,
+      child: Padding(
+        padding: const .all(12),
+        child: Row(
+          children: [
+            Icon(
+              LucideIcons.triangleAlert,
+              color: error
+                  ? scheme.onErrorContainer
+                  : scheme.onSecondaryContainer,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                text,
+                style: error
+                    ? typography.onErrorContainer
+                    : typography.onSecondaryContainer,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  text,
-                  style: error
-                      ? typography.onErrorContainer
-                      : typography.onSecondaryContainer,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
