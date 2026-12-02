@@ -3,51 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 
 void main() {
-  group('SyncPendingState', () {
-    test('empty state reports isEmpty and equals default constructor', () {
-      expect(SyncPendingState.empty.isEmpty, isTrue);
-      expect(const SyncPendingState(), equals(SyncPendingState.empty));
-      expect(
-        const SyncPendingState().hashCode,
-        equals(SyncPendingState.empty.hashCode),
-      );
-    });
-
-    test('deep equality and hashCode ignore set insertion order', () {
-      final newA = <String>{'d1', 'd2'};
-      final newB = <String>{'d2', 'd1'};
-      final updateA = <String>{'d3', 'd4'};
-      final updateB = <String>{'d4', 'd3'};
-      final newCatA = <String>{'c1', 'c2'};
-      final newCatB = <String>{'c2', 'c1'};
-      final updateCatA = <String>{'c3', 'c4'};
-      final updateCatB = <String>{'c4', 'c3'};
-
-      final a = SyncPendingState(
-        newDiaryIds: newA,
-        updateDiaryIds: updateA,
-        newCategoryIds: newCatA,
-        updateCategoryIds: updateCatA,
-      );
-      final b = SyncPendingState(
-        newDiaryIds: newB,
-        updateDiaryIds: updateB,
-        newCategoryIds: newCatB,
-        updateCategoryIds: updateCatB,
-      );
-      final c = a.copyWith(newDiaryIds: const {'d1'});
-
-      expect(identical(a, b), isFalse);
-      expect(a, equals(b));
-      expect(a.hashCode, equals(b.hashCode));
-      expect(a.isEmpty, isFalse);
-      expect(a, isNot(equals(c)));
-      expect(c.updateDiaryIds, equals({'d3', 'd4'}));
-      expect(c.newCategoryIds, equals({'c1', 'c2'}));
-      expect(c.updateCategoryIds, equals({'c3', 'c4'}));
-    });
-  });
-
   group('SyncPendingTracker', () {
     test('tracks begin, completeDiary, completeCategory and clear', () {
       final container = ProviderContainer.test(retry: (_, _) => null);

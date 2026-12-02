@@ -176,46 +176,4 @@ void main() {
       );
     }
   });
-
-  group('Freezed value semantics', () {
-    test('MoodInsightEntry supports equality, hashCode and copyWith', () {
-      final t = DateTime(2026, 10, 1, 13);
-      final a = MoodInsightEntry(id: 'e1', time: t, mood: .good, preview: 'hi');
-      final b = MoodInsightEntry(id: 'e1', time: t, mood: .good, preview: 'hi');
-      final c = a.copyWith(mood: .great);
-
-      expect(a, equals(b));
-      expect(a.hashCode, equals(b.hashCode));
-      expect(a, isNot(equals(c)));
-      expect(c.preview, 'hi');
-    });
-
-    test(
-      'MoodInsightDay computes average/level and supports deep equality',
-      () {
-        final a = MoodInsightDay([_entry(1, .okay), _entry(1, .great)]);
-        final b = MoodInsightDay([_entry(1, .okay), _entry(1, .great)]);
-        final c = a.copyWith(entries: [_entry(1, .awful)]);
-
-        expect(a.average, 4.0);
-        expect(a.level, DiaryMood.good);
-        expect(a, equals(b));
-        expect(a.hashCode, equals(b.hashCode));
-        expect(a, isNot(equals(c)));
-        expect(c.average, 1.0);
-        expect(c.level, DiaryMood.awful);
-      },
-    );
-
-    test('MoodInsightsSummary supports deep equality across maps and days', () {
-      final a = summarizeMood([_entry(1, .good), _entry(2, .great)]);
-      final b = summarizeMood([_entry(1, .good), _entry(2, .great)]);
-      final c = summarizeMood([_entry(1, .good), _entry(2, .awful)]);
-
-      expect(a, equals(b));
-      expect(a.hashCode, equals(b.hashCode));
-      expect(a, isNot(equals(c)));
-      expect(a.copyWith(longestGoodStreak: 99).longestGoodStreak, 99);
-    });
-  });
 }

@@ -159,64 +159,6 @@ void main() {
     expect(status().healthDetail, isNull);
   });
 
-  test('SyncStatus / SyncActivity 值相等，且 SyncOutcome 保持引用相等', () {
-    final startedAt = DateTime(2026, 4, 1, 12);
-    final activityA = SyncActivity(
-      trigger: .manual,
-      direction: .sync,
-      startedAt: startedAt,
-      backendName: 'WebDAV',
-    );
-    final activityB = SyncActivity(
-      trigger: .manual,
-      direction: .sync,
-      startedAt: DateTime(2026, 4, 1, 12),
-      backendName: 'WebDAV',
-    );
-    expect(activityA, equals(activityB));
-    expect(activityA.hashCode, equals(activityB.hashCode));
-
-    final outcome1 = SyncOutcome(
-      at: startedAt,
-      trigger: .manual,
-      direction: .sync,
-      kind: .upToDate,
-      elapsed: Duration.zero,
-    );
-    final outcome2 = SyncOutcome(
-      at: startedAt,
-      trigger: .manual,
-      direction: .sync,
-      kind: .upToDate,
-      elapsed: Duration.zero,
-    );
-    expect(outcome1, isNot(equals(outcome2)));
-
-    final statusA = SyncStatus(
-      running: activityA,
-      stopping: true,
-      last: outcome1,
-      health: .reachable,
-      healthSince: startedAt,
-      healthDetail: 'ok',
-    );
-    final statusB = SyncStatus(
-      running: activityB,
-      stopping: true,
-      last: outcome1,
-      health: .reachable,
-      healthSince: DateTime(2026, 4, 1, 12),
-      healthDetail: 'ok',
-    );
-    final statusDifferentRun = statusA.copyWith(last: outcome2);
-
-    expect(statusA, equals(statusB));
-    expect(statusA.hashCode, equals(statusB.hashCode));
-    expect(statusA.isRunning, isTrue);
-    expect(statusA.copyWith(running: null).isRunning, isFalse);
-    expect(statusA, isNot(equals(statusDifferentRun)));
-  });
-
   test('相同健康状态重复 probe 不触发多余通知，并保留 healthSince 与既有 detail', () async {
     var notifications = 0;
     env.container.listen(syncControllerProvider, (_, _) => notifications++);

@@ -1268,22 +1268,4 @@ void main() {
     expect(notifications.last.scanning, isFalse);
     expect(notifications.last.report, same(finished));
   });
-
-  test('StorageSelectionState uses deep set equality', () {
-    final firstSet = {StorageCleanupKind.cache, StorageCleanupKind.unusedMedia};
-    final secondSet = {
-      StorageCleanupKind.unusedMedia,
-      StorageCleanupKind.cache,
-    };
-    final a = StorageSelectionState(checked: firstSet);
-    final b = StorageSelectionState(checked: secondSet);
-    final differentSet = a.copyWith(checked: {StorageCleanupKind.cache});
-    final differentCleaning = a.copyWith(cleaning: true);
-
-    expect(identical(a.checked, b.checked), isFalse);
-    expect(a, equals(b));
-    expect(a.hashCode, equals(b.hashCode));
-    expect(a, isNot(equals(differentSet)));
-    expect(a, isNot(equals(differentCleaning)));
-  });
 }

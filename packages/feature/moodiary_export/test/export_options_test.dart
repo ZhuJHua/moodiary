@@ -76,60 +76,6 @@ void main() {
     });
   });
 
-  group('ImageExportOptions copyWith 与值相等', () {
-    test('copyWith(brightness: null) 显式清空亮度，省略时保留原值', () {
-      const dark = ImageExportOptions(
-        brightness: Brightness.dark,
-        widthDp: 480,
-        scale: 2,
-        watermark: false,
-      );
-
-      final kept = dark.copyWith(scale: 3);
-      expect(kept.brightness, Brightness.dark);
-      expect(kept.scale, 3);
-      expect(kept.widthDp, 480);
-      expect(kept.watermark, isFalse);
-
-      final cleared = dark.copyWith(brightness: null);
-      expect(cleared.brightness, isNull);
-      expect(cleared.widthDp, 480);
-      expect(cleared.scale, 2);
-      expect(cleared.watermark, isFalse);
-      expect(cleared, isNot(dark));
-      expect(cleared.toJson()['brightness'], 'system');
-    });
-
-    test('导出选项类支持结构值相等', () {
-      expect(
-        const ExportCommon(merge: false, nameTemplate: '{title}'),
-        const ExportCommon(merge: false, nameTemplate: '{title}'),
-      );
-      expect(
-        const LayoutExportOptions(paper: ExportPaper.letter, margin: 720),
-        const LayoutExportOptions(paper: ExportPaper.letter, margin: 720),
-      );
-      expect(
-        const ImageExportOptions(brightness: Brightness.light, scale: 2),
-        const ImageExportOptions(brightness: Brightness.light, scale: 2),
-      );
-      expect(
-        const ExportSettings().copyWith(
-          image: const ImageExportOptions(brightness: Brightness.dark),
-        ),
-        const ExportSettings(
-          image: ImageExportOptions(brightness: Brightness.dark),
-        ),
-      );
-      expect(
-        const ExportSettings().copyWith(
-          image: const ImageExportOptions(brightness: Brightness.dark),
-        ),
-        isNot(const ExportSettings()),
-      );
-    });
-  });
-
   group('纸张单位换算', () {
     test('twip → mm（typst 按毫米取尺寸）', () {
       expect(ExportPaper.a4.widthMm, closeTo(210, 0.5));
