@@ -1,7 +1,45 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 
 void main() {
+  testWidgets('Tab visits each setting once and activation toggles once', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildMuiTheme(brightness: .light),
+        home: Scaffold(
+          body: Column(
+            children: [
+              SettingSwitchListTile(
+                title: 'Switch',
+                value: false,
+                onChanged: (_) => calls.add('switch'),
+              ),
+              SettingCheckboxListTile(
+                title: 'Checkbox',
+                value: false,
+                onChanged: (_) => calls.add('checkbox'),
+              ),
+              SettingListTile(title: 'Next', onTap: () => calls.add('next')),
+            ],
+          ),
+        ),
+      ),
+    );
+    for (final setting in ['switch', 'checkbox', 'next']) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      for (final key in [LogicalKeyboardKey.space, LogicalKeyboardKey.enter]) {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(calls, [setting]);
+        calls.clear();
+      }
+    }
+  });
   var selected = false;
   setUp(() => selected = false);
 

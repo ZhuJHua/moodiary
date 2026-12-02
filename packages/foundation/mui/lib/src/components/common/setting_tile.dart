@@ -74,6 +74,7 @@ class SettingListTile extends StatelessWidget {
     this.tileColor,
     this.shape,
     this.selected = false,
+    this.canRequestFocus = true,
   });
 
   final dynamic title;
@@ -97,6 +98,8 @@ class SettingListTile extends StatelessWidget {
   final ShapeBorder? shape;
 
   final bool selected;
+
+  final bool canRequestFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -155,6 +158,7 @@ class SettingListTile extends StatelessWidget {
 
     return MInkWell(
       onTap: onTap,
+      canRequestFocus: canRequestFocus,
       borderRadius: shape == null ? _groupRadius(context) : null,
       shape: shape,
       child: row,
@@ -163,7 +167,7 @@ class SettingListTile extends StatelessWidget {
 
   BorderRadius? _groupRadius(BuildContext context) {
     if (isFirst != true && isLast != true) return null;
-    final r = Radius.circular(context.theme.radii.lg);
+    final r = Radius.circular(context.theme.containerRadius(.group));
     return .vertical(
       top: isFirst == true ? r : Radius.zero,
       bottom: isLast == true ? r : Radius.zero,
@@ -210,6 +214,7 @@ class SettingSwitchListTile extends StatelessWidget {
       isFirst: isSingle == true ? true : isFirst,
       isLast: isSingle == true ? true : isLast,
       trailing: Switch(value: value, onChanged: onChanged),
+      canRequestFocus: false,
       onTap: onChanged == null ? null : () => onChanged(!value),
     );
   }

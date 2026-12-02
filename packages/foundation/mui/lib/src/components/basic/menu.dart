@@ -4,6 +4,7 @@ class MMenuEntry<T> {
   final T value;
   final String label;
   final IconData? icon;
+  final ShortcutActivator? shortcut;
 
   final bool isDestructive;
   final bool enabled;
@@ -12,6 +13,7 @@ class MMenuEntry<T> {
     required this.value,
     required this.label,
     this.icon,
+    this.shortcut,
     this.isDestructive = false,
     this.enabled = true,
   });
@@ -311,6 +313,23 @@ class _MMenuItem<T> extends StatelessWidget {
                             .copyWith(color: fg),
                   ),
                 ),
+                if (entry.shortcut case final shortcut?) ...[
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 96),
+                    child: Text(
+                      MShortcuts.labelOf(
+                        shortcut,
+                        platform: context.theme.raw.platform,
+                      ),
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      style: context.theme.typography.bodySmall.withColor(
+                        entry.enabled ? scheme.onSurfaceVariant : fg,
+                      ),
+                    ),
+                  ),
+                ],
                 if (showTrailingSlot) ...[
                   const SizedBox(width: 12),
                   SizedBox(

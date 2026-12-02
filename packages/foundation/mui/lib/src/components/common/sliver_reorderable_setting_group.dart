@@ -304,7 +304,7 @@ class _ReorderableGroupState<T extends Object>
     if (items.isEmpty) return const SizedBox.shrink();
     final theme = context.theme;
     final l10n = context.muiL10n;
-    final radius = Radius.circular(theme.radii.lg);
+    final radius = Radius.circular(theme.containerRadius(.group));
     final fill = widget.color ?? theme.colors.surfaceContainerLow;
     final drag = _drag;
     final last = items.length - 1;

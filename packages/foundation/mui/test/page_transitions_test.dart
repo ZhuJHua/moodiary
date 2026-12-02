@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoPageTransitionsBuilder;
 import 'package:flutter/services.dart' show MethodCall, SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
@@ -72,21 +70,42 @@ void main() {
       tester.getTopLeft(find.byKey(Key(page))).dx;
 
   group('平台分工', () {
-    test('Android 是我们那套，iOS 是 Swift，macOS 是 Cupertino，桌面回落默认', () {
+    test('Android 是我们那套，iOS 是 Swift，桌面使用短淡入', () {
       final builders = _theme.pageTransitionsTheme.builders;
       expect(
         builders[TargetPlatform.android],
         isA<MuiPageTransitionsBuilder>(),
       );
-      expect(
-        builders[TargetPlatform.iOS],
-        isA<SwiftPageTransitionsBuilder>(),
-      );
-      expect(
-        builders[TargetPlatform.macOS],
-        isA<CupertinoPageTransitionsBuilder>(),
-      );
-      expect(builders[TargetPlatform.windows], isNull);
+      expect(builders[TargetPlatform.iOS], isA<SwiftPageTransitionsBuilder>());
+      for (final platform in [
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+        TargetPlatform.linux,
+      ]) {
+        final builder = builders[platform]!;
+        expect(builder, isA<MuiDesktopPageTransitionsBuilder>());
+        expect(builder.transitionDuration, const Duration(milliseconds: 150));
+        expect(builder.reverseTransitionDuration, builder.transitionDuration);
+      }
+    });
+
+    testWidgets('桌面页面从下方 4 像素淡入到原位', (tester) async {
+      await tester.pumpWidget(host(TargetPlatform.macOS));
+      await tester.tap(find.text('push'));
+      await tester.pump();
+      double displacement() =>
+          tester.getTopLeft(find.byKey(const Key('detail'))).dy;
+      double opacity() =>
+          above<FadeTransition>(tester, 'detail').first.opacity.value;
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(displacement(), closeTo(4, 0.1));
+      expect(opacity(), closeTo(0, 0.03));
+      await tester.pump(const Duration(milliseconds: 74));
+      expect(displacement(), allOf(greaterThan(0), lessThan(4)));
+      expect(opacity(), allOf(greaterThan(0), lessThan(1)));
+      await tester.pump(const Duration(milliseconds: 75));
+      expect(displacement(), 0);
+      expect(opacity(), 1);
     });
 
     test('时长与官方 FadeForwards 对齐', () {

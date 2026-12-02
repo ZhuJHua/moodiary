@@ -1,10 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mui/src/themes/color_scheme.dart';
+import 'package:mui/src/themes/density.dart';
 import 'package:mui/src/themes/mui_tokens.dart';
 import 'package:mui/src/themes/page_transitions.dart';
 import 'package:mui/src/themes/tokens.dart';
@@ -45,6 +44,7 @@ ThemeData buildMuiTheme({
   MuiAccent accent = const MuiAccent.neutral(),
   MuiFontConfig font = const MuiFontConfig(),
   MuiRadii radii = const MuiRadii(),
+  MuiDensity density = const MuiDensity.touch(),
   MuiSpacing spacing = const MuiSpacing(),
   MuiMotion motion = const MuiMotion(),
   MuiBorders borders = const MuiBorders(),
@@ -63,6 +63,7 @@ ThemeData buildMuiTheme({
     warning: MuiTokens.warningFor(brightness),
     font: font,
     radii: radii,
+    density: density,
     spacing: spacing,
     motion: motion,
     borders: borders,
@@ -79,7 +80,8 @@ ThemeData buildMuiTheme({
   final smRadius = BorderRadius.circular(radii.sm);
   final mdRadius = BorderRadius.circular(radii.md);
   final lgRadius = BorderRadius.circular(radii.lg);
-  final xlRadius = BorderRadius.circular(radii.xl);
+  final groupRadius = BorderRadius.circular(tokens.containerRadius(.group));
+  final modalRadius = BorderRadius.circular(tokens.containerRadius(.modal));
 
   final buttonShape = WidgetStatePropertyAll<OutlinedBorder>(
     RoundedRectangleBorder(borderRadius: mdRadius),
@@ -109,7 +111,9 @@ ThemeData buildMuiTheme({
       builders: {
         TargetPlatform.android: pageTransitions,
         TargetPlatform.iOS: const SwiftPageTransitionsBuilder(),
-        TargetPlatform.macOS: const CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: const MuiDesktopPageTransitionsBuilder(),
+        TargetPlatform.windows: const MuiDesktopPageTransitionsBuilder(),
+        TargetPlatform.linux: const MuiDesktopPageTransitionsBuilder(),
       },
     ),
 
@@ -135,7 +139,7 @@ ThemeData buildMuiTheme({
     cardTheme: CardThemeData(
       elevation: 0,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: lgRadius),
+      shape: RoundedRectangleBorder(borderRadius: groupRadius),
     ),
 
     filledButtonTheme: FilledButtonThemeData(
@@ -227,7 +231,7 @@ ThemeData buildMuiTheme({
       shadowColor: Colors.black.withValues(alpha: 0.24),
       elevation: 8,
       barrierColor: cs.scrim.withValues(alpha: 0.32),
-      shape: RoundedRectangleBorder(borderRadius: xlRadius),
+      shape: RoundedRectangleBorder(borderRadius: modalRadius),
       titleTextStyle: text.titleLarge?.copyWith(
         fontWeight: FontWeight.w600,
         color: cs.onSurface,
@@ -242,7 +246,7 @@ ThemeData buildMuiTheme({
       elevation: 0,
       modalElevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(radii.xl)),
+        borderRadius: BorderRadius.vertical(top: modalRadius.topLeft),
       ),
     ),
 
@@ -267,10 +271,10 @@ ThemeData buildMuiTheme({
 
     datePickerTheme: DatePickerThemeData(
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: xlRadius),
+      shape: RoundedRectangleBorder(borderRadius: modalRadius),
     ),
     timePickerTheme: TimePickerThemeData(
-      shape: RoundedRectangleBorder(borderRadius: xlRadius),
+      shape: RoundedRectangleBorder(borderRadius: modalRadius),
     ),
     searchBarTheme: SearchBarThemeData(
       elevation: WidgetStateProperty.all(0),
@@ -293,7 +297,7 @@ ThemeData buildMuiTheme({
 
     scrollbarTheme: ScrollbarThemeData(
       thumbColor: WidgetStatePropertyAll(cs.secondary.withValues(alpha: 0.4)),
-      thickness: const WidgetStatePropertyAll(4.0),
+      thickness: WidgetStatePropertyAll(density.scrollbarThickness),
       radius: const Radius.circular(2.0),
       mainAxisMargin: 24.0,
     ),
