@@ -113,7 +113,7 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
             ? colors.surfaceContainerHighest
             : colors.secondaryContainer,
         foreground: tag.count == 0
-            ? colors.outline
+            ? colors.onSurfaceVariant
             : colors.onSecondaryContainer,
       ),
       title: tag.name,

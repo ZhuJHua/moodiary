@@ -218,7 +218,7 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
                           Icon(
                             LucideIcons.chevronDown,
                             size: 14,
-                            color: context.theme.colors.outline,
+                            color: context.theme.colors.onSurfaceVariant,
                           ),
                         ],
                       ),
@@ -373,7 +373,7 @@ class _StatusPanel extends ConsumerWidget {
                           sub,
                           maxLines: 2,
                           overflow: .ellipsis,
-                          style: typography.bodySmall.outline.copyWith(
+                          style: typography.bodySmall.onSurfaceVariant.copyWith(
                             fontFeatures: const [.tabularFigures()],
                           ),
                         ),
@@ -658,7 +658,7 @@ class _PollCountdownState extends State<_PollCountdown> {
       minutes == 0
           ? l10n.sync.nextPollInSeconds(seconds: seconds)
           : l10n.sync.nextPollIn(minutes: minutes, seconds: seconds),
-      style: context.theme.typography.bodySmall.outline.copyWith(
+      style: context.theme.typography.bodySmall.onSurfaceVariant.copyWith(
         fontFeatures: const [.tabularFigures()],
       ),
     );
@@ -710,7 +710,7 @@ class _ProbeButtonState extends ConsumerState<_ProbeButton> {
               height: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : Icon(widget.icon, size: 22, color: scheme.outline),
+          : Icon(widget.icon, size: 22, color: scheme.onSurfaceVariant),
     );
   }
 }
@@ -821,7 +821,7 @@ class _Empty extends StatelessWidget {
       child: Column(
         mainAxisSize: .min,
         children: [
-          Icon(LucideIcons.cloudSync, size: 40, color: scheme.outline),
+          Icon(LucideIcons.cloudSync, size: 40, color: scheme.onSurfaceVariant),
           const SizedBox(height: 12),
           Text(
             context.l10n.sync.logEmpty,
@@ -878,7 +878,7 @@ class _Line extends StatelessWidget {
               width: 58,
               child: Text(
                 TimeFormat.timeHms(at),
-                style: typography.bodySmall.outline.copyWith(
+                style: typography.bodySmall.onSurfaceVariant.copyWith(
                   fontFeatures: const [.tabularFigures()],
                 ),
               ),
@@ -899,7 +899,7 @@ class _Line extends StatelessWidget {
               const SizedBox(width: 10),
               Text(
                 result,
-                style: typography.labelSmall.outline.copyWith(
+                style: typography.labelSmall.onSurfaceVariant.copyWith(
                   color: resultColor,
                   fontFeatures: const [.tabularFigures()],
                 ),
@@ -910,8 +910,8 @@ class _Line extends StatelessWidget {
               child: Text(
                 elapsed,
                 textAlign: .end,
-                style: typography.labelSmall.outline.copyWith(
-                  color: scheme.outline.withValues(alpha: 0.7),
+                style: typography.labelSmall.onSurfaceVariant.copyWith(
+                  color: scheme.onSurfaceVariant,
                   fontFeatures: const [.tabularFigures()],
                 ),
               ),
@@ -940,7 +940,7 @@ class _RunLine extends StatelessWidget {
       iconColor: failed
           ? scheme.error
           : run.hasProblem
-          ? scheme.tertiary
+          ? context.theme.warning
           : (run.outcome == .changed || run.open)
           ? scheme.primary
           : scheme.outline,
@@ -991,9 +991,9 @@ class _RunLine extends StatelessWidget {
     .failed => (l10n.sync.logRunFailed, scheme.error),
     .partial => (
       '${l10n.sync.logRunPartial} · ${run.failedCount}',
-      scheme.tertiary,
+      context.theme.warning,
     ),
-    .stopped => (l10n.sync.logRunStopped, scheme.tertiary),
+    .stopped => (l10n.sync.logRunStopped, context.theme.warning),
     .upToDate => (l10n.sync.logRunUpToDate, null),
     .changed => (
       [
@@ -1103,7 +1103,7 @@ class _EventRow extends StatelessWidget {
               width: 58,
               child: Text(
                 TimeFormat.timeHms(event.at),
-                style: typography.bodySmall.outline.copyWith(
+                style: typography.bodySmall.onSurfaceVariant.copyWith(
                   fontFeatures: const [.tabularFigures()],
                 ),
               ),
@@ -1125,7 +1125,11 @@ class _EventRow extends StatelessWidget {
               ),
             ),
             if (hasPayload)
-              Icon(LucideIcons.chevronRight, size: 16, color: scheme.outline),
+              Icon(
+                LucideIcons.chevronRight,
+                size: 16,
+                color: scheme.onSurfaceVariant,
+              ),
           ],
         ),
       ),
@@ -1178,7 +1182,7 @@ class _FoldTileState extends State<_FoldTile> {
                   width: 58,
                   child: Text(
                     TimeFormat.timeHms(events.first.at),
-                    style: typography.bodySmall.outline.copyWith(
+                    style: typography.bodySmall.onSurfaceVariant.copyWith(
                       fontFeatures: const [.tabularFigures()],
                     ),
                   ),
@@ -1205,7 +1209,7 @@ class _FoldTileState extends State<_FoldTile> {
                   child: Icon(
                     LucideIcons.chevronDown,
                     size: 16,
-                    color: scheme.outline,
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -1259,7 +1263,7 @@ Color _levelColor(BuildContext context, SyncEventLevel level) {
   final scheme = context.theme.colors;
   return switch (level) {
     .error => scheme.error,
-    .warn => scheme.tertiary,
+    .warn => context.theme.warning,
     .info => scheme.onSurfaceVariant,
   };
 }

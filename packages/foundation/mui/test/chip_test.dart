@@ -49,7 +49,7 @@ void main() {
     await tester.tap(chip);
     expect(taps, 1);
     await _pump(tester, MChip(label: 'Travel', selected: true, onTap: tap));
-    expect(fill(), colors.primaryContainer);
+    expect(fill(), colors.secondaryContainer);
     expect(tester.getSize(chip).width, width);
     await _pump(tester, MChip(label: 'Create', variant: .ghost, onTap: tap));
     expect(fill(), Colors.transparent);
@@ -58,7 +58,7 @@ void main() {
       isSemantics(hasSelectedState: false),
     );
     await _pump(tester, const MChip(label: 'Travel'));
-    expect(fill(), colors.onSurface.withValues(alpha: 0.12));
+    expect(fill(), colors.onSurface.withValues(alpha: 0.10));
     expect(
       find.semantics.byLabel('Travel').evaluate().single,
       isSemantics(hasEnabledState: true, isEnabled: false, hasTapAction: false),

@@ -44,11 +44,18 @@ class MChip extends StatelessWidget {
     final height = density.controlSm + (size == MChipSize.medium ? 4 : 0);
     final (fill, foreground) = switch ((onTap, variant, selected)) {
       (null, _, _) => (
-        colors.onSurface.withValues(alpha: 0.12),
-        colors.onSurface.withValues(alpha: 0.38),
+        colors.onSurface.withValues(
+          alpha: context.theme.states.disabledContainerOpacity,
+        ),
+        colors.onSurface.withValues(
+          alpha: context.theme.states.disabledOpacity,
+        ),
       ),
       (_, .ghost, _) => (Colors.transparent, colors.onSurfaceVariant),
-      (_, .tonal, true) => (colors.primaryContainer, colors.onPrimaryContainer),
+      (_, .tonal, true) => (
+        colors.secondaryContainer,
+        colors.onSecondaryContainer,
+      ),
       (_, .tonal, false) => (
         colors.surfaceContainerHighest,
         colors.onSurfaceVariant,

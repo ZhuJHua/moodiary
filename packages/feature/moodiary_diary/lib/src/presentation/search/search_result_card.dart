@@ -104,11 +104,15 @@ class SearchResultCard extends ConsumerWidget {
               ],
               Row(
                 children: [
-                  Icon(LucideIcons.clock, size: 13, color: scheme.outline),
+                  Icon(
+                    LucideIcons.clock,
+                    size: 13,
+                    color: scheme.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     TimeFormat.mediumDate(diary.time),
-                    style: typography.bodySmall.outline,
+                    style: typography.bodySmall.onSurfaceVariant,
                   ),
                 ],
               ),

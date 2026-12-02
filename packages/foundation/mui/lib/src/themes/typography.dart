@@ -61,14 +61,12 @@ class MuiTextRole {
   TextStyle get onSurface => _base.copyWith(color: _colors.onSurface);
   TextStyle get onSurfaceVariant =>
       _base.copyWith(color: _colors.onSurfaceVariant);
-  TextStyle get outline => _base.copyWith(color: _colors.outline);
 
   TextStyle get primary => _base.copyWith(color: _colors.primary);
   TextStyle get onPrimary => _base.copyWith(color: _colors.onPrimary);
   TextStyle get onPrimaryContainer =>
       _base.copyWith(color: _colors.onPrimaryContainer);
 
-  TextStyle get secondary => _base.copyWith(color: _colors.secondary);
   TextStyle get onSecondary => _base.copyWith(color: _colors.onSecondary);
   TextStyle get onSecondaryContainer =>
       _base.copyWith(color: _colors.onSecondaryContainer);

@@ -167,7 +167,7 @@ class _LanSendPageState extends ConsumerState<LanSendPage> {
           Center(
             child: Text(
               context.l10n.sync.lanPinHint,
-              style: context.theme.typography.bodySmall.outline,
+              style: context.theme.typography.bodySmall.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 24),
@@ -429,11 +429,10 @@ class _ResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    final background = success
-        ? scheme.primaryContainer
-        : scheme.errorContainer;
+    final ok = context.theme.status(.success);
+    final background = success ? ok.container : scheme.errorContainer;
     final style = success
-        ? context.theme.typography.bodyMedium.onPrimaryContainer
+        ? context.theme.typography.bodyMedium.withColor(ok.onContainer)
         : context.theme.typography.bodyMedium.onErrorContainer;
     return Container(
       key: ValueKey(success ? 'result' : 'error'),
