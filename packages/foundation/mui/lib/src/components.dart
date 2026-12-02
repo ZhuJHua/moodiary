@@ -36,6 +36,7 @@ export 'components/basic/sheet.dart';
 export 'components/basic/skeleton.dart';
 export 'components/basic/spinner.dart';
 export 'components/basic/surface.dart';
+export 'components/basic/switch.dart';
 export 'components/basic/text.dart';
 export 'components/common/category_color.dart';
 export 'components/common/chip_bar.dart';

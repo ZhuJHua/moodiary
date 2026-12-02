@@ -254,9 +254,10 @@ class MFormSection extends StatelessWidget {
   }
 }
 
-class MSwitchField extends StatelessWidget {
+class MSwitchField extends StatefulWidget {
   final String label;
   final bool value;
+  final bool busy;
   final ValueChanged<bool>? onChanged;
 
   const MSwitchField({
@@ -264,7 +265,15 @@ class MSwitchField extends StatelessWidget {
     required this.label,
     required this.value,
     this.onChanged,
+    this.busy = false,
   });
+
+  @override
+  State<MSwitchField> createState() => _MSwitchFieldState();
+}
+
+class _MSwitchFieldState extends State<MSwitchField> {
+  final _switchKey = GlobalKey<MSwitchState>();
 
   @override
   Widget build(BuildContext context) {
@@ -273,20 +282,31 @@ class MSwitchField extends StatelessWidget {
       color: scheme.surfaceContainerHighest,
       borderRadius: MuiRadius.md,
       clipBehavior: .antiAlias,
-      child: MInkWell(
-        onTap: onChanged == null ? null : () => onChanged!(!value),
-        child: Padding(
-          padding: const .fromLTRB(16, 6, 10, 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: context.theme.typography.bodyLarge.onSurface,
+      child: MergeSemantics(
+        child: MInkWell(
+          enabled: !widget.busy,
+          canRequestFocus: false,
+          onTap: widget.busy || widget.onChanged == null
+              ? null
+              : () => _switchKey.currentState?.requestToggle(),
+          child: Padding(
+            padding: const .fromLTRB(16, 6, 10, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.label,
+                    style: context.theme.typography.bodyLarge.onSurface,
+                  ),
                 ),
-              ),
-              Switch(value: value, onChanged: onChanged),
-            ],
+                MSwitch(
+                  key: _switchKey,
+                  value: widget.value,
+                  busy: widget.busy,
+                  onChanged: widget.onChanged,
+                ),
+              ],
+            ),
           ),
         ),
       ),
