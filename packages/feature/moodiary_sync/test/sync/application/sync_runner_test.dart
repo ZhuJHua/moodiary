@@ -56,7 +56,7 @@ void main() {
     expect(outcome!.kind, SyncOutcomeKind.upToDate);
     expect(outcome.trigger, SyncTrigger.close);
     expect(status().running != null, isFalse);
-    expect(status().last?.outcome, same(outcome));
+    expect(status().last, same(outcome));
     expect(status().health, SyncHealth.reachable);
     expect(seen.first, isTrue);
     expect(seen.last, isFalse);
@@ -195,7 +195,7 @@ void main() {
     final statusA = SyncStatus(
       running: activityA,
       stopping: true,
-      last: (outcome: outcome1, bannerDismissed: false),
+      last: outcome1,
       health: .reachable,
       healthSince: startedAt,
       healthDetail: 'ok',
@@ -203,14 +203,12 @@ void main() {
     final statusB = SyncStatus(
       running: activityB,
       stopping: true,
-      last: (outcome: outcome1, bannerDismissed: false),
+      last: outcome1,
       health: .reachable,
       healthSince: DateTime(2026, 4, 1, 12),
       healthDetail: 'ok',
     );
-    final statusDifferentRun = statusA.copyWith(
-      last: (outcome: outcome2, bannerDismissed: false),
-    );
+    final statusDifferentRun = statusA.copyWith(last: outcome2);
 
     expect(statusA, equals(statusB));
     expect(statusA.hashCode, equals(statusB.hashCode));

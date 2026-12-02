@@ -59,14 +59,12 @@ class SyncOutcome {
   bool get ok => kind == .upToDate || kind == .changed;
 }
 
-typedef SyncLastRun = ({SyncOutcome outcome, bool bannerDismissed});
-
 @freezed
 abstract class SyncStatus with _$SyncStatus {
   const factory SyncStatus({
     SyncActivity? running,
     @Default(false) bool stopping,
-    SyncLastRun? last,
+    SyncOutcome? last,
     @Default(SyncHealth.unknown) SyncHealth health,
     DateTime? healthSince,
     String? healthDetail,

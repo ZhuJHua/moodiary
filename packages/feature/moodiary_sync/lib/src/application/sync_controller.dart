@@ -87,9 +87,7 @@ class SyncController extends _$SyncController {
     } finally {
       state = state.copyWith(
         running: null,
-        last: outcome != null
-            ? (outcome: outcome, bannerDismissed: false)
-            : state.last,
+        last: outcome ?? state.last,
         stopping: false,
       );
     }
@@ -126,15 +124,6 @@ class SyncController extends _$SyncController {
 
   void stop() {
     if (_runner.stop()) state = state.copyWith(stopping: true);
-  }
-
-  void dismissBanner() {
-    final last = state.last;
-    if (last != null && !last.bannerDismissed) {
-      state = state.copyWith(
-        last: (outcome: last.outcome, bannerDismissed: true),
-      );
-    }
   }
 
   void resetHealth() => state = state.copyWith(

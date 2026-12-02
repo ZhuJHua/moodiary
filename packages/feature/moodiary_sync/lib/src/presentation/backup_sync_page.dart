@@ -5,7 +5,6 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_sync/src/application/sync_controller.dart';
-import 'package:moodiary_sync/src/data/model/sync_event.dart';
 import 'package:moodiary_sync/src/data/model/sync_provider.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
@@ -17,30 +16,11 @@ import 'package:moodiary_sync/src/presentation/widget/user_key_tile.dart';
 import 'package:moodiary_sync/src/presentation/widget/webdav_form_sheet.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 
-class BackupSyncPage extends ConsumerWidget {
+class BackupSyncPage extends StatelessWidget {
   const BackupSyncPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    ref.listen(syncControllerProvider, (prev, next) {
-      final outcome = next.last?.outcome;
-      if (outcome == null ||
-          outcome.trigger != SyncTrigger.manual ||
-          next.last!.bannerDismissed ||
-          prev?.last?.outcome == outcome) {
-        return;
-      }
-      switch (outcome.kind) {
-        case .failed:
-          toast.error(message: l10n.sync.failedToast(message: outcome.message));
-        case .partial || .stopped:
-          toast.error(message: outcome.message);
-        case .changed || .upToDate:
-          toast.success(message: l10n.sync.doneToast(message: outcome.message));
-      }
-      ref.read(syncControllerProvider.notifier).dismissBanner();
-    });
-
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.sync.pageTitle)),
       body: Padding(
@@ -91,15 +71,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
       ref: ref,
       canPrompt: () => mounted && (ModalRoute.of(context)?.isCurrent ?? false),
     );
-    if (!mounted) return;
-    switch (result) {
-      case ManualSyncUnreachable():
-        toast.error(message: context.l10n.sync.pullUnreachable);
-      case ManualSyncFailed():
-        toast.error(message: context.l10n.sync.pullFailed);
-      default:
-        break;
-    }
+    showManualSyncToast(result);
   }
 
   Future<void> _testConnection() async {

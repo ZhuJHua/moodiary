@@ -159,7 +159,7 @@ as String,
 /// @nodoc
 mixin _$SyncStatus {
 
- SyncActivity? get running; bool get stopping; SyncLastRun? get last; SyncHealth get health; DateTime? get healthSince; String? get healthDetail;
+ SyncActivity? get running; bool get stopping; SyncOutcome? get last; SyncHealth get health; DateTime? get healthSince; String? get healthDetail;
 /// Create a copy of SyncStatus
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -195,7 +195,7 @@ abstract mixin class $SyncStatusCopyWith<$Res>  {
   factory $SyncStatusCopyWith(SyncStatus value, $Res Function(SyncStatus) _then) = _$SyncStatusCopyWithImpl;
 @useResult
 $Res call({
- SyncActivity? running, bool stopping, SyncLastRun? last, SyncHealth health, DateTime? healthSince, String? healthDetail
+ SyncActivity? running, bool stopping, SyncOutcome? last, SyncHealth health, DateTime? healthSince, String? healthDetail
 });
 
 
@@ -217,7 +217,7 @@ class _$SyncStatusCopyWithImpl<$Res>
 running: freezed == running ? _self.running : running // ignore: cast_nullable_to_non_nullable
 as SyncActivity?,stopping: null == stopping ? _self.stopping : stopping // ignore: cast_nullable_to_non_nullable
 as bool,last: freezed == last ? _self.last : last // ignore: cast_nullable_to_non_nullable
-as SyncLastRun?,health: null == health ? _self.health : health // ignore: cast_nullable_to_non_nullable
+as SyncOutcome?,health: null == health ? _self.health : health // ignore: cast_nullable_to_non_nullable
 as SyncHealth,healthSince: freezed == healthSince ? _self.healthSince : healthSince // ignore: cast_nullable_to_non_nullable
 as DateTime?,healthDetail: freezed == healthDetail ? _self.healthDetail : healthDetail // ignore: cast_nullable_to_non_nullable
 as String?,
@@ -249,7 +249,7 @@ class _SyncStatus extends SyncStatus {
 
 @override final  SyncActivity? running;
 @override@JsonKey() final  bool stopping;
-@override final  SyncLastRun? last;
+@override final  SyncOutcome? last;
 @override@JsonKey() final  SyncHealth health;
 @override final  DateTime? healthSince;
 @override final  String? healthDetail;
@@ -286,7 +286,7 @@ abstract mixin class _$SyncStatusCopyWith<$Res> implements $SyncStatusCopyWith<$
   factory _$SyncStatusCopyWith(_SyncStatus value, $Res Function(_SyncStatus) _then) = __$SyncStatusCopyWithImpl;
 @override @useResult
 $Res call({
- SyncActivity? running, bool stopping, SyncLastRun? last, SyncHealth health, DateTime? healthSince, String? healthDetail
+ SyncActivity? running, bool stopping, SyncOutcome? last, SyncHealth health, DateTime? healthSince, String? healthDetail
 });
 
 
@@ -308,7 +308,7 @@ class __$SyncStatusCopyWithImpl<$Res>
 running: freezed == running ? _self.running : running // ignore: cast_nullable_to_non_nullable
 as SyncActivity?,stopping: null == stopping ? _self.stopping : stopping // ignore: cast_nullable_to_non_nullable
 as bool,last: freezed == last ? _self.last : last // ignore: cast_nullable_to_non_nullable
-as SyncLastRun?,health: null == health ? _self.health : health // ignore: cast_nullable_to_non_nullable
+as SyncOutcome?,health: null == health ? _self.health : health // ignore: cast_nullable_to_non_nullable
 as SyncHealth,healthSince: freezed == healthSince ? _self.healthSince : healthSince // ignore: cast_nullable_to_non_nullable
 as DateTime?,healthDetail: freezed == healthDetail ? _self.healthDetail : healthDetail // ignore: cast_nullable_to_non_nullable
 as String?,
