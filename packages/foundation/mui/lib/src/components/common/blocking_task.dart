@@ -223,13 +223,9 @@ class _BlockingIndicator extends StatelessWidget {
               mainAxisSize: .min,
               spacing: 8,
               children: [
-                SizedBox.square(
-                  dimension: 24,
-                  child: CircularProgressIndicator(
-                    padding: .zero,
-                    strokeWidth: 2.5,
-                    color: theme.colors.onInverseSurface,
-                  ),
+                MSpinner(
+                  size: MSpinner.lg,
+                  color: theme.colors.onInverseSurface,
                 ),
                 if (label case final message?)
                   Text(

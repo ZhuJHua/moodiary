@@ -42,13 +42,7 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
       leading: const Icon(LucideIcons.gauge),
       title: context.l10n.app.stressTitle,
       subtitle: context.l10n.app.stressSubtitle,
-      trailing: _busy
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(LucideIcons.chevronRight),
+      trailing: _busy ? const MSpinner() : const Icon(LucideIcons.chevronRight),
       onTap: _busy ? null : _openMenu,
     );
   }
@@ -239,9 +233,7 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
                 return Column(
                   mainAxisSize: .min,
                   children: [
-                    LinearProgressIndicator(
-                      value: fraction == 0 ? null : fraction,
-                    ),
+                    MProgressBar(value: fraction == 0 ? null : fraction),
                     const SizedBox(height: 12),
                     Text(
                       '${(fraction * 100).round()}%  (${(fraction * total).round()}/$total)',

@@ -2371,11 +2371,7 @@ class _AssistantBubble extends StatelessWidget {
     } else if (!showThinking) {
       bubble = const Padding(
         padding: .symmetric(vertical: 4),
-        child: SizedBox(
-          width: 16,
-          height: 16,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
+        child: MSpinner(size: MSpinner.sm),
       );
     }
 
@@ -2697,7 +2693,7 @@ class _SessionListViewState extends ConsumerState<_SessionListView> {
   Widget build(BuildContext context) {
     final sessions = _sessions;
     return switch (sessions) {
-      null => const Center(child: CircularProgressIndicator()),
+      null => const MSpinner.page(),
       [] => const _EmptySessions(),
       final list => Builder(
         builder: (context) {

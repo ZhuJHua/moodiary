@@ -188,14 +188,7 @@ class _UserKeyTileState extends ConsumerState<UserKeyTile> {
       trailing: IconButton.filled(
         tooltip: context.l10n.sync.e2eManage,
         icon: _probing
-            ? SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: scheme.onPrimary,
-                ),
-              )
+            ? const MSpinner()
             : Icon(LucideIcons.settings, color: scheme.onPrimary),
         onPressed: _probing || ref.watch(syncOperationBusyProvider)
             ? null

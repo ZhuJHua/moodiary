@@ -35,11 +35,7 @@ class _ImageOptimizeTileState extends ConsumerState<ImageOptimizeTile> {
       title: context.l10n.app.imageOptimizeTitle,
       subtitle: context.l10n.app.imageOptimizeSubtitle,
       trailing: _running
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const MSpinner()
           : const Icon(LucideIcons.chevronRight),
       onTap: _running ? null : _confirmAndRun,
     );
@@ -113,9 +109,7 @@ class _ImageOptimizeTileState extends ConsumerState<ImageOptimizeTile> {
                 return Column(
                   mainAxisSize: .min,
                   children: [
-                    LinearProgressIndicator(
-                      value: total == 0 ? null : done / total,
-                    ),
+                    MProgressBar(value: total == 0 ? null : done / total),
                     if (total > 0) ...[
                       const SizedBox(height: 12),
                       Text('$done / $total'),

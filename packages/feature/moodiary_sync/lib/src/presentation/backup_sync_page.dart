@@ -223,11 +223,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
                 ? context.l10n.sync.stoppingSubtitle
                 : context.l10n.sync.stopSubtitle,
             leading: const Icon(LucideIcons.circleStop),
-            trailing: const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            trailing: const MSpinner(),
             onTap: stopping
                 ? null
                 : () {

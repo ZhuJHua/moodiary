@@ -75,11 +75,7 @@ class ToolApprovalCard extends StatelessWidget {
                 if (preview == null)
                   const Padding(
                     padding: .symmetric(vertical: 10),
-                    child: SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+                    child: MSpinner(size: MSpinner.lg),
                   )
                 else ...[
                   if (preview.lines.isNotEmpty) const SizedBox(height: 8),

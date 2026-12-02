@@ -124,7 +124,7 @@ class _MemoryListPageState extends ConsumerState<MemoryListPage> {
         ],
       ),
       body: all == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const MSpinner.page()
           : Column(
               children: [
                 Padding(

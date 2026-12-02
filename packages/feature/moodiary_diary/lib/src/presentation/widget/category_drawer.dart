@@ -368,19 +368,11 @@ class _PendingTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
     return Padding(
       padding: const .symmetric(horizontal: 26, vertical: 13),
       child: Row(
         children: [
-          SizedBox(
-            width: 12,
-            height: 12,
-            child: CircularProgressIndicator(
-              strokeWidth: 1.6,
-              color: colors.primary,
-            ),
-          ),
+          const MSpinner(size: MSpinner.xs),
           const SizedBox(width: 12),
           Text(
             label,

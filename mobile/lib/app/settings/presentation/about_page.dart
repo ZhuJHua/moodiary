@@ -125,10 +125,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                       ),
                       title: context.l10n.app.aboutCheckUpdate,
                       trailing: _checkingUpdate
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? const MSpinner()
                           : Icon(
                               LucideIcons.chevronRight,
                               color: scheme.onSurfaceVariant,

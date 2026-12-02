@@ -237,7 +237,7 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
           if (_loading)
             const SliverFillRemaining(
               hasScrollBody: false,
-              child: Center(child: CircularProgressIndicator()),
+              child: MSpinner.page(),
             )
           else if (visible.isEmpty)
             const SliverFillRemaining(hasScrollBody: false, child: _Empty())
@@ -380,13 +380,7 @@ class _StatusPanel extends ConsumerWidget {
                       ],
                       if (running) ...[
                         const SizedBox(height: 10),
-                        const ClipRRect(
-                          borderRadius: .all(.circular(2)),
-                          child: RepaintBoundary(
-                            // ignore: deprecated_member_use
-                            child: LinearProgressIndicator(year2023: false),
-                          ),
-                        ),
+                        const RepaintBoundary(child: MProgressBar()),
                       ],
                     ],
                   ),
@@ -705,11 +699,7 @@ class _ProbeButtonState extends ConsumerState<_ProbeButton> {
           ? _probe
           : null,
       icon: _busy
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const MSpinner()
           : Icon(widget.icon, size: 22, color: scheme.onSurfaceVariant),
     );
   }

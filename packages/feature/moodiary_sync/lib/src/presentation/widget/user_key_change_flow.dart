@@ -625,7 +625,7 @@ class _ProgressDialogState<T> extends State<_ProgressDialog<T>> {
           mainAxisSize: .min,
           crossAxisAlignment: .stretch,
           children: [
-            LinearProgressIndicator(value: ratio),
+            MProgressBar(value: ratio),
             const SizedBox(height: 12),
             Text(
               '$_done / ${_total == 0 ? '?' : _total} · $_label',

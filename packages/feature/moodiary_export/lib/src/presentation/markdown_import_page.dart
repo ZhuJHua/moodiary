@@ -189,11 +189,7 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
                   ? _cancelRun
                   : (count == 0 || _scanning ? null : _run),
               icon: _running
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const MSpinner(size: MSpinner.sm)
                   : const Icon(LucideIcons.fileInput, size: 18),
               label: Text(
                 _running
@@ -222,13 +218,7 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
             style: context.theme.typography.bodySmall.onSurfaceVariant,
           ),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: .circular(3),
-            child: LinearProgressIndicator(
-              minHeight: 4,
-              value: total == 0 ? null : done / total,
-            ),
-          ),
+          MProgressBar(value: total == 0 ? null : done / total),
         ],
       ),
     );

@@ -530,7 +530,7 @@ class _MImageBrowserState extends ConsumerState<MImageBrowser> {
                 height: .infinity,
               )
             : const Center(
-                child: CircularProgressIndicator(color: Colors.white),
+                child: MSpinner(size: MSpinner.lg, color: Colors.white),
               ),
         errorBuilder: (_, _, _) => const Center(
           child: Icon(LucideIcons.imageOff, color: Colors.white54, size: 48),

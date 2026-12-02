@@ -264,14 +264,7 @@ class MActionButton<T> extends StatelessWidget {
         ),
       ),
       child: busy
-          ? SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: foreground,
-              ),
-            )
+          ? const MSpinner()
           : Text(action.label, maxLines: 1, overflow: .ellipsis),
     );
   }
