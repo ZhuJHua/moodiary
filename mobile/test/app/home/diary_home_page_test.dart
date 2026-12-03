@@ -5,13 +5,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
+import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/home/diary_home_page.dart';
+import 'package:moodiary_mobile/app/shell/root_shell.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
+import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
+
+part 'home_reading_cases.dart';
 
 class _Diaries extends Fake implements DiaryRepository {
   final events = StreamController<DiaryEvent>.broadcast(sync: true);
@@ -48,10 +54,13 @@ class _Diaries extends Fake implements DiaryRepository {
 
 class _Categories extends Fake implements CategoryRepository {
   @override
+  Future<List<Category>> getAllCategories() async => [];
+  @override
   Stream<CategoryEvent> get categoryEvents => const Stream.empty();
 }
 
 class _Tags extends Fake implements TagRepository {
+  List<Tag> rows = [];
   int allTagsCalls = 0;
   int usageCalls = 0;
 
@@ -61,7 +70,7 @@ class _Tags extends Fake implements TagRepository {
   @override
   Future<List<Tag>> getAllTags({bool includeDeleted = false}) async {
     allTagsCalls++;
-    return const [];
+    return rows;
   }
 
   @override
@@ -127,12 +136,19 @@ Future<void> _pumpHome(
   TagRepository? tags,
   bool online = true,
   WidgetBuilder? home,
+  AsyncValue<List<Category>> Function(Ref)? categories,
+  bool Function(Ref)? busy,
+  TransitionBuilder? builder,
 }) => tester.pumpWidget(
   ProviderScope(
     retry: (_, _) => null,
     overrides: [
       diaryRepositoryProvider.overrideWithValue(diaries),
-      orderedCategoriesProvider.overrideWithValue(const AsyncData([])),
+      if (categories != null)
+        orderedCategoriesProvider.overrideWith(categories)
+      else
+        orderedCategoriesProvider.overrideWithValue(const AsyncData([])),
+      if (busy != null) syncOperationBusyProvider.overrideWith(busy),
       orderedPlacesProvider.overrideWithValue(const AsyncData([])),
       categoryRepositoryProvider.overrideWithValue(_Categories()),
       secretKvProvider(MoodiarySecureKVs.qweatherKey)
@@ -158,6 +174,7 @@ Future<void> _pumpHome(
     ],
     child: TranslationProvider(
       child: MaterialApp(
+        builder: builder,
         theme: buildMuiTheme(brightness: .light),
         localizationsDelegates: const [
           ...GlobalMaterialLocalizations.delegates,
@@ -171,6 +188,8 @@ Future<void> _pumpHome(
 );
 
 void main() {
+  _readingPositionTests();
+  _catalogTests();
   testWidgets('all diaries title does not query category counts', (
     tester,
   ) async {
@@ -216,15 +235,19 @@ void main() {
   test('selected tag follows surviving ids and prefers its current name', () {
     final first = Tag.create('Trip');
     final second = Tag.create('Trip');
-    final previous = {first.id: first, second.id: second};
     final renamed = second.copyWith(name: 'Travel');
     final deleted = first.copyWith(deleted: true);
     final unrelated = Tag.create('Other');
-    String? resolve(List<Tag> current) => resolveSelectedTagName(
-      'Trip',
-      previous,
-      {for (final tag in current) tag.id: tag},
-    );
+    String? resolve(List<Tag> current) {
+      final container = ProviderContainer.test();
+      final owner = container.read(homeReadingStateControllerProvider.notifier);
+      owner.selectFilter(const .tag('Trip'), tagIds: [first.id, second.id]);
+      owner.reconcileTagFilter(
+        byId: {for (final tag in current) tag.id: tag},
+        allowDestructiveReset: true,
+      );
+      return container.read(homeReadingStateControllerProvider).filter.tagName;
+    }
 
     expect(resolve([first, renamed]), 'Trip');
     expect(resolve([deleted, renamed]), 'Travel');

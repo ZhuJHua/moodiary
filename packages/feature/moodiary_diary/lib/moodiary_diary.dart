@@ -20,9 +20,13 @@ export 'src/presentation/controllers/dashboard_controller.dart';
 export 'src/presentation/controllers/diary_controller.dart';
 export 'src/presentation/controllers/diary_filter.dart';
 export 'src/presentation/controllers/diary_selection.dart';
+export 'src/presentation/controllers/home_diary_controller.dart';
+export 'src/presentation/controllers/home_reading_state.dart';
 export 'src/presentation/controllers/mood_insights_controller.dart';
 export 'src/presentation/map/map_tile_source.dart';
 export 'src/presentation/widget/category_drawer.dart';
+export 'src/presentation/widget/diary_page_scroll.dart'
+    hide DiaryPageView, DiaryPageScroll;
 export 'src/presentation/widget/feed_view.dart';
 export 'src/presentation/widget/timeline_view.dart';
 export 'src/presentation/widget/view_mode_sheet.dart';

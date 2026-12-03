@@ -1717,6 +1717,12 @@ class Translations$diary$zh {
 
 	// Translations
 
+	/// zh: '回到上次位置 · {date}'
+	String resumeReadingPosition({required Object date}) => '回到上次位置 · ${date}';
+
+	/// zh: '关闭提示'
+	String get dismissResumePosition => '关闭提示';
+
 	/// zh: '这里一片荒芜'
 	String get tabViewEmpty => '这里一片荒芜';
 

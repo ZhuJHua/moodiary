@@ -628,6 +628,8 @@ class _Translations$diary$en extends Translations$diary$zh {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String resumeReadingPosition({required Object date}) => 'Resume · ${date}';
+	@override String get dismissResumePosition => 'Dismiss';
 	@override String get tabViewEmpty => 'Nothing here yet';
 	@override String get pageViewModeButton => 'View mode';
 	@override String get categoryNoCategory => 'No category';
