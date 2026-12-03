@@ -9,6 +9,7 @@ import 'package:moodiary_diary/src/presentation/widget/diary_card_parts.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_nav.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_page_scroll.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_tile_frame.dart';
+import 'package:moodiary_diary/src/presentation/widget/timeline_sticky_header.dart';
 import 'package:moodiary_diary/src/presentation/widget/timeline_tile.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -30,20 +31,24 @@ class DiaryTimelineView extends DiaryPageView {
 }
 
 class _DiaryTimelineViewState extends DiaryPageScroll<DiaryTimelineView> {
+  final _probes = TimelineStickyProbes();
   double _headerHeight = 0;
   @override
-  double get readingEdge => isReverseSide ? 0 : _headerHeight;
+  double get readingEdge => _headerHeight;
 
   HomeDiaryListState? _cachedPage;
   List<DiarySummary>? _cachedDiaries;
   DiarySort? _cachedSort;
-  late List<TimelineMonth> _months;
-  late List<TimelineEntry> _flat;
+  List<TimelineMonth> _months = const [];
+  List<TimelineEntry> _flat = const [];
+  Map<String, int> _monthIndexById = const {};
+  Set<int> _monthStarts = const {};
+  Map<DateTime, int>? _counts;
 
   @override
   List<Widget> buildSlivers(HomeDiaryListState page) {
     final filter = widget.filter;
-    final counts = ref
+    _counts = ref
         .watch(
           timelineMonthCountsProvider(
             categoryId: filter.categoryId,
@@ -58,6 +63,19 @@ class _DiaryTimelineViewState extends DiaryPageScroll<DiaryTimelineView> {
       if (diaries != _cachedDiaries || page.sort != _cachedSort) {
         _months = buildTimeline(diaries, page.sort);
         _flat = [for (final month in _months) ...month.entries];
+        final monthIndexById = <String, int>{};
+        final monthStarts = <int>{};
+        var start = 0;
+        for (var i = 0; i < _months.length; i++) {
+          final month = _months[i];
+          monthStarts.add(start);
+          for (final entry in month.entries) {
+            monthIndexById[entry.diary.id] = i;
+          }
+          start += month.entries.length;
+        }
+        _monthIndexById = monthIndexById;
+        _monthStarts = monthStarts;
         _cachedDiaries = diaries;
         _cachedSort = page.sort;
       }
@@ -108,56 +126,44 @@ class _DiaryTimelineViewState extends DiaryPageScroll<DiaryTimelineView> {
               syncState: syncState,
               selecting: selecting,
               selected: selected,
-              onTap: selecting
-                  ? () => selNotifier.toggle(diary.id)
-                  : () => openDiaryDetail(context, diary.id),
-              onLongPress: selecting ? null : () => selNotifier.enter(diary.id),
+              onTap: () {
+                if (_probes.pointerOnPinnedHeader) return;
+                if (selecting) {
+                  selNotifier.toggle(diary.id);
+                } else {
+                  openDiaryDetail(context, diary.id);
+                }
+              },
+              onLongPress: selecting
+                  ? null
+                  : () {
+                      if (_probes.pointerOnPinnedHeader) return;
+                      selNotifier.enter(diary.id);
+                    },
             );
           },
         ),
       );
     }
 
-    final center = centerIndex;
-    final beforeHeaders = <int, Widget>{};
-    final forward = <Widget>[];
-    var start = 0;
-    for (final month in _months) {
-      final end = start + month.entries.length;
-      if (start < center) {
-        beforeHeaders[start] = _MonthHeader(
-          month: month.month,
-          count: counts?[month.month],
-          height: _headerHeight,
-        );
-      }
-      if (end > center) {
-        final base = start < center ? center : start;
-        forward.add(
-          SliverMainAxisGroup(
-            slivers: [
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _MonthHeaderDelegate(
-                  month: month.month,
-                  count: counts?[month.month],
-                  height: _headerHeight,
-                ),
-              ),
-              SliverList.builder(
-                itemCount: end - base,
-                findChildIndexCallback: childIndex(base, end),
-                itemBuilder: (_, index) => KeyedSubtree(
-                  key: itemKey(flat[base + index].diary.id),
-                  child: row(base + index),
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-      start = end;
+    Widget itemTile(int item) {
+      final startsMonth = _monthStarts.contains(item);
+      final id = flat[item].diary.id;
+      return TimelineItemProbe(
+        key: itemKey(id),
+        probes: _probes,
+        id: id,
+        startsMonth: startsMonth,
+        child: Column(
+          children: [
+            if (startsMonth) SizedBox(height: _headerHeight),
+            row(item),
+          ],
+        ),
+      );
     }
+
+    final center = centerIndex;
     const padding = EdgeInsets.symmetric(horizontal: 10);
     return [
       SliverPadding(
@@ -165,52 +171,45 @@ class _DiaryTimelineViewState extends DiaryPageScroll<DiaryTimelineView> {
         sliver: SliverList.builder(
           itemCount: center,
           findChildIndexCallback: childIndex(0, center, reverse: true),
-          itemBuilder: (_, index) {
-            final item = center - 1 - index;
-            return Column(
-              key: itemKey(flat[item].diary.id),
-              children: [?beforeHeaders[item], row(item)],
-            );
-          },
+          itemBuilder: (_, index) => itemTile(center - 1 - index),
         ),
       ),
       SliverPadding(
         key: centerKey,
         padding: padding,
-        sliver: SliverMainAxisGroup(slivers: forward),
+        sliver: SliverList.builder(
+          itemCount: flat.length - center,
+          findChildIndexCallback: childIndex(center, flat.length),
+          itemBuilder: (_, index) => itemTile(center + index),
+        ),
       ),
+      TimelineLayoutBeacon(probes: _probes),
     ];
+  }
+
+  @override
+  Widget wrapScrollView(
+    BuildContext context,
+    HomeDiaryListState page,
+    Widget child,
+  ) {
+    if (page.items.isEmpty) return child;
+    final counts = _counts;
+    final height = _headerHeight;
+    return TimelineStickyHeaderHost(
+      probes: _probes,
+      scrollListenable: scrollController,
+      months: _months,
+      monthIndexById: _monthIndexById,
+      counts: counts,
+      headerHeight: height,
+      headerBuilder: (_, month) =>
+          _MonthHeader(month: month, count: counts?[month], height: height),
+      child: child,
+    );
   }
 }
 
-class _MonthHeaderDelegate extends SliverPersistentHeaderDelegate {
-  final DateTime month;
-  final int? count;
-  final double height;
-
-  const _MonthHeaderDelegate({
-    required this.month,
-    required this.count,
-    required this.height,
-  });
-
-  @override
-  double get minExtent => height;
-
-  @override
-  double get maxExtent => height;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlaps) =>
-      _MonthHeader(month: month, count: count, height: height);
-
-  @override
-  bool shouldRebuild(covariant _MonthHeaderDelegate old) =>
-      old.month != month || old.count != count || old.height != height;
-}
-
-// 主题必须在子 Widget 里读：父级同帧重建时 header Element 的 dirty 会被
-// update() 清掉而不重跑 delegate.build，切深浅色后吸顶头就停在旧配色。
 class _MonthHeader extends StatelessWidget {
   final DateTime month;
   final int? count;
@@ -241,6 +240,7 @@ class _MonthHeader extends StatelessWidget {
           ),
           Container(
             height: height,
+            padding: const .symmetric(horizontal: 10),
             alignment: .centerLeft,
             child: Row(
               children: [
