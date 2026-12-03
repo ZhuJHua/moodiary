@@ -46,7 +46,6 @@ class HomeDiaryController extends _$HomeDiaryController {
     String? tagName,
   }) async {
     final operationRef = ref;
-    final request = ++_requestVersion;
     _repository = ref.watch(diaryRepositoryProvider);
     _sort = DiarySort.getType(
       ref.watch(kvValueProvider(MoodiaryKVs.homeSortMode)),
@@ -105,10 +104,10 @@ class HomeDiaryController extends _$HomeDiaryController {
       if (pending) unawaited(checkCatalog());
     }
 
-    while (operationRef.mounted && request == _requestVersion) {
+    while (operationRef.mounted) {
       final eventVersion = _eventVersion;
       final items = await _queryTopPage();
-      if (!operationRef.mounted || request != _requestVersion) break;
+      if (!operationRef.mounted) break;
       if (eventVersion != _eventVersion) continue;
       return HomeDiaryListState(
         items: items,
@@ -141,15 +140,19 @@ class HomeDiaryController extends _$HomeDiaryController {
 
   Future<String?> jumpToAnchor(HomeReadingAnchor anchor) async {
     final operationRef = ref;
+    final request = ++_requestVersion;
     if (state.isLoading) {
       try {
         await future;
       } catch (_) {
-        if (!operationRef.mounted) return null;
+        if (!operationRef.mounted || request != _requestVersion) return null;
       }
     }
-    if (!operationRef.mounted || anchor.sort != _sort) return null;
-    final request = ++_requestVersion;
+    if (!operationRef.mounted ||
+        request != _requestVersion ||
+        anchor.sort != _sort) {
+      return null;
+    }
     try {
       while (operationRef.mounted && request == _requestVersion) {
         final eventVersion = _eventVersion;
@@ -200,15 +203,15 @@ class HomeDiaryController extends _$HomeDiaryController {
 
   Future<bool> returnToTop() async {
     final operationRef = ref;
+    final request = ++_requestVersion;
     if (state.isLoading) {
       try {
         await future;
       } catch (_) {
-        if (!operationRef.mounted) return false;
+        if (!operationRef.mounted || request != _requestVersion) return false;
       }
     }
-    if (!operationRef.mounted) return false;
-    final request = ++_requestVersion;
+    if (!operationRef.mounted || request != _requestVersion) return false;
     try {
       while (operationRef.mounted && request == _requestVersion) {
         final eventVersion = _eventVersion;

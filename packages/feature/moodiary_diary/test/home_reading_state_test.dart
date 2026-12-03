@@ -558,6 +558,71 @@ void main() {
     expect(recovered.items.first.id, 'row-120');
     expect(recovered.items.length, 30);
   });
+
+  test(
+    'cancelPendingJump during pending build still completes with rows',
+    () async {
+      final db = MoodiaryDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = _DelayedRepository(db);
+      addTearDown(repo.dispose);
+      await db.customStatement('''WITH RECURSIVE rows(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM rows WHERE n<49)
+      INSERT INTO diaries(id,content,content_text,time,last_modified,show,type)
+      SELECT 'row-'||n,'{}','',n,n,1,'tiptap' FROM rows''');
+      final container = ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [
+          kvStorageProvider.overrideWithValue(store),
+          diaryRepositoryProvider.overrideWithValue(repo),
+        ],
+      );
+      final list = homeDiaryControllerProvider();
+      var started = Completer<void>();
+      var release = Completer<void>();
+      repo.afterTopRead = () {
+        started.complete();
+        return release.future;
+      };
+      container.listen(list, (_, _) {});
+      final owner = container.read(list.notifier);
+      final initial = container.read(list.future);
+      await started.future;
+      owner.cancelPendingJump();
+      release.complete();
+      final page = await initial;
+      expect(page.items.length, 30);
+      expect(page.items.first.id, 'row-49');
+      expect(page.hasMoreBefore, isFalse);
+      expect(page.hasMoreAfter, isTrue);
+
+      started = Completer<void>();
+      release = Completer<void>();
+      repo.afterTopRead = () {
+        started.complete();
+        return release.future;
+      };
+      final reloaded = Completer<HomeDiaryListState>();
+      container.listen(list, (_, next) {
+        if (next.value case final nextPage?
+            when !next.isLoading &&
+                nextPage.sort == DiarySort.timeAsc &&
+                !reloaded.isCompleted) {
+          reloaded.complete(nextPage);
+        }
+      });
+      store.set(MoodiaryKVs.homeSortMode.name, DiarySort.timeAsc.number);
+      await started.future;
+      container.read(list.notifier).cancelPendingJump();
+      release.complete();
+      final ascending = await reloaded.future.timeout(
+        const Duration(seconds: 5),
+      );
+      expect(ascending.items.length, 30);
+      expect(ascending.items.first.id, 'row-0');
+      expect(ascending.hasMoreBefore, isFalse);
+      expect(ascending.hasMoreAfter, isTrue);
+    },
+  );
 }
 
 class _DelayedRepository extends DiaryRepository {

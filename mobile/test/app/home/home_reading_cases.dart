@@ -118,7 +118,21 @@ void _readingPositionTests() {
   double dy(WidgetTester tester, String id) =>
       tester.getTopLeft(tile(id)).dy - tester.getTopLeft(scroll).dy;
   Finder pill() => find.byTooltip(l10n.diary.dismissResumePosition);
-  Future<void> open(WidgetTester tester, int index, ViewModeType mode) async {
+  Finder monthHeader([Finder? matching]) {
+    final headers = find.byWidgetPredicate(
+      (widget) => widget is Semantics && (widget.properties.header ?? false),
+    );
+    return matching == null
+        ? headers
+        : find.ancestor(of: matching, matching: headers);
+  }
+
+  Future<void> open(
+    WidgetTester tester,
+    int index,
+    ViewModeType mode, {
+    bool disableAnimations = false,
+  }) async {
     await tester.binding.setSurfaceSize(const Size(400, 530));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     store = MemoryKVStorage();
@@ -145,7 +159,15 @@ void _readingPositionTests() {
       sync: _Sync(),
       backend: _Backend(),
       ready: () async => true,
-      home: (_) => DiaryHomePage(returnToTopSignal: signal),
+      home: (context) {
+        final page = DiaryHomePage(returnToTopSignal: signal);
+        return disableAnimations
+            ? MediaQuery(
+                data: MediaQuery.of(context).copyWith(disableAnimations: true),
+                child: page,
+              )
+            : page;
+      },
     );
     await tester.pumpAndSettle();
     expect(position(tester).pixels, 0);
@@ -169,12 +191,7 @@ void _readingPositionTests() {
         expect(pill(), findsNothing);
         final edge = mode == .feed
             ? 0.0
-            : tester
-                  .widget<SliverPersistentHeader>(
-                    find.byType(SliverPersistentHeader).first,
-                  )
-                  .delegate
-                  .maxExtent;
+            : tester.getSize(monthHeader().first).height;
         expect(dy(tester, anchor.diaryId), closeTo(edge - 9, .1));
         expect(
           tester.widget<MRefresh>(find.byType(MRefresh)).onRefresh,
@@ -218,15 +235,15 @@ void _readingPositionTests() {
         final index = diaries.rows.indexWhere((row) => row.id == liveId);
         expect(diaries.rows[index].time.month, 6);
         if (mode == .timeline) {
-          final label = find.text(
-            TimeFormat.monthTitle(diaries.rows[index].time.toLocal()),
-          );
-          expect(
-            find.descendant(
-              of: find.byType(SliverPersistentHeader),
-              matching: label,
+          final header = monthHeader(
+            find.text(
+              TimeFormat.monthTitle(diaries.rows[index].time.toLocal()),
             ),
-            findsOneWidget,
+          );
+          expect(header, findsOneWidget);
+          expect(
+            tester.getTopLeft(header).dy - tester.getTopLeft(scroll).dy,
+            closeTo(0, .1),
           );
         }
         final spotsBeforeEdit = diaries.spots.length;
@@ -400,6 +417,24 @@ void _readingPositionTests() {
     expect(pill(), findsNothing);
     expect(tile('row-950'), findsOneWidget);
   });
+
+  for (final mode in ViewModeType.values) {
+    testWidgets(
+      '${mode.name} reduced-motion resume with negative leadingOffset consumes prompt',
+      (tester) async {
+        await open(tester, 918, mode, disableAnimations: true);
+        expect(pill(), findsOneWidget);
+        await resume(tester);
+        expect(diaries.spots, [anchor.diaryId]);
+        expect(reading(tester).pendingResumeAnchor, isNull);
+        expect(pill(), findsNothing);
+        final edge = mode == .feed
+            ? 0.0
+            : tester.getSize(monthHeader().first).height;
+        expect(dy(tester, anchor.diaryId), closeTo(edge - 9, .1));
+      },
+    );
+  }
 }
 
 void _catalogTests() {

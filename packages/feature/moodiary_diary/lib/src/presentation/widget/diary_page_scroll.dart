@@ -141,7 +141,7 @@ abstract class DiaryPageScroll<T extends DiaryPageView>
       _scroll.hasClients &&
       _scroll.position.hasContentDimensions &&
       (_page?.hasMoreBefore == true || _scroll.position.extentBefore > 4);
-  bool get isReverseSide => _scroll.hasClients && _scroll.position.pixels < 0;
+  ScrollController get scrollController => _scroll;
   double get readingEdge => 0;
   int get centerIndex => _indices[_centerId] ?? 0;
   HomeDiaryControllerProvider get _provider => homeDiaryControllerProvider(
@@ -411,18 +411,12 @@ abstract class DiaryPageScroll<T extends DiaryPageView>
       if (_ended) {
         _ended = false;
         _flush();
-        if (widget.mode == .timeline && position.pixels < 0) {
-          final anchor = _visibleAnchor();
-          if (anchor != null && _centerId != anchor.diaryId) {
-            unawaited(_recenterAnchor(anchor));
-          }
-        }
       } else if (_dirty && _throttle?.isActive != true) {
         _flush();
         _throttle = Timer(const Duration(milliseconds: 500), _flush);
       }
       final handle = widget.controller;
-      if (handle == null) return;
+      if (handle == null || _jumping) return;
       final pending = ref
           .read(homeReadingStateControllerProvider)
           .pendingResumeAnchor;
@@ -476,6 +470,12 @@ abstract class DiaryPageScroll<T extends DiaryPageView>
   }
 
   List<Widget> buildSlivers(HomeDiaryListState page);
+
+  Widget wrapScrollView(
+    BuildContext context,
+    HomeDiaryListState page,
+    Widget child,
+  ) => child;
 
   @override
   Widget build(BuildContext context) {
@@ -561,46 +561,50 @@ abstract class DiaryPageScroll<T extends DiaryPageView>
                     },
                     child: NotificationListener<ScrollNotification>(
                       onNotification: _onScroll,
-                      child: CustomScrollView(
-                        controller: _scroll,
-                        center: centerKey,
-                        slivers: [
-                          if (page.isLoadingBefore ||
-                              page.loadBeforeError != null)
-                            SliverToBoxAdapter(
-                              child: PaginationFooter(
-                                onRetry: page.loadBeforeError == null
-                                    ? null
-                                    : _diaries.loadEarlier,
+                      child: wrapScrollView(
+                        context,
+                        page,
+                        CustomScrollView(
+                          controller: _scroll,
+                          center: centerKey,
+                          slivers: [
+                            if (page.isLoadingBefore ||
+                                page.loadBeforeError != null)
+                              SliverToBoxAdapter(
+                                child: PaginationFooter(
+                                  onRetry: page.loadBeforeError == null
+                                      ? null
+                                      : _diaries.loadEarlier,
+                                ),
                               ),
-                            ),
-                          if (page.items.isEmpty)
-                            SliverFillRemaining(
-                              key: centerKey,
-                              hasScrollBody: false,
-                              child: Center(
-                                child: Text(context.l10n.diary.tabViewEmpty),
+                            if (page.items.isEmpty)
+                              SliverFillRemaining(
+                                key: centerKey,
+                                hasScrollBody: false,
+                                child: Center(
+                                  child: Text(context.l10n.diary.tabViewEmpty),
+                                ),
+                              )
+                            else
+                              ...buildSlivers(page),
+                            if (showAfter)
+                              SliverToBoxAdapter(
+                                child: PaginationFooter(
+                                  onRetry: page.loadAfterError == null
+                                      ? null
+                                      : _diaries.loadMore,
+                                ),
                               ),
-                            )
-                          else
-                            ...buildSlivers(page),
-                          if (showAfter)
-                            SliverToBoxAdapter(
-                              child: PaginationFooter(
-                                onRetry: page.loadAfterError == null
-                                    ? null
-                                    : _diaries.loadMore,
+                            if (page.items.isNotEmpty)
+                              SliverToBoxAdapter(
+                                child: SizedBox(
+                                  height:
+                                      (widget.mode == .feed ? 12 : 24) +
+                                      MediaQuery.paddingOf(context).bottom,
+                                ),
                               ),
-                            ),
-                          if (page.items.isNotEmpty)
-                            SliverToBoxAdapter(
-                              child: SizedBox(
-                                height:
-                                    (widget.mode == .feed ? 12 : 24) +
-                                    MediaQuery.paddingOf(context).bottom,
-                              ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
