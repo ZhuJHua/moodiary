@@ -1,4 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ProviderListenableSelect;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import 'home_reading_state.dart';
 
 part 'diary_filter.g.dart';
 
@@ -43,9 +47,13 @@ class DiaryFilter {
 @Riverpod(keepAlive: true)
 class HomeDiaryFilter extends _$HomeDiaryFilter {
   @override
-  DiaryFilter build() => const .all();
+  DiaryFilter build() => ref.watch(
+    homeReadingStateControllerProvider.select((value) => value.filter),
+  );
 
-  void select(DiaryFilter filter) => state = filter;
+  void select(DiaryFilter filter) => ref
+      .read(homeReadingStateControllerProvider.notifier)
+      .selectFilter(filter);
 
-  void reset() => state = const .all();
+  void reset() => select(const .all());
 }

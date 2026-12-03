@@ -5,6 +5,8 @@ import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'diary_list_operations.dart';
+
 part 'diary_controller.g.dart';
 
 List<Diary> applyDiaryEvent(
@@ -13,7 +15,7 @@ List<Diary> applyDiaryEvent(
   required bool Function(Diary) belongs,
   Comparator<Diary>? compare,
   bool mayHaveMore = false,
-}) => _applyDiaryEvent(
+}) => applyListEvent(
   list,
   event,
   belongs: belongs,
@@ -22,40 +24,6 @@ List<Diary> applyDiaryEvent(
   compare: compare ?? diarySortComparator(.timeDesc),
   mayHaveMore: mayHaveMore,
 );
-
-List<T> _applyDiaryEvent<T>(
-  List<T> list,
-  DiaryEvent event, {
-  required bool Function(Diary) belongs,
-  required String Function(T) idOf,
-  required T Function(Diary) project,
-  required Comparator<T> compare,
-  required bool mayHaveMore,
-}) {
-  switch (event) {
-    case DiaryDeleted(:final id):
-      if (!list.any((item) => idOf(item) == id)) return list;
-      return list.where((item) => idOf(item) != id).toList();
-    case DiaryCreated(:final diary) || DiaryUpdated(:final diary):
-      final index = list.indexWhere((item) => idOf(item) == diary.id);
-      List<T> removeExisting() =>
-          index == -1 ? list : (list.toList()..removeAt(index));
-      if (!belongs(diary)) return removeExisting();
-      final item = project(diary);
-      if (index != -1 && list[index] == item) return list;
-      final tail = index == list.length - 1 ? list.length - 2 : list.length - 1;
-      if (mayHaveMore && tail >= 0 && compare(item, list[tail]) > 0) {
-        return removeExisting();
-      }
-      final updated = list.toList();
-      if (index == -1) {
-        updated.add(item);
-      } else {
-        updated[index] = item;
-      }
-      return updated..sort(compare);
-  }
-}
 
 class DiaryListState extends PagedList<DiarySummary> {
   final DiarySort sort;
@@ -192,7 +160,7 @@ class DiaryController extends _$DiaryController
       return;
     }
     markPrefixMutated();
-    final items = _applyDiaryEvent(
+    final items = applyListEvent(
       page.items,
       event,
       belongs: (d) =>
@@ -209,24 +177,14 @@ class DiaryController extends _$DiaryController
     );
     if (!identical(items, page.items)) {
       state = .data(page.copyWith(items: items));
+      if (items.isEmpty && page.hasMore) {
+        ref.invalidateSelf();
+      }
     }
   }
 
-  Future<int> softDeleteByIds(Set<String> ids) async {
-    final repository = _repository;
-    var count = 0;
-    for (final id in ids) {
-      try {
-        final diary = await repository.getDiaryByBusinessId(id);
-        if (diary == null || !diary.show) continue;
-        await repository.setVisibility(diary, show: false);
-        count += 1;
-      } catch (e, s) {
-        logger.e('soft delete failed: $id', error: e, stackTrace: s);
-      }
-    }
-    return count;
-  }
+  Future<int> softDeleteByIds(Set<String> ids) =>
+      softDeleteDiariesByIds(_repository, ids);
 }
 
 @riverpod

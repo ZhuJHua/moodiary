@@ -6,6 +6,7 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/src/presentation/controllers/diary_filter.dart';
 import 'package:moodiary_diary/src/presentation/controllers/diary_selection.dart';
+import 'package:moodiary_diary/src/presentation/controllers/home_reading_state.dart';
 import 'package:moodiary_diary/src/presentation/widget/category_drawer.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:mui/mui.dart';
@@ -252,6 +253,8 @@ void main() {
       for (var i = 0; i <= 10; i++)
         (name: 'Tag $i', count: 10 - i, lastUsed: DateTime(2026)),
     ];
+    final live = [Tag.create('Tag 9'), Tag.create('Tag 9')];
+    final deleted = Tag.create('Tag 9').copyWith(deleted: true);
     await t.pumpWidget(
       muiTestApp(
         const SizedBox.expand(),
@@ -263,7 +266,12 @@ void main() {
             (_) async => (byCategory: <String, int>{}, total: 10),
           ),
           tagCatalogProvider.overrideWithValue(
-            .data((byId: <String, Tag>{}, usage: usage)),
+            .data((
+              byId: {
+                for (final tag in [...live, deleted]) tag.id: tag,
+              },
+              usage: usage,
+            )),
           ),
         ],
       ),
@@ -302,6 +310,10 @@ void main() {
     expect(
       container.read(homeDiaryFilterProvider),
       const DiaryFilter.tag('Tag 9'),
+    );
+    expect(
+      container.read(homeReadingStateControllerProvider).tagIds,
+      unorderedEquals(live.map((tag) => tag.id)),
     );
     key.currentState!.openDrawer();
     await t.pumpAndSettle();
