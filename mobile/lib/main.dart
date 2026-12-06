@@ -115,43 +115,36 @@ class Moodiary extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(appSettingsControllerProvider);
+    final brightness = switch (settings.themeMode) {
+      .light => Brightness.light,
+      .dark => Brightness.dark,
+      .system => MediaQuery.platformBrightnessOf(context),
+    };
+    final theme = brightness == Brightness.dark
+        ? settings.darkTheme
+        : settings.lightTheme;
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
     final router = ref.watch(appRouterProvider);
-    return MaterialApp.router(
+    return MuiApp.router(
       onGenerateTitle: (context) => context.l10n.common.appName,
       routerConfig: router,
       builder: (context, child) {
-        final brightness = switch (settings.themeMode) {
-          .light => Brightness.light,
-          .dark => Brightness.dark,
-          .system => MediaQuery.platformBrightnessOf(context),
-        };
-        return AnnotatedRegion(
-          value: systemOverlayStyleOf(brightness),
-          // ignore: deprecated_member_use
-          child: MaterialUiCompatibilityBridge(
-            child: MGlassPrivacyOverlay(
-              isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,
-              child: MoodPaletteScope(
-                palette: MoodPalette.fromName(palette),
-                child: ReminderNavigation(
-                  child: AppLockObserver(
-                    child: _RouteToastHost(router: router, child: child!),
-                  ),
+        return MInputScope(
+          child: MGlassPrivacyOverlay(
+            isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,
+            child: MoodPaletteScope(
+              palette: MoodPalette.fromName(palette),
+              child: ReminderNavigation(
+                child: AppLockObserver(
+                  child: _RouteToastHost(router: router, child: child!),
                 ),
               ),
             ),
           ),
         );
       },
-      theme: settings.lightTheme,
-      darkTheme: settings.darkTheme,
+      theme: theme,
       locale: TranslationProvider.of(context).flutterLocale,
-      themeMode: settings.themeMode,
-      localizationsDelegates: const [
-        ...GlobalMaterialLocalizations.delegates,
-        GlobalMuiLocalizations.delegate,
-      ],
       supportedLocales: AppLocaleUtils.supportedLocales,
     );
   }

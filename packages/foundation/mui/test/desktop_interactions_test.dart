@@ -5,15 +5,17 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 Widget _host(Widget child, {MuiDensity density = const MuiDensity.pointer()}) =>
-    MaterialApp(
-      theme: buildMuiTheme(brightness: .light, density: density),
-      localizationsDelegates: const [
-        ...GlobalMaterialLocalizations.delegates,
-        GlobalMuiLocalizations.delegate,
-      ],
-      home: Scaffold(body: MInputScope(child: child)),
+    MuiTestApp(
+      density: density,
+      home: MScaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: MInputScope(child: child),
+        ),
+      ),
     );
 
 void main() {
@@ -145,8 +147,10 @@ void main() {
       await tester.enterText(fields.first, '99');
       await tester.tap(fields.last);
       await tester.pump();
-      expect(tester.widget<EditableText>(fields.first).controller.text, '23');
+      expect(tester.widget<EditableText>(fields.first).controller.text, '99');
+      expect(find.text('Use 00–23'), findsOneWidget);
       expect(changes, 0);
+      await tester.enterText(fields.first, '23');
       await tester.enterText(fields.last, '56');
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
@@ -186,7 +190,7 @@ void main() {
   ) async {
     await tester.pumpWidget(_host(const SizedBox()));
     final result = MColorPicker.show(
-      tester.element(find.byType(Scaffold)),
+      tester.element(find.byType(MScaffold)),
       initialColor: kAccentSwatches.first,
     );
     await tester.pumpAndSettle();
@@ -281,7 +285,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 450));
       await tester.pump();
       expect(calls, 1);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(MSpinner), findsOneWidget);
       var complete = false;
       final refresh = key.currentState!.refresh().then((_) => complete = true);
       expect(complete, isFalse);
@@ -291,7 +295,7 @@ void main() {
       await refresh;
       expect(calls, 1);
       expect(complete, isTrue);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(MSpinner), findsNothing);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);

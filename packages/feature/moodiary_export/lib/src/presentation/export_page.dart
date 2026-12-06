@@ -16,8 +16,8 @@ class ExportPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.export.pageTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.export.pageTitle)),
       body: Padding(
         padding: const .symmetric(horizontal: 8.0),
         child: CustomScrollView(

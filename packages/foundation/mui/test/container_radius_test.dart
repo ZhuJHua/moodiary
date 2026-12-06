@@ -2,67 +2,59 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
-Widget _host(ThemeData theme, Widget body) => MaterialApp(
+Widget _host(MuiThemeData theme, Widget body) => MuiTestApp(
   theme: theme,
-  localizationsDelegates: const [
-    ...GlobalMaterialLocalizations.delegates,
-    GlobalMuiLocalizations.delegate,
-  ],
-  home: Scaffold(body: body),
+  home: MScaffold(body: body),
 );
 
 void main() {
-  for (final (theme, group, modal, thickness) in [
-    (buildMuiTheme(brightness: .light), 16.0, 24.0, 4.0),
+  for (final (theme, group, modal) in [
+    (buildMuiTheme(brightness: .light), 16.0, 24.0),
     (
       buildMuiTheme(brightness: .light, radii: const MuiRadii(lg: 20)),
       20.0,
       30.0,
-      4.0,
     ),
     (
       buildMuiTheme(brightness: .light, density: const MuiDensity.pointer()),
       8.0,
       12.0,
-      8.0,
     ),
   ]) {
     final groupCorners = BorderRadius.circular(group);
     final modalCorners = BorderRadius.circular(modal);
     final sheetCorners = BorderRadius.vertical(top: Radius.circular(modal));
-    testWidgets('Material and overlay shapes with group radius $group', (
+    testWidgets('Surface and overlay shapes with group radius $group', (
       tester,
     ) async {
       await tester.pumpWidget(
-        _host(
-          theme,
-          const Column(
-            children: [
-              Card(child: Text('card')),
-              Dialog(child: Text('dialog')),
-            ],
-          ),
-        ),
+        _host(theme, const MSurface(child: Text('surface'))),
       );
-      Material surface(String text) => tester.widget<Material>(
-        find
-            .ancestor(of: find.text(text), matching: find.byType(Material))
-            .first,
+      final surface = find.descendant(
+        of: find.byType(MSurface),
+        matching: find.byType(ClipRRect),
       );
-      BorderRadiusGeometry corners(ShapeBorder? shape) =>
+      expect(tester.widget<ClipRRect>(surface).borderRadius, groupCorners);
+      BorderRadiusGeometry corners(ShapeBorder shape) =>
           (shape as RoundedRectangleBorder).borderRadius;
-      expect(corners(surface('card').shape), groupCorners);
-      expect(corners(surface('dialog').shape), modalCorners);
-      expect(corners(theme.datePickerTheme.shape), modalCorners);
-      expect(corners(theme.timePickerTheme.shape), modalCorners);
-      expect(corners(theme.bottomSheetTheme.shape), sheetCorners);
-      expect(theme.scrollbarTheme.thickness!.resolve({}), thickness);
-
-      final page = tester.element(find.text('card'));
+      final page = tester.element(find.text('surface'));
       unawaited(MAlert.show<void>(page, title: 'alert', actions: const []));
       await tester.pumpAndSettle();
-      expect(surface('alert').borderRadius, modalCorners);
+      expect(
+        tester
+            .widget<PhysicalModel>(
+              find
+                  .ancestor(
+                    of: find.text('alert'),
+                    matching: find.byType(PhysicalModel),
+                  )
+                  .first,
+            )
+            .borderRadius,
+        modalCorners,
+      );
       Navigator.of(page).pop();
       await tester.pumpAndSettle();
 
@@ -74,7 +66,19 @@ void main() {
       await tester.pumpAndSettle();
       unawaited(MSheet.show<void>(page, builder: (_) => const Text('sheet')));
       await tester.pumpAndSettle();
-      expect(corners(surface('sheet').shape), sheetCorners);
+      expect(
+        tester
+            .widget<ClipRRect>(
+              find
+                  .ancestor(
+                    of: find.text('sheet'),
+                    matching: find.byType(ClipRRect),
+                  )
+                  .first,
+            )
+            .borderRadius,
+        sheetCorners,
+      );
       Navigator.of(page).pop();
       await tester.pumpAndSettle();
 
@@ -139,8 +143,7 @@ void main() {
           expect(tester.widget<ClipRRect>(groupClip).borderRadius, corners);
         }
         final ink = find.descendant(of: tile, matching: find.byType(MInkWell));
-        final pointer =
-            theme.extension<MuiTokens>()!.density.mode == MuiInputMode.pointer;
+        final pointer = theme.density.mode == MuiInputMode.pointer;
         // Pointer rows are inset 4 px on every side, so all four inner corners shrink by 4.
         final inkCorners = pointer ? BorderRadius.circular(group - 4) : corners;
         expect(tester.widget<MInkWell>(ink).borderRadius, inkCorners);

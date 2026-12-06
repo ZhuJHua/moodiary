@@ -95,7 +95,7 @@ class DiaryTileFrame extends StatelessWidget {
     return Padding(
       padding: margin,
       child: AnimatedContainer(
-        duration: Durations.short3,
+        duration: context.theme.motion.fast,
         // 选中色按设计系统取 secondaryContainer；整色在中性主题下太重，叠在底色上取六成
         decoration: BoxDecoration(
           color: selected
@@ -103,7 +103,7 @@ class DiaryTileFrame extends StatelessWidget {
                   colors.secondaryContainer.withValues(alpha: 0.6),
                   card ? colors.surfaceContainerLow : colors.surface,
                 )
-              : (card ? colors.surfaceContainerLow : Colors.transparent),
+              : (card ? colors.surfaceContainerLow : MColors.transparent),
           borderRadius: borderRadius,
         ),
         child: Semantics(
@@ -146,11 +146,7 @@ class DiarySyncBadge extends StatelessWidget {
     if (state == .none) return const SizedBox.shrink();
     final color = context.theme.colors.primary;
     return state == .syncing
-        ? SizedBox(
-            width: 12,
-            height: 12,
-            child: CircularProgressIndicator(strokeWidth: 1.6, color: color),
-          )
+        ? const MSpinner(size: MSpinner.xs)
         : Icon(LucideIcons.cloudUpload, size: 14, color: color);
   }
 }

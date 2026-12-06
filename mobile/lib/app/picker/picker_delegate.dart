@@ -1,6 +1,7 @@
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/picker/asset_thumb_image.dart';
 import 'package:moodiary_mobile/app/picker/picker_route.dart';
+import 'package:moodiary_mobile/app/picker/picker_scope.dart';
 import 'package:mui/mui.dart';
 import 'package:provider/provider.dart';
 import 'package:wechat_assets_picker/wechat_assets_picker.dart';
@@ -13,12 +14,15 @@ class MoodiaryPickerDelegate
     required super.initialPermission,
     required this.mui,
     required this.recentLabel,
-    super.pickerTheme,
     super.textDelegate,
     super.specialItems,
     super.shouldRevertGrid = false,
   }) : super(
+         themeColor: mui.colors.primary,
          pathNameBuilder: _pathName(recentLabel),
+         viewerPageRouteBuilder: (viewer) => AssetPickerViewerPageRoute(
+           builder: (_) => PickerScope(theme: mui, child: viewer),
+         ),
          limitedPermissionOverlayPredicate: (_) => false,
        );
 
@@ -29,6 +33,44 @@ class MoodiaryPickerDelegate
       (path) => path.isAll ? recent : path.name;
 
   MuiThemeData get _t => mui;
+
+  @override
+  late final theme = () {
+    final colors = mui.colors;
+    final base = AssetPicker.themeData(
+      colors.primary,
+      light: mui.brightness == Brightness.light,
+    );
+    return base.copyWith(
+      platform: mui.platform,
+      colorScheme: base.colorScheme.copyWith(
+        primary: colors.primary,
+        onPrimary: colors.onPrimary,
+        secondary: colors.primary,
+        onSecondary: colors.onPrimary,
+        surface: colors.surface,
+        onSurface: colors.onSurface,
+        error: colors.error,
+      ),
+      primaryColor: colors.surface,
+      canvasColor: colors.surfaceContainer,
+      scaffoldBackgroundColor: colors.surface,
+      cardColor: colors.surface,
+      dividerColor: colors.outlineVariant,
+      unselectedWidgetColor: colors.onSurfaceVariant,
+      focusColor: colors.surfaceContainerHigh,
+      splashColor: colors.onSurface.withValues(alpha: 0.12),
+      iconTheme: IconThemeData(color: colors.onSurface),
+      appBarTheme: base.appBarTheme.copyWith(
+        backgroundColor: colors.surface,
+        foregroundColor: colors.onSurface,
+        iconTheme: IconThemeData(color: colors.onSurface),
+      ),
+      bottomAppBarTheme: base.bottomAppBarTheme.copyWith(
+        color: colors.surfaceContainer,
+      ),
+    );
+  }();
 
   static const double _badgeSize = 20;
 
@@ -67,9 +109,9 @@ class MoodiaryPickerDelegate
             textAlign: .center,
           ),
           if (isPermissionLimited)
-            FilledButton(
+            MButton(
+              label: l10n.picker.limitedManage,
               onPressed: _manageLimited,
-              child: Text(l10n.picker.limitedManage),
             ),
         ],
       ),
@@ -105,7 +147,7 @@ class MoodiaryPickerDelegate
                 child: Icon(
                   LucideIcons.imageOff,
                   size: 20,
-                  color: _t.colors.outline,
+                  color: _t.colors.onSurfaceVariant,
                 ),
               ),
             ),
@@ -222,7 +264,7 @@ class MoodiaryPickerDelegate
   Widget backButton(BuildContext context) {
     return Padding(
       padding: const .symmetric(vertical: 4),
-      child: IconButton(
+      child: MIconButton(
         onPressed: () => Navigator.maybeOf(context)?.maybePop(),
         tooltip: context.muiL10n.cancel,
         icon: const Icon(LucideIcons.x),
@@ -382,19 +424,17 @@ class MoodiaryPickerDelegate
         final enabled =
             p.isSelectedNotEmpty || p.previousSelectedAssets.isNotEmpty;
         final l10n = context.l10n;
-        return FilledButton(
-          style: MButtonSize.small.style(context),
+        return MButton(
+          size: .sm,
+          label: p.isSelectedNotEmpty && !isSingleAssetMode
+              ? l10n.picker.doneCount(
+                  count: p.selectedAssets.length,
+                  max: p.maxAssets,
+                )
+              : l10n.picker.done,
           onPressed: enabled
               ? () => Navigator.maybeOf(context)?.maybePop(p.selectedAssets)
               : null,
-          child: Text(
-            p.isSelectedNotEmpty && !isSingleAssetMode
-                ? l10n.picker.doneCount(
-                    count: p.selectedAssets.length,
-                    max: p.maxAssets,
-                  )
-                : l10n.picker.done,
-          ),
         );
       },
     );

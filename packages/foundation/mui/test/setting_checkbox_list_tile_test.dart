@@ -1,16 +1,77 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 void main() {
+  testWidgets('pressing and holding the row invokes only the long press', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    await tester.pumpWidget(
+      MuiTestApp(
+        home: MListTile(
+          title: 'Place',
+          onTap: () => calls.add('open'),
+          onLongPress: () => calls.add('select'),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Place')),
+      isSemantics(
+        label: 'Place',
+        isButton: true,
+        hasTapAction: true,
+        hasLongPressAction: true,
+      ),
+    );
+    await tester.longPress(find.text('Place'));
+    await tester.tap(find.text('Place'));
+    expect(calls, ['select', 'open']);
+  });
+  testWidgets('an actionable row and its accessory activate separately', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    await tester.pumpWidget(
+      MuiTestApp(
+        home: Center(
+          child: MListTile(
+            titleWidget: const Text(
+              'Category',
+              semanticsLabel: 'Diary category',
+            ),
+            subtitle: 'Five entries',
+            onTap: () => calls.add('open'),
+            trailing: MInkWell(
+              onTap: () => calls.add('more'),
+              child: const Text('More'),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final (text, label) in [
+      ('Category', 'Diary category\nFive entries'),
+      ('More', 'More'),
+    ]) {
+      expect(
+        tester.getSemantics(find.text(text)),
+        isSemantics(label: label, isButton: true, hasTapAction: true),
+      );
+      tester.semantics.tap(find.semantics.byLabel(label));
+      await tester.pumpAndSettle();
+    }
+    expect(calls, ['open', 'more']);
+  });
   testWidgets('Tab visits each setting once and activation toggles once', (
     tester,
   ) async {
     final calls = <String>[];
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: .light),
-        home: Scaffold(
+      MuiTestApp(
+        home: MScaffold(
           body: Column(
             children: [
               MListTile.switchTile(
@@ -45,9 +106,8 @@ void main() {
 
   Future<void> pumpTile(WidgetTester tester, {ValueChanged<bool>? onChanged}) =>
       tester.pumpWidget(
-        MaterialApp(
-          theme: buildMuiTheme(brightness: .light),
-          home: Scaffold(
+        MuiTestApp(
+          home: MScaffold(
             body: StatefulBuilder(
               builder: (context, setState) => MListTile.checkbox(
                 title: 'Clean cache',
@@ -73,7 +133,7 @@ void main() {
     await pumpTile(tester, onChanged: calls.add);
     final tile = tester.widget<MListTile>(find.byType(MListTile));
     expect(tile.leading, isNull);
-    expect(find.byType(Checkbox), findsNothing);
+    expect(find.semantics.byLabel('Clean cache\nTemporary files'), findsOne);
     expect(mark(tester).selected, isFalse);
 
     await tester.tap(find.text('Clean cache'));
@@ -81,8 +141,6 @@ void main() {
     expect(calls, [true]);
     expect(mark(tester).selected, isTrue);
     expect(find.byIcon(LucideIcons.check), findsOneWidget);
-    // 选中状态只由勾选标记表达，整行着色会盖住分割线
-    expect(tester.widget<MListTile>(find.byType(MListTile)).tileColor, isNull);
 
     await tester.tap(find.byType(MSelectMark));
     await tester.pump();

@@ -51,12 +51,12 @@ class _MobileRootShellState extends ConsumerState<MobileRootShell> {
     });
   }
 
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  final _scaffoldKey = GlobalKey<MScaffoldState>();
 
   late final List<Widget> _pages = [
     DiaryHomePage(
       isActiveTab: () => _tab == .diary,
-      onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+      onOpenDrawer: () => _scaffoldKey.currentState?.openStartPanel(),
     ),
     const AssistantSessionListPage(),
     const MePage(),
@@ -101,14 +101,15 @@ class _MobileRootShellState extends ConsumerState<MobileRootShell> {
         : const [_ShellTab.diary, _ShellTab.me];
     if (!enabled && _tab == .assistant) _tab = .diary;
     final drawerUsable = _tab == .diary && !selecting;
-    return Scaffold(
+    return MScaffold(
       key: _scaffoldKey,
-      resizeToAvoidBottomInset: _tab == .assistant,
+      avoidKeyboard: _tab == .assistant,
       extendBody: true,
-      drawer: drawerUsable ? const CategoryDrawer() : null,
-      drawerEnableOpenDragGesture: drawerUsable,
+      startPanel: drawerUsable
+          ? const MSidePanel(child: CategoryDrawer())
+          : null,
       body: MLazyIndexedStack(index: _tab.index, children: _pages),
-      bottomNavigationBar: MGlassNavBar(
+      bottomBar: MGlassNavBar(
         selectedIndex: tabs.indexOf(_tab),
         onDestinationSelected: (index) => setState(() => _tab = tabs[index]),
         destinations: [for (final tab in tabs) _navDestination(context, tab)],

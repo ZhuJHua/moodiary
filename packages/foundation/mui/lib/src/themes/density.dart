@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:mui/src/themes/tokens.dart';
 import 'package:mui/src/themes/value.dart';
 
 enum MuiInputMode { touch, pointer }
@@ -17,6 +16,7 @@ class MuiDensity with MuiValue {
       rowTwoLineMin = 72,
       menuItemMin = 40,
       icon = 20,
+      iconLg = 24,
       containerScale = 1,
       scrollbarThickness = 4;
 
@@ -31,6 +31,7 @@ class MuiDensity with MuiValue {
       rowTwoLineMin = 56,
       menuItemMin = 32,
       icon = 16,
+      iconLg = 20,
       containerScale = 0.5,
       scrollbarThickness = 8;
 
@@ -44,11 +45,9 @@ class MuiDensity with MuiValue {
   final double rowTwoLineMin;
   final double menuItemMin;
   final double icon;
+  final double iconLg;
   final double containerScale;
   final double scrollbarThickness;
-
-  double controlRadiusFor(double height) => MuiRadius.forHeight(height);
-  double get controlRadius => controlRadiusFor(controlMd);
 
   @override
   List<Object?> get props => [
@@ -62,6 +61,7 @@ class MuiDensity with MuiValue {
     rowTwoLineMin,
     menuItemMin,
     icon,
+    iconLg,
     containerScale,
     scrollbarThickness,
   ];

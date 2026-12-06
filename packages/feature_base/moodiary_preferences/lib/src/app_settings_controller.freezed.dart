@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AppSettings {
 
- ThemeData get lightTheme; ThemeData get darkTheme; ThemeMode get themeMode; Color? get systemAccentSeed; MuiFontConfig get fontConfig; ({String family, String path,})? get editorFont;
+ MuiThemeData get lightTheme; MuiThemeData get darkTheme; MThemeMode get themeMode; Color? get systemAccentSeed; MuiFontConfig get fontConfig; ({String family, String path,})? get editorFont;
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -51,7 +51,7 @@ abstract mixin class $AppSettingsCopyWith<$Res>  {
   factory $AppSettingsCopyWith(AppSettings value, $Res Function(AppSettings) _then) = _$AppSettingsCopyWithImpl;
 @useResult
 $Res call({
- ThemeData lightTheme, ThemeData darkTheme, ThemeMode themeMode, Color? systemAccentSeed, MuiFontConfig fontConfig, ({String family, String path,})? editorFont
+ MuiThemeData lightTheme, MuiThemeData darkTheme, MThemeMode themeMode, Color? systemAccentSeed, MuiFontConfig fontConfig, ({String family, String path,})? editorFont
 });
 
 
@@ -71,9 +71,9 @@ class _$AppSettingsCopyWithImpl<$Res>
 @pragma('vm:prefer-inline') @override $Res call({Object? lightTheme = null,Object? darkTheme = null,Object? themeMode = null,Object? systemAccentSeed = freezed,Object? fontConfig = null,Object? editorFont = freezed,}) {
   return _then(AppSettings(
 lightTheme: null == lightTheme ? _self.lightTheme : lightTheme // ignore: cast_nullable_to_non_nullable
-as ThemeData,darkTheme: null == darkTheme ? _self.darkTheme : darkTheme // ignore: cast_nullable_to_non_nullable
-as ThemeData,themeMode: null == themeMode ? _self.themeMode : themeMode // ignore: cast_nullable_to_non_nullable
-as ThemeMode,systemAccentSeed: freezed == systemAccentSeed ? _self.systemAccentSeed : systemAccentSeed // ignore: cast_nullable_to_non_nullable
+as MuiThemeData,darkTheme: null == darkTheme ? _self.darkTheme : darkTheme // ignore: cast_nullable_to_non_nullable
+as MuiThemeData,themeMode: null == themeMode ? _self.themeMode : themeMode // ignore: cast_nullable_to_non_nullable
+as MThemeMode,systemAccentSeed: freezed == systemAccentSeed ? _self.systemAccentSeed : systemAccentSeed // ignore: cast_nullable_to_non_nullable
 as Color?,fontConfig: null == fontConfig ? _self.fontConfig : fontConfig // ignore: cast_nullable_to_non_nullable
 as MuiFontConfig,editorFont: freezed == editorFont ? _self.editorFont : editorFont // ignore: cast_nullable_to_non_nullable
 as ({String family, String path,})?,
@@ -91,9 +91,9 @@ class _AppSettings extends AppSettings {
   const _AppSettings({required this.lightTheme, required this.darkTheme, required this.themeMode, required this.systemAccentSeed, required this.fontConfig, required this.editorFont}): super._();
   
 
-@override final  ThemeData lightTheme;
-@override final  ThemeData darkTheme;
-@override final  ThemeMode themeMode;
+@override final  MuiThemeData lightTheme;
+@override final  MuiThemeData darkTheme;
+@override final  MThemeMode themeMode;
 @override final  Color? systemAccentSeed;
 @override final  MuiFontConfig fontConfig;
 @override final  ({String family, String path,})? editorFont;
@@ -130,7 +130,7 @@ abstract mixin class _$AppSettingsCopyWith<$Res> implements $AppSettingsCopyWith
   factory _$AppSettingsCopyWith(_AppSettings value, $Res Function(_AppSettings) _then) = __$AppSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- ThemeData lightTheme, ThemeData darkTheme, ThemeMode themeMode, Color? systemAccentSeed, MuiFontConfig fontConfig, ({String family, String path,})? editorFont
+ MuiThemeData lightTheme, MuiThemeData darkTheme, MThemeMode themeMode, Color? systemAccentSeed, MuiFontConfig fontConfig, ({String family, String path,})? editorFont
 });
 
 
@@ -150,9 +150,9 @@ class __$AppSettingsCopyWithImpl<$Res>
 @override @pragma('vm:prefer-inline') $Res call({Object? lightTheme = null,Object? darkTheme = null,Object? themeMode = null,Object? systemAccentSeed = freezed,Object? fontConfig = null,Object? editorFont = freezed,}) {
   return _then(_AppSettings(
 lightTheme: null == lightTheme ? _self.lightTheme : lightTheme // ignore: cast_nullable_to_non_nullable
-as ThemeData,darkTheme: null == darkTheme ? _self.darkTheme : darkTheme // ignore: cast_nullable_to_non_nullable
-as ThemeData,themeMode: null == themeMode ? _self.themeMode : themeMode // ignore: cast_nullable_to_non_nullable
-as ThemeMode,systemAccentSeed: freezed == systemAccentSeed ? _self.systemAccentSeed : systemAccentSeed // ignore: cast_nullable_to_non_nullable
+as MuiThemeData,darkTheme: null == darkTheme ? _self.darkTheme : darkTheme // ignore: cast_nullable_to_non_nullable
+as MuiThemeData,themeMode: null == themeMode ? _self.themeMode : themeMode // ignore: cast_nullable_to_non_nullable
+as MThemeMode,systemAccentSeed: freezed == systemAccentSeed ? _self.systemAccentSeed : systemAccentSeed // ignore: cast_nullable_to_non_nullable
 as Color?,fontConfig: null == fontConfig ? _self.fontConfig : fontConfig // ignore: cast_nullable_to_non_nullable
 as MuiFontConfig,editorFont: freezed == editorFont ? _self.editorFont : editorFont // ignore: cast_nullable_to_non_nullable
 as ({String family, String path,})?,

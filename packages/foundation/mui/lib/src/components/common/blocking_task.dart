@@ -7,9 +7,15 @@ abstract final class MBlockingTask {
 
   static MBlockingTaskHandle run(BuildContext context, {String? label}) {
     final navigator = Navigator.of(context, rootNavigator: true);
+    final indicator = InheritedTheme.capture(
+      from: context,
+      to: navigator.context,
+    ).wrap(_BlockingIndicator(label: label));
     final observers = navigator.widget.observers
         .whereType<MBlockingTaskObserver>();
-    if (observers.isNotEmpty) return observers.single._start(label, navigator);
+    if (observers.isNotEmpty) {
+      return observers.single._start(indicator, navigator);
+    }
 
     var route = _routes[navigator];
     if (route == null || !route.isActive) {
@@ -17,7 +23,7 @@ abstract final class MBlockingTask {
       _routes[navigator] = route;
       navigator.push(route);
     }
-    return route._start(label, navigator);
+    return route._start(indicator, navigator);
   }
 }
 
@@ -40,20 +46,20 @@ final class MBlockingTaskHandle {
 }
 
 mixin _BlockingTasks {
-  final _labels = <MBlockingTaskHandle, String?>{};
+  final _indicators = <MBlockingTaskHandle, Widget>{};
 
-  MBlockingTaskHandle _start(String? label, NavigatorState navigator) {
+  MBlockingTaskHandle _start(Widget indicator, NavigatorState navigator) {
     final handle = MBlockingTaskHandle._(
       this,
       obscureBlockingTaskHost(navigator.context),
     );
-    _labels[handle] = label;
+    _indicators[handle] = indicator;
     _update();
     return handle;
   }
 
   Future<void> _finish(MBlockingTaskHandle handle) {
-    _labels.remove(handle);
+    _indicators.remove(handle);
     _update();
     return _updated;
   }
@@ -69,7 +75,7 @@ class _BlockingRoute extends PopupRoute<void> with _BlockingTasks {
   bool get barrierDismissible => false;
 
   @override
-  Color get barrierColor => Colors.transparent;
+  Color get barrierColor => MColors.transparent;
 
   @override
   String? get barrierLabel => null;
@@ -83,7 +89,7 @@ class _BlockingRoute extends PopupRoute<void> with _BlockingTasks {
   @override
   void _update() {
     if (!isActive) return;
-    if (_labels.isEmpty) {
+    if (_indicators.isEmpty) {
       final owner = navigator!;
       MBlockingTask._routes[owner] = null;
       owner.removeRoute(this);
@@ -101,7 +107,7 @@ class _BlockingRoute extends PopupRoute<void> with _BlockingTasks {
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
-  ) => _BlockingIndicator(label: _labels.values.lastOrNull);
+  ) => _indicators.values.lastOrNull ?? const SizedBox.shrink();
 }
 
 /// Install one observer on each window's root navigator. [coversTasks] lets
@@ -121,7 +127,7 @@ final class MBlockingTaskObserver extends NavigatorObserver
   @override
   void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
     _top = topRoute;
-    if (_labels.isNotEmpty) _update();
+    if (_indicators.isNotEmpty) _update();
     if (_entry != null) _focusAfterLayout();
   }
 
@@ -152,7 +158,9 @@ final class MBlockingTaskObserver extends NavigatorObserver
     }
     final top = _top;
     final visible =
-        _labels.isNotEmpty && top != null && !(coversTasks?.call(top) ?? false);
+        _indicators.isNotEmpty &&
+        top != null &&
+        !(coversTasks?.call(top) ?? false);
     final guarded = visible && top is ModalRoute<dynamic> ? top : null;
     if (_guarded != guarded) {
       _guarded?.unregisterPopEntry(_guard);
@@ -196,8 +204,8 @@ final class MBlockingTaskObserver extends NavigatorObserver
         key: _focusKey,
         fit: StackFit.expand,
         children: [
-          const ModalBarrier(dismissible: false, color: Colors.transparent),
-          _BlockingIndicator(label: _labels.values.lastOrNull),
+          const ModalBarrier(dismissible: false, color: MColors.transparent),
+          _indicators.values.last,
         ],
       ),
     );
@@ -214,22 +222,20 @@ class _BlockingIndicator extends StatelessWidget {
     final theme = context.theme;
     return SafeArea(
       child: Center(
-        child: Material(
-          color: theme.colors.inverseSurface.withValues(alpha: 0.9),
-          borderRadius: MuiRadius.md,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: theme.colors.inverseSurface.withValues(alpha: 0.9),
+            borderRadius: MuiRadius.md,
+          ),
           child: Padding(
             padding: const .all(16),
             child: Column(
               mainAxisSize: .min,
               spacing: 8,
               children: [
-                SizedBox.square(
-                  dimension: 24,
-                  child: CircularProgressIndicator(
-                    padding: .zero,
-                    strokeWidth: 2.5,
-                    color: theme.colors.onInverseSurface,
-                  ),
+                MSpinner(
+                  size: MSpinner.lg,
+                  color: theme.colors.onInverseSurface,
                 ),
                 if (label case final message?)
                   Text(

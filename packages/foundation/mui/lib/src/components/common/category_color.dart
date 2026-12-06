@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 const List<Color> kCategoryPalette = [
   Color(0xFFEF5350),

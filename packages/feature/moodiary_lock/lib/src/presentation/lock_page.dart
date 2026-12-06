@@ -45,8 +45,8 @@ class _LockPageState extends State<LockPage> {
           SystemNavigator.pop();
         }
       },
-      child: Scaffold(
-        appBar: AppBar(automaticallyImplyLeading: false),
+      child: MScaffold(
+        appBar: const MAppBar(automaticallyImplyLeading: false),
         extendBodyBehindAppBar: true,
         body: Center(
           child: SingleChildScrollView(

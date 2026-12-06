@@ -13,6 +13,9 @@ class AppLockTile extends ConsumerStatefulWidget {
 }
 
 class _AppLockTileState extends ConsumerState<AppLockTile> {
+  bool _lockBusy = false;
+  bool _biometricBusy = false;
+
   late final Future<IconData?> _bioIcon = () async {
     final (supported, icon) = await (
       BiometricAuth.canCheckBiometrics(),
@@ -22,13 +25,19 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
   }();
 
   Future<void> _toggleLock(bool value) async {
-    if (value) {
-      await MSheet.show<void>(
-        context,
-        builder: (_) => const _SetPasswordSheet(),
-      );
-    } else {
-      await AppAuth.guard(context, .passcodeDisable, _disable);
+    if (_lockBusy) return;
+    setState(() => _lockBusy = true);
+    try {
+      if (value) {
+        await MSheet.show<void>(
+          context,
+          builder: (_) => const _SetPasswordSheet(),
+        );
+      } else {
+        await AppAuth.guard(context, .passcodeDisable, _disable);
+      }
+    } finally {
+      if (mounted) setState(() => _lockBusy = false);
     }
   }
 
@@ -52,13 +61,19 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
   }
 
   Future<void> _toggleBiometric(bool value) async {
+    if (_biometricBusy) return;
     if (!value) {
       MoodiaryKVs.supportBiometrics.set(false);
       return;
     }
-    await AppAuth.guard(context, .biometricEnable, () async {
-      if (await AppAuth.biometric()) MoodiaryKVs.supportBiometrics.set(true);
-    });
+    setState(() => _biometricBusy = true);
+    try {
+      await AppAuth.guard(context, .biometricEnable, () async {
+        if (await AppAuth.biometric()) MoodiaryKVs.supportBiometrics.set(true);
+      });
+    } finally {
+      if (mounted) setState(() => _biometricBusy = false);
+    }
   }
 
   @override
@@ -73,6 +88,7 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
             subtitle: context.l10n.lock.subtitle,
             leading: const Icon(LucideIcons.lock),
             value: lock,
+            busy: _lockBusy,
             onChanged: _toggleLock,
           ),
           if (lock) ...[
@@ -102,6 +118,7 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
                     subtitle: context.l10n.lock.biometricSubtitle,
                     leading: Icon(icon),
                     value: bio,
+                    busy: _biometricBusy,
                     onChanged: _toggleBiometric,
                   );
                 },

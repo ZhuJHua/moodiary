@@ -11,8 +11,8 @@ class DiarySettingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.app.diarySettings)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.app.diarySettings)),
       body: Padding(
         padding: const .symmetric(horizontal: 8.0),
         child: CustomScrollView(
@@ -113,7 +113,7 @@ class _GatedKvSwitchTile extends ConsumerWidget {
     return MListTile(
       title: title,
       subtitle: context.l10n.app.qweatherRequired,
-      trailing: const Switch(value: false, onChanged: null),
+      trailing: MSwitch(semanticLabel: title, value: false, onChanged: null),
       onTap: () => const ServicesRoute().push(context),
     );
   }

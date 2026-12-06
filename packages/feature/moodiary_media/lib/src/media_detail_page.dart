@@ -166,8 +166,8 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
   Widget build(BuildContext context) {
     final type = widget.type;
     if (type == null) {
-      return Scaffold(
-        appBar: AppBar(),
+      return MScaffold(
+        appBar: const MAppBar(),
         body: Center(child: Text(widget.name)),
       );
     }
@@ -218,11 +218,10 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
             )
           : SizedBox(
               width: 220,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+              child: MButton(
+                label: context.l10n.media.openWith,
                 onPressed: () => _open(title),
                 icon: const Icon(LucideIcons.externalLink),
-                label: Text(context.l10n.media.openWith, textAlign: .center),
               ),
             ),
     );
@@ -270,6 +269,7 @@ class _DetailScaffold extends StatelessWidget {
           excludeSemantics: true,
           onTap: rename,
           child: MInkWell(
+            semanticButton: false,
             borderRadius: AppBorderRadius.mediumBorderRadius,
             onTap: rename,
             child: Padding(
@@ -314,11 +314,11 @@ class _DetailScaffold extends StatelessWidget {
         const Spacer(),
       ],
     );
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         actions: [
           Builder(
-            builder: (anchor) => IconButton(
+            builder: (anchor) => MIconButton(
               icon: const Icon(LucideIcons.share2),
               tooltip: context.l10n.share.share,
               onPressed: () => share(anchor),
@@ -471,18 +471,14 @@ class _AudioActionState extends State<_AudioAction>
           ],
         ),
         const SizedBox(height: 8),
-        IconButton.filled(
-          style: IconButton.styleFrom(
-            fixedSize: const Size.square(64),
-            shape: const CircleBorder(),
-          ),
+        MIconButton(
+          tone: .filled,
+          diameter: 64,
+          shape: .circle,
           tooltip: progress.playing
               ? context.l10n.ui.pause
               : context.l10n.ui.play,
-          icon: Icon(
-            progress.playing ? LucideIcons.pause : LucideIcons.play,
-            color: context.theme.colors.onPrimary,
-          ),
+          icon: Icon(progress.playing ? LucideIcons.pause : LucideIcons.play),
           onPressed: () => _enqueue(),
         ),
       ],

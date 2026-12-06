@@ -88,8 +88,8 @@ class _LanReceivePageState extends ConsumerState<LanReceivePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.sync.lanReceiveTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.sync.lanReceiveTitle)),
       body: _startError != null
           ? Center(
               child: Padding(
@@ -101,7 +101,7 @@ class _LanReceivePageState extends ConsumerState<LanReceivePage> {
               ),
             )
           : !_ready
-          ? const Center(child: CircularProgressIndicator())
+          ? const MSpinner.page()
           : ListView(
               padding: const .fromLTRB(20, 8, 20, 32),
               children: [
@@ -125,7 +125,7 @@ class _LanReceivePageState extends ConsumerState<LanReceivePage> {
                 Center(
                   child: Text(
                     context.l10n.sync.lanPinHelp,
-                    style: context.theme.typography.bodySmall.outline,
+                    style: context.theme.typography.bodySmall.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -207,10 +207,9 @@ class _StatusLine extends StatelessWidget {
           const SizedBox(height: 12),
           SizedBox(
             width: 220,
-            child: LinearProgressIndicator(
+            child: MProgressBar(
               value: (total != null && total > 0) ? received / total : null,
-              minHeight: 8,
-              borderRadius: .circular(999),
+              height: MProgressBar.thick,
             ),
           ),
           const SizedBox(height: 8),
@@ -249,7 +248,7 @@ class _StatusLine extends StatelessWidget {
                 : context.l10n.sync.lanDoneHint,
             style: report.failed > 0 || report.cancelled
                 ? typography.bodySmall.error
-                : typography.bodySmall.outline,
+                : typography.bodySmall.onSurfaceVariant,
           ),
         ],
       ),
@@ -271,7 +270,7 @@ class _StatusLine extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 context.l10n.sync.lanFailedHint,
-                style: typography.bodySmall.outline,
+                style: typography.bodySmall.onSurfaceVariant,
               ),
             ],
           ],
@@ -333,7 +332,7 @@ class _AddressCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             context.l10n.sync.lanReceiveHint,
-            style: typography.bodySmall.outline,
+            style: typography.bodySmall.onSurfaceVariant,
           ),
         ],
       ),
@@ -350,28 +349,23 @@ class _AddressChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      borderRadius: .circular(10),
-      child: MInkWell(
-        borderRadius: .circular(10),
-        onTap: () => onCopy(address),
-        child: Padding(
-          padding: const .symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: .min,
-            children: [
-              Text(
-                address,
-                style: context.theme.typography.bodyMedium.onSurface.copyWith(
-                  fontFamily: 'monospace',
-                  fontFeatures: const [.tabularFigures()],
-                ),
+    return MSurface(
+      onTap: () => onCopy(address),
+      child: Padding(
+        padding: const .symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          mainAxisSize: .min,
+          children: [
+            Text(
+              address,
+              style: context.theme.typography.bodyMedium.onSurface.copyWith(
+                fontFamily: 'monospace',
+                fontFeatures: const [.tabularFigures()],
               ),
-              const SizedBox(width: 6),
-              Icon(LucideIcons.copy, size: 14, color: scheme.onSurfaceVariant),
-            ],
-          ),
+            ),
+            const SizedBox(width: 6),
+            Icon(LucideIcons.copy, size: 14, color: scheme.onSurfaceVariant),
+          ],
         ),
       ),
     );

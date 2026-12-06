@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:mui/mui.dart';
 
+import 'content_defaults.dart';
+
 class MAdaptiveRoot extends StatelessWidget {
   const MAdaptiveRoot({
     super.key,
@@ -15,7 +17,9 @@ class MAdaptiveRoot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MInputScope(
-    child: MWindowClassScope(child: _DensityObserver(root: this)),
+    child: MWindowClassScope(
+      child: ContentDefaults(child: _DensityObserver(root: this)),
+    ),
   );
 }
 
@@ -99,28 +103,4 @@ class _DensityObserverState extends State<_DensityObserver> {
 
   @override
   Widget build(BuildContext context) => widget.root.child;
-}
-
-abstract final class MuiThemeAnimation {
-  /// Returns [AnimationStyle.noAnimation] when [next] differs from [previous]
-  /// only in density, so geometry switches in a single frame instead of being
-  /// interpolated by `AnimatedTheme`; returns null otherwise (keep the app's
-  /// normal theme animation, e.g. for brightness or accent changes).
-  ///
-  /// Both themes are expected to come from `buildMuiTheme`, so density-only is
-  /// decided from the inputs that theme projects: tokens (with density
-  /// normalised), color scheme, text theme and brightness.
-  static AnimationStyle? forDensityChange(ThemeData previous, ThemeData next) {
-    final before = previous.extension<MuiTokens>();
-    final after = next.extension<MuiTokens>();
-    if (before == null || after == null || before.density == after.density) {
-      return null;
-    }
-    final onlyDensity =
-        previous.brightness == next.brightness &&
-        previous.colorScheme == next.colorScheme &&
-        previous.textTheme == next.textTheme &&
-        before.copyWith(density: after.density) == after;
-    return onlyDensity ? AnimationStyle.noAnimation : null;
-  }
 }

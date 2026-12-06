@@ -212,6 +212,7 @@ class _WidthPickerState extends State<WidthPicker> {
           onIncrease: () => _step(1),
           onDecrease: () => _step(-1),
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: .opaque,
             onTapUp: (d) {
               _preview(at(d.localPosition));
@@ -227,31 +228,10 @@ class _WidthPickerState extends State<WidthPicker> {
             child: SizedBox(
               height: 40,
               child: Center(
-                child: IgnorePointer(
-                  child: ExcludeSemantics(
-                    child: SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        trackHeight: 3,
-                        activeTrackColor: colors.primary,
-                        inactiveTrackColor: colors.surfaceContainerHighest,
-                        thumbColor: colors.primary,
-                        trackShape: const RoundedRectSliderTrackShape(),
-                        thumbShape: const RoundSliderThumbShape(
-                          enabledThumbRadius: 7,
-                          elevation: 0,
-                          pressedElevation: 0,
-                        ),
-                        overlayShape: SliderComponentShape.noOverlay,
-                      ),
-                      child: Slider(
-                        value: value.toDouble(),
-                        min: _minPercent.toDouble(),
-                        max: _maxPercent.toDouble(),
-                        padding: .zero,
-                        onChanged: (_) {},
-                      ),
-                    ),
-                  ),
+                child: MSlider.compact(
+                  value: value.toDouble(),
+                  min: _minPercent.toDouble(),
+                  max: _maxPercent.toDouble(),
                 ),
               ),
             ),

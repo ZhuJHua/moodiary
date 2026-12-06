@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:custom_refresh_indicator/custom_refresh_indicator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 Widget _host({
   MRefreshCallback? refresh,
@@ -11,17 +12,12 @@ Widget _host({
   Future<bool> Function()? loadMore,
   Object? paginationKey,
   int rows = 30,
-}) => MaterialApp(
-  theme: buildMuiTheme(brightness: .light),
+}) => MuiTestApp(
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(disableAnimations: still),
     child: child!,
   ),
-  localizationsDelegates: const [
-    ...GlobalMaterialLocalizations.delegates,
-    GlobalMuiLocalizations.delegate,
-  ],
-  home: Scaffold(
+  home: MScaffold(
     body: MRefresh(
       onRefresh: refresh,
       refreshEnabled: enabled,

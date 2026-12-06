@@ -1,34 +1,31 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 final _theme = buildMuiTheme(brightness: .light);
 
 Future<void> _pump(WidgetTester tester, MCallout callout) => tester.pumpWidget(
-  MaterialApp(
+  MuiTestApp(
     theme: _theme,
-    localizationsDelegates: const [GlobalMuiLocalizations.delegate],
-    home: Scaffold(body: callout),
+    home: MScaffold(body: callout),
   ),
 );
 
 void main() {
   testWidgets('each level picks its icon and accent', (tester) async {
-    final theme = MuiThemeData(_theme);
     for (final (level, icon, color) in [
-      (
-        MCalloutLevel.info,
-        LucideIcons.info,
-        theme.colors.harmonize(theme.info),
-      ),
-      (MCalloutLevel.success, LucideIcons.circleCheck, theme.success),
-      (MCalloutLevel.warning, LucideIcons.triangleAlert, theme.warning),
-      (MCalloutLevel.error, LucideIcons.circleAlert, theme.colors.error),
+      (MCalloutLevel.info, LucideIcons.info, _theme.info),
+      (MCalloutLevel.success, LucideIcons.circleCheck, _theme.success),
+      (MCalloutLevel.warning, LucideIcons.triangleAlert, _theme.warning),
+      (MCalloutLevel.error, LucideIcons.circleAlert, _theme.colors.error),
     ]) {
       await _pump(tester, MCallout(level: level, message: 'Body'));
       expect(tester.widget<Icon>(find.byIcon(icon)).color, color);
     }
-    expect(find.byType(TextButton), findsNothing);
-    expect(find.byType(IconButton), findsNothing);
+    expect(
+      find.semantics.byPredicate((node) => node.flagsCollection.isButton),
+      findsNothing,
+    );
   });
 
   testWidgets('title, action and dismiss', (tester) async {

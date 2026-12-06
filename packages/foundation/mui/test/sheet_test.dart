@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
 
@@ -7,23 +8,17 @@ void main() {
   Widget host(void Function(BuildContext context) onReady) {
     final body = Builder(
       builder: (context) => Center(
-        child: TextButton(
+        child: MButton(
+          variant: .plain,
           onPressed: () => onReady(context),
-          child: const Text('open'),
+          label: 'open',
         ),
       ),
     );
-    return MuiTheme(
-      data: _mui,
-      child: MaterialApp(
-        locale: const Locale('zh'),
-        localizationsDelegates: const [
-          ...GlobalMaterialLocalizations.delegates,
-          GlobalMuiLocalizations.delegate,
-        ],
-        supportedLocales: const [Locale('zh'), Locale('en')],
-        home: Scaffold(body: body),
-      ),
+    return MuiTestApp(
+      theme: _mui,
+      locale: const Locale('zh'),
+      home: MScaffold(body: body),
     );
   }
 
@@ -169,12 +164,14 @@ void main() {
               await MSheet.show<String>(
                 context,
                 builder: (context) => Column(
+                  key: const ValueKey('draft form'),
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    TextField(onChanged: (text) => draft = text),
-                    TextButton(
+                    MField(onChanged: (text) => draft = text),
+                    MButton(
+                      variant: .plain,
                       onPressed: () => Navigator.pop(context, draft),
-                      child: const Text('Save'),
+                      label: 'Save',
                     ),
                   ],
                 ),
@@ -183,19 +180,14 @@ void main() {
           }),
         );
         await open(tester);
-        final card = find
-            .ancestor(
-              of: find.byType(TextField),
-              matching: find.byType(Material),
-            )
-            .first;
-        expect(tester.getRect(card).center, const Offset(400, 300));
+        final card = find.byKey(const ValueKey('draft form'));
+        expect(tester.getRect(card).center, const Offset(400, 308));
         expect(tester.getSize(card).width, 560);
-        await tester.enterText(find.byType(TextField), 'draft');
+        await tester.enterText(find.byType(MField), 'draft');
         for (final width in [360.0, 900.0]) {
           tester.view.physicalSize = Size(width, 600);
           await tester.pumpAndSettle();
-          expect(find.byType(Dialog), findsOneWidget);
+          expect(tester.getRect(card).center, Offset(width / 2, 308));
           expect(find.text('draft'), findsOneWidget);
           expect(results, isEmpty);
         }
@@ -295,10 +287,10 @@ void main() {
     testWidgets('路由名用「底部弹窗」而不是遮罩的「关闭」', (tester) async {
       compact(tester);
       final handle = tester.ensureSemantics();
-      late MaterialLocalizations localizations;
+      late MuiLocalizationsData localizations;
       await tester.pumpWidget(
         host((context) {
-          localizations = .of(context);
+          localizations = context.muiL10n;
           MSheet.show<void>(
             context,
             builder: (_) => const MSheetScaffold<void>(
@@ -331,11 +323,20 @@ void main() {
       );
       await open(tester);
 
-      bool selectedOf(String label) =>
-          tester.getSemantics(find.text(label)).flagsCollection.isSelected ==
-          .isTrue;
-      expect(selectedOf('WebDAV'), isTrue);
-      expect(selectedOf('S3 / MinIO'), isFalse);
+      for (final (label, selected) in [
+        ('WebDAV', true),
+        ('S3 / MinIO', false),
+      ]) {
+        final node = tester.getSemantics(find.text(label));
+        expect(find.semantics.byLabel(label).evaluate().single.id, node.id);
+        expect(node.flagsCollection.isSelected == .isTrue, selected);
+        expect(node.flagsCollection.isChecked == .isTrue, selected);
+        expect(node.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
+        expect(node.flagsCollection.isButton, isFalse);
+      }
+      tester.semantics.tap(find.semantics.byLabel('WebDAV'));
+      await tester.pumpAndSettle();
+      expect(find.text('同步方式'), findsNothing);
       handle.dispose();
     });
   });
@@ -508,78 +509,110 @@ void main() {
   );
 
   group('MField', () {
-    Widget fieldHost(Widget child) => MuiTheme(
-      data: _mui,
-      child: MaterialApp(
-        locale: const Locale('zh'),
-        localizationsDelegates: const [
-          ...GlobalMaterialLocalizations.delegates,
-          GlobalMuiLocalizations.delegate,
-        ],
-        supportedLocales: const [Locale('zh'), Locale('en')],
-        home: Scaffold(body: child),
+    Widget fieldHost(Widget child) => MuiTestApp(
+      theme: _mui,
+      locale: const Locale('zh'),
+      home: MScaffold(
+        body: Align(alignment: Alignment.topLeft, child: child),
       ),
     );
 
     testWidgets('有内容才出清除键，点了清空', (tester) async {
       final controller = TextEditingController();
+      final focus = FocusNode();
+      final changes = <String>[];
       addTearDown(controller.dispose);
+      addTearDown(focus.dispose);
       await tester.pumpWidget(
-        fieldHost(MField(controller: controller, label: '服务器地址')),
+        fieldHost(
+          MField(
+            controller: controller,
+            focusNode: focus,
+            label: '服务器地址',
+            onChanged: (value) {
+              expect(controller.text, value);
+              changes.add(value);
+            },
+          ),
+        ),
       );
 
       expect(find.text('服务器地址'), findsOneWidget);
       expect(find.byIcon(LucideIcons.x), findsNothing);
 
-      await tester.enterText(find.byType(TextField), 'https://dav.example.com');
+      await tester.enterText(
+        find.byType(EditableText),
+        'https://dav.example.com',
+      );
       await tester.pump();
       expect(find.byIcon(LucideIcons.x), findsOneWidget);
+      controller.text = 'https://other.example.com';
+      await tester.pump();
 
       await tester.tap(find.byIcon(LucideIcons.x));
       await tester.pump();
       expect(controller.text, isEmpty);
+      expect(changes, ['https://dav.example.com', '']);
+      expect(focus.hasPrimaryFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
       expect(find.byIcon(LucideIcons.x), findsNothing);
     });
 
-    testWidgets('plain 档撤掉填充与全部六条边框', (tester) async {
-      final controller = TextEditingController();
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(
-        fieldHost(MField(controller: controller, variant: MFieldVariant.plain)),
+    for (final variant in MFieldVariant.values) {
+      testWidgets(
+        '$variant paints its fill and focus/error borders without moving text',
+        (tester) async {
+          final focus = FocusNode();
+          addTearDown(focus.dispose);
+          for (final error in [null, 'Required']) {
+            await tester.pumpWidget(
+              fieldHost(
+                MField(variant: variant, focusNode: focus, errorText: error),
+              ),
+            );
+            for (final focused in [false, true]) {
+              if (focused) {
+                focus.requestFocus();
+              } else {
+                focus.unfocus();
+              }
+              await tester.pumpAndSettle();
+              final frame = find.byType(TextSelectionGestureDetector);
+              final theme = tester.element(frame).theme;
+              final editor = tester.getRect(find.byType(EditableText));
+              if (variant == MFieldVariant.plain) {
+                expect(tester.getRect(frame), editor);
+                expect(
+                  frame,
+                  isNot(
+                    paints..rrect(color: theme.colors.surfaceContainerHighest),
+                  ),
+                );
+                expect(frame, isNot(paints..drrect()));
+              } else {
+                expect(editor.left, greaterThan(tester.getRect(frame).left));
+                expect(
+                  frame,
+                  paints..rrect(color: theme.colors.surfaceContainerHighest),
+                );
+                if (error != null || focused) {
+                  expect(
+                    frame,
+                    paints..drrect(
+                      color: error == null
+                          ? theme.colors.primary
+                          : theme.colors.error,
+                    ),
+                  );
+                } else {
+                  expect(frame, isNot(paints..drrect()));
+                }
+              }
+            }
+          }
+        },
       );
-
-      final decoration = tester
-          .widget<TextField>(find.byType(TextField))
-          .decoration!;
-      expect(decoration.filled, isFalse);
-      expect(decoration.isCollapsed, isTrue);
-      expect(decoration.contentPadding, EdgeInsets.zero);
-      for (final border in [
-        decoration.border,
-        decoration.enabledBorder,
-        decoration.disabledBorder,
-        decoration.focusedBorder,
-        decoration.errorBorder,
-        decoration.focusedErrorBorder,
-      ]) {
-        expect(border, InputBorder.none);
-      }
-    });
-
-    testWidgets('filled 档不覆盖主题的填充与边框', (tester) async {
-      final controller = TextEditingController();
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(fieldHost(MField(controller: controller)));
-
-      final decoration = tester
-          .widget<TextField>(find.byType(TextField))
-          .decoration!;
-      expect(decoration.filled, isNull);
-      expect(decoration.isCollapsed, isNull);
-      expect(decoration.contentPadding, isNull);
-      expect(decoration.enabledBorder, isNull);
-      expect(decoration.focusedBorder, isNull);
-    });
+    }
 
     testWidgets('showClear: false 收起清除键但留下密码眼睛', (tester) async {
       final controller = TextEditingController(text: '255');
@@ -622,16 +655,17 @@ void main() {
 
       expect(find.byIcon(LucideIcons.x), findsNothing);
       expect(find.byIcon(LucideIcons.eyeOff), findsOneWidget);
+      final input = find.byType(EditableText);
       expect(
-        tester.widget<TextField>(find.byType(TextField)).obscureText,
-        isTrue,
+        tester.getSemantics(input),
+        isSemantics(isObscured: true, value: '••••••'),
       );
 
       await tester.tap(find.byIcon(LucideIcons.eyeOff));
       await tester.pump();
       expect(
-        tester.widget<TextField>(find.byType(TextField)).obscureText,
-        isFalse,
+        tester.getSemantics(input),
+        isSemantics(isObscured: false, value: 'secret'),
       );
     });
 
@@ -653,12 +687,14 @@ void main() {
         ),
       );
 
-      final field = tester.widget<TextField>(find.byType(TextField));
-      expect(field.expands, isTrue);
-      expect(field.maxLines, isNull);
-      expect(field.minLines, isNull);
-      expect(field.textAlignVertical, TextAlignVertical.top);
-      expect(tester.getSize(find.byType(TextField)).height, 300);
+      final render = tester
+          .state<EditableTextState>(find.byType(EditableText))
+          .renderEditable;
+      expect(
+        render.getLocalRectForCaret(const TextPosition(offset: 0)).center.dy,
+        lessThan(render.preferredLineHeight),
+      );
+      expect(tester.getSize(find.byType(EditableText)).height, 300);
     });
 
     testWidgets('maxLines: null 不限行数但不撑满', (tester) async {
@@ -667,10 +703,15 @@ void main() {
       await tester.pumpWidget(
         fieldHost(MField(controller: controller, maxLines: null)),
       );
-      final field = tester.widget<TextField>(find.byType(TextField));
-      expect(field.maxLines, isNull);
-      expect(field.expands, isFalse);
-      expect(field.minLines, 1);
+      final input = find.byType(EditableText);
+      final lineHeight = tester
+          .state<EditableTextState>(input)
+          .renderEditable
+          .preferredLineHeight;
+      expect(tester.getSize(input).height, closeTo(lineHeight, 1));
+      await tester.enterText(input, List.filled(8, '日记').join('\n'));
+      await tester.pump();
+      expect(tester.getSize(input).height, closeTo(lineHeight * 8, 1));
     });
 
     testWidgets('密码框即使开了 expands 也不多行', (tester) async {
@@ -689,9 +730,19 @@ void main() {
           ),
         ),
       );
-      final field = tester.widget<TextField>(find.byType(TextField));
-      expect(field.expands, isFalse);
-      expect(field.maxLines, 1);
+      final input = find.byType(EditableText);
+      await tester.enterText(input, 'a' * 200);
+      await tester.pumpAndSettle();
+      final render = tester.state<EditableTextState>(input).renderEditable;
+      expect(
+        tester.getSize(input).height,
+        closeTo(render.preferredLineHeight, 1),
+      );
+      expect(render.offset.pixels, greaterThan(0));
+      expect(
+        tester.getSemantics(input),
+        isSemantics(isMultiline: false, isObscured: true),
+      );
     });
 
     testWidgets('禁用时尾部槽位一并消失', (tester) async {

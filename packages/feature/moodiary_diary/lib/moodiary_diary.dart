@@ -1,7 +1,6 @@
 library;
 
 import 'package:moodiary_router/moodiary_router.dart';
-import 'package:mui/mui.dart';
 
 import 'src/presentation/calendar/calendar_page.dart';
 import 'src/presentation/category/category_manager_page.dart';
@@ -27,52 +26,51 @@ export 'src/presentation/widget/feed_view.dart';
 export 'src/presentation/widget/timeline_view.dart';
 export 'src/presentation/widget/view_mode_sheet.dart';
 
-MaterialPage<void> _diaryPage(GoRouterState state) => MaterialPage<void>(
-  key: state.pageKey,
-  name: state.name ?? state.path,
-  arguments: <String, String>{
-    ...state.pathParameters,
-    ...state.uri.queryParameters,
-  },
-  restorationId: state.pageKey.value,
-  allowSnapshotting: false,
-  child: DiaryPage.fromRoute(state),
-);
-
 List<RouteBase> diaryRoutes() => [
-  GoRoute(
+  moodiaryRoute(
     path: MoodInsightsRoute.path,
     builder: (_, state) => MoodInsightsPage.fromRoute(state),
   ),
-  GoRoute(
+  moodiaryRoute(
     path: NewDiaryRoute.path,
-    pageBuilder: (_, state) => _diaryPage(state),
+    allowSnapshotting: false,
+    builder: (_, state) => DiaryPage.fromRoute(state),
   ),
-  GoRoute(path: DiaryRoute.path, pageBuilder: (_, state) => _diaryPage(state)),
-  GoRoute(
+  moodiaryRoute(
+    path: DiaryRoute.path,
+    allowSnapshotting: false,
+    builder: (_, state) => DiaryPage.fromRoute(state),
+  ),
+  moodiaryRoute(
     path: DiarySearchRoute.path,
     builder: (_, _) => const DiarySearchPage(),
   ),
-  GoRoute(path: RecycleRoute.path, builder: (_, _) => const RecyclePage()),
-  GoRoute(
+  moodiaryRoute(
+    path: RecycleRoute.path,
+    builder: (_, _) => const RecyclePage(),
+  ),
+  moodiaryRoute(
     path: CategoryManagerRoute.path,
     builder: (_, _) => const CategoryManagerPage(),
   ),
-  GoRoute(
+  moodiaryRoute(
     path: TagManagerRoute.path,
     builder: (_, state) => TagManagerPage.fromRoute(state),
   ),
-  GoRoute(
+  moodiaryRoute(
     path: PlaceManagerRoute.path,
     builder: (_, _) => const PlaceManagerPage(),
   ),
-  GoRoute(path: MapRoute.path, builder: (_, _) => const MapPage()),
-  GoRoute(path: CalendarRoute.path, builder: (_, _) => const CalendarPage()),
-  GoRoute(
+  moodiaryRoute(path: MapRoute.path, builder: (_, _) => const MapPage()),
+  moodiaryRoute(
+    path: CalendarRoute.path,
+    builder: (_, _) => const CalendarPage(),
+  ),
+  moodiaryRoute(
     path: DiaryManagerRoute.path,
     builder: (_, _) => const DiaryManagerPage(),
   ),
-  GoRoute(
+  moodiaryRoute(
     path: DiaryGraphRoute.path,
     builder: (_, state) => state.params['diary_id'] == null
         ? const DiaryGraphPage()

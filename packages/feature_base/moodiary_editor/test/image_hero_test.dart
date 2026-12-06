@@ -10,6 +10,7 @@ import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:mui/testing.dart';
 
 Future<ui.Image> _seedImage(WidgetTester tester, String path) async {
   final image = (await tester.runAsync(() async {
@@ -136,15 +137,8 @@ void main() {
           });
           await tester.pumpWidget(
             TranslationProvider(
-              child: MaterialApp(
-                theme: buildMuiTheme(brightness: Brightness.light),
-                localizationsDelegates: const [
-                  ...GlobalMaterialLocalizations.delegates,
-                  GlobalMuiLocalizations.delegate,
-                ],
-                builder: (_, child) =>
-                    MaterialUiCompatibilityBridge(child: child!),
-                home: Scaffold(
+              child: MuiTestApp(
+                home: MScaffold(
                   body: Builder(
                     builder: (context) {
                       editorContext = context;

@@ -3,12 +3,13 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
-final ThemeData _mui = buildMuiTheme(brightness: Brightness.light);
+final _mui = buildMuiTheme(brightness: Brightness.light);
 
-Widget host(Widget child) => MaterialApp(
+Widget host(Widget child) => MuiTestApp(
   theme: _mui,
-  home: Scaffold(body: Center(child: child)),
+  home: MScaffold(body: Center(child: child)),
 );
 
 Color? overlayColorOf(WidgetTester tester, Finder inkWell) {
@@ -409,7 +410,7 @@ void main() {
             .fold<int>(0, (total, child) => total + count(child));
     int nodes() => count(
       tester
-          .renderObject(find.byType(Scaffold))
+          .renderObject(find.byType(MScaffold))
           .owner!
           .semanticsOwner!
           .rootSemanticsNode!,
@@ -447,6 +448,26 @@ void main() {
     expect(level(tester, finder), inExclusiveRange(0, 1), reason: '要淡出，不是硬切');
     await tester.pumpAndSettle();
     expect(level(tester, finder), 0);
+  });
+
+  testWidgets('reduced motion releases pressed feedback immediately', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: MInkWell(onTap: () {}, child: const Text('Press')),
+        ),
+      ),
+    );
+    final ink = find.byType(MInkWell);
+    final gesture = await tester.startGesture(tester.getCenter(ink));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(isPressed(tester, ink), isTrue);
+    await gesture.up();
+    await tester.pump();
+    expect(level(tester, ink), 0);
   });
 
   testWidgets('按住超过 100ms 再松手立刻开始淡出', (tester) async {
@@ -496,7 +517,7 @@ void main() {
       ),
     );
     final finder = find.byType(MInkWell);
-    final pressed = MuiTheme.viewOf(_mui).states.pressedContentOpacity;
+    final pressed = _mui.states.pressedContentOpacity;
     expect(
       find.descendant(of: finder, matching: find.byType(ColoredBox)),
       findsNothing,

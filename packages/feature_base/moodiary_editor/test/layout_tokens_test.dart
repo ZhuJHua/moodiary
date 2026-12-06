@@ -13,9 +13,9 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final style = buildEditorStyle(
-      colors: const ColorScheme.light(
-        surfaceContainer: Color(0xff112233),
-        surfaceContainerHigh: Color(0xff445566),
+      colors: buildMuiTheme(brightness: .light).colors.copyWith(
+        surfaceContainer: const Color(0xff112233),
+        surfaceContainerHigh: const Color(0xff445566),
       ),
       brightness: Brightness.light,
     );

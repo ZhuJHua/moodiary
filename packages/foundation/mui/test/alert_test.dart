@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
 
@@ -10,24 +11,17 @@ void main() {
   Widget host(void Function(BuildContext context) onReady) {
     final body = Builder(
       builder: (context) => Center(
-        child: TextButton(
+        child: MButton(
+          variant: .plain,
           onPressed: () => onReady(context),
-          child: const Text('open'),
+          label: 'open',
         ),
       ),
     );
-    return MuiTheme(
-      data: _mui,
-      child: MaterialApp(
-        theme: _mui,
-        locale: const Locale('zh'),
-        localizationsDelegates: const [
-          ...GlobalMaterialLocalizations.delegates,
-          GlobalMuiLocalizations.delegate,
-        ],
-        supportedLocales: const [Locale('zh'), Locale('en')],
-        home: Scaffold(body: body),
-      ),
+    return MuiTestApp(
+      theme: _mui,
+      locale: const Locale('zh'),
+      home: MScaffold(body: body),
     );
   }
 
@@ -37,11 +31,75 @@ void main() {
   }
 
   Color backgroundOf(WidgetTester tester, String label) {
-    final button = tester.widget<FilledButton>(
-      find.ancestor(of: find.text(label), matching: find.byType(FilledButton)),
+    final box = tester.widget<DecoratedBox>(
+      find
+          .ancestor(of: find.text(label), matching: find.byType(DecoratedBox))
+          .first,
     );
-    return button.style!.backgroundColor!.resolve(<WidgetState>{})!;
+    return (box.decoration as BoxDecoration).color!;
   }
+
+  testWidgets('progress can finish before its first frame', (tester) async {
+    late MProgressHandle<int> handle;
+    var starts = 0;
+    await tester.pumpWidget(
+      host((context) {
+        handle = MAlert.progress(
+          context,
+          title: 'busy',
+          onShown: () => starts++,
+        );
+        handle.close(1);
+        handle.close(2);
+      }),
+    );
+    await open(tester);
+    expect(await handle.result, 1);
+    expect(starts, 0);
+    expect(find.text('busy'), findsNothing);
+    expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('root alert and popover paint the local dark surface', (
+    tester,
+  ) async {
+    final dark = buildMuiTheme(brightness: .dark);
+    await tester.pumpWidget(
+      MuiTestApp(
+        home: Navigator(
+          onGenerateRoute: (_) => MPageRoute<void>(
+            builder: (_) => MuiTheme(
+              data: dark,
+              child: const Center(child: Text('trigger')),
+            ),
+          ),
+        ),
+      ),
+    );
+    final trigger = tester.element(find.text('trigger'));
+    final root = Navigator.of(trigger, rootNavigator: true);
+    for (final alert in [true, false]) {
+      final result = alert
+          ? MAlert.show<void>(trigger, title: 'content', actions: const [])
+          : MPopover.show<void>(
+              trigger,
+              rootNavigator: true,
+              anchor: trigger,
+              builder: (_) => const Text('content'),
+            );
+      await tester.pumpAndSettle();
+      final content = tester.element(find.text('content'));
+      expect(ModalRoute.of(content)!.navigator, same(root));
+      expect(content.theme.brightness, dark.brightness);
+      expect(
+        MSurface.backgroundColorOf(content),
+        dark.colors.surfaceContainerHigh,
+      );
+      root.pop();
+      await tester.pumpAndSettle();
+      await result;
+    }
+  });
 
   group('MAlert.confirm', () {
     testWidgets('确认返回 true，取消返回 false', (tester) async {
@@ -99,11 +157,8 @@ void main() {
       await open(tester);
 
       expect(find.byIcon(LucideIcons.triangleAlert), findsOneWidget);
-      expect(backgroundOf(tester, '删除'), _mui.colorScheme.error);
-      expect(
-        backgroundOf(tester, '取消'),
-        _mui.colorScheme.surfaceContainerHighest,
-      );
+      expect(backgroundOf(tester, '删除'), _mui.colors.error);
+      expect(backgroundOf(tester, '取消'), _mui.colors.surfaceContainerHighest);
     });
 
     testWidgets('非破坏性确认用 primary 色且不加图标', (tester) async {
@@ -116,7 +171,7 @@ void main() {
       await open(tester);
 
       expect(find.byIcon(LucideIcons.triangleAlert), findsNothing);
-      expect(backgroundOf(tester, '开始修复'), _mui.colorScheme.primary);
+      expect(backgroundOf(tester, '开始修复'), _mui.colors.primary);
     });
 
     testWidgets('barrierDismissible: false 时点遮罩不关闭', (tester) async {
@@ -138,14 +193,9 @@ void main() {
   });
 
   group('MAlert acknowledgeLabel', () {
-    bool enabledOf(WidgetTester tester, String label) => tester
-        .widget<FilledButton>(
-          find.ancestor(
-            of: find.text(label),
-            matching: find.byType(FilledButton),
-          ),
-        )
-        .enabled;
+    bool enabledOf(WidgetTester tester, String label) =>
+        tester.getSemantics(find.text(label)).flagsCollection.isEnabled ==
+        .isTrue;
 
     testWidgets('未勾选时确认禁用，勾选后才可确认', (tester) async {
       bool? result;
@@ -214,7 +264,13 @@ void main() {
 
       expect(
         tester.getSemantics(find.text('我了解')),
-        isSemantics(label: '我了解', hasCheckedState: true, isChecked: false),
+        isSemantics(
+          label: '我了解',
+          hasCheckedState: true,
+          isChecked: false,
+          hasTapAction: true,
+          isButton: false,
+        ),
       );
       handle.dispose();
     });
@@ -230,7 +286,7 @@ void main() {
       );
 
       await open(tester);
-      await tester.enterText(find.byType(TextField), '  旅行  ');
+      await tester.enterText(find.byType(EditableText), '  旅行  ');
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
       expect(result, '旅行', reason: 'trim 默认开');
@@ -255,7 +311,7 @@ void main() {
       );
 
       await open(tester);
-      await tester.enterText(find.byType(TextField), ' pw ');
+      await tester.enterText(find.byType(EditableText), ' pw ');
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
       expect(result, ' pw ');
@@ -302,7 +358,7 @@ void main() {
       );
 
       await open(tester);
-      await tester.enterText(find.byType(TextField), 'wrong');
+      await tester.enterText(find.byType(EditableText), 'wrong');
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
 
@@ -310,12 +366,12 @@ void main() {
       expect(find.text('密码不正确，无法解密远端数据'), findsOneWidget);
       expect(find.text('远端备份已加密'), findsOneWidget);
       expect(
-        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
         'wrong',
         reason: '失败后已输入内容要留住',
       );
 
-      await tester.enterText(find.byType(TextField), 'right');
+      await tester.enterText(find.byType(EditableText), 'right');
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
 
@@ -337,15 +393,16 @@ void main() {
       );
 
       await open(tester);
-      await tester.enterText(find.byType(TextField), 'x');
+      await tester.enterText(find.byType(EditableText), 'x');
       await tester.tap(find.text('确认'));
       await tester.pump();
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      final cancel = tester.widget<FilledButton>(
-        find.ancestor(of: find.text('取消'), matching: find.byType(FilledButton)),
+      expect(find.byType(MSpinner), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('取消')).flagsCollection.isEnabled ==
+            .isFalse,
+        isTrue,
       );
-      expect(cancel.onPressed, isNull);
 
       gate.complete(null);
       await tester.pumpAndSettle();
@@ -372,7 +429,7 @@ void main() {
       );
 
       await open(tester);
-      await tester.enterText(find.byType(TextField), '12a3');
+      await tester.enterText(find.byType(EditableText), '12a3');
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
       expect(result, '123', reason: 'digitsOnly 生效');
@@ -394,7 +451,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('请输入数字'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), '7');
+      await tester.enterText(find.byType(EditableText), '7');
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
       expect(find.text('生成数量'), findsNothing);
@@ -417,7 +474,10 @@ void main() {
       );
 
       await open(tester);
-      expect(find.byType(FilledButton), findsOneWidget);
+      expect(
+        find.semantics.byPredicate((node) => node.flagsCollection.isButton),
+        findsOne,
+      );
 
       await tester.tap(find.text('好'));
       await tester.pumpAndSettle();
@@ -500,10 +560,11 @@ void main() {
         MAction(label: '删除', value: 1, enabled: false),
       ]);
 
-      final button = tester.widget<FilledButton>(
-        find.ancestor(of: find.text('删除'), matching: find.byType(FilledButton)),
+      expect(
+        tester.getSemantics(find.text('删除')).flagsCollection.isEnabled ==
+            .isFalse,
+        isTrue,
       );
-      expect(button.onPressed, isNull);
     });
   });
 
@@ -647,11 +708,12 @@ void main() {
       await tester.tap(find.text('确定'));
       await tester.pump();
       expect(find.text('确定'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      final cancel = tester.widget<FilledButton>(
-        find.ancestor(of: find.text('取消'), matching: find.byType(FilledButton)),
+      expect(find.byType(MSpinner), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('取消')).flagsCollection.isEnabled ==
+            .isFalse,
+        isTrue,
       );
-      expect(cancel.onPressed, isNull);
       await tester.tapAt(const Offset(5, 5));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('新建地点'), findsOneWidget);
@@ -687,7 +749,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('新建地点'), findsOneWidget);
       expect(find.text('确定'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(MSpinner), findsNothing);
       expect(result, isNull);
 
       await tester.tap(find.text('取消'));

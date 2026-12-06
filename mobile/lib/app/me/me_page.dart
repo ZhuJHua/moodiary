@@ -53,8 +53,8 @@ class _MePageState extends ConsumerState<MePage> with RouteAware {
     final moodState = ref.watch(moodInsightsControllerProvider);
     final moods = moodState.value;
     final moodLoading = moodState.isLoading;
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.app.meTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.app.meTitle)),
       body: ListView(
         padding: .fromLTRB(
           12,
@@ -141,14 +141,11 @@ class _HeatmapCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
     final typo = context.theme.typography;
     final l10n = context.l10n;
     final data = stats;
 
-    return Card.filled(
-      color: colors.surfaceContainerLow,
-      margin: .zero,
+    return MSurface(
       child: Padding(
         padding: const .all(14),
         child: data == null || data.diaryCount == 0
@@ -293,7 +290,7 @@ class _Footer extends StatelessWidget {
             maxLines: 1,
             overflow: .ellipsis,
             style: day == null
-                ? typo.labelMedium.outline
+                ? typo.labelMedium.onSurfaceVariant
                 : typo.labelMedium.onSurfaceVariant,
           ),
         ),
@@ -315,9 +312,7 @@ class _StatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Card.filled(
-      color: context.theme.colors.surfaceContainerLow,
-      margin: .zero,
+    return MSurface(
       child: Padding(
         padding: const .symmetric(horizontal: 8, vertical: 14),
         child: Row(
@@ -431,28 +426,26 @@ class _RecallTile extends StatelessWidget {
     final colors = context.theme.colors;
     final typo = context.theme.typography;
     final enabled = onTap != null;
-    final fg = enabled ? colors.onSurface : colors.outline;
+    final disabled = colors.onSurface.withValues(
+      alpha: context.theme.states.disabledOpacity,
+    );
+    final fg = enabled ? colors.onSurface : disabled;
 
-    return Material(
-      color: colors.surfaceContainerLow,
-      borderRadius: const .all(.circular(18)),
-      clipBehavior: .antiAlias,
-      child: MInkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const .all(14),
-          child: Column(
-            crossAxisAlignment: .start,
-            children: [
-              Icon(
-                icon,
-                size: 20,
-                color: enabled ? colors.onSurfaceVariant : colors.outline,
-              ),
-              const SizedBox(height: 20),
-              Text(label, style: typo.bodyMedium.onSurface.copyWith(color: fg)),
-            ],
-          ),
+    return MSurface(
+      onTap: onTap,
+      child: Padding(
+        padding: const .all(14),
+        child: Column(
+          crossAxisAlignment: .start,
+          children: [
+            Icon(
+              icon,
+              size: 20,
+              color: enabled ? colors.onSurfaceVariant : disabled,
+            ),
+            const SizedBox(height: 20),
+            Text(label, style: typo.bodyMedium.onSurface.copyWith(color: fg)),
+          ],
         ),
       ),
     );
@@ -488,9 +481,7 @@ class _ManageRows extends StatelessWidget {
             ],
           );
 
-    return Card.filled(
-      color: colors.surfaceContainerLow,
-      margin: .zero,
+    return MSurface(
       child: Column(
         children: [
           MListTile(

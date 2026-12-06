@@ -14,8 +14,8 @@ class RouteErrorPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final l10n = context.l10n;
-    return Scaffold(
-      appBar: AppBar(),
+    return MScaffold(
+      appBar: const MAppBar(),
       body: Center(
         child: Padding(
           padding: const .symmetric(horizontal: 24),
@@ -47,9 +47,9 @@ class RouteErrorPage extends StatelessWidget {
                 ),
               ],
               const Gap(24),
-              FilledButton(
+              MButton(
+                label: l10n.app.routeErrorBackHome,
                 onPressed: () => const DiaryHomeRoute().go(context),
-                child: Text(l10n.app.routeErrorBackHome),
               ),
             ],
           ),

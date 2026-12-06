@@ -18,8 +18,8 @@ class AssistantSettingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.assistant.settingTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.assistant.settingTitle)),
       body: Padding(
         padding: const .symmetric(horizontal: 8.0),
         child: ValueListenableBuilder<bool>(
@@ -167,7 +167,8 @@ class _PersonalSectionState extends State<_PersonalSection> {
           title: l10n.assistant.memoryTitle,
           subtitle: l10n.assistant.memoryTileSubtitle,
           leading: const Icon(LucideIcons.brain),
-          trailing: Switch(
+          trailing: MSwitch(
+            semanticLabel: l10n.assistant.memoryTitle,
             value: memoryOn,
             onChanged: (v) {
               MoodiaryKVs.assistantMemoryEnabled.set(v);

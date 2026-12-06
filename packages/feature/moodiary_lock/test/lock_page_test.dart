@@ -7,6 +7,7 @@ import 'package:moodiary_lock/moodiary_lock.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
 
@@ -33,17 +34,10 @@ void main() {
   Widget host() => ProviderScope(
     retry: (_, _) => null,
     child: TranslationProvider(
-      child: MuiTheme(
-        data: _mui,
-        child: MaterialApp(
-          locale: const Locale('zh'),
-          localizationsDelegates: const [
-            ...GlobalMaterialLocalizations.delegates,
-            GlobalMuiLocalizations.delegate,
-          ],
-          supportedLocales: AppLocaleUtils.supportedLocales,
-          home: const LockPage(lockType: 'pause'),
-        ),
+      child: MuiTestApp(
+        theme: _mui,
+        locale: const Locale('zh'),
+        home: const LockPage(lockType: 'pause'),
       ),
     ),
   );

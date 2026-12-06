@@ -79,10 +79,10 @@ void main() {
       final afterHeading = tester.widget<EditorBody>(find.byType(EditorBody));
       expect(identical(before, afterHeading), isTrue);
       expect(
-        tester.widget<Scaffold>(find.byType(Scaffold).first).endDrawer,
+        tester.widget<MScaffold>(find.byType(MScaffold).first).endPanel,
         isNotNull,
       );
-      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+      final scaffold = tester.widget<MScaffold>(find.byType(MScaffold).first);
       final countMetadata = metadata('Heading')
           .forContentText('longer preview text');
       afterHeading.onMetadataChanged!(countMetadata);
@@ -94,7 +94,7 @@ void main() {
       expect(
         identical(
           scaffold,
-          tester.widget<Scaffold>(find.byType(Scaffold).first),
+          tester.widget<MScaffold>(find.byType(MScaffold).first),
         ),
         isTrue,
       );

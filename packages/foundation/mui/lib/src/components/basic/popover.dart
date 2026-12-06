@@ -23,6 +23,7 @@ class MPopover extends StatelessWidget {
     bool side = false,
     bool touchMenuAnchor = false,
     bool wrapSurface = true,
+    AnimationStyle? animationStyle,
   }) {
     final navigator = Navigator.of(context, rootNavigator: rootNavigator);
     final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
@@ -47,15 +48,17 @@ class MPopover extends StatelessWidget {
     }
     final above = rect.top > overlay.size.height - rect.bottom;
     final themes = InheritedTheme.capture(from: context, to: navigator.context);
+    final style = MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : animationStyle;
     return navigator.push(
-      RawDialogRoute<T>(
+      _PopoverRoute<T>(
+        style: style,
         barrierDismissible: barrierDismissible,
-        barrierColor: Colors.transparent,
-        barrierLabel: MaterialLocalizations.of(context)
-            .modalBarrierDismissLabel,
-        requestFocus: true,
-        traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
-        transitionBuilder: (_, _, _, child) => child,
+        barrierLabel: MuiLocalizations.of(
+          context,
+          allowFallback: true,
+        ).modalBarrierDismissLabel,
         pageBuilder: (context, animation, _) => CustomSingleChildLayout(
           delegate: _AnchorLayout(
             anchor: rect,
@@ -72,8 +75,8 @@ class MPopover extends StatelessWidget {
             animation: animation,
             builder: (context, child) {
               final curve = animation.status == AnimationStatus.reverse
-                  ? Curves.easeInCubic
-                  : Curves.easeOutCubic;
+                  ? style?.reverseCurve ?? Curves.easeInCubic
+                  : style?.curve ?? Curves.easeOutCubic;
               final progress = curve.transform(animation.value);
               return Opacity(
                 opacity: progress,
@@ -99,22 +102,35 @@ class MPopover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(
-      borderRadius ?? context.theme.containerRadius(.modal),
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: context.theme.elevations.high,
-      ),
-      child: Material(
-        color: backgroundColor ?? context.theme.colors.surfaceContainerHigh,
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      ),
+    return MSurface.floating(
+      level: .high,
+      color: backgroundColor,
+      radius: borderRadius ?? context.theme.containerRadius(.modal),
+      child: child,
     );
   }
+}
+
+class _PopoverRoute<T> extends RawDialogRoute<T> {
+  _PopoverRoute({
+    required this.style,
+    required super.barrierDismissible,
+    required super.barrierLabel,
+    required super.pageBuilder,
+  }) : super(
+         transitionDuration:
+             style?.duration ?? const Duration(milliseconds: 200),
+         barrierColor: MColors.transparent,
+         requestFocus: true,
+         traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+         transitionBuilder: (_, _, _, child) => child,
+       );
+
+  final AnimationStyle? style;
+
+  @override
+  Duration get reverseTransitionDuration =>
+      style?.reverseDuration ?? transitionDuration;
 }
 
 class _AnchorLayout extends SingleChildLayoutDelegate {

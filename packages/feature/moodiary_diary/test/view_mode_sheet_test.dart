@@ -20,9 +20,10 @@ void main() {
     return muiTestApp(
       Builder(
         builder: (context) => Center(
-          child: TextButton(
+          child: MButton(
+            variant: .plain,
             onPressed: () => ViewModeSheet.show(context),
-            child: const Text('open'),
+            label: 'open',
           ),
         ),
       ),

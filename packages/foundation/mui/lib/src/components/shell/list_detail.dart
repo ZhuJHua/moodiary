@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
@@ -37,6 +38,7 @@ class _MSplitterState extends State<MSplitter> {
         onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          dragStartBehavior: DragStartBehavior.down,
           onHorizontalDragUpdate: (details) => widget.onDelta(details.delta.dx),
           onDoubleTap: widget.onReset,
           child: SizedBox(
@@ -60,12 +62,19 @@ class _MSplitterState extends State<MSplitter> {
 enum MSinglePane { list, detail }
 
 class MListDetail extends StatefulWidget {
+  static const _minListWidth = 280.0;
+  static const _defaultMinDetailWidth = 400.0;
+  static bool fitsWidth(
+    double width, {
+    double minDetailWidth = _defaultMinDetailWidth,
+  }) => width >= _minListWidth + minDetailWidth;
+
   const MListDetail({
     super.key,
     required this.list,
     required this.detail,
     this.listWidth,
-    this.minDetailWidth = 400,
+    this.minDetailWidth = _defaultMinDetailWidth,
     this.onListWidthChanged,
     this.onNeedsCompact,
     this.singlePane = MSinglePane.list,
@@ -101,7 +110,10 @@ class _MListDetailState extends State<MListDetail> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final maximum = constraints.maxWidth - widget.minDetailWidth;
-        final fits = maximum >= 280;
+        final fits = MListDetail.fitsWidth(
+          constraints.maxWidth,
+          minDetailWidth: widget.minDetailWidth,
+        );
         final requestCompact =
             !fits && !_compactRequested && widget.onNeedsCompact != null;
         if (requestCompact) {
@@ -117,16 +129,16 @@ class _MListDetailState extends State<MListDetail> {
         }
         double currentWidth() =>
             (_preferred ?? widget.listWidth ?? defaultWidth).clamp(
-              280.0,
+              MListDetail._minListWidth,
               maximum,
             );
         final width = fits
             ? currentWidth()
             : requestCompact
-            ? constraints.maxWidth.clamp(0.0, 280.0)
+            ? constraints.maxWidth.clamp(0.0, MListDetail._minListWidth)
             : constraints.maxWidth;
         void resize(double value) {
-          final next = value.clamp(280.0, maximum);
+          final next = value.clamp(MListDetail._minListWidth, maximum);
           if (next == currentWidth()) return;
           setState(() => _preferred = next);
           widget.onListWidthChanged?.call(next);
@@ -142,7 +154,7 @@ class _MListDetailState extends State<MListDetail> {
                 top: 0,
                 bottom: 0,
                 width: width,
-                child: widget.list,
+                child: FocusTraversalGroup(child: widget.list),
               ),
             if (fits ||
                 requestCompact ||
@@ -153,7 +165,7 @@ class _MListDetailState extends State<MListDetail> {
                 end: 0,
                 top: 0,
                 bottom: 0,
-                child: widget.detail,
+                child: FocusTraversalGroup(child: widget.detail),
               ),
             if (fits)
               PositionedDirectional(

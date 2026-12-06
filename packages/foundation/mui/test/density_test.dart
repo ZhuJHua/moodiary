@@ -1,30 +1,35 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 void main() {
   const touch = MuiDensity.touch();
   const pointer = MuiDensity.pointer();
 
-  test('density presets define control, row and container geometry', () {
-    List<double> geometry(MuiDensity density) => [
-      density.controlSm,
-      density.controlMd,
-      density.controlLg,
-      density.hitTarget,
-      density.fieldMin,
-      density.rowOneLineMin,
-      density.rowTwoLineMin,
-      density.menuItemMin,
-      density.icon,
-      density.containerScale,
-      density.scrollbarThickness,
-    ];
-    expect(touch.mode, MuiInputMode.touch);
-    expect(pointer.mode, MuiInputMode.pointer);
-    expect(geometry(touch), [32, 40, 56, 48, 48, 56, 72, 40, 20, 1, 4]);
-    expect(geometry(pointer), [24, 32, 40, 24, 32, 40, 56, 32, 16, .5, 8]);
-    expect(touch.controlRadius, 8);
-    expect(pointer.controlRadius, 6);
+  testWidgets('a density-only switch resizes a row on the first frame', (
+    tester,
+  ) async {
+    final row = find.byType(MListTile);
+    for (final (density, tileHeight) in [
+      (touch, 56),
+      (pointer, 48),
+      (touch, 56),
+    ]) {
+      final data = buildMuiTheme(brightness: .light, density: density);
+      await tester.pumpWidget(
+        MuiTestApp(
+          home: AnimatedMuiTheme(
+            data: data,
+            duration: const Duration(seconds: 1),
+            child: const Column(children: [MListTile(title: 'Row')]),
+          ),
+        ),
+      );
+      expect(tester.element(row).theme.tokens.density, density);
+      expect(tester.getSize(row).height, tileHeight);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tester.getSize(row).height, tileHeight);
+    }
   });
 
   test('control radius changes at 28, 36 and 52', () {

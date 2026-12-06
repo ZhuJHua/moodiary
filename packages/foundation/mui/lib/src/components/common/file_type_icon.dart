@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_ui/material_ui.dart';
 
 class FileTypeIcon extends StatelessWidget {
   final String extension;

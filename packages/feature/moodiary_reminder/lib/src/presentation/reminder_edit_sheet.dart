@@ -26,6 +26,7 @@ class _ReminderEditSheetState extends ConsumerState<ReminderEditSheet> {
   late final _now = clock.now();
   late int _hour = widget.reminder?.hour ?? _now.hour;
   late int _minute = widget.reminder?.minute ?? _now.minute;
+  bool _validTime = true;
   late Set<int> _days = {
     ...(widget.reminder?.weekdays ?? ReminderPreset.everyDay.days),
   };
@@ -59,7 +60,7 @@ class _ReminderEditSheetState extends ConsumerState<ReminderEditSheet> {
         MAction(
           label: l10n.common.save,
           isPrimary: true,
-          enabled: _days.isNotEmpty,
+          enabled: _days.isNotEmpty && _validTime,
           onPressed: () => Navigator.of(context).pop(
             ReminderEditResult(
               reminder: Reminder(
@@ -83,6 +84,7 @@ class _ReminderEditSheetState extends ConsumerState<ReminderEditSheet> {
             MTimeWheel(
               hour: _hour,
               minute: _minute,
+              onValidityChanged: (valid) => setState(() => _validTime = valid),
               onChanged: (hour, minute) => setState(() {
                 _hour = hour;
                 _minute = minute;

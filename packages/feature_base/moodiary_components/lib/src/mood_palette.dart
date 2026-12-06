@@ -24,16 +24,16 @@ enum MoodPalette {
       context.dependOnInheritedWidgetOfExactType<MoodPaletteScope>()?.palette ??
       classic;
 
-  Color color(DiaryMood mood, ColorScheme colorScheme) => colorScheme.harmonize(
+  Color color(DiaryMood mood, MuiColors colorScheme) => colorScheme.harmonize(
     Color((colorScheme.brightness == .dark ? _dark : _light)[mood.index]),
   );
 
-  Color onColor(DiaryMood mood, ColorScheme colorScheme) =>
+  Color onColor(DiaryMood mood, MuiColors colorScheme) =>
       Color.lerp(color(mood, colorScheme), const Color(0xFF000000), 0.75)!;
 
   // Small text on the fill: a near-black of the same hue on light fills,
   // white on dark ones, split where both reach the same contrast.
-  Color textColor(DiaryMood mood, ColorScheme colorScheme) {
+  Color textColor(DiaryMood mood, MuiColors colorScheme) {
     final fill = color(mood, colorScheme);
     return fill.computeLuminance() > 0.179
         ? Color.lerp(fill, const Color(0xFF000000), 0.9)!
@@ -46,7 +46,7 @@ enum MoodPalette {
   };
 }
 
-/// Notifies mood consumers even when a palette change leaves ThemeData equal.
+/// Notifies mood consumers even when a palette change leaves MuiThemeData equal.
 class MoodPaletteScope extends InheritedTheme {
   const MoodPaletteScope({
     super.key,

@@ -100,6 +100,21 @@ class Translations$app$zh {
 	/// zh: '选取的颜色'
 	String get accentSeed => '选取的颜色';
 
+	/// zh: '配色风格'
+	String get colorStyle => '配色风格';
+
+	/// zh: '柔和'
+	String get colorStyleTonalSpot => '柔和';
+
+	/// zh: '淡雅'
+	String get colorStyleNeutral => '淡雅';
+
+	/// zh: '鲜明'
+	String get colorStyleVibrant => '鲜明';
+
+	/// zh: '多彩'
+	String get colorStyleExpressive => '多彩';
+
 	/// zh: '语言'
 	String get language => '语言';
 
@@ -219,6 +234,9 @@ class Translations$app$zh {
 
 	/// zh: '源码仓库'
 	String get aboutSource => '源码仓库';
+
+	/// zh: '暂无许可证'
+	String get noLicenses => '暂无许可证';
 
 	/// zh: '开源许可'
 	String get aboutLicenses => '开源许可';

@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart' show PredictiveBackEvent;
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:mui/src/themes/theme.dart';
 import 'package:mui/src/themes/tokens.dart';
 

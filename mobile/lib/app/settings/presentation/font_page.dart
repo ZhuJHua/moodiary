@@ -18,10 +18,9 @@ class FontPage extends ConsumerStatefulWidget {
 class _FontPageState extends ConsumerState<FontPage> {
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
     final currentFamily = ref.watch(kvValueProvider(MoodiaryKVs.customFont));
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.app.fontTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.app.fontTitle)),
       body: ListView(
         padding: const .all(8),
         children: [
@@ -29,9 +28,7 @@ class _FontPageState extends ConsumerState<FontPage> {
             title: context.l10n.app.fontTitle,
             subtitle: context.l10n.app.fontImportSubtitle,
           ),
-          Card.filled(
-            color: scheme.surfaceContainerLow,
-            margin: .zero,
+          MSurface(
             child: Padding(
               padding: const .symmetric(vertical: 16),
               child: _FontPicker(currentFamily: currentFamily),
@@ -42,9 +39,7 @@ class _FontPageState extends ConsumerState<FontPage> {
             title: context.l10n.app.fontPreview,
             subtitle: context.l10n.app.fontPreviewSubtitle,
           ),
-          Card.filled(
-            color: scheme.surfaceContainerLow,
-            margin: .zero,
+          MSurface(
             child: Padding(
               padding: const .all(16),
               child: _Preview(fontFamily: currentFamily),
@@ -162,7 +157,7 @@ class _FontCard extends StatelessWidget {
                   ? scheme.secondaryContainer
                   : scheme.surfaceContainerHigh,
               border: .all(
-                color: selected ? scheme.primary : Colors.transparent,
+                color: selected ? scheme.primary : MColors.transparent,
                 width: 2,
               ),
             ),
@@ -284,12 +279,7 @@ class _Preview extends StatelessWidget {
     final theme = context.theme;
     final family = fontFamily.isEmpty ? null : fontFamily;
     final font = MuiFontConfig(family: family, wghtAxis: theme.font.wghtAxis);
-    final typography = MuiTypography(
-      buildTextTheme(font, theme.colors.onSurface),
-      theme.colors,
-      theme.onMedia,
-      font,
-    );
+    final typography = theme.typography.copyWith(font: font);
     return Column(
       crossAxisAlignment: .start,
       children: [

@@ -64,19 +64,15 @@ class _AssistantProviderPickerPageState
         ? all
         : all.where((p) => p.name.toLowerCase().contains(query)).toList();
 
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         title: Text(l10n.assistant.llmPickerTitle),
         actions: [
-          IconButton(
+          MIconButton(
             tooltip: l10n.assistant.llmPickerRefresh,
             onPressed: _refreshing ? null : _refresh,
             icon: _refreshing
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const MSpinner()
                 : const Icon(LucideIcons.rotateCw),
           ),
         ],
@@ -87,26 +83,15 @@ class _AssistantProviderPickerPageState
           _CustomTile(onTap: _openCustom),
           const SizedBox(height: 12),
           if (all.isNotEmpty) ...[
-            TextField(
-              onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
-                hintText: l10n.assistant.llmPickerSearchHint,
-                prefixIcon: const Icon(LucideIcons.search),
-                filled: true,
-                isDense: true,
-                border: const OutlineInputBorder(
-                  borderRadius: AppBorderRadius.mediumBorderRadius,
-                  borderSide: .none,
-                ),
-              ),
+            MField(
+              hintText: l10n.assistant.llmPickerSearchHint,
+              leading: const Icon(LucideIcons.search),
+              onChanged: (value) => setState(() => _query = value),
             ),
             const SizedBox(height: 12),
           ],
           if (waiting)
-            const Padding(
-              padding: .only(top: 32),
-              child: Center(child: CircularProgressIndicator()),
-            )
+            const Padding(padding: .only(top: 32), child: MSpinner.page())
           else if (hasError)
             _InlineError(onRetry: _refresh)
           else if (all.isEmpty)
@@ -142,21 +127,27 @@ class _CustomTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
     final l10n = context.l10n;
-    return Material(
+    return MSurface(
       color: scheme.secondaryContainer,
-      borderRadius: AppBorderRadius.mediumBorderRadius,
-      clipBehavior: .antiAlias,
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: scheme.onSecondaryContainer,
-          foregroundColor: scheme.secondaryContainer,
-          child: const Icon(LucideIcons.slidersHorizontal, size: 20),
+      child: MListTile(
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: scheme.onSecondaryContainer,
+            shape: .circle,
+          ),
+          child: Icon(
+            LucideIcons.slidersHorizontal,
+            size: 20,
+            color: scheme.secondaryContainer,
+          ),
         ),
-        title: Text(
+        titleWidget: Text(
           l10n.common.custom,
           style: context.theme.typography.titleMedium.onSecondaryContainer,
         ),
-        subtitle: Text(
+        subtitleWidget: Text(
           l10n.assistant.llmPickerCustomDes,
           style: context.theme.typography.bodySmall.onSecondaryContainer,
         ),
@@ -178,18 +169,15 @@ class _PresetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
     final l10n = context.l10n;
     final name = preset.name;
-    return Material(
-      color: scheme.surfaceContainerLow,
-      borderRadius: AppBorderRadius.mediumBorderRadius,
-      clipBehavior: .antiAlias,
-      child: ListTile(
+    return MSurface(
+      child: MListTile(
         leading: ProviderLogo(logoUrl: preset.logoUrl),
-        title: Text(name),
-        subtitle: Text(
+        title: name,
+        subtitleWidget: Text(
           l10n.assistant.llmPickerModelCount(count: preset.models.length),
+          style: context.theme.typography.bodyMedium.onSurfaceVariant,
           maxLines: 1,
           overflow: .ellipsis,
         ),
@@ -213,17 +201,18 @@ class _InlineError extends StatelessWidget {
       padding: const .only(top: 32),
       child: Column(
         children: [
-          Icon(LucideIcons.cloudOff, size: 40, color: scheme.outline),
+          Icon(LucideIcons.cloudOff, size: 40, color: scheme.onSurfaceVariant),
           const SizedBox(height: 12),
           Text(
             l10n.assistant.llmPickerLoadFailed,
             style: context.theme.typography.bodyMedium.onSurfaceVariant,
           ),
           const SizedBox(height: 12),
-          FilledButton.tonalIcon(
+          MButton(
+            variant: .tonal,
+            label: l10n.common.retry,
             onPressed: onRetry,
             icon: const Icon(LucideIcons.rotateCw),
-            label: Text(l10n.common.retry),
           ),
         ],
       ),
@@ -249,7 +238,7 @@ class _UpdatedFooter extends StatelessWidget {
       child: Center(
         child: Text(
           parts.join(' · '),
-          style: context.theme.typography.labelSmall.outline,
+          style: context.theme.typography.labelSmall.onSurfaceVariant,
         ),
       ),
     );

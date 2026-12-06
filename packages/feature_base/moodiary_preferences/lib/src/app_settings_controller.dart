@@ -10,6 +10,12 @@ import 'font_preferences.dart';
 part 'app_settings_controller.freezed.dart';
 part 'app_settings_controller.g.dart';
 
+MThemeMode themeModeFromIndex(int? index) => switch (index) {
+  1 => .light,
+  2 => .dark,
+  _ => .system,
+};
+
 @Riverpod(keepAlive: true)
 class AppSettingsController extends _$AppSettingsController {
   int _revision = 0;
@@ -18,13 +24,13 @@ class AppSettingsController extends _$AppSettingsController {
   AppSettings build() => AppSettings(
     lightTheme: buildMuiTheme(brightness: Brightness.light),
     darkTheme: buildMuiTheme(brightness: Brightness.dark),
-    themeMode: ThemeMode.values[MoodiaryKVs.themeMode.get()!],
+    themeMode: themeModeFromIndex(MoodiaryKVs.themeMode.get()),
     systemAccentSeed: null,
     fontConfig: const MuiFontConfig(),
     editorFont: null,
   );
 
-  void initFromBuilt(BuiltTheme built, {required ThemeMode themeMode}) {
+  void initFromBuilt(BuiltTheme built, {required MThemeMode themeMode}) {
     _revision++;
     state = AppSettings(
       lightTheme: built.lightTheme,
@@ -46,7 +52,7 @@ class AppSettingsController extends _$AppSettingsController {
     if (!operationRef.mounted || revision != _revision) return;
     initFromBuilt(
       built,
-      themeMode: ThemeMode.values[MoodiaryKVs.themeMode.get()!],
+      themeMode: themeModeFromIndex(MoodiaryKVs.themeMode.get()),
     );
   }
 }
@@ -56,13 +62,13 @@ abstract class AppSettings with _$AppSettings {
   const AppSettings._();
 
   bool get supportDynamic => systemAccentSeed != null;
-  ThemeData exportTheme(Brightness brightness) =>
+  MuiThemeData exportTheme(Brightness brightness) =>
       buildMuiTheme(brightness: brightness, font: fontConfig);
 
   const factory AppSettings({
-    required ThemeData lightTheme,
-    required ThemeData darkTheme,
-    required ThemeMode themeMode,
+    required MuiThemeData lightTheme,
+    required MuiThemeData darkTheme,
+    required MThemeMode themeMode,
     required Color? systemAccentSeed,
     required MuiFontConfig fontConfig,
     required ({String family, String path})? editorFont,

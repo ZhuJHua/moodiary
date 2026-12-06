@@ -76,9 +76,10 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
           return Column(
             children: [
               Text(context.l10n.insights.loadError),
-              TextButton(
+              MButton(
+                variant: .plain,
+                label: context.l10n.insights.retry,
                 onPressed: () => setState(() => _future = _load()),
-                child: Text(context.l10n.insights.retry),
               ),
             ],
           );
@@ -139,7 +140,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
         : _month.isBefore(DateTime(_today.year, _today.month));
     return Row(
       children: [
-        IconButton(
+        MIconButton(
           tooltip: context.l10n.insights.previousPeriod,
           onPressed: ready && canBack ? () => _move(-1) : null,
           icon: const Icon(LucideIcons.chevronLeft),
@@ -155,7 +156,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
             style: context.theme.typography.titleMedium.onSurface,
           ),
         ),
-        IconButton(
+        MIconButton(
           tooltip: context.l10n.insights.nextPeriod,
           onPressed: ready && canForward ? () => _move(1) : null,
           icon: const Icon(LucideIcons.chevronRight),
@@ -187,6 +188,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
       child: Opacity(
         opacity: enabled ? 1 : .38,
         child: MInkWell(
+          semanticButton: false,
           key: ValueKey('period-${date.year}-${date.month}'),
           borderRadius: radius,
           onTap: enabled ? () => Navigator.of(context).pop(date) : null,
@@ -267,6 +269,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
       child: Opacity(
         opacity: enabled ? 1 : .38,
         child: MInkWell(
+          semanticButton: false,
           enabled: enabled,
           borderRadius: radius,
           onTap: enabled ? select : null,

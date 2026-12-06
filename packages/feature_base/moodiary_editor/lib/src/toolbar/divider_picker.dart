@@ -77,7 +77,9 @@ class _StyleChoice extends StatelessWidget {
       selected: selected,
       label: label,
       excludeSemantics: true,
+      onTap: () => onPick(variant),
       child: MInkWell(
+        semanticButton: false,
         onTap: () => onPick(variant),
         borderRadius: radius,
         child: Container(
@@ -87,7 +89,7 @@ class _StyleChoice extends StatelessWidget {
             color: panelGroupColor(context),
             borderRadius: radius,
             border: Border.all(
-              color: selected ? colors.outline : Colors.transparent,
+              color: selected ? colors.outline : MColors.transparent,
               width: 1.5,
             ),
           ),

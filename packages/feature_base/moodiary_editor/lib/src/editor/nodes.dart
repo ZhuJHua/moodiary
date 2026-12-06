@@ -449,16 +449,36 @@ class _ImageFlightState extends State<_ImageFlight> {
 }
 
 class _CodeHeader extends StatefulWidget {
-  const _CodeHeader({required this.node, required this.readOnly});
+  const _CodeHeader({
+    required this.node,
+    required this.editor,
+    required this.readOnly,
+  });
   final ft.TiptapNodeView node;
+  final ft.TiptapController editor;
   final bool readOnly;
   @override
   State<_CodeHeader> createState() => _CodeHeaderState();
 }
 
 class _CodeHeaderState extends State<_CodeHeader> {
+  final _menu = MenuController();
+  ({ft.Node doc, ft.Selection selection})? _beforeMouseDown;
   bool _copied = false;
   Timer? _timer;
+
+  void _toggleMenu() {
+    final before = _beforeMouseDown;
+    _beforeMouseDown = null;
+    final state = widget.editor.state;
+    if (before != null &&
+        identical(before.doc, state.doc) &&
+        before.selection != state.selection) {
+      widget.editor.setSelection(before.selection);
+    }
+    _menu.isOpen ? _menu.close() : _menu.open();
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -491,7 +511,7 @@ class _CodeHeaderState extends State<_CodeHeader> {
           fontSize: 12,
         ),
         language = widget.node.node.attrs['language'] as String?;
-    Widget chip(Widget child, VoidCallback? onTap) => InkWell(
+    Widget chip(Widget child, VoidCallback? onTap) => MInkWell(
       borderRadius: BorderRadius.circular(6),
       onTap: onTap,
       child: Padding(
@@ -507,37 +527,74 @@ class _CodeHeaderState extends State<_CodeHeader> {
     );
     final languagePicker = widget.readOnly
         ? Padding(padding: const .symmetric(horizontal: 4), child: current)
-        : MenuAnchor(
-            style: const MenuStyle(
-              maximumSize: WidgetStatePropertyAll(Size(220, 320)),
-            ),
-            menuChildren: [
-              for (final id in <String?>[
-                null,
-                'plaintext',
-                ...components.codeLanguageNames.keys,
-              ])
-                MenuItemButton(
-                  trailingIcon: id == language
-                      ? const Icon(LucideIcons.check, size: 16)
-                      : null,
-                  onPressed: () => widget.node.updateAttrs({'language': id}),
-                  child: Text(_label(id)),
+        : RawMenuAnchor(
+            controller: _menu,
+            consumeOutsideTaps: true,
+            overlayBuilder: (context, info) => Stack(
+              children: [
+                const Positioned.fill(
+                  child: Listener(behavior: HitTestBehavior.opaque),
                 ),
-            ],
-            builder: (context, menu, _) => chip(
-              Row(
-                children: [
-                  Expanded(child: current),
-                  const SizedBox(width: 2),
-                  Icon(
-                    LucideIcons.chevronDown,
-                    size: 14,
-                    color: context.theme.colors.onSurfaceVariant,
+                CustomSingleChildLayout(
+                  delegate: _PopoverLayout(
+                    info.anchorRect,
+                    MediaQuery.viewInsetsOf(context).bottom,
                   ),
-                ],
+                  child: TapRegion(
+                    groupId: info.tapRegionGroupId,
+                    onTapOutside: (_) => _menu.close(),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: 220,
+                        maxHeight: 320,
+                      ),
+                      child: MMenu.panel<String?>(
+                        selected: language,
+                        close: _menu.close,
+                        entries: [
+                          for (final id in <String?>[
+                            null,
+                            'plaintext',
+                            ...components.codeLanguageNames.keys,
+                          ])
+                            MMenuEntry(
+                              value: id,
+                              label: _label(id),
+                              onSelected: () =>
+                                  widget.node.updateAttrs({'language': id}),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            builder: (context, menu, _) => Listener(
+              onPointerDown: (event) {
+                final state = widget.editor.state;
+                _beforeMouseDown = event.kind == PointerDeviceKind.mouse
+                    ? (doc: state.doc, selection: state.selection)
+                    : null;
+              },
+              onPointerCancel: (_) => _beforeMouseDown = null,
+              child: MPointerFocus(
+                enabled: false,
+                child: chip(
+                  Row(
+                    children: [
+                      Expanded(child: current),
+                      const SizedBox(width: 2),
+                      Icon(
+                        LucideIcons.chevronDown,
+                        size: 14,
+                        color: context.theme.colors.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                  _toggleMenu,
+                ),
               ),
-              () => menu.isOpen ? menu.close() : menu.open(),
             ),
           );
     return LayoutBuilder(

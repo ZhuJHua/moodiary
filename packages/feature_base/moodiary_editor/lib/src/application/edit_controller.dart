@@ -108,7 +108,7 @@ class EditController extends _$EditController {
     });
   }
 
-  void changeTime(TimeOfDay time) {
+  void changeTime(({int hour, int minute}) time) {
     state = state.whenData((current) {
       final t = current.time.toLocal();
       return current.copyWith(

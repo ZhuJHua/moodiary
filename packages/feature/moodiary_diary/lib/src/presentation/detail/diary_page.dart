@@ -103,7 +103,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
 
   String? _linksFor;
 
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  final _scaffoldKey = GlobalKey<MScaffoldState>();
 
   late final _registry = ref.read(openDiaryRegistryProvider);
   final _editorController = MoodiaryEditorController();
@@ -376,15 +376,14 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     }
   }
 
-  Future<void> _onPickDate(Diary current) async {
+  Future<void> _onPickDate(Diary current, BuildContext anchor) async {
     final picked = await _editorController.withInputSuspended(
-      () => showDatePicker(
-        context: context,
-        initialDate: current.time.toLocal(),
-        firstDate: DateTime(1949, 10, 1),
-        lastDate: .now(),
-        switchToInputEntryModeIcon: const Icon(LucideIcons.keyboard),
-        switchToCalendarEntryModeIcon: const Icon(LucideIcons.calendarDays),
+      () => MDatePicker.show(
+        context,
+        anchor: anchor,
+        initial: current.time.toLocal(),
+        first: DateTime(1949, 10, 1),
+        last: .now(),
       ),
     );
     if (picked == null || !mounted) return;
@@ -393,13 +392,13 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     _scheduleAutoSave();
   }
 
-  Future<void> _onPickTime(Diary current) async {
+  Future<void> _onPickTime(Diary current, BuildContext anchor) async {
     final picked = await _editorController.withInputSuspended(
-      () => showTimePicker(
-        context: context,
-        initialTime: .fromDateTime(current.time.toLocal()),
-        switchToInputEntryModeIcon: const Icon(LucideIcons.keyboard),
-        switchToTimerEntryModeIcon: const Icon(LucideIcons.clock),
+      () => MTimePicker.show(
+        context,
+        anchor: anchor,
+        hour: current.time.toLocal().hour,
+        minute: current.time.toLocal().minute,
       ),
     );
     if (picked == null || !mounted) return;
@@ -653,25 +652,25 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
                 loading: () => const SizedBox.shrink(),
                 data: (d) => SafeArea(bottom: false, child: _buildBody(d)),
               ),
-        builder: (context, headings, body) => Scaffold(
+        builder: (context, headings, body) => MScaffold(
           key: _scaffoldKey,
-          resizeToAvoidBottomInset: false,
-          appBar: AppBar(
+          avoidKeyboard: false,
+          appBar: MAppBar(
             leadingWidth: _hops.length > 1 ? 144 : null,
             leading: _hops.length > 1
                 ? Row(
                     children: [
-                      IconButton(
+                      MIconButton(
                         tooltip: context.l10n.diary.home,
                         icon: const Icon(LucideIcons.house),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
-                      IconButton(
+                      MIconButton(
                         tooltip: context.l10n.diary.goBack,
                         icon: const Icon(LucideIcons.arrowLeft),
                         onPressed: _hops.atRoot ? null : () => _goHistory(-1),
                       ),
-                      IconButton(
+                      MIconButton(
                         tooltip: context.l10n.diary.goForward,
                         icon: const Icon(LucideIcons.arrowRight),
                         onPressed: _hops.peek(1) == null
@@ -688,14 +687,14 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
                   builder: (context, state, _) => Row(
                     mainAxisSize: .min,
                     children: [
-                      IconButton(
+                      MIconButton(
                         tooltip: context.l10n.editor.toolbar.undo,
                         icon: const Icon(LucideIcons.undo2),
                         onPressed: state.canUndo
                             ? () => _editorController.exec(.undo)
                             : null,
                       ),
-                      IconButton(
+                      MIconButton(
                         tooltip: context.l10n.editor.toolbar.redo,
                         icon: const Icon(LucideIcons.redo2),
                         onPressed: state.canRedo
@@ -705,7 +704,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
                     ],
                   ),
                 ),
-                IconButton(
+                MIconButton(
                   tooltip: context.l10n.editor.toolbar.find,
                   icon: const Icon(LucideIcons.search),
                   onPressed: _editorController.openSearch,
@@ -724,7 +723,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
               if (diary != null &&
                   _mode == .read &&
                   DiaryType.fromValue(diary.type).isEditable)
-                IconButton(
+                MIconButton(
                   tooltip: context.l10n.diary.edit,
                   icon: const Icon(LucideIcons.squarePen),
                   onPressed: _enterEdit,
@@ -734,7 +733,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
                   valueListenable: MoodiaryKVs.assistantEnabled.getNotifier(),
                   builder: (context, enabled, child) =>
                       enabled ? child! : const SizedBox.shrink(),
-                  child: IconButton(
+                  child: MIconButton(
                     tooltip: context.l10n.diary.askAssistant,
                     icon: const Icon(LucideIcons.botMessageSquare),
                     onPressed: () =>
@@ -742,7 +741,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
                             .push(context),
                   ),
                 ),
-                IconButton(
+                MIconButton(
                   tooltip: context.l10n.diary.share,
                   icon: const Icon(LucideIcons.share),
                   onPressed: () =>
@@ -750,27 +749,26 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
                 ),
               ],
               if (headings.isNotEmpty)
-                IconButton(
+                MIconButton(
                   tooltip: context.l10n.diary.outline,
                   icon: const Icon(LucideIcons.tableOfContents),
                   onPressed: () {
                     _editorController.panel.hide();
-                    _scaffoldKey.currentState?.openEndDrawer();
+                    _scaffoldKey.currentState?.openEndPanel();
                   },
                 ),
             ],
           ),
-          endDrawer: headings.isEmpty
+          endPanel: headings.isEmpty
               ? null
-              : _TocDrawer(
-                  headings: headings,
-                  activeHeading: _activeHeading,
-                  onTap: (i) {
-                    _editorController.scrollToHeading(i);
-                    _scaffoldKey.currentState?.closeEndDrawer();
-                  },
+              : MSidePanel(
+                  child: _TocDrawer(
+                    headings: headings,
+                    activeHeading: _activeHeading,
+                    onTap: (i) => _editorController.scrollToHeading(i),
+                  ),
                 ),
-          body: body,
+          body: body!,
         ),
       ),
     );
@@ -796,7 +794,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
             child: _pillSeg(
               LucideIcons.text,
               context.l10n.diary.wordCount(count: count ?? 0),
-              typo.bodySmall.outline,
+              typo.bodySmall.onSurfaceVariant,
             ),
           ),
         ),
@@ -806,14 +804,14 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
           builder: (_, sec, _) => _pillSeg(
             LucideIcons.timer,
             _fmtDuration(sec),
-            typo.bodySmall.outline,
+            typo.bodySmall.onSurfaceVariant,
           ),
         ),
     ];
     return Row(
       children: [
         for (final (i, seg) in stats.indexed) ...[
-          if (i > 0) Text(' · ', style: typo.bodySmall.outline),
+          if (i > 0) Text(' · ', style: typo.bodySmall.onSurfaceVariant),
           seg,
         ],
         const Spacer(),
@@ -843,13 +841,12 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         return Row(
           mainAxisSize: .min,
           children: [
-            const SizedBox(
-              width: 11,
-              height: 11,
-              child: CircularProgressIndicator(strokeWidth: 1.6),
-            ),
+            const MSpinner(size: MSpinner.xs),
             const SizedBox(width: 4),
-            Text(context.l10n.diary.saving, style: typo.bodySmall.outline),
+            Text(
+              context.l10n.diary.saving,
+              style: typo.bodySmall.onSurfaceVariant,
+            ),
           ],
         );
       case 'saved':
@@ -947,8 +944,8 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
       ]),
       metaReady: references.ready,
       linksJson: _linksJson(),
-      onPickDate: () => _onPickDate(diary),
-      onPickTime: () => _onPickTime(diary),
+      onPickDate: (anchor) => _onPickDate(diary, anchor),
+      onPickTime: (anchor) => _onPickTime(diary, anchor),
       onPickCategory: () => _onPickCategory(diary),
       onAddTag: _onAddTag,
       onRemoveTag: (index) {
@@ -1217,123 +1214,117 @@ class _TocDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
     final typo = context.theme.typography;
-    return Drawer(
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: .stretch,
-          children: [
-            Padding(
-              padding: const .fromLTRB(20, 20, 20, 12),
-              child: Row(
-                children: [
-                  Icon(
-                    LucideIcons.tableOfContents,
-                    size: 20,
-                    color: colors.primary,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    context.l10n.diary.outline,
-                    style: typo.titleMedium.emphasized.onSurface,
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const .symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainerHighest,
-                      borderRadius: .circular(999),
-                    ),
-                    child: Text(
-                      '${headings.length}',
-                      style: typo.labelSmall.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        Padding(
+          padding: const .fromLTRB(20, 20, 20, 12),
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.tableOfContents,
+                size: 20,
+                color: colors.primary,
               ),
-            ),
-            Expanded(
-              child: ValueListenableBuilder<int>(
-                valueListenable: activeHeading,
-                builder: (context, active, _) {
-                  return ListView.builder(
-                    padding: const .fromLTRB(8, 4, 8, 16),
-                    itemCount: headings.length,
-                    itemBuilder: (context, i) {
-                      final h = headings[i];
-                      final isActive = active == i;
-                      final label = h.text.trim().isEmpty
-                          ? 'H${h.level}'
-                          : h.text;
-                      final level1 = h.level <= 1;
-                      final base = level1 ? typo.bodyMedium : typo.bodySmall;
-                      final weighted = (isActive || level1)
-                          ? base.emphasized
-                          : base;
-                      final labelStyle =
-                          (isActive
-                                  ? weighted.onSecondaryContainer
-                                  : weighted.onSurface)
-                              .copyWith(height: 1.3);
-                      return Padding(
-                        padding: .only(
-                          left: (h.level - 1) * 14.0,
-                          top: 1,
-                          bottom: 1,
-                        ),
-                        child: MInkWell(
+              const SizedBox(width: 10),
+              Text(
+                context.l10n.diary.outline,
+                style: typo.titleMedium.emphasized.onSurface,
+              ),
+              const Spacer(),
+              Container(
+                padding: const .symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest,
+                  borderRadius: .circular(999),
+                ),
+                child: Text(
+                  '${headings.length}',
+                  style: typo.labelSmall.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ValueListenableBuilder<int>(
+            valueListenable: activeHeading,
+            builder: (context, active, _) {
+              return ListView.builder(
+                padding: const .fromLTRB(8, 4, 8, 16),
+                itemCount: headings.length,
+                itemBuilder: (context, i) {
+                  final h = headings[i];
+                  final isActive = active == i;
+                  final label = h.text.trim().isEmpty ? 'H${h.level}' : h.text;
+                  final level1 = h.level <= 1;
+                  final base = level1 ? typo.bodyMedium : typo.bodySmall;
+                  final weighted = (isActive || level1)
+                      ? base.emphasized
+                      : base;
+                  final labelStyle =
+                      (isActive
+                              ? weighted.onSecondaryContainer
+                              : weighted.onSurface)
+                          .copyWith(height: 1.3);
+                  return Padding(
+                    padding: .only(
+                      left: (h.level - 1) * 14.0,
+                      top: 1,
+                      bottom: 1,
+                    ),
+                    child: MInkWell(
+                      borderRadius: .circular(12),
+                      onTap: () {
+                        onTap(i);
+                        MSidePanel.close(context);
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOut,
+                        padding: const .symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: isActive
+                              ? colors.secondaryContainer
+                              : MColors.transparent,
                           borderRadius: .circular(12),
-                          onTap: () => onTap(i),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            curve: Curves.easeOut,
-                            padding: const .symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isActive
-                                  ? colors.secondaryContainer
-                                  : Colors.transparent,
-                              borderRadius: .circular(12),
-                            ),
-                            child: Row(
-                              children: [
-                                if (h.level > 1) ...[
-                                  Container(
-                                    width: 5,
-                                    height: 5,
-                                    margin: const .only(right: 10),
-                                    decoration: BoxDecoration(
-                                      shape: .circle,
-                                      color: isActive
-                                          ? colors.onSecondaryContainer
-                                          : colors.onSurfaceVariant.withValues(
-                                              alpha: 0.5,
-                                            ),
-                                    ),
-                                  ),
-                                ],
-                                Expanded(
-                                  child: Text(
-                                    label,
-                                    maxLines: 2,
-                                    overflow: .ellipsis,
-                                    style: labelStyle,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
                         ),
-                      );
-                    },
+                        child: Row(
+                          children: [
+                            if (h.level > 1) ...[
+                              Container(
+                                width: 5,
+                                height: 5,
+                                margin: const .only(right: 10),
+                                decoration: BoxDecoration(
+                                  shape: .circle,
+                                  color: isActive
+                                      ? colors.onSecondaryContainer
+                                      : colors.onSurfaceVariant.withValues(
+                                          alpha: 0.5,
+                                        ),
+                                ),
+                              ),
+                            ],
+                            Expanded(
+                              child: Text(
+                                label,
+                                maxLines: 2,
+                                overflow: .ellipsis,
+                                style: labelStyle,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   );
                 },
-              ),
-            ),
-          ],
+              );
+            },
+          ),
         ),
-      ),
+      ],
     );
   }
 }

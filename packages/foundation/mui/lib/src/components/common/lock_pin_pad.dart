@@ -277,9 +277,11 @@ class _NumButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    return Material(
-      color: scheme.surfaceContainerHighest,
-      shape: const CircleBorder(),
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: scheme.surfaceContainerHighest,
+        shape: const CircleBorder(),
+      ),
       child: MInkWell(
         shape: const CircleBorder(),
         onTap: onTap,

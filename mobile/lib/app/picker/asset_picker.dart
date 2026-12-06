@@ -8,7 +8,7 @@ import 'package:moodiary_mobile/app/picker/camera.dart';
 import 'package:moodiary_mobile/app/picker/capture_tile.dart';
 import 'package:moodiary_mobile/app/picker/picker_delegate.dart';
 import 'package:moodiary_mobile/app/picker/picker_route.dart';
-import 'package:moodiary_mobile/app/picker/picker_theme.dart';
+import 'package:moodiary_mobile/app/picker/picker_scope.dart';
 import 'package:mui/mui.dart';
 import 'package:wechat_assets_picker/wechat_assets_picker.dart';
 
@@ -60,7 +60,6 @@ abstract final class MAssetPicker {
       initialPermission: permission,
       mui: context.theme,
       recentLabel: context.l10n.picker.recentAlbum,
-      pickerTheme: buildPickerTheme(context.theme),
       textDelegate: assetPickerTextDelegateFromLocale(
         Localizations.maybeLocaleOf(context),
       ),
@@ -92,11 +91,14 @@ abstract final class MAssetPicker {
       PickerPageRoute<List<AssetEntity>>(
         motion: motion,
         scrim: scrim,
-        builder: (_) =>
-            AssetPicker<AssetEntity, AssetPathEntity, MoodiaryPickerDelegate>(
-              permissionRequestOption: requestOption,
-              builder: delegate,
-            ),
+        builder: (_) => PickerScope(
+          theme: delegate.mui,
+          child:
+              AssetPicker<AssetEntity, AssetPathEntity, MoodiaryPickerDelegate>(
+                permissionRequestOption: requestOption,
+                builder: delegate,
+              ),
+        ),
       ),
     );
   }

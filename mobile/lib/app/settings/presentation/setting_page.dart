@@ -7,6 +7,7 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_lock/moodiary_lock.dart';
 import 'package:moodiary_mcp/moodiary_mcp.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/accent_sheet.dart';
+import 'package:moodiary_mobile/app/settings/presentation/widget/color_style_tile.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/data_repair_tile.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/image_optimize_tile.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/language_dialog.dart';
@@ -39,8 +40,8 @@ class SettingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.app.settingsTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.app.settingsTitle)),
       body: Padding(
         padding: const .symmetric(horizontal: 8.0),
         child: CustomScrollView(
@@ -130,19 +131,20 @@ class _McpTile extends ConsumerWidget {
 class _DisplaySection extends ConsumerWidget {
   const _DisplaySection();
 
-  static List<String> _themeModeLabels(Translations l10n) => [
-    l10n.app.themeModeSystem,
-    l10n.app.themeModeLight,
-    l10n.app.themeModeDark,
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mode = ref.watch(appSettingsControllerProvider).themeMode.index;
+    final mode = ref.watch(appSettingsControllerProvider).themeMode;
     final index = ref.watch(kvValueProvider(MoodiaryKVs.themeAccentMode));
     final accent = index >= 0 && index < ThemeAccentMode.values.length
         ? ThemeAccentMode.values[index]
         : ThemeAccentMode.neutral;
+    final accentSeed = switch (accent) {
+      .neutral => null,
+      .system => ref.watch(appSettingsControllerProvider).systemAccentSeed,
+      .custom => Color(
+        ref.watch(kvValueProvider(MoodiaryKVs.themeAccentColor)),
+      ),
+    };
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
     return MSliverSettingGroup(
       title: context.l10n.app.sectionDisplay,
@@ -150,14 +152,12 @@ class _DisplaySection extends ConsumerWidget {
         MListTile(
           title: context.l10n.app.themeMode,
           leading: _lead(context, LucideIcons.contrast),
-          trailing: _value(
-            context,
-            _themeModeLabels(context.l10n)[mode.clamp(0, 2)],
-          ),
-          onTap: () => showDialog(
-            context: context,
-            builder: (_) => const ThemeModeDialog(),
-          ),
+          trailing: _value(context, switch (mode) {
+            .system => context.l10n.app.themeModeSystem,
+            .light => context.l10n.app.themeModeLight,
+            .dark => context.l10n.app.themeModeDark,
+          }),
+          onTap: () => ThemeModeDialog.show(context),
         ),
         MListTile(
           title: context.l10n.app.accentTitle,
@@ -169,6 +169,12 @@ class _DisplaySection extends ConsumerWidget {
           }),
           onTap: () => AccentSheet.show(context),
         ),
+        if (accentSeed != null)
+          ColorStyleTile(
+            seed: accentSeed,
+            leading: _lead(context, LucideIcons.swatchBook),
+            trailing: (value) => _value(context, value),
+          ),
         MListTile(
           title: context.l10n.app.fontStyle,
           leading: _lead(context, LucideIcons.type),
@@ -254,10 +260,7 @@ class _MoreSection extends ConsumerWidget {
           title: context.l10n.app.language,
           leading: _lead(context, LucideIcons.languages),
           trailing: _value(context, lang.label(context)),
-          onTap: () => showDialog(
-            context: context,
-            builder: (_) => const LanguageDialog(),
-          ),
+          onTap: () => LanguageDialog.show(context),
         ),
         MListTile(
           title: context.l10n.app.services,

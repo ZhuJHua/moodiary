@@ -194,7 +194,7 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
           if (multi ||
               _search.text.isNotEmpty ||
               options.where((option) => option.value != null).length >= 8)
-            SearchBar(
+            MField(
               controller: _search,
               hintText: widget.searchHint,
               leading: const Icon(LucideIcons.search),
@@ -202,12 +202,12 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
             ),
           if (selectedChips.isNotEmpty)
             Wrap(spacing: 8, runSpacing: 8, children: selectedChips),
-          if (multi) const Divider(height: 1),
+          if (multi) const MDivider(space: 1),
           if (multi && query.isEmpty && options.isEmpty) ...[
             Icon(
               LucideIcons.tag,
               size: 32,
-              color: context.theme.colors.outline,
+              color: context.theme.colors.onSurfaceVariant,
             ),
             Text(context.l10n.diary.tagEmpty, textAlign: .center),
             Text(context.l10n.diary.tagEmptyBody, textAlign: .center),

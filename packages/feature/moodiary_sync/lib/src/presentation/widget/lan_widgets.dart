@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:moodiary_files/moodiary_files.dart';
+import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
 String lanFmtBytes(int bytes) {
@@ -176,7 +177,8 @@ class LanPinInput extends StatefulWidget {
 }
 
 class _LanPinInputState extends State<LanPinInput> {
-  final FocusNode _focusNode = FocusNode();
+  late final _focusNode = FocusNode(canRequestFocus: widget.enabled);
+  final _editableKey = GlobalKey<EditableTextState>();
 
   @override
   void initState() {
@@ -186,6 +188,18 @@ class _LanPinInputState extends State<LanPinInput> {
   }
 
   void _refresh() => setState(() {});
+
+  @override
+  void didUpdateWidget(LanPinInput oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _focusNode.canRequestFocus = widget.enabled;
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_refresh);
+      widget.controller.addListener(_refresh);
+    }
+  }
+
+  void _requestKeyboard() => _editableKey.currentState!.requestKeyboard();
 
   @override
   void dispose() {
@@ -204,60 +218,82 @@ class _LanPinInputState extends State<LanPinInput> {
       child: Stack(
         children: [
           Positioned.fill(
-            child: Opacity(
-              opacity: 0,
-              child: TextField(
-                controller: widget.controller,
-                focusNode: _focusNode,
-                enabled: widget.enabled,
-                keyboardType: .number,
-                maxLength: 6,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                enableInteractiveSelection: false,
-                showCursor: false,
-                autocorrect: false,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: widget.enabled ? _requestKeyboard : null,
+              child: Opacity(
+                opacity: 0,
+                alwaysIncludeSemantics: true,
+                child: Semantics(
+                  enabled: widget.enabled,
+                  label: context.l10n.sync.lanPin,
+                  onTap: widget.enabled ? _requestKeyboard : null,
+                  child: EditableText(
+                    key: _editableKey,
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    readOnly: !widget.enabled,
+                    rendererIgnoresPointer: true,
+                    style: context.theme.typography.bodyLarge.onSurface,
+                    cursorColor: scheme.primary,
+                    backgroundCursorColor: MColors.transparent,
+                    keyboardType: .number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(6),
+                    ],
+                    enableInteractiveSelection: false,
+                    showCursor: false,
+                    autocorrect: false,
+                  ),
+                ),
               ),
             ),
           ),
           IgnorePointer(
-            child: Row(
-              mainAxisAlignment: .center,
-              children: [
-                for (var i = 0; i < 6; i++) ...[
-                  if (i == 3) const SizedBox(width: 14),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    width: 44,
-                    height: 56,
-                    margin: .only(left: i == 0 || i == 3 ? 0 : 8),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHigh,
-                      borderRadius: .circular(14),
-                      border: .all(
-                        width: 2,
-                        color:
-                            widget.enabled &&
-                                _focusNode.hasFocus &&
-                                i == activeIndex
-                            ? scheme.primary
-                            : Colors.transparent,
+            child: ExcludeSemantics(
+              child: Row(
+                mainAxisAlignment: .center,
+                children: [
+                  for (var i = 0; i < 6; i++) ...[
+                    if (i == 3) const SizedBox(width: 14),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      width: 44,
+                      height: 56,
+                      margin: .only(left: i == 0 || i == 3 ? 0 : 8),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHigh,
+                        borderRadius: .circular(14),
+                        border: .all(
+                          width: 2,
+                          color:
+                              widget.enabled &&
+                                  _focusNode.hasFocus &&
+                                  i == activeIndex
+                              ? scheme.primary
+                              : MColors.transparent,
+                        ),
+                      ),
+                      child: Center(
+                        child: Text(
+                          i < text.length ? text[i] : '',
+                          style: context
+                              .theme
+                              .typography
+                              .headlineSmall
+                              .emphasized
+                              .onSurface
+                              .copyWith(
+                                fontFeatures: const [.tabularFigures()],
+                              ),
+                        ),
                       ),
                     ),
-                    child: Center(
-                      child: Text(
-                        i < text.length ? text[i] : '',
-                        style: context
-                            .theme
-                            .typography
-                            .headlineSmall
-                            .emphasized
-                            .onSurface
-                            .copyWith(fontFeatures: const [.tabularFigures()]),
-                      ),
-                    ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ],

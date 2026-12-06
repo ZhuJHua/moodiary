@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 Future<void> _pump(WidgetTester tester, MChip chip, {double scale = 1}) =>
     tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: const [GlobalMuiLocalizations.delegate],
+      MuiTestApp(
         home: MediaQuery(
           data: MediaQueryData(textScaler: TextScaler.linear(scale)),
           child: Center(child: chip),
@@ -13,6 +13,41 @@ Future<void> _pump(WidgetTester tester, MChip chip, {double scale = 1}) =>
     );
 
 void main() {
+  for (final pointer in [false, true]) {
+    testWidgets('removable chip visual and hit bounds with pointer=$pointer', (
+      tester,
+    ) async {
+      var removed = false;
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: pointer
+              ? const MuiDensity.pointer()
+              : const MuiDensity.touch(),
+          home: Center(
+            child: MChip(
+              label: 'Travel',
+              onTap: () {},
+              onRemove: () => removed = true,
+            ),
+          ),
+        ),
+      );
+      final chip = find.byType(MChip);
+      final bounds = tester.getRect(chip);
+      final surface = tester.getRect(
+        find.descendant(of: chip, matching: find.byType(DecoratedBox)).first,
+      );
+      expect(surface.height, pointer ? 24 : 32);
+      expect(bounds.height, pointer ? 24 : 48);
+      await tester.tapAt(
+        pointer
+            ? tester.getCenter(find.byIcon(LucideIcons.x))
+            : bounds.bottomRight - const Offset(1, 1),
+      );
+      expect(removed, isTrue);
+    });
+  }
+
   testWidgets('minimum heights are exact and grow with scaled text', (
     tester,
   ) async {
@@ -49,16 +84,16 @@ void main() {
     await tester.tap(chip);
     expect(taps, 1);
     await _pump(tester, MChip(label: 'Travel', selected: true, onTap: tap));
-    expect(fill(), colors.primaryContainer);
+    expect(fill(), colors.secondaryContainer);
     expect(tester.getSize(chip).width, width);
     await _pump(tester, MChip(label: 'Create', variant: .ghost, onTap: tap));
-    expect(fill(), Colors.transparent);
+    expect(fill(), MColors.transparent);
     expect(
       find.semantics.byLabel('Create').evaluate().single,
       isSemantics(hasSelectedState: false),
     );
     await _pump(tester, const MChip(label: 'Travel'));
-    expect(fill(), colors.onSurface.withValues(alpha: 0.12));
+    expect(fill(), colors.onSurface.withValues(alpha: 0.10));
     expect(
       find.semantics.byLabel('Travel').evaluate().single,
       isSemantics(hasEnabledState: true, isEnabled: false, hasTapAction: false),
@@ -98,11 +133,6 @@ void main() {
       find.semantics.byLabel('Remove Travel').evaluate().single,
       isSemantics(isButton: true, hasTapAction: true),
     );
-    expect(
-      find.descendant(of: find.byType(MChip), matching: find.byType(Material)),
-      findsNothing,
-    );
-    // flutter_test 的 byTooltip 只认 flutter 自带的 Tooltip，mui 用的是 material_ui 的。
     await tester.tap(find.byIcon(LucideIcons.x));
     expect((taps, removals), (0, 1));
     tester.semantics.tap(find.semantics.byLabel('Travel tag'));

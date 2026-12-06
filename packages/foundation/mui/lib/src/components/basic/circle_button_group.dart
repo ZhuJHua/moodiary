@@ -47,22 +47,20 @@ class MCircleButtonGroup extends StatelessWidget {
                 if (axis == Axis.horizontal)
                   SizedBox(
                     height: size - 20,
-                    child: VerticalDivider(
-                      width: 1,
-                      color: scheme.outlineVariant,
-                    ),
+                    child: const MDivider.vertical(space: 1),
                   )
                 else
-                  SizedBox(
-                    width: size - 20,
-                    child: Divider(height: 1, color: scheme.outlineVariant),
-                  ),
-              Tooltip(
+                  SizedBox(width: size - 20, child: const MDivider(space: 1)),
+              MTooltip(
                 message: item.tooltip,
+                excludeFromSemantics: true,
                 child: Semantics(
                   button: true,
+                  enabled: item.onPressed != null,
                   label: item.tooltip,
                   child: MInkWell(
+                    enabled: item.onPressed != null,
+                    semanticButton: false,
                     onTap: item.onPressed,
                     child: SizedBox.square(
                       dimension: size,

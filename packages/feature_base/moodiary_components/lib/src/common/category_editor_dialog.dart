@@ -1,5 +1,4 @@
 import 'package:moodiary_i18n/moodiary_i18n.dart';
-import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 
 class CategoryDraft {
@@ -71,39 +70,26 @@ class _CategoryEditorContentState extends State<_CategoryEditorContent> {
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
-    OutlineInputBorder border([BorderSide side = .none]) => OutlineInputBorder(
-      borderRadius: AppBorderRadius.mediumBorderRadius,
-      borderSide: side,
-    );
-
     return Column(
       mainAxisSize: .min,
       crossAxisAlignment: .start,
       children: [
-        TextField(
+        MField(
           controller: _controller,
           autofocus: true,
+          showClear: false,
           textInputAction: .done,
+          onSubmitted: (_) {
+            if (validate()) Navigator.of(context).pop(true);
+          },
+          hintText: context.l10n.diary.categoryNameHint,
+          errorText: _edited && widget.draft.name.trim().isEmpty
+              ? context.l10n.diary.categoryNameEmpty
+              : null,
           onChanged: (value) => setState(() {
             _edited = true;
             widget.draft.name = value;
           }),
-          style: context.theme.typography.bodyLarge.onSurface,
-          decoration: InputDecoration(
-            hintText: context.l10n.diary.categoryNameHint,
-            errorText: _edited && widget.draft.name.trim().isEmpty
-                ? context.l10n.diary.categoryNameEmpty
-                : null,
-            filled: true,
-            isDense: true,
-            fillColor: colors.surfaceContainerHighest,
-            contentPadding: const .symmetric(horizontal: 16, vertical: 13),
-            border: border(),
-            enabledBorder: border(),
-            focusedBorder: border(
-              BorderSide(color: colors.primary, width: 1.5),
-            ),
-          ),
         ),
         const SizedBox(height: 16),
         Text(
@@ -128,7 +114,7 @@ class _CategoryEditorContentState extends State<_CategoryEditorContent> {
                     border: .all(
                       color: widget.draft.color == c.toARGB32()
                           ? colors.onSurface
-                          : Colors.transparent,
+                          : MColors.transparent,
                       width: 2,
                     ),
                   ),

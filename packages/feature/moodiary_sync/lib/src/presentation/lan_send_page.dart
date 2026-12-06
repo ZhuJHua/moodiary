@@ -131,8 +131,8 @@ class _LanSendPageState extends ConsumerState<LanSendPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.sync.lanSendTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.sync.lanSendTitle)),
       body: ListView(
         padding: const .fromLTRB(20, 8, 20, 32),
         children: [
@@ -151,14 +151,13 @@ class _LanSendPageState extends ConsumerState<LanSendPage> {
           ),
           const SizedBox(height: 20),
           _sectionLabel(context, context.l10n.sync.lanReceiverAddress),
-          TextField(
+          MField(
             controller: _hostController,
             enabled: !_running,
             keyboardType: .url,
-            decoration: InputDecoration(
-              hintText: context.l10n.sync.lanAddressHint,
-              prefixIcon: const Icon(LucideIcons.network),
-            ),
+            hintText: context.l10n.sync.lanAddressHint,
+            leading: const Icon(LucideIcons.network),
+            showClear: false,
           ),
           const SizedBox(height: 20),
           _sectionLabel(context, context.l10n.sync.lanPin),
@@ -167,19 +166,16 @@ class _LanSendPageState extends ConsumerState<LanSendPage> {
           Center(
             child: Text(
               context.l10n.sync.lanPinHint,
-              style: context.theme.typography.bodySmall.outline,
+              style: context.theme.typography.bodySmall.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 24),
           SizedBox(
             height: 52,
-            child: FilledButton.icon(
+            child: MButton(
+              label: context.l10n.sync.lanSendAction,
               onPressed: _running ? null : _send,
-              style: FilledButton.styleFrom(
-                shape: RoundedRectangleBorder(borderRadius: .circular(16)),
-              ),
               icon: const Icon(LucideIcons.send),
-              label: Text(context.l10n.sync.lanSendAction),
             ),
           ),
           const SizedBox(height: 20),
@@ -226,11 +222,7 @@ class _PeerList extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            const MSpinner(size: MSpinner.sm),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -380,11 +372,7 @@ class _ProgressCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
+              const MSpinner(size: MSpinner.sm),
               const SizedBox(width: 12),
               Text(label, style: typography.titleSmall.onSurface),
               const Spacer(),
@@ -399,10 +387,9 @@ class _ProgressCard extends StatelessWidget {
           ),
           if (phase == .uploading) ...[
             const SizedBox(height: 12),
-            LinearProgressIndicator(
+            MProgressBar(
               value: (total != null && total > 0) ? sent / total : null,
-              minHeight: 8,
-              borderRadius: .circular(999),
+              height: MProgressBar.thick,
             ),
             const SizedBox(height: 8),
             Text(
@@ -429,11 +416,10 @@ class _ResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    final background = success
-        ? scheme.primaryContainer
-        : scheme.errorContainer;
+    final ok = context.theme.status(.success);
+    final background = success ? ok.container : scheme.errorContainer;
     final style = success
-        ? context.theme.typography.bodyMedium.onPrimaryContainer
+        ? context.theme.typography.bodyMedium.withColor(ok.onContainer)
         : context.theme.typography.bodyMedium.onErrorContainer;
     return Container(
       key: ValueKey(success ? 'result' : 'error'),

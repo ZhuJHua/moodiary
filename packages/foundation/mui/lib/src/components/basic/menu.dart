@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
 import '../../foundation/visible_focus_node.dart';
+import 'menu_panel.dart';
 
 enum MMenuPurpose { context, dropdown }
 
@@ -67,6 +69,13 @@ class _Entry<T> extends MMenuEntry<T> {
 }
 
 abstract final class MMenu {
+  /// A non-focusable panel for an editor-owned anchor and overlay.
+  static Widget panel<T>({
+    required List<MMenuEntry<T>> entries,
+    required T selected,
+    required VoidCallback close,
+  }) => _AnchoredPanel(entries: entries, selected: selected, close: close);
+
   static Future<T?> show<T>({
     required BuildContext anchorContext,
     required List<MMenuEntry<T>> entries,
@@ -128,8 +137,9 @@ abstract final class MMenu {
     List<MMenuEntry<T>> entries,
     T? selected,
     MMenuPurpose purpose, {
-    bool nested = false,
+    GlobalKey? submenu,
   }) {
+    final nested = submenu != null;
     final visible = _visible(entries, purpose, nested);
     if (visible.isEmpty) return Future.value();
     return MPopover.show<MMenuEntry<T>>(
@@ -145,10 +155,121 @@ abstract final class MMenu {
         entries: visible,
         selected: selected,
         purpose: purpose,
-        nested: nested,
+        submenu: submenu,
       ),
     );
   }
+}
+
+class _AnchoredPanel<T> extends StatefulWidget {
+  const _AnchoredPanel({
+    required this.entries,
+    required this.selected,
+    required this.close,
+  });
+  final List<MMenuEntry<T>> entries;
+  final T selected;
+  final VoidCallback close;
+
+  @override
+  State<_AnchoredPanel<T>> createState() => _AnchoredPanelState<T>();
+}
+
+class _AnchoredPanelState<T> extends State<_AnchoredPanel<T>> {
+  final _highlight = GlobalKey();
+  late int _index;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.entries.indexWhere(
+      (entry) => entry.enabled && entry.value == widget.selected,
+    );
+    if (_index < 0) {
+      _index = widget.entries.indexWhere((entry) => entry.enabled);
+    }
+    FocusManager.instance.addEarlyKeyEventHandler(_handleKey);
+    _reveal();
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_handleKey);
+    super.dispose();
+  }
+
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final row = _highlight.currentContext;
+    if (row != null) Scrollable.ensureVisible(row, alignment: 0.5);
+  });
+
+  void _choose(MMenuEntry<T> entry) {
+    widget.close();
+    entry.onSelected?.call();
+  }
+
+  KeyEventResult _handleKey(KeyEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isMetaPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isAltPressed) {
+      return .skipRemainingHandlers;
+    }
+    if (event is KeyUpEvent) return .handled;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.tab) {
+      widget.close();
+    } else if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.space) {
+      if (event is KeyDownEvent &&
+          _index >= 0 &&
+          _index < widget.entries.length &&
+          widget.entries[_index].enabled) {
+        _choose(widget.entries[_index]);
+      }
+    } else {
+      final enabled = [
+        for (var index = 0; index < widget.entries.length; index++)
+          if (widget.entries[index].enabled) index,
+      ];
+      if (enabled.isEmpty) return .handled;
+      final current = enabled.indexOf(_index);
+      final next = switch (key) {
+        LogicalKeyboardKey.home => enabled.first,
+        LogicalKeyboardKey.end => enabled.last,
+        LogicalKeyboardKey.arrowDown => enabled[(current + 1) % enabled.length],
+        LogicalKeyboardKey.arrowUp => enabled[(current - 1) % enabled.length],
+        _ => null,
+      };
+      if (next != null) {
+        setState(() => _index = next);
+        _reveal();
+      }
+    }
+    return .handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => ExcludeFocus(
+    child: MenuPanel(
+      children: [
+        for (final (index, entry) in widget.entries.indexed)
+          if (entry is MMenuDivider)
+            const MDivider()
+          else
+            MenuPanelRow<T>(
+              key: index == _index ? _highlight : null,
+              entry: entry,
+              selected: entry.value == widget.selected,
+              highlighted: index == _index,
+              showLeadingSlot: false,
+              showTrailingSlot: true,
+              onTap: () => _choose(entry),
+            ),
+      ],
+    ),
+  );
 }
 
 class MMenuButton<T> extends StatelessWidget {
@@ -184,7 +305,7 @@ class MMenuButton<T> extends StatelessWidget {
       child: child,
     );
     if (tooltip == null) return button;
-    return Tooltip(message: tooltip!, child: button);
+    return MTooltip(message: tooltip!, child: button);
   }
 }
 
@@ -193,12 +314,14 @@ class _MenuBody<T> extends StatefulWidget {
     required this.entries,
     required this.selected,
     required this.purpose,
-    required this.nested,
+    required this.submenu,
   });
   final List<MMenuEntry<T>> entries;
   final T? selected;
   final MMenuPurpose purpose;
-  final bool nested;
+
+  /// Keys the panel when a parent menu opened this one.
+  final GlobalKey? submenu;
   @override
   State<_MenuBody<T>> createState() => _MenuBodyState<T>();
 }
@@ -208,11 +331,51 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
     widget.entries.length,
     (_) => visibleFocusNode(),
   );
+  late final selected = widget.entries.indexWhere(
+    (entry) => entry is! MMenuDivider && entry.value == widget.selected,
+  );
+  late final first =
+      widget.purpose == MMenuPurpose.dropdown &&
+          selected >= 0 &&
+          widget.entries[selected].enabled
+      ? selected
+      : widget.entries.indexWhere((entry) => entry.enabled);
+
+  /// A menu opened with the mouse starts with no active row, so Enter does
+  /// nothing and the first arrow key lands on the first row.
+  late final bool byMouse;
+  bool ready = false;
+  final submenu = GlobalKey();
   Timer? hover;
-  bool submenuOpen = false;
+  int? open;
+  int? pending;
+  int? next;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ready) return;
+    ready = true;
+    final input = MInputScope.maybeOf(context);
+    byMouse =
+        input != null &&
+        input.pointerKind == MuiInputMode.pointer &&
+        !input.focusVisible;
+    if (byMouse && first >= 0 && first == selected) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          nodes[first].context?.findRenderObject()?.showOnScreen();
+        }
+      });
+    }
+  }
+
   @override
   void dispose() {
     hover?.cancel();
+    if (open != null) {
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(_trackPointer);
+    }
     for (final node in nodes) {
       node.dispose();
     }
@@ -220,32 +383,80 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
   }
 
   Future<void> _activateEntry(int index) async {
+    hover?.cancel();
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     final entry = widget.entries[index];
-    if (!entry.enabled || submenuOpen) return;
+    if (!entry.enabled || open != null) return;
     if (entry.submenu.isEmpty) {
       Navigator.of(context).pop(entry);
       return;
     }
     nodes[index].requestFocus();
-    submenuOpen = true;
+    setState(() => open = index);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_trackPointer);
     final result = await MMenu._show(
       context,
       nodes[index].context!,
       entry.submenu,
       widget.selected,
       widget.purpose,
-      nested: true,
+      submenu: submenu,
     );
-    submenuOpen = false;
-    if (mounted && result != null) Navigator.of(context).pop(result);
+    if (!mounted) return;
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_trackPointer);
+    hover?.cancel();
+    pending = null;
+    setState(() => open = null);
+    if (result != null) {
+      Navigator.of(context).pop(result);
+      return;
+    }
+    final target = next;
+    next = null;
+    if (target != null && widget.entries[target].submenu.isNotEmpty) {
+      unawaited(_activateEntry(target));
+    }
+  }
+
+  /// The submenu's barrier hides these rows from hover, so resting on another
+  /// one is tracked here. The delay lets the pointer cross a row on its way to
+  /// the submenu.
+  void _trackPointer(PointerEvent event) {
+    if (event is! PointerHoverEvent || !mounted) return;
+    bool covers(BuildContext? context) {
+      final box = context?.findRenderObject();
+      return box is RenderBox &&
+          (Offset.zero & box.size).contains(box.globalToLocal(event.position));
+    }
+
+    final over = covers(submenu.currentContext)
+        ? -1
+        : nodes.indexWhere((node) => covers(node.context));
+    final target = over < 0 || over == open || !widget.entries[over].enabled
+        ? null
+        : over;
+    if (target == pending) return;
+    hover?.cancel();
+    pending = target;
+    if (target == null) return;
+    hover = Timer(const Duration(milliseconds: 150), () {
+      pending = null;
+      final panel = submenu.currentContext;
+      if (!mounted ||
+          panel == null ||
+          ModalRoute.of(panel)?.isCurrent != true) {
+        return;
+      }
+      next = target;
+      Navigator.of(context).pop();
+    });
   }
 
   KeyEventResult key(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return .ignored;
     final current = nodes.indexWhere((node) => node.hasFocus);
     final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.arrowLeft && widget.nested) {
+    if (key == LogicalKeyboardKey.arrowLeft && widget.submenu != null) {
       Navigator.pop(context);
       return .handled;
     }
@@ -259,8 +470,13 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
     final up = key == LogicalKeyboardKey.arrowUp;
     final arrow = up || key == LogicalKeyboardKey.arrowDown;
     if (!arrow && (letter == null || letter.trim().isEmpty)) return .ignored;
+    if (arrow && current < 0 && first == selected && first >= 0) {
+      nodes[first].requestFocus();
+      return .handled;
+    }
+    final from = up && current < 0 ? nodes.length : current;
     for (var step = 1; step <= nodes.length; step++) {
-      final index = (current + (up ? -step : step)) % nodes.length;
+      final index = (from + (up ? -step : step)) % nodes.length;
       final entry = widget.entries[index];
       if (entry.enabled &&
           (arrow || entry.label.toLowerCase().startsWith(letter!))) {
@@ -274,205 +490,51 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
   @override
   Widget build(BuildContext context) {
     final entries = widget.entries;
-    final selected = entries.indexWhere(
-      (entry) => entry is! MMenuDivider && entry.value == widget.selected,
-    );
-    final first =
-        widget.purpose == MMenuPurpose.dropdown &&
-            selected >= 0 &&
-            entries[selected].enabled
-        ? selected
-        : entries.indexWhere((entry) => entry.enabled);
     final icons = entries.any((entry) => entry.icon != null);
-    final pointer = context.theme.density.mode == MuiInputMode.pointer;
-    final radius = BorderRadius.circular(context.theme.containerRadius(.group));
     return Focus(
-      canRequestFocus: false,
+      canRequestFocus: byMouse,
+      autofocus: byMouse,
+      skipTraversal: true,
       onKeyEvent: key,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          boxShadow: pointer ? context.theme.elevations.high : null,
-        ),
-        child: Material(
-          type: .card,
-          color: context.theme.colors.surfaceContainerHigh,
-          elevation: pointer ? 0 : 8,
-          shadowColor: context.theme.colors.shadow.withValues(alpha: 0.24),
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: radius,
-            side: pointer
-                ? BorderSide.none
-                : BorderSide(
-                    color: context.theme.colors.outlineVariant,
-                    width: context.theme.borders.hairline,
-                  ),
-          ),
-          clipBehavior: .antiAlias,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 168, maxWidth: 320),
-            child: IntrinsicWidth(
-              child: SingleChildScrollView(
-                padding: .all(pointer ? 4 : 6),
-                child: Column(
-                  mainAxisSize: .min,
-                  crossAxisAlignment: .stretch,
-                  children: [
-                    for (final (index, entry) in entries.indexed)
-                      if (entry is MMenuDivider)
-                        const Divider(height: 1)
-                      else
-                        MouseRegion(
-                          onEnter: (_) {
-                            hover?.cancel();
-                            if (entry.enabled && entry.submenu.isNotEmpty) {
-                              hover = Timer(
-                                const Duration(milliseconds: 150),
-                                () => _activateEntry(index),
-                              );
-                            }
-                          },
-                          onExit: (_) => hover?.cancel(),
-                          child: _MMenuItem(
-                            entry: entry,
-                            selected: index == selected,
-                            showLeadingSlot: icons,
-                            showTrailingSlot: selected >= 0,
-                            autofocus: index == first,
-                            focusNode: nodes[index],
-                            showShortcut:
-                                widget.purpose != MMenuPurpose.context ||
-                                context.theme.raw.platform !=
-                                    TargetPlatform.macOS,
-                            onTap: () => _activateEntry(index),
-                          ),
-                        ),
-                  ],
+      child: MenuPanel(
+        key: widget.submenu,
+        children: [
+          for (final (index, entry) in entries.indexed)
+            if (entry is MMenuDivider)
+              const MDivider(space: 1)
+            else
+              MouseRegion(
+                // Only a pointer that moves opens a submenu: closing one puts
+                // a resting pointer back over its row.
+                onHover: (_) {
+                  if (hover?.isActive == true ||
+                      !entry.enabled ||
+                      entry.submenu.isEmpty) {
+                    return;
+                  }
+                  hover = Timer(
+                    const Duration(milliseconds: 150),
+                    () => _activateEntry(index),
+                  );
+                },
+                onExit: (_) {
+                  if (open == null) hover?.cancel();
+                },
+                child: MenuPanelRow(
+                  entry: entry,
+                  selected: index == selected,
+                  highlighted: index == open ? true : null,
+                  showLeadingSlot: icons,
+                  showTrailingSlot: selected >= 0,
+                  autofocus: !byMouse && index == first,
+                  focusNode: nodes[index],
+                  showShortcut:
+                      widget.purpose != MMenuPurpose.context ||
+                      context.theme.platform != TargetPlatform.macOS,
+                  onTap: () => _activateEntry(index),
                 ),
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MMenuItem<T> extends StatelessWidget {
-  final MMenuEntry<T> entry;
-  final bool selected;
-  final bool showLeadingSlot;
-  final bool showTrailingSlot;
-  final bool autofocus;
-  final FocusNode focusNode;
-  final bool showShortcut;
-  final VoidCallback onTap;
-
-  const _MMenuItem({
-    required this.entry,
-    required this.selected,
-    required this.showLeadingSlot,
-    required this.showTrailingSlot,
-    required this.autofocus,
-    required this.focusNode,
-    required this.showShortcut,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    final pointer = context.theme.density.mode == MuiInputMode.pointer;
-    final double inset = pointer ? 4 : 6;
-    final Color fg;
-    if (!entry.enabled) {
-      fg = scheme.onSurface.withValues(
-        alpha: context.theme.states.disabledOpacity,
-      );
-    } else if (entry.isDestructive) {
-      fg = scheme.error;
-    } else if (selected) {
-      fg = scheme.onSecondaryContainer;
-    } else {
-      fg = scheme.onSurface;
-    }
-
-    return Padding(
-      padding: const .symmetric(vertical: 2),
-      child: Material(
-        color: selected ? scheme.secondaryContainer : Colors.transparent,
-        borderRadius: MuiRadius.inside(
-          BorderRadius.circular(context.theme.containerRadius(.group)),
-          inset,
-        ),
-        clipBehavior: .antiAlias,
-        child: MInkWell(
-          autofocus: autofocus,
-          focusNode: focusNode,
-          onTap: entry.enabled ? onTap : null,
-          child: Container(
-            constraints: BoxConstraints(
-              minHeight: context.theme.density.menuItemMin,
-            ),
-            padding: .fromLTRB(
-              showLeadingSlot ? 12 : 14,
-              pointer ? 4 : 10,
-              12,
-              pointer ? 4 : 10,
-            ),
-            child: Row(
-              children: [
-                if (showLeadingSlot) ...[
-                  SizedBox(
-                    width: 20,
-                    child: entry.icon != null
-                        ? Icon(entry.icon, size: 19, color: fg)
-                        : null,
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: Text(
-                    entry.label,
-                    maxLines: 1,
-                    overflow: .ellipsis,
-                    style: context.theme.typography.bodyMedium.emphasized
-                        .withColor(fg),
-                  ),
-                ),
-                if (entry.shortcut case final shortcut? when showShortcut) ...[
-                  const SizedBox(width: 12),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 96),
-                    child: Text(
-                      MShortcuts.labelOf(
-                        shortcut,
-                        platform: context.theme.raw.platform,
-                      ),
-                      maxLines: 1,
-                      overflow: .ellipsis,
-                      style: context.theme.typography.bodySmall.withColor(
-                        entry.enabled ? scheme.onSurfaceVariant : fg,
-                      ),
-                    ),
-                  ),
-                ],
-                if (entry.submenu.isNotEmpty)
-                  Icon(LucideIcons.chevronRight, size: 16, color: fg),
-                if (showTrailingSlot) ...[
-                  const SizedBox(width: 12),
-                  SizedBox(
-                    width: 18,
-                    child: selected
-                        ? Icon(LucideIcons.check, size: 18, color: fg)
-                        : null,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
+        ],
       ),
     );
   }

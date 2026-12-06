@@ -61,13 +61,13 @@ class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) setState(() => _removing = null);
       },
-      child: Scaffold(
+      child: MScaffold(
         appBar: removing == null
-            ? AppBar(
+            ? MAppBar(
                 title: Text(t.settingsTitle),
                 actions: [
                   if (_shown.isNotEmpty)
-                    IconButton(
+                    MIconButton(
                       tooltip: t.removeTools,
                       icon: const Icon(LucideIcons.trash2),
                       onPressed: () => setState(() => _removing = {}),
@@ -89,15 +89,18 @@ class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
                   ),
                 ],
               )
-            : AppBar(
-                leading: CloseButton(
+            : MAppBar(
+                leading: MIconButton(
+                  icon: const Icon(LucideIcons.x),
+                  tooltip: context.l10n.common.close,
                   onPressed: () => setState(() => _removing = null),
                 ),
                 title: Text(t.selectedCount(count: removing.length)),
                 actions: [
-                  TextButton(
+                  MButton(
+                    variant: .plain,
+                    label: t.remove,
                     onPressed: removing.isEmpty ? null : _removeSelected,
-                    child: Text(t.remove),
                   ),
                 ],
               ),
@@ -124,6 +127,7 @@ class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
                         checked: removing == null ? null : selected,
                         enabled: removing == null ? null : true,
                         child: MListTile(
+                          semanticButton: false,
                           leading: Icon(tool.icon),
                           title: tool.label(context),
                           onTap: removing == null ? null : () => _toggle(tool),
@@ -160,7 +164,7 @@ class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
                       MListTile(
                         leading: Icon(tool.icon),
                         title: tool.label(context),
-                        trailing: IconButton(
+                        trailing: MIconButton(
                           tooltip: t.addToToolbar,
                           icon: const Icon(LucideIcons.plus),
                           onPressed: () => _update([..._shown, tool]),

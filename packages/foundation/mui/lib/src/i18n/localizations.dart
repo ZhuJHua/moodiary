@@ -1,5 +1,9 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart' show SynchronousFuture;
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:intl/date_symbol_data_local.dart'
+    show initializeDateFormatting;
 
 import 'strings.g.dart';
 
@@ -16,6 +20,8 @@ class GlobalMuiLocalizations
 
   @override
   Future<MuiLocalizationsData> load(Locale locale) {
+    // Fills the tables in place; the returned future carries nothing.
+    unawaited(initializeDateFormatting());
     final match = AppLocaleUtils.parseLocaleParts(
       languageCode: locale.languageCode,
       scriptCode: locale.scriptCode,
@@ -29,20 +35,23 @@ class GlobalMuiLocalizations
 }
 
 abstract final class MuiLocalizations {
-  static MuiLocalizationsData of(BuildContext context) {
+  static MuiLocalizationsData of(
+    BuildContext context, {
+    bool allowFallback = false,
+  }) {
     final data = Localizations.of<MuiLocalizationsData>(
       context,
       MuiLocalizationsData,
     );
-    assert(
-      data != null,
-      '找不到 MuiLocalizationsData。把 GlobalMuiLocalizations.delegate 加进 '
-      'MaterialApp.localizationsDelegates，否则 mui 组件的通用词会回落到 base 语种。',
+    if (data != null) return data;
+    assert(allowFallback, 'Missing GlobalMuiLocalizations.delegate');
+    final locale = AppLocaleUtils.parseLocaleParts(
+      languageCode: Localizations.maybeLocaleOf(context)?.languageCode ?? 'zh',
     );
-    return data ?? _fallback;
+    return _fallback.putIfAbsent(locale, locale.buildSync);
   }
 
-  static final MuiLocalizationsData _fallback = MuiLocalizationsData();
+  static final _fallback = <MuiLocale, MuiLocalizationsData>{};
 }
 
 extension MuiL10nContext on BuildContext {

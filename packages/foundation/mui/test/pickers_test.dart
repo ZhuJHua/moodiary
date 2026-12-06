@@ -1,0 +1,247 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
+
+Future<void> _host(
+  WidgetTester tester,
+  void Function(BuildContext) open, {
+  Size size = const Size(1024, 768),
+  Locale locale = const Locale('en', 'US'),
+  MuiDensity density = const MuiDensity.pointer(),
+  double scale = 1,
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MuiTestApp(
+      locale: locale,
+      density: density,
+      textScaler: TextScaler.linear(scale),
+      home: MScaffold(
+        body: Center(
+          child: Builder(
+            builder: (context) =>
+                MButton(label: 'Open', onPressed: () => open(context)),
+          ),
+        ),
+      ),
+    ),
+  );
+  await _tap(tester, 'Open');
+}
+
+Future<void> _tap(WidgetTester tester, String text) async {
+  final target = find.text(text);
+  await tester.ensureVisible(target);
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets(
+    'calendar exposes range endpoints, intervening days and one grid tab stop',
+    (tester) async {
+      final now = DateTime.now();
+      final first = DateTime(now.year, now.month, 2),
+          last = DateTime(now.year, now.month, 5);
+      await _host(tester, (context) {
+        MDateRangePicker.show(
+          context,
+          first: first,
+          last: last,
+          initial: (start: first, end: last),
+        );
+      });
+      final start = tester.getSemantics(find.text('2'));
+      expect(start.label, contains('Start date'));
+      expect(start.flagsCollection.isSelected == .isTrue, isTrue);
+      expect(start.flagsCollection.isButton, isTrue);
+      expect(tester.getSemantics(find.text('5')).label, contains('End date'));
+      expect(tester.getSemantics(find.text('3')).label, contains('In range'));
+      expect(
+        tester.getSemantics(find.text('1')).flagsCollection.isEnabled ==
+            .isFalse,
+        isTrue,
+      );
+      expect(
+        tester.getSemantics(find.text(now.day.toString())).label,
+        contains('Today'),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Open').hitTestable(), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'keyboard moves one calendar cursor across months, leap day and bounds',
+    (tester) async {
+      DateTime? result;
+      await _host(tester, (context) async {
+        result = await MDatePicker.show(
+          context,
+          anchor: context,
+          initial: DateTime(2024, 1, 31, 18),
+          first: DateTime(2023, 2, 28),
+          last: DateTime(2024, 3, 1),
+        );
+      });
+      expect(find.byType(MPopover), findsOneWidget);
+      Future<void> key(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+
+      await key(LogicalKeyboardKey.pageDown);
+      expect(find.text('February 2024'), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await key(LogicalKeyboardKey.pageUp);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(find.text('February 2023'), findsOneWidget);
+      await key(LogicalKeyboardKey.home);
+      await key(LogicalKeyboardKey.enter);
+      await _tap(tester, 'OK');
+      expect(result, DateTime(2023, 2, 28));
+    },
+  );
+
+  testWidgets(
+    'localized range input validates both ends and keeps a same-day selection',
+    (tester) async {
+      MDateRangeResult? result;
+      await _host(tester, (context) async {
+        result = await MDateRangePicker.show(
+          context,
+          first: DateTime(2015),
+          last: DateTime(2024, 3),
+          initial: (start: DateTime(2024, 2, 28), end: DateTime(2024, 3)),
+        );
+      }, locale: const Locale('en', 'GB'));
+      expect(
+        tester.getTopLeft(find.text('M')).dx,
+        lessThan(tester.getTopLeft(find.text('T').first).dx),
+      );
+      await tester.tap(find.byIcon(LucideIcons.keyboard));
+      await tester.pumpAndSettle();
+      final fields = find.byType(EditableText);
+      expect(
+        tester.widget<EditableText>(fields.first).controller.text,
+        '28/02/2024',
+      );
+      Future<void> input(Finder field, String text) async {
+        await tester.enterText(field, text);
+        await tester.pump();
+      }
+
+      bool canConfirm() =>
+          tester.getSemantics(find.text('OK')).flagsCollection.isEnabled ==
+          .isTrue;
+      await input(fields.first, '31/02/2024');
+      expect(
+        find.text('Enter a date within the allowed range'),
+        findsOneWidget,
+      );
+      expect(canConfirm(), isFalse);
+      await input(fields.first, '29/02/2024');
+      await input(fields.last, '28/02/2024');
+      expect(find.text('End precedes start'), findsOneWidget);
+      expect(canConfirm(), isFalse);
+      await input(fields.last, '29/02/2024');
+      await tester.tap(find.byIcon(LucideIcons.calendarDays));
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel(RegExp('29 February 2024.*Start date.*End date')),
+        findsOneWidget,
+      );
+      await _tap(tester, 'OK');
+      expect(result?.range, (
+        start: DateTime(2024, 2, 29),
+        end: DateTime(2024, 2, 29),
+      ));
+      await _tap(tester, 'Open');
+      await _tap(tester, 'Clear range');
+      expect(result, isNotNull);
+      expect(result!.range, isNull);
+      await _tap(tester, 'Open');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(result, isNull);
+    },
+  );
+
+  for (final size in const [Size(320, 568), Size(568, 320)]) {
+    testWidgets(
+      'touch sheet fits large text at $size, scrolls to current year and swipes months',
+      (tester) async {
+        DateTime? result;
+        await _host(
+          tester,
+          (context) async {
+            result = await MDatePicker.show(
+              context,
+              anchor: context,
+              first: DateTime(1949, 10, 1),
+              initial: DateTime(2024, 2, 29),
+              last: DateTime(2024, 3, 1),
+            );
+          },
+          size: size,
+          scale: 2,
+          density: const MuiDensity.touch(),
+        );
+        expect(
+          find.bySemanticsLabel(
+            tester.element(find.text('OK')).muiL10n.bottomSheetLabel,
+          ),
+          findsOneWidget,
+        );
+        await _tap(tester, 'February 2024');
+        expect(find.text('2024'), findsOneWidget);
+        await _tap(tester, '2024');
+        await tester.ensureVisible(find.text('15'));
+        await tester.fling(find.text('15'), const Offset(-150, 0), 800);
+        await tester.pumpAndSettle();
+        await _tap(tester, '1');
+        await _tap(tester, 'OK');
+        expect(result, DateTime(2024, 3, 1));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'pointer time entry validates before accepting 24-hour wall time',
+    (tester) async {
+      ({int hour, int minute})? result;
+      await _host(
+        tester,
+        (context) async {
+          result = await MTimePicker.show(context, hour: 13, minute: 42);
+        },
+        size: const Size(700, 320),
+        scale: 2,
+      );
+      final fields = find.byType(EditableText);
+      await tester.enterText(fields.first, '24');
+      await tester.pump();
+      expect(find.text('Use 00–23'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('OK')).flagsCollection.isEnabled ==
+            .isFalse,
+        isTrue,
+      );
+      await tester.enterText(fields.first, '1');
+      await tester.enterText(fields.first, '13');
+      await tester.pump();
+      expect(find.text('13'), findsOneWidget);
+      await tester.enterText(fields.first, '23');
+      await tester.enterText(fields.last, '59');
+      await tester.pump();
+      await _tap(tester, 'OK');
+      expect(result, (hour: 23, minute: 59));
+    },
+  );
+}

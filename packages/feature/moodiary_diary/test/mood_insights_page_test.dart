@@ -173,14 +173,12 @@ void main() {
             expect(scale.moreLabel, l10n.common.moodGreat);
             expect(scale.colors, [
               for (final mood in DiaryMood.values)
-                palette.color(mood, theme.colorScheme),
+                palette.color(mood, theme.colors),
             ]);
             final day = scope == .month
-                ? find.byTooltip(
-                    l10n.insights.dayDetail(
-                      date: TimeFormat.monthDay(today),
-                      level: l10n.common.moodGood,
-                    ),
+                ? find.descendant(
+                    of: find.byType(MoodCalendar),
+                    matching: find.text('${today.day}'),
                   )
                 : find
                       .descendant(
@@ -449,7 +447,7 @@ void main() {
         expect(heatmap.emptyCell, MHeatmapEmptyCell.dashed);
         expect(
           heatmap.colorOf!(recorded),
-          MoodPalette.blueOrange.color(.okay, colors.colorScheme),
+          MoodPalette.blueOrange.color(.okay, colors.colors),
         );
         expect(heatmap.colorOf!(start), isNull);
         expect(heatmap.colorOf!(DateTime(year, 3)), isNull);
@@ -562,7 +560,7 @@ void main() {
           : cell(target);
       await tester.tap(choice);
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(MSheetScaffold<DateTime>), findsNothing);
       expect(repository.queries.last.end, moodPeriodBounds(target, scope).end);
       if (scope != .week) {
         expect(
@@ -658,7 +656,7 @@ void main() {
       final future = cell(DateTime(today.year, month));
       expect(tester.widget<MInkWell>(future).onTap, isNull);
       await tester.tap(future);
-      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byType(MSheetScaffold<DateTime>), findsOneWidget);
     }
     final january = cell(DateTime(today.year));
     expect(
@@ -669,14 +667,14 @@ void main() {
           .mood,
       today.month == 1 ? DiaryMood.okay : DiaryMood.awful,
     );
-    IconButton navigation(String label) => tester.widget<IconButton>(
+    MIconButton navigation(String label) => tester.widget<MIconButton>(
       find
           .ancestor(
             of: find.descendant(
-              of: find.byType(BottomSheet),
+              of: find.byType(MSheetScaffold<DateTime>),
               matching: find.byTooltip(label),
             ),
-            matching: find.byType(IconButton),
+            matching: find.byType(MIconButton),
           )
           .first,
     );
@@ -684,7 +682,7 @@ void main() {
     for (var i = 0; i < 2; i++) {
       await tester.tap(
         find.descendant(
-          of: find.byType(BottomSheet),
+          of: find.byType(MSheetScaffold<DateTime>),
           matching: find.byTooltip(l10n.insights.previousPeriod),
         ),
       );
@@ -785,7 +783,7 @@ void main() {
       );
       await tester.tap(dayArea);
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(MSheetScaffold<DateTime>), findsNothing);
       expect(repository.queries.last.end, moodDayOffset(week, 7));
     });
   }
@@ -831,7 +829,7 @@ void main() {
       );
       await tester.tap(dayArea);
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(MSheetScaffold<DateTime>), findsNothing);
       expect(repository.queries.last.end, moodDayOffset(week, 7));
     },
   );
@@ -927,13 +925,16 @@ void main() {
             ),
           );
           expect(node.childrenCount, 0);
+          expect(
+            find.descendant(of: row, matching: find.byType(MInkWell)),
+            findsOneWidget,
+          );
           expect(find.bySemanticsLabel(node.label), findsOneWidget);
           ids.add(node.id);
           rows++;
         }
         expect(rows, 5);
         expect(ids.length, rows);
-        expect(find.byType(MInkWell), findsNWidgets(rows));
       } finally {
         semantics.dispose();
       }
@@ -1142,7 +1143,7 @@ void main() {
         DateTime(clock.now().year, clock.now().month),
       );
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(MSheetScaffold<DateTime>), findsNothing);
       expect(tester.widget<MSkeleton>(find.byType(MSkeleton)).enabled, isTrue);
       expect(
         tester.widget<MoodCalendar>(find.byType(MoodCalendar)).start,
@@ -1222,7 +1223,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 299));
       expect(find.byType(MSkeleton), findsNothing);
       await tester.pump(const Duration(milliseconds: 1));
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(MSpinner), findsNothing);
       final skeleton = find.byType(MSkeleton);
       expect(tester.widget<MSkeleton>(skeleton).enabled, isTrue);
       expect(
@@ -1382,7 +1383,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 299));
       expect(find.byType(DiaryEntryTile), findsNothing);
       await tester.pump(const Duration(milliseconds: 1));
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(MSpinner), findsNothing);
       expect(find.byType(DiaryEntryTile), findsNWidgets(2));
       expect(
         tester.widget<MSkeleton>(find.byType(MSkeleton).last).enabled,
@@ -1582,6 +1583,13 @@ void main() {
           (widget) => widget is Container && widget.constraints?.maxWidth == 18,
         );
         expect(bars, findsNWidgets(2));
+        final score = values.first.toStringAsFixed(1);
+        final weekday = TimeFormat.weekdayShort(DateTime(2026, 10, 18));
+        final day = find.bySemanticsLabel('$weekday: $score');
+        expect(tester.getSemantics(day).tooltip, isEmpty);
+        await tester.longPress(day);
+        await tester.pumpAndSettle();
+        expect(find.text(score), findsOneWidget);
         final label = tester.getRect(find.text('3.0'));
         for (var i = 0; i < values.length; i++) {
           final bar = tester.getRect(bars.at(i));

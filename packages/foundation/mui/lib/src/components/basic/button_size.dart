@@ -32,21 +32,4 @@ enum MButtonSize {
           medium => 12,
           large => 16,
         };
-
-  ButtonStyle style(BuildContext context) {
-    final density = context.theme.density;
-    final height = heightFor(density);
-    return ButtonStyle(
-      shape: WidgetStatePropertyAll<OutlinedBorder>(
-        RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(MuiRadius.forHeight(height)),
-        ),
-      ),
-      minimumSize: WidgetStatePropertyAll(Size(0, height)),
-      padding: WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: paddingFor(density)),
-      ),
-      visualDensity: VisualDensity.standard,
-    );
-  }
 }

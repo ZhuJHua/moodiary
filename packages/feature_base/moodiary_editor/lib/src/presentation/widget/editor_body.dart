@@ -24,8 +24,8 @@ class EditorBody extends StatefulWidget {
   final String? metaJson;
   final bool metaReady;
   final String? linksJson;
-  final VoidCallback? onPickDate;
-  final VoidCallback? onPickTime;
+  final ValueChanged<BuildContext>? onPickDate;
+  final ValueChanged<BuildContext>? onPickTime;
   final VoidCallback? onPickCategory;
   final VoidCallback? onAddTag;
   final ValueChanged<int>? onRemoveTag;

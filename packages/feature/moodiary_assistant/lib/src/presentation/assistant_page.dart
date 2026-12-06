@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:moodiary_assistant/src/application/chat_controller.dart';
 import 'package:moodiary_assistant/src/application/chat_items.dart';
 import 'package:moodiary_assistant/src/application/context_compaction_controller.dart';
@@ -16,11 +16,11 @@ import 'package:moodiary_assistant/src/data/assistant_defs.dart';
 import 'package:moodiary_assistant/src/data/assistant_tools.dart';
 import 'package:moodiary_assistant/src/data/model_resolver.dart';
 import 'package:moodiary_assistant/src/data/tool_call_data.dart';
+import 'package:moodiary_assistant/src/presentation/assistant_markdown.dart';
 import 'package:moodiary_assistant/src/presentation/assistant_notice.dart';
 import 'package:moodiary_assistant/src/presentation/assistant_tool_ui.dart';
 import 'package:moodiary_assistant/src/presentation/chat_list.dart';
 import 'package:moodiary_assistant/src/presentation/diary_citations.dart';
-import 'package:moodiary_assistant/src/presentation/markdown_code_block.dart';
 import 'package:moodiary_assistant/src/presentation/model_picker_sheet.dart';
 import 'package:moodiary_assistant/src/presentation/permission_mode_sheet.dart';
 import 'package:moodiary_assistant/src/presentation/provider_logo.dart';
@@ -50,12 +50,68 @@ const double _kTurnGap = 20;
 
 enum _ConversationAction { permission, compact, settings }
 
-Widget _codeBlock(
-  BuildContext context,
-  String name,
-  String code,
-  bool closed,
-) => MarkdownCodeBlock(name: name, code: code);
+class _SelectableReply extends StatefulWidget {
+  const _SelectableReply(this.text);
+
+  final String text;
+
+  @override
+  State<_SelectableReply> createState() => _SelectableReplyState();
+}
+
+class _SelectableReplyState extends State<_SelectableReply> {
+  final _delegate = _MarkdownSelectionDelegate();
+
+  @override
+  void dispose() {
+    _delegate.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MSelectionArea(
+    child: SelectionContainer(
+      delegate: _delegate,
+      child: AssistantMarkdown(
+        widget.text,
+        style: context.theme.typography.bodyMedium.onSurface,
+      ),
+    ),
+  );
+}
+
+class _MarkdownSelectionDelegate extends StaticSelectionContainerDelegate {
+  @override
+  SelectedContent? getSelectedContent() {
+    final result = StringBuffer();
+    double? previousBottom;
+    var endsWithNewline = false;
+    for (final selectable in selectables) {
+      final text = selectable.getSelectedContent()?.plainText;
+      if (text == null || text.isEmpty) continue;
+      final rects = selectable.value.selectionRects;
+      if (rects.isNotEmpty) {
+        final transform = getTransformFrom(selectable);
+        final top = MatrixUtils.transformRect(transform, rects.first).top;
+        if (previousBottom != null &&
+            top >= previousBottom &&
+            !endsWithNewline &&
+            !text.startsWith('\n')) {
+          result.writeln();
+        }
+        previousBottom = MatrixUtils.transformRect(
+          transform,
+          rects.last,
+        ).bottom;
+      }
+      result.write(text);
+      endsWithNewline = text.endsWith('\n');
+    }
+    return result.isEmpty
+        ? null
+        : SelectedContent(plainText: result.toString());
+  }
+}
 
 class AssistantPage extends ConsumerStatefulWidget {
   final String? initialSessionId;
@@ -621,7 +677,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
 
   Future<void> _openFullscreenComposer() async {
     final edited = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
+      MPageRoute(
         fullscreenDialog: true,
         builder: (_) => _FullscreenComposerPage(text: _inputController.text),
       ),
@@ -1346,7 +1402,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
         onRetry: live ? _regenerate : null,
       );
     }
-    return _AssistantBubble(
+    return AssistantBubble(
       text: turn.text,
       reasoning: turn.reasoning,
       thinkingMillis: turn.thinkingMillis,
@@ -1375,11 +1431,11 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
       child: Center(
         child: AnimatedSlide(
           offset: visible ? .zero : const Offset(0, 0.6),
-          duration: Durations.short4,
-          curve: Easing.standard,
+          duration: context.theme.motion.enter,
+          curve: context.theme.motion.standard,
           child: AnimatedOpacity(
             opacity: visible ? 1 : 0,
-            duration: Durations.short4,
+            duration: context.theme.motion.enter,
             child: IgnorePointer(
               ignoring: !visible,
               child: _ScrollToBottomButton(onTap: onTap),
@@ -1470,9 +1526,9 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
         ? _DisclaimerGate(onReview: _showDisclaimer)
         : _buildConversation(context);
 
-    return Scaffold(
-      resizeToAvoidBottomInset: true,
-      appBar: AppBar(
+    return MScaffold(
+      avoidKeyboard: true,
+      appBar: MAppBar(
         title: Text(_titleText(l10n), maxLines: 1, overflow: .ellipsis),
         actions: [
           MMenuButton<_ConversationAction>(
@@ -1621,10 +1677,11 @@ class _DisclaimerGate extends StatelessWidget {
               style: context.theme.typography.titleMedium.onSurface,
             ),
             const SizedBox(height: 20),
-            FilledButton.tonalIcon(
+            MButton(
+              variant: .tonal,
+              label: l10n.assistant.disclaimerGateAction,
               onPressed: onReview,
               icon: const Icon(LucideIcons.fileText),
-              label: Text(l10n.assistant.disclaimerGateAction),
             ),
           ],
         ),
@@ -1660,7 +1717,9 @@ class _ModelChip extends StatelessWidget {
     final provider = this.provider;
     final broken = modelLabel.isEmpty || modelMissing;
 
-    return MInkWell.fade(
+    final chip = MInkWell.fade(
+      enabled: onTap != null,
+      semanticButton: false,
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: _kModelChipMinHeight),
@@ -1715,6 +1774,7 @@ class _ModelChip extends StatelessWidget {
         ),
       ),
     );
+    return Semantics(button: true, enabled: onTap != null, child: chip);
   }
 }
 
@@ -1770,31 +1830,29 @@ class _StatusBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
     final typography = context.theme.typography.bodyMedium;
-    return Material(
+    return MSurface(
       color: error ? scheme.errorContainer : scheme.secondaryContainer,
-      child: MInkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const .all(12),
-          child: Row(
-            children: [
-              Icon(
-                LucideIcons.triangleAlert,
-                color: error
-                    ? scheme.onErrorContainer
-                    : scheme.onSecondaryContainer,
+      onTap: onTap,
+      child: Padding(
+        padding: const .all(12),
+        child: Row(
+          children: [
+            Icon(
+              LucideIcons.triangleAlert,
+              color: error
+                  ? scheme.onErrorContainer
+                  : scheme.onSecondaryContainer,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                text,
+                style: error
+                    ? typography.onErrorContainer
+                    : typography.onSecondaryContainer,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  text,
-                  style: error
-                      ? typography.onErrorContainer
-                      : typography.onSecondaryContainer,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -1855,7 +1913,6 @@ class _AssistantComposerState extends State<_AssistantComposer> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
     final l10n = context.l10n;
     const radius = MuiRadius.xl;
     final approval = widget.approval;
@@ -1928,22 +1985,11 @@ class _AssistantComposerState extends State<_AssistantComposer> {
                       mainAxisAlignment: .spaceBetween,
                       children: [
                         if (widget.onSendImage case final onSendImage?)
-                          Tooltip(
-                            message: l10n.assistant.toolSendImage,
-                            child: MInkWell.fade(
-                              onTap: widget.sending ? null : onSendImage,
-                              child: SizedBox.square(
-                                dimension: _kComposerControlSize,
-                                child: Icon(
-                                  LucideIcons.image,
-                                  color: widget.sending
-                                      ? scheme.onSurfaceVariant.withValues(
-                                          alpha: 0.38,
-                                        )
-                                      : scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
+                          MIconButton(
+                            tooltip: l10n.assistant.toolSendImage,
+                            onPressed: widget.sending ? null : onSendImage,
+                            diameter: _kComposerControlSize,
+                            icon: const Icon(LucideIcons.image),
                           )
                         else
                           const SizedBox.shrink(),
@@ -1952,18 +1998,11 @@ class _AssistantComposerState extends State<_AssistantComposer> {
                             mainAxisAlignment: .end,
                             children: [
                               if (_overflowing) ...[
-                                Tooltip(
-                                  message: l10n.assistant.composerFullscreen,
-                                  child: MInkWell.fade(
-                                    onTap: widget.onFullscreen,
-                                    child: SizedBox.square(
-                                      dimension: _kComposerControlSize,
-                                      child: Icon(
-                                        LucideIcons.maximize2,
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
+                                MIconButton(
+                                  tooltip: l10n.assistant.composerFullscreen,
+                                  onPressed: widget.onFullscreen,
+                                  diameter: _kComposerControlSize,
+                                  icon: const Icon(LucideIcons.maximize2),
                                 ),
                                 const SizedBox(width: 4),
                               ],
@@ -2110,19 +2149,23 @@ class _ComposerImagePreview extends StatelessWidget {
             Positioned(
               top: -6,
               right: -6,
-              child: GestureDetector(
-                onTap: onRemove,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
-                    shape: .circle,
-                    border: .all(color: scheme.surfaceContainer, width: 2),
-                  ),
-                  padding: const .all(2),
-                  child: Icon(
-                    LucideIcons.x,
-                    size: 15,
-                    color: scheme.onSurfaceVariant,
+              child: MTooltip(
+                message: context.l10n.common.delete,
+                child: MInkWell(
+                  shape: const CircleBorder(),
+                  onTap: onRemove,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest,
+                      shape: .circle,
+                      border: .all(color: scheme.surfaceContainer, width: 2),
+                    ),
+                    padding: const .all(2),
+                    child: Icon(
+                      LucideIcons.x,
+                      size: 15,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
@@ -2146,7 +2189,7 @@ Size? _imageBox(String path, BoxConstraints limit) {
   }
 }
 
-Widget _brokenImage(ColorScheme scheme, double size) => Container(
+Widget _brokenImage(MuiColors scheme, double size) => Container(
   width: size,
   height: size,
   color: scheme.surfaceContainerHighest,
@@ -2221,9 +2264,11 @@ class _UserBubble extends StatelessWidget {
               bottomRight: .circular(4),
             ),
           ),
-          child: SelectableText(
-            text,
-            style: context.theme.typography.bodyMedium.onSurface,
+          child: MSelectionArea(
+            child: Text(
+              text,
+              style: context.theme.typography.bodyMedium.onSurface,
+            ),
           ),
         ),
       );
@@ -2273,7 +2318,8 @@ String _reasoningPeek(String reasoning, {required bool tail}) {
   return tail ? lines.last : lines.first;
 }
 
-class _AssistantBubble extends StatelessWidget {
+@visibleForTesting
+class AssistantBubble extends StatelessWidget {
   final String text;
   final String reasoning;
   final int thinkingMillis;
@@ -2290,7 +2336,8 @@ class _AssistantBubble extends StatelessWidget {
 
   final VoidCallback? onContinue;
 
-  const _AssistantBubble({
+  const AssistantBubble({
+    super.key,
     required this.text,
     required this.reasoning,
     required this.thinkingMillis,
@@ -2368,21 +2415,11 @@ class _AssistantBubble extends StatelessWidget {
 
     Widget? bubble;
     if (hasText) {
-      bubble = SelectionArea(
-        child: GptMarkdown(
-          text,
-          style: context.theme.typography.bodyMedium.onSurface,
-          codeBuilder: _codeBlock,
-        ),
-      );
+      bubble = _SelectableReply(text);
     } else if (!showThinking) {
       bubble = const Padding(
         padding: .symmetric(vertical: 4),
-        child: SizedBox(
-          width: 16,
-          height: 16,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
+        child: MSpinner(size: MSpinner.sm),
       );
     }
 
@@ -2401,10 +2438,9 @@ class _AssistantBubble extends StatelessWidget {
           summary: _reasoningPeek(reasoning, tail: thinkingActive),
           detail: reasoning.isEmpty
               ? null
-              : (context) => GptMarkdown(
+              : (context) => AssistantMarkdown(
                   reasoning,
                   style: context.theme.typography.bodySmall.onSurfaceVariant,
-                  codeBuilder: _codeBlock,
                 ),
         ),
       ..._toolRows(context, l10n),
@@ -2572,11 +2608,11 @@ class AssistantSessionListPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         title: Text(l10n.assistant.settingFunctionAIAssistant),
         actions: [
-          IconButton(
+          MIconButton(
             tooltip: l10n.assistant.menuSettings,
             icon: const Icon(LucideIcons.settings2),
             onPressed: () => const AssistantSettingRoute().push(context),
@@ -2704,7 +2740,7 @@ class _SessionListViewState extends ConsumerState<_SessionListView> {
   Widget build(BuildContext context) {
     final sessions = _sessions;
     return switch (sessions) {
-      null => const Center(child: CircularProgressIndicator()),
+      null => const MSpinner.page(),
       [] => const _EmptySessions(),
       final list => Builder(
         builder: (context) {
@@ -2835,15 +2871,14 @@ class _EmptySessionsState extends ConsumerState<_EmptySessions> {
           const SizedBox(height: 12),
           Text(title, style: context.theme.typography.titleMedium.onSurface),
           const SizedBox(height: 24),
-          FilledButton(onPressed: action, child: Text(actionLabel)),
+          MButton(label: actionLabel, onPressed: action),
           if (!connected) ...[
             const SizedBox(height: 4),
-            TextButton(
+            MButton(
+              variant: .plain,
+              foregroundColor: scheme.onSurfaceVariant,
+              label: l10n.assistant.hideAssistant,
               onPressed: _hideAssistant,
-              style: TextButton.styleFrom(
-                foregroundColor: scheme.onSurfaceVariant,
-              ),
-              child: Text(l10n.assistant.hideAssistant),
             ),
           ],
         ],
@@ -2954,15 +2989,16 @@ class _FullscreenComposerPageState extends State<_FullscreenComposerPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         title: Text(l10n.assistant.composerFullscreen),
         actions: [
           Padding(
             padding: const .only(right: 8),
-            child: TextButton(
+            child: MButton(
+              variant: .plain,
+              label: l10n.common.ok,
               onPressed: () => Navigator.of(context).pop(_controller.text),
-              child: Text(l10n.common.ok),
             ),
           ),
         ],

@@ -1,4 +1,4 @@
-import 'package:dynamic_color/dynamic_color.dart';
+import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
 import 'package:flutter/services.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
@@ -17,14 +17,14 @@ class BuiltTheme {
     required this.editorFont,
   });
 
-  final ThemeData lightTheme;
-  final ThemeData darkTheme;
+  final MuiThemeData lightTheme;
+  final MuiThemeData darkTheme;
   final Color? systemAccentSeed;
   final MuiFontConfig fontConfig;
   final ({String family, String path})? editorFont;
 
   bool get supportDynamic => systemAccentSeed != null;
-  ThemeData exportTheme(Brightness brightness) =>
+  MuiThemeData exportTheme(Brightness brightness) =>
       buildMuiTheme(brightness: brightness, font: fontConfig);
 }
 
@@ -121,13 +121,18 @@ class ThemeBuilder {
     final mode = index >= 0 && index < ThemeAccentMode.values.length
         ? ThemeAccentMode.values[index]
         : ThemeAccentMode.neutral;
+    final style = colorStyleOf(MoodiaryKVs.themeColorStyle.get());
+    const neutral = MuiAccent.neutral();
     return switch (mode) {
-      .neutral => const MuiAccent.neutral(),
+      .neutral => neutral,
       .system => switch (seed) {
-        final seed? => MuiAccent.seeded(seed),
-        _ => const MuiAccent.neutral(),
+        final seed? => MuiAccent.seeded(seed, style: style),
+        _ => neutral,
       },
-      .custom => MuiAccent.seeded(Color(MoodiaryKVs.themeAccentColor.get()!)),
+      .custom => MuiAccent.seeded(
+        Color(MoodiaryKVs.themeAccentColor.get()!),
+        style: style,
+      ),
     };
   }
 

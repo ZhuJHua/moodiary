@@ -3,13 +3,38 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/menu_panel.dart';
+import 'package:mui/testing.dart';
 
 void main() {
+  testWidgets('root menu paints the local dark theme', (tester) async {
+    final dark = buildMuiTheme(brightness: .dark);
+    await tester.pumpWidget(
+      MuiTestApp(
+        home: MuiTheme(
+          data: dark,
+          child: const Center(child: Text('Anchor')),
+        ),
+      ),
+    );
+    final result = MMenu.show<int>(
+      anchorContext: tester.element(find.text('Anchor')),
+      entries: const [MMenuEntry(value: 1, label: 'Choose')],
+    );
+    await tester.pumpAndSettle();
+    final item = tester.element(find.text('Choose'));
+    expect(item.theme.brightness, dark.brightness);
+    expect(MSurface.backgroundColorOf(item), dark.colors.surfaceContainerHigh);
+    await tester.tap(find.text('Choose'));
+    await tester.pumpAndSettle();
+    expect(await result, 1);
+  });
+
   testWidgets('menu button only forwards non-null results', (tester) async {
     final selections = <int?>[];
     var leafCalls = 0;
     await tester.pumpWidget(
-      MaterialApp(
+      MuiTestApp(
         home: Center(
           child: MMenuButton<int?>(
             entries: [
@@ -27,6 +52,10 @@ void main() {
     );
     await tester.tap(find.text('Menu'));
     await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.text('Clear')),
+      isSemantics(label: 'Clear', isButton: true, hasTapAction: true),
+    );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(selections, isEmpty);
@@ -39,15 +68,56 @@ void main() {
     expect(leafCalls, 1);
   });
 
+  testWidgets('disabled menu item keeps its role and skips activation', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MuiTestApp(home: Text('Anchor')));
+    var disabledCalls = 0;
+    final result = MMenu.show<int>(
+      anchorContext: tester.element(find.text('Anchor')),
+      selected: 2,
+      entries: [
+        const MMenuEntry(value: 1, label: 'First'),
+        MMenuEntry(
+          value: 2,
+          label: 'Unavailable',
+          enabled: false,
+          onSelected: () => disabledCalls++,
+        ),
+        const MMenuEntry(value: 3, label: 'Last'),
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.text('Unavailable')),
+      isSemantics(
+        label: 'Unavailable',
+        role: .menuItem,
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: false,
+        hasTapAction: false,
+        isFocusable: false,
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('First')),
+      isSemantics(role: .menuItem, isEnabled: true, hasTapAction: true),
+    );
+    await tester.tapAt(tester.getCenter(find.text('Unavailable')));
+    await tester.pumpAndSettle();
+    expect(find.text('Unavailable'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(await result, 3);
+    expect(disabledCalls, 0);
+  });
+
   testWidgets('submenu action can open a route after both menus close', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        localizationsDelegates: [GlobalMuiLocalizations.delegate],
-        home: Text('Anchor'),
-      ),
-    );
+    await tester.pumpWidget(const MuiTestApp(home: Text('Anchor')));
     final anchor = tester.element(find.text('Anchor'));
     final events = <String>[];
     var anchorWasCurrent = false;
@@ -93,13 +163,155 @@ void main() {
     expect(ModalRoute.of(anchor)!.isCurrent, isTrue);
   });
 
+  group('menu opened with the mouse', () {
+    Future<BuildContext> openSubmenu(
+      WidgetTester tester,
+      TestGesture mouse,
+    ) async {
+      await mouse.moveTo(tester.getCenter(find.text('More')));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      return tester.element(find.text('Child'));
+    }
+
+    Future<(TestGesture, List<int?>)> open(
+      WidgetTester tester, {
+      Offset location = const Offset(700, 500),
+    }) async {
+      final results = <int?>[];
+      await tester.pumpWidget(
+        MuiTestApp(
+          builder: (_, child) => MInputScope(child: child!),
+          home: Align(
+            alignment: Alignment.topLeft,
+            child: MMenuButton<int?>(
+              entries: const [
+                MMenuEntry(value: 1, label: 'First'),
+                MMenuEntry(
+                  value: 2,
+                  label: 'More',
+                  submenu: [MMenuEntry(value: 3, label: 'Child')],
+                ),
+                MMenuEntry(value: 4, label: 'Last'),
+              ],
+              onSelected: results.add,
+              child: const Text('Menu'),
+            ),
+          ),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: .mouse);
+      await mouse.addPointer(location: location);
+      addTearDown(mouse.removePointer);
+      await mouse.down(tester.getCenter(find.text('Menu')));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      return (mouse, results);
+    }
+
+    testWidgets('starts with no active row', (tester) async {
+      final (_, results) = await open(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('First'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(results, [1]);
+      expect(find.text('First'), findsNothing);
+    });
+
+    testWidgets('arrow up starts from the last row', (tester) async {
+      final (_, results) = await open(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(results, [4]);
+    });
+
+    testWidgets('escape keeps the submenu closed under a resting pointer', (
+      tester,
+    ) async {
+      final (mouse, _) = await open(tester);
+      await mouse.moveTo(tester.getCenter(find.text('More')));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.text('Child'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle(const Duration(milliseconds: 200));
+      expect(find.text('Child'), findsNothing);
+      expect(find.text('First'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('First'), findsNothing);
+    });
+
+    testWidgets('resting on another row closes the submenu', (tester) async {
+      final (mouse, results) = await open(tester);
+      await mouse.moveTo(tester.getCenter(find.text('More')));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      await mouse.moveTo(tester.getCenter(find.text('Last')));
+      await tester.pump(const Duration(milliseconds: 50));
+      await mouse.moveTo(tester.getCenter(find.text('Child')));
+      await tester.pumpAndSettle(const Duration(milliseconds: 200));
+      expect(find.text('Child'), findsOneWidget);
+      await mouse.moveTo(tester.getCenter(find.text('Last')));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.text('Child'), findsNothing);
+      await mouse.down(tester.getCenter(find.text('Last')));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(results, [4]);
+    });
+
+    testWidgets('resting on another row leaves a newer route alone', (
+      tester,
+    ) async {
+      final (mouse, _) = await open(tester);
+      final child = await openSubmenu(tester, mouse);
+      await mouse.moveTo(tester.getCenter(find.text('Last')));
+      await tester.pump(const Duration(milliseconds: 50));
+      final alert = MAlert.notice(child, title: 'Notice');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.text('Notice'), findsOneWidget);
+      expect(find.text('Child'), findsOneWidget);
+      Navigator.of(child).pop();
+      await tester.pumpAndSettle();
+      await alert;
+      expect(find.text('Child'), findsOneWidget);
+    });
+
+    testWidgets('a submenu covers the rows behind it', (tester) async {
+      tester.view.physicalSize = const Size(240, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final (mouse, _) = await open(tester, location: const Offset(200, 500));
+      await openSubmenu(tester, mouse);
+      final last = tester.getRect(find.text('Last'));
+      final panel = tester.getRect(
+        find
+            .ancestor(of: find.text('Child'), matching: find.byType(MenuPanel))
+            .first,
+      );
+      final overlap = last.intersect(panel);
+      expect(overlap.width > 0 && overlap.height > 0, isTrue);
+      await mouse.moveTo(overlap.center);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.text('Child'), findsOneWidget);
+    });
+  });
+
   testWidgets('long dropdown reveals autofocus, wrapped focus and typeahead', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(400, 180);
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const MaterialApp(home: Text('Anchor')));
+    await tester.pumpWidget(const MuiTestApp(home: Text('Anchor')));
     final result = MMenu.show<int>(
       anchorContext: tester.element(find.text('Anchor')),
       entries: [
@@ -138,11 +350,8 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        MaterialApp(
-          theme: buildMuiTheme(
-            brightness: .light,
-            density: const MuiDensity.touch(),
-          ),
+        MuiTestApp(
+          density: const MuiDensity.touch(),
           home: Stack(
             children: [
               Positioned(
@@ -162,8 +371,9 @@ void main() {
       );
       await tester.tap(find.text('Menu'));
       await tester.pumpAndSettle();
-      final surface = find.byWidgetPredicate(
-        (widget) => widget is Material && widget.type == MaterialType.card,
+      final surface = find.ancestor(
+        of: find.text('One'),
+        matching: find.byType(SingleChildScrollView),
       );
       expect(tester.getRect(surface), expected);
     });
@@ -175,13 +385,10 @@ void main() {
       (tester) async {
         int? selected;
         await tester.pumpWidget(
-          MaterialApp(
-            theme: buildMuiTheme(
-              brightness: Brightness.light,
-              density: pointer
-                  ? const MuiDensity.pointer()
-                  : const MuiDensity.touch(),
-            ),
+          MuiTestApp(
+            density: pointer
+                ? const MuiDensity.pointer()
+                : const MuiDensity.touch(),
             home: Center(
               child: MMenuButton<int>(
                 entries: [

@@ -50,7 +50,7 @@ For full verification, use `test --all` alongside the analysis and Rust commands
 
 **Tests are one process**: one `flutter test` at the repo root over the affected packages' `test/` dirs, so hooks and the frontend compiler run once, not once per package.
 
-- The root dev-depends on `moodiary_data` (to pull `sqlite3_simple` / `sqlite3_vec` into the hook tree) and `mui` (to pull `material_ui` shaders and `mui` test assets into `build/unit_test_assets`): hooks and test assets only build for the cwd package's deps.
+- The root dev-depends on `moodiary_data` (to pull `sqlite3_simple` / `sqlite3_vec` into the hook tree) and `mui` (to pull its test assets into `build/unit_test_assets`): hooks and test assets only build for the cwd package's deps.
 - cwd is the repo root, so tests read repo files through `repoRoot` (`moodiary_lint/testing.dart`), never a relative path, and write only into their own `createTempSync` directory.
 
 **Melos**: `melos bootstrap` (`fvm dart run melos bs`) syncs shared dependencies and SDK constraints from `melos.command.bootstrap` in the root `pubspec.yaml`, runs `pub get`, and regenerates IDE module files; it runs no codegen. `melos list` / `melos run <script> --category <layer>` filter by layer.
@@ -110,11 +110,14 @@ Routes carry no path or query parameters, because the app never targets the web.
 - **Handwritten `sealed class` (with `final class` leaves)**: use for exhaustive state machines, unions with polymorphic methods, or transient stream events / result unions that do not need `copyWith` or value equality; use `@freezed sealed class` when value equality + `copyWith` are needed.
 - **Keep handwritten / non-Freezed**: zero-codegen foundation packages (`mui`, `flutter_tiptap`), subclassable base classes (`PagedList<T>`), imperative controllers (`ChangeNotifier` / `ValueNotifier`), GPU or typed-data caches, release-validated constructors, and compact wire JSON.
 
-### mui: a supplement to material, not a replacement
+### mui: the widgets-layer component library
 
-- material is exported only through `package:mui/mui.dart`; business code imports mui, never material. `tool/check_layers.dart` guards it; the allowlist has one entry (`picker_theme.dart`, wechat_assets_picker needs a legacy ThemeData).
-- Use material_ui directly when it suffices; add to mui only when it does not, with an `M` prefix.
-- `ColorScheme` / `TextTheme` are the sources of truth; `buildMuiTheme()` is the only place that constructs `ThemeData`. Access via `context.theme.typography.titleSmall.emphasized.primary`; what `ThemeData` cannot hold goes in `MuiTokens` (token tables, `onMedia`, `success`, `MuiFontConfig` for variable-font weights).
+- Business UI imports `package:mui/mui.dart` for components and Flutter widgets. mui and the app import neither Material nor Cupertino; `tool/check_layers.dart` enforces it (`flutter_tiptap` keeps Cupertino's selection controls). Third-party packages that draw Material themselves get their colors from our side: `AssistantMarkdown` sets every gpt_markdown color, the picker delegate overrides wechat_assets_picker's theme, and `PickerScope` supplies the strings it reads. Use `MuiTestApp` from `package:mui/testing.dart` for widget tests.
+- Mount `MuiApp` or `MuiApp.router`. `buildMuiTheme()` creates `MuiThemeData` with `MuiColors` and typography. Use `MuiTheme` for a local override and `AnimatedMuiTheme` for an animated change. Read fonts, color roles, density, radii and motion from `context.theme`.
+- Size desktop controls with pointer density and touch controls with touch density. Use `MInkWell` for hover, keyboard activation and the keyboard focus ring. Tappable controls expose button semantics by default. Set `semanticButton: false` when a parent supplies the role or the control has another role.
+- Use `MField` for text input and search, with `errorText` for validation. The six-cell LAN PIN owns its hidden editor. Limit read-only selection to assistant messages, with one `MSelectionArea` per selectable message.
+- Use `MSheet` for forms and option lists, `MAlert` for confirmations, `MPopover` for anchored content, `MMenu` for actions and `MTooltip` for control hints. Use a toast for transient feedback. Build route pages with `MPage` and imperative routes with `MPageRoute`.
+- Colors resolve through `m3_color_utilities`. A seeded accent uses the 2025 spec variant the user picked (`MuiColorStyle`: tonal spot by default, neutral, vibrant, expressive). The neutral accent (the default) is Monochrome, which upstream only defines on the 2021 spec; its `*Dim` roles are read from its own palettes. `theme.dim` carries the 2025 `*Dim` roles (filled-button hover and press; accent text on raised containers). `success` / `info` / `warning` are `MuiStatusColors` quartets (`theme.status(.success)`) that reuse the error family's tones and harmonize with the accent. `outline` marks boundaries and is never a text or icon color (use `onSurfaceVariant`; disabled content is `onSurface` at `states.disabledOpacity`); selection fills use `secondaryContainer`.
 - mui has zero `moodiary_*` deps and ships its own slang strings.
 
 ### i18n: slang, not gen-l10n (both modes in [moodiary_i18n/AGENTS.md](packages/core/moodiary_i18n/AGENTS.md))

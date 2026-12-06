@@ -2,21 +2,43 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 Widget _host(Widget body, {TargetPlatform platform = TargetPlatform.macOS}) =>
-    MaterialApp(
-      theme: buildMuiTheme(
-        brightness: .light,
-        density: const MuiDensity.pointer(),
-      ).copyWith(platform: platform),
-      localizationsDelegates: const [
-        ...GlobalMaterialLocalizations.delegates,
-        GlobalMuiLocalizations.delegate,
-      ],
-      home: Scaffold(body: body),
+    MuiTestApp(
+      density: const MuiDensity.pointer(),
+      platform: platform,
+      home: MScaffold(body: body),
     );
 
 void main() {
+  testWidgets('popover follows separate entry and exit durations', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host(const Text('Anchor')));
+    final anchor = tester.element(find.text('Anchor'));
+    final result = MPopover.show<int>(
+      anchor,
+      anchor: anchor,
+      animationStyle: const AnimationStyle(
+        duration: Duration(milliseconds: 50),
+        reverseDuration: Duration(milliseconds: 400),
+      ),
+      builder: (_) => const Text('Panel'),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 51));
+    final route = ModalRoute.of(tester.element(find.text('Panel')))!;
+    expect(route.animation!.isCompleted, isTrue);
+    Navigator.of(anchor).pop(7);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(route.animation!.value, closeTo(.5, .01));
+    await tester.pumpAndSettle();
+    expect(find.text('Panel'), findsNothing);
+    expect(await result, 7);
+  });
+
   testWidgets('an expanded sheet stays anchored after its trigger is removed', (
     tester,
   ) async {
@@ -34,7 +56,8 @@ void main() {
             valueListenable: visible,
             builder: (context, show, _) => show
                 ? Builder(
-                    builder: (context) => TextButton(
+                    builder: (context) => MButton(
+                      variant: .plain,
                       onPressed: () async {
                         await MSheet.show<void>(
                           context,
@@ -43,7 +66,7 @@ void main() {
                         );
                         completions++;
                       },
-                      child: const Text('Anchor'),
+                      label: 'Anchor',
                     ),
                   )
                 : const SizedBox.shrink(),
@@ -137,7 +160,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Disabled'), findsNothing);
-      expect(find.byType(Divider), findsNothing);
+      expect(find.byType(MDivider), findsNothing);
       expect(find.text('⌘O'), findsNothing);
       final item = tester.getRect(find.text('Open'));
       expect(item.right, lessThan(799));
@@ -203,10 +226,10 @@ void main() {
         await tester.pumpWidget(
           _host(
             Builder(
-              builder: (context) => TextButton(
+              builder: (context) => MInkWell(
                 autofocus: true,
                 focusNode: trigger,
-                onPressed: () async {
+                onTap: () async {
                   result = await MAlert.confirm(
                     context,
                     title: 'Delete file?',
@@ -274,4 +297,87 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Action'), findsOneWidget);
   });
+
+  testWidgets('a field in a pointer alert keeps focus over its actions', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host(const Text('Page')));
+    final context = tester.element(find.text('Page'));
+    MAlert.show<bool>(
+      context,
+      content: const MField(autofocus: true),
+      actions: const [
+        MAction(role: .cancel, label: 'Cancel', value: false),
+        MAction(role: .confirm, label: 'OK', value: true),
+      ],
+    ).ignore();
+    await tester.pumpAndSettle();
+    final field = tester.widget<EditableText>(find.byType(EditableText));
+    expect(field.focusNode.hasPrimaryFocus, isTrue);
+    Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a centered sheet uses pointer-sized actions', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(900, 700);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_host(const Text('Page')));
+    final context = tester.element(find.text('Page'));
+    MSheet.picker<int>(
+      context,
+      title: 'Mode',
+      cancelLabel: 'Cancel',
+      options: const [MSheetOption(value: 1, label: 'One')],
+    ).ignore();
+    await tester.pumpAndSettle();
+    final panel = tester.getRect(
+      find
+          .ancestor(of: find.text('Mode'), matching: find.byType(MSurface))
+          .first,
+    );
+    expect(tester.getTopLeft(find.text('Mode')).dy - panel.top, 16);
+    final action = find.ancestor(
+      of: find.text('Cancel'),
+      matching: find.byType(MInkWell),
+    );
+    expect(tester.getSize(action).height, 32);
+    Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+  });
+
+  for (final destructive in [false, true]) {
+    testWidgets(
+      'an alert opened by touch focuses its default action once the pointer '
+      'density applies (destructive: $destructive)',
+      (tester) async {
+        final density = ValueNotifier<MuiDensity>(const MuiDensity.touch());
+        addTearDown(density.dispose);
+        await tester.pumpWidget(
+          ValueListenableBuilder(
+            valueListenable: density,
+            builder: (context, value, _) => MuiTestApp(
+              density: value,
+              platform: TargetPlatform.macOS,
+              home: const MScaffold(body: Text('Page')),
+            ),
+          ),
+        );
+        MAlert.confirm(
+          tester.element(find.text('Page')),
+          title: 'Sure?',
+          cancelLabel: 'Cancel',
+          confirmLabel: 'OK',
+          isDestructive: destructive,
+        ).ignore();
+        await tester.pumpAndSettle();
+        bool focused(String label) =>
+            Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
+        expect(focused('OK') || focused('Cancel'), isFalse);
+        density.value = const MuiDensity.pointer();
+        await tester.pumpAndSettle();
+        expect(focused(destructive ? 'Cancel' : 'OK'), isTrue);
+      },
+    );
+  }
 }

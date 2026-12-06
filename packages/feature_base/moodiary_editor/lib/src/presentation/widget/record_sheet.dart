@@ -175,7 +175,7 @@ class _RecordSheetState extends State<RecordSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Padding(
-      padding: const .fromLTRB(16, 12, 16, 24),
+      padding: const .fromLTRB(16, 0, 16, 24),
       child: LayoutBuilder(
         builder: (context, constraints) {
           _maxWidth = constraints.maxWidth;
@@ -217,8 +217,10 @@ class _RecordSheetState extends State<RecordSheet> {
                           width: 4,
                         ),
                       ),
-                      child: IconButton(
-                        padding: .zero,
+                      child: MIconButton(
+                        diameter: 48,
+                        tooltip: l10n.picker.record,
+                        shape: .circle,
                         icon: Icon(
                           LucideIcons.circleDot,
                           size: 48,
@@ -240,20 +242,27 @@ class _RecordSheetState extends State<RecordSheet> {
           Row(
             mainAxisAlignment: .spaceEvenly,
             children: [
-              TextButton(onPressed: _cancel, child: Text(l10n.common.cancel)),
-              FilledButton(
-                onPressed: _pauseOrResume,
-                child: AnimatedSwitcher(
+              MButton(
+                variant: .plain,
+                label: l10n.common.cancel,
+                onPressed: _cancel,
+              ),
+              MIconButton(
+                tone: .filled,
+                tooltip: _recording ? l10n.ui.pause : l10n.picker.record,
+                icon: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
                   child: Icon(
                     _recording ? LucideIcons.pause : LucideIcons.play,
                     key: ValueKey(_recording),
                   ),
                 ),
+                onPressed: _pauseOrResume,
               ),
-              TextButton(
+              MButton(
+                variant: .plain,
+                label: l10n.common.save,
                 onPressed: _stopAndSave,
-                child: Text(l10n.common.save),
               ),
             ],
           ),

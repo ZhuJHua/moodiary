@@ -9,6 +9,7 @@ import 'package:moodiary_diary/src/presentation/graph/graph_style.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_theme/moodiary_theme.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 DiaryGraphData _graph({
   required int n,
@@ -86,7 +87,7 @@ Future<void> _pumpCanvas(
   GraphCanvas canvas(int? selected) => GraphCanvas(
     scene: scene,
     frame: frame,
-    palette: .of(mui.colorScheme, edgeCount: scene.edgeCount),
+    palette: .of(mui.colors, edgeCount: scene.edgeCount),
     selected: selected,
     showLabels: showLabels,
     egoDirections: dirs,
@@ -94,10 +95,9 @@ Future<void> _pumpCanvas(
     onSelect: (_) {},
   );
   await tester.pumpWidget(
-    MaterialApp(
+    MuiTestApp(
       theme: mui,
-      builder: (context, child) => MuiTheme(data: mui, child: child!),
-      home: Scaffold(
+      home: MScaffold(
         body: selection == null
             ? canvas(selected)
             : ValueListenableBuilder<int?>(

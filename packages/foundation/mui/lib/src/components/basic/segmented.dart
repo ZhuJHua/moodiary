@@ -199,6 +199,7 @@ class MSegment extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: MInkWell(
+        semanticButton: false,
         onTap: onTap,
         enabled: onTap != null,
         focusNode: slot?.node,
@@ -267,8 +268,16 @@ class MSegmentedControl<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = context.theme.typography.labelLarge.onSurface;
     final changed = onChanged;
+    final density = context.theme.density;
+    final minHeight = density.mode == MuiInputMode.touch
+        ? density.hitTarget
+        : density.controlMd;
+    final scaledHeight =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) *
+            (style.height ?? 1.0) +
+        8;
     return MSegmentGroup._single(
-      height: height ?? context.theme.density.controlMd,
+      height: height ?? (scaledHeight > minHeight ? scaledHeight : minHeight),
       children: [
         for (final option in options)
           MSegment(

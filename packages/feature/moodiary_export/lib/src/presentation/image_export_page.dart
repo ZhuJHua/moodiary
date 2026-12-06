@@ -72,12 +72,12 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
   }
 
   Brightness get _effectiveBrightness =>
-      _brightness ?? Theme.of(context).brightness;
+      _brightness ?? context.theme.brightness;
 
   ImageCardStyle _style({double? widthDp}) => ImageCardStyle.resolve(
     settings: ref.read(appSettingsControllerProvider),
     brightness: _effectiveBrightness,
-    fallback: Theme.of(context).brightness,
+    fallback: context.theme.brightness,
     widthDp: widthDp ?? _settings.image.widthDp,
     watermark: _settings.image.watermark,
   );
@@ -210,15 +210,15 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         title: Text(
           widget.isSample
               ? l10n.share.previewSampleTitle
               : l10n.share.previewTitle,
         ),
         actions: [
-          IconButton(
+          MIconButton(
             onPressed: _busy ? null : _toggleBrightness,
             tooltip: l10n.export.imageBrightness,
             icon: Icon(
@@ -230,17 +230,18 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
         ],
       ),
       body: _body(l10n),
-      bottomNavigationBar: SafeArea(
+      bottomBar: SafeArea(
         minimum: const .fromLTRB(16, 12, 16, 20),
         child: Row(
           children: [
             Expanded(
               child: SizedBox(
                 height: 52,
-                child: FilledButton.tonalIcon(
+                child: MButton(
+                  variant: .tonal,
+                  label: l10n.share.saveToAlbum,
                   onPressed: _bands.isEmpty || _busy ? null : _saveToAlbum,
                   icon: const Icon(LucideIcons.image, size: 18),
-                  label: Text(l10n.share.saveToAlbum),
                 ),
               ),
             ),
@@ -248,16 +249,12 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
             Expanded(
               child: SizedBox(
                 height: 52,
-                child: FilledButton.icon(
+                child: MButton(
+                  label: l10n.share.share,
                   onPressed: _bands.isEmpty || _busy ? null : _share,
                   icon: _busy
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const MSpinner(size: MSpinner.sm)
                       : const Icon(LucideIcons.share2, size: 18),
-                  label: Text(l10n.share.share),
                 ),
               ),
             ),
@@ -288,7 +285,7 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
         child: Column(
           mainAxisSize: .min,
           children: [
-            const CircularProgressIndicator(),
+            const MSpinner(size: MSpinner.lg),
             const SizedBox(height: 16),
             Text(
               l10n.share.rendering,

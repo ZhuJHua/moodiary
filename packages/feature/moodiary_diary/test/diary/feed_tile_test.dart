@@ -9,8 +9,7 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:mui/mui.dart';
-
-final _mui = buildMuiTheme(brightness: Brightness.light);
+import 'package:mui/testing.dart';
 
 DiarySummary diary({
   String text = 'body',
@@ -49,12 +48,9 @@ Place place() => Place(
   lastModified: DateTime(2026),
 );
 
-Widget wrap(Widget child) => MuiTheme(
-  data: _mui,
-  child: TranslationProvider(
-    child: MaterialApp(
-      home: Scaffold(body: ListView(children: [child])),
-    ),
+Widget wrap(Widget child) => TranslationProvider(
+  child: MuiTestApp(
+    home: MScaffold(body: ListView(children: [child])),
   ),
 );
 

@@ -82,8 +82,8 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(_titleOf(context.l10n))),
+    return MScaffold(
+      appBar: MAppBar(title: Text(_titleOf(context.l10n))),
       body: ListView(
         padding: const .symmetric(horizontal: 8, vertical: 8),
         children: [
@@ -97,7 +97,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
           if (widget.format == .docx || widget.format == .pdf) _layoutSection(),
         ],
       ),
-      bottomNavigationBar: _actionBar(),
+      bottomBar: _actionBar(),
     );
   }
 
@@ -108,9 +108,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
       crossAxisAlignment: .stretch,
       children: [
         MListHeader(title: l10n.export.sectionScope),
-        Card.filled(
-          color: theme.colors.surfaceContainerLow,
-          margin: .zero,
+        MSurface(
           child: Column(
             children: [
               MListTile(
@@ -132,19 +130,15 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
                 ),
                 onTap: _pickScope,
               ),
-              SwitchListTile(
+              MListTile.switchTile(
                 value: _common.merge,
-                title: Text(
-                  _isImage
-                      ? l10n.export.imageMerge
-                      : l10n.export.mergeIntoOneFile,
-                ),
-                subtitle: Text(
-                  _isImage
-                      ? l10n.export.imageMergeSubtitle
-                      : l10n.export.mergeSubtitle,
-                ),
-                secondary: const Icon(LucideIcons.package),
+                title: _isImage
+                    ? l10n.export.imageMerge
+                    : l10n.export.mergeIntoOneFile,
+                subtitle: _isImage
+                    ? l10n.export.imageMergeSubtitle
+                    : l10n.export.mergeSubtitle,
+                leading: const Icon(LucideIcons.package),
                 onChanged: (v) => _update(
                   _settings.copyWith(common: _common.copyWith(merge: v)),
                 ),
@@ -167,7 +161,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
 
   Future<void> _pickScope() async {
     final picked = await Navigator.of(context).push<ExportScope>(
-      MaterialPageRoute(builder: (_) => ScopePickerPage(initial: _scope)),
+      MPageRoute(builder: (_) => ScopePickerPage(initial: _scope)),
     );
     if (picked == null) return;
     setState(() {
@@ -196,29 +190,26 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
 
   Widget _contentSection() {
     final l10n = context.l10n;
-    final theme = context.theme;
     return Column(
       crossAxisAlignment: .stretch,
       children: [
         MListHeader(title: l10n.export.sectionContent),
-        Card.filled(
-          color: theme.colors.surfaceContainerLow,
-          margin: .zero,
+        MSurface(
           child: Column(
             children: [
-              SwitchListTile(
+              MListTile.switchTile(
                 value: _common.includeMeta,
-                title: Text(l10n.export.includeMeta),
-                secondary: const Icon(LucideIcons.info),
+                title: l10n.export.includeMeta,
+                leading: const Icon(LucideIcons.info),
                 onChanged: (v) => _update(
                   _settings.copyWith(common: _common.copyWith(includeMeta: v)),
                 ),
               ),
-              SwitchListTile(
+              MListTile.switchTile(
                 value: _common.includePosition,
-                title: Text(l10n.export.includePosition),
-                subtitle: Text(l10n.export.includePositionSubtitle),
-                secondary: const Icon(LucideIcons.mapPin),
+                title: l10n.export.includePosition,
+                subtitle: l10n.export.includePositionSubtitle,
+                leading: const Icon(LucideIcons.mapPin),
                 onChanged: (v) => _update(
                   _settings.copyWith(
                     common: _common.copyWith(includePosition: v),
@@ -277,15 +268,12 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
 
   Widget _imageSection() {
     final l10n = context.l10n;
-    final theme = context.theme;
     final image = _settings.image;
     return Column(
       crossAxisAlignment: .stretch,
       children: [
         MListHeader(title: l10n.export.sectionImage),
-        Card.filled(
-          color: theme.colors.surfaceContainerLow,
-          margin: .zero,
+        MSurface(
           child: Column(
             children: [
               MListTile(
@@ -387,7 +375,6 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
 
   Widget _layoutSection() {
     final l10n = context.l10n;
-    final theme = context.theme;
     final layout = _layout;
     final isPdf = widget.format == .pdf;
 
@@ -395,9 +382,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
       crossAxisAlignment: .stretch,
       children: [
         MListHeader(title: l10n.export.sectionLayout),
-        Card.filled(
-          color: theme.colors.surfaceContainerLow,
-          margin: .zero,
+        MSurface(
           child: Column(
             children: [
               MListTile(
@@ -438,10 +423,10 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
                 trailing: const Icon(LucideIcons.chevronRight),
                 onTap: _pickLineSpacing,
               ),
-              SwitchListTile(
+              MListTile.switchTile(
                 value: layout.firstLineIndent,
-                title: Text(l10n.export.firstLineIndent),
-                secondary: const Icon(LucideIcons.indentIncrease),
+                title: l10n.export.firstLineIndent,
+                leading: const Icon(LucideIcons.indentIncrease),
                 onChanged: (v) =>
                     _updateLayout(layout.copyWith(firstLineIndent: v)),
               ),
@@ -479,7 +464,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
 
   Future<void> _pickPdfFont() async {
     final picked = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
+      MPageRoute(
         builder: (_) => PdfFontPage(selected: _settings.pdf.eastAsiaFont),
       ),
     );
@@ -561,12 +546,13 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
                 Expanded(
                   child: SizedBox(
                     height: 52,
-                    child: FilledButton.tonalIcon(
+                    child: MButton(
+                      variant: .tonal,
+                      label: l10n.export.previewSample,
                       onPressed: _running || count == null || count == 0
                           ? null
                           : _previewSample,
                       icon: const Icon(LucideIcons.eye, size: 18),
-                      label: Text(l10n.export.previewSample),
                     ),
                   ),
                 ),
@@ -575,28 +561,22 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
               Expanded(
                 child: SizedBox(
                   height: 52,
-                  child: FilledButton.icon(
+                  child: MButton(
+                    label: _running
+                        ? l10n.common.cancel
+                        : (count == null
+                              ? l10n.export.counting
+                              : (count == 0
+                                    ? l10n.export.scopeEmpty
+                                    : l10n.export.runButton(count: count))),
                     onPressed: _running
                         ? _cancelRun
                         : ((count == null || count == 0 || blocked != null)
                               ? null
                               : _run),
                     icon: _running
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
+                        ? const MSpinner(size: MSpinner.sm)
                         : const Icon(LucideIcons.download, size: 18),
-                    label: Text(
-                      _running
-                          ? l10n.common.cancel
-                          : (count == null
-                                ? l10n.export.counting
-                                : (count == 0
-                                      ? l10n.export.scopeEmpty
-                                      : l10n.export.runButton(count: count))),
-                    ),
                   ),
                 ),
               ),
@@ -631,14 +611,8 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
             style: context.theme.typography.bodySmall.onSurfaceVariant,
           ),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: .circular(3),
-            child: LinearProgressIndicator(
-              minHeight: 4,
-              value: progress.total == 0
-                  ? null
-                  : progress.done / progress.total,
-            ),
+          MProgressBar(
+            value: progress.total == 0 ? null : progress.done / progress.total,
           ),
         ],
       ),
@@ -707,14 +681,14 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
   ImageCardStyle _imageStyle() => ImageCardStyle.resolve(
     settings: ref.read(appSettingsControllerProvider),
     brightness: _settings.image.brightness,
-    fallback: Theme.of(context).brightness,
+    fallback: context.theme.brightness,
     widthDp: _settings.image.widthDp,
     watermark: _settings.image.watermark,
   );
 
   Future<void> _previewSample() async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => ImageExportPage.sample(scope: _scope)),
+      MPageRoute(builder: (_) => ImageExportPage.sample(scope: _scope)),
     );
   }
 

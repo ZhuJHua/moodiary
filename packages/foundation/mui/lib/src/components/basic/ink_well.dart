@@ -45,6 +45,20 @@ class _ControlClickRecognizer extends TapGestureRecognizer {
   }
 }
 
+/// Whether clicking an [MInkWell] below moves keyboard focus to it.
+class MPointerFocus extends InheritedWidget {
+  const MPointerFocus({super.key, required this.enabled, required super.child});
+
+  final bool enabled;
+
+  static bool enabledOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<MPointerFocus>()?.enabled ?? true;
+
+  @override
+  bool updateShouldNotify(MPointerFocus oldWidget) =>
+      enabled != oldWidget.enabled;
+}
+
 class MInkWell extends StatefulWidget {
   final Widget child;
 
@@ -65,6 +79,7 @@ class MInkWell extends StatefulWidget {
   final ShapeBorder? shape;
 
   final bool enabled;
+  final bool semanticButton;
 
   final Color? overlayColor;
 
@@ -87,6 +102,7 @@ class MInkWell extends StatefulWidget {
     this.borderRadius,
     this.shape,
     this.enabled = true,
+    this.semanticButton = true,
     this.overlayColor,
   }) : _fade = false,
        assert(
@@ -109,6 +125,7 @@ class MInkWell extends StatefulWidget {
     this.onLongPressUp,
     this.behavior,
     this.enabled = true,
+    this.semanticButton = true,
     this.overlayColor,
   }) : _fade = true,
        borderRadius = null,
@@ -124,6 +141,7 @@ class _MInkWellState extends State<MInkWell>
   bool _selfPressed = false;
   bool _hovered = false;
   bool _touchFeedback = false;
+  bool _reduceMotion = false;
   int _pressedDescendants = 0;
 
   Timer? _minPressedTimer;
@@ -152,6 +170,7 @@ class _MInkWellState extends State<MInkWell>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
     final next = _MInkWellScope.maybeOf(context);
     if (identical(next, _parent)) return;
     final reporting = _isPressedAnywhere;
@@ -209,7 +228,10 @@ class _MInkWellState extends State<MInkWell>
   void _syncFeedback() {
     if (_shouldRenderPressed) {
       _feedback.value = 1;
-    } else if (_selfPressed || _pressedDescendants > 0 || !widget.enabled) {
+    } else if (_reduceMotion ||
+        _selfPressed ||
+        _pressedDescendants > 0 ||
+        !widget.enabled) {
       _feedback.value = 0;
     } else if (_feedback.value > 0 && !_feedback.isAnimating) {
       unawaited(
@@ -321,7 +343,7 @@ class _MInkWellState extends State<MInkWell>
           child: IgnorePointer(
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: alpha),
-              duration: active && (!_touchFeedback || focused)
+              duration: !_reduceMotion && active && (!_touchFeedback || focused)
                   ? _kReleaseFade
                   : Duration.zero,
               builder: (context, opacity, _) =>
@@ -370,7 +392,9 @@ class _MInkWellState extends State<MInkWell>
         onTapDown: hasTap ? (_) => _press() : null,
         onTapUp: hasTap
             ? (details) {
-                if (_focusable && details.kind == PointerDeviceKind.mouse) {
+                if (_focusable &&
+                    details.kind == PointerDeviceKind.mouse &&
+                    MPointerFocus.enabledOf(context)) {
                   Focus.of(context).requestFocus();
                 }
               }
@@ -393,6 +417,20 @@ class _MInkWellState extends State<MInkWell>
         onLongPressCancel: hasLongPress && !hasTap ? _release : null,
         child: result,
       ),
+    );
+
+    final button = hasTap && widget.semanticButton;
+    final node = Focus.of(context);
+    final focusSemantics = button && _focusable;
+    result = Semantics(
+      button: button ? true : null,
+      enabled: button ? widget.enabled : null,
+      focusable: focusSemantics ? true : null,
+      focused: focusSemantics ? node.hasPrimaryFocus : null,
+      onFocus: focusSemantics && defaultTargetPlatform != TargetPlatform.iOS
+          ? node.requestFocus
+          : null,
+      child: result,
     );
 
     final borderRadius = widget.borderRadius;

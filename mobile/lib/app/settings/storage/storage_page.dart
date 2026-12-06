@@ -92,8 +92,8 @@ class StoragePage extends ConsumerWidget {
         : items.isEmpty
         ? context.l10n.storage.allClean
         : context.l10n.storage.nothingSelected;
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.storage.title)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.storage.title)),
       body: Padding(
         padding: const .symmetric(horizontal: 8),
         child: CustomScrollView(
@@ -107,9 +107,10 @@ class StoragePage extends ConsumerWidget {
                   child: Row(
                     children: [
                       Expanded(child: Text(context.l10n.storage.failed)),
-                      TextButton(
+                      MButton(
+                        variant: .plain,
+                        label: context.l10n.storage.retry,
                         onPressed: () => ref.invalidate(storageReportProvider),
-                        child: Text(context.l10n.storage.retry),
                       ),
                     ],
                   ),
@@ -130,21 +131,16 @@ class StoragePage extends ConsumerWidget {
           ],
         ),
       ),
-      bottomNavigationBar: SafeArea(
+      bottomBar: SafeArea(
         top: false,
         child: Padding(
           padding: const .fromLTRB(16, 12, 16, 12),
-          child: FilledButton(
+          child: MButton(
+            busy: state.cleaning,
+            label: label,
             onPressed: !display.canClean || selected.isEmpty || state.cleaning
                 ? null
                 : () => _clean(context, ref, state),
-            child: state.cleaning
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(label),
           ),
         ),
       ),

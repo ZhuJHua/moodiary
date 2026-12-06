@@ -10,8 +10,13 @@ import 'package:path/path.dart' as p;
 
 class PdfFontPage extends ConsumerStatefulWidget {
   final String selected;
+  final Future<List<Font>> Function() loadFonts;
 
-  const PdfFontPage({super.key, required this.selected});
+  const PdfFontPage({
+    super.key,
+    required this.selected,
+    this.loadFonts = scanDiskFonts,
+  });
 
   @override
   ConsumerState<PdfFontPage> createState() => _PdfFontPageState();
@@ -28,7 +33,7 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
   }
 
   Future<void> _load() async {
-    final fonts = await scanDiskFonts();
+    final fonts = await widget.loadFonts();
     if (!mounted) return;
     setState(() {
       _fonts = fonts;
@@ -67,12 +72,11 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = context.theme;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.export.pdfFontPageTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(l10n.export.pdfFontPageTitle)),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const MSpinner.page()
           : ListView(
               padding: const .symmetric(horizontal: 8, vertical: 8),
               children: [
@@ -82,9 +86,7 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
                     crossAxisAlignment: .stretch,
                     children: [
                       MListHeader(title: l10n.export.importedFonts),
-                      Card.filled(
-                        color: theme.colors.surfaceContainerLow,
-                        margin: .zero,
+                      MSurface(
                         child: Column(
                           children: [for (final font in _fonts) _tile(font)],
                         ),
@@ -93,16 +95,13 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
                   ),
                 Padding(
                   padding: const .only(top: 16),
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const .fromHeight(48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: .circular(14),
-                      ),
-                    ),
+                  child: MButton(
+                    variant: .outlined,
+                    expand: true,
+                    size: .lg,
+                    label: l10n.export.importFont,
                     onPressed: _import,
                     icon: const Icon(LucideIcons.fileUp),
-                    label: Text(l10n.export.importFont),
                   ),
                 ),
               ],
@@ -141,13 +140,25 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
 
   Widget _tile(Font font) {
     final theme = context.theme;
-    return ListTile(
-      leading: const Icon(LucideIcons.type),
-      title: Text(font.fontFamily),
-      trailing: font.fontFileName == widget.selected
-          ? Icon(LucideIcons.check, color: theme.colors.primary)
-          : null,
-      onTap: () => Navigator.of(context).pop(font.fontFileName),
+    final selected = font.fontFileName == widget.selected;
+    void selectFont() => Navigator.of(context).pop(font.fontFileName);
+
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: font.fontFamily,
+      selected: selected,
+      button: true,
+      onTap: selectFont,
+      child: MListTile(
+        leading: const Icon(LucideIcons.type),
+        title: font.fontFamily,
+        selected: selected,
+        trailing: selected
+            ? Icon(LucideIcons.check, color: theme.colors.onSecondaryContainer)
+            : null,
+        onTap: selectFont,
+      ),
     );
   }
 }

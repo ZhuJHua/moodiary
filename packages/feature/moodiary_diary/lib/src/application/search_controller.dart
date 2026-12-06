@@ -101,13 +101,7 @@ class DiarySearchController extends _$DiarySearchController {
         final end = state.customEnd;
         return (
           start: state.customStart,
-          end: end == null
-              ? null
-              : DateTime(
-                  end.year,
-                  end.month,
-                  end.day,
-                ).add(const Duration(days: 1)),
+          end: end == null ? null : DateTime(end.year, end.month, end.day + 1),
         );
     }
   }

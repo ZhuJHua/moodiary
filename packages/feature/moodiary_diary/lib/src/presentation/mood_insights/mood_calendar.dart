@@ -99,9 +99,12 @@ class MoodCalendar extends StatelessWidget {
         label: description,
         selected: selectedDay,
         button: true,
-        child: Tooltip(
+        child: MTooltip(
           message: description,
+          excludeFromSemantics: true,
           child: MInkWell(
+            semanticButton: false,
+            enabled: !future,
             borderRadius: radius,
             onTap: future ? null : () => onSelected(date),
             child: Container(
@@ -124,7 +127,8 @@ class MoodCalendar extends StatelessWidget {
                           .copyWith(
                             color: future
                                 ? colors.outlineVariant
-                                : level?.textColorOf(context) ?? colors.outline,
+                                : level?.textColorOf(context) ??
+                                      colors.onSurfaceVariant,
                             fontFeatures: const [.tabularFigures()],
                           ),
                     ),

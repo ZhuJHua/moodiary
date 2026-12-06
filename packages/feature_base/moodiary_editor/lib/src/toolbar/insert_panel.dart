@@ -128,7 +128,9 @@ class _Tile extends StatelessWidget {
       button: true,
       label: label,
       excludeSemantics: true,
+      onTap: onTap,
       child: MInkWell.fade(
+        semanticButton: false,
         onTap: onTap,
         child: Column(
           spacing: 7,

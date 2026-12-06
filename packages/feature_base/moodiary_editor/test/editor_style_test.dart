@@ -1,5 +1,3 @@
-// ignore_for_file: deprecated_member_use
-
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,18 +5,13 @@ import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 Widget _app(Widget child, {Brightness brightness = Brightness.light}) =>
     TranslationProvider(
-      child: MaterialApp(
-        theme: buildMuiTheme(brightness: brightness),
-        localizationsDelegates: const [
-          ...GlobalMaterialLocalizations.delegates,
-          GlobalMuiLocalizations.delegate,
-        ],
-        builder: (context, child) =>
-            MaterialUiCompatibilityBridge(child: child!),
-        home: Scaffold(body: child),
+      child: MuiTestApp(
+        brightness: brightness,
+        home: MScaffold(body: child),
       ),
     );
 void main() {

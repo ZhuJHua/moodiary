@@ -1,35 +1,32 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
 
 void main() {
   late BuildContext page;
 
-  Widget app({Widget? home, ThemeData? theme}) => MuiTheme(
-    data: theme ?? _mui,
-    child: MaterialApp(
-      theme: theme ?? _mui,
-      locale: const Locale('zh'),
-      localizationsDelegates: const [
-        ...GlobalMaterialLocalizations.delegates,
-        GlobalMuiLocalizations.delegate,
-      ],
-      supportedLocales: const [Locale('zh'), Locale('en')],
-      home:
-          home ??
-          Builder(
-            builder: (context) {
-              page = context;
-              return const Scaffold();
-            },
-          ),
-    ),
-  );
+  Widget app({Widget? home, MuiDensity density = const MuiDensity.touch()}) =>
+      MuiTestApp(
+        density: density,
+        locale: const Locale('zh'),
+        home:
+            home ??
+            Builder(
+              builder: (context) {
+                page = context;
+                return const MScaffold(body: SizedBox.expand());
+              },
+            ),
+      );
 
-  Future<void> pump(WidgetTester tester, {Widget? home, ThemeData? theme}) =>
-      tester.pumpWidget(app(home: home, theme: theme));
+  Future<void> pump(
+    WidgetTester tester, {
+    Widget? home,
+    MuiDensity density = const MuiDensity.touch(),
+  }) => tester.pumpWidget(app(home: home, density: density));
 
   Finder ring() => find.byWidgetPredicate(
     (widget) =>
@@ -39,19 +36,44 @@ void main() {
 
   const action = MSnackbarAction(label: 'Undo', onPressed: _noop);
 
+  for (final hosted in [false, true]) {
+    testWidgets('snackbar inherits caller theme (hosted=$hosted)', (
+      tester,
+    ) async {
+      final dark = buildMuiTheme(brightness: .dark);
+      final trigger = MuiTheme(data: dark, child: const Text('trigger'));
+      await tester.pumpWidget(
+        MuiTestApp(home: hosted ? MSnackbarHost(child: trigger) : trigger),
+      );
+      final close = MSnackbar.show(
+        tester.element(find.text('trigger')),
+        message: 'notice',
+        duration: null,
+      );
+      await tester.pumpAndSettle();
+      final notice = tester.element(find.text('notice'));
+      expect(notice.theme.brightness, dark.brightness);
+      expect(
+        tester.widget<Text>(find.text('notice')).style!.color,
+        dark.colors.onSurfaceVariant,
+      );
+      close();
+      await tester.pumpAndSettle();
+    });
+  }
+
   testWidgets('success toast waits for the active undo action', (tester) async {
     final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
-      MaterialApp(
+      MuiTestApp(
         theme: _mui,
         navigatorKey: navigatorKey,
-        localizationsDelegates: const [GlobalMuiLocalizations.delegate],
         builder: (_, child) =>
             MToastHost(navigatorKey: navigatorKey, child: child!),
-        home: const Scaffold(),
+        home: const MScaffold(body: SizedBox.expand()),
       ),
     );
-    final context = tester.element(find.byType(Scaffold));
+    final context = tester.element(find.byType(MScaffold));
     MSnackbar.show(context, message: 'Previous', action: action);
     var undone = false;
     MSnackbar.show(
@@ -76,8 +98,11 @@ void main() {
   testWidgets(
     'queued messages survive action replacement and expire in order',
     (tester) async {
-      await pump(tester, home: const MSnackbarHost(child: Scaffold()));
-      final context = tester.element(find.byType(Scaffold));
+      await pump(
+        tester,
+        home: const MSnackbarHost(child: MScaffold(body: SizedBox.expand())),
+      );
+      final context = tester.element(find.byType(MScaffold));
       final stale = MSnackbar.show(
         context,
         message: 'Old action',
@@ -139,14 +164,13 @@ void main() {
   ) async {
     await pump(
       tester,
-      home: const MInputScope(child: MSnackbarHost(child: Scaffold())),
-      theme: buildMuiTheme(
-        brightness: Brightness.light,
-        density: const MuiDensity.pointer(),
+      home: const MInputScope(
+        child: MSnackbarHost(child: MScaffold(body: SizedBox.expand())),
       ),
+      density: const MuiDensity.pointer(),
     );
     MSnackbar.show(
-      tester.element(find.byType(Scaffold)),
+      tester.element(find.byType(MScaffold)),
       message: 'Persistent',
       duration: null,
     );
@@ -280,10 +304,14 @@ void main() {
         textDirection: TextDirection.ltr,
         children: [
           Expanded(
-            child: app(home: const Scaffold(key: left)),
+            child: app(
+              home: const MScaffold(body: SizedBox.expand(), key: left),
+            ),
           ),
           Expanded(
-            child: app(home: const Scaffold(key: right)),
+            child: app(
+              home: const MScaffold(body: SizedBox.expand(), key: right),
+            ),
           ),
         ],
       ),
@@ -315,10 +343,14 @@ void main() {
       home: const Row(
         children: [
           Expanded(
-            child: MSnackbarHost(child: Scaffold(key: left)),
+            child: MSnackbarHost(
+              child: MScaffold(body: SizedBox.expand(), key: left),
+            ),
           ),
           Expanded(
-            child: MSnackbarHost(child: Scaffold(key: right)),
+            child: MSnackbarHost(
+              child: MScaffold(body: SizedBox.expand(), key: right),
+            ),
           ),
         ],
       ),
@@ -365,10 +397,13 @@ void main() {
     addTearDown(tester.view.reset);
     await pump(
       tester,
-      home: const MSnackbarHost(bottomInset: 64, child: Scaffold()),
+      home: const MSnackbarHost(
+        bottomInset: 64,
+        child: MScaffold(body: SizedBox.expand()),
+      ),
     );
     MSnackbar.show(
-      tester.element(find.byType(Scaffold)),
+      tester.element(find.byType(MScaffold)),
       message: 'compact',
       duration: null,
       bottom: 400,
@@ -389,7 +424,10 @@ void main() {
     expect(tester.getBottomLeft(bar), const Offset(40, 544));
     await pump(
       tester,
-      home: const MSnackbarHost(bottomInset: 80, child: Scaffold()),
+      home: const MSnackbarHost(
+        bottomInset: 80,
+        child: MScaffold(body: SizedBox.expand()),
+      ),
     );
     await tester.pumpAndSettle();
     expect(tester.getBottomLeft(bar), const Offset(40, 528));
@@ -406,9 +444,12 @@ void main() {
   testWidgets('first mouse enter pauses a hosted snackbar in touch density', (
     tester,
   ) async {
-    await pump(tester, home: const MSnackbarHost(child: Scaffold()));
+    await pump(
+      tester,
+      home: const MSnackbarHost(child: MScaffold(body: SizedBox.expand())),
+    );
     MSnackbar.show(
-      tester.element(find.byType(Scaffold)),
+      tester.element(find.byType(MScaffold)),
       message: 'first mouse',
       duration: const Duration(seconds: 1),
     );
@@ -427,13 +468,7 @@ void main() {
   testWidgets('without a host the original close button stays visible', (
     tester,
   ) async {
-    await pump(
-      tester,
-      theme: buildMuiTheme(
-        brightness: Brightness.light,
-        density: const MuiDensity.pointer(),
-      ),
-    );
+    await pump(tester, density: const MuiDensity.pointer());
     MSnackbar.show(
       page,
       message: 'legacy',
@@ -461,16 +496,15 @@ void main() {
   ) async {
     await pump(
       tester,
-      home: const MInputScope(child: MSnackbarHost(child: Scaffold())),
-      theme: buildMuiTheme(
-        brightness: Brightness.light,
-        density: const MuiDensity.pointer(),
+      home: const MInputScope(
+        child: MSnackbarHost(child: MScaffold(body: SizedBox.expand())),
       ),
+      density: const MuiDensity.pointer(),
     );
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     MSnackbar.show(
-      tester.element(find.byType(Scaffold)),
+      tester.element(find.byType(MScaffold)),
       message: 'hover',
       duration: const Duration(seconds: 2),
     );

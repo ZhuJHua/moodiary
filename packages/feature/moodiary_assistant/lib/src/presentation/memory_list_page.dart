@@ -100,8 +100,8 @@ class _MemoryListPageState extends ConsumerState<MemoryListPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final all = _all;
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         title: Text(l10n.assistant.memoryTitle),
         actions: [
           if (all != null && all.isNotEmpty)
@@ -124,7 +124,7 @@ class _MemoryListPageState extends ConsumerState<MemoryListPage> {
         ],
       ),
       body: all == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const MSpinner.page()
           : Column(
               children: [
                 Padding(
@@ -191,79 +191,75 @@ class _MemoryTile extends StatelessWidget {
     final l10n = context.l10n;
     final colors = context.theme.colors;
     final typography = context.theme.typography;
-    return Card.filled(
+    return MSurface(
       margin: const .symmetric(vertical: 4),
-      color: colors.surfaceContainerLow,
-      clipBehavior: .antiAlias,
-      child: MInkWell(
-        onTap: onEdit,
-        child: Padding(
-          padding: const .fromLTRB(16, 14, 8, 12),
-          child: Row(
-            crossAxisAlignment: .start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: .start,
-                  children: [
-                    Text(entry.text, style: typography.bodyMedium.onSurface),
-                    const SizedBox(height: 7),
-                    Row(
-                      children: [
-                        _KindChip(category: entry.category),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            switch (_sourceLabel(l10n, entry.source)) {
-                              final source? => l10n.assistant.memoryMeta(
-                                date: TimeFormat.monthDay(entry.updatedAt),
-                                source: source,
-                              ),
-                              null => TimeFormat.monthDay(entry.updatedAt),
-                            },
-                            maxLines: 1,
-                            overflow: .ellipsis,
-                            style: typography.labelSmall.onSurfaceVariant,
-                          ),
+      onTap: onEdit,
+      child: Padding(
+        padding: const .fromLTRB(16, 14, 8, 12),
+        child: Row(
+          crossAxisAlignment: .start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: .start,
+                children: [
+                  Text(entry.text, style: typography.bodyMedium.onSurface),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      _KindChip(category: entry.category),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          switch (_sourceLabel(l10n, entry.source)) {
+                            final source? => l10n.assistant.memoryMeta(
+                              date: TimeFormat.monthDay(entry.updatedAt),
+                              source: source,
+                            ),
+                            null => TimeFormat.monthDay(entry.updatedAt),
+                          },
+                          maxLines: 1,
+                          overflow: .ellipsis,
+                          style: typography.labelSmall.onSurfaceVariant,
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              MMenuButton<String>(
-                tooltip: l10n.common.more,
-                onSelected: (key) {
-                  switch (key) {
-                    case 'edit':
-                      onEdit();
-                    case 'forget':
-                      onForget();
-                  }
-                },
-                entries: [
-                  MMenuEntry(
-                    value: 'edit',
-                    label: l10n.assistant.memoryEdit,
-                    icon: LucideIcons.squarePen,
-                  ),
-                  MMenuEntry(
-                    value: 'forget',
-                    label: l10n.common.delete,
-                    icon: LucideIcons.trash2,
-                    isDestructive: true,
+                      ),
+                    ],
                   ),
                 ],
-                child: Padding(
-                  padding: const .all(12),
-                  child: Icon(
-                    LucideIcons.ellipsisVertical,
-                    color: colors.onSurfaceVariant,
-                  ),
+              ),
+            ),
+            MMenuButton<String>(
+              tooltip: l10n.common.more,
+              onSelected: (key) {
+                switch (key) {
+                  case 'edit':
+                    onEdit();
+                  case 'forget':
+                    onForget();
+                }
+              },
+              entries: [
+                MMenuEntry(
+                  value: 'edit',
+                  label: l10n.assistant.memoryEdit,
+                  icon: LucideIcons.squarePen,
+                ),
+                MMenuEntry(
+                  value: 'forget',
+                  label: l10n.common.delete,
+                  icon: LucideIcons.trash2,
+                  isDestructive: true,
+                ),
+              ],
+              child: Padding(
+                padding: const .all(12),
+                child: Icon(
+                  LucideIcons.ellipsisVertical,
+                  color: colors.onSurfaceVariant,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

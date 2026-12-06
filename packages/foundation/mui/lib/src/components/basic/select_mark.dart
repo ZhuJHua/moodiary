@@ -16,13 +16,15 @@ class MSelectMark extends StatelessWidget {
       opacity: enabled ? 1 : 0.38,
       child: LayoutBuilder(
         builder: (context, constraints) => AnimatedContainer(
-          duration: Durations.short3,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : context.theme.motion.fast,
           curve: Curves.easeOut,
           decoration: BoxDecoration(
             shape: .circle,
             color: selected ? colors.primary : colors.surfaceContainerLowest,
             border: .all(
-              color: selected ? colors.primary : colors.outline,
+              color: selected ? colors.primary : colors.onSurfaceVariant,
               width: 1.25,
             ),
           ),

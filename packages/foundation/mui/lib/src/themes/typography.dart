@@ -1,6 +1,9 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:mui/src/themes/colors.dart';
 import 'package:mui/src/themes/value.dart';
 
 @immutable
@@ -14,6 +17,25 @@ class MuiFontConfig with MuiValue {
   double get medium => wghtAxis['Medium'] ?? 500;
   double get semiBold => wghtAxis['SemiBold'] ?? 600;
   double get bold => wghtAxis['Bold'] ?? 700;
+
+  static MuiFontConfig lerp(MuiFontConfig a, MuiFontConfig b, double t) {
+    if (a == b || t == 0) return a;
+    if (t == 1) return b;
+    final selected = t < 0.5 ? a : b;
+    return MuiFontConfig(
+      family: selected.family,
+      wghtAxis: {
+        ...selected.wghtAxis,
+        for (final (name, start, end) in [
+          ('Regular', a.regular, b.regular),
+          ('Medium', a.medium, b.medium),
+          ('SemiBold', a.semiBold, b.semiBold),
+          ('Bold', a.bold, b.bold),
+        ])
+          if (start != end) name: lerpDouble(start, end, t)!,
+      },
+    );
+  }
 
   @override
   List<Object?> get props => [family, wghtAxis];
@@ -47,7 +69,7 @@ class MuiTextRole {
 
   final TextStyle _base;
 
-  final ColorScheme _colors;
+  final MuiColors _colors;
 
   final Color _onMedia;
 
@@ -61,14 +83,12 @@ class MuiTextRole {
   TextStyle get onSurface => _base.copyWith(color: _colors.onSurface);
   TextStyle get onSurfaceVariant =>
       _base.copyWith(color: _colors.onSurfaceVariant);
-  TextStyle get outline => _base.copyWith(color: _colors.outline);
 
   TextStyle get primary => _base.copyWith(color: _colors.primary);
   TextStyle get onPrimary => _base.copyWith(color: _colors.onPrimary);
   TextStyle get onPrimaryContainer =>
       _base.copyWith(color: _colors.onPrimaryContainer);
 
-  TextStyle get secondary => _base.copyWith(color: _colors.secondary);
   TextStyle get onSecondary => _base.copyWith(color: _colors.onSecondary);
   TextStyle get onSecondaryContainer =>
       _base.copyWith(color: _colors.onSecondaryContainer);
@@ -129,22 +149,27 @@ const Map<String, (double, double, double)> _geometry = {
 MuiWeight _emphasisOf(double baseSize) =>
     baseSize >= 22 ? MuiWeight.bold : MuiWeight.semiBold;
 
-String? _platformFamily(double baseSize) => switch (defaultTargetPlatform) {
-  TargetPlatform.android ||
-  TargetPlatform.fuchsia ||
-  TargetPlatform.linux => 'Roboto',
-  TargetPlatform.iOS =>
-    baseSize >= 22 ? 'CupertinoSystemDisplay' : 'CupertinoSystemText',
-  TargetPlatform.macOS => '.AppleSystemUIFont',
-  TargetPlatform.windows => 'Segoe UI',
-};
+String _platformFamily(double baseSize, TargetPlatform platform) =>
+    switch (platform) {
+      TargetPlatform.android ||
+      TargetPlatform.fuchsia ||
+      TargetPlatform.linux => 'Roboto',
+      TargetPlatform.iOS =>
+        baseSize >= 22 ? 'CupertinoSystemDisplay' : 'CupertinoSystemText',
+      TargetPlatform.macOS => '.AppleSystemUIFont',
+      TargetPlatform.windows => 'Segoe UI',
+    };
 
-TextStyle _styleOf(String name, MuiWeight weight, MuiFontConfig font, Color c) {
+TextStyle _styleOf(
+  String name,
+  MuiWeight weight,
+  MuiFontConfig font,
+  TargetPlatform platform,
+) {
   final (baseSize, height, spacing) = _geometry[name]!;
   return TextStyle(
     inherit: false,
-    color: c,
-    fontFamily: font.family ?? _platformFamily(baseSize),
+    fontFamily: font.family ?? _platformFamily(baseSize, platform),
     fontSize: baseSize,
     height: height,
     letterSpacing: spacing,
@@ -155,106 +180,120 @@ TextStyle _styleOf(String name, MuiWeight weight, MuiFontConfig font, Color c) {
   );
 }
 
-TextTheme buildTextTheme(MuiFontConfig font, Color color) {
-  TextStyle s(String name) => _styleOf(name, _weights[name]!, font, color);
-  return TextTheme(
-    displayLarge: s('displayLarge'),
-    displayMedium: s('displayMedium'),
-    displaySmall: s('displaySmall'),
-    headlineLarge: s('headlineLarge'),
-    headlineMedium: s('headlineMedium'),
-    headlineSmall: s('headlineSmall'),
-    titleLarge: s('titleLarge'),
-    titleMedium: s('titleMedium'),
-    titleSmall: s('titleSmall'),
-    bodyLarge: s('bodyLarge'),
-    bodyMedium: s('bodyMedium'),
-    bodySmall: s('bodySmall'),
-    labelLarge: s('labelLarge'),
-    labelMedium: s('labelMedium'),
-    labelSmall: s('labelSmall'),
-  );
-}
-
 @immutable
 class MuiTypography with MuiValue {
-  MuiTypography(this._textTheme, this._colors, this._onMedia, this.font);
+  factory MuiTypography({
+    required MuiColors colors,
+    required Color onMedia,
+    required MuiFontConfig font,
+    TargetPlatform? platform,
+  }) {
+    final target = platform ?? defaultTargetPlatform;
+    return MuiTypography._(colors, onMedia, font, target, {
+      for (final name in levels) name: _defaultStyles(name, font, target),
+    });
+  }
 
-  final TextTheme _textTheme;
-  final ColorScheme _colors;
+  final MuiColors _colors;
   final Color _onMedia;
-
   final MuiFontConfig font;
+  final TargetPlatform platform;
 
-  late final MuiTextRole displayLarge = _role(
-    'displayLarge',
-    _textTheme.displayLarge,
-  );
-  late final MuiTextRole displayMedium = _role(
-    'displayMedium',
-    _textTheme.displayMedium,
-  );
-  late final MuiTextRole displaySmall = _role(
-    'displaySmall',
-    _textTheme.displaySmall,
-  );
-  late final MuiTextRole headlineLarge = _role(
-    'headlineLarge',
-    _textTheme.headlineLarge,
-  );
-  late final MuiTextRole headlineMedium = _role(
-    'headlineMedium',
-    _textTheme.headlineMedium,
-  );
-  late final MuiTextRole headlineSmall = _role(
-    'headlineSmall',
-    _textTheme.headlineSmall,
-  );
-  late final MuiTextRole titleLarge = _role(
-    'titleLarge',
-    _textTheme.titleLarge,
-  );
-  late final MuiTextRole titleMedium = _role(
-    'titleMedium',
-    _textTheme.titleMedium,
-  );
-  late final MuiTextRole titleSmall = _role(
-    'titleSmall',
-    _textTheme.titleSmall,
-  );
-  late final MuiTextRole bodyLarge = _role('bodyLarge', _textTheme.bodyLarge);
-  late final MuiTextRole bodyMedium = _role(
-    'bodyMedium',
-    _textTheme.bodyMedium,
-  );
-  late final MuiTextRole bodySmall = _role('bodySmall', _textTheme.bodySmall);
-  late final MuiTextRole labelLarge = _role(
-    'labelLarge',
-    _textTheme.labelLarge,
-  );
-  late final MuiTextRole labelMedium = _role(
-    'labelMedium',
-    _textTheme.labelMedium,
-  );
-  late final MuiTextRole labelSmall = _role(
-    'labelSmall',
-    _textTheme.labelSmall,
+  final Map<String, (TextStyle, TextStyle)> _styles;
+
+  MuiTypography._(
+    this._colors,
+    this._onMedia,
+    this.font,
+    this.platform,
+    this._styles,
   );
 
-  MuiTextRole _role(String name, TextStyle? style) {
-    final base = style?.fontSize == null
-        ? _styleOf(name, _weights[name]!, font, _colors.onSurface)
-        : style!;
-    final weight = _emphasisOf(base.fontSize ?? _geometry[name]!.$1);
-    return MuiTextRole._(
+  static (TextStyle, TextStyle) _defaultStyles(
+    String name,
+    MuiFontConfig font,
+    TargetPlatform platform,
+  ) {
+    final base = _styleOf(name, _weights[name]!, font, platform);
+    final weight = _emphasisOf(_geometry[name]!.$1);
+    return (
       base,
-      _colors,
-      _onMedia,
       base.copyWith(
         fontWeight: weight.value,
         fontVariations: [FontVariation('wght', weight.axis(font))],
       ),
     );
+  }
+
+  MuiTypography copyWith({
+    MuiColors? colors,
+    Color? onMedia,
+    MuiFontConfig? font,
+    TargetPlatform? platform,
+  }) {
+    final nextColors = colors ?? _colors;
+    final nextOnMedia = onMedia ?? _onMedia;
+    final nextFont = font ?? this.font;
+    final nextPlatform = platform ?? this.platform;
+    if (nextFont != this.font || nextPlatform != this.platform) {
+      return MuiTypography(
+        colors: nextColors,
+        onMedia: nextOnMedia,
+        font: nextFont,
+        platform: nextPlatform,
+      );
+    }
+    if (nextColors == _colors && nextOnMedia == _onMedia) return this;
+    return MuiTypography._(
+      nextColors,
+      nextOnMedia,
+      nextFont,
+      nextPlatform,
+      _styles,
+    );
+  }
+
+  static MuiTypography lerp(
+    MuiTypography a,
+    MuiTypography b,
+    double t, {
+    required MuiColors colors,
+    required Color onMedia,
+  }) {
+    return MuiTypography._(
+      colors,
+      onMedia,
+      MuiFontConfig.lerp(a.font, b.font, t),
+      t < .5 ? a.platform : b.platform,
+      {
+        for (final name in levels)
+          name: (
+            TextStyle.lerp(a._styles[name]!.$1, b._styles[name]!.$1, t)!,
+            TextStyle.lerp(a._styles[name]!.$2, b._styles[name]!.$2, t)!,
+          ),
+      },
+    );
+  }
+
+  late final MuiTextRole displayLarge = _role('displayLarge');
+  late final MuiTextRole displayMedium = _role('displayMedium');
+  late final MuiTextRole displaySmall = _role('displaySmall');
+  late final MuiTextRole headlineLarge = _role('headlineLarge');
+  late final MuiTextRole headlineMedium = _role('headlineMedium');
+  late final MuiTextRole headlineSmall = _role('headlineSmall');
+  late final MuiTextRole titleLarge = _role('titleLarge');
+  late final MuiTextRole titleMedium = _role('titleMedium');
+  late final MuiTextRole titleSmall = _role('titleSmall');
+  late final MuiTextRole bodyLarge = _role('bodyLarge');
+  late final MuiTextRole bodyMedium = _role('bodyMedium');
+  late final MuiTextRole bodySmall = _role('bodySmall');
+  late final MuiTextRole labelLarge = _role('labelLarge');
+  late final MuiTextRole labelMedium = _role('labelMedium');
+  late final MuiTextRole labelSmall = _role('labelSmall');
+
+  MuiTextRole _role(String name) {
+    final (base, emphasis) = _styles[name]!;
+    return MuiTextRole._(base, _colors, _onMedia, emphasis);
   }
 
   static const List<String> levels = [
@@ -295,5 +334,5 @@ class MuiTypography with MuiValue {
   };
 
   @override
-  List<Object?> get props => [_textTheme, _colors, _onMedia, font];
+  List<Object?> get props => [_colors, _onMedia, font, platform, _styles];
 }

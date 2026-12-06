@@ -16,8 +16,7 @@ class MoodiaryLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark =
-        (brightness ?? Theme.of(context).brightness) == Brightness.dark;
+    final dark = (brightness ?? context.theme.brightness) == Brightness.dark;
     return SvgPicture.asset(
       _assetPath(dark),
       package: _package,

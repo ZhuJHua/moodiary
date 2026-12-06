@@ -165,15 +165,17 @@ class _EditorFindBarState extends State<EditorFindBar> {
                       textInputAction: .done,
                     ),
                   ),
-                  TextButton(
+                  MButton(
+                    variant: .plain,
+                    label: t.replace,
                     onPressed: () =>
                         c.exec(.replace, {'text': _replacement.text}),
-                    child: Text(t.replace),
                   ),
-                  TextButton(
+                  MButton(
+                    variant: .plain,
+                    label: t.replaceAll,
                     onPressed: () =>
                         c.exec(.replaceAll, {'text': _replacement.text}),
-                    child: Text(t.replaceAll),
                   ),
                 ],
               ),

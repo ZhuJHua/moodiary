@@ -17,6 +17,7 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 class _FakeTarget implements ImeTarget {
   final focusedNotifier = ValueNotifier(false);
@@ -102,21 +103,18 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         child: TranslationProvider(
-          child: MuiTheme(
-            data: buildMuiTheme(brightness: .light),
-            child: MaterialApp(
-              home: Scaffold(
-                body: Align(
-                  alignment: .bottomCenter,
-                  child: EditorToolbar(
-                    contextKind: .text,
-                    tools: ToolbarTool.selection,
-                    toneOf: (_) => .plain,
-                    enabledOf: (_) => true,
-                    onTool: (_) {},
-                    keyboardShown: true,
-                    onKeyboardToggle: () {},
-                  ),
+          child: MuiTestApp(
+            home: MScaffold(
+              body: Align(
+                alignment: .bottomCenter,
+                child: EditorToolbar(
+                  contextKind: .text,
+                  tools: ToolbarTool.selection,
+                  toneOf: (_) => .plain,
+                  enabledOf: (_) => true,
+                  onTool: (_) {},
+                  keyboardShown: true,
+                  onKeyboardToggle: () {},
                 ),
               ),
             ),
@@ -143,40 +141,37 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         child: TranslationProvider(
-          child: MuiTheme(
-            data: buildMuiTheme(brightness: .light),
-            child: MaterialApp(
-              home: Scaffold(
-                body: Align(
-                  alignment: .bottomCenter,
-                  child: Builder(
-                    builder: (context) {
-                      final toolbar = buildToolbarContext(
-                        context,
-                        state: EditorState(
-                          selection: .node,
-                          node: EditorSelectedNode(
-                            type: type,
-                            attrs: {'src': 'audio-1.m4a', 'name': name},
-                          ),
+          child: MuiTestApp(
+            home: MScaffold(
+              body: Align(
+                alignment: .bottomCenter,
+                child: Builder(
+                  builder: (context) {
+                    final toolbar = buildToolbarContext(
+                      context,
+                      state: EditorState(
+                        selection: .node,
+                        node: EditorSelectedNode(
+                          type: type,
+                          attrs: {'src': 'audio-1.m4a', 'name': name},
                         ),
-                        exec: (_, [_]) {},
-                        popover: null,
-                        onTogglePopover: (_) {},
-                        onRenameMedia: () => renames++,
-                      );
-                      return EditorToolbar(
-                        contextKind: toolbar.kind,
-                        contextItems: toolbar.items,
-                        tools: const [],
-                        toneOf: (_) => .plain,
-                        enabledOf: (_) => true,
-                        onTool: (_) {},
-                        keyboardShown: true,
-                        onKeyboardToggle: () {},
-                      );
-                    },
-                  ),
+                      ),
+                      exec: (_, [_]) {},
+                      popover: null,
+                      onTogglePopover: (_) {},
+                      onRenameMedia: () => renames++,
+                    );
+                    return EditorToolbar(
+                      contextKind: toolbar.kind,
+                      contextItems: toolbar.items,
+                      tools: const [],
+                      toneOf: (_) => .plain,
+                      enabledOf: (_) => true,
+                      onTool: (_) {},
+                      keyboardShown: true,
+                      onKeyboardToggle: () {},
+                    );
+                  },
                 ),
               ),
             ),
@@ -190,7 +185,15 @@ void main() {
 
     await mount(.audio, '晨跑 录音');
     expect(chipText('晨跑 录音'), findsOneWidget);
-    await tester.tap(chip);
+    final name = find.semantics.byLabel('晨跑 录音');
+    final semantics = name.evaluate().single;
+    expect(semantics.tooltip, isEmpty);
+    expect(semantics.hint, l10n.editor.toolbar.rename);
+    tester.semantics.tap(name);
+    expect(renames, 1);
+    await tester.longPress(chip);
+    await tester.pump();
+    expect(find.text(l10n.editor.toolbar.rename), findsOneWidget);
     expect(renames, 1);
 
     await mount(.audio, null);
@@ -223,10 +226,10 @@ void main() {
         ProviderScope(
           retry: (_, _) => null,
           child: TranslationProvider(
-            child: MaterialApp(
+            child: MuiTestApp(
               theme: theme,
-              home: Scaffold(
-                resizeToAvoidBottomInset: false,
+              home: MScaffold(
+                avoidKeyboard: false,
                 body: EditorToolbarHost(
                   controller: controller,
                   editable: true,
@@ -240,12 +243,12 @@ void main() {
       );
       ImePanelContainer<EditorPanel> container() =>
           tester.widget(find.byType(ImePanelContainer<EditorPanel>));
-      expect(container().backgroundColor, theme.colorScheme.surface);
+      expect(container().backgroundColor, theme.colors.surface);
       tester.view.viewInsets = const FakeViewPadding(bottom: 900);
       focus.value = .editor;
       await tester.pump();
       expect(controller.panel.type, ImePanelType.keyboard);
-      expect(container().backgroundColor, theme.colorScheme.surface);
+      expect(container().backgroundColor, theme.colors.surface);
 
       tester.binding.handleAppLifecycleStateChanged(.paused);
       addTearDown(
@@ -256,7 +259,7 @@ void main() {
       expect(controller.panel.type, ImePanelType.none);
       expect(focus.value, EditorFocusTarget.editor);
       expect(find.byType(EditorToolbar), findsOneWidget);
-      expect(container().backgroundColor, theme.colorScheme.surface);
+      expect(container().backgroundColor, theme.colors.surface);
       expect(
         tester.getSize(find.byType(ImePanelContainer<EditorPanel>)).height,
         20,
@@ -266,14 +269,11 @@ void main() {
       for (final panel in [EditorPanel.format, EditorPanel.insert]) {
         controller.panel.showPanel(panel);
         await tester.pumpAndSettle();
-        expect(
-          container().backgroundColor,
-          theme.colorScheme.surfaceContainerLow,
-        );
+        expect(container().backgroundColor, theme.colors.surfaceContainerLow);
       }
       controller.panel.showPanel(.block);
       await tester.pumpAndSettle();
-      expect(container().backgroundColor, theme.colorScheme.surface);
+      expect(container().backgroundColor, theme.colors.surface);
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
     });
@@ -290,9 +290,9 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         child: TranslationProvider(
-          child: MaterialApp(
-            home: Scaffold(
-              resizeToAvoidBottomInset: false,
+          child: MuiTestApp(
+            home: MScaffold(
+              avoidKeyboard: false,
               body: EditorToolbarHost(
                 controller: controller,
                 editable: true,
@@ -333,16 +333,13 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         child: TranslationProvider(
-          child: MuiTheme(
-            data: buildMuiTheme(brightness: .light),
-            child: MaterialApp(
-              home: Scaffold(
-                body: Center(
-                  child: WidthPicker(
-                    current: current,
-                    onPreview: previews.add,
-                    onPick: picks.add,
-                  ),
+          child: MuiTestApp(
+            home: MScaffold(
+              body: Center(
+                child: WidthPicker(
+                  current: current,
+                  onPreview: previews.add,
+                  onPick: picks.add,
                 ),
               ),
             ),
@@ -350,9 +347,12 @@ void main() {
         ),
       ),
     );
-    double thumb() => tester.widget<Slider>(find.byType(Slider)).value;
+    final slider = find.semantics.byPredicate(
+      (node) => node.flagsCollection.isSlider,
+    );
+    String thumb() => slider.evaluate().single.value;
     Offset at(double percent) {
-      final track = tester.getRect(find.byType(Slider));
+      final track = tester.getRect(find.byType(MSlider));
       return Offset(
         track.left + (percent - 25) / 75 * track.width,
         track.center.dy,
@@ -360,22 +360,17 @@ void main() {
     }
 
     void step({required bool up}) {
-      final props = tester
-          .widget<Semantics>(
-            find
-                .byWidgetPredicate(
-                  (w) => w is Semantics && (w.properties.slider ?? false),
-                )
-                .first,
-          )
-          .properties;
-      (up ? props.onIncrease : props.onDecrease)!();
+      if (up) {
+        tester.semantics.increase(slider);
+      } else {
+        tester.semantics.decrease(slider);
+      }
     }
 
     final t = l10n.editor.toolbar;
 
     await mount(null);
-    expect(thumb(), 100);
+    expect(thumb(), '100%');
     expect(find.text(t.originalSize), findsOneWidget);
     await tester.tap(find.text(t.original));
     await tester.tap(find.text('50%'));
@@ -392,7 +387,7 @@ void main() {
     await tester.pump();
     expect(previews.last, 61);
     expect(picks, [50, 61]);
-    expect(thumb(), 61);
+    expect(thumb(), '61%');
     expect(find.text('61%'), findsOneWidget);
 
     await mount(61);
@@ -408,7 +403,7 @@ void main() {
     await back.up();
     await tester.pump();
     expect(picks, [50, 61, 75]);
-    expect(thumb(), 61);
+    expect(thumb(), '61%');
 
     step(up: true);
     await tester.pump();
@@ -424,6 +419,16 @@ void main() {
     step(up: true);
     await tester.pump();
     expect(picks, [50, 61, 75, 62, null, 99, 76]);
+    final cancelled = await tester.startGesture(at(75));
+    await cancelled.moveTo(at(60));
+    await cancelled.moveTo(at(53));
+    await tester.pump();
+    expect(thumb(), '50%');
+    expect(picks.last, 76);
+    final count = picks.length;
+    await cancelled.cancel();
+    await tester.pump();
+    expect(picks.skip(count), [50]);
   });
 
   group('IME 高度', () {
