@@ -66,7 +66,7 @@ class _ModelDownloadSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.app.servicesModelDownload,
       children: [
-        SettingListTile(
+        MListTile(
           leading: Icon(
             LucideIcons.download,
             color: context.theme.colors.onSurfaceVariant,
@@ -142,7 +142,7 @@ class _SemanticSectionState extends ConsumerState<_SemanticSection> {
     return MSliverSettingGroup(
       title: context.l10n.app.semanticTitle,
       children: [
-        SettingListTile(
+        MListTile(
           leading: Icon(LucideIcons.sparkles, color: scheme.onSurfaceVariant),
           title: context.l10n.app.semanticModelTitle,
           subtitle: active?.displayName ?? context.l10n.app.semanticStateOff,
@@ -150,7 +150,7 @@ class _SemanticSectionState extends ConsumerState<_SemanticSection> {
           onTap: _openPicker,
         ),
         if (active != null)
-          SettingListTile(
+          MListTile(
             leading: Icon(
               LucideIcons.refreshCw,
               color: scheme.onSurfaceVariant,
@@ -231,7 +231,7 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
               isActive: spec.id == active?.id,
             ),
           if (active != null)
-            SettingListTile(
+            MListTile(
               isLast: true,
               leading: Icon(LucideIcons.circleOff, color: scheme.error),
               title: context.l10n.app.semanticDisableTitle,
@@ -261,7 +261,7 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
                   percent: (_progress * 100).toStringAsFixed(0),
                 ))
         : '$sizeMb MB · ${_descOf(context, spec)}';
-    return SettingListTile(
+    return MListTile(
       isFirst: isFirst,
       isLast: isLast,
       leading: Icon(
@@ -407,7 +407,7 @@ class _MapSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.app.servicesMap,
       children: [
-        SettingListTile(
+        MListTile(
           leading: Icon(LucideIcons.layers, color: scheme.onSurfaceVariant),
           title: context.l10n.diary.mapSource,
           subtitle: source?.label ?? context.l10n.common.notConfigured,

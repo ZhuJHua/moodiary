@@ -6,6 +6,9 @@ import 'package:mui/mui.dart';
 
 import 'glass_platform.dart';
 
+const double _kBarTopPadding = 20;
+const double _kBarHeight = 64;
+
 class MGlassNavDestination {
   final Widget icon;
   final String label;
@@ -22,6 +25,10 @@ class MGlassNavAction {
 }
 
 class MGlassNavBar extends StatelessWidget {
+  /// Height the bar occupies above the bottom safe area: top padding plus the
+  /// bar itself. Overlays such as snackbars add this to clear the bar.
+  static const double barExtent = _kBarTopPadding + _kBarHeight;
+
   final List<MGlassNavDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
@@ -150,9 +157,9 @@ class _MGlassNavBarCommonState extends State<_MGlassNavBarCommon>
     final scheme = context.theme.colors;
     return MediaQuery.withNoTextScaling(
       child: Padding(
-        padding: .fromLTRB(20, 20, 20, bottom),
+        padding: .fromLTRB(20, _kBarTopPadding, 20, bottom),
         child: SizedBox(
-          height: 64,
+          height: _kBarHeight,
           child: CustomMultiChildLayout(
             delegate: _NavBarLayout(
               position: _position,

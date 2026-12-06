@@ -576,7 +576,10 @@ class _MImageBrowserState extends ConsumerState<MImageBrowser> {
     String? tempPath;
     try {
       if (isNetworkMedia(image)) {
-        toast.loading();
+        final task = MBlockingTask.run(
+          context,
+          label: context.muiL10n.toastLoading,
+        );
         try {
           final resp = await ref
               .read(httpClientProvider)
@@ -589,7 +592,7 @@ class _MImageBrowserState extends ConsumerState<MImageBrowser> {
           await File(tempPath).writeAsBytes(bytes);
           path = tempPath;
         } finally {
-          await toast.dismiss();
+          await task.done();
         }
       }
       final ok = await MediaManager.saveToGallery(path: path, type: .image);

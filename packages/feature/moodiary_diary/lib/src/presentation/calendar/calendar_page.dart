@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fast_image/fast_image.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,10 +16,14 @@ import '../widget/today_glyph.dart';
 
 const double _kCellAspect = 46 / 54;
 const double _kCellGap = 3;
+const double _kMinCellHeight = 44;
 const double _kGridPadding = 8;
 
 // 恒定六行，翻月时下半屏不跳动
 const int _kGridRows = 6;
+
+// 月历最多占窗口高度的比例；超过时单元格变宽变矮，而不是溢出
+const double _kMaxGridShare = 0.55;
 
 // 锚页：往前 6000 个周期，往后不设界
 const int _kAnchorPage = 6000;
@@ -410,26 +416,42 @@ class _PeriodPager extends StatelessWidget {
       builder: (context, constraints) {
         final cell =
             (constraints.maxWidth - _kGridPadding * 2 - _kCellGap * 6) / 7;
+        // Wide, short windows (desktop, landscape tablets) would make six
+        // rows of width-derived cells taller than the screen; cap the grid at
+        // a share of the window height and let the cells grow wider instead.
+        // Portrait phones stay under the cap and keep the default aspect.
+        final maxHeight = MediaQuery.sizeOf(context).height * _kMaxGridShare;
+        final maxCellHeight =
+            (maxHeight - _kCellGap * (_kGridRows - 1) - 8) / _kGridRows;
+        final cellHeight = math.max(
+          _kMinCellHeight,
+          math.min(cell / _kCellAspect, maxCellHeight),
+        );
+        final aspect = cell / cellHeight;
         final height =
-            cell / _kCellAspect * _kGridRows + _kCellGap * (_kGridRows - 1) + 8;
+            cellHeight * _kGridRows + _kCellGap * (_kGridRows - 1) + 8;
 
         return AnimatedSize(
           duration: Durations.medium4,
           curve: Easing.emphasizedDecelerate,
           alignment: .topCenter,
           child: SizedBox(
-            height: height,
+            height: math.min(height, maxHeight),
             child: NotificationListener<ScrollEndNotification>(
               // 只认分页器自身的滚动结束通知
               onNotification: (n) {
                 if (n.depth == 0) onSettled();
                 return false;
               },
-              child: PageView.builder(
-                controller: controller,
-                onPageChanged: onPageChanged,
-                itemBuilder: (context, page) =>
-                    pageBuilder(context, periodForPage(page)),
+              child: _CellAspect(
+                aspect: aspect,
+                scrollable: cellHeight > maxCellHeight,
+                child: PageView.builder(
+                  controller: controller,
+                  onPageChanged: onPageChanged,
+                  itemBuilder: (context, page) =>
+                      pageBuilder(context, periodForPage(page)),
+                ),
               ),
             ),
           ),
@@ -457,6 +479,7 @@ class _MonthGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (:leading, :days) = monthGeometry(month);
+    final layout = _CellAspect.of(context);
 
     return Padding(
       padding: const .symmetric(horizontal: _kGridPadding, vertical: 4),
@@ -464,10 +487,12 @@ class _MonthGrid extends StatelessWidget {
         maxScaleFactor: _kCellMaxTextScale,
         child: GridView.count(
           crossAxisCount: 7,
-          physics: const NeverScrollableScrollPhysics(),
+          physics: layout.scrollable
+              ? null
+              : const NeverScrollableScrollPhysics(),
           mainAxisSpacing: _kCellGap,
           crossAxisSpacing: _kCellGap,
-          childAspectRatio: _kCellAspect,
+          childAspectRatio: layout.aspect,
           children: [
             for (var i = 0; i < leading; i++) const SizedBox.shrink(),
             for (var d = 1; d <= days; d++)
@@ -1071,4 +1096,24 @@ class _DayEntries extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Cell aspect ratio for the month grid, computed by [_PeriodPager] from the
+/// available width and height.
+class _CellAspect extends InheritedWidget {
+  const _CellAspect({
+    required this.aspect,
+    required this.scrollable,
+    required super.child,
+  });
+
+  final double aspect;
+  final bool scrollable;
+
+  static _CellAspect of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_CellAspect>()!;
+
+  @override
+  bool updateShouldNotify(_CellAspect oldWidget) =>
+      aspect != oldWidget.aspect || scrollable != oldWidget.scrollable;
 }

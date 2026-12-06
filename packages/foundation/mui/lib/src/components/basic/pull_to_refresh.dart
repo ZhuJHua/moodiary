@@ -55,10 +55,15 @@ class MRefresh extends StatefulWidget {
   });
 
   @override
-  State<MRefresh> createState() => _MRefreshState();
+  MRefreshState createState() => MRefreshState();
 }
 
-class _MRefreshState extends State<MRefresh> {
+class MRefreshState extends State<MRefresh> {
+  final _indicator = GlobalKey<CustomRefreshIndicatorState>();
+  Future<void>? _activeRefresh;
+  Future<void>? _runningCallback;
+  Completer<void>? _animationCancelled;
+  bool _pointer = false;
   final _controller = IndicatorController();
   final _overscroll = _LeadingOverscroll();
   late final _physics = AlwaysScrollableScrollPhysics(
@@ -72,9 +77,42 @@ class _MRefreshState extends State<MRefresh> {
   (double, double)? _rejectedLoad;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _pointer =
+        context.theme.density.mode == MuiInputMode.pointer ||
+        MInputScope.pointerKindOf(context) == MuiInputMode.pointer;
     _syncEnabled();
+  }
+
+  Future<void> refresh() {
+    final active = _activeRefresh ?? _runningCallback;
+    if (active != null) return active;
+    if (!widget.refreshEnabled ||
+        widget.onRefresh == null ||
+        !_controller.isIdle) {
+      return Future<void>.value();
+    }
+    return _activeRefresh = _showRefresh().whenComplete(() {
+      _activeRefresh = null;
+      _animationCancelled = null;
+    });
+  }
+
+  Future<void> _showRefresh() async {
+    final indicator = _indicator.currentState!;
+    final cancelled = _animationCancelled = Completer<void>();
+    await Future.any([
+      indicator.show(
+        draggingDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : context.theme.motion.enter,
+      ),
+      cancelled.future,
+    ]);
+    if (!mounted) return;
+    await _handleRefresh();
+    if (mounted) await Future.any([indicator.hide(), cancelled.future]);
   }
 
   @override
@@ -90,11 +128,17 @@ class _MRefreshState extends State<MRefresh> {
   }
 
   void _syncEnabled() {
-    final enabled = widget.onRefresh != null && widget.refreshEnabled;
+    final enabled =
+        !_pointer && widget.onRefresh != null && widget.refreshEnabled;
     if (enabled == _controller.isRefreshEnabled) return;
     if (enabled) {
       _controller.enableRefresh();
     } else {
+      if (_pointer &&
+          _activeRefresh == null &&
+          (_controller.isArmed || _controller.isDragging)) {
+        _controller.stopDrag();
+      }
       _controller.disableRefresh();
       _overscroll.debt = 0;
     }
@@ -102,6 +146,7 @@ class _MRefreshState extends State<MRefresh> {
 
   @override
   void dispose() {
+    _animationCancelled?.complete();
     _controller.dispose();
     super.dispose();
   }
@@ -180,7 +225,7 @@ class _MRefreshState extends State<MRefresh> {
   Widget build(BuildContext context) {
     final motion = context.theme.motion;
     final still = MediaQuery.disableAnimationsOf(context);
-    return NotificationListener<ScrollMetricsNotification>(
+    final content = NotificationListener<ScrollMetricsNotification>(
       onNotification: (notification) {
         if (notification.depth == 0) _preload(notification.metrics);
         return false;
@@ -190,6 +235,9 @@ class _MRefreshState extends State<MRefresh> {
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(physics: _physics),
           child: CustomRefreshIndicator(
+            key: _indicator,
+            notificationPredicate: (notification) =>
+                _activeRefresh == null && notification.depth == 0,
             controller: _controller,
             offsetToArmed: 72,
             leadingScrollIndicatorVisible: false,
@@ -200,7 +248,10 @@ class _MRefreshState extends State<MRefresh> {
               finalizeDuration: still ? Duration.zero : motion.normal,
               completeDuration: null,
             ),
-            onRefresh: _handleRefresh,
+            onRefresh: () =>
+                _runningCallback = _handleRefresh().whenComplete(() {
+                  _runningCallback = null;
+                }),
             onStateChanged: (change) {
               if (change.didChange(to: .armed)) {
                 unawaited(HapticFeedback.lightImpact());
@@ -240,6 +291,20 @@ class _MRefreshState extends State<MRefresh> {
             child: widget.child,
           ),
         ),
+      ),
+    );
+    final shortcutsEnabled = widget.refreshEnabled && widget.onRefresh != null;
+    return CallbackShortcuts(
+      bindings: {
+        if (shortcutsEnabled) ...{
+          MKeys.primary(LogicalKeyboardKey.keyR): refresh,
+          MKeys.plain(LogicalKeyboardKey.f5): refresh,
+        },
+      },
+      child: Focus(
+        autofocus: _pointer && shortcutsEnabled,
+        canRequestFocus: _pointer && shortcutsEnabled,
+        child: content,
       ),
     );
   }

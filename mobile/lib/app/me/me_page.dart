@@ -493,38 +493,38 @@ class _ManageRows extends StatelessWidget {
       margin: .zero,
       child: Column(
         children: [
-          SettingListTile(
+          MListTile(
             isFirst: true,
             title: l10n.app.categoryManager,
             leading: lead(LucideIcons.folders),
             trailing: countChevron(categoryCount),
             onTap: () => const CategoryManagerRoute().push(context),
           ),
-          SettingListTile(
+          MListTile(
             title: l10n.diary.tagManagerTitle,
             leading: lead(LucideIcons.tags),
             trailing: countChevron(tagCount),
             onTap: () => const TagManagerRoute(manageOnly: true).push(context),
           ),
-          SettingListTile(
+          MListTile(
             title: l10n.app.placeManager,
             leading: lead(LucideIcons.mapPinned),
             trailing: countChevron(placeCount),
             onTap: () => const PlaceManagerRoute().push(context),
           ),
-          SettingListTile(
+          MListTile(
             title: l10n.app.recycle,
             leading: lead(LucideIcons.trash),
             trailing: chevron(),
             onTap: () => const RecycleRoute().push(context),
           ),
-          SettingListTile(
+          MListTile(
             title: l10n.export.pageTitle,
             leading: lead(LucideIcons.fileOutput),
             trailing: chevron(),
             onTap: () => const ExportRoute().push(context),
           ),
-          SettingListTile(
+          MListTile(
             isLast: true,
             title: l10n.app.syncBackup,
             leading: lead(LucideIcons.refreshCw),

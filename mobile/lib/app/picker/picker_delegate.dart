@@ -175,7 +175,7 @@ class MoodiaryPickerDelegate
             label: selected
                 ? context.l10n.picker.a11yUnselect
                 : context.l10n.picker.a11ySelect,
-            child: ExpandTapWidget(
+            child: MHitTarget(
               onTap: () => selectAsset(context, asset, index, selected),
               tapPadding: const .only(left: 24, bottom: 24, top: 4, right: 4),
               child: inner,

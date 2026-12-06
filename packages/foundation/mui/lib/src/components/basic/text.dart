@@ -45,24 +45,38 @@ class AdaptiveText extends StatelessWidget {
           maxLines: 1,
           textScaler: textScaler,
         )..layout(maxWidth: maxWidth ?? constraints.maxWidth);
-        return textPainter.didExceedMaxLines
-            ? SizedBox(
-                height: textPainter.height,
-                width: maxWidth ?? constraints.maxWidth,
-                child: Marquee(
-                  text: text,
-                  velocity: 20,
-                  blankSpace: 20,
-                  textScaler: textScaler,
-                  pauseAfterRound: const Duration(seconds: 1),
-                  accelerationDuration: const Duration(seconds: 1),
-                  accelerationCurve: Curves.linear,
-                  decelerationDuration: const Duration(milliseconds: 300),
-                  decelerationCurve: Curves.easeOut,
-                  style: textStyle,
-                ),
-              )
-            : Text(text, style: textStyle, maxLines: 1, overflow: .ellipsis);
+        if (!textPainter.didExceedMaxLines) {
+          return Text(text, style: textStyle, maxLines: 1, overflow: .ellipsis);
+        }
+        // Under pointer density a scrolling marquee is noise in a dense
+        // layout: truncate and reveal the full text on hover or focus.
+        if (context.theme.density.mode == MuiInputMode.pointer) {
+          return MTooltip(
+            message: text,
+            child: Text(
+              text,
+              style: textStyle,
+              maxLines: 1,
+              overflow: .ellipsis,
+            ),
+          );
+        }
+        return SizedBox(
+          height: textPainter.height,
+          width: maxWidth ?? constraints.maxWidth,
+          child: Marquee(
+            text: text,
+            velocity: 20,
+            blankSpace: 20,
+            textScaler: textScaler,
+            pauseAfterRound: const Duration(seconds: 1),
+            accelerationDuration: const Duration(seconds: 1),
+            accelerationCurve: Curves.linear,
+            decelerationDuration: const Duration(milliseconds: 300),
+            decelerationCurve: Curves.easeOut,
+            style: textStyle,
+          ),
+        );
       },
     );
   }

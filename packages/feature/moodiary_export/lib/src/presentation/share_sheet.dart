@@ -91,23 +91,29 @@ Future<void> _exportSingle(
     ExportFormat.pdf => 'PDF',
     ExportFormat.image => l10n.share.optionImage,
   };
-  toast.loading(message: l10n.share.generating(format: label));
+  final task = MBlockingTask.run(
+    context,
+    label: l10n.share.generating(format: label),
+  );
   try {
-    final outcome = await service.run(
-      palette: palette,
-      format: format,
-      scope: PickedScope({diaryId}),
-      settings: settings.copyWith(
-        common: settings.common.copyWith(merge: true),
-      ),
-      videoLabel: l10n.common.video,
-      audioLabel: l10n.common.audio,
-      attachmentLabel: l10n.export.mediaAttachment,
-    );
-    await toast.dismiss();
+    final ExportOutcome outcome;
+    try {
+      outcome = await service.run(
+        palette: palette,
+        format: format,
+        scope: PickedScope({diaryId}),
+        settings: settings.copyWith(
+          common: settings.common.copyWith(merge: true),
+        ),
+        videoLabel: l10n.common.video,
+        audioLabel: l10n.common.audio,
+        attachmentLabel: l10n.export.mediaAttachment,
+      );
+    } finally {
+      await task.done();
+    }
     await shareExported(outcome.path, l10n);
   } on ExportException catch (e) {
-    await toast.dismiss();
     toast.error(
       message: switch (e.error) {
         .emptyScope => l10n.export.scopeEmpty,
@@ -115,7 +121,6 @@ Future<void> _exportSingle(
       },
     );
   } catch (e) {
-    await toast.dismiss();
     toast.error(message: l10n.export.failed(error: '$e'));
   }
 }

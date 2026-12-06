@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mui/src/themes/density.dart';
 import 'package:mui/src/themes/mui_tokens.dart';
 import 'package:mui/src/themes/tokens.dart';
 import 'package:mui/src/themes/typography.dart';
@@ -36,6 +37,8 @@ class MuiThemeData with MuiValue {
 
   MuiFontConfig get font => tokens.font;
   MuiRadii get radii => tokens.radii;
+  MuiDensity get density => tokens.density;
+  double containerRadius(MuiContainer role) => tokens.containerRadius(role);
   MuiSpacing get spacing => tokens.spacing;
   MuiMotion get motion => tokens.motion;
   MuiBorders get borders => tokens.borders;

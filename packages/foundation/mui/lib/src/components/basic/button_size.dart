@@ -7,10 +7,14 @@ enum MButtonSize {
 
   large;
 
-  double get height => switch (this) {
-    MButtonSize.small => 32,
-    MButtonSize.medium => 40,
-    MButtonSize.large => 56,
+  static const sm = small, md = medium, lg = large;
+
+  double get height => heightFor(const MuiDensity.touch());
+
+  double heightFor(MuiDensity density) => switch (this) {
+    MButtonSize.small => density.controlSm,
+    MButtonSize.medium => density.controlMd,
+    MButtonSize.large => density.controlLg,
   };
 
   double get horizontalPadding => switch (this) {
@@ -19,23 +23,28 @@ enum MButtonSize {
     MButtonSize.large => 24,
   };
 
-  double radius(MuiRadii radii) => switch (this) {
-    MButtonSize.small => radii.sm,
-    MButtonSize.medium => radii.md,
-    MButtonSize.large => radii.lg,
-  };
+  double radius(MuiRadii radii) => MuiRadius.forHeight(height);
+
+  double paddingFor(MuiDensity density) => density.mode == MuiInputMode.touch
+      ? horizontalPadding
+      : switch (this) {
+          small => 8,
+          medium => 12,
+          large => 16,
+        };
 
   ButtonStyle style(BuildContext context) {
-    final theme = context.theme;
+    final density = context.theme.density;
+    final height = heightFor(density);
     return ButtonStyle(
       shape: WidgetStatePropertyAll<OutlinedBorder>(
         RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius(theme.radii)),
+          borderRadius: BorderRadius.circular(MuiRadius.forHeight(height)),
         ),
       ),
       minimumSize: WidgetStatePropertyAll(Size(0, height)),
       padding: WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: horizontalPadding),
+        EdgeInsets.symmetric(horizontal: paddingFor(density)),
       ),
       visualDensity: VisualDensity.standard,
     );

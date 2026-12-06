@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
 const Duration _kMinPressed = Duration(milliseconds: 100);
@@ -23,10 +27,34 @@ class _MInkWellScope extends InheritedWidget {
       !identical(host, oldWidget.host);
 }
 
+enum MFocusIndicator { ring, highlight, none }
+
+class _ControlClickRecognizer extends TapGestureRecognizer {
+  _ControlClickRecognizer()
+    : super(
+        supportedDevices: {PointerDeviceKind.mouse},
+        allowedButtonsFilter: (buttons) =>
+            buttons == kPrimaryMouseButton &&
+            HardwareKeyboard.instance.isControlPressed,
+      );
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolvePointer(event.pointer, GestureDisposition.accepted);
+  }
+}
+
 class MInkWell extends StatefulWidget {
   final Widget child;
 
   final GestureTapCallback? onTap;
+  final ValueChanged<Offset>? onSecondaryTapAt;
+  final MouseCursor? mouseCursor;
+  final FocusNode? focusNode;
+  final bool autofocus;
+  final bool canRequestFocus;
+  final MFocusIndicator focusIndicator;
   final GestureLongPressCallback? onLongPress;
   final GestureLongPressStartCallback? onLongPressStart;
   final GestureLongPressUpCallback? onLongPressUp;
@@ -46,6 +74,12 @@ class MInkWell extends StatefulWidget {
     super.key,
     required this.child,
     this.onTap,
+    this.onSecondaryTapAt,
+    this.mouseCursor,
+    this.focusNode,
+    this.autofocus = false,
+    this.canRequestFocus = true,
+    this.focusIndicator = MFocusIndicator.ring,
     this.onLongPress,
     this.onLongPressStart,
     this.onLongPressUp,
@@ -64,15 +98,21 @@ class MInkWell extends StatefulWidget {
     super.key,
     required this.child,
     this.onTap,
+    this.onSecondaryTapAt,
+    this.mouseCursor,
+    this.focusNode,
+    this.autofocus = false,
+    this.canRequestFocus = true,
+    this.focusIndicator = MFocusIndicator.ring,
     this.onLongPress,
     this.onLongPressStart,
     this.onLongPressUp,
     this.behavior,
     this.enabled = true,
+    this.overlayColor,
   }) : _fade = true,
        borderRadius = null,
-       shape = null,
-       overlayColor = null;
+       shape = null;
 
   @override
   State<MInkWell> createState() => _MInkWellState();
@@ -82,6 +122,8 @@ class _MInkWellState extends State<MInkWell>
     with SingleTickerProviderStateMixin
     implements _MInkWellPressedHost {
   bool _selfPressed = false;
+  bool _hovered = false;
+  bool _touchFeedback = false;
   int _pressedDescendants = 0;
 
   Timer? _minPressedTimer;
@@ -94,11 +136,15 @@ class _MInkWellState extends State<MInkWell>
 
   bool get _isInteractive =>
       widget.onTap != null ||
+      widget.onSecondaryTapAt != null ||
       widget.onLongPress != null ||
       widget.onLongPressStart != null ||
       widget.onLongPressUp != null;
 
   bool get _isPressedAnywhere => _selfPressed || _pressedDescendants > 0;
+
+  bool get _focusable =>
+      widget.enabled && widget.onTap != null && widget.canRequestFocus;
 
   bool get _shouldRenderPressed =>
       widget.enabled && _selfPressed && _pressedDescendants == 0;
@@ -250,23 +296,92 @@ class _MInkWellState extends State<MInkWell>
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildSurface(BuildContext context) {
     final behavior = widget.behavior ?? HitTestBehavior.opaque;
-    Widget result = _withFeedback(widget.child);
+    final active = widget.enabled && _isInteractive;
+    final secondary = widget.onSecondaryTapAt;
+    final controlTap =
+        secondary != null && defaultTargetPlatform == TargetPlatform.macOS;
+    final focused =
+        _focusable &&
+        MInputScope.focusVisibleOf(context) &&
+        Focus.of(context).hasPrimaryFocus;
+    final theme = context.theme;
+    final states = theme.states;
+    final alpha = focused && widget.focusIndicator == MFocusIndicator.highlight
+        ? states.focusOpacity
+        : active && _hovered
+        ? states.hoverOpacity
+        : 0.0;
+    Widget result = Stack(
+      fit: StackFit.passthrough,
+      children: [
+        _withFeedback(widget.child),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: alpha),
+              duration: active && (!_touchFeedback || focused)
+                  ? _kReleaseFade
+                  : Duration.zero,
+              builder: (context, opacity, _) =>
+                  !active || (_touchFeedback && !focused) || opacity == 0
+                  ? const SizedBox.shrink()
+                  : ColoredBox(
+                      color:
+                          (widget.overlayColor ??
+                                  IconTheme.of(context).color ??
+                                  DefaultTextStyle.of(context).style.color ??
+                                  theme.colors.onSurface)
+                              .withValues(alpha: opacity),
+                    ),
+            ),
+          ),
+        ),
+      ],
+    );
 
     final hasTap = widget.onTap != null;
     final hasLongPress =
         widget.onLongPress != null ||
         widget.onLongPressStart != null ||
         widget.onLongPressUp != null;
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      result = RawGestureDetector(
+        excludeFromSemantics: true,
+        behavior: controlTap ? behavior : HitTestBehavior.deferToChild,
+        gestures: {
+          if (controlTap)
+            _ControlClickRecognizer:
+                GestureRecognizerFactoryWithHandlers<_ControlClickRecognizer>(
+                  _ControlClickRecognizer.new,
+                  (recognizer) => recognizer.onTapUp = (details) {
+                    if (widget.enabled) secondary(details.globalPosition);
+                  },
+                ),
+        },
+        child: result,
+      );
+    }
     result = IgnorePointer(
       ignoring: _isInteractive && !widget.enabled,
       child: GestureDetector(
         behavior: _isInteractive ? behavior : HitTestBehavior.deferToChild,
         onTapDown: hasTap ? (_) => _press() : null,
+        onTapUp: hasTap
+            ? (details) {
+                if (_focusable && details.kind == PointerDeviceKind.mouse) {
+                  Focus.of(context).requestFocus();
+                }
+              }
+            : null,
         onTap: hasTap ? _onTap : null,
         onTapCancel: hasTap ? _release : null,
+        onSecondaryTapUp: secondary == null
+            ? null
+            : (details) {
+                if (widget.enabled) secondary(details.globalPosition);
+              },
         onLongPressDown: hasLongPress && !hasTap ? (_) => _press() : null,
         onLongPress: widget.onLongPress != null ? _onLongPress : null,
         onLongPressStart: hasLongPress ? _onLongPressStart : null,
@@ -294,6 +409,222 @@ class _MInkWellState extends State<MInkWell>
       );
     }
 
-    return _MInkWellScope(host: this, child: result);
+    return Stack(
+      clipBehavior: Clip.none,
+      fit: StackFit.passthrough,
+      children: [
+        result,
+        if (focused && widget.focusIndicator == MFocusIndicator.ring)
+          _FocusRing(
+            painter: _RingPainter(
+              color: theme.colors.primary,
+              width: theme.borders.focusRing,
+              gap: theme.borders.ringOffset,
+              radius:
+                  borderRadius?.resolve(Directionality.of(context)) ??
+                  BorderRadius.zero,
+              shape: shape,
+              direction: Directionality.of(context),
+            ),
+          ),
+      ],
+    );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final focusable = _focusable;
+    return _MInkWellScope(
+      host: this,
+      child: MouseRegion(
+        hitTestBehavior: _isInteractive
+            ? HitTestBehavior.translucent
+            : HitTestBehavior.deferToChild,
+        cursor:
+            widget.mouseCursor ??
+            (!widget.enabled
+                ? SystemMouseCursors.basic
+                : _isInteractive
+                ? SystemMouseCursors.click
+                : MouseCursor.defer),
+        onEnter: (event) => _hover(event.kind == PointerDeviceKind.mouse),
+        onHover: (event) => _hover(event.kind == PointerDeviceKind.mouse),
+        onExit: (_) => _hover(false),
+        child: Listener(
+          onPointerDown: (event) {
+            if (event.kind != PointerDeviceKind.mouse && !_touchFeedback) {
+              setState(() {
+                _touchFeedback = true;
+                _hovered = false;
+              });
+            }
+          },
+          child: Actions(
+            actions: {
+              if (focusable)
+                ActivateIntent: CallbackAction<ActivateIntent>(
+                  onInvoke: (_) => widget.onTap!(),
+                ),
+            },
+            child: Focus(
+              focusNode: widget.focusNode,
+              onKeyEvent: (node, event) {
+                if (node.hasPrimaryFocus &&
+                    event is KeyRepeatEvent &&
+                    (event.logicalKey == LogicalKeyboardKey.enter ||
+                        event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+                        event.logicalKey == LogicalKeyboardKey.space)) {
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
+              },
+              autofocus: focusable && widget.autofocus,
+              canRequestFocus: focusable,
+              includeSemantics: false,
+              child: Builder(builder: _buildSurface),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _hover(bool value) {
+    if (_hovered != value) {
+      setState(() {
+        _hovered = value;
+        if (value) _touchFeedback = false;
+      });
+    }
+  }
+}
+
+class _FocusRing extends StatefulWidget {
+  const _FocusRing({required this.painter});
+  final _RingPainter painter;
+
+  @override
+  State<_FocusRing> createState() => _FocusRingState();
+}
+
+class _FocusRingState extends State<_FocusRing> {
+  final _controller = OverlayPortalController()..show();
+  final _link = LayerLink();
+
+  @override
+  Widget build(BuildContext context) {
+    final padding = widget.painter.gap + widget.painter.width;
+    if (Overlay.maybeOf(context) == null) {
+      return Positioned(
+        left: -padding,
+        right: -padding,
+        top: -padding,
+        bottom: -padding,
+        child: IgnorePointer(child: CustomPaint(painter: widget.painter)),
+      );
+    }
+    return Positioned.fill(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final size = constraints.biggest;
+          final scrollable = Scrollable.maybeOf(context);
+          Widget ring = CustomPaint(painter: widget.painter);
+          if (scrollable != null) {
+            ring = ClipRect(
+              clipper: _ViewportClipper(context, padding, scrollable.position),
+              child: ring,
+            );
+          }
+          return OverlayPortal(
+            controller: _controller,
+            overlayChildBuilder: (_) => Positioned(
+              left: 0,
+              top: 0,
+              width: size.width + 2 * padding,
+              height: size.height + 2 * padding,
+              child: IgnorePointer(
+                child: CompositedTransformFollower(
+                  link: _link,
+                  offset: Offset(-padding, -padding),
+                  showWhenUnlinked: false,
+                  child: ring,
+                ),
+              ),
+            ),
+            child: CompositedTransformTarget(
+              link: _link,
+              child: const SizedBox.expand(),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ViewportClipper extends CustomClipper<Rect> {
+  _ViewportClipper(this.target, this.padding, ScrollPosition position)
+    : super(reclip: position);
+
+  final BuildContext target;
+  final double padding;
+
+  @override
+  Rect getClip(Size size) {
+    final box = target.findRenderObject()!;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return Offset.zero & size;
+    final visible = MatrixUtils.transformRect(
+      viewport.getTransformTo(box),
+      viewport.paintBounds,
+    ).shift(Offset(padding, padding)).intersect(Offset.zero & size);
+    return visible.isFinite && !visible.isEmpty ? visible : Rect.zero;
+  }
+
+  @override
+  bool shouldReclip(_ViewportClipper oldClipper) => true;
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter({
+    required this.color,
+    required this.width,
+    required this.gap,
+    required this.radius,
+    required this.shape,
+    required this.direction,
+  });
+  final Color color;
+  final double width, gap;
+  final BorderRadius radius;
+  final ShapeBorder? shape;
+  final TextDirection direction;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(gap + width);
+    final outset = gap + width / 2;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width;
+    final border = shape;
+    if (border == null) {
+      canvas.drawRRect(radius.toRRect(rect).inflate(outset), paint);
+    } else {
+      canvas.drawPath(
+        border.getOuterPath(rect.inflate(outset), textDirection: direction),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter oldDelegate) =>
+      color != oldDelegate.color ||
+      width != oldDelegate.width ||
+      gap != oldDelegate.gap ||
+      radius != oldDelegate.radius ||
+      shape != oldDelegate.shape ||
+      direction != oldDelegate.direction;
 }

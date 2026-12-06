@@ -1,14 +1,14 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:mui/mui.dart';
 
 Color debugPaintExpandAreaColor = const Color(0xFFFF0000)
     .withValues(alpha: 0.03);
 
 Color debugPaintClipAreaColor = const Color(0xFF0000FF).withValues(alpha: 0.02);
 
-class ExpandTapWidget extends SingleChildRenderObjectWidget {
-  const ExpandTapWidget({
+class MHitTarget extends SingleChildRenderObjectWidget {
+  const MHitTarget({
     super.key,
     super.child,
     required this.onTap,
@@ -19,12 +19,16 @@ class ExpandTapWidget extends SingleChildRenderObjectWidget {
   final EdgeInsets tapPadding;
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _ExpandTapRenderBox(onTap: onTap, tapPadding: tapPadding);
+  RenderObject createRenderObject(BuildContext context) => _ExpandTapRenderBox(
+    onTap: onTap,
+    tapPadding: tapPadding,
+    scoped: MInputScope.isScoped(context),
+  );
 
   @override
   void updateRenderObject(BuildContext context, RenderBox renderObject) {
     renderObject as _ExpandTapRenderBox;
+    renderObject.scoped = MInputScope.isScoped(context);
     if (renderObject.tapPadding != tapPadding) {
       renderObject.tapPadding = tapPadding;
     }
@@ -50,7 +54,13 @@ class _TmpGestureArenaMember extends GestureArenaMember {
 
 class _ExpandTapRenderBox extends RenderBox
     with RenderObjectWithChildMixin<RenderBox> {
-  _ExpandTapRenderBox({required this._onTap, required this._tapPadding});
+  _ExpandTapRenderBox({
+    required this._onTap,
+    required this._tapPadding,
+    required this.scoped,
+  });
+
+  bool scoped;
 
   VoidCallback _onTap;
   EdgeInsets _tapPadding;
@@ -131,6 +141,12 @@ class _ExpandTapRenderBox extends RenderBox
 
   @override
   void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
+    if (scoped &&
+        !size.contains(entry.localPosition) &&
+        (event.kind == PointerDeviceKind.mouse ||
+            event.kind == PointerDeviceKind.trackpad)) {
+      return;
+    }
     if (event is PointerDownEvent) {
       final _TmpGestureArenaMember member = _TmpGestureArenaMember(
         onTap: onTap,
@@ -166,6 +182,10 @@ class _ExpandTapRenderBox extends RenderBox
       size.height + tapPadding.top + tapPadding.bottom,
     );
     if (expandRect.contains(position!)) {
+      if (scoped && !size.contains(position)) {
+        result.add(BoxHitTestEntry(this, position));
+        return false;
+      }
       final bool hitTarget =
           hitTestChildren(result, position: position) || hitTestSelf(position);
       if (hitTarget) {

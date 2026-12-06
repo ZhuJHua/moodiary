@@ -1,0 +1,252 @@
+import 'package:mui/mui.dart';
+
+import 'toast.dart' show obscureBlockingTaskHost;
+
+abstract final class MBlockingTask {
+  static final _routes = Expando<_BlockingRoute>();
+
+  static MBlockingTaskHandle run(BuildContext context, {String? label}) {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final observers = navigator.widget.observers
+        .whereType<MBlockingTaskObserver>();
+    if (observers.isNotEmpty) return observers.single._start(label, navigator);
+
+    var route = _routes[navigator];
+    if (route == null || !route.isActive) {
+      route = _BlockingRoute();
+      _routes[navigator] = route;
+      navigator.push(route);
+    }
+    return route._start(label, navigator);
+  }
+}
+
+final class MBlockingTaskHandle {
+  MBlockingTaskHandle._(this._tasks, this._releaseHost);
+
+  MBlockingTaskHandle.completed() : _completion = Future<void>.value();
+
+  _BlockingTasks? _tasks;
+  VoidCallback? _releaseHost;
+  Future<void>? _completion;
+
+  Future<void> done() {
+    _releaseHost?.call();
+    _releaseHost = null;
+    final tasks = _tasks;
+    _tasks = null;
+    return _completion ??= tasks!._finish(this);
+  }
+}
+
+mixin _BlockingTasks {
+  final _labels = <MBlockingTaskHandle, String?>{};
+
+  MBlockingTaskHandle _start(String? label, NavigatorState navigator) {
+    final handle = MBlockingTaskHandle._(
+      this,
+      obscureBlockingTaskHost(navigator.context),
+    );
+    _labels[handle] = label;
+    _update();
+    return handle;
+  }
+
+  Future<void> _finish(MBlockingTaskHandle handle) {
+    _labels.remove(handle);
+    _update();
+    return _updated;
+  }
+
+  void _update();
+  Future<void> get _updated;
+}
+
+class _BlockingRoute extends PopupRoute<void> with _BlockingTasks {
+  _BlockingRoute() : super(requestFocus: true);
+
+  @override
+  bool get barrierDismissible => false;
+
+  @override
+  Color get barrierColor => Colors.transparent;
+
+  @override
+  String? get barrierLabel => null;
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  RoutePopDisposition get popDisposition => .doNotPop;
+
+  @override
+  void _update() {
+    if (!isActive) return;
+    if (_labels.isEmpty) {
+      final owner = navigator!;
+      MBlockingTask._routes[owner] = null;
+      owner.removeRoute(this);
+    } else {
+      changedExternalState();
+    }
+  }
+
+  @override
+  Future<void> get _updated =>
+      isActive ? WidgetsBinding.instance.endOfFrame : completed;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) => _BlockingIndicator(label: _labels.values.lastOrNull);
+}
+
+/// Install one observer on each window's root navigator. [coversTasks] lets
+/// the window present a lock screen above any outstanding tasks.
+final class MBlockingTaskObserver extends NavigatorObserver
+    with _BlockingTasks {
+  MBlockingTaskObserver({this.coversTasks});
+
+  final RoutePredicate? coversTasks;
+  final _guard = _BlockingPopEntry();
+  Route<dynamic>? _top;
+  ModalRoute<dynamic>? _guarded;
+  OverlayEntry? _entry;
+  final _focusKey = GlobalKey();
+  FocusNode? _previousFocus;
+
+  @override
+  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
+    _top = topRoute;
+    if (_labels.isNotEmpty) _update();
+    if (_entry != null) _focusAfterLayout();
+  }
+
+  void _focusAfterLayout() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _focusKey.currentContext;
+      if (context != null && _entry != null) {
+        FocusScope.of(context).requestFocus();
+      }
+    });
+  }
+
+  @override
+  Future<void> get _updated => navigator == null
+      ? Future<void>.value()
+      : WidgetsBinding.instance.endOfFrame;
+
+  @override
+  void _update() {
+    if (navigator == null) {
+      _entry?.remove();
+      _entry?.dispose();
+      _entry = null;
+      _guarded = null;
+      _top = null;
+      _previousFocus = null;
+      return;
+    }
+    final top = _top;
+    final visible =
+        _labels.isNotEmpty && top != null && !(coversTasks?.call(top) ?? false);
+    final guarded = visible && top is ModalRoute<dynamic> ? top : null;
+    if (_guarded != guarded) {
+      _guarded?.unregisterPopEntry(_guard);
+      guarded?.registerPopEntry(_guard);
+      _guarded = guarded;
+    }
+    final entry = _entry;
+    if (!visible) {
+      entry?.remove();
+      entry?.dispose();
+      _entry = null;
+      final previous = _previousFocus;
+      _previousFocus = null;
+      final context = previous?.context;
+      if (context != null &&
+          context.mounted &&
+          ModalRoute.isCurrentOf(context) == true &&
+          previous!.canRequestFocus) {
+        previous.requestFocus();
+      }
+    } else if (entry == null) {
+      final focus = FocusManager.instance.primaryFocus;
+      _previousFocus =
+          focus != null && focus.ancestors.contains(navigator!.focusNode)
+          ? focus
+          : null;
+      final created = OverlayEntry(builder: _build);
+      navigator!.overlay!.insert(created);
+      _entry = created;
+      _focusAfterLayout();
+    } else {
+      entry.markNeedsBuild();
+    }
+  }
+
+  Widget _build(BuildContext context) {
+    return FocusScope(
+      autofocus: true,
+      onKeyEvent: (_, _) => KeyEventResult.handled,
+      child: Stack(
+        key: _focusKey,
+        fit: StackFit.expand,
+        children: [
+          const ModalBarrier(dismissible: false, color: Colors.transparent),
+          _BlockingIndicator(label: _labels.values.lastOrNull),
+        ],
+      ),
+    );
+  }
+}
+
+class _BlockingIndicator extends StatelessWidget {
+  const _BlockingIndicator({required this.label});
+
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    return SafeArea(
+      child: Center(
+        child: Material(
+          color: theme.colors.inverseSurface.withValues(alpha: 0.9),
+          borderRadius: MuiRadius.md,
+          child: Padding(
+            padding: const .all(16),
+            child: Column(
+              mainAxisSize: .min,
+              spacing: 8,
+              children: [
+                SizedBox.square(
+                  dimension: 24,
+                  child: CircularProgressIndicator(
+                    padding: .zero,
+                    strokeWidth: 2.5,
+                    color: theme.colors.onInverseSurface,
+                  ),
+                ),
+                if (label case final message?)
+                  Text(
+                    message,
+                    textAlign: .center,
+                    style: theme.typography.titleSmall.onInverseSurface,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BlockingPopEntry extends PopEntry<Object?> {
+  @override
+  final canPopNotifier = ValueNotifier(false);
+}

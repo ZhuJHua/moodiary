@@ -158,7 +158,6 @@ Future<GoRouter> _openDiary(
     muiTestApp(
       Router.withConfig(config: router),
       wrapScaffold: false,
-      builder: FlutterSmartDialog.init(),
       overrides: _pageOverrides(
         repo: repo,
         registry: registry,

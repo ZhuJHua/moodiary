@@ -16,7 +16,14 @@ class MCircleButtonGroup extends StatelessWidget {
   final List<MCircleButtonItem> items;
   final double size;
 
-  const MCircleButtonGroup({super.key, required this.items, this.size = 44});
+  final Axis axis;
+
+  const MCircleButtonGroup({
+    super.key,
+    required this.items,
+    this.size = 44,
+    this.axis = Axis.vertical,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -31,15 +38,25 @@ class MCircleButtonGroup extends StatelessWidget {
       ),
       child: ClipPath(
         clipper: const ShapeBorderClipper(shape: shape),
-        child: Column(
+        child: Flex(
+          direction: axis,
           mainAxisSize: .min,
           children: [
             for (final (i, item) in items.indexed) ...[
               if (i > 0)
-                SizedBox(
-                  width: size - 20,
-                  child: Divider(height: 1, color: scheme.outlineVariant),
-                ),
+                if (axis == Axis.horizontal)
+                  SizedBox(
+                    height: size - 20,
+                    child: VerticalDivider(
+                      width: 1,
+                      color: scheme.outlineVariant,
+                    ),
+                  )
+                else
+                  SizedBox(
+                    width: size - 20,
+                    child: Divider(height: 1, color: scheme.outlineVariant),
+                  ),
               Tooltip(
                 message: item.tooltip,
                 child: Semantics(
@@ -51,7 +68,9 @@ class MCircleButtonGroup extends StatelessWidget {
                       dimension: size,
                       child: IconTheme.merge(
                         data: IconThemeData(
-                          size: size * 0.45,
+                          size: theme.density.mode == MuiInputMode.pointer
+                              ? theme.density.icon
+                              : size * 0.45,
                           color: scheme.onSurface,
                         ),
                         child: Center(child: item.icon),
