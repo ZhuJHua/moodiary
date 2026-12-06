@@ -52,33 +52,37 @@ void main() {
     return builder.build().config.code;
   }
 
+  const reproducibleEnv = {'TZ': 'UTC', 'SOURCE_DATE_EPOCH': '0'};
+
   test('iOS formats the deployment target', () {
     expect(rustCargoEnvironment(code(OS.iOS)), {
+      ...reproducibleEnv,
       'IPHONEOS_DEPLOYMENT_TARGET': '16.0',
     });
     expect(
       rustCargoEnvironment(
         code(OS.iOS, iosVersion: AppleVersion(16, minor: 4)),
       ),
-      {'IPHONEOS_DEPLOYMENT_TARGET': '16.4'},
+      {...reproducibleEnv, 'IPHONEOS_DEPLOYMENT_TARGET': '16.4'},
     );
     expect(
       rustCargoEnvironment(
         code(OS.iOS, iosVersion: AppleVersion(16, minor: 4, patch: 1)),
       ),
-      {'IPHONEOS_DEPLOYMENT_TARGET': '16.4.1'},
+      {...reproducibleEnv, 'IPHONEOS_DEPLOYMENT_TARGET': '16.4.1'},
     );
   });
 
   test('macOS formats the deployment target', () {
     expect(rustCargoEnvironment(code(OS.macOS)), {
+      ...reproducibleEnv,
       'MACOSX_DEPLOYMENT_TARGET': '13.0',
     });
     expect(
       rustCargoEnvironment(
         code(OS.macOS, macosVersion: AppleVersion(14, minor: 2)),
       ),
-      {'MACOSX_DEPLOYMENT_TARGET': '14.2'},
+      {...reproducibleEnv, 'MACOSX_DEPLOYMENT_TARGET': '14.2'},
     );
   });
 
@@ -95,6 +99,7 @@ void main() {
           androidNdkRoot: ndkRoot,
         ),
         {
+          ...reproducibleEnv,
           'CMAKE_TOOLCHAIN_FILE_$target': ndkRoot
               .resolve('build/cmake/android.toolchain.cmake')
               .toFilePath(),
@@ -114,8 +119,8 @@ void main() {
     );
   });
 
-  test('other platforms need no extra environment', () {
-    expect(rustCargoEnvironment(code(OS.linux)), isEmpty);
+  test('other platforms only set reproducible timestamp defaults', () {
+    expect(rustCargoEnvironment(code(OS.linux)), reproducibleEnv);
   });
 
   test('remaps CARGO_HOME, RUSTUP_HOME and workspace root in rustflags', () {
