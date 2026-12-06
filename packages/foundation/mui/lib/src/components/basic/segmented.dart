@@ -1,32 +1,163 @@
+import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
 // 色调分段：surfaceContainerHigh 的轨道里嵌 secondaryContainer 的选中块。
 // 与 material 的 SegmentedButton（描边 + 勾选图标）是两种视觉，按场景选用。
-class MSegmentGroup extends StatelessWidget {
+class MSegmentGroup extends StatefulWidget {
   final double? height;
   final List<Widget> children;
 
-  const MSegmentGroup({super.key, this.height, required this.children});
+  final bool _selectOnMove;
+
+  const MSegmentGroup({super.key, this.height, required this.children})
+    : _selectOnMove = false;
+  const MSegmentGroup._single({this.height, required this.children})
+    : _selectOnMove = true;
 
   static Color trackColor(BuildContext context) =>
       context.theme.colors.surfaceContainerHigh;
 
   @override
+  State<MSegmentGroup> createState() => _MSegmentGroupState();
+}
+
+class _MSegmentGroupState extends State<MSegmentGroup> {
+  final _nodes = <FocusNode>[];
+  int? _current;
+
+  @override
+  void initState() {
+    super.initState();
+    _resize();
+  }
+
+  @override
+  void didUpdateWidget(MSegmentGroup oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _resize();
+  }
+
+  void _resize() {
+    while (_nodes.length < widget.children.length) {
+      _nodes.add(FocusNode()..addListener(_rememberFocus));
+    }
+    while (_nodes.length > widget.children.length) {
+      _nodes.removeLast().dispose();
+    }
+  }
+
+  void _rememberFocus() {
+    final index = _nodes.indexWhere((node) => node.hasPrimaryFocus);
+    if (index >= 0 && index != _current) setState(() => _current = index);
+  }
+
+  @override
+  void dispose() {
+    for (final node in _nodes) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  KeyEventResult _navigate(FocusNode _, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final available = [
+      for (final node in _nodes)
+        if (node.hasPrimaryFocus ||
+            (node.context != null && node.canRequestFocus))
+          node,
+    ];
+    final index = available.indexWhere((node) => node.hasPrimaryFocus);
+    if (index < 0) return KeyEventResult.ignored;
+    final forward = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
+    final key = event.logicalKey;
+    final next = switch (key) {
+      LogicalKeyboardKey.home => 0,
+      LogicalKeyboardKey.end => available.length - 1,
+      LogicalKeyboardKey.arrowLeft => (index - forward) % available.length,
+      LogicalKeyboardKey.arrowRight => (index + forward) % available.length,
+      _ => null,
+    };
+    if (next == null) return KeyEventResult.ignored;
+    if (next != index) {
+      final target = available[next];
+      target.requestFocus();
+      if (widget._selectOnMove) {
+        (widget.children[_nodes.indexOf(target)] as MSegment).onTap?.call();
+      }
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      height: height,
-      padding: const .all(4),
-      decoration: BoxDecoration(
-        color: trackColor(context),
-        borderRadius: .circular(context.theme.radii.md),
-      ),
-      child: Row(
-        crossAxisAlignment: .stretch,
-        spacing: 2,
-        children: [for (final child in children) Expanded(child: child)],
+    final density = context.theme.density;
+    // A null height keeps the group content-sized (e.g. icon-over-label
+    // segments); the radius then follows the default control tier.
+    final height = widget.height;
+    final padding = density.mode == MuiInputMode.pointer ? 2.0 : 4.0;
+    final radius = BorderRadius.circular(
+      MuiRadius.forHeight(height ?? density.controlMd),
+    );
+    final enabled = [
+      for (final (index, child) in widget.children.indexed)
+        if (child is! MSegment || child.onTap != null) index,
+    ];
+    final selected = enabled.where((index) {
+      final child = widget.children[index];
+      return child is MSegment && child.selected;
+    }).firstOrNull;
+    final tabIndex = widget._selectOnMove
+        ? selected ?? enabled.firstOrNull
+        : (enabled.contains(_current)
+              ? _current
+              : selected ?? enabled.firstOrNull);
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onKeyEvent: _navigate,
+      child: Container(
+        height: height,
+        padding: EdgeInsets.all(padding),
+        decoration: BoxDecoration(
+          color: MSegmentGroup.trackColor(context),
+          borderRadius: radius,
+        ),
+        child: Row(
+          crossAxisAlignment: .stretch,
+          spacing: 2,
+          children: [
+            for (final (index, child) in widget.children.indexed)
+              Expanded(
+                key: ValueKey(child.key ?? index),
+                child: ExcludeFocusTraversal(
+                  excluding: index != tabIndex,
+                  child: _SegmentSlot(
+                    node: _nodes[index],
+                    radius: MuiRadius.inside(radius, padding),
+                    child: child,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
+}
+
+class _SegmentSlot extends InheritedWidget {
+  const _SegmentSlot({
+    required this.node,
+    required this.radius,
+    required super.child,
+  });
+  final FocusNode node;
+  final BorderRadius radius;
+  @override
+  bool updateShouldNotify(_SegmentSlot oldWidget) =>
+      node != oldWidget.node || radius != oldWidget.radius;
 }
 
 class MSegment extends StatelessWidget {
@@ -52,6 +183,8 @@ class MSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
+    final slot = context.dependOnInheritedWidgetOfExactType<_SegmentSlot>();
+    final radius = slot?.radius ?? BorderRadius.circular(theme.radii.sm);
     final colors = theme.colors;
     final foreground = onTap == null
         ? colors.onSurface.withValues(alpha: theme.states.disabledOpacity)
@@ -68,12 +201,13 @@ class MSegment extends StatelessWidget {
       child: MInkWell(
         onTap: onTap,
         enabled: onTap != null,
-        borderRadius: .circular(theme.radii.sm),
+        focusNode: slot?.node,
+        borderRadius: radius,
         child: Container(
           alignment: .center,
           decoration: BoxDecoration(
             color: selected ? selectedColor(context) : null,
-            borderRadius: .circular(theme.radii.sm),
+            borderRadius: radius,
           ),
           child: IconTheme.merge(
             data: IconThemeData(color: foreground),
@@ -119,22 +253,22 @@ class MSegmentedControl<T> extends StatelessWidget {
   // 为 null 时整组禁用
   final ValueChanged<T>? onChanged;
 
-  final double height;
+  final double? height;
 
   const MSegmentedControl({
     super.key,
     required this.options,
     required this.selected,
     required this.onChanged,
-    this.height = 40,
+    this.height,
   });
 
   @override
   Widget build(BuildContext context) {
     final style = context.theme.typography.labelLarge.onSurface;
     final changed = onChanged;
-    return MSegmentGroup(
-      height: height,
+    return MSegmentGroup._single(
+      height: height ?? context.theme.density.controlMd,
       children: [
         for (final option in options)
           MSegment(

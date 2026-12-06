@@ -1,5 +1,8 @@
+import 'dart:collection';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:mui/mui.dart';
 
 class MSnackbarAction {
@@ -9,15 +12,87 @@ class MSnackbarAction {
   final VoidCallback onPressed;
 }
 
+class MSnackbarHost extends StatefulWidget {
+  const MSnackbarHost({
+    super.key,
+    required this.child,
+    this.bottomInset = 0,
+    this.obscured = false,
+    this.honorExplicitBottom = false,
+  });
+
+  final Widget child;
+  final double bottomInset;
+  final bool obscured;
+  final bool honorExplicitBottom;
+
+  @override
+  State<MSnackbarHost> createState() => _MSnackbarHostState();
+}
+
+class _MSnackbarHostState extends State<MSnackbarHost> {
+  final _portal = OverlayPortalController();
+  final _pending = Queue<Widget Function(double)>();
+  Widget Function(double)? current;
+  bool _hasAction = false;
+
+  void show(Widget Function(double) snackbar, {required bool hasAction}) {
+    if (!hasAction && (_hasAction || _pending.isNotEmpty)) {
+      _pending.add(snackbar);
+      return;
+    }
+    current = snackbar;
+    _hasAction = hasAction;
+    _portal.show();
+  }
+
+  void remove(Widget Function(double) snackbar) {
+    if (current != snackbar) {
+      _pending.remove(snackbar);
+      return;
+    }
+    _hasAction = false;
+    if (_pending.isEmpty) {
+      current = null;
+      _portal.hide();
+    } else {
+      current = _pending.removeFirst();
+      _portal.show();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Overlay.wrap(
+    child: OverlayPortal(
+      controller: _portal,
+      overlayChildBuilder: (_) => Positioned.fill(
+        child: Offstage(
+          offstage: widget.obscured,
+          child: Stack(children: [current!(widget.bottomInset)]),
+        ),
+      ),
+      child: widget.child,
+    ),
+  );
+}
+
 abstract final class MSnackbar {
   static _Handle? _current;
 
-  /// Shows [message] over the page, replacing any snackbar already up, and
-  /// returns a callback that dismisses this one.
+  static void dismiss(BuildContext context) {
+    final host = context.findAncestorStateOfType<_MSnackbarHostState>();
+    if (host == null) {
+      _current?.call();
+    } else if (host.current != null) {
+      host.remove(host.current!);
+    }
+  }
+
+  /// Shows [message] and returns a callback that dismisses this snackbar.
+  /// A host queues ordinary messages while an action is available.
   ///
-  /// A null [duration] keeps it until it is closed. [bottom] is the distance
-  /// from the bottom of the screen and defaults to clearing the safe area and
-  /// the keyboard.
+  /// A null [duration] keeps it until it is closed. An [MSnackbarHost] owns
+  /// placement. Without a host, [bottom] overrides the default clearance.
   static VoidCallback show(
     BuildContext context, {
     required String message,
@@ -26,22 +101,53 @@ abstract final class MSnackbar {
     Duration? duration = const Duration(seconds: 5),
     double? bottom,
   }) {
-    _current?.remove();
-    final handle = _Handle();
-    handle.entry = OverlayEntry(
-      builder: (_) => _Snackbar(
-        key: handle.key,
-        message: message,
-        action: action,
-        icon: icon,
-        duration: duration,
-        bottom: bottom,
-        onClosed: handle.remove,
-      ),
+    final host = context.findAncestorStateOfType<_MSnackbarHostState>();
+    if (host == null) {
+      _current?.remove();
+      final handle = _Handle();
+      handle.entry = OverlayEntry(
+        builder: (_) => _Snackbar(
+          key: handle.key,
+          message: message,
+          action: action,
+          icon: icon,
+          duration: duration,
+          bottom: bottom,
+          onClosed: handle.remove,
+        ),
+      );
+      Overlay.of(context, rootOverlay: true).insert(handle.entry);
+      _current = handle;
+      return handle.call;
+    }
+    final key = UniqueKey();
+    late final VoidCallback remove;
+    Widget snackbar(double bottomInset) => _Snackbar(
+      key: key,
+      message: message,
+      action: action,
+      icon: icon,
+      duration: duration,
+      bottom: bottom,
+      bottomInset: host.widget.honorExplicitBottom && bottom != null
+          ? null
+          : bottomInset,
+      onClosed: () => remove(),
     );
-    Overlay.of(context, rootOverlay: true).insert(handle.entry);
-    _current = handle;
-    return handle.call;
+    remove = () {
+      void hide() {
+        if (host.mounted) host.remove(snackbar);
+      }
+
+      if (SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks) {
+        SchedulerBinding.instance.addPostFrameCallback((_) => hide());
+      } else {
+        hide();
+      }
+    };
+    host.show(snackbar, hasAction: action != null);
+    return remove;
   }
 }
 
@@ -65,6 +171,7 @@ class _Snackbar extends StatefulWidget {
     required this.icon,
     required this.duration,
     required this.bottom,
+    this.bottomInset,
     required this.onClosed,
   });
 
@@ -73,6 +180,7 @@ class _Snackbar extends StatefulWidget {
   final IconData? icon;
   final Duration? duration;
   final double? bottom;
+  final double? bottomInset;
   final VoidCallback onClosed;
 
   @override
@@ -88,6 +196,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
         });
   bool _closing = false, _started = false;
   int _holds = 0;
+  int _hoveringMice = 0;
 
   @override
   void didChangeDependencies() {
@@ -142,16 +251,28 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final colors = theme.colors;
+    final radius = BorderRadius.circular(theme.containerRadius(.group));
     final media = MediaQuery.of(context);
     final action = widget.action;
-    final bottom =
-        widget.bottom ??
-        math.max(media.viewInsets.bottom, media.viewPadding.bottom) + 12;
+    final hosted = widget.bottomInset != null;
+    final compact = !hosted || MWindowClass.of(context) == MWindowClass.compact;
+    final margin = compact ? theme.spacing.md : theme.spacing.xl;
+    final clearance = math.max(
+      media.viewInsets.bottom,
+      media.viewPadding.bottom,
+    );
+    final bottom = switch (widget.bottomInset) {
+      null => widget.bottom ?? clearance + 12,
+      final inset when compact =>
+        media.padding.bottom + media.viewInsets.bottom + inset + 12,
+      _ => clearance + margin,
+    };
     return Positioned(
-      left: 12,
-      right: 12,
+      left: hosted ? media.viewPadding.left + margin : 12,
+      right: hosted ? media.viewPadding.right + margin : 12,
       bottom: bottom,
-      child: Center(
+      child: Align(
+        alignment: compact ? Alignment.center : Alignment.centerLeft,
         heightFactor: 1,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420, minHeight: 48),
@@ -176,16 +297,26 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                   onPointerUp: (_) => _release(),
                   onPointerCancel: (_) => _release(),
                   child: MouseRegion(
-                    onEnter: (_) => _hold(),
-                    onExit: (_) => _release(),
+                    onEnter: (event) {
+                      if (hosted) {
+                        if (event.kind != PointerDeviceKind.mouse) return;
+                        setState(() => _hoveringMice++);
+                      }
+                      _hold();
+                    },
+                    onExit: (event) {
+                      if (hosted) {
+                        if (event.kind != PointerDeviceKind.mouse) return;
+                        setState(() => _hoveringMice--);
+                      }
+                      _release();
+                    },
                     child: Material(
                       type: .transparency,
                       child: DecoratedBox(
                         decoration: ShapeDecoration(
                           color: colors.surfaceBright,
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: MuiRadius.lg,
-                          ),
+                          shape: RoundedRectangleBorder(borderRadius: radius),
                           shadows: theme.elevations.high,
                         ),
                         child: Padding(
@@ -216,10 +347,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                               if (action != null)
                                 MInkWell(
                                   onTap: _act,
-                                  borderRadius: MuiRadius.inside(
-                                    MuiRadius.lg,
-                                    4,
-                                  ),
+                                  borderRadius: MuiRadius.inside(radius, 4),
                                   child: Container(
                                     height: 40,
                                     alignment: .center,
@@ -252,6 +380,30 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
 
   Widget _closeButton(BuildContext context) {
     final colors = context.theme.colors;
+    final visible =
+        widget.bottomInset == null ||
+        MInputScope.pointerKindOf(context) == MuiInputMode.touch ||
+        _hoveringMice > 0;
+    final indicator = SizedBox.square(
+      dimension: 40,
+      child: Stack(
+        alignment: .center,
+        children: [
+          if (widget.action != null && widget.duration != null)
+            CustomPaint(
+              size: const Size.square(32),
+              painter: _CountdownRing(
+                progress: _countdown,
+                track: colors.outlineVariant,
+                color: _holds > 0 ? colors.outline : colors.primary,
+              ),
+            ),
+          if (visible)
+            Icon(LucideIcons.x, size: 16, color: colors.onSurfaceVariant),
+        ],
+      ),
+    );
+    if (!visible) return indicator;
     return Semantics(
       button: true,
       label: context.muiL10n.close,
@@ -259,25 +411,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
       child: MInkWell(
         onTap: close,
         shape: const CircleBorder(),
-        child: SizedBox.square(
-          dimension: 40,
-          child: Stack(
-            alignment: .center,
-            children: [
-              // A running timer only matters while an action can still be used.
-              if (widget.action != null && widget.duration != null)
-                CustomPaint(
-                  size: const Size.square(32),
-                  painter: _CountdownRing(
-                    progress: _countdown,
-                    track: colors.outlineVariant,
-                    color: _holds > 0 ? colors.outline : colors.primary,
-                  ),
-                ),
-              Icon(LucideIcons.x, size: 16, color: colors.onSurfaceVariant),
-            ],
-          ),
-        ),
+        child: indicator,
       ),
     );
   }

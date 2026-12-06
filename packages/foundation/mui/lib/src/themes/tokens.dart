@@ -117,7 +117,8 @@ class MuiBorders with MuiValue {
     this.hairline = 0.5,
     this.thin = 1,
     this.ring = 1.5,
-    this.ringOffset = 3,
+    this.focusRing = 2,
+    this.ringOffset = 2,
   });
 
   final double hairline;
@@ -126,15 +127,18 @@ class MuiBorders with MuiValue {
 
   final double ring;
 
+  final double focusRing;
+
   final double ringOffset;
 
   @override
-  List<Object?> get props => [hairline, thin, ring, ringOffset];
+  List<Object?> get props => [hairline, thin, ring, focusRing, ringOffset];
 
   static MuiBorders lerp(MuiBorders a, MuiBorders b, double t) => MuiBorders(
     hairline: lerpDouble(a.hairline, b.hairline, t)!,
     thin: lerpDouble(a.thin, b.thin, t)!,
     ring: lerpDouble(a.ring, b.ring, t)!,
+    focusRing: lerpDouble(a.focusRing, b.focusRing, t)!,
     ringOffset: lerpDouble(a.ringOffset, b.ringOffset, t)!,
   );
 }
@@ -233,7 +237,22 @@ class MuiStateTokens with MuiValue {
       );
 }
 
+enum MuiContainer {
+  group(1),
+  modal(1.5);
+
+  const MuiContainer(this.factor);
+  final double factor;
+}
+
 abstract final class MuiRadius {
+  static double forHeight(double height) => switch (height) {
+    < 28 => 4,
+    < 36 => 6,
+    < 52 => 8,
+    _ => 12,
+  };
+
   static const BorderRadius sm = BorderRadius.all(Radius.circular(8));
   static const BorderRadius md = BorderRadius.all(Radius.circular(12));
   static const BorderRadius lg = BorderRadius.all(Radius.circular(16));

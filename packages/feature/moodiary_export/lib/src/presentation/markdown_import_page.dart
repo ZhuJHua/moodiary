@@ -50,13 +50,13 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        SettingTitleTile(title: l10n.export.importSectionFile),
+        MListHeader(title: l10n.export.importSectionFile),
         Card.filled(
           color: theme.colors.surfaceContainerLow,
           margin: .zero,
           child: Column(
             children: [
-              SettingListTile(
+              MListTile(
                 isFirst: true,
                 isLast: true,
                 title: l10n.export.importPickFile,
@@ -105,7 +105,7 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        SettingTitleTile(title: l10n.export.importSpec),
+        MListHeader(title: l10n.export.importSpec),
         Card.filled(
           color: theme.colors.surfaceContainerLow,
           margin: .zero,

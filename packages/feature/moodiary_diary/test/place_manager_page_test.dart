@@ -37,21 +37,13 @@ void main() {
   ];
 
   late StubPlaceController stub;
-  late SmartConfigCustom previousCustom;
 
   setUp(() {
-    previousCustom = SmartDialog.config.custom;
-    // 防抖依赖真实时钟，会吞掉相邻用例的提示。
-    SmartDialog.config.custom = SmartConfigCustom(debounceTime: Duration.zero);
     KVStore.installForTesting(MemoryKVStorage());
     addTearDown(KVStore.resetForTesting);
     SecureKVStore.installForTesting(MemorySecureKVStorage());
     addTearDown(SecureKVStore.resetForTesting);
     stub = StubPlaceController(places);
-  });
-
-  tearDown(() async {
-    SmartDialog.config.custom = previousCustom;
   });
 
   Future<void> pumpPage(WidgetTester tester) async {
@@ -73,7 +65,6 @@ void main() {
           placeControllerProvider.overrideWith(() => stub),
           placeFootprintsProvider.overrideWithValue(AsyncData(footprints)),
         ],
-        builder: FlutterSmartDialog.init(),
       ),
     );
     await tester.tap(find.text('open manager'));

@@ -41,25 +41,25 @@ class _ExportSection extends StatelessWidget {
     return MSliverSettingGroup(
       title: context.l10n.export.sectionExport,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.export.formatImage,
           leading: const FileTypeIcon('PNG'),
           trailing: const Icon(LucideIcons.chevronRight),
           onTap: () => _open(context, .image),
         ),
-        SettingListTile(
+        MListTile(
           title: 'Markdown',
           leading: const FileTypeIcon('MD'),
           trailing: const Icon(LucideIcons.chevronRight),
           onTap: () => _open(context, .markdown),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.export.formatDocx,
           leading: const FileTypeIcon('DOCX'),
           trailing: const Icon(LucideIcons.chevronRight),
           onTap: () => _open(context, .docx),
         ),
-        SettingListTile(
+        MListTile(
           title: 'PDF',
           leading: const FileTypeIcon('PDF'),
           trailing: const Icon(LucideIcons.chevronRight),
@@ -83,7 +83,7 @@ class _MarkdownImportSection extends StatelessWidget {
     return MSliverSettingGroup(
       title: context.l10n.export.sectionImport,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.export.importMarkdown,
           subtitle: context.l10n.export.importMarkdownSubtitle,
           leading: const FileTypeIcon('MD'),
@@ -113,10 +113,14 @@ class _BackupSection extends ConsumerWidget {
     );
     if (!confirmed || !context.mounted) return;
 
-    toast.loading(message: l10n.export.restoring);
+    final task = MBlockingTask.run(context, label: l10n.export.restoring);
     try {
-      final result = await ref.read(backupArchiveProvider).import(file.path);
-      await toast.dismiss();
+      final BackupImportResult result;
+      try {
+        result = await ref.read(backupArchiveProvider).import(file.path);
+      } finally {
+        await task.done();
+      }
       final base = l10n.export.restoreSummary(
         diary: result.diaryCount,
         category: result.categoryCount,
@@ -143,7 +147,6 @@ class _BackupSection extends ConsumerWidget {
         toast.success(message: l10n.export.restoreDone(summary: summary));
       }
     } catch (e) {
-      await toast.dismiss();
       toast.error(message: l10n.export.restoreFailed(error: '$e'));
     }
   }
@@ -151,13 +154,15 @@ class _BackupSection extends ConsumerWidget {
   Future<void> _exportBackup(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
     if (!await AppAuth.verify(context, .dataExport) || !context.mounted) return;
-    toast.loading(message: l10n.export.packingBackup);
+    final task = MBlockingTask.run(context, label: l10n.export.packingBackup);
     final String zipPath;
     try {
-      zipPath = await ref.read(backupArchiveProvider).export();
-      await toast.dismiss();
+      try {
+        zipPath = await ref.read(backupArchiveProvider).export();
+      } finally {
+        await task.done();
+      }
     } catch (e) {
-      await toast.dismiss();
       toast.error(message: l10n.export.failed(error: '$e'));
       return;
     }
@@ -169,14 +174,14 @@ class _BackupSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.export.sectionBackup,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.export.backupExport,
           subtitle: context.l10n.export.backupExportSubtitle,
           leading: const Icon(LucideIcons.archive),
           trailing: const Icon(LucideIcons.chevronRight),
           onTap: () => _exportBackup(context, ref),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.export.restoreFromBackup,
           subtitle: context.l10n.export.backupRestoreSubtitle,
           leading: const Icon(LucideIcons.archiveRestore),

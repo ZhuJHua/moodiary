@@ -94,6 +94,35 @@ class MuiPageTransitionsBuilder extends PageTransitionsBuilder with MuiValue {
   }
 }
 
+class MuiDesktopPageTransitionsBuilder extends PageTransitionsBuilder {
+  const MuiDesktopPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 150);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final progress = animation.drive(CurveTween(curve: Curves.easeOut));
+    return FadeTransition(
+      opacity: progress,
+      child: AnimatedBuilder(
+        animation: progress,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(0, 4 * (1 - progress.value)),
+          child: child,
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
 class _FadeForwardsShift extends Curve {
   const _FadeForwardsShift();
 

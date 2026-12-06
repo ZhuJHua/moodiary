@@ -1,5 +1,9 @@
 import 'dart:io';
 
+import 'package:analyzer/dart/analysis/utilities.dart';
+import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/visitor.dart';
+
 const String _baselinePath = 'tool/layer_baseline.txt';
 final _directiveUriRe = RegExp(
   r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''',
@@ -683,9 +687,74 @@ List<String> _checkEmptyTestDirs() {
   return out;
 }
 
+// A numeric literal as the whole value, negated, or as either branch of a
+// conditional (`rail ? 36 : null`) counts as a hardcoded height.
+bool _hasNumericLiteral(Expression expression) {
+  var e = expression.unParenthesized;
+  if (e is PrefixExpression && e.operator.lexeme == '-') {
+    e = e.operand.unParenthesized;
+  }
+  if (e is IntegerLiteral || e is DoubleLiteral) return true;
+  if (e is ConditionalExpression) {
+    return _hasNumericLiteral(e.thenExpression) ||
+        _hasNumericLiteral(e.elseExpression);
+  }
+  return false;
+}
+
+class _HeightLiteralVisitor extends RecursiveAstVisitor<void> {
+  final counts = <String, int>{};
+
+  @override
+  void visitNamedArgument(NamedArgument node) {
+    if (node.name.lexeme == 'height' &&
+        _hasNumericLiteral(node.argumentExpression)) {
+      final caller = node.parent!.beginToken.previous!.lexeme;
+      final key = '$caller(height: ${node.argumentExpression.toSource()})';
+      counts.update(key, (count) => count + 1, ifAbsent: () => 1);
+    }
+    super.visitNamedArgument(node);
+  }
+}
+
+List<String> muiHeightLiteralKeys(String path, String source) {
+  final visitor = _HeightLiteralVisitor();
+  parseString(content: source, throwIfDiagnostics: false).unit.accept(visitor);
+  return [
+    for (final entry in visitor.counts.entries)
+      for (var occurrence = 1; occurrence <= entry.value; occurrence++)
+        '$path: ${entry.key} #$occurrence',
+  ];
+}
+
+List<String> _checkMuiHeights(bool update) {
+  final components = Directory('packages/foundation/mui/lib/src/components');
+  final keys = [
+    for (final file in components.listSync(recursive: true).whereType<File>())
+      if (file.path.endsWith('.dart'))
+        ...muiHeightLiteralKeys(
+          file.uri.toString().substring(components.uri.toString().length),
+          file.readAsStringSync(),
+        ),
+  ]..sort();
+  final baseline = File('tool/mui_height_baseline.txt');
+  if (update) {
+    baseline.writeAsStringSync(keys.map((key) => '$key\n').join());
+    return [];
+  }
+  final allowed = baseline.readAsLinesSync().toSet();
+  return [
+    for (final key in keys)
+      if (!allowed.contains(key)) 'Use a density, token or named height: $key',
+    for (final key in allowed.difference(keys.toSet()))
+      'Remove stale mui height baseline entry: $key',
+  ];
+}
+
 void main(List<String> args) {
   final update = args.contains('--update-baseline');
   final guardViolations = [
+    ..._checkMuiHeights(update),
     ..._checkNoManualRootContainer(),
     ..._checkUnusedWorkspaceDeps(),
   ]..sort();

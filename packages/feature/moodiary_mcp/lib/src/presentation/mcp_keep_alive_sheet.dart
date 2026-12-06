@@ -44,7 +44,7 @@ class _McpKeepAliveSheetState extends ConsumerState<McpKeepAliveSheet>
     final colors = context.theme.colors;
     final tiles = [
       for (final status in _statuses) _permissionTile(context, status),
-      SettingListTile(
+      MListTile(
         title: l10n.mcpKeepAliveOpenSettings,
         leading: const Icon(LucideIcons.settings),
         trailing: const Icon(LucideIcons.externalLink, size: 20),
@@ -66,7 +66,7 @@ class _McpKeepAliveSheetState extends ConsumerState<McpKeepAliveSheet>
           crossAxisAlignment: .stretch,
           children: [
             for (var i = 0; i < tiles.length; i++) ...[
-              if (i > 0) const MSettingDivider(),
+              if (i > 0) const MListDivider(),
               tiles[i],
             ],
           ],
@@ -95,7 +95,7 @@ class _McpKeepAliveSheetState extends ConsumerState<McpKeepAliveSheet>
         l10n.mcpKeepAliveNotificationsTurnOn,
       ),
     };
-    return SettingListTile(
+    return MListTile(
       title: title,
       leading: Icon(icon),
       trailing: status.granted

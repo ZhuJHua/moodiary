@@ -39,6 +39,9 @@ class MChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
+    final density = context.theme.density;
+    final pointer = density.mode == MuiInputMode.pointer;
+    final height = density.controlSm + (size == MChipSize.medium ? 4 : 0);
     final (fill, foreground) = switch ((onTap, variant, selected)) {
       (null, _, _) => (
         colors.onSurface.withValues(alpha: 0.12),
@@ -60,7 +63,9 @@ class MChip extends StatelessWidget {
       child: IconTheme.merge(
         data: IconThemeData(color: foreground),
         child: DefaultTextStyle(
-          style: context.theme.typography.labelLarge.withColor(foreground),
+          style: context.theme.typography.labelLarge
+              .withColor(foreground)
+              .copyWith(fontSize: pointer ? 12 : null),
           child: Row(
             mainAxisSize: .min,
             children: [
@@ -77,12 +82,18 @@ class MChip extends StatelessWidget {
                     onTap: onTap,
                     child: ExcludeSemantics(
                       child: ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: size.height),
+                        constraints: BoxConstraints(minHeight: height),
                         child: Padding(
                           padding: EdgeInsetsDirectional.only(
-                            start: leading == null ? 12 : 10,
+                            start: pointer
+                                ? 8
+                                : leading == null
+                                ? 12
+                                : 10,
                             end: onRemove != null
                                 ? 0
+                                : pointer
+                                ? 8
                                 : trailing == null
                                 ? 12
                                 : 10,
@@ -120,13 +131,13 @@ class MChip extends StatelessWidget {
                       shape: shape,
                       onTap: onRemove,
                       child: SizedBox(
-                        height: size.height,
-                        child: const Padding(
+                        height: height,
+                        child: Padding(
                           padding: EdgeInsetsDirectional.only(
                             start: 6,
-                            end: 10,
+                            end: pointer ? 8 : 10,
                           ),
-                          child: Icon(LucideIcons.x, size: 16),
+                          child: const Icon(LucideIcons.x, size: 16),
                         ),
                       ),
                     ),

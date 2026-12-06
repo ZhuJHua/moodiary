@@ -101,10 +101,10 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
               ),
             MSliverSettingGroup(
               children: [
-                SettingSwitchListTile(
+                MListTile.switchTile(
                   title: l10n.reminder.enable,
                   subtitle: summary,
-                  secondary: const Icon(LucideIcons.bell),
+                  leading: const Icon(LucideIcons.bell),
                   value: state.enabled,
                   onChanged: items.isEmpty
                       ? null
@@ -128,9 +128,9 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                   final color = state.enabled && reminder.enabled
                       ? theme.colors.onSurface
                       : theme.colors.onSurfaceVariant;
-                  return SettingListTile(
+                  return MListTile(
                     leading: Icon(LucideIcons.alarmClock, color: color),
-                    title: Text(
+                    titleWidget: Text(
                       reminder.time,
                       style: theme.typography.titleLarge
                           .withColor(color)
@@ -146,8 +146,8 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                     onTap: () => _run(() => _edit(reminder)),
                   );
                 }),
-                SettingListTile(
-                  title: Text(
+                MListTile(
+                  titleWidget: Text(
                     l10n.reminder.add,
                     style: theme.typography.bodyLarge.withColor(addColor),
                   ),
@@ -166,7 +166,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
             MSliverSettingGroup(
               title: l10n.reminder.notifications,
               children: [
-                SettingListTile(
+                MListTile(
                   title: l10n.reminder.tapAction,
                   leading: const Icon(LucideIcons.mousePointerClick),
                   trailing: Row(
@@ -203,7 +203,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                     if (picked != null) _service.setTapAction(picked);
                   }),
                 ),
-                SettingListTile(
+                MListTile(
                   title: l10n.reminder.test,
                   leading: const Icon(LucideIcons.send),
                   onTap: () => _run(() async {
@@ -216,7 +216,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                     }
                   }),
                 ),
-                SettingListTile(
+                MListTile(
                   title: l10n.reminder.notificationSettings,
                   leading: const Icon(LucideIcons.settings),
                   trailing: const Icon(LucideIcons.externalLink, size: 20),

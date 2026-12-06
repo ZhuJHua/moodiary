@@ -1,10 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mui/src/themes/color_scheme.dart';
+import 'package:mui/src/themes/density.dart';
 import 'package:mui/src/themes/mui_tokens.dart';
 import 'package:mui/src/themes/page_transitions.dart';
 import 'package:mui/src/themes/tokens.dart';
@@ -45,6 +44,7 @@ ThemeData buildMuiTheme({
   MuiAccent accent = const MuiAccent.neutral(),
   MuiFontConfig font = const MuiFontConfig(),
   MuiRadii radii = const MuiRadii(),
+  MuiDensity density = const MuiDensity.touch(),
   MuiSpacing spacing = const MuiSpacing(),
   MuiMotion motion = const MuiMotion(),
   MuiBorders borders = const MuiBorders(),
@@ -63,6 +63,7 @@ ThemeData buildMuiTheme({
     warning: MuiTokens.warningFor(brightness),
     font: font,
     radii: radii,
+    density: density,
     spacing: spacing,
     motion: motion,
     borders: borders,
@@ -76,17 +77,33 @@ ThemeData buildMuiTheme({
     radius: radii.md,
   );
 
-  final smRadius = BorderRadius.circular(radii.sm);
-  final mdRadius = BorderRadius.circular(radii.md);
+  final pointer = density.mode == MuiInputMode.pointer;
+  final fieldRadius = BorderRadius.circular(
+    MuiRadius.forHeight(density.fieldMin),
+  );
   final lgRadius = BorderRadius.circular(radii.lg);
-  final xlRadius = BorderRadius.circular(radii.xl);
+  final groupRadius = BorderRadius.circular(tokens.containerRadius(.group));
+  final modalRadius = BorderRadius.circular(tokens.containerRadius(.modal));
 
   final buttonShape = WidgetStatePropertyAll<OutlinedBorder>(
-    RoundedRectangleBorder(borderRadius: mdRadius),
+    RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(density.controlRadius),
+    ),
+  );
+  final buttonStyle = ButtonStyle(
+    shape: buttonShape,
+    minimumSize: pointer
+        ? WidgetStatePropertyAll(Size(0, density.controlMd))
+        : null,
+    padding: pointer
+        ? const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12))
+        : null,
+    visualDensity: pointer ? VisualDensity.standard : null,
+    tapTargetSize: pointer ? MaterialTapTargetSize.shrinkWrap : null,
   );
 
   InputBorder fieldBorder(Color color, double width) => OutlineInputBorder(
-    borderRadius: mdRadius,
+    borderRadius: fieldRadius,
     borderSide: color == Colors.transparent
         ? BorderSide.none
         : BorderSide(color: color, width: width),
@@ -109,7 +126,9 @@ ThemeData buildMuiTheme({
       builders: {
         TargetPlatform.android: pageTransitions,
         TargetPlatform.iOS: const SwiftPageTransitionsBuilder(),
-        TargetPlatform.macOS: const CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: const MuiDesktopPageTransitionsBuilder(),
+        TargetPlatform.windows: const MuiDesktopPageTransitionsBuilder(),
+        TargetPlatform.linux: const MuiDesktopPageTransitionsBuilder(),
       },
     ),
 
@@ -135,31 +154,20 @@ ThemeData buildMuiTheme({
     cardTheme: CardThemeData(
       elevation: 0,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: lgRadius),
+      shape: RoundedRectangleBorder(borderRadius: groupRadius),
     ),
 
-    filledButtonTheme: FilledButtonThemeData(
-      style: ButtonStyle(shape: buttonShape),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: ButtonStyle(shape: buttonShape),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: ButtonStyle(shape: buttonShape),
-    ),
+    filledButtonTheme: FilledButtonThemeData(style: buttonStyle),
+    textButtonTheme: TextButtonThemeData(style: buttonStyle),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: buttonStyle),
     elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ButtonStyle(
-        shape: buttonShape,
-        elevation: const WidgetStatePropertyAll(0),
-      ),
+      style: buttonStyle.copyWith(elevation: const WidgetStatePropertyAll(0)),
     ),
-    iconButtonTheme: IconButtonThemeData(
-      style: ButtonStyle(shape: buttonShape),
-    ),
+    iconButtonTheme: IconButtonThemeData(style: buttonStyle),
 
     segmentedButtonTheme: SegmentedButtonThemeData(
       selectedIcon: const Icon(LucideIcons.check),
-      style: ButtonStyle(shape: buttonShape),
+      style: buttonStyle,
     ),
 
     chipTheme: ChipThemeData(
@@ -205,7 +213,9 @@ ThemeData buildMuiTheme({
       filled: true,
       isDense: true,
       fillColor: cs.surfaceContainerHighest,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      contentPadding: pointer
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 4)
+          : const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       border: fieldBorder(Colors.transparent, 0),
       enabledBorder: fieldBorder(Colors.transparent, 0),
       disabledBorder: fieldBorder(Colors.transparent, 0),
@@ -227,7 +237,7 @@ ThemeData buildMuiTheme({
       shadowColor: Colors.black.withValues(alpha: 0.24),
       elevation: 8,
       barrierColor: cs.scrim.withValues(alpha: 0.32),
-      shape: RoundedRectangleBorder(borderRadius: xlRadius),
+      shape: RoundedRectangleBorder(borderRadius: modalRadius),
       titleTextStyle: text.titleLarge?.copyWith(
         fontWeight: FontWeight.w600,
         color: cs.onSurface,
@@ -242,7 +252,7 @@ ThemeData buildMuiTheme({
       elevation: 0,
       modalElevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(radii.xl)),
+        borderRadius: BorderRadius.vertical(top: modalRadius.topLeft),
       ),
     ),
 
@@ -253,7 +263,7 @@ ThemeData buildMuiTheme({
         backgroundColor: WidgetStatePropertyAll(cs.surfaceContainer),
         shape: WidgetStatePropertyAll<OutlinedBorder>(
           RoundedRectangleBorder(
-            borderRadius: lgRadius,
+            borderRadius: groupRadius,
             side: BorderSide(color: cs.outlineVariant, width: borders.hairline),
           ),
         ),
@@ -262,20 +272,20 @@ ThemeData buildMuiTheme({
     popupMenuTheme: PopupMenuThemeData(
       color: cs.surfaceContainer,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: lgRadius),
+      shape: RoundedRectangleBorder(borderRadius: groupRadius),
     ),
 
     datePickerTheme: DatePickerThemeData(
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: xlRadius),
+      shape: RoundedRectangleBorder(borderRadius: modalRadius),
     ),
     timePickerTheme: TimePickerThemeData(
-      shape: RoundedRectangleBorder(borderRadius: xlRadius),
+      shape: RoundedRectangleBorder(borderRadius: modalRadius),
     ),
     searchBarTheme: SearchBarThemeData(
       elevation: WidgetStateProperty.all(0),
-      shape: WidgetStatePropertyAll<OutlinedBorder>(
-        RoundedRectangleBorder(borderRadius: mdRadius),
+      shape: const WidgetStatePropertyAll<OutlinedBorder>(
+        RoundedRectangleBorder(borderRadius: MuiRadius.sm),
       ),
     ),
     searchViewTheme: SearchViewThemeData(
@@ -286,14 +296,19 @@ ThemeData buildMuiTheme({
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
         color: cs.inverseSurface,
-        borderRadius: smRadius,
+        borderRadius: BorderRadius.circular(MuiRadius.forHeight(28)),
+        boxShadow: pointer ? tokens.elevations.high : null,
       ),
-      textStyle: text.bodySmall?.copyWith(color: cs.onInverseSurface),
+      textStyle: text.bodySmall?.copyWith(
+        color: cs.onInverseSurface,
+        fontSize: pointer ? 12 : null,
+        height: pointer ? 16 / 12 : null,
+      ),
     ),
 
     scrollbarTheme: ScrollbarThemeData(
       thumbColor: WidgetStatePropertyAll(cs.secondary.withValues(alpha: 0.4)),
-      thickness: const WidgetStatePropertyAll(4.0),
+      thickness: WidgetStatePropertyAll(density.scrollbarThickness),
       radius: const Radius.circular(2.0),
       mainAxisMargin: 24.0,
     ),

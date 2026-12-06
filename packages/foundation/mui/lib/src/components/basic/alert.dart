@@ -61,10 +61,11 @@ abstract final class MAlert {
       barrierDismissible: barrierDismissible,
       acknowledgeLabel: acknowledgeLabel,
       actions: [
-        MAction(label: cancelLabel ?? l10n.cancel, value: false),
+        MAction(label: cancelLabel ?? l10n.cancel, role: .cancel, value: false),
         MAction(
           label: confirmLabel ?? l10n.ok,
           value: true,
+          role: .confirm,
           isPrimary: !isDestructive,
           isDestructive: isDestructive,
         ),
@@ -179,7 +180,7 @@ class _MAlertRoute<T> extends PopupRoute<T> {
     required this.barrierLabelText,
     required this.routeLabelText,
     required this.capturedThemes,
-  });
+  }) : super(traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop);
 
   @override
   Duration get transitionDuration => const Duration(milliseconds: 200);
@@ -203,12 +204,6 @@ class _MAlertRoute<T> extends PopupRoute<T> {
   }
 
   @override
-  bool didPop(T? result) {
-    FocusManager.instance.primaryFocus?.unfocus();
-    return super.didPop(result);
-  }
-
-  @override
   Widget buildPage(
     BuildContext context,
     Animation<double> animation,
@@ -223,7 +218,16 @@ class _MAlertRoute<T> extends PopupRoute<T> {
       child: capturedThemes.wrap(
         _AlertScaffold(
           viewPadding: viewPadding,
-          child: Builder(builder: builder),
+          child: Builder(
+            builder: (context) => Shortcuts(
+              shortcuts: {
+                if (context.theme.raw.platform == TargetPlatform.macOS)
+                  const SingleActivator(LogicalKeyboardKey.period, meta: true):
+                      const DismissIntent(),
+              },
+              child: Builder(builder: builder),
+            ),
+          ),
         ),
       ),
     );
@@ -275,14 +279,18 @@ class _AlertScaffold extends StatelessWidget {
         ),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _kAlertMaxWidth),
+            constraints: BoxConstraints(
+              maxWidth: context.theme.density.mode == MuiInputMode.pointer
+                  ? 400
+                  : _kAlertMaxWidth,
+            ),
             child: Material(
               type: .card,
               color: context.theme.colors.surfaceContainerHigh,
               elevation: 8,
               shadowColor: context.theme.colors.shadow.withValues(alpha: 0.24),
               surfaceTintColor: Colors.transparent,
-              borderRadius: MuiRadius.xl,
+              borderRadius: .circular(context.theme.containerRadius(.modal)),
               clipBehavior: .antiAlias,
               child: child,
             ),
@@ -317,6 +325,7 @@ class _AlertShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
     final typography = context.theme.typography;
+    final pointer = context.theme.density.mode == MuiInputMode.pointer;
     final effectiveIcon =
         icon ?? (isDestructive ? LucideIcons.triangleAlert : null);
 
@@ -327,7 +336,29 @@ class _AlertShell extends StatelessWidget {
           mainAxisSize: .min,
           crossAxisAlignment: .stretch,
           children: [
-            if (effectiveIcon != null) ...[
+            if (pointer && (title != null || effectiveIcon != null))
+              Row(
+                children: [
+                  if (effectiveIcon != null)
+                    Icon(
+                      effectiveIcon,
+                      size: 32,
+                      color: isDestructive
+                          ? scheme.error
+                          : scheme.onSurfaceVariant,
+                    ),
+                  if (title != null && effectiveIcon != null)
+                    const SizedBox(width: 12),
+                  if (title != null)
+                    Expanded(
+                      child: Text(
+                        title!,
+                        style: typography.titleLarge.emphasized.onSurface,
+                      ),
+                    ),
+                ],
+              ),
+            if (!pointer && effectiveIcon != null) ...[
               Center(
                 child: Container(
                   width: 44,
@@ -349,7 +380,7 @@ class _AlertShell extends StatelessWidget {
               ),
               const SizedBox(height: 12),
             ],
-            if (title != null)
+            if (!pointer && title != null)
               Text(
                 title!,
                 textAlign: .center,
@@ -359,7 +390,7 @@ class _AlertShell extends StatelessWidget {
               if (title != null) const SizedBox(height: 8),
               Text(
                 message!,
-                textAlign: _isLongForm(message!) ? .start : .center,
+                textAlign: pointer || _isLongForm(message!) ? .start : .center,
                 style: typography.bodyMedium.onSurfaceVariant,
               ),
             ],
@@ -406,6 +437,27 @@ class _AlertBody<T> extends StatefulWidget {
 class _AlertBodyState<T> extends State<_AlertBody<T>> {
   bool _acknowledged = false;
 
+  int _initialFocus(List<MAction<T>> actions) {
+    final destructive =
+        widget.isDestructive || actions.any((action) => action.isDestructive);
+    final index = actions.indexWhere(
+      (action) =>
+          action.enabled &&
+          (destructive
+              ? action.role == MActionRole.cancel
+              : action.role == MActionRole.confirm || action.isPrimary),
+    );
+    if (index >= 0) return index;
+    return actions.indexWhere(
+      (action) =>
+          action.enabled &&
+          (!destructive ||
+              !action.isDestructive &&
+                  !action.isPrimary &&
+                  action.role != MActionRole.confirm),
+    );
+  }
+
   List<MAction<T>> _gatedActions() {
     if (widget.acknowledgeLabel == null || _acknowledged) return widget.actions;
     return [
@@ -414,6 +466,7 @@ class _AlertBodyState<T> extends State<_AlertBody<T>> {
           MAction<T>(
             label: action.label,
             value: action.value,
+            role: action.role,
             isPrimary: action.isPrimary,
             isDestructive: action.isDestructive,
             enabled: false,
@@ -438,6 +491,7 @@ class _AlertBodyState<T> extends State<_AlertBody<T>> {
             onChanged: (value) => setState(() => _acknowledged = value),
           );
     final content = widget.content;
+    final actions = _gatedActions();
     return _AlertShell(
       title: widget.title,
       message: widget.message,
@@ -453,10 +507,16 @@ class _AlertBodyState<T> extends State<_AlertBody<T>> {
       icon: widget.icon,
       isDestructive: widget.isDestructive,
       actions: MActionBar<T>(
+        autofocusIndex: context.theme.density.mode == MuiInputMode.pointer
+            ? _initialFocus(actions)
+            : null,
+        alert: true,
         layout: widget.actionsLayout,
-        height: _kActionHeight,
+        height: context.theme.density.mode == MuiInputMode.pointer
+            ? context.theme.density.controlMd
+            : _kActionHeight,
         gap: _kActionGap,
-        actions: _gatedActions(),
+        actions: actions,
       ),
     );
   }
@@ -595,6 +655,7 @@ class _PromptBodyState extends State<_PromptBody> {
       _busy = true;
       _error = null;
     });
+    final dismissible = _route?.barrierDismissible ?? true;
     _route?.setBarrierDismissible(false);
     String? failure;
     try {
@@ -602,7 +663,7 @@ class _PromptBodyState extends State<_PromptBody> {
     } finally {
       if (mounted) {
         setState(() => _busy = false);
-        _route?.setBarrierDismissible(true);
+        _route?.setBarrierDismissible(dismissible);
       }
     }
     if (!mounted) return;
@@ -661,12 +722,20 @@ class _PromptBodyState extends State<_PromptBody> {
           ),
         ),
         actions: MActionBar<String>(
+          alert: true,
           layout: .auto,
-          height: _kActionHeight,
+          height: context.theme.density.mode == MuiInputMode.pointer
+              ? context.theme.density.controlMd
+              : _kActionHeight,
           gap: _kActionGap,
           actions: [
-            MAction(label: widget.cancelLabel ?? l10n.cancel, enabled: !_busy),
             MAction(
+              role: .cancel,
+              label: widget.cancelLabel ?? l10n.cancel,
+              enabled: !_busy,
+            ),
+            MAction(
+              role: .confirm,
               label: widget.confirmLabel ?? l10n.ok,
               isPrimary: !widget.isDestructive,
               isDestructive: widget.isDestructive,

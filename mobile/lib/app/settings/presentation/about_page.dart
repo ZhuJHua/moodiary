@@ -117,7 +117,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
               child: Column(
                 children: [
                   if (Platform.isAndroid)
-                    SettingListTile(
+                    MListTile(
                       isFirst: true,
                       leading: Icon(
                         LucideIcons.refreshCw,
@@ -135,7 +135,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                             ),
                       onTap: _checkingUpdate ? null : _checkUpdate,
                     ),
-                  SettingListTile(
+                  MListTile(
                     isFirst: !Platform.isAndroid,
                     leading: Icon(
                       LucideIcons.code,
@@ -148,7 +148,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                     ),
                     onTap: () => _open('https://github.com/ZhuJHua/moodiary'),
                   ),
-                  SettingListTile(
+                  MListTile(
                     leading: Icon(
                       LucideIcons.scale,
                       color: scheme.onSurfaceVariant,
@@ -165,7 +165,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                       applicationLegalese: _legalese,
                     ),
                   ),
-                  SettingListTile(
+                  MListTile(
                     isLast: true,
                     leading: Icon(
                       LucideIcons.shield,

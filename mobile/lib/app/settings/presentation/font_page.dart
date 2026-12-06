@@ -25,7 +25,7 @@ class _FontPageState extends ConsumerState<FontPage> {
       body: ListView(
         padding: const .all(8),
         children: [
-          SettingTitleTile(
+          MListHeader(
             title: context.l10n.app.fontTitle,
             subtitle: context.l10n.app.fontImportSubtitle,
           ),
@@ -38,7 +38,7 @@ class _FontPageState extends ConsumerState<FontPage> {
             ),
           ),
           const SizedBox(height: 4),
-          SettingTitleTile(
+          MListHeader(
             title: context.l10n.app.fontPreview,
             subtitle: context.l10n.app.fontPreviewSubtitle,
           ),

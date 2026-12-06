@@ -146,6 +146,10 @@ class _ColorPickerContentState extends State<_ColorPickerContent> {
         ),
         const SizedBox(height: 14),
         _buildFields(),
+        if (context.theme.density.mode == MuiInputMode.pointer) ...[
+          const SizedBox(height: 12),
+          MSwatchRow(selected: widget.draft.color, onSelected: _commitColor),
+        ],
       ],
     );
   }
@@ -398,7 +402,9 @@ class _PickerField extends StatelessWidget {
       focusNode: focusNode,
       label: label,
       maxLength: maxLength,
-      minHeight: 42,
+      minHeight: context.theme.density.mode == MuiInputMode.pointer
+          ? context.theme.density.fieldMin
+          : 42,
       keyboardType: label == 'HEX' ? null : .number,
       textInputAction: .done,
       inputFormatters: formatters,
@@ -418,17 +424,22 @@ class _ModeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
+    final density = context.theme.density;
+    final height = density.mode == MuiInputMode.pointer
+        ? density.fieldMin
+        : 42.0;
+    final radius = BorderRadius.circular(MuiRadius.forHeight(height));
     return Padding(
       padding: const .only(top: 20),
       child: Material(
         color: scheme.surfaceContainerHighest,
-        borderRadius: MuiRadius.md,
+        borderRadius: radius,
         child: MInkWell(
-          borderRadius: MuiRadius.md,
+          borderRadius: radius,
           onTap: onTap,
           child: SizedBox(
             width: 46,
-            height: 42,
+            height: height,
             child: Center(
               child: Text(
                 label,
@@ -465,7 +476,7 @@ class _UpperCaseFormatter extends TextInputFormatter {
   }
 }
 
-class MSwatchRow extends StatelessWidget {
+class MSwatchRow extends StatefulWidget {
   final List<Color> swatches;
   final Color selected;
   final ValueChanged<Color> onSelected;
@@ -478,11 +489,35 @@ class MSwatchRow extends StatelessWidget {
   });
 
   @override
+  State<MSwatchRow> createState() => _MSwatchRowState();
+}
+
+class _MSwatchRowState extends State<MSwatchRow> {
+  final _nodes = <FocusNode>[];
+
+  @override
+  void dispose() {
+    for (final node in _nodes) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Row(
+    final swatches = widget.swatches;
+    final selected = widget.selected;
+    final pointer = context.theme.density.mode == MuiInputMode.pointer;
+    while (_nodes.length < swatches.length) {
+      _nodes.add(FocusNode());
+    }
+    while (_nodes.length > swatches.length) {
+      _nodes.removeLast().dispose();
+    }
+    final row = Row(
       spacing: 8,
       children: [
-        for (final swatch in swatches)
+        for (final (index, swatch) in swatches.indexed)
           Expanded(
             child: Semantics(
               selected: swatch.toARGB32() == selected.toARGB32(),
@@ -493,7 +528,8 @@ class MSwatchRow extends StatelessWidget {
                   borderRadius: MuiRadius.sm,
                   child: MInkWell(
                     borderRadius: MuiRadius.sm,
-                    onTap: () => onSelected(swatch),
+                    focusNode: _nodes[index],
+                    onTap: () => widget.onSelected(swatch),
                     child: swatch.toARGB32() == selected.toARGB32()
                         ? Icon(
                             LucideIcons.check,
@@ -509,6 +545,30 @@ class MSwatchRow extends StatelessWidget {
             ),
           ),
       ],
+    );
+    if (!pointer) return row;
+    void move(int direction) {
+      final current = _nodes.indexWhere((node) => node.hasPrimaryFocus);
+      if (current >= 0) {
+        _nodes[(current + direction) % _nodes.length].requestFocus();
+      }
+    }
+
+    final right = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => move(-right),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => move(right),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => move(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => move(1),
+      },
+      child: Shortcuts(
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+          SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+        },
+        child: row,
+      ),
     );
   }
 }

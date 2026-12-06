@@ -21,6 +21,7 @@ Widget muiTestApp(
   Key? scaffoldKey,
   TransitionBuilder? builder,
 }) {
+  final navigatorKey = GlobalKey<NavigatorState>();
   return ProviderScope(
     retry: (_, _) => null,
     overrides: overrides,
@@ -35,7 +36,11 @@ Widget muiTestApp(
           ],
           supportedLocales: AppLocaleUtils.supportedLocales,
           locale: locale,
-          builder: builder,
+          navigatorKey: navigatorKey,
+          builder: (context, child) {
+            final host = MToastHost(navigatorKey: navigatorKey, child: child!);
+            return builder?.call(context, host) ?? host;
+          },
           home: wrapScaffold
               ? Scaffold(key: scaffoldKey, drawer: drawer, body: child)
               : child,
