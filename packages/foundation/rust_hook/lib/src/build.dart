@@ -43,6 +43,11 @@ Map<String, String> rustCargoEnvironment(
     workspaceRoot: workspaceRoot,
   );
   return {
+    // Dart's hooks_runner invokes build hooks with a filtered environment that
+    // strips TZ and SOURCE_DATE_EPOCH. Pin them here so build scripts and CMake
+    // sub-builds (e.g. libjpeg-turbo's string(TIMESTAMP)) stay reproducible.
+    'TZ': 'UTC',
+    'SOURCE_DATE_EPOCH': '0',
     ...switch (code.targetOS) {
       OS.iOS => {
         'IPHONEOS_DEPLOYMENT_TARGET': _formatAppleVersion(
