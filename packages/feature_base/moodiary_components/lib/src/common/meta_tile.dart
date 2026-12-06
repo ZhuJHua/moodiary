@@ -32,7 +32,7 @@ class MetaTile<T> extends StatelessWidget {
     final colors = context.theme.colors;
     return MSurface(
       margin: const .symmetric(vertical: 4),
-      color: selected ? colors.secondaryContainer : null,
+      color: selected ? colors.selected : null,
       child: MListTile(
         selected: selected,
         onTap: onTap,
@@ -42,11 +42,11 @@ class MetaTile<T> extends StatelessWidget {
           title,
           maxLines: 1,
           overflow: .ellipsis,
-          style: context.theme.typography.titleMedium.onSurface,
+          style: context.theme.typography.titleMedium.text,
         ),
         subtitleWidget: Text(
           subtitle,
-          style: context.theme.typography.labelSmall.onSurfaceVariant,
+          style: context.theme.typography.labelSmall.textMuted,
         ),
         trailing:
             trailing ??
@@ -61,7 +61,7 @@ class MetaTile<T> extends StatelessWidget {
                     padding: const .all(12),
                     child: Icon(
                       LucideIcons.ellipsisVertical,
-                      color: colors.onSurfaceVariant,
+                      color: colors.textMuted,
                     ),
                   ),
                 ),
@@ -72,7 +72,7 @@ class MetaTile<T> extends StatelessWidget {
                       padding: const .only(left: 4),
                       child: Icon(
                         LucideIcons.gripHorizontal,
-                        color: colors.onSurfaceVariant,
+                        color: colors.textMuted,
                       ),
                     ),
                   ),

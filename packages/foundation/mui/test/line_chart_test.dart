@@ -15,8 +15,8 @@ Future<void> _pumpChart(
     MuiTestApp(
       theme: theme.copyWith(
         colors: theme.colors.copyWith(
-          onSurfaceVariant: const Color(0xFF000000),
-          outlineVariant: const Color(0xFFFFFFFF),
+          textMuted: const Color(0xFF000000),
+          divider: const Color(0xFFFFFFFF),
         ),
       ),
       home: MScaffold(

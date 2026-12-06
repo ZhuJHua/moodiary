@@ -115,53 +115,44 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                       isFirst: true,
                       leading: Icon(
                         LucideIcons.refreshCw,
-                        color: scheme.onSurfaceVariant,
+                        color: scheme.textMuted,
                       ),
                       title: context.l10n.app.aboutCheckUpdate,
                       trailing: _checkingUpdate
                           ? const MSpinner()
                           : Icon(
                               LucideIcons.chevronRight,
-                              color: scheme.onSurfaceVariant,
+                              color: scheme.textMuted,
                             ),
                       onTap: _checkingUpdate ? null : _checkUpdate,
                     ),
                   MListTile(
                     isFirst: !Platform.isAndroid,
-                    leading: Icon(
-                      LucideIcons.code,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    leading: Icon(LucideIcons.code, color: scheme.textMuted),
                     title: context.l10n.app.aboutSource,
                     trailing: Icon(
                       LucideIcons.chevronRight,
-                      color: scheme.onSurfaceVariant,
+                      color: scheme.textMuted,
                     ),
                     onTap: () => _open('https://github.com/ZhuJHua/moodiary'),
                   ),
                   MListTile(
-                    leading: Icon(
-                      LucideIcons.scale,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    leading: Icon(LucideIcons.scale, color: scheme.textMuted),
                     title: context.l10n.app.aboutLicenses,
                     trailing: Icon(
                       LucideIcons.chevronRight,
-                      color: scheme.onSurfaceVariant,
+                      color: scheme.textMuted,
                     ),
                     onTap: () =>
                         LicensesRoute(version: appVersion).push(context),
                   ),
                   MListTile(
                     isLast: true,
-                    leading: Icon(
-                      LucideIcons.shield,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    leading: Icon(LucideIcons.shield, color: scheme.textMuted),
                     title: context.l10n.app.aboutPrivacy,
                     trailing: Icon(
                       LucideIcons.chevronRight,
-                      color: scheme.onSurfaceVariant,
+                      color: scheme.textMuted,
                     ),
                     onTap: () => _open(
                       LocaleSettings.currentLocale == AppLocale.zh
@@ -199,7 +190,7 @@ class _ReleaseNotes extends StatelessWidget {
       child: SingleChildScrollView(
         child: Text(
           _plainText,
-          style: context.theme.typography.bodyMedium.onSurfaceVariant,
+          style: context.theme.typography.bodyMedium.textMuted,
         ),
       ),
     );
@@ -223,9 +214,9 @@ class _LogoTitle extends StatelessWidget {
         Row(
           mainAxisAlignment: .center,
           children: [
-            Text(appVersion, style: theme.typography.labelSmall.primary),
+            Text(appVersion, style: theme.typography.labelSmall.text),
             const SizedBox(height: 10, child: MDivider.vertical(space: 16)),
-            Text(systemVersion, style: theme.typography.labelSmall.onSurface),
+            Text(systemVersion, style: theme.typography.labelSmall.text),
           ],
         ),
       ],
@@ -240,7 +231,7 @@ class _IcpFiling extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       '赣ICP备2022010939号-4A',
-      style: context.theme.typography.labelMedium.onSurfaceVariant,
+      style: context.theme.typography.labelMedium.textMuted,
     );
   }
 }

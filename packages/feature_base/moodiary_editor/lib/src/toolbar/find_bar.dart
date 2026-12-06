@@ -81,10 +81,8 @@ class _EditorFindBarState extends State<EditorFindBar> {
       child: Container(
         padding: const .fromLTRB(12, 4, 4, 8),
         decoration: BoxDecoration(
-          color: colors.surface,
-          border: Border(
-            bottom: BorderSide(color: colors.outlineVariant, width: 1),
-          ),
+          color: colors.background,
+          border: Border(bottom: BorderSide(color: colors.divider, width: 1)),
         ),
         child: Column(
           mainAxisSize: .min,
@@ -122,7 +120,7 @@ class _EditorFindBarState extends State<EditorFindBar> {
                                   .theme
                                   .typography
                                   .labelMedium
-                                  .onSurfaceVariant
+                                  .textMuted
                                   .tabular,
                             ),
                           ),

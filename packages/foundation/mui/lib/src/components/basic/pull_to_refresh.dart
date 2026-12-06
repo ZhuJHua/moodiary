@@ -373,14 +373,12 @@ class _Header extends StatelessWidget {
         controller.isLoading ||
         controller.isFinalizing;
     final accent = switch (status) {
-      .success => theme.success,
-      .warning => theme.warning,
-      .error => colors.error,
-      .neutral => colors.onSurfaceVariant,
+      .success => colors.success.text,
+      .warning => colors.warning.text,
+      .error => colors.danger.text,
+      .neutral => colors.textMuted,
       null =>
-        controller.isArmed || loading
-            ? colors.primary
-            : colors.onSurfaceVariant,
+        controller.isArmed || loading ? colors.accentText : colors.textMuted,
     };
     final role = theme.typography.labelMedium;
     final (text, style) = switch (status) {
@@ -394,13 +392,13 @@ class _Header extends StatelessWidget {
       ),
       null when loading => (
         labels?.loading ?? context.muiL10n.refreshLoading,
-        role.onSurfaceVariant,
+        role.textMuted,
       ),
       null when controller.isArmed => (
         labels?.armed ?? context.muiL10n.refreshArmed,
-        role.onSurface,
+        role.text,
       ),
-      _ => (labels?.pull ?? context.muiL10n.refreshPull, role.onSurfaceVariant),
+      _ => (labels?.pull ?? context.muiL10n.refreshPull, role.textMuted),
     };
     final duration = still ? Duration.zero : theme.motion.fast;
     final Widget mark = switch (status) {
@@ -442,7 +440,7 @@ class _Header extends StatelessWidget {
     };
     final reveal = ((shift - 12) / (_kHeaderHeight - 16)).clamp(0.0, 1.0);
     return ColoredBox(
-      color: colors.surface,
+      color: colors.background,
       child: Center(
         child: Opacity(
           opacity: reveal,

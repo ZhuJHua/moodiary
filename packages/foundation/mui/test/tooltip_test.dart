@@ -12,31 +12,21 @@ Future<void> _pump(WidgetTester tester, {bool scoped = true}) =>
         density: const MuiDensity.pointer(),
         builder: (context, child) =>
             scoped ? MInputScope(child: child!) : child!,
-        home: MShortcuts(
-          commands: [
-            MCommand(
-              id: 'search',
-              label: 'Search',
-              activator: MKeys.primary(LogicalKeyboardKey.keyK),
-              onInvoke: () {},
-            ),
-          ],
-          child: Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const MTooltip(
-                  message: 'Search',
-                  commandId: 'search',
-                  child: Text('A'),
-                ),
-                MTooltip(
-                  message: 'Next',
-                  shortcut: MKeys.primary(LogicalKeyboardKey.keyK),
-                  child: const Text('B'),
-                ),
-              ],
-            ),
+        home: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MTooltip(
+                message: 'Search',
+                shortcut: MKeys.primary(LogicalKeyboardKey.keyK),
+                child: const Text('A'),
+              ),
+              MTooltip(
+                message: 'Next',
+                shortcut: MKeys.primary(LogicalKeyboardKey.keyK),
+                child: const Text('B'),
+              ),
+            ],
           ),
         ),
       ),
@@ -212,7 +202,7 @@ void main() {
                 widget is DecoratedBox &&
                 widget.decoration ==
                     BoxDecoration(
-                      color: theme.colors.inverseSurface,
+                      color: theme.colors.inverse,
                       borderRadius: BorderRadius.circular(
                         MuiRadius.forHeight(28),
                       ),

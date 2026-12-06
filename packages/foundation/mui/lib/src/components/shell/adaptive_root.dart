@@ -32,12 +32,9 @@ class _DensityObserver extends StatefulWidget {
 
 class _DensityObserverState extends State<_DensityObserver> {
   late int _viewId;
-  MuiInputMode _recent = switch (defaultTargetPlatform) {
-    TargetPlatform.windows ||
-    TargetPlatform.macOS ||
-    TargetPlatform.linux => MuiInputMode.pointer,
-    _ => MuiInputMode.touch,
-  };
+  MuiInputMode _recent = defaultTargetPlatform.isDesktop
+      ? MuiInputMode.pointer
+      : MuiInputMode.touch;
   final _active = <int>{};
   Timer? _timer;
   MuiDensity? _pending;

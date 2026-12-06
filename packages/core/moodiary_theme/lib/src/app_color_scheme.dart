@@ -1,8 +1,8 @@
-import 'package:mui/mui.dart';
+enum AccentMode {
+  neutral,
+  system,
+  custom;
 
-enum ThemeAccentMode { neutral, system, custom }
-
-MuiColorStyle colorStyleOf(String? name) => MuiColorStyle.values.firstWhere(
-  (style) => style.name == name,
-  orElse: () => MuiColorStyle.tonalSpot,
-);
+  static AccentMode fromIndex(int index) =>
+      index >= 0 && index < values.length ? values[index] : neutral;
+}

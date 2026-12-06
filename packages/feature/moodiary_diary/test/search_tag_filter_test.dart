@@ -214,7 +214,7 @@ void main() {
       ),
     );
     expect(discard.height, 48);
-    expect(discard.right - icon.center.dx, 24);
+    expect(discard.right - icon.center.dx, 16);
     await tester.tapAt(Offset(discard.right - 47, discard.top + 1));
     await tester.pumpAndSettle();
     expect(search.queries, isEmpty);

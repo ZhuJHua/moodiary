@@ -98,16 +98,20 @@ class _ViewModeSheetState extends State<ViewModeSheet> {
             MFormSection(l10n.diary.sortTitle),
             const SizedBox(height: 10),
           ],
-          for (final sort in _availableSorts)
-            MSheetOptionTile<int>(
-              option: MSheetOption(
-                value: sort.number,
-                label: _sortLabel(context, sort),
-                icon: _sortIcon(sort),
-              ),
-              selected: _sort == sort.number,
-              onTap: () => setState(() => _sort = sort.number),
-            ),
+          MListGroup(
+            children: [
+              for (final sort in _availableSorts)
+                MSheetOptionTile<int>(
+                  option: MSheetOption(
+                    value: sort.number,
+                    label: _sortLabel(context, sort),
+                    icon: _sortIcon(sort),
+                  ),
+                  selected: _sort == sort.number,
+                  onTap: () => setState(() => _sort = sort.number),
+                ),
+            ],
+          ),
         ],
       ),
     );

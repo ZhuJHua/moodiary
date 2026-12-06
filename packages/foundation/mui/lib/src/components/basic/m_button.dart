@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show internal;
 import 'package:mui/mui.dart';
 
 enum MButtonVariant { filled, tonal, outlined, plain, danger, dangerFilled }
@@ -31,16 +32,16 @@ class MButton extends StatelessWidget {
     final density = theme.density;
     final height = size.heightFor(density);
     final (fill, ink) = switch (variant) {
-      .filled => (colors.primary, colors.onPrimary),
-      .tonal => (colors.secondaryContainer, colors.onSecondaryContainer),
-      .danger => (MColors.transparent, colors.error),
-      .dangerFilled => (colors.error, colors.onError),
-      .outlined || .plain => (MColors.transparent, colors.onSurface),
+      .filled => (colors.accent, colors.onAccent),
+      .tonal => (colors.selected, colors.onSelected),
+      .danger => (MColors.transparent, colors.danger.text),
+      .dangerFilled => (colors.danger.solid, colors.danger.onSolid),
+      .outlined || .plain => (MColors.transparent, colors.text),
     };
     return _ButtonSurface(
       onPressed: busy ? null : onPressed,
       fill: fill,
-      activeFill: variant == .filled ? theme.dim.primary : null,
+      activeFill: variant == .filled ? theme.colors.accentHover : null,
       fillWhenDisabled: variant != .plain && variant != .danger,
       ink: foregroundColor ?? ink,
       shape: RoundedRectangleBorder(
@@ -48,8 +49,7 @@ class MButton extends StatelessWidget {
         side: variant == .outlined && onPressed != null && !busy
             ? BorderSide(
                 color:
-                    foregroundColor?.withValues(alpha: 0.5) ??
-                    colors.outlineVariant,
+                    foregroundColor?.withValues(alpha: 0.5) ?? colors.divider,
                 width: theme.borders.thin,
               )
             : BorderSide.none,
@@ -108,6 +108,7 @@ class MIconButton extends StatelessWidget {
     final theme = context.theme;
     final density = theme.density;
     final colors = theme.colors;
+    final scope = MIconButtonScope.maybeOf(context);
     final height =
         diameter ?? (size == .sm ? density.controlSm : density.controlMd);
     final outline =
@@ -116,19 +117,20 @@ class MIconButton extends StatelessWidget {
             ? MIconButtonShape.square
             : MIconButtonShape.circle);
     final (fill, ink) = switch (tone) {
-      .filled => (colors.primary, colors.onPrimary),
-      .tonal => (colors.secondaryContainer, colors.onSecondaryContainer),
-      .plain => (MColors.transparent, colors.onSurfaceVariant),
-      .overlay => (colors.scrim.withValues(alpha: 0.54), theme.onMedia),
+      .filled => (colors.accent, colors.onAccent),
+      .tonal => (colors.selected, colors.onSelected),
+      .plain => (MColors.transparent, scope?.color ?? colors.textMuted),
+      .overlay => (colors.scrim.withValues(alpha: 0.54), theme.colors.onMedia),
     };
     final button = _ButtonSurface(
       onPressed: onPressed,
       onLongPress: onLongPress,
       minimumHitSize: diameter == null ? 0 : 44,
       fill: fill,
-      activeFill: tone == .filled ? theme.dim.primary : null,
+      activeFill: tone == .filled ? theme.colors.accentHover : null,
       fillWhenDisabled: tone != .plain,
       ink: foregroundColor ?? ink,
+      iconSize: scope?.iconSize,
       shape: outline == .circle
           ? const CircleBorder()
           : RoundedRectangleBorder(
@@ -155,6 +157,7 @@ class _ButtonSurface extends StatefulWidget {
     this.activeFill,
     required this.fillWhenDisabled,
     required this.ink,
+    this.iconSize,
     required this.shape,
     required this.child,
   });
@@ -162,6 +165,7 @@ class _ButtonSurface extends StatefulWidget {
   final VoidCallback? onLongPress;
   final double minimumHitSize;
   final Color fill, ink;
+  final double? iconSize;
 
   /// A solid fill for hover and press (a *Dim role) in place of the overlay.
   final Color? activeFill;
@@ -187,22 +191,14 @@ class _ButtonSurfaceState extends State<_ButtonSurface> {
     final onPressed = widget.onPressed;
     final enabled = onPressed != null;
     final activeFill = widget.activeFill;
-    final foreground = enabled
-        ? widget.ink
-        : theme.colors.onSurface.withValues(
-            alpha: theme.states.disabledOpacity,
-          );
+    final foreground = enabled ? widget.ink : theme.disabledForeground;
     final fill = !enabled && widget.fillWhenDisabled
-        ? theme.colors.onSurface.withValues(
-            alpha: theme.states.disabledContainerOpacity,
-          )
+        ? theme.disabledFill
         : enabled && activeFill != null && (_pressed || _hovered)
         ? activeFill
         : widget.fill;
     Widget button = AnimatedContainer(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : theme.motion.fast,
+      duration: context.motion(theme.motion.fast),
       decoration: ShapeDecoration(shape: widget.shape, color: fill),
       child: MInkWell(
         semanticButton: false,
@@ -214,7 +210,10 @@ class _ButtonSurfaceState extends State<_ButtonSurface> {
             ? MColors.transparent
             : foreground.withValues(alpha: theme.states.pressedOpacity),
         child: IconTheme.merge(
-          data: IconThemeData(color: foreground, size: theme.density.icon),
+          data: IconThemeData(
+            color: foreground,
+            size: widget.iconSize ?? theme.density.icon,
+          ),
           child: DefaultTextStyle(
             style: theme.typography.labelLarge.withColor(foreground),
             child: widget.child,
@@ -258,4 +257,27 @@ class _ButtonSurfaceState extends State<_ButtonSurface> {
             ),
     );
   }
+}
+
+/// Icon color and size for the [MIconButton]s below it, set by bars whose
+/// icons read as primary content (the app bar), not secondary hints.
+@internal
+class MIconButtonScope extends InheritedWidget {
+  const MIconButtonScope({
+    super.key,
+    required this.color,
+    required this.iconSize,
+    required super.child,
+  });
+
+  /// Ink for the plain tone.
+  final Color color;
+  final double iconSize;
+
+  static MIconButtonScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MIconButtonScope>();
+
+  @override
+  bool updateShouldNotify(MIconButtonScope oldWidget) =>
+      color != oldWidget.color || iconSize != oldWidget.iconSize;
 }

@@ -8,6 +8,41 @@ import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/testing.dart';
 
+const _previewColors = {
+  Brightness.light: {
+    MoodPalette.classic: [
+      0xFFD4382F,
+      0xFFF0936B,
+      0xFFD8D5CD,
+      0xFF79C26A,
+      0xFF2A9356,
+    ],
+    MoodPalette.blueOrange: [
+      0xFF4467C4,
+      0xFF89A8E2,
+      0xFFD4D1C9,
+      0xFFF2A13E,
+      0xFFD45A1E,
+    ],
+  },
+  Brightness.dark: {
+    MoodPalette.classic: [
+      0xFFEF5A50,
+      0xFFF7B08F,
+      0xFF66645F,
+      0xFF8FD27F,
+      0xFF34A35B,
+    ],
+    MoodPalette.blueOrange: [
+      0xFF5F84DE,
+      0xFFA3BDEE,
+      0xFF6B6964,
+      0xFFF4B35E,
+      0xFFE06A2C,
+    ],
+  },
+};
+
 void main() {
   setUpAll(setupPluralResolvers);
   setUp(() {
@@ -17,7 +52,7 @@ void main() {
 
   for (final brightness in Brightness.values) {
     testWidgets(
-      '$brightness settings previews harmonize each option with the accent',
+      '$brightness settings previews keep each palette’s colors across accent changes',
       (tester) async {
         final accent = ValueNotifier(const MuiAccent.seeded(Color(0xFF2E59A7)));
         addTearDown(accent.dispose);
@@ -45,10 +80,6 @@ void main() {
         ]) {
           accent.value = value;
           await tester.pumpAndSettle();
-          final colors = buildMuiTheme(
-            brightness: brightness,
-            accent: value,
-          ).colors;
           expect(find.byType(MoodGlyph), findsNWidgets(10));
           for (final palette in MoodPalette.values) {
             for (final mood in DiaryMood.values) {
@@ -58,7 +89,9 @@ void main() {
                     widget.palette == palette &&
                     widget.mood == mood,
               );
-              expect(glyph, paints..circle(color: palette.color(mood, colors)));
+              final expected =
+                  _previewColors[brightness]![palette]![mood.index];
+              expect(glyph, paints..circle(color: Color(expected)));
             }
           }
         }

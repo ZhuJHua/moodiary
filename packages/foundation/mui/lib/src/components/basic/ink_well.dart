@@ -27,7 +27,7 @@ class _MInkWellScope extends InheritedWidget {
       !identical(host, oldWidget.host);
 }
 
-enum MFocusIndicator { ring, highlight, none }
+enum MFocusIndicator { ring, inset, none }
 
 class _ControlClickRecognizer extends TapGestureRecognizer {
   _ControlClickRecognizer()
@@ -64,7 +64,6 @@ class MInkWell extends StatefulWidget {
 
   final GestureTapCallback? onTap;
   final ValueChanged<Offset>? onSecondaryTapAt;
-  final MouseCursor? mouseCursor;
   final FocusNode? focusNode;
   final bool autofocus;
   final bool canRequestFocus;
@@ -90,7 +89,6 @@ class MInkWell extends StatefulWidget {
     required this.child,
     this.onTap,
     this.onSecondaryTapAt,
-    this.mouseCursor,
     this.focusNode,
     this.autofocus = false,
     this.canRequestFocus = true,
@@ -114,22 +112,21 @@ class MInkWell extends StatefulWidget {
     super.key,
     required this.child,
     this.onTap,
-    this.onSecondaryTapAt,
-    this.mouseCursor,
-    this.focusNode,
-    this.autofocus = false,
-    this.canRequestFocus = true,
-    this.focusIndicator = MFocusIndicator.ring,
-    this.onLongPress,
-    this.onLongPressStart,
-    this.onLongPressUp,
-    this.behavior,
     this.enabled = true,
     this.semanticButton = true,
-    this.overlayColor,
   }) : _fade = true,
+       onSecondaryTapAt = null,
+       focusNode = null,
+       autofocus = false,
+       canRequestFocus = true,
+       focusIndicator = MFocusIndicator.ring,
+       onLongPress = null,
+       onLongPressStart = null,
+       onLongPressUp = null,
+       behavior = null,
        borderRadius = null,
-       shape = null;
+       shape = null,
+       overlayColor = null;
 
   @override
   State<MInkWell> createState() => _MInkWellState();
@@ -301,7 +298,11 @@ class _MInkWellState extends State<MInkWell>
     final scheme = context.theme.colors;
     final color =
         widget.overlayColor ??
-        scheme.onSurface.withValues(alpha: states.pressedOpacity);
+        scheme.text.withValues(alpha: states.pressedOpacity);
+    // Hover keeps painting under a mouse press, so the two add up to one press.
+    final pressed = _hovered && !_touchFeedback
+        ? 1 - states.hoverOpacity / states.pressedOpacity
+        : 1.0;
     return Stack(
       fit: .passthrough,
       children: [
@@ -309,7 +310,7 @@ class _MInkWellState extends State<MInkWell>
         Positioned.fill(
           child: IgnorePointer(
             child: FadeTransition(
-              opacity: _feedback,
+              opacity: _feedback.drive(Tween(begin: 0, end: pressed)),
               child: ColoredBox(color: color),
             ),
           ),
@@ -326,13 +327,11 @@ class _MInkWellState extends State<MInkWell>
         secondary != null && defaultTargetPlatform == TargetPlatform.macOS;
     final focused =
         _focusable &&
-        MInputScope.focusVisibleOf(context) &&
-        Focus.of(context).hasPrimaryFocus;
+        Focus.of(context).hasPrimaryFocus &&
+        MInputScope.focusVisibleOf(context);
     final theme = context.theme;
     final states = theme.states;
-    final alpha = focused && widget.focusIndicator == MFocusIndicator.highlight
-        ? states.focusOpacity
-        : active && _hovered
+    final alpha = active && _hovered && widget.overlayColor?.a != 0
         ? states.hoverOpacity
         : 0.0;
     Widget result = Stack(
@@ -343,18 +342,18 @@ class _MInkWellState extends State<MInkWell>
           child: IgnorePointer(
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: alpha),
-              duration: !_reduceMotion && active && (!_touchFeedback || focused)
+              duration: !_reduceMotion && active && !_touchFeedback
                   ? _kReleaseFade
                   : Duration.zero,
               builder: (context, opacity, _) =>
-                  !active || (_touchFeedback && !focused) || opacity == 0
+                  !active || _touchFeedback || opacity == 0
                   ? const SizedBox.shrink()
                   : ColoredBox(
                       color:
                           (widget.overlayColor ??
                                   IconTheme.of(context).color ??
                                   DefaultTextStyle.of(context).style.color ??
-                                  theme.colors.onSurface)
+                                  theme.colors.text)
                               .withValues(alpha: opacity),
                     ),
             ),
@@ -447,24 +446,29 @@ class _MInkWellState extends State<MInkWell>
       );
     }
 
+    final inset = widget.focusIndicator == MFocusIndicator.inset;
+    final ringWidth = theme.borders.focusRing;
+    _RingPainter ring(double gap) => _RingPainter(
+      color: theme.colors.focus,
+      width: ringWidth,
+      gap: gap,
+      radius:
+          borderRadius?.resolve(Directionality.of(context)) ??
+          BorderRadius.zero,
+      shape: shape,
+      direction: Directionality.of(context),
+    );
     return Stack(
       clipBehavior: Clip.none,
       fit: StackFit.passthrough,
       children: [
         result,
-        if (focused && widget.focusIndicator == MFocusIndicator.ring)
-          _FocusRing(
-            painter: _RingPainter(
-              color: theme.colors.primary,
-              width: theme.borders.focusRing,
-              gap: theme.borders.ringOffset,
-              radius:
-                  borderRadius?.resolve(Directionality.of(context)) ??
-                  BorderRadius.zero,
-              shape: shape,
-              direction: Directionality.of(context),
-            ),
-          ),
+        if (focused && inset)
+          Positioned.fill(
+            child: IgnorePointer(child: CustomPaint(painter: ring(-ringWidth))),
+          )
+        else if (focused && widget.focusIndicator == MFocusIndicator.ring)
+          _FocusRing(painter: ring(theme.borders.ringOffset)),
       ],
     );
   }
@@ -478,13 +482,11 @@ class _MInkWellState extends State<MInkWell>
         hitTestBehavior: _isInteractive
             ? HitTestBehavior.translucent
             : HitTestBehavior.deferToChild,
-        cursor:
-            widget.mouseCursor ??
-            (!widget.enabled
-                ? SystemMouseCursors.basic
-                : _isInteractive
-                ? SystemMouseCursors.click
-                : MouseCursor.defer),
+        cursor: !widget.enabled
+            ? SystemMouseCursors.basic
+            : _isInteractive
+            ? SystemMouseCursors.click
+            : MouseCursor.defer,
         onEnter: (event) => _hover(event.kind == PointerDeviceKind.mouse),
         onHover: (event) => _hover(event.kind == PointerDeviceKind.mouse),
         onExit: (_) => _hover(false),
@@ -511,7 +513,9 @@ class _MInkWellState extends State<MInkWell>
                     event is KeyRepeatEvent &&
                     (event.logicalKey == LogicalKeyboardKey.enter ||
                         event.logicalKey == LogicalKeyboardKey.numpadEnter ||
-                        event.logicalKey == LogicalKeyboardKey.space)) {
+                        event.logicalKey == LogicalKeyboardKey.space) &&
+                    SingleActivator(event.logicalKey)
+                        .accepts(event, HardwareKeyboard.instance)) {
                   return KeyEventResult.handled;
                 }
                 return KeyEventResult.ignored;

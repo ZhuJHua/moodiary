@@ -154,50 +154,38 @@ class StoragePage extends ConsumerWidget {
   ) async {
     final confirmedItems = List<Reclaimable>.unmodifiable(state.selected);
     if (state.needsConfirmation) {
-      final confirmed = await MSheet.show<bool>(
+      final confirmed = await MAlert.confirm(
         context,
-        builder: (sheetContext) => MSheetScaffold<bool>(
-          title: sheetContext.l10n.storage.confirmTitle(
-            count: confirmedItems.length,
-          ),
-          actions: [
-            MAction(label: sheetContext.l10n.storage.cancel, value: false),
-            MAction(
-              label: sheetContext.l10n.storage.confirm,
-              value: true,
-              isPrimary: true,
-              isDestructive: true,
+        title: context.l10n.storage.confirmTitle(count: confirmedItems.length),
+        icon: LucideIcons.trash2,
+        isDestructive: true,
+        confirmLabel: context.l10n.storage.confirm,
+        cancelLabel: context.l10n.storage.cancel,
+        content: Column(
+          mainAxisSize: .min,
+          crossAxisAlignment: .stretch,
+          children: [
+            for (final item in confirmedItems)
+              _SheetLine(name: _itemName(context, item), bytes: item.bytes),
+            const MListDivider(),
+            _SheetLine(
+              name: context.l10n.storage.total,
+              bytes: state.selectedBytes,
+            ),
+            const SizedBox(height: 16),
+            MNoticeItem(
+              icon: LucideIcons.triangleAlert,
+              title: context.l10n.storage.warning(
+                names: confirmedItems
+                    .where((i) => i.safety == .careful)
+                    .map((i) => _itemName(context, i))
+                    .join(context.l10n.storage.listSeparator),
+              ),
             ),
           ],
-          child: Column(
-            mainAxisSize: .min,
-            crossAxisAlignment: .stretch,
-            children: [
-              for (final item in confirmedItems)
-                _SheetLine(
-                  name: _itemName(sheetContext, item),
-                  bytes: item.bytes,
-                ),
-              const MListDivider(),
-              _SheetLine(
-                name: sheetContext.l10n.storage.total,
-                bytes: state.selectedBytes,
-              ),
-              const SizedBox(height: 16),
-              MNoticeItem(
-                icon: LucideIcons.triangleAlert,
-                title: sheetContext.l10n.storage.warning(
-                  names: confirmedItems
-                      .where((i) => i.safety == .careful)
-                      .map((i) => _itemName(sheetContext, i))
-                      .join(sheetContext.l10n.storage.listSeparator),
-                ),
-              ),
-            ],
-          ),
         ),
       );
-      if (confirmed != true || !context.mounted) return;
+      if (!confirmed || !context.mounted) return;
     }
     try {
       final freed = await ref
@@ -238,12 +226,11 @@ class _Overview extends StatelessWidget {
                   children: [
                     Text(
                       context.l10n.storage.used,
-                      style: theme.typography.bodySmall.onSurfaceVariant,
+                      style: theme.typography.bodySmall.textMuted,
                     ),
                     _AnimatedSize(
                       bytes: progress?.total ?? 0,
-                      style:
-                          theme.typography.headlineMedium.emphasized.onSurface,
+                      style: theme.typography.headlineMedium.emphasized.text,
                     ),
                   ],
                 ),
@@ -253,11 +240,11 @@ class _Overview extends StatelessWidget {
                 children: [
                   Text(
                     context.l10n.storage.reclaimable,
-                    style: theme.typography.bodySmall.onSurfaceVariant,
+                    style: theme.typography.bodySmall.textMuted,
                   ),
                   _AnimatedSize(
                     bytes: state.reclaimableBytes,
-                    style: theme.typography.titleMedium.emphasized.primary,
+                    style: theme.typography.titleMedium.emphasized.text,
                   ),
                 ],
               ),
@@ -282,13 +269,13 @@ class _Overview extends StatelessWidget {
                       : state.hasError
                       ? context.l10n.storage.failed
                       : context.l10n.storage.complete,
-                  style: theme.typography.labelSmall.onSurfaceVariant,
+                  style: theme.typography.labelSmall.textMuted,
                 ),
               ),
               if (state.scanning)
                 Text(
                   context.l10n.storage.fileCount(count: progress?.files ?? 0),
-                  style: theme.typography.labelSmall.onSurfaceVariant.copyWith(
+                  style: theme.typography.labelSmall.textMuted.copyWith(
                     fontFeatures: const [.tabularFigures()],
                   ),
                 ),
@@ -358,13 +345,14 @@ class _Category extends ConsumerWidget {
         _AnimatedSize(
           bytes: bytes,
           suffix: done ? '' : '…',
-          style: context.theme.typography.bodySmall.primary,
+          style: context.theme.typography.bodySmall.textMuted,
         ),
         if (reclaimable > 0)
           Text(
             context.l10n.storage.cleanable(size: storageSize(reclaimable)),
-            style: context.theme.typography.labelSmall.onSurfaceVariant
-                .copyWith(fontFeatures: const [.tabularFigures()]),
+            style: context.theme.typography.labelSmall.textMuted.copyWith(
+              fontFeatures: const [.tabularFigures()],
+            ),
           ),
       ],
     );
@@ -394,7 +382,7 @@ class _Category extends ConsumerWidget {
                 size,
                 Icon(
                   LucideIcons.chevronRight,
-                  color: context.theme.colors.onSurfaceVariant,
+                  color: context.theme.colors.textMuted,
                 ),
               ],
             ),
@@ -452,7 +440,7 @@ class _SheetLine extends StatelessWidget {
         const SizedBox(width: 12),
         Text(
           storageSize(bytes),
-          style: context.theme.typography.bodyMedium.onSurface.copyWith(
+          style: context.theme.typography.bodyMedium.text.copyWith(
             fontFeatures: const [.tabularFigures()],
           ),
         ),
@@ -525,7 +513,7 @@ class _PulseDotState extends State<_PulseDot>
         height: 6,
         decoration: BoxDecoration(
           shape: .circle,
-          color: context.theme.colors.onSurfaceVariant,
+          color: context.theme.colors.textMuted,
         ),
       ),
     ),

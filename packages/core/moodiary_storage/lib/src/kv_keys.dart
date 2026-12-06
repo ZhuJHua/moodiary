@@ -51,9 +51,6 @@ enum MoodiaryKVs<T extends Object> {
 
   themeAccentColor<int>(defaultValue: 0xFF2E59A7),
 
-  /// `MuiColorStyle` name for seeded accents.
-  themeColorStyle<String>(defaultValue: 'tonalSpot'),
-
   moodPalette<String>(defaultValue: 'classic'),
 
   pendingMoodNotice<bool>(defaultValue: false),

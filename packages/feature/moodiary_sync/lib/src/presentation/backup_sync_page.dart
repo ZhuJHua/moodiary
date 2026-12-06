@@ -113,7 +113,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
             height: 6,
             decoration: BoxDecoration(
               shape: .circle,
-              color: status.health.isBad ? scheme.error : scheme.primary,
+              color: status.health.isBad ? scheme.danger.text : scheme.accent,
             ),
           ),
           const SizedBox(width: 6),
@@ -142,7 +142,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
           leading: const Icon(LucideIcons.arrowRightLeft),
           trailing: Text(
             current.label,
-            style: context.theme.typography.bodySmall.primary,
+            style: context.theme.typography.bodySmall.textMuted,
           ),
           onTap: busy ? null : () => _pickProvider(context, current),
         ),
@@ -175,7 +175,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
             subtitle: context.l10n.sync.keyConflictSubtitle,
             leading: Icon(
               LucideIcons.lockKeyhole,
-              color: context.theme.colors.error,
+              color: context.theme.colors.danger.text,
             ),
             trailing: const Icon(LucideIcons.chevronRight),
             onTap: busy ? null : _unlockRemoteKey,
@@ -331,9 +331,7 @@ class _AutoSyncSection extends ConsumerWidget {
           leading: const Icon(LucideIcons.timer),
           trailing: Text(
             _fmtInterval(seconds),
-            style: enabled
-                ? context.theme.typography.bodyMedium.primary
-                : context.theme.typography.bodyMedium.onSurfaceVariant,
+            style: context.theme.typography.bodyMedium.textMuted,
           ),
           onTap: enabled ? () => _editPollInterval(context, seconds) : null,
         ),
@@ -371,15 +369,15 @@ class _AutoSyncSection extends ConsumerWidget {
                 Text(
                   l10n.sync.pollIntervalNote,
                   style: tooFrequent
-                      ? ctx.theme.typography.bodySmall.error
-                      : ctx.theme.typography.bodySmall.onSurfaceVariant,
+                      ? ctx.theme.typography.bodySmall.dangerText
+                      : ctx.theme.typography.bodySmall.textMuted,
                 ),
                 MSlider(
                   value: index.toDouble(),
                   min: 0,
                   max: (_pollPresets.length - 1).toDouble(),
                   divisions: _pollPresets.length - 1,
-                  label: _fmtInterval(seconds),
+                  tickLabel: (index) => _fmtInterval(_pollPresets[index]),
                   semanticFormatter: (value) =>
                       _fmtInterval(_pollPresets[value.round()]),
                   onChanged: (v) => setSheetState(() => index = v.round()),
@@ -409,7 +407,7 @@ class _NetworkSection extends ConsumerWidget {
           leading: const Icon(LucideIcons.server),
           trailing: Text(
             '$value',
-            style: context.theme.typography.bodyMedium.primary,
+            style: context.theme.typography.bodyMedium.textMuted,
           ),
           onTap: () => _editConcurrency(context, value),
         ),
@@ -441,7 +439,7 @@ class _NetworkSection extends ConsumerWidget {
               children: [
                 Text(
                   l10n.sync.concurrencyNote,
-                  style: ctx.theme.typography.bodySmall.onSurfaceVariant,
+                  style: ctx.theme.typography.bodySmall.textMuted,
                 ),
                 MSlider(
                   value: value,
@@ -449,6 +447,10 @@ class _NetworkSection extends ConsumerWidget {
                   max: 16,
                   divisions: 15,
                   label: '${value.round()}',
+                  tickLabel: (index) => switch (index + 1) {
+                    1 || 8 || 16 => '${index + 1}',
+                    _ => null,
+                  },
                   semanticFormatter: (value) => '${value.round()}',
                   onChanged: (v) => setSheetState(() => value = v),
                 ),

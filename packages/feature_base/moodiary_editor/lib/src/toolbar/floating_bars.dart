@@ -25,7 +25,7 @@ class FloatingCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: panelGroupColor(context),
           borderRadius: .circular(theme.radii.lg),
-          border: Border.all(color: theme.colors.surfaceContainerHighest),
+          border: Border.all(color: theme.colors.fillStronger),
           boxShadow: theme.elevations.low,
         ),
         child: child,
@@ -46,8 +46,8 @@ class PopoverHeader extends StatelessWidget {
     final role = context.theme.typography.labelLarge;
     return Row(
       children: [
-        Expanded(child: Text(title, style: role.withColor(colors.onSurface))),
-        Text(value, style: role.withColor(colors.onSurfaceVariant).tabular),
+        Expanded(child: Text(title, style: role.withColor(colors.text))),
+        Text(value, style: role.withColor(colors.textMuted).tabular),
       ],
     );
   }
@@ -80,14 +80,14 @@ class LinkBar extends StatelessWidget {
         child: Row(
           spacing: 4,
           children: [
-            Icon(LucideIcons.link, size: 18, color: colors.onSurfaceVariant),
+            Icon(LucideIcons.link, size: 18, color: colors.textMuted),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
                 href.replaceFirst(RegExp(r'^[a-zA-Z][\w+.-]*://'), ''),
                 maxLines: 1,
                 overflow: .ellipsis,
-                style: context.theme.typography.bodyMedium.onSurfaceVariant,
+                style: context.theme.typography.bodyMedium.textMuted,
               ),
             ),
             ToolbarIconButton(
@@ -192,7 +192,7 @@ class _WidthPickerState extends State<WidthPicker> {
         selected: shown == percent,
         onTap: () => _pick(percent),
         semanticLabel: percent == null ? t.originalSize : label,
-        child: MSegmentText(label, style: typo.labelLarge.onSurface),
+        child: MSegmentText(label, style: typo.labelLarge.text),
       );
     }
 
@@ -262,7 +262,7 @@ class _WidthPickerState extends State<WidthPicker> {
                   Expanded(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: colors.surfaceContainerLow,
+                        color: colors.fillSubtle,
                         borderRadius: .circular(context.theme.radii.sm),
                       ),
                       child: segment(percent),

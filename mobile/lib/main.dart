@@ -120,9 +120,12 @@ class Moodiary extends ConsumerWidget {
       .dark => Brightness.dark,
       .system => MediaQuery.platformBrightnessOf(context),
     };
-    final theme = brightness == Brightness.dark
-        ? settings.darkTheme
-        : settings.lightTheme;
+    final theme = switch ((brightness, MediaQuery.highContrastOf(context))) {
+      (Brightness.light, false) => settings.lightTheme,
+      (Brightness.light, true) => settings.highContrastLightTheme,
+      (Brightness.dark, false) => settings.darkTheme,
+      (Brightness.dark, true) => settings.highContrastDarkTheme,
+    };
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
     final router = ref.watch(appRouterProvider);
     return MuiApp.router(

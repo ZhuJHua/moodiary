@@ -57,7 +57,7 @@ void main() {
         .first;
     final decoration =
         tester.widget<Container>(mark).decoration! as ShapeDecoration;
-    expect(decoration.color, theme.colors.inverseSurface);
+    expect(decoration.color, theme.colors.inverse);
     expect(
       (decoration.shape as StadiumBorder).side.color,
       const Color(0xFFFFC107),
@@ -82,26 +82,24 @@ void main() {
     expect(find.text('99+'), findsNothing);
     expect(tester.getSemantics(find.byWidget(child)).id, node);
   });
-  testWidgets('dot size, error role and unfilled inline count', (tester) async {
+  testWidgets('dot, error role and unfilled inline count', (tester) async {
     final theme = buildMuiTheme(brightness: .light);
-    for (final size in [null, 7.0]) {
-      await tester.pumpWidget(
-        MuiTestApp(
-          theme: theme,
-          home: Center(child: MBadge(dotSize: size)),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final mark = find.descendant(
-        of: find.byType(MBadge),
-        matching: find.byType(Container),
-      );
-      expect(tester.getSize(mark), Size.square(size ?? 8));
-      expect(
-        (tester.widget<Container>(mark).decoration! as ShapeDecoration).color,
-        theme.colors.error,
-      );
-    }
+    await tester.pumpWidget(
+      MuiTestApp(
+        theme: theme,
+        home: const Center(child: MBadge()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final mark = find.descendant(
+      of: find.byType(MBadge),
+      matching: find.byType(Container),
+    );
+    expect(tester.getSize(mark), const Size.square(8));
+    expect(
+      (tester.widget<Container>(mark).decoration! as ShapeDecoration).color,
+      theme.colors.danger.text,
+    );
     await tester.pumpWidget(
       MuiTestApp(
         theme: theme,

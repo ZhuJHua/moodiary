@@ -326,7 +326,7 @@ class _FilterTitle extends ConsumerWidget {
       mainAxisSize: .min,
       children: [
         if (filter.tagName != null) ...[
-          Icon(LucideIcons.hash, size: 16, color: scheme.onSurfaceVariant),
+          Icon(LucideIcons.hash, size: 16, color: scheme.textMuted),
           const SizedBox(width: 8),
         ] else if (dot != null) ...[
           Container(
@@ -341,7 +341,7 @@ class _FilterTitle extends ConsumerWidget {
             height: 9,
             decoration: BoxDecoration(
               shape: .circle,
-              border: .all(color: scheme.outline, width: 1.4),
+              border: .all(color: scheme.border, width: 1.4),
             ),
           ),
           const SizedBox(width: 8),
@@ -351,7 +351,7 @@ class _FilterTitle extends ConsumerWidget {
           const SizedBox(width: 8),
           Text(
             context.l10n.diary.searchResult(count: count),
-            style: context.theme.typography.labelSmall.onSurfaceVariant,
+            style: context.theme.typography.labelSmall.textMuted,
           ),
         ],
       ],

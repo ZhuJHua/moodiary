@@ -139,14 +139,7 @@ class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
                                 : SizedBox.square(
                                     dimension: 48,
                                     child: Center(
-                                      child: SizedBox.square(
-                                        dimension: 22,
-                                        child: ExcludeSemantics(
-                                          child: MSelectMark(
-                                            selected: selected,
-                                          ),
-                                        ),
-                                      ),
+                                      child: MSelectMark(selected: selected),
                                     ),
                                   ),
                           ),
@@ -197,7 +190,7 @@ class _Preview extends StatelessWidget {
       child: AnimatedOpacity(
         opacity: dim ? 0.3 : 1,
         duration: const Duration(milliseconds: 150),
-        child: Icon(data, size: 20, color: colors.onSurface),
+        child: Icon(data, size: 20, color: colors.text),
       ),
     );
     return Padding(
@@ -220,7 +213,7 @@ class _Preview extends StatelessWidget {
               width: 1,
               height: 22,
               margin: const .symmetric(horizontal: 4),
-              color: colors.outlineVariant,
+              color: colors.divider,
             ),
           icon(LucideIcons.chevronDown),
         ],

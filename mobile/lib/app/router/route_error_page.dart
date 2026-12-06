@@ -25,25 +25,25 @@ class RouteErrorPage extends StatelessWidget {
               Icon(
                 LucideIcons.compass,
                 size: 48,
-                color: theme.colors.onSurfaceVariant,
+                color: theme.colors.textMuted,
               ),
               const Gap(16),
               Text(
                 l10n.app.routeErrorTitle,
-                style: theme.typography.titleMedium.emphasized.onSurface,
+                style: theme.typography.titleMedium.emphasized.text,
               ),
               const Gap(8),
               Text(
                 uri.toString(),
                 textAlign: .center,
-                style: theme.typography.bodySmall.onSurfaceVariant,
+                style: theme.typography.bodySmall.textMuted,
               ),
               if (kDebugMode && error != null) ...[
                 const Gap(8),
                 Text(
                   '$error',
                   textAlign: .center,
-                  style: theme.typography.bodySmall.error,
+                  style: theme.typography.bodySmall.dangerText,
                 ),
               ],
               const Gap(24),

@@ -115,23 +115,23 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
     return Container(
       padding: const .symmetric(horizontal: 20, vertical: 24),
       decoration: BoxDecoration(
-        color: theme.colors.surfaceContainerLow,
+        color: theme.colors.fillSubtle,
         borderRadius: .circular(16),
-        border: .all(color: theme.colors.outlineVariant),
+        border: .all(color: theme.colors.divider),
       ),
       child: Column(
         children: [
-          Icon(LucideIcons.type, size: 30, color: theme.colors.primary),
+          Icon(LucideIcons.type, size: 30, color: theme.colors.textMuted),
           const SizedBox(height: 10),
           Text(
             l10n.export.noPdfFontTitle,
-            style: theme.typography.titleSmall.onSurface,
+            style: theme.typography.titleSmall.text,
           ),
           const SizedBox(height: 6),
           Text(
             l10n.export.noPdfFontMessage,
             textAlign: .center,
-            style: theme.typography.bodySmall.onSurfaceVariant,
+            style: theme.typography.bodySmall.textMuted,
           ),
         ],
       ),
@@ -155,7 +155,7 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
         title: font.fontFamily,
         selected: selected,
         trailing: selected
-            ? Icon(LucideIcons.check, color: theme.colors.onSecondaryContainer)
+            ? Icon(LucideIcons.check, color: theme.colors.onSelected)
             : null,
         onTap: selectFont,
       ),

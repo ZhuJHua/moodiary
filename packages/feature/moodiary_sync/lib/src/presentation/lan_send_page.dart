@@ -123,10 +123,7 @@ class _LanSendPageState extends ConsumerState<LanSendPage> {
 
   Widget _sectionLabel(BuildContext context, String text) => Padding(
     padding: const .only(bottom: 10),
-    child: Text(
-      text,
-      style: context.theme.typography.labelLarge.onSurfaceVariant,
-    ),
+    child: Text(text, style: context.theme.typography.labelLarge.textMuted),
   );
 
   @override
@@ -138,7 +135,7 @@ class _LanSendPageState extends ConsumerState<LanSendPage> {
         children: [
           Text(
             context.l10n.sync.lanSendIntro,
-            style: context.theme.typography.bodySmall.onSurfaceVariant,
+            style: context.theme.typography.bodySmall.textMuted,
           ),
           const SizedBox(height: 20),
           _sectionLabel(context, context.l10n.sync.lanNearbyDevices),
@@ -166,7 +163,7 @@ class _LanSendPageState extends ConsumerState<LanSendPage> {
           Center(
             child: Text(
               context.l10n.sync.lanPinHint,
-              style: context.theme.typography.bodySmall.onSurfaceVariant,
+              style: context.theme.typography.bodySmall.textMuted,
             ),
           ),
           const SizedBox(height: 24),
@@ -217,7 +214,7 @@ class _PeerList extends StatelessWidget {
       return Container(
         padding: const .symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
+          color: scheme.fillSubtle,
           borderRadius: .circular(16),
         ),
         child: Row(
@@ -227,7 +224,7 @@ class _PeerList extends StatelessWidget {
             Expanded(
               child: Text(
                 context.l10n.sync.lanSearching,
-                style: context.theme.typography.bodySmall.onSurfaceVariant,
+                style: context.theme.typography.bodySmall.textMuted,
               ),
             ),
           ],
@@ -273,7 +270,7 @@ class _PeerTile extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 150),
       decoration: BoxDecoration(
-        color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
+        color: selected ? scheme.selected : scheme.fillSubtle,
         borderRadius: .circular(16),
       ),
       child: MInkWell(
@@ -288,14 +285,12 @@ class _PeerTile extends StatelessWidget {
                 height: 40,
                 decoration: BoxDecoration(
                   shape: .circle,
-                  color: selected
-                      ? scheme.primary
-                      : scheme.surfaceContainerHigh,
+                  color: selected ? scheme.accent : scheme.fillStrong,
                 ),
                 child: Icon(
                   LucideIcons.smartphone,
                   size: 20,
-                  color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+                  color: selected ? scheme.onAccent : scheme.textMuted,
                 ),
               ),
               const SizedBox(width: 12),
@@ -308,16 +303,16 @@ class _PeerTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: .ellipsis,
                       style: selected
-                          ? typography.titleSmall.onPrimaryContainer
-                          : typography.titleSmall.onSurface,
+                          ? typography.titleSmall.onSelected
+                          : typography.titleSmall.text,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       address,
                       style:
                           (selected
-                                  ? typography.bodySmall.onPrimaryContainer
-                                  : typography.bodySmall.onSurfaceVariant)
+                                  ? typography.bodySmall.onSelected
+                                  : typography.bodySmall.textMuted)
                               .copyWith(fontFamily: 'monospace'),
                     ),
                     if (!peer.compatible) ...[
@@ -326,14 +321,14 @@ class _PeerTile extends StatelessWidget {
                         context.l10n.sync.lanPeerIncompatible(
                           version: lanDisplayVersion(peer.version),
                         ),
-                        style: typography.bodySmall.error,
+                        style: typography.bodySmall.dangerText,
                       ),
                     ],
                   ],
                 ),
               ),
               if (selected)
-                Icon(LucideIcons.circleCheck, color: scheme.onPrimaryContainer),
+                Icon(LucideIcons.circleCheck, color: scheme.onSelected),
             ],
           ),
         ),
@@ -364,7 +359,7 @@ class _ProgressCard extends StatelessWidget {
       key: const ValueKey('progress'),
       padding: const .all(16),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
+        color: scheme.fillSubtle,
         borderRadius: .circular(16),
       ),
       child: Column(
@@ -374,12 +369,12 @@ class _ProgressCard extends StatelessWidget {
             children: [
               const MSpinner(size: MSpinner.sm),
               const SizedBox(width: 12),
-              Text(label, style: typography.titleSmall.onSurface),
+              Text(label, style: typography.titleSmall.text),
               const Spacer(),
               if (phase == .uploading && total != null && total > 0)
                 Text(
                   '${(sent / total * 100).clamp(0, 100).toStringAsFixed(0)}%',
-                  style: typography.titleSmall.primary.copyWith(
+                  style: typography.titleSmall.accentText.copyWith(
                     fontFeatures: const [.tabularFigures()],
                   ),
                 ),
@@ -396,7 +391,7 @@ class _ProgressCard extends StatelessWidget {
               total != null
                   ? '${lanFmtBytes(sent)} / ${lanFmtBytes(total)}'
                   : lanFmtBytes(sent),
-              style: typography.bodySmall.onSurfaceVariant,
+              style: typography.bodySmall.textMuted,
             ),
           ],
         ],
@@ -417,10 +412,10 @@ class _ResultCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
     final ok = context.theme.status(.success);
-    final background = success ? ok.container : scheme.errorContainer;
+    final background = success ? ok.subtle : scheme.danger.subtle;
     final style = success
-        ? context.theme.typography.bodyMedium.withColor(ok.onContainer)
-        : context.theme.typography.bodyMedium.onErrorContainer;
+        ? context.theme.typography.bodyMedium.withColor(ok.onSubtle)
+        : context.theme.typography.bodyMedium.onDangerSubtle;
     return Container(
       key: ValueKey(success ? 'result' : 'error'),
       padding: const .all(16),

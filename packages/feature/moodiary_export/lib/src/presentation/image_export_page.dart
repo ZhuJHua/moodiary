@@ -251,10 +251,9 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
                 height: 52,
                 child: MButton(
                   label: l10n.share.share,
-                  onPressed: _bands.isEmpty || _busy ? null : _share,
-                  icon: _busy
-                      ? const MSpinner(size: MSpinner.sm)
-                      : const Icon(LucideIcons.share2, size: 18),
+                  busy: _busy,
+                  onPressed: _bands.isEmpty ? null : _share,
+                  icon: const Icon(LucideIcons.share2, size: 18),
                 ),
               ),
             ),
@@ -275,7 +274,7 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
                 ? l10n.share.empty
                 : l10n.share.renderFailed(error: '$_error'),
             textAlign: .center,
-            style: context.theme.typography.bodyMedium.onSurfaceVariant,
+            style: context.theme.typography.bodyMedium.textMuted,
           ),
         ),
       );
@@ -289,7 +288,7 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
             const SizedBox(height: 16),
             Text(
               l10n.share.rendering,
-              style: context.theme.typography.bodyMedium.onSurfaceVariant,
+              style: context.theme.typography.bodyMedium.textMuted,
             ),
           ],
         ),
@@ -297,7 +296,7 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
     }
 
     return ColoredBox(
-      color: scheme.surfaceContainerHigh,
+      color: scheme.fillStrong,
       child: LayoutBuilder(
         builder: (context, constraints) {
           const padding = EdgeInsets.fromLTRB(24, 20, 24, 24);

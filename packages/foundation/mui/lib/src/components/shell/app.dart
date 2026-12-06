@@ -87,8 +87,8 @@ class _MuiAppState extends State<MuiApp> {
   @override
   Widget build(BuildContext context) {
     final colors = widget.theme.colors;
-    final color = widget.theme.isDark ? colors.surface : colors.primary;
-    final textStyle = widget.theme.typography.bodyMedium.onSurface;
+    final color = widget.theme.isDark ? colors.background : colors.accent;
+    final textStyle = widget.theme.typography.bodyMedium.text;
     final router = widget.routerConfig;
     final app = router == null
         ? WidgetsApp(
@@ -128,7 +128,8 @@ class _MuiScrollBehavior extends ScrollBehavior {
   const _MuiScrollBehavior();
 
   @override
-  TargetPlatform getPlatform(BuildContext context) => context.theme.platform;
+  TargetPlatform getPlatform(BuildContext context) =>
+      MuiTheme.read(context).platform;
 
   @override
   Widget buildScrollbar(
@@ -138,20 +139,16 @@ class _MuiScrollBehavior extends ScrollBehavior {
   ) {
     if (axisDirectionToAxis(details.direction) == Axis.horizontal) return child;
     final theme = context.theme;
-    return switch (theme.platform) {
-      TargetPlatform.linux ||
-      TargetPlatform.macOS ||
-      TargetPlatform.windows => RawScrollbar(
-        controller: details.controller,
-        thickness: theme.density.scrollbarThickness,
-        thumbColor: theme.colors.secondary.withValues(alpha: 0.4),
-        radius: const Radius.circular(2),
-        minThumbLength: 48,
-        mainAxisMargin: 24,
-        child: child,
-      ),
-      _ => child,
-    };
+    if (!theme.platform.isDesktop) return child;
+    return RawScrollbar(
+      controller: details.controller,
+      thickness: theme.density.scrollbarThickness,
+      thumbColor: theme.colors.textMuted.withValues(alpha: 0.4),
+      radius: const Radius.circular(2),
+      minThumbLength: 48,
+      mainAxisMargin: 24,
+      child: child,
+    );
   }
 
   @override

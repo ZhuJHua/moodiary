@@ -1,0 +1,15 @@
+name: mui_example
+description: "Component demo for mui, run on iOS and macOS."
+version: 0.0.1
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ">=3.14.0"
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  mui: 0.0.1

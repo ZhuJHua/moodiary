@@ -17,6 +17,22 @@ class AccentPage extends ConsumerStatefulWidget {
 class _AccentPageState extends ConsumerState<AccentPage> {
   late Color _seed = Color(MoodiaryKVs.themeAccentColor.get()!);
 
+  (Brightness, Color, bool)? _previewInputs;
+  late MuiColors _preview;
+
+  MuiColors _previewColors(Brightness brightness, bool highContrast) {
+    final inputs = (brightness, _seed, highContrast);
+    if (inputs != _previewInputs) {
+      _preview = resolveColorScheme(
+        brightness,
+        MuiAccent.seeded(_seed),
+        contrastLevel: highContrast ? 1 : 0,
+      );
+      _previewInputs = inputs;
+    }
+    return _preview;
+  }
+
   Future<void> _pick() async {
     final picked = await MColorPicker.show(context, initialColor: _seed);
     if (picked != null) setState(() => _seed = picked);
@@ -25,19 +41,17 @@ class _AccentPageState extends ConsumerState<AccentPage> {
   Future<void> _save() async {
     final navigator = Navigator.of(context);
     MoodiaryKVs.themeAccentColor.set(_seed.toARGB32());
-    MoodiaryKVs.themeAccentMode.set(ThemeAccentMode.custom.index);
+    MoodiaryKVs.themeAccentMode.set(AccentMode.custom.index);
     await ref.read(appSettingsControllerProvider.notifier).bumpTheme();
     navigator.pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = resolveColorScheme(
+    const groupPadding = EdgeInsets.only(top: 22, bottom: 8);
+    final scheme = _previewColors(
       context.theme.brightness,
-      MuiAccent.seeded(
-        _seed,
-        style: colorStyleOf(MoodiaryKVs.themeColorStyle.get()),
-      ),
+      MediaQuery.highContrastOf(context),
     );
 
     return MScaffold(
@@ -59,73 +73,54 @@ class _AccentPageState extends ConsumerState<AccentPage> {
             _SeedCard(seed: _seed, onTap: _pick),
             const SizedBox(height: 20),
             MSwatchRow(
+              swatches: kAccentSwatches,
               selected: _seed,
               onSelected: (color) => setState(() => _seed = color),
             ),
-            _GroupLabel(context.l10n.app.accentGroupAccent),
+            MFormSection(
+              context.l10n.app.accentGroupAccent,
+              padding: groupPadding,
+            ),
             _TokenGrid(
-              columns: 2,
               tokens: [
-                (label: 'primary', color: scheme.primary, on: scheme.onPrimary),
-                (
-                  label: 'primaryContainer',
-                  color: scheme.primaryContainer,
-                  on: scheme.onPrimaryContainer,
-                ),
-                (
-                  label: 'secondary',
-                  color: scheme.secondary,
-                  on: scheme.onSecondary,
-                ),
-                (
-                  label: 'secondaryContainer',
-                  color: scheme.secondaryContainer,
-                  on: scheme.onSecondaryContainer,
-                ),
-                (
-                  label: 'tertiary',
-                  color: scheme.tertiary,
-                  on: scheme.onTertiary,
-                ),
-                (
-                  label: 'tertiaryContainer',
-                  color: scheme.tertiaryContainer,
-                  on: scheme.onTertiaryContainer,
-                ),
+                ('accent', scheme.accent),
+                ('onAccent', scheme.onAccent),
+                ('accentHover', scheme.accentHover),
+                ('accentText', scheme.accentText),
+                ('accentSubtle', scheme.accentSubtle),
+                ('focus', scheme.focus),
+                ('selection', scheme.selection),
               ],
             ),
-            _GroupLabel(context.l10n.app.accentGroupSurface),
+            MFormSection(
+              context.l10n.app.accentGroupSurface,
+              padding: groupPadding,
+            ),
             _TokenGrid(
-              columns: 4,
               tokens: [
-                (label: 'surface', color: scheme.surface, on: scheme.onSurface),
-                (
-                  label: 'low',
-                  color: scheme.surfaceContainerLow,
-                  on: scheme.onSurface,
-                ),
-                (
-                  label: 'container',
-                  color: scheme.surfaceContainer,
-                  on: scheme.onSurface,
-                ),
-                (
-                  label: 'highest',
-                  color: scheme.surfaceContainerHighest,
-                  on: scheme.onSurface,
-                ),
+                ('background', scheme.background),
+                ('fillSubtle', scheme.fillSubtle),
+                ('fill', scheme.fill),
+                ('fillStrong', scheme.fillStrong),
+                ('fillStronger', scheme.fillStronger),
+                ('raised', scheme.raised),
+                ('text', scheme.text),
+                ('textMuted', scheme.textMuted),
+                ('border', scheme.border),
+                ('divider', scheme.divider),
               ],
             ),
-            _GroupLabel(context.l10n.app.accentGroupSemantic),
+            MFormSection(
+              context.l10n.app.accentGroupSemantic,
+              padding: groupPadding,
+            ),
             _TokenGrid(
-              columns: 2,
               tokens: [
-                (label: 'error', color: scheme.error, on: scheme.onError),
-                (
-                  label: 'errorContainer',
-                  color: scheme.errorContainer,
-                  on: scheme.onErrorContainer,
-                ),
+                for (final status in MuiStatus.values) ...[
+                  ('${status.name}.solid', scheme.status(status).solid),
+                  ('${status.name}.subtle', scheme.status(status).subtle),
+                  ('${status.name}.text', scheme.status(status).text),
+                ],
               ],
             ),
           ],
@@ -148,7 +143,7 @@ class _SeedCard extends StatelessWidget {
       decoration: ShapeDecoration(
         shape: RoundedRectangleBorder(
           borderRadius: AppBorderRadius.largeBorderRadius,
-          side: BorderSide(color: scheme.outlineVariant),
+          side: BorderSide(color: scheme.divider),
         ),
       ),
       child: MInkWell(
@@ -164,7 +159,7 @@ class _SeedCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: seed,
                   borderRadius: AppBorderRadius.mediumBorderRadius,
-                  border: Border.all(color: scheme.outlineVariant),
+                  border: Border.all(color: scheme.divider),
                 ),
               ),
               const SizedBox(width: 13),
@@ -175,24 +170,18 @@ class _SeedCard extends StatelessWidget {
                   children: [
                     Text(
                       context.l10n.app.accentSeed,
-                      style:
-                          context.theme.typography.labelSmall.onSurfaceVariant,
+                      style: context.theme.typography.labelSmall.textMuted,
                     ),
                     Text(
                       hexOfColor(seed),
-                      style: context.theme.typography.titleMedium.onSurface
-                          .copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
+                      style: context.theme.typography.titleMedium.text.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ],
                 ),
               ),
-              Icon(
-                LucideIcons.pipette,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
+              Icon(LucideIcons.pipette, size: 18, color: scheme.textMuted),
             ],
           ),
         ),
@@ -201,13 +190,10 @@ class _SeedCard extends StatelessWidget {
   }
 }
 
-typedef _Token = ({String label, Color color, Color on});
-
 class _TokenGrid extends StatelessWidget {
-  final int columns;
-  final List<_Token> tokens;
+  final List<(String, Color)> tokens;
 
-  const _TokenGrid({required this.columns, required this.tokens});
+  const _TokenGrid({required this.tokens});
 
   @override
   Widget build(BuildContext context) {
@@ -216,37 +202,38 @@ class _TokenGrid extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       padding: .zero,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
         mainAxisSpacing: 6,
         crossAxisSpacing: 6,
-        childAspectRatio: columns == 2 ? 2.6 : 1.15,
+        mainAxisExtent: 70,
       ),
       itemCount: tokens.length,
       itemBuilder: (context, index) {
-        final token = tokens[index];
+        final (label, color) = tokens[index];
+        final foreground = MColors.readableOn(color);
         return Container(
           padding: const .all(9),
           decoration: BoxDecoration(
-            color: token.color,
+            color: color,
             borderRadius: AppBorderRadius.smallBorderRadius,
-            border: Border.all(color: scheme.outlineVariant),
+            border: Border.all(color: scheme.divider),
           ),
           child: Column(
             crossAxisAlignment: .start,
             mainAxisAlignment: .spaceBetween,
             children: [
               Text(
-                token.label,
+                label,
                 maxLines: 2,
                 overflow: .ellipsis,
-                style: context.theme.typography.labelSmall.emphasized.onSurface
-                    .copyWith(color: token.on),
+                style: context.theme.typography.labelSmall.emphasized.text
+                    .copyWith(color: foreground),
               ),
               Text(
-                hexOfColor(token.color),
-                style: context.theme.typography.labelSmall.onSurface.copyWith(
-                  color: token.on,
+                hexOfColor(color),
+                style: context.theme.typography.labelSmall.text.copyWith(
+                  color: foreground,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -254,24 +241,6 @@ class _TokenGrid extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _GroupLabel extends StatelessWidget {
-  final String label;
-
-  const _GroupLabel(this.label);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const .only(top: 22, bottom: 8),
-      child: Text(
-        label,
-        style: context.theme.typography.labelMedium.emphasized.onSurfaceVariant
-            .copyWith(letterSpacing: 0.6),
-      ),
     );
   }
 }

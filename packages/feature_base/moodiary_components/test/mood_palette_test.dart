@@ -38,62 +38,60 @@ double _deltaE(Color first, Color second) {
 }
 
 double _contrast(Color a, Color b) {
-  final la = a.computeLuminance(), lb = b.computeLuminance();
+  final la = Color(a.toARGB32()).computeLuminance();
+  final lb = Color(b.toARGB32()).computeLuminance();
   return (math.max(la, lb) + .05) / (math.min(la, lb) + .05);
 }
 
 void main() {
   for (final brightness in Brightness.values) {
+    final colors = buildMuiTheme(brightness: brightness).colors;
     for (final palette in MoodPalette.values) {
-      test('$palette $brightness day labels reach 4.5:1 on every fill', () {
-        for (final accent in [
-          const MuiAccent.neutral(),
-          for (final seed in [0xFF2E59A7, 0xFF6B7A3A, 0xFFB33C86, 0xFF00897B])
-            MuiAccent.seeded(Color(seed)),
-        ]) {
-          final colors = buildMuiTheme(
+      test(
+        '$palette $brightness glyphs and day labels contrast with every fill',
+        () {
+          for (final mood in DiaryMood.values) {
+            final fill = palette.color(mood, colors);
+            expect(
+              _contrast(fill, palette.onColor(mood, colors)),
+              greaterThanOrEqualTo(3),
+              reason: '$mood glyph',
+            );
+            expect(
+              _contrast(fill, palette.textColor(mood, colors)),
+              greaterThanOrEqualTo(4.5),
+              reason: '$mood day label',
+            );
+          }
+        },
+      );
+      test('$palette $brightness keeps adjacent moods distinct', () {
+        final fills = [
+          for (final mood in DiaryMood.values) palette.color(mood, colors),
+        ];
+        for (var i = 1; i < fills.length; i++) {
+          expect(
+            _deltaE(fills[i - 1], fills[i]),
+            greaterThan(13),
+            reason: '${DiaryMood.values[i - 1]} -> ${DiaryMood.values[i]}',
+          );
+        }
+      });
+      test('$palette $brightness keeps its colors across accents', () {
+        for (final swatch in kAccentSwatches) {
+          final seeded = buildMuiTheme(
             brightness: brightness,
-            accent: accent,
+            accent: MuiAccent.seeded(swatch),
           ).colors;
           for (final mood in DiaryMood.values) {
             expect(
-              _contrast(
-                palette.color(mood, colors),
-                palette.textColor(mood, colors),
-              ),
-              greaterThanOrEqualTo(4.5),
-              reason: '$accent $mood',
+              palette.color(mood, seeded),
+              palette.color(mood, colors),
+              reason: '$mood $swatch',
             );
           }
         }
       });
-      for (final seed in [
-        0xFF2E59A7,
-        0xFF6B7A3A,
-        0xFFB33C86,
-        0xFF6750A4,
-        0xFF00897B,
-      ]) {
-        test(
-          '$palette $brightness seed ${seed.toRadixString(16)} keeps adjacent moods distinct',
-          () {
-            final colors = buildMuiTheme(
-              brightness: brightness,
-              accent: MuiAccent.seeded(Color(seed)),
-            ).colors;
-            final fills = [
-              for (final mood in DiaryMood.values) palette.color(mood, colors),
-            ];
-            for (var i = 0; i < fills.length - 1; i++) {
-              expect(
-                _deltaE(fills[i], fills[i + 1]),
-                greaterThanOrEqualTo(13),
-                reason: '${DiaryMood.values[i]} -> ${DiaryMood.values[i + 1]}',
-              );
-            }
-          },
-        );
-      }
     }
   }
 }

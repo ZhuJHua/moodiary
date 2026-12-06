@@ -70,13 +70,13 @@ class MLineChart extends StatelessWidget {
                         yMax: yMax,
                         baseline: baseline,
                         plot: plot,
-                        grid: colors.outlineVariant,
-                        line: colors.onSurfaceVariant,
-                        ring: ringColor ?? colors.surfaceContainerLow,
+                        grid: colors.divider,
+                        line: colors.textMuted,
+                        ring: ringColor ?? colors.fillSubtle,
                         pointColors: [
                           for (var i = 0; i < values.length; i++)
                             values[i] == null
-                                ? colors.outline
+                                ? colors.border
                                 : pointColor(i, values[i]!),
                         ],
                       ),
@@ -105,11 +105,8 @@ class MLineChart extends StatelessWidget {
                           child: Text(
                             label,
                             maxLines: 1,
-                            style: context
-                                .theme
-                                .typography
-                                .labelSmall
-                                .onSurfaceVariant,
+                            style:
+                                context.theme.typography.labelSmall.textMuted,
                           ),
                         ),
                       ),

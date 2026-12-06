@@ -179,7 +179,7 @@ class _CategoryDrawerState extends ConsumerState<CategoryDrawer> {
                   padding: const .symmetric(horizontal: 16, vertical: 12),
                   child: Text(
                     context.l10n.diary.drawerNoMatch,
-                    style: context.theme.typography.bodyMedium.onSurfaceVariant,
+                    style: context.theme.typography.bodyMedium.textMuted,
                   ),
                 ),
             ],
@@ -206,10 +206,7 @@ class _SectionHeader extends StatelessWidget {
     padding: const .fromLTRB(16, 4, 16, 6),
     child: Row(
       children: [
-        Text(
-          label,
-          style: context.theme.typography.labelMedium.onSurfaceVariant,
-        ),
+        Text(label, style: context.theme.typography.labelMedium.textMuted),
         const Spacer(),
         SizedBox.square(
           dimension: 40,
@@ -232,10 +229,7 @@ class _EmptyHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const .fromLTRB(28, 0, 28, 8),
-    child: Text(
-      label,
-      style: context.theme.typography.bodySmall.onSurfaceVariant,
-    ),
+    child: Text(label, style: context.theme.typography.bodySmall.textMuted),
   );
 }
 
@@ -282,7 +276,7 @@ class _Tile extends StatelessWidget {
                     width: 3,
                     height: 20,
                     decoration: BoxDecoration(
-                      color: color ?? colors.onSurface,
+                      color: color ?? colors.text,
                       borderRadius: const .all(.circular(1.5)),
                     ),
                   ),
@@ -301,8 +295,8 @@ class _Tile extends StatelessWidget {
                           maxLines: 1,
                           overflow: .ellipsis,
                           style: selected
-                              ? typo.bodyLarge.emphasized.onSurface
-                              : typo.bodyLarge.onSurfaceVariant,
+                              ? typo.bodyLarge.emphasized.text
+                              : typo.bodyLarge.textMuted,
                         ),
                       ),
                       if (syncing) ...[
@@ -310,7 +304,7 @@ class _Tile extends StatelessWidget {
                         Icon(
                           LucideIcons.cloudUpload,
                           size: 14,
-                          color: colors.primary,
+                          color: colors.textMuted,
                         ),
                       ],
                       if (count != null) ...[
@@ -319,8 +313,8 @@ class _Tile extends StatelessWidget {
                           '$count',
                           style:
                               (selected
-                                      ? typo.labelMedium.emphasized.onSurface
-                                      : typo.labelMedium.onSurfaceVariant)
+                                      ? typo.labelMedium.emphasized.text
+                                      : typo.labelMedium.textMuted)
                                   .copyWith(
                                     fontFeatures: const [.tabularFigures()],
                                   ),
@@ -351,10 +345,7 @@ class _PendingTile extends StatelessWidget {
         children: [
           const MSpinner(size: MSpinner.xs),
           const SizedBox(width: 12),
-          Text(
-            label,
-            style: context.theme.typography.bodyMedium.onSurfaceVariant,
-          ),
+          Text(label, style: context.theme.typography.bodyMedium.textMuted),
         ],
       ),
     );
@@ -375,7 +366,7 @@ class _Swatch extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         shape: .circle,
-        border: color == null ? .all(color: colors.outline, width: 1.4) : null,
+        border: color == null ? .all(color: colors.border, width: 1.4) : null,
       ),
     );
   }

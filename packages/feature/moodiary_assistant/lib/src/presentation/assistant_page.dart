@@ -74,7 +74,7 @@ class _SelectableReplyState extends State<_SelectableReply> {
       delegate: _delegate,
       child: AssistantMarkdown(
         widget.text,
-        style: context.theme.typography.bodyMedium.onSurface,
+        style: context.theme.typography.bodyMedium.text,
       ),
     ),
   );
@@ -1557,7 +1557,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
               padding: const .all(12),
               child: Icon(
                 LucideIcons.ellipsisVertical,
-                color: context.theme.colors.onSurfaceVariant,
+                color: context.theme.colors.textMuted,
               ),
             ),
           ),
@@ -1639,12 +1639,12 @@ class _CompactionNoticeChip extends StatelessWidget {
             children: [
               Text(
                 l10n.assistant.compactionSheetNote,
-                style: sheetContext.theme.typography.bodySmall.onSurfaceVariant,
+                style: sheetContext.theme.typography.bodySmall.textMuted,
               ),
               const SizedBox(height: 12),
               Text(
                 summary.isEmpty ? '—' : summary,
-                style: sheetContext.theme.typography.bodyMedium.onSurface,
+                style: sheetContext.theme.typography.bodyMedium.text,
               ),
             ],
           ),
@@ -1669,12 +1669,12 @@ class _DisclaimerGate extends StatelessWidget {
         child: Column(
           mainAxisSize: .min,
           children: [
-            Icon(LucideIcons.shield, size: 56, color: scheme.primary),
+            Icon(LucideIcons.shield, size: 56, color: scheme.textMuted),
             const SizedBox(height: 16),
             Text(
               l10n.assistant.disclaimerGateTitle,
               textAlign: .center,
-              style: context.theme.typography.titleMedium.onSurface,
+              style: context.theme.typography.titleMedium.text,
             ),
             const SizedBox(height: 20),
             MButton(
@@ -1729,7 +1729,11 @@ class _ModelChip extends StatelessWidget {
             mainAxisSize: .min,
             children: [
               if (providerMissing)
-                Icon(LucideIcons.triangleAlert, size: 16, color: scheme.error)
+                Icon(
+                  LucideIcons.triangleAlert,
+                  size: 16,
+                  color: scheme.danger.text,
+                )
               else if (provider != null)
                 ProviderLogo(
                   logoUrl: ProviderLogo.urlOf(provider.presetId),
@@ -1744,30 +1748,23 @@ class _ModelChip extends StatelessWidget {
                   maxLines: 1,
                   overflow: .ellipsis,
                   style: broken
-                      ? typography.labelSmall.error
-                      : typography.labelSmall.onSurface,
+                      ? typography.labelSmall.dangerText
+                      : typography.labelSmall.text,
                 ),
               ),
               if (modelMissing) ...[
                 const SizedBox(width: 6),
                 Text(
                   l10n.assistant.modelNotInCatalog,
-                  style: typography.labelSmall.error,
+                  style: typography.labelSmall.dangerText,
                 ),
               ] else if (catalogMissing) ...[
                 const SizedBox(width: 6),
-                Icon(
-                  LucideIcons.cloudOff,
-                  size: 14,
-                  color: scheme.onSurfaceVariant,
-                ),
+                Icon(LucideIcons.cloudOff, size: 14, color: scheme.textMuted),
               ],
               if (levelLabel.isNotEmpty) ...[
                 const SizedBox(width: 6),
-                Text(
-                  '· $levelLabel',
-                  style: typography.labelSmall.onSurfaceVariant,
-                ),
+                Text('· $levelLabel', style: typography.labelSmall.textMuted),
               ],
             ],
           ),
@@ -1800,13 +1797,13 @@ class _EmptyConversation extends StatelessWidget {
           children: [
             Text(
               greeting,
-              style: context.theme.typography.titleLarge.emphasized.onSurface,
+              style: context.theme.typography.titleLarge.emphasized.text,
             ),
             const SizedBox(height: 6),
             Text(
               l10n.assistant.emptySubtitle,
               textAlign: .center,
-              style: context.theme.typography.bodyMedium.onSurfaceVariant,
+              style: context.theme.typography.bodyMedium.textMuted,
             ),
           ],
         ),
@@ -1831,7 +1828,7 @@ class _StatusBanner extends StatelessWidget {
     final scheme = context.theme.colors;
     final typography = context.theme.typography.bodyMedium;
     return MSurface(
-      color: error ? scheme.errorContainer : scheme.secondaryContainer,
+      color: error ? scheme.danger.subtle : scheme.selected,
       onTap: onTap,
       child: Padding(
         padding: const .all(12),
@@ -1839,17 +1836,15 @@ class _StatusBanner extends StatelessWidget {
           children: [
             Icon(
               LucideIcons.triangleAlert,
-              color: error
-                  ? scheme.onErrorContainer
-                  : scheme.onSecondaryContainer,
+              color: error ? scheme.danger.onSubtle : scheme.onSelected,
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 text,
                 style: error
-                    ? typography.onErrorContainer
-                    : typography.onSecondaryContainer,
+                    ? typography.onDangerSubtle
+                    : typography.onSelected,
               ),
             ),
           ],
@@ -2156,15 +2151,18 @@ class _ComposerImagePreview extends StatelessWidget {
                   onTap: onRemove,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest,
+                      color: scheme.fillStronger,
                       shape: .circle,
-                      border: .all(color: scheme.surfaceContainer, width: 2),
+                      border: .all(
+                        color: context.theme.colors.raised,
+                        width: 2,
+                      ),
                     ),
                     padding: const .all(2),
                     child: Icon(
                       LucideIcons.x,
                       size: 15,
-                      color: scheme.onSurfaceVariant,
+                      color: scheme.textMuted,
                     ),
                   ),
                 ),
@@ -2192,8 +2190,8 @@ Size? _imageBox(String path, BoxConstraints limit) {
 Widget _brokenImage(MuiColors scheme, double size) => Container(
   width: size,
   height: size,
-  color: scheme.surfaceContainerHighest,
-  child: Icon(LucideIcons.imageOff, color: scheme.onSurfaceVariant),
+  color: scheme.fillStronger,
+  child: Icon(LucideIcons.imageOff, color: scheme.textMuted),
 );
 
 class _UserBubble extends StatelessWidget {
@@ -2234,7 +2232,7 @@ class _UserBubble extends StatelessWidget {
         ClipRRect(
           borderRadius: .circular(14),
           child: ColoredBox(
-            color: scheme.surfaceContainerHighest,
+            color: scheme.fillStronger,
             child: ConstrainedBox(
               constraints: limit,
               child: Image.file(
@@ -2256,7 +2254,7 @@ class _UserBubble extends StatelessWidget {
           constraints: BoxConstraints(maxWidth: maxWidth),
           padding: const .symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerHigh,
+            color: scheme.fillStrong,
             borderRadius: const .only(
               topLeft: .circular(16),
               topRight: .circular(16),
@@ -2265,10 +2263,7 @@ class _UserBubble extends StatelessWidget {
             ),
           ),
           child: MSelectionArea(
-            child: Text(
-              text,
-              style: context.theme.typography.bodyMedium.onSurface,
-            ),
+            child: Text(text, style: context.theme.typography.bodyMedium.text),
           ),
         ),
       );
@@ -2440,7 +2435,7 @@ class AssistantBubble extends StatelessWidget {
               ? null
               : (context) => AssistantMarkdown(
                   reasoning,
-                  style: context.theme.typography.bodySmall.onSurfaceVariant,
+                  style: context.theme.typography.bodySmall.textMuted,
                 ),
         ),
       ..._toolRows(context, l10n),
@@ -2486,7 +2481,7 @@ class AssistantBubble extends StatelessWidget {
                   padding: const .symmetric(horizontal: 6, vertical: 4),
                   child: Text(
                     l10n.assistant.truncatedNotice,
-                    style: context.theme.typography.labelSmall.onSurfaceVariant,
+                    style: context.theme.typography.labelSmall.textMuted,
                   ),
                 ),
                 _BubbleActionButton(
@@ -2499,14 +2494,14 @@ class AssistantBubble extends StatelessWidget {
                 Padding(
                   padding: const .symmetric(horizontal: 6, vertical: 4),
                   child: DefaultTextStyle.merge(
-                    style: context.theme.typography.labelSmall.onSurfaceVariant,
+                    style: context.theme.typography.labelSmall.textMuted,
                     child: Row(
                       mainAxisSize: .min,
                       children: [
                         Icon(
                           LucideIcons.arrowUp,
                           size: 13,
-                          color: scheme.onSurfaceVariant,
+                          color: scheme.textMuted,
                         ),
                         const SizedBox(width: 2),
                         Text(_compactTokens(inputTokens)),
@@ -2514,7 +2509,7 @@ class AssistantBubble extends StatelessWidget {
                         Icon(
                           LucideIcons.arrowDown,
                           size: 13,
-                          color: scheme.onSurfaceVariant,
+                          color: scheme.textMuted,
                         ),
                         const SizedBox(width: 2),
                         Text(_compactTokens(outputTokens)),
@@ -2589,12 +2584,9 @@ class _BubbleActionButton extends StatelessWidget {
         child: Row(
           mainAxisSize: .min,
           children: [
-            Icon(icon, size: 14, color: scheme.onSurfaceVariant),
+            Icon(icon, size: 14, color: scheme.textMuted),
             const SizedBox(width: 4),
-            Text(
-              label,
-              style: context.theme.typography.bodySmall.onSurfaceVariant,
-            ),
+            Text(label, style: context.theme.typography.bodySmall.textMuted),
           ],
         ),
       ),
@@ -2779,10 +2771,7 @@ class _HistoryGroupLabel extends StatelessWidget {
     };
     return Padding(
       padding: const .fromLTRB(16, 18, 16, 4),
-      child: Text(
-        label,
-        style: context.theme.typography.labelSmall.onSurfaceVariant,
-      ),
+      child: Text(label, style: context.theme.typography.labelSmall.textMuted),
     );
   }
 }
@@ -2867,16 +2856,16 @@ class _EmptySessionsState extends ConsumerState<_EmptySessions> {
       child: Column(
         mainAxisSize: .min,
         children: [
-          Icon(icon, size: 48, color: scheme.onSurfaceVariant),
+          Icon(icon, size: 48, color: scheme.textMuted),
           const SizedBox(height: 12),
-          Text(title, style: context.theme.typography.titleMedium.onSurface),
+          Text(title, style: context.theme.typography.titleMedium.text),
           const SizedBox(height: 24),
           MButton(label: actionLabel, onPressed: action),
           if (!connected) ...[
             const SizedBox(height: 4),
             MButton(
               variant: .plain,
-              foregroundColor: scheme.onSurfaceVariant,
+              foregroundColor: scheme.textMuted,
               label: l10n.assistant.hideAssistant,
               onPressed: _hideAssistant,
             ),
@@ -2928,7 +2917,7 @@ class _SessionTile extends StatelessWidget {
       confirmDismiss: (_) => _confirmDelete(context),
       onDismissed: (_) => onDelete(),
       background: ColoredBox(
-        color: scheme.errorContainer,
+        color: scheme.danger.subtle,
         child: Align(
           alignment: .centerRight,
           child: Padding(
@@ -2936,7 +2925,7 @@ class _SessionTile extends StatelessWidget {
             child: Icon(
               LucideIcons.trash2,
               size: 20,
-              color: scheme.onErrorContainer,
+              color: scheme.danger.onSubtle,
             ),
           ),
         ),
@@ -2952,11 +2941,11 @@ class _SessionTile extends StatelessWidget {
                   _sessionTitle(session, l10n),
                   maxLines: 1,
                   overflow: .ellipsis,
-                  style: typography.bodyMedium.onSurface,
+                  style: typography.bodyMedium.text,
                 ),
               ),
               const SizedBox(width: 12),
-              Text(_time(), style: typography.labelSmall.onSurfaceVariant),
+              Text(_time(), style: typography.labelSmall.textMuted),
             ],
           ),
         ),

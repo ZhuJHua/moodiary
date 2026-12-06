@@ -1,6 +1,6 @@
 import 'package:mui/mui.dart';
 
-enum MSurfaceLevel { lowest, low, container, high, highest }
+enum MSurfaceLevel { lowest, low, container, high, highest, raised }
 
 class MSurface extends StatelessWidget {
   const MSurface({
@@ -79,15 +79,14 @@ class MSurface extends StatelessWidget {
     final fill =
         color ??
         switch (level) {
-          .lowest => colors.surfaceContainerLowest,
-          .low => colors.surfaceContainerLow,
-          .container => colors.surfaceContainer,
-          .high => colors.surfaceContainerHigh,
-          .highest => colors.surfaceContainerHighest,
+          .lowest => colors.background,
+          .low => colors.fillSubtle,
+          .container => colors.fill,
+          .high => colors.fillStrong,
+          .highest => colors.fillStronger,
+          .raised => colors.raised,
         };
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : theme.motion.themeSwitch;
+    final duration = context.motion(theme.motion.themeSwitch);
     Widget body = Padding(padding: padding, child: child);
     if (onTap != null || onLongPress != null) {
       body = MInkWell(
@@ -111,9 +110,9 @@ class MSurface extends StatelessWidget {
         tween: DecorationTween(
           end: BoxDecoration(
             borderRadius: corners,
-            border: _outlined
+            border: _outlined || _floating
                 ? Border.all(
-                    color: colors.outlineVariant,
+                    color: colors.divider,
                     width:
                         borderWidth ??
                         1 / MediaQuery.devicePixelRatioOf(context),
@@ -161,9 +160,9 @@ class MSurface extends StatelessWidget {
           color: fill,
           child: AnimatedDefaultTextStyle(
             duration: duration,
-            style: theme.typography.bodyMedium.onSurface,
+            style: theme.typography.bodyMedium.text,
             child: IconTheme.merge(
-              data: IconThemeData(color: colors.onSurface),
+              data: IconThemeData(color: colors.text),
               child: body,
             ),
           ),

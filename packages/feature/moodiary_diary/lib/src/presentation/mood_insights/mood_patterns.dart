@@ -24,7 +24,7 @@ class MoodDistribution extends StatelessWidget {
                 width: 48,
                 child: Text(
                   mood.label(context),
-                  style: context.theme.typography.bodySmall.onSurface,
+                  style: context.theme.typography.bodySmall.text,
                 ),
               ),
               Expanded(
@@ -60,8 +60,9 @@ class MoodDistribution extends StatelessWidget {
                               .toString(),
                   ),
                   textAlign: .end,
-                  style: context.theme.typography.labelSmall.onSurfaceVariant
-                      .copyWith(fontFeatures: const [.tabularFigures()]),
+                  style: context.theme.typography.labelSmall.textMuted.copyWith(
+                    fontFeatures: const [.tabularFigures()],
+                  ),
                 ),
               ),
             ],
@@ -94,7 +95,7 @@ class MoodWeekdayPattern extends StatelessWidget {
             alignment: .centerLeft,
             child: Text(
               '3.0',
-              style: context.theme.typography.labelSmall.onSurfaceVariant,
+              style: context.theme.typography.labelSmall.textMuted,
             ),
           ),
         ),
@@ -112,7 +113,7 @@ class MoodWeekdayPattern extends StatelessWidget {
                       child: Skeleton.leaf(
                         child: Container(
                           height: 1,
-                          color: context.theme.colors.outlineVariant,
+                          color: context.theme.colors.divider,
                         ),
                       ),
                     ),

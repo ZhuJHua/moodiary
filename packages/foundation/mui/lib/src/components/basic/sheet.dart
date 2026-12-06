@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart' show Drag, Velocity, VelocityTracker;
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/icon_disc.dart';
 import 'package:mui/src/foundation/back_gesture.dart';
 
 part 'sheet_routes.dart';
@@ -51,7 +52,9 @@ abstract final class MSheet {
     final navigator = Navigator.of(context, rootNavigator: true);
     final themes = InheritedTheme.capture(from: context, to: navigator.context);
     final labels = MuiLocalizations.of(context, allowFallback: true);
-    final scrim = context.theme.colors.scrim.withValues(alpha: 0.32);
+    final scrim = context.theme.colors.scrim.withValues(
+      alpha: context.theme.states.barrierOpacity,
+    );
     if (windowClass.isAtLeast(.medium)) {
       return navigator.push(
         _CenteredSheetRoute<T>(
@@ -107,7 +110,7 @@ abstract final class MSheet {
               Container(
                 padding: const .symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
-                  color: sheetContext.theme.colors.surfaceContainerHigh,
+                  color: sheetContext.theme.colors.fillRaised,
                   borderRadius: .circular(sheetContext.theme.radii.lg),
                 ),
                 child: hero,
@@ -120,6 +123,7 @@ abstract final class MSheet {
     );
   }
 
+  /// A choice list: every row carries a select mark and [selected] is marked.
   static Future<T?> picker<T>(
     BuildContext context, {
     Object? anchor,
@@ -130,6 +134,50 @@ abstract final class MSheet {
     T? selected,
     String? cancelLabel,
     Widget? footer,
+  }) => _options<T>(
+    context,
+    anchor: anchor,
+    title: title,
+    subtitle: subtitle,
+    icon: icon,
+    options: options,
+    selectedOf: (option) => option.value == selected,
+    cancelLabel: cancelLabel,
+    footer: footer,
+  );
+
+  /// An action list (share as, open with): plain rows, no select marks.
+  static Future<T?> actions<T>(
+    BuildContext context, {
+    Object? anchor,
+    required String title,
+    String? subtitle,
+    IconData? icon,
+    required List<MSheetOption<T>> options,
+    String? cancelLabel,
+    Widget? footer,
+  }) => _options<T>(
+    context,
+    anchor: anchor,
+    title: title,
+    subtitle: subtitle,
+    icon: icon,
+    options: options,
+    selectedOf: (_) => null,
+    cancelLabel: cancelLabel,
+    footer: footer,
+  );
+
+  static Future<T?> _options<T>(
+    BuildContext context, {
+    required Object? anchor,
+    required String title,
+    required String? subtitle,
+    required IconData? icon,
+    required List<MSheetOption<T>> options,
+    required bool? Function(MSheetOption<T>) selectedOf,
+    required String? cancelLabel,
+    required Widget? footer,
   }) {
     return MSheet.show<T>(
       context,
@@ -143,12 +191,16 @@ abstract final class MSheet {
           crossAxisAlignment: .stretch,
           mainAxisSize: .min,
           children: [
-            for (final option in options)
-              MSheetOptionTile<T>(
-                option: option,
-                selected: option.value == selected,
-                onTap: () => Navigator.of(sheetContext).pop(option.value),
-              ),
+            MListGroup(
+              children: [
+                for (final option in options)
+                  MSheetOptionTile<T>(
+                    option: option,
+                    selected: selectedOf(option),
+                    onTap: () => Navigator.of(sheetContext).pop(option.value),
+                  ),
+              ],
+            ),
             ?footer,
           ],
         ),
@@ -177,88 +229,45 @@ class MSheetOption<T> {
 
 class MSheetOptionTile<T> extends StatelessWidget {
   final MSheetOption<T> option;
-  final bool selected;
+
+  /// Whether this choice is the current one; null makes a plain action row
+  /// with no select mark.
+  final bool? selected;
   final VoidCallback? onTap;
 
   const MSheetOptionTile({
     super.key,
     required this.option,
-    required this.selected,
+    this.selected,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    final typography = context.theme.typography;
-    final foreground = selected
-        ? scheme.onSecondaryContainer
-        : scheme.onSurface;
+    final theme = context.theme;
+    final enabled = option.enabled && onTap != null;
+    final leading =
+        option.leading ??
+        (option.icon == null ? null : Icon(option.icon, size: 20));
+    final selected = this.selected;
+    final choice = selected != null;
     return MergeSemantics(
       child: Semantics(
         selected: selected,
         checked: selected,
-        inMutuallyExclusiveGroup: true,
-        enabled: option.enabled,
-        child: Padding(
-          padding: const .only(bottom: 6),
-          child: MSurface(
-            color: selected
-                ? scheme.secondaryContainer
-                : scheme.surfaceContainerHighest,
-            clipBehavior: .antiAlias,
-            radius: MuiRadius.md.topLeft.x,
-            child: MInkWell(
-              semanticButton: false,
-              borderRadius: MuiRadius.md,
-              onTap: option.enabled ? onTap : null,
-              child: Opacity(
-                opacity: option.enabled ? 1 : 0.4,
-                child: Padding(
-                  padding: .symmetric(
-                    horizontal: 16,
-                    vertical: context.theme.density.mode == MuiInputMode.pointer
-                        ? 8
-                        : 12,
-                  ),
-                  child: Row(
-                    children: [
-                      if (option.leading != null || option.icon != null) ...[
-                        option.leading ??
-                            Icon(option.icon, size: 20, color: foreground),
-                        const SizedBox(width: 12),
-                      ],
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: .start,
-                          mainAxisSize: .min,
-                          children: [
-                            Text(
-                              option.label,
-                              style:
-                                  (selected
-                                          ? typography.bodyLarge.emphasized
-                                          : typography.bodyLarge)
-                                      .onSurface
-                                      .copyWith(color: foreground),
-                            ),
-                            if (option.subtitle != null)
-                              Text(
-                                option.subtitle!,
-                                style: selected
-                                    ? typography.bodySmall.onPrimaryContainer
-                                    : typography.bodySmall.onSurfaceVariant,
-                              ),
-                          ],
-                        ),
-                      ),
-                      if (selected)
-                        Icon(LucideIcons.check, size: 18, color: foreground),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+        inMutuallyExclusiveGroup: choice ? true : null,
+        enabled: enabled,
+        child: Opacity(
+          opacity: enabled ? 1 : theme.states.disabledOpacity,
+          child: MListTile(
+            semanticButton: !choice,
+            leading: leading,
+            title: option.label,
+            subtitle: option.subtitle,
+            onTap: enabled ? onTap : null,
+            trailing: choice
+                ? MSelectMark(selected: selected, enabled: enabled)
+                : null,
           ),
         ),
       ),
@@ -272,7 +281,8 @@ class MSheetScaffold<T> extends StatelessWidget {
   final String? subtitle;
   final IconData? icon;
   final bool isDestructive;
-  final Widget child;
+  final Widget? child;
+  final List<Widget>? slivers;
   final List<MAction<T>> actions;
   final MActionsLayout actionsLayout;
 
@@ -282,10 +292,11 @@ class MSheetScaffold<T> extends StatelessWidget {
     this.subtitle,
     this.icon,
     this.isDestructive = false,
-    required this.child,
+    this.child,
+    this.slivers,
     this.actions = const [],
     this.actionsLayout = .auto,
-  });
+  }) : assert((child == null) != (slivers == null));
 
   static const double _kFoldHeaderBelow = 240;
 
@@ -313,23 +324,22 @@ class MSheetScaffold<T> extends StatelessWidget {
             child: Row(
               children: [
                 if (icon != null) ...[
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      shape: .circle,
-                      color: isDestructive
-                          ? scheme.errorContainer
-                          : scheme.secondaryContainer,
-                    ),
-                    child: Icon(
+                  // Pointer dialogs match MAlert's plain header icon.
+                  if (pointer)
+                    Icon(
                       icon,
-                      size: 20,
+                      size: 32,
                       color: isDestructive
-                          ? scheme.onErrorContainer
-                          : scheme.onSecondaryContainer,
+                          ? scheme.danger.text
+                          : scheme.textMuted,
+                    )
+                  else
+                    IconDisc(
+                      icon: icon!,
+                      size: 40,
+                      iconSize: 20,
+                      isDestructive: isDestructive,
                     ),
-                  ),
                   const SizedBox(width: 12),
                 ],
                 Expanded(
@@ -340,13 +350,12 @@ class MSheetScaffold<T> extends StatelessWidget {
                       if (title != null)
                         Text(
                           title!,
-                          style: typography.titleLarge.emphasized.onSurface,
+                          maxLines: 2,
+                          overflow: .ellipsis,
+                          style: typography.titleLarge.emphasized.text,
                         ),
                       if (subtitle != null)
-                        Text(
-                          subtitle!,
-                          style: typography.bodySmall.onSurfaceVariant,
-                        ),
+                        Text(subtitle!, style: typography.bodySmall.textMuted),
                     ],
                   ),
                 ),
@@ -355,36 +364,61 @@ class MSheetScaffold<T> extends StatelessWidget {
           )
         : null;
 
+    final padding = EdgeInsets.fromLTRB(
+      _kSheetPadding,
+      hasHeader && !foldHeader ? 16 : 8,
+      _kSheetPadding,
+      actions.isEmpty ? 16 : 12,
+    );
     return Column(
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
       children: [
         if (!foldHeader) ?header,
         Flexible(
-          child: SingleChildScrollView(
-            padding: .fromLTRB(
-              _kSheetPadding,
-              hasHeader && !foldHeader ? 16 : 8,
-              _kSheetPadding,
-              actions.isEmpty ? 16 : 12,
-            ),
-            child: foldHeader && header != null
-                ? Column(
-                    mainAxisSize: .min,
-                    crossAxisAlignment: .stretch,
-                    children: [header, const SizedBox(height: 16), child],
-                  )
-                : child,
-          ),
+          child: slivers != null
+              ? CustomScrollView(
+                  primary: false,
+                  shrinkWrap: true,
+                  slivers: [
+                    SliverPadding(
+                      padding: padding,
+                      sliver: SliverMainAxisGroup(
+                        slivers: [
+                          if (foldHeader && header != null)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 16),
+                                child: header,
+                              ),
+                            ),
+                          ...slivers!,
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              : SingleChildScrollView(
+                  padding: padding,
+                  child: foldHeader && header != null
+                      ? Column(
+                          mainAxisSize: .min,
+                          crossAxisAlignment: .stretch,
+                          children: [
+                            header,
+                            const SizedBox(height: 16),
+                            child!,
+                          ],
+                        )
+                      : child,
+                ),
         ),
         if (actions.isNotEmpty)
           Container(
             padding: const .fromLTRB(_kSheetPadding, 12, _kSheetPadding, 16),
             decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.45),
-                ),
+                top: BorderSide(color: scheme.divider.withValues(alpha: 0.45)),
               ),
             ),
             child: MActionBar<T>(

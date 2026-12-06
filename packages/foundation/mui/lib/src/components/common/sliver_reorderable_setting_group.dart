@@ -40,7 +40,8 @@ class MSliverReorderableSettingGroup<T extends Object> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SliverMainAxisGroup(
     slivers: [
-      if (title != null) SliverToBoxAdapter(child: MListHeader(title: title)),
+      if (title case final label?)
+        SliverToBoxAdapter(child: MListHeader(title: label)),
       SliverToBoxAdapter(
         child: _ReorderableGroup<T>(
           items: items,
@@ -51,6 +52,29 @@ class MSliverReorderableSettingGroup<T extends Object> extends StatelessWidget {
         ),
       ),
     ],
+  );
+}
+
+/// Each row keeps its own corners, so a lifted row stays rounded.
+Widget _groupItem({
+  required int index,
+  required int count,
+  required Widget child,
+}) {
+  final first = index == 0;
+  final last = index == count - 1;
+  if (!first && !last) return child;
+  return Builder(
+    builder: (context) {
+      final radius = Radius.circular(context.theme.containerRadius(.group));
+      return ClipRRect(
+        borderRadius: BorderRadius.vertical(
+          top: first ? radius : Radius.zero,
+          bottom: last ? radius : Radius.zero,
+        ),
+        child: child,
+      );
+    },
   );
 }
 
@@ -305,7 +329,7 @@ class _ReorderableGroupState<T extends Object>
     final theme = context.theme;
     final l10n = context.muiL10n;
     final radius = Radius.circular(theme.containerRadius(.group));
-    final fill = widget.color ?? theme.colors.surfaceContainerLow;
+    final fill = widget.color ?? theme.colors.fillSubtle;
     final drag = _drag;
     final last = items.length - 1;
 
@@ -314,10 +338,7 @@ class _ReorderableGroupState<T extends Object>
       onPointerDown: (e) => _pointerDownOnHandle(e, index),
       child: SizedBox.square(
         dimension: pointer ? theme.density.controlMd : 48,
-        child: Icon(
-          LucideIcons.gripVertical,
-          color: theme.colors.onSurfaceVariant,
-        ),
+        child: Icon(LucideIcons.gripVertical, color: theme.colors.textMuted),
       ),
     );
 
@@ -338,7 +359,7 @@ class _ReorderableGroupState<T extends Object>
             children: [
               KeyedSubtree(
                 key: _keyOf(item),
-                child: MListTile.groupItem(
+                child: _groupItem(
                   index: i,
                   count: items.length,
                   child: Builder(
@@ -402,11 +423,7 @@ class _ReorderableGroupState<T extends Object>
           left: 0,
           right: 0,
           child: ColoredBox(
-            color: Color.lerp(
-              fill,
-              theme.colors.surfaceContainerHighest,
-              _lift.value,
-            )!,
+            color: Color.lerp(fill, theme.colors.fillStronger, _lift.value)!,
             child: child,
           ),
         ),

@@ -153,7 +153,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
                     Localizations.localeOf(context).toLanguageTag(),
                   ).format(_month),
             textAlign: .center,
-            style: context.theme.typography.titleMedium.onSurface,
+            style: context.theme.typography.titleMedium.text,
           ),
         ),
         MIconButton(
@@ -186,7 +186,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
       enabled: enabled,
       selected: selected,
       child: Opacity(
-        opacity: enabled ? 1 : .38,
+        opacity: enabled ? 1 : context.theme.states.disabledOpacity,
         child: MInkWell(
           semanticButton: false,
           key: ValueKey('period-${date.year}-${date.month}'),
@@ -194,12 +194,10 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
           onTap: enabled ? () => Navigator.of(context).pop(date) : null,
           child: Container(
             decoration: BoxDecoration(
-              color: selected
-                  ? colors.primaryContainer
-                  : colors.surfaceContainerHigh,
+              color: selected ? colors.selected : colors.fillStrong,
               borderRadius: radius,
               border: selected
-                  ? Border.all(color: colors.primary, width: 1.5)
+                  ? Border.all(color: colors.accentText, width: 1.5)
                   : null,
             ),
             child: Column(
@@ -213,9 +211,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
                 Text(
                   label,
                   style: context.theme.typography.labelLarge
-                      .withColor(
-                        selected ? colors.onPrimaryContainer : colors.onSurface,
-                      )
+                      .withColor(selected ? colors.onSelected : colors.text)
                       .copyWith(fontSize: 13),
                 ),
               ],
@@ -267,7 +263,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
       enabled: enabled,
       onTap: enabled ? select : null,
       child: Opacity(
-        opacity: enabled ? 1 : .38,
+        opacity: enabled ? 1 : context.theme.states.disabledOpacity,
         child: MInkWell(
           semanticButton: false,
           enabled: enabled,
@@ -275,8 +271,11 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
           onTap: enabled ? select : null,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: selected ? colors.primaryContainer : null,
+              color: selected ? colors.selected : null,
               borderRadius: radius,
+              border: selected
+                  ? Border.all(color: colors.accentText, width: 1.5)
+                  : null,
             ),
             child: Row(
               children: [
@@ -312,7 +311,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
         opacity: !rowEnabled
             ? 1
             : day.isAfter(_today)
-            ? .38
+            ? context.theme.states.disabledOpacity
             : day.month == _month.month
             ? 1
             : .6,
@@ -320,7 +319,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
           child: Text(
             '${day.day}',
             style: context.theme.typography.labelLarge.withColor(
-              selected ? colors.onPrimaryContainer : colors.onSurface,
+              selected ? colors.onSelected : colors.text,
             ),
           ),
         ),

@@ -2,6 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 
 void main() {
+  test(
+    'barrier opacity participates in state token overrides and interpolation',
+    () {
+      const states = MuiStateTokens(pressedOpacity: 0.2);
+      final darker = states.copyWith(barrierOpacity: 0.64);
+      expect(darker, isNot(states));
+      expect(darker.pressedOpacity, states.pressedOpacity);
+      expect(
+        MuiStateTokens.lerp(states, darker, 0.5).barrierOpacity,
+        closeTo(0.48, 1e-9),
+      );
+    },
+  );
   test('motion springs participate in value equality and discrete lerp', () {
     const motion = MuiMotion();
     final snappy = motion.springSnappy;

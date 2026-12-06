@@ -1,13 +1,14 @@
-import 'package:flutter/services.dart';
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_mobile/app/settings/presentation/widget/setting_choice_sheet.dart';
 import 'package:moodiary_mobile/app/settings/setting_routes.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_theme/moodiary_theme.dart';
-import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 
 class AccentSheet extends ConsumerWidget {
@@ -21,142 +22,76 @@ class AccentSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(appSettingsControllerProvider);
     final modes = [
-      ThemeAccentMode.neutral,
-      if (settings.supportDynamic) ThemeAccentMode.system,
-      ThemeAccentMode.custom,
+      AccentMode.neutral,
+      if (settings.supportDynamic) AccentMode.system,
+      AccentMode.custom,
     ];
-
     final index = ref.watch(kvValueProvider(MoodiaryKVs.themeAccentMode));
-    final current = index >= 0 && index < ThemeAccentMode.values.length
-        ? ThemeAccentMode.values[index]
-        : ThemeAccentMode.neutral;
-    return MSheetScaffold<void>(
-      title: context.l10n.app.accentTitle,
+    return SettingChoiceSheet<AccentMode>(
       icon: LucideIcons.palette,
-      child: Column(
-        crossAxisAlignment: .stretch,
-        mainAxisSize: .min,
-        children: [
-          for (final mode in modes)
-            _AccentModeRow(
+      title: context.l10n.app.accentTitle,
+      selected: AccentMode.fromIndex(index),
+      options: [
+        for (final mode in modes)
+          MSheetOption(
+            value: mode,
+            label: _AccentSwatch.label(context, mode),
+            leading: _AccentSwatch(
               mode: mode,
-              selected: mode == current,
               systemAccentSeed: settings.systemAccentSeed,
-              onTap: () => _select(context, ref, mode),
             ),
-        ],
-      ),
+          ),
+      ],
+      onSelected: (mode) async {
+        if (mode == .custom) {
+          // Opens the editor above the sheet; the sheet removes itself once
+          // it is no longer the current route.
+          unawaited(GoRouter.of(context).pushRoute(const AccentRoute()));
+          return;
+        }
+        MoodiaryKVs.themeAccentMode.set(mode.index);
+        await ref.read(appSettingsControllerProvider.notifier).bumpTheme();
+      },
     );
-  }
-
-  Future<void> _select(
-    BuildContext context,
-    WidgetRef ref,
-    ThemeAccentMode mode,
-  ) async {
-    HapticFeedback.selectionClick();
-    if (mode == .custom) {
-      final router = GoRouter.of(context);
-      Navigator.of(context).pop();
-      router.pushRoute(const AccentRoute());
-      return;
-    }
-    MoodiaryKVs.themeAccentMode.set(mode.index);
-    await ref.read(appSettingsControllerProvider.notifier).bumpTheme();
   }
 }
 
-class _AccentModeRow extends StatelessWidget {
+class _AccentSwatch extends StatelessWidget {
+  final AccentMode mode;
   final Color? systemAccentSeed;
-  final ThemeAccentMode mode;
-  final bool selected;
-  final VoidCallback onTap;
 
-  const _AccentModeRow({
-    required this.mode,
-    required this.systemAccentSeed,
-    required this.selected,
-    required this.onTap,
-  });
+  const _AccentSwatch({required this.mode, required this.systemAccentSeed});
+
+  static String label(BuildContext context, AccentMode mode) => switch (mode) {
+    .neutral => context.l10n.app.accentNeutral,
+    .system => context.l10n.app.accentSystem,
+    .custom => context.l10n.app.accentCustomTitle,
+  };
 
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    return Semantics(
-      selected: selected,
-      child: Padding(
-        padding: const .only(bottom: 6),
-        child: MSurface.outlined(
-          color: selected ? scheme.secondaryContainer : null,
-          onTap: onTap,
-          child: Padding(
-            padding: const .symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              spacing: 12,
-              children: [
-                SizedBox(width: 28, height: 28, child: _swatch(context)),
-                Expanded(
-                  child: Text(
-                    _label(context),
-                    style: selected
-                        ? context
-                              .theme
-                              .typography
-                              .bodyLarge
-                              .emphasized
-                              .onSurface
-                        : context.theme.typography.bodyLarge.onSurface,
-                  ),
-                ),
-                if (selected)
-                  Icon(LucideIcons.check, size: 18, color: scheme.primary)
-                else if (mode == .custom)
-                  Icon(
-                    LucideIcons.chevronRight,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
-                  ),
-              ],
-            ),
-          ),
+    return SizedBox.square(
+      dimension: 22,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: .circle,
+          border: Border.all(color: scheme.divider),
+          color: switch (mode) {
+            .neutral => null,
+            .system => systemAccentSeed ?? scheme.accent,
+            .custom => Color(MoodiaryKVs.themeAccentColor.get()!),
+          },
+          gradient: mode == .neutral
+              ? const LinearGradient(
+                  begin: .topLeft,
+                  end: .bottomRight,
+                  stops: [0.5, 0.5],
+                  colors: [Color(0xFFFFFFFF), Color(0xFF000000)],
+                )
+              : null,
         ),
       ),
     );
-  }
-
-  String _label(BuildContext context) => switch (mode) {
-    .neutral => context.l10n.app.accentNeutral,
-    .system => context.l10n.app.accentSystem,
-    .custom => context.l10n.common.custom,
-  };
-
-  Widget _swatch(BuildContext context) {
-    final scheme = context.theme.colors;
-    const radius = AppBorderRadius.smallBorderRadius;
-    return switch (mode) {
-      .neutral => DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          border: Border.all(color: scheme.outlineVariant),
-          gradient: const LinearGradient(
-            begin: .topLeft,
-            end: .bottomRight,
-            colors: [Color(0xFFFFFFFF), Color(0xFF000000)],
-          ),
-        ),
-      ),
-      .system => DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          color: systemAccentSeed ?? scheme.primary,
-        ),
-      ),
-      .custom => DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          color: Color(MoodiaryKVs.themeAccentColor.get()!),
-        ),
-      ),
-    };
   }
 }

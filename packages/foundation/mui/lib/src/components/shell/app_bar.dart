@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/m_button.dart' show MIconButtonScope;
 
 class MAppBar extends StatelessWidget implements PreferredSizeWidget {
   const MAppBar({
@@ -51,6 +52,17 @@ class MAppBar extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
+  /// Bar icons are primary content: text color at the large icon size. The
+  /// title slot keeps its own icons (a search field's are secondary).
+  static Widget _icons(MuiThemeData theme, Widget child) => IconTheme.merge(
+    data: IconThemeData(color: theme.colors.text, size: theme.density.iconLg),
+    child: MIconButtonScope(
+      color: theme.colors.text,
+      iconSize: theme.density.iconLg,
+      child: child,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
@@ -71,7 +83,7 @@ class MAppBar extends StatelessWidget implements PreferredSizeWidget {
             id: _ToolbarSlot.leading,
             child: SizedBox(
               width: leadingWidth ?? theme.density.hitTarget + 8,
-              child: Center(child: leadingWidget),
+              child: Center(child: _icons(theme, leadingWidget)),
             ),
           ),
         if (titleWidget != null)
@@ -83,7 +95,7 @@ class MAppBar extends StatelessWidget implements PreferredSizeWidget {
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.34,
                 child: DefaultTextStyle(
-                  style: theme.typography.titleLarge.onSurface,
+                  style: theme.typography.titleLarge.text,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   child: titleWidget,
@@ -94,24 +106,24 @@ class MAppBar extends StatelessWidget implements PreferredSizeWidget {
         if (actions.isNotEmpty)
           LayoutId(
             id: _ToolbarSlot.actions,
-            child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+            child: _icons(
+              theme,
+              Row(mainAxisSize: MainAxisSize.min, children: actions),
+            ),
           ),
       ],
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemOverlayStyleOf(theme.brightness),
       child: ColoredBox(
-        color: theme.colors.surface,
+        color: theme.colors.background,
         child: SafeArea(
           bottom: false,
           child: SizedBox(
             height: toolbarHeightOf(context),
             child: DefaultTextStyle(
-              style: theme.typography.bodyMedium.onSurface,
-              child: IconTheme.merge(
-                data: IconThemeData(color: theme.colors.onSurfaceVariant),
-                child: toolbar,
-              ),
+              style: theme.typography.bodyMedium.text,
+              child: toolbar,
             ),
           ),
         ),

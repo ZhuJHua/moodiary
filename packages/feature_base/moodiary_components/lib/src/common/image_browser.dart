@@ -733,13 +733,13 @@ class _ImageInfoSheet extends StatelessWidget {
                   width: 76,
                   child: Text(
                     label,
-                    style: context.theme.typography.bodyMedium.onSurfaceVariant,
+                    style: context.theme.typography.bodyMedium.textMuted,
                   ),
                 ),
                 Expanded(
                   child: Text(
                     value,
-                    style: context.theme.typography.bodyMedium.onSurface,
+                    style: context.theme.typography.bodyMedium.text,
                   ),
                 ),
               ],

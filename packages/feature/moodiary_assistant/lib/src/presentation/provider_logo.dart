@@ -17,7 +17,7 @@ class ProviderLogo extends StatelessWidget {
       child: Icon(
         LucideIcons.astroid,
         size: size * 0.6,
-        color: scheme.onSurfaceVariant,
+        color: scheme.textMuted,
       ),
     );
     final url = logoUrl;
@@ -26,7 +26,7 @@ class ProviderLogo extends StatelessWidget {
       height: size,
       child: ClipOval(
         child: ColoredBox(
-          color: scheme.surfaceContainerHighest,
+          color: scheme.fillStronger,
           child: url == null || url.isEmpty
               ? fallback
               : Padding(
@@ -34,7 +34,7 @@ class ProviderLogo extends StatelessWidget {
                   child: CachedImage(
                     url: url,
                     fit: .contain,
-                    svgColor: scheme.onSurface,
+                    svgColor: scheme.text,
                     placeholder: fallback,
                     errorWidget: fallback,
                   ),

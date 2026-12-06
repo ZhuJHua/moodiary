@@ -224,7 +224,7 @@ class _BlockingIndicator extends StatelessWidget {
       child: Center(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: theme.colors.inverseSurface.withValues(alpha: 0.9),
+            color: theme.colors.inverse.withValues(alpha: 0.9),
             borderRadius: MuiRadius.md,
           ),
           child: Padding(
@@ -233,15 +233,12 @@ class _BlockingIndicator extends StatelessWidget {
               mainAxisSize: .min,
               spacing: 8,
               children: [
-                MSpinner(
-                  size: MSpinner.lg,
-                  color: theme.colors.onInverseSurface,
-                ),
+                MSpinner(size: MSpinner.lg, color: theme.colors.onInverse),
                 if (label case final message?)
                   Text(
                     message,
                     textAlign: .center,
-                    style: theme.typography.titleSmall.onInverseSurface,
+                    style: theme.typography.titleSmall.onInverse,
                   ),
               ],
             ),

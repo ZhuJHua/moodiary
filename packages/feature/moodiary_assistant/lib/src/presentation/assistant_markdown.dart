@@ -36,48 +36,61 @@ GptMarkdownThemeData _themeOf(MuiThemeData theme) {
   final colors = theme.colors;
   final text = theme.typography;
   final dark = theme.isDark;
-  AlertStyle alert(Color color, IconData icon) => AlertStyle(
-    color: color,
-    backgroundColor: color.withValues(alpha: dark ? 0.12 : 0.08),
-    icon: icon,
-  );
+  AlertStyle alert(Color foreground, Color fill, IconData icon) =>
+      AlertStyle(color: foreground, backgroundColor: fill, icon: icon);
   return GptMarkdownThemeData(
     brightness: theme.brightness,
-    highlightColor: colors.onSurfaceVariant.withAlpha(50),
-    h1: text.headlineLarge.onSurface,
-    h2: text.headlineMedium.onSurface,
-    h3: text.headlineSmall.onSurface,
-    h4: text.titleLarge.onSurface,
-    h5: text.titleMedium.onSurface,
-    h6: text.titleSmall.onSurface,
-    hrLineColor: colors.outlineVariant,
-    linkColor: colors.primary,
-    linkHoverColor: colors.primary,
+    highlightColor: colors.textMuted.withAlpha(50),
+    h1: text.headlineLarge.text,
+    h2: text.headlineMedium.text,
+    h3: text.headlineSmall.text,
+    h4: text.titleLarge.text,
+    h5: text.titleMedium.text,
+    h6: text.titleSmall.text,
+    hrLineColor: colors.divider,
+    linkColor: colors.accentText,
+    linkHoverColor: colors.accentText,
     inlineCode: InlineCodeStyle(
-      color: colors.onSurface,
-      backgroundColor: colors.onSurface.withValues(alpha: dark ? 0.14 : 0.10),
-      borderColor: colors.onSurface.withValues(alpha: dark ? 0.34 : 0.28),
+      color: colors.text,
+      backgroundColor: colors.text.withValues(alpha: dark ? 0.14 : 0.10),
+      borderColor: colors.text.withValues(alpha: dark ? 0.34 : 0.28),
     ),
     styleSheet: GptMarkdownStyleSheet(
-      blockQuote: BlockQuoteStyle(barColor: colors.outlineVariant),
+      blockQuote: BlockQuoteStyle(barColor: colors.divider),
       table: TableStyle(
-        borderColor: colors.outlineVariant,
-        headerBackground: colors.surfaceContainerHighest,
+        borderColor: colors.divider,
+        headerBackground: colors.fillStronger,
       ),
       sourceTag: SourceTagStyle(
-        backgroundColor: colors.surfaceContainerHighest,
-        textStyle: text.labelSmall.onSurface,
+        backgroundColor: colors.fillStronger,
+        textStyle: text.labelSmall.text,
       ),
       highlight: HighlightStyle(
-        backgroundColor: colors.tertiaryContainer,
-        color: colors.onTertiaryContainer,
+        backgroundColor: colors.accent.withValues(alpha: .16),
+        color: colors.text,
       ),
       alert: AlertStyle(
-        note: alert(theme.status(.info).color, LucideIcons.info),
-        tip: alert(theme.status(.success).color, LucideIcons.lightbulb),
-        important: alert(colors.primary, LucideIcons.messageSquareWarning),
-        warning: alert(theme.status(.warning).color, LucideIcons.triangleAlert),
-        caution: alert(colors.error, LucideIcons.octagonAlert),
+        note: alert(colors.info.onSubtle, colors.info.subtle, LucideIcons.info),
+        tip: alert(
+          colors.success.onSubtle,
+          colors.success.subtle,
+          LucideIcons.lightbulb,
+        ),
+        important: alert(
+          colors.accentText,
+          colors.accent.withValues(alpha: dark ? 0.12 : 0.08),
+          LucideIcons.messageSquareWarning,
+        ),
+        warning: alert(
+          colors.warning.onSubtle,
+          colors.warning.subtle,
+          LucideIcons.triangleAlert,
+        ),
+        caution: alert(
+          colors.danger.onSubtle,
+          colors.danger.subtle,
+          LucideIcons.octagonAlert,
+        ),
       ),
     ),
   );
@@ -96,7 +109,7 @@ class _Marker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
-    final border = Border.all(color: colors.outline, width: 1.5);
+    final border = Border.all(color: colors.border, width: 1.5);
     return Row(
       mainAxisSize: .min,
       crossAxisAlignment: .baseline,
@@ -119,16 +132,20 @@ class _Marker extends StatelessWidget {
                       ? BoxDecoration(
                           shape: .circle,
                           border: checked
-                              ? .all(color: colors.onSurface, width: 5)
+                              ? .all(color: colors.text, width: 5)
                               : border,
                         )
                       : BoxDecoration(
                           borderRadius: .circular(5),
-                          color: checked ? colors.onSurface : null,
+                          color: checked ? colors.text : null,
                           border: checked ? null : border,
                         ),
                   child: checked && !radio
-                      ? Icon(LucideIcons.check, size: 14, color: colors.surface)
+                      ? Icon(
+                          LucideIcons.check,
+                          size: 14,
+                          color: colors.background,
+                        )
                       : null,
                 ),
               ),

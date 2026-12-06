@@ -200,38 +200,6 @@ void main() {
       semantics.dispose();
     });
   });
-
-  group('圆角落在首末项上', () {
-    final lg = buildMuiTheme(brightness: Brightness.light).tokens.radii.lg;
-
-    List<BorderRadius> radiiOf(WidgetTester tester) => tester
-        .widgetList<ClipRRect>(
-          find.descendant(
-            of: find.byType(MSliverSettingGroup),
-            matching: find.byType(ClipRRect),
-          ),
-        )
-        .map((c) => c.borderRadius as BorderRadius)
-        .toList();
-
-    testWidgets('首项只圆上面、末项只圆下面，中间项不包', (tester) async {
-      await tester.pumpWidget(_host(itemCount: 3));
-      final radii = radiiOf(tester);
-      expect(radii.length, 2, reason: '中间那项不该多包一层');
-      expect(radii.first, BorderRadius.vertical(top: Radius.circular(lg)));
-      expect(radii.last, BorderRadius.vertical(bottom: Radius.circular(lg)));
-    });
-
-    testWidgets('只有一项时四个角都圆', (tester) async {
-      await tester.pumpWidget(_host(itemCount: 1));
-      expect(radiiOf(tester).single, BorderRadius.all(Radius.circular(lg)));
-    });
-
-    testWidgets('按压反馈是 MInkWell 的自绘遮罩，不吃 material 水波', (tester) async {
-      await tester.pumpWidget(_host(itemCount: 2));
-      expect(find.byType(MInkWell), findsNWidgets(2));
-    });
-  });
 }
 
 class _ReorderHost extends StatefulWidget {

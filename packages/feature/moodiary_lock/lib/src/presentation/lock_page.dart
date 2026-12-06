@@ -60,13 +60,13 @@ class _LockPageState extends State<LockPage> {
                           LucideIcons.lockOpen,
                           key: const ValueKey('unlock'),
                           size: 28,
-                          color: scheme.primary,
+                          color: scheme.accentText,
                         )
                       : Icon(
                           LucideIcons.lock,
                           key: const ValueKey('lock'),
                           size: 28,
-                          color: scheme.onSurface,
+                          color: scheme.text,
                         ),
                 ),
                 const SizedBox(height: 24),

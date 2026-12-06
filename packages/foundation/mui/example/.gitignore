@@ -1,0 +1,9 @@
+# Recreate with: fvm flutter create --platforms=android,ios,macos --project-name mui_example .
+/android/
+/ios/
+/macos/
+/test/
+/README.md
+/analysis_options.yaml
+/.metadata
+/build/

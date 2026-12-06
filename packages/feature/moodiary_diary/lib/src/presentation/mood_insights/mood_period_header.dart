@@ -73,7 +73,7 @@ class MoodPeriodHeader extends StatelessWidget {
     for (final option in options) {
       text.text = TextSpan(
         text: option.label,
-        style: typography.labelLarge.onSurface,
+        style: typography.labelLarge.text,
       );
       text.layout();
       segmentWidth = math.max(segmentWidth, text.width);
@@ -103,7 +103,7 @@ class MoodPeriodHeader extends StatelessWidget {
                     Text(
                       eyebrow,
                       key: const ValueKey('insights-period-eyebrow'),
-                      style: typography.labelMedium.onSurfaceVariant,
+                      style: typography.labelMedium.textMuted,
                     ),
                     Row(
                       mainAxisSize: .min,
@@ -113,7 +113,7 @@ class MoodPeriodHeader extends StatelessWidget {
                           child: Text(
                             label,
                             key: const ValueKey('insights-period-label'),
-                            style: typography.headlineSmall.emphasized.onSurface
+                            style: typography.headlineSmall.emphasized.text
                                 .copyWith(
                                   fontSize: 24,
                                   fontFeatures: const [.tabularFigures()],

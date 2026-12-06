@@ -109,6 +109,62 @@ void main() {
   );
 
   testWidgets(
+    'calendar ignores modified movement and confirms a range once per press',
+    (tester) async {
+      MDateRangeResult? result;
+      final day = DateTime(2024, 2, 5);
+      await _host(tester, (context) async {
+        result = await MDateRangePicker.show(
+          context,
+          first: DateTime(2024),
+          last: DateTime(2025),
+          initial: (start: day, end: day),
+        );
+      });
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      await _tap(tester, 'OK');
+      expect(result?.range, (start: day, end: DateTime(2024, 2, 6)));
+    },
+  );
+
+  testWidgets('open calendar updates its formats when the locale changes', (
+    tester,
+  ) async {
+    await _host(tester, (context) {
+      MDatePicker.show(
+        context,
+        initial: DateTime(2024, 2, 29),
+        first: DateTime(2024),
+        last: DateTime(2025),
+      );
+    });
+    expect(tester.getSemantics(find.text('29')).label, contains('February 29'));
+    await tester.pumpWidget(
+      const MuiTestApp(
+        locale: Locale('en', 'GB'),
+        density: MuiDensity.pointer(),
+        home: SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(find.text('29')).label, contains('29 February'));
+    await tester.tap(find.byIcon(LucideIcons.keyboard));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      '29/02/2024',
+    );
+  });
+
+  testWidgets(
     'localized range input validates both ends and keeps a same-day selection',
     (tester) async {
       MDateRangeResult? result;

@@ -1,5 +1,8 @@
+import 'dart:ui' show SemanticsAction, Tristate;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/icon_disc.dart';
 import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
@@ -99,6 +102,72 @@ void main() {
       await tester.drag(find.text('行 3'), const Offset(0, -400));
       await tester.pumpAndSettle();
       expect(tester.getRect(find.text('保存')), footer);
+    });
+
+    testWidgets(
+      'sliver rows build on demand and hand a downward drag to the sheet',
+      (tester) async {
+        compact(tester);
+        final built = <int>{};
+        await tester.pumpWidget(
+          host(
+            (context) => MSheet.show<void>(
+              context,
+              builder: (_) => MSheetScaffold<void>(
+                slivers: [
+                  SliverList.builder(
+                    itemCount: 1000,
+                    itemBuilder: (_, index) {
+                      built.add(index);
+                      return SizedBox(height: 50, child: Text('row $index'));
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await open(tester);
+        expect(built, contains(0));
+        expect(built.length, lessThan(100));
+        final sheet = find.byType(MSheetScaffold<void>);
+        final top = tester.getTopLeft(sheet).dy;
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('row 0')),
+        );
+        await gesture.moveBy(const Offset(0, 40));
+        await tester.pump();
+        await gesture.moveBy(const Offset(0, 100));
+        await tester.pump();
+        expect(tester.getTopLeft(sheet).dy, greaterThan(top + 50));
+        await gesture.moveBy(const Offset(0, 300));
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(sheet, findsNothing);
+      },
+    );
+
+    testWidgets('long sheet titles use at most two lines with an ellipsis', (
+      tester,
+    ) async {
+      compact(tester);
+      final title = 'Very long place name ' * 100;
+      await tester.pumpWidget(
+        host(
+          (context) => MSheet.show<void>(
+            context,
+            builder: (_) => MSheetScaffold<void>(
+              title: title,
+              slivers: const [SliverToBoxAdapter(child: Text('entry'))],
+            ),
+          ),
+        ),
+      );
+      await open(tester);
+      final heading = tester.widget<Text>(find.text(title));
+      expect(heading.maxLines, 2);
+      expect(heading.overflow, TextOverflow.ellipsis);
+      expect(find.text('entry').hitTestable(), findsOneWidget);
     });
 
     testWidgets('下拉能关闭（官方默认整卡可拖）', (tester) async {
@@ -341,6 +410,57 @@ void main() {
     });
   });
 
+  for (final optionEnabled in [false, true]) {
+    for (final hasCallback in [false, true]) {
+      testWidgets('option enabled=$optionEnabled, callback=$hasCallback', (
+        tester,
+      ) async {
+        final enabled = optionEnabled && hasCallback;
+        var taps = 0;
+        await tester.pumpWidget(
+          MuiTestApp(
+            home: Center(
+              child: MSheetOptionTile<int>(
+                option: MSheetOption(
+                  value: 1,
+                  label: 'Option',
+                  enabled: optionEnabled,
+                ),
+                selected: true,
+                onTap: hasCallback ? () => taps++ : null,
+              ),
+            ),
+          ),
+        );
+        final label = find.text('Option');
+        final node = tester.getSemantics(label);
+        expect(
+          node.flagsCollection.isEnabled,
+          enabled ? Tristate.isTrue : Tristate.isFalse,
+        );
+        expect(node.getSemanticsData().hasAction(SemanticsAction.tap), enabled);
+        final opacity = tester.widget<Opacity>(
+          find
+              .ancestor(
+                of: find.byType(MListTile),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        );
+        expect(
+          opacity.opacity,
+          enabled ? 1 : tester.element(label).theme.states.disabledOpacity,
+        );
+        expect(
+          tester.widget<MSelectMark>(find.byType(MSelectMark)).enabled,
+          enabled,
+        );
+        await tester.tap(label);
+        expect(taps, enabled ? 1 : 0);
+      });
+    }
+  }
+
   group('MSheet.picker', () {
     testWidgets('点中选项即返回其值，取消返回 null', (tester) async {
       int? picked = -1;
@@ -406,6 +526,112 @@ void main() {
       expect(find.text('同步方式'), findsOneWidget);
       expect(picked, isNull);
     });
+  });
+
+  testWidgets('picker options form one group with a mark on every row', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        (context) => MSheet.picker<int>(
+          context,
+          title: 'Theme',
+          selected: 2,
+          options: const [
+            MSheetOption(value: 1, label: 'System'),
+            MSheetOption(value: 2, label: 'Light'),
+            MSheetOption(value: 3, label: 'Dark'),
+          ],
+        ),
+      ),
+    );
+    await open(tester);
+    expect(find.byType(MListGroup), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(MListGroup),
+        matching: find.byType(MListDivider),
+      ),
+      findsNWidgets(2),
+    );
+    final marks = tester
+        .widgetList<MSelectMark>(find.byType(MSelectMark))
+        .map((mark) => mark.selected);
+    expect(marks, [false, true, false]);
+    final group = tester.widget<ColoredBox>(
+      find
+          .descendant(
+            of: find.byType(MListGroup),
+            matching: find.byType(ColoredBox),
+          )
+          .first,
+    );
+    expect(
+      group.color,
+      tester.element(find.byType(MListGroup)).theme.colors.fillRaised,
+    );
+  });
+
+  testWidgets('action rows carry no mark and read as buttons', (tester) async {
+    final semantics = tester.ensureSemantics();
+    String? picked;
+    await tester.pumpWidget(
+      host((context) async {
+        picked = await MSheet.actions<String>(
+          context,
+          title: 'Share as',
+          options: const [
+            MSheetOption(value: 'image', label: 'Image'),
+            MSheetOption(value: 'pdf', label: 'PDF'),
+          ],
+        );
+      }),
+    );
+    await open(tester);
+    expect(find.byType(MListGroup), findsOneWidget);
+    expect(find.byType(MSelectMark), findsNothing);
+    expect(
+      tester.getSemantics(find.text('PDF')),
+      isSemantics(isButton: true, isInMutuallyExclusiveGroup: false),
+    );
+    await tester.tap(find.text('PDF'));
+    await tester.pumpAndSettle();
+    expect(picked, 'pdf');
+    semantics.dispose();
+  });
+
+  testWidgets('pointer sheets show the header icon without a disc', (
+    tester,
+  ) async {
+    for (final (density, discs) in [
+      (const MuiDensity.touch(), 1),
+      (const MuiDensity.pointer(), 0),
+    ]) {
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: density,
+          home: MScaffold(
+            body: Builder(
+              builder: (context) => MButton(
+                label: 'open',
+                onPressed: () => MSheet.actions<int>(
+                  context,
+                  title: 'Share as',
+                  icon: LucideIcons.share2,
+                  options: const [MSheetOption(value: 1, label: 'PDF')],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(LucideIcons.share2), findsOneWidget);
+      expect(find.byType(IconDisc), findsNWidgets(discs));
+      await tester.tapAt(const Offset(4, 300));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('option leading replaces icon; icon remains the fallback', (
@@ -584,24 +810,19 @@ void main() {
                 expect(tester.getRect(frame), editor);
                 expect(
                   frame,
-                  isNot(
-                    paints..rrect(color: theme.colors.surfaceContainerHighest),
-                  ),
+                  isNot(paints..rrect(color: theme.colors.fillStronger)),
                 );
                 expect(frame, isNot(paints..drrect()));
               } else {
                 expect(editor.left, greaterThan(tester.getRect(frame).left));
-                expect(
-                  frame,
-                  paints..rrect(color: theme.colors.surfaceContainerHighest),
-                );
+                expect(frame, paints..rrect(color: theme.colors.fillStronger));
                 if (error != null || focused) {
                   expect(
                     frame,
                     paints..drrect(
                       color: error == null
-                          ? theme.colors.primary
-                          : theme.colors.error,
+                          ? theme.colors.focus
+                          : theme.colors.danger.border,
                     ),
                   );
                 } else {

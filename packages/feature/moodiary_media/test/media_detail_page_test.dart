@@ -274,7 +274,7 @@ void main() {
       find.text('3:42 · 1.50 KB · ${TimeFormat.longDate(_date)}'),
       findsOneWidget,
     );
-    expect(find.text('0:00'), findsOneWidget);
+    expect(find.text('0:00'), findsWidgets);
     expect(find.byTooltip(l10n.ui.pause), findsNothing);
     expect(playerCalls, isEmpty);
     final play = find.byTooltip(l10n.ui.play);

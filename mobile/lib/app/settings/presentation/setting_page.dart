@@ -7,7 +7,6 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_lock/moodiary_lock.dart';
 import 'package:moodiary_mcp/moodiary_mcp.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/accent_sheet.dart';
-import 'package:moodiary_mobile/app/settings/presentation/widget/color_style_tile.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/data_repair_tile.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/image_optimize_tile.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/language_dialog.dart';
@@ -25,15 +24,13 @@ void _openSetting(BuildContext context, MoodiaryRouteBase route) {
 }
 
 Widget _lead(BuildContext context, IconData icon) =>
-    Icon(icon, color: context.theme.colors.onSurfaceVariant);
+    Icon(icon, color: context.theme.colors.textMuted);
 
-Widget _chevron(BuildContext context) => Icon(
-  LucideIcons.chevronRight,
-  color: context.theme.colors.onSurfaceVariant,
-);
+Widget _chevron(BuildContext context) =>
+    Icon(LucideIcons.chevronRight, color: context.theme.colors.textMuted);
 
 Widget _value(BuildContext context, String text) =>
-    Text(text, style: context.theme.typography.bodySmall.primary);
+    Text(text, style: context.theme.typography.bodySmall.textMuted);
 
 class SettingPage extends StatelessWidget {
   const SettingPage({super.key});
@@ -135,16 +132,7 @@ class _DisplaySection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(appSettingsControllerProvider).themeMode;
     final index = ref.watch(kvValueProvider(MoodiaryKVs.themeAccentMode));
-    final accent = index >= 0 && index < ThemeAccentMode.values.length
-        ? ThemeAccentMode.values[index]
-        : ThemeAccentMode.neutral;
-    final accentSeed = switch (accent) {
-      .neutral => null,
-      .system => ref.watch(appSettingsControllerProvider).systemAccentSeed,
-      .custom => Color(
-        ref.watch(kvValueProvider(MoodiaryKVs.themeAccentColor)),
-      ),
-    };
+    final accent = AccentMode.fromIndex(index);
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
     return MSliverSettingGroup(
       title: context.l10n.app.sectionDisplay,
@@ -169,12 +157,6 @@ class _DisplaySection extends ConsumerWidget {
           }),
           onTap: () => AccentSheet.show(context),
         ),
-        if (accentSeed != null)
-          ColorStyleTile(
-            seed: accentSeed,
-            leading: _lead(context, LucideIcons.swatchBook),
-            trailing: (value) => _value(context, value),
-          ),
         MListTile(
           title: context.l10n.app.fontStyle,
           leading: _lead(context, LucideIcons.type),

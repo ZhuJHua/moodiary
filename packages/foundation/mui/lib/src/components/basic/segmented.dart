@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
-// 色调分段：surfaceContainerHigh 的轨道里嵌 secondaryContainer 的选中块。
-// 与 material 的 SegmentedButton（描边 + 勾选图标）是两种视觉，按场景选用。
+// Single select is a thumb that slides over the track; multi-select and
+// independent segments fill with selected.
 class MSegmentGroup extends StatefulWidget {
   final double? height;
   final List<Widget> children;
@@ -15,7 +15,7 @@ class MSegmentGroup extends StatefulWidget {
     : _selectOnMove = true;
 
   static Color trackColor(BuildContext context) =>
-      context.theme.colors.surfaceContainerHigh;
+      context.theme.colors.fillRaised;
 
   @override
   State<MSegmentGroup> createState() => _MSegmentGroupState();
@@ -60,7 +60,6 @@ class _MSegmentGroupState extends State<MSegmentGroup> {
   }
 
   KeyEventResult _navigate(FocusNode _, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
     final available = [
       for (final node in _nodes)
         if (node.hasPrimaryFocus ||
@@ -78,7 +77,10 @@ class _MSegmentGroupState extends State<MSegmentGroup> {
       LogicalKeyboardKey.arrowRight => (index + forward) % available.length,
       _ => null,
     };
-    if (next == null) return KeyEventResult.ignored;
+    if (next == null ||
+        !SingleActivator(key).accepts(event, HardwareKeyboard.instance)) {
+      return KeyEventResult.ignored;
+    }
     if (next != index) {
       final target = available[next];
       target.requestFocus();
@@ -103,6 +105,9 @@ class _MSegmentGroupState extends State<MSegmentGroup> {
       for (final (index, child) in widget.children.indexed)
         if (child is! MSegment || child.onTap != null) index,
     ];
+    final chosen = widget.children.indexWhere(
+      (child) => child is MSegment && child.selected,
+    );
     final selected = enabled.where((index) {
       final child = widget.children[index];
       return child is MSegment && child.selected;
@@ -112,6 +117,27 @@ class _MSegmentGroupState extends State<MSegmentGroup> {
         : (enabled.contains(_current)
               ? _current
               : selected ?? enabled.firstOrNull);
+    final single = widget._selectOnMove;
+    final slotRadius = MuiRadius.inside(radius, padding);
+    final row = Row(
+      crossAxisAlignment: .stretch,
+      spacing: single ? 0 : 2,
+      children: [
+        for (final (index, child) in widget.children.indexed)
+          Expanded(
+            key: ValueKey(child.key ?? index),
+            child: ExcludeFocusTraversal(
+              excluding: index != tabIndex,
+              child: _SegmentSlot(
+                node: _nodes[index],
+                radius: slotRadius,
+                single: single,
+                child: child,
+              ),
+            ),
+          ),
+      ],
+    );
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -124,23 +150,53 @@ class _MSegmentGroupState extends State<MSegmentGroup> {
           color: MSegmentGroup.trackColor(context),
           borderRadius: radius,
         ),
-        child: Row(
-          crossAxisAlignment: .stretch,
-          spacing: 2,
-          children: [
-            for (final (index, child) in widget.children.indexed)
-              Expanded(
-                key: ValueKey(child.key ?? index),
-                child: ExcludeFocusTraversal(
-                  excluding: index != tabIndex,
-                  child: _SegmentSlot(
-                    node: _nodes[index],
-                    radius: MuiRadius.inside(radius, padding),
-                    child: child,
+        child: !single || chosen < 0
+            ? row
+            : Stack(
+                fit: .expand,
+                children: [
+                  _Thumb(
+                    index: chosen,
+                    count: widget.children.length,
+                    radius: slotRadius,
                   ),
-                ),
+                  row,
+                ],
               ),
-          ],
+      ),
+    );
+  }
+}
+
+class _Thumb extends StatelessWidget {
+  const _Thumb({
+    required this.index,
+    required this.count,
+    required this.radius,
+  });
+
+  final int index, count;
+  final BorderRadius radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    return AnimatedAlign(
+      alignment: AlignmentDirectional(
+        count == 1 ? 0 : 2 * index / (count - 1) - 1,
+        0,
+      ),
+      duration: context.motion(theme.motion.fast),
+      curve: Curves.easeOutCubic,
+      child: FractionallySizedBox(
+        widthFactor: 1 / count,
+        heightFactor: 1,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: theme.colors.thumb,
+            borderRadius: radius,
+            boxShadow: theme.elevations.low,
+          ),
         ),
       ),
     );
@@ -151,13 +207,17 @@ class _SegmentSlot extends InheritedWidget {
   const _SegmentSlot({
     required this.node,
     required this.radius,
+    required this.single,
     required super.child,
   });
   final FocusNode node;
   final BorderRadius radius;
+  final bool single;
   @override
   bool updateShouldNotify(_SegmentSlot oldWidget) =>
-      node != oldWidget.node || radius != oldWidget.radius;
+      node != oldWidget.node ||
+      radius != oldWidget.radius ||
+      single != oldWidget.single;
 }
 
 class MSegment extends StatelessWidget {
@@ -175,22 +235,25 @@ class MSegment extends StatelessWidget {
   });
 
   static Color selectedColor(BuildContext context) =>
-      context.theme.colors.secondaryContainer;
+      context.theme.colors.selected;
 
   static Color selectedForeground(BuildContext context) =>
-      context.theme.colors.onSecondaryContainer;
+      context.theme.colors.onSelected;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
     final slot = context.dependOnInheritedWidgetOfExactType<_SegmentSlot>();
     final radius = slot?.radius ?? BorderRadius.circular(theme.radii.sm);
+    final single = slot?.single ?? false;
     final colors = theme.colors;
     final foreground = onTap == null
-        ? colors.onSurface.withValues(alpha: theme.states.disabledOpacity)
+        ? theme.disabledForeground
+        : single
+        ? (selected ? colors.text : colors.textMuted)
         : selected
         ? selectedForeground(context)
-        : colors.onSurface;
+        : colors.text;
     return Semantics(
       button: true,
       selected: selected,
@@ -204,10 +267,11 @@ class MSegment extends StatelessWidget {
         enabled: onTap != null,
         focusNode: slot?.node,
         borderRadius: radius,
+        overlayColor: single && selected ? MColors.transparent : null,
         child: Container(
           alignment: .center,
           decoration: BoxDecoration(
-            color: selected ? selectedColor(context) : null,
+            color: selected && !single ? selectedColor(context) : null,
             borderRadius: radius,
           ),
           child: IconTheme.merge(
@@ -229,11 +293,16 @@ class MSegmentText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      maxLines: 1,
-      overflow: .ellipsis,
-      style: style.copyWith(color: IconTheme.of(context).color),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          text,
+          maxLines: 1,
+          style: style.copyWith(color: IconTheme.of(context).color),
+        ),
+      ),
     );
   }
 }
@@ -266,7 +335,7 @@ class MSegmentedControl<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = context.theme.typography.labelLarge.onSurface;
+    final style = context.theme.typography.labelLarge.text;
     final changed = onChanged;
     final density = context.theme.density;
     final minHeight = density.mode == MuiInputMode.touch

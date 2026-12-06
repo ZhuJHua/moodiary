@@ -42,11 +42,12 @@ class _CenteredSheetRoute<T> extends RawDialogRoute<T> {
                    namesRoute: true,
                    explicitChildNodes: true,
                    label: labels.dialogLabel,
-                   child: MSurface(
-                     level: .container,
+                   child: MSurface.outlined(
+                     level: .raised,
+                     borderWidth: context.theme.borders.hairline,
                      radius: context.theme.containerRadius(.modal),
                      child: DefaultTextStyle(
-                       style: context.theme.typography.bodyMedium.onSurface,
+                       style: context.theme.typography.bodyMedium.text,
                        child: Padding(
                          padding: const EdgeInsets.only(top: _kPanelTopPadding),
                          child: Builder(builder: builder),
@@ -207,7 +208,7 @@ class _BottomSheetRoute<T> extends PopupRoute<T> {
             height: _handleHeight,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(2),
-              color: context.theme.colors.onSurfaceVariant,
+              color: context.theme.colors.textMuted,
             ),
           ),
         ),
@@ -240,9 +241,9 @@ class _BottomSheetRoute<T> extends PopupRoute<T> {
           top: Radius.circular(theme.containerRadius(.modal)),
         ),
         child: ColoredBox(
-          color: theme.colors.surfaceContainer,
+          color: theme.colors.raised,
           child: DefaultTextStyle(
-            style: theme.typography.bodyMedium.onSurface,
+            style: theme.typography.bodyMedium.text,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

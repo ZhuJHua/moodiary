@@ -65,49 +65,28 @@ extension MuiTabularFigures on TextStyle {
 
 @immutable
 class MuiTextRole {
-  const MuiTextRole._(this._base, this._colors, this._onMedia, this._emphasis);
+  const MuiTextRole._(this._base, this._colors, this._emphasis);
 
   final TextStyle _base;
 
   final MuiColors _colors;
 
-  final Color _onMedia;
-
   final TextStyle _emphasis;
 
-  MuiTextRole get emphasized =>
-      MuiTextRole._(_emphasis, _colors, _onMedia, _emphasis);
+  MuiTextRole get emphasized => MuiTextRole._(_emphasis, _colors, _emphasis);
 
   TextStyle withColor(Color color) => _base.copyWith(color: color);
 
-  TextStyle get onSurface => _base.copyWith(color: _colors.onSurface);
-  TextStyle get onSurfaceVariant =>
-      _base.copyWith(color: _colors.onSurfaceVariant);
-
-  TextStyle get primary => _base.copyWith(color: _colors.primary);
-  TextStyle get onPrimary => _base.copyWith(color: _colors.onPrimary);
-  TextStyle get onPrimaryContainer =>
-      _base.copyWith(color: _colors.onPrimaryContainer);
-
-  TextStyle get onSecondary => _base.copyWith(color: _colors.onSecondary);
-  TextStyle get onSecondaryContainer =>
-      _base.copyWith(color: _colors.onSecondaryContainer);
-
-  TextStyle get tertiary => _base.copyWith(color: _colors.tertiary);
-  TextStyle get onTertiary => _base.copyWith(color: _colors.onTertiary);
-  TextStyle get onTertiaryContainer =>
-      _base.copyWith(color: _colors.onTertiaryContainer);
-
-  TextStyle get error => _base.copyWith(color: _colors.error);
-  TextStyle get onError => _base.copyWith(color: _colors.onError);
-  TextStyle get onErrorContainer =>
-      _base.copyWith(color: _colors.onErrorContainer);
-
-  TextStyle get onInverseSurface =>
-      _base.copyWith(color: _colors.onInverseSurface);
-  TextStyle get inversePrimary => _base.copyWith(color: _colors.inversePrimary);
-
-  TextStyle get onMedia => _base.copyWith(color: _onMedia);
+  TextStyle get text => withColor(_colors.text);
+  TextStyle get textMuted => withColor(_colors.textMuted);
+  TextStyle get accentText => withColor(_colors.accentText);
+  TextStyle get onAccent => withColor(_colors.onAccent);
+  TextStyle get onAccentSubtle => withColor(_colors.onAccentSubtle);
+  TextStyle get onSelected => withColor(_colors.onSelected);
+  TextStyle get dangerText => withColor(_colors.danger.text);
+  TextStyle get onDangerSubtle => withColor(_colors.danger.onSubtle);
+  TextStyle get onInverse => withColor(_colors.onInverse);
+  TextStyle get onMedia => withColor(_colors.onMedia);
 }
 
 const Map<String, MuiWeight> _weights = {
@@ -184,30 +163,22 @@ TextStyle _styleOf(
 class MuiTypography with MuiValue {
   factory MuiTypography({
     required MuiColors colors,
-    required Color onMedia,
     required MuiFontConfig font,
     TargetPlatform? platform,
   }) {
     final target = platform ?? defaultTargetPlatform;
-    return MuiTypography._(colors, onMedia, font, target, {
+    return MuiTypography._(colors, font, target, {
       for (final name in levels) name: _defaultStyles(name, font, target),
     });
   }
 
   final MuiColors _colors;
-  final Color _onMedia;
   final MuiFontConfig font;
   final TargetPlatform platform;
 
   final Map<String, (TextStyle, TextStyle)> _styles;
 
-  MuiTypography._(
-    this._colors,
-    this._onMedia,
-    this.font,
-    this.platform,
-    this._styles,
-  );
+  MuiTypography._(this._colors, this.font, this.platform, this._styles);
 
   static (TextStyle, TextStyle) _defaultStyles(
     String name,
@@ -227,30 +198,21 @@ class MuiTypography with MuiValue {
 
   MuiTypography copyWith({
     MuiColors? colors,
-    Color? onMedia,
     MuiFontConfig? font,
     TargetPlatform? platform,
   }) {
     final nextColors = colors ?? _colors;
-    final nextOnMedia = onMedia ?? _onMedia;
     final nextFont = font ?? this.font;
     final nextPlatform = platform ?? this.platform;
     if (nextFont != this.font || nextPlatform != this.platform) {
       return MuiTypography(
         colors: nextColors,
-        onMedia: nextOnMedia,
         font: nextFont,
         platform: nextPlatform,
       );
     }
-    if (nextColors == _colors && nextOnMedia == _onMedia) return this;
-    return MuiTypography._(
-      nextColors,
-      nextOnMedia,
-      nextFont,
-      nextPlatform,
-      _styles,
-    );
+    if (nextColors == _colors) return this;
+    return MuiTypography._(nextColors, nextFont, nextPlatform, _styles);
   }
 
   static MuiTypography lerp(
@@ -258,11 +220,9 @@ class MuiTypography with MuiValue {
     MuiTypography b,
     double t, {
     required MuiColors colors,
-    required Color onMedia,
   }) {
     return MuiTypography._(
       colors,
-      onMedia,
       MuiFontConfig.lerp(a.font, b.font, t),
       t < .5 ? a.platform : b.platform,
       {
@@ -293,7 +253,7 @@ class MuiTypography with MuiValue {
 
   MuiTextRole _role(String name) {
     final (base, emphasis) = _styles[name]!;
-    return MuiTextRole._(base, _colors, _onMedia, emphasis);
+    return MuiTextRole._(base, _colors, emphasis);
   }
 
   static const List<String> levels = [
@@ -334,5 +294,5 @@ class MuiTypography with MuiValue {
   };
 
   @override
-  List<Object?> get props => [_colors, _onMedia, font, platform, _styles];
+  List<Object?> get props => [_colors, font, platform, _styles];
 }

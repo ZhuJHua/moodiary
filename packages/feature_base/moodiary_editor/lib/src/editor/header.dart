@@ -80,8 +80,8 @@ class _DiaryHeader extends StatelessWidget {
         readOnly = host.readOnly,
         colors = context.theme.colors,
         metaLabels = context.l10n.editor.meta;
-    final faint = Color.lerp(colors.surface, colors.onSurfaceVariant, .6)!,
-        metaIcon = Color.lerp(colors.surface, colors.onSurfaceVariant, .7)!;
+    final faint = Color.lerp(colors.background, colors.textMuted, .6)!,
+        metaIcon = Color.lerp(colors.background, colors.textMuted, .7)!;
     final moods = _jsonList(meta['moods']),
         mood = moods.where((m) => m['value'] == meta['mood']).firstOrNull;
     final weather = meta['weather'] is Map
@@ -114,8 +114,7 @@ class _DiaryHeader extends StatelessWidget {
                   Icon(
                     icon,
                     size: 14 * scale,
-                    color:
-                        iconColor ?? (unset ? colors.outlineVariant : metaIcon),
+                    color: iconColor ?? (unset ? colors.divider : metaIcon),
                   ),
                   const SizedBox(width: 4),
                 ],
@@ -128,7 +127,7 @@ class _DiaryHeader extends StatelessWidget {
                       size: size * scale,
                       height: emphasized ? 1.4 : 1.43,
                       weight: emphasized ? FontWeight.w600 : FontWeight.w400,
-                      color: color ?? (unset ? faint : colors.onSurfaceVariant),
+                      color: color ?? (unset ? faint : colors.textMuted),
                     ),
                   ),
                 ),
@@ -175,7 +174,7 @@ class _DiaryHeader extends StatelessWidget {
       config.onPickDate,
       size: 18,
       emphasized: true,
-      color: colors.onSurface,
+      color: colors.text,
     );
     double textWidth(String text, double size, FontWeight weight) => _textWidth(
       text,
@@ -183,7 +182,7 @@ class _DiaryHeader extends StatelessWidget {
         family: font,
         size: size * scale,
         weight: weight,
-        color: colors.onSurface,
+        color: colors.text,
       ),
     );
 
@@ -210,7 +209,7 @@ class _DiaryHeader extends StatelessWidget {
                       family: font,
                       size: 13 * scale,
                       weight: FontWeight.w400,
-                      color: colors.onSurfaceVariant,
+                      color: colors.textMuted,
                     ),
                   ),
           ),
@@ -258,10 +257,10 @@ class _DiaryHeader extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(14),
                       color: mood == null
-                          ? colors.surfaceContainer
+                          ? colors.fill
                           : _parseColor(
                               mood['color'] as String?,
-                              colors.primary,
+                              colors.accent,
                             ).withValues(alpha: .18),
                     ),
                     child: Row(
@@ -284,10 +283,10 @@ class _DiaryHeader extends StatelessWidget {
                             color: mood == null
                                 ? faint
                                 : Color.lerp(
-                                    colors.onSurface,
+                                    colors.text,
                                     _parseColor(
                                       mood['color'] as String?,
-                                      colors.primary,
+                                      colors.accentText,
                                     ),
                                     .55,
                                   )!,
@@ -330,7 +329,7 @@ class _DiaryHeader extends StatelessWidget {
                         (_) => config.onAddTag?.call(),
                         icon: LucideIcons.hash,
                         color: faint,
-                        iconColor: colors.outlineVariant,
+                        iconColor: colors.divider,
                       ),
                   ],
                 ),
@@ -358,7 +357,7 @@ class _LinkedDiaries extends StatelessWidget {
       bool dim = false,
       FontWeight weight = FontWeight.w400,
     }) => _textStyle(
-      color: dim ? colors.onSurfaceVariant : colors.onSurface,
+      color: dim ? colors.textMuted : colors.text,
       size: size * host._configuration.fontScale,
       weight: weight,
     );
@@ -366,7 +365,7 @@ class _LinkedDiaries extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8, bottom: 24),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
+        color: colors.fillSubtle,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -375,24 +374,14 @@ class _LinkedDiaries extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(LucideIcons.link, size: 16, color: colors.onSurfaceVariant),
+              Icon(LucideIcons.link, size: 16, color: colors.textMuted),
               const SizedBox(width: 8),
               Text(
                 links['title'] as String? ?? '',
                 style: text(14, weight: FontWeight.w600),
               ),
               const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Text(
-                  '${outgoing.length + incoming.length}',
-                  style: text(12, dim: true),
-                ),
-              ),
+              MTag(label: '${outgoing.length + incoming.length}'),
               const Spacer(),
               SizedBox(
                 width: 36,
@@ -431,14 +420,10 @@ class _LinkedDiaries extends StatelessWidget {
                           width: 32,
                           height: 32,
                           decoration: BoxDecoration(
-                            color: colors.surfaceContainerHigh,
+                            color: colors.fillStrong,
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(
-                            icon,
-                            size: 18,
-                            color: colors.onSurfaceVariant,
-                          ),
+                          child: Icon(icon, size: 18, color: colors.textMuted),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -466,7 +451,7 @@ class _LinkedDiaries extends StatelessWidget {
                         Icon(
                           LucideIcons.chevronRight,
                           size: 16,
-                          color: colors.onSurfaceVariant.withValues(alpha: .4),
+                          color: colors.textMuted.withValues(alpha: .4),
                         ),
                       ],
                     ),

@@ -24,7 +24,7 @@ class MSidePanel extends StatelessWidget {
     label: semanticLabel,
     explicitChildNodes: true,
     child: ColoredBox(
-      color: context.theme.colors.surfaceContainerLow,
+      color: context.theme.colors.fillSubtle,
       child: ContentDefaults(
         child: SafeArea(
           minimum: const EdgeInsets.symmetric(vertical: 8),

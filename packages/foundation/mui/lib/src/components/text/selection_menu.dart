@@ -131,7 +131,7 @@ class MTextSelectionMenu extends StatelessWidget {
     final lower = anchorBelow ?? anchorAbove;
     final theme = context.theme;
     final colors = theme.colors,
-        foreground = colors.onSurface,
+        foreground = colors.text,
         top = MediaQuery.paddingOf(context).top + 8,
         above = anchorAbove - Offset(8, top + _gap),
         below = lower - Offset(8, top - _gap),
@@ -139,9 +139,7 @@ class MTextSelectionMenu extends StatelessWidget {
     final style = theme.typography.labelSmall.withColor(foreground);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 180),
+      duration: context.motion(const Duration(milliseconds: 180)),
       curve: Curves.easeOutCubic,
       builder: (context, t, child) => Opacity(
         opacity: t,
@@ -163,7 +161,7 @@ class MTextSelectionMenu extends StatelessWidget {
           child: _region(
             DecoratedBox(
               decoration: ShapeDecoration(
-                color: colors.surfaceBright,
+                color: colors.thumb,
                 shape: const RoundedRectangleBorder(borderRadius: MuiRadius.xl),
                 shadows: theme.elevations.high,
               ),

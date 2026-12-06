@@ -27,8 +27,6 @@ class MFab extends StatefulWidget {
     this.tone = .primary,
     this.heroTag = const _DefaultHeroTag(),
     this.tooltip,
-    this.elevation,
-    this.foregroundColor,
     this.collapseOn,
   });
 
@@ -38,8 +36,6 @@ class MFab extends StatefulWidget {
   final MFabTone tone;
   final Object? heroTag;
   final String? tooltip;
-  final double? elevation;
-  final Color? foregroundColor;
   final ScrollController? collapseOn;
 
   @override
@@ -133,10 +129,8 @@ class _MFabState extends State<MFab> with SingleTickerProviderStateMixin {
     final small = widget.size == MFabSize.small && !extended;
     final size = small ? MFabMetrics.small : MFabMetrics.regular;
     final primary = widget.tone == MFabTone.primary;
-    final foreground =
-        widget.foregroundColor ??
-        (primary ? colors.onPrimaryContainer : colors.primary);
-    final elevation = widget.elevation ?? 6.0;
+    final foreground = primary ? colors.onAccent : colors.text;
+    const elevation = 6.0;
     final radius = BorderRadius.circular(
       small ? MFabMetrics.smallRadius : MFabMetrics.regularRadius,
     );
@@ -170,13 +164,11 @@ class _MFabState extends State<MFab> with SingleTickerProviderStateMixin {
             ],
           );
     Widget button = AnimatedPhysicalModel(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : theme.motion.themeSwitch,
+      duration: context.motion(theme.motion.themeSwitch),
       curve: Curves.fastOutSlowIn,
       shape: BoxShape.rectangle,
       borderRadius: radius,
-      color: primary ? colors.primaryContainer : colors.surfaceContainerHigh,
+      color: primary ? colors.accent : colors.fillStrong,
       animateColor: false,
       elevation: !enabled
           ? 0

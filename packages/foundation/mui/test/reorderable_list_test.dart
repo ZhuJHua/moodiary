@@ -78,7 +78,7 @@ void main() {
     final proxy = tester.element(find.text('Row 0'));
     expect(
       DefaultTextStyle.of(proxy).style,
-      proxy.theme.typography.bodyMedium.onSurface,
+      proxy.theme.typography.bodyMedium.text,
     );
     expect(proxy.findAncestorWidgetOfExactType<MScaffold>(), isNull);
     expect(moves, isEmpty);

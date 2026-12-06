@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/icon_disc.dart';
 
 const double _kAlertMaxWidth = 340;
 const double _kAlertScreenPadding = 28;
@@ -43,8 +44,7 @@ abstract final class MAlert {
                       text,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style:
-                          context.theme.typography.bodySmall.onSurfaceVariant,
+                      style: context.theme.typography.bodySmall.textMuted,
                     ),
                 ],
               ),
@@ -233,7 +233,9 @@ _MAlertRoute<T> _alertRoute<T>(
     blockBack: blockBack,
     builder: builder,
     barrierDismissible: barrierDismissible,
-    barrierColorValue: context.theme.colors.scrim.withValues(alpha: 0.32),
+    barrierColorValue: context.theme.colors.scrim.withValues(
+      alpha: context.theme.states.barrierOpacity,
+    ),
     barrierLabelText: localizations.modalBarrierDismissLabel,
     routeLabelText: localizations.dialogLabel,
     capturedThemes: InheritedTheme.capture(
@@ -305,14 +307,20 @@ class _MAlertRoute<T> extends PopupRoute<T> {
         _AlertScaffold(
           viewPadding: viewPadding,
           child: Builder(
-            builder: (context) => Shortcuts(
-              shortcuts: {
-                if (context.theme.platform == TargetPlatform.macOS)
-                  const SingleActivator(LogicalKeyboardKey.period, meta: true):
-                      const DismissIntent(),
-              },
-              child: Builder(builder: builder),
-            ),
+            builder: (context) {
+              final content = Builder(builder: builder);
+              if (context.theme.platform != TargetPlatform.macOS) {
+                return content;
+              }
+              return Shortcuts(
+                shortcuts: const {
+                  SingleActivator(LogicalKeyboardKey.period, meta: true):
+                      DismissIntent(),
+                },
+                // Keep the local shortcut reachable before a control takes focus.
+                child: FocusScope(autofocus: true, child: content),
+              );
+            },
           ),
         ),
       ),
@@ -370,8 +378,9 @@ class _AlertScaffold extends StatelessWidget {
                   ? 400
                   : _kAlertMaxWidth,
             ),
-            child: MSurface(
-              level: .high,
+            child: MSurface.outlined(
+              level: .raised,
+              borderWidth: context.theme.borders.hairline,
               elevation: 8,
               shadowColor: context.theme.colors.shadow.withValues(alpha: 0.24),
               radius: context.theme.containerRadius(.modal),
@@ -427,8 +436,8 @@ class _AlertShell extends StatelessWidget {
                       effectiveIcon,
                       size: 32,
                       color: isDestructive
-                          ? scheme.error
-                          : scheme.onSurfaceVariant,
+                          ? scheme.danger.text
+                          : scheme.textMuted,
                     ),
                   if (title != null && effectiveIcon != null)
                     const SizedBox(width: 12),
@@ -436,29 +445,18 @@ class _AlertShell extends StatelessWidget {
                     Expanded(
                       child: Text(
                         title!,
-                        style: typography.titleLarge.emphasized.onSurface,
+                        style: typography.titleLarge.emphasized.text,
                       ),
                     ),
                 ],
               ),
             if (!pointer && effectiveIcon != null) ...[
               Center(
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: .circle,
-                    color: isDestructive
-                        ? scheme.errorContainer
-                        : scheme.secondaryContainer,
-                  ),
-                  child: Icon(
-                    effectiveIcon,
-                    size: 22,
-                    color: isDestructive
-                        ? scheme.onErrorContainer
-                        : scheme.onSecondaryContainer,
-                  ),
+                child: IconDisc(
+                  icon: effectiveIcon,
+                  size: 44,
+                  iconSize: 22,
+                  isDestructive: isDestructive,
                 ),
               ),
               const SizedBox(height: 12),
@@ -467,14 +465,14 @@ class _AlertShell extends StatelessWidget {
               Text(
                 title!,
                 textAlign: .center,
-                style: typography.titleLarge.emphasized.onSurface,
+                style: typography.titleLarge.emphasized.text,
               ),
             if (message != null) ...[
               if (title != null) const SizedBox(height: 8),
               Text(
                 message!,
                 textAlign: pointer || _isLongForm(message!) ? .start : .center,
-                style: typography.bodyMedium.onSurfaceVariant,
+                style: typography.bodyMedium.textMuted,
               ),
             ],
             if (content != null) ...[
@@ -635,17 +633,12 @@ class _AcknowledgeRow extends StatelessWidget {
                 child: Row(
                   mainAxisSize: .min,
                   children: [
-                    ExcludeSemantics(
-                      child: SizedBox.square(
-                        dimension: 22,
-                        child: MSelectMark(selected: value),
-                      ),
-                    ),
+                    MSelectMark(selected: value),
                     const SizedBox(width: 10),
                     Flexible(
                       child: Text(
                         label,
-                        style: context.theme.typography.bodyMedium.onSurface,
+                        style: context.theme.typography.bodyMedium.text,
                       ),
                     ),
                   ],

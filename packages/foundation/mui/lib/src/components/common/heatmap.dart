@@ -61,7 +61,7 @@ class MHeatmap extends StatefulWidget {
   static Color levelColor(BuildContext context, int level) {
     final colors = context.theme.colors;
     final t = _kLevelStops[level.clamp(0, _kLevelStops.length - 1)];
-    return Color.lerp(colors.surfaceContainerHighest, colors.primary, t)!;
+    return Color.lerp(colors.fillStronger, colors.accentText, t)!;
   }
 
   @override
@@ -158,7 +158,7 @@ class _MonthLabels extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = context.theme.typography.labelSmall.onSurfaceVariant;
+    final style = context.theme.typography.labelSmall.textMuted;
     final marks = <(double, DateTime, String)>[];
     var lastMonth = -1;
     for (var w = 0; w < weeks; w++) {
@@ -173,6 +173,10 @@ class _MonthLabels extends StatelessWidget {
       if (start.month == lastMonth) continue;
       lastMonth = start.month;
       if (w > weeks - 3 && !(w == 0 && startDate != null)) continue;
+      // A month with one or two columns on screen yields to the next label.
+      if (marks.isNotEmpty && w * _kSlotSize - marks.last.$1 < 3 * _kSlotSize) {
+        marks.removeLast();
+      }
       marks.add((
         w * _kSlotSize,
         DateTime(start.year, start.month),
@@ -292,9 +296,9 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
     final border = isSelected
-        ? Border.all(color: colors.onSurface, width: 1.6)
+        ? Border.all(color: colors.text, width: 1.6)
         : isToday
-        ? Border.all(color: colors.outline, width: 1.2)
+        ? Border.all(color: colors.border, width: 1.2)
         : null;
 
     final cell = Container(
@@ -354,7 +358,7 @@ class MHeatmapDashedSwatch extends StatelessWidget {
     ),
     child: CustomPaint(
       size: const Size.square(_kCellSize),
-      painter: _DashedCellPainter(context.theme.colors.outlineVariant),
+      painter: _DashedCellPainter(context.theme.colors.divider),
     ),
   );
 }
@@ -403,7 +407,7 @@ class MHeatmapLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = context.theme.typography.labelSmall.onSurfaceVariant;
+    final style = context.theme.typography.labelSmall.textMuted;
     return Row(
       mainAxisSize: .min,
       children: [

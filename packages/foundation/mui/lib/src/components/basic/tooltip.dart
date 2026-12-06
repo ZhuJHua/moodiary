@@ -6,7 +6,6 @@ class MTooltip extends StatefulWidget {
     super.key,
     required this.message,
     this.shortcut,
-    this.commandId,
     this.excludeFromSemantics = false,
     this.beside = false,
     required this.child,
@@ -14,7 +13,6 @@ class MTooltip extends StatefulWidget {
 
   final String message;
   final ShortcutActivator? shortcut;
-  final String? commandId;
   final bool excludeFromSemantics;
 
   /// Shows the hint at the end side of [child] instead of below it, for
@@ -42,13 +40,10 @@ class _MTooltipState extends State<MTooltip> {
     final theme = context.theme;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final overlay = Overlay.of(context);
-    final id = widget.commandId;
-    final shortcut =
-        widget.shortcut ??
-        (id == null ? null : MShortcuts.lookup(context, id)?.activator);
+    final shortcut = widget.shortcut;
     final showForFocus = _focused && MInputScope.focusVisibleOf(context);
     final label = (pointer || showForFocus) && shortcut != null
-        ? MShortcuts.labelOf(shortcut, platform: theme.platform)
+        ? MKeys.label(shortcut, platform: theme.platform)
         : null;
     if (_showForFocus != showForFocus) {
       _showForFocus = showForFocus;
@@ -119,7 +114,7 @@ class _MTooltipState extends State<MTooltip> {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: theme.colors.inverseSurface,
+                  color: theme.colors.inverse,
                   borderRadius: BorderRadius.circular(MuiRadius.forHeight(28)),
                   boxShadow: pointer ? theme.elevations.high : null,
                 ),
@@ -134,15 +129,13 @@ class _MTooltipState extends State<MTooltip> {
                           TextSpan(
                             text: '  $label',
                             style: theme.typography.bodySmall.withColor(
-                              theme.colors.onInverseSurface.withValues(
-                                alpha: 0.72,
-                              ),
+                              theme.colors.onInverse.withValues(alpha: 0.72),
                             ),
                           ),
                       ],
                     ),
                     style: theme.typography.bodySmall
-                        .withColor(theme.colors.onInverseSurface)
+                        .withColor(theme.colors.onInverse)
                         .copyWith(
                           fontSize: pointer ? 12 : null,
                           height: pointer ? 16 / 12 : null,

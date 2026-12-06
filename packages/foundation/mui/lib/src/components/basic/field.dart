@@ -1,8 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
-const double kMoodiaryFieldHeight = 48;
-
 enum MFieldVariant { filled, plain }
 
 class MField extends StatefulWidget {
@@ -116,29 +114,21 @@ class _MFieldState extends State<MField>
     TextSelection selection,
     SelectionChangedCause? cause,
   ) {
+    final desktop = context.theme.platform.isDesktop;
     final show =
         widget.enabled &&
-        !(_desktop && cause == null) &&
+        !(desktop && cause == null) &&
         _gestures.shouldShowSelectionToolbar &&
         _gestures.shouldShowSelectionHandles &&
         cause != SelectionChangedCause.keyboard &&
-        (cause == SelectionChangedCause.longPress ||
-            cause == SelectionChangedCause.stylusHandwriting ||
-            _controller.text.isNotEmpty);
+        !selection.isCollapsed;
     if (show != _showHandles) setState(() => _showHandles = show);
     if (cause == SelectionChangedCause.longPress) {
       editableTextKey.currentState!.bringIntoView(selection.extent);
-    } else if (cause == SelectionChangedCause.drag && _desktop) {
+    } else if (cause == SelectionChangedCause.drag && desktop) {
       editableTextKey.currentState!.hideToolbar();
     }
   }
-
-  bool get _desktop => switch (context.theme.platform) {
-    TargetPlatform.windows ||
-    TargetPlatform.macOS ||
-    TargetPlatform.linux => true,
-    _ => false,
-  };
 
   void _requestKeyboard() {
     if (!_controller.selection.isValid) {
@@ -149,26 +139,23 @@ class _MFieldState extends State<MField>
     editableTextKey.currentState!.requestKeyboard();
   }
 
-  // EditableText rebuilds its selection overlay when these change identity.
-  void _handleTapped() {
-    if (_controller.selection.isCollapsed) {
-      editableTextKey.currentState!.toggleToolbar();
-    }
-  }
-
+  // EditableText rebuilds its selection overlay when this changes identity.
   static Widget _contextMenu(BuildContext _, EditableTextState state) =>
       MTextSelectionMenu.editable(state);
 
   Widget _editable(MuiThemeData theme) {
     final platform = theme.platform;
-    final apple =
-        platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
-    final selectionColor = theme.colors.primary.withValues(alpha: .28);
+    final apple = platform.isApple;
+    final pointer = theme.density.mode == MuiInputMode.pointer;
+    final style = theme.typography.bodyLarge.text;
+    final selectionColor = theme.colors.selection;
     return Semantics(
       label: widget.label ?? widget.hintText,
       enabled: widget.enabled,
       maxValueLength: (widget.maxLength ?? 0) > 0 ? widget.maxLength : null,
-      currentValueLength: _controller.text.characters.length,
+      currentValueLength: (widget.maxLength ?? 0) > 0
+          ? _controller.text.characters.length
+          : null,
       onTap: widget.enabled ? _requestKeyboard : null,
       onFocus: widget.enabled
           ? () {
@@ -180,62 +167,68 @@ class _MFieldState extends State<MField>
               }
             }
           : null,
-      onDidGainAccessibilityFocus: _desktop && widget.enabled
+      onDidGainAccessibilityFocus: platform.isDesktop && widget.enabled
           ? _focus.requestFocus
           : null,
-      onDidLoseAccessibilityFocus: _desktop && widget.enabled
+      onDidLoseAccessibilityFocus: platform.isDesktop && widget.enabled
           ? _focus.unfocus
           : null,
-      child: EditableText(
-        key: editableTextKey,
-        groupId: this,
-        controller: _controller,
-        focusNode: _focus,
-        autofocus: widget.autofocus && widget.enabled,
-        readOnly: !widget.enabled,
-        obscureText: _obscured,
-        style: theme.typography.bodyLarge.onSurface,
-        maxLines: _maxLines,
-        minLines: _expands ? null : 1,
-        expands: _expands,
-        keyboardType: widget.keyboardType,
-        keyboardAppearance: theme.brightness,
-        textInputAction:
-            widget.textInputAction ?? (_maxLines == 1 ? .done : .newline),
-        inputFormatters: [
-          ...?widget.inputFormatters,
-          if (widget.maxLength case final limit?)
-            LengthLimitingTextInputFormatter(
-              limit,
-              maxLengthEnforcement:
-                  LengthLimitingTextInputFormatter.getDefaultMaxLengthEnforcement(
-                    platform,
-                  ),
-            ),
-        ],
-        onChanged: widget.onChanged,
-        onSubmitted: widget.onSubmitted,
-        cursorOpacityAnimates: !MediaQuery.disableAnimationsOf(context),
-        cursorWidth: 2,
-        cursorRadius: const Radius.circular(2),
-        cursorColor: theme.colors.primary,
-        backgroundCursorColor: theme.colors.onSurfaceVariant,
-        paintCursorAboveText: apple,
-        cursorOffset: apple
-            ? Offset(-2 / MediaQuery.devicePixelRatioOf(context), 0)
-            : null,
-        autocorrectionTextRectColor: platform == TargetPlatform.iOS
-            ? selectionColor
-            : null,
-        selectionColor: _focus.hasFocus ? selectionColor : null,
-        selectionControls: _controls,
-        showSelectionHandles: widget.enabled && _showHandles,
-        onSelectionChanged: _selectionChanged,
-        onSelectionHandleTapped: _handleTapped,
-        magnifierConfiguration: mTextMagnifierConfiguration,
-        contextMenuBuilder: _contextMenu,
-        rendererIgnoresPointer: true,
-        mouseCursor: MouseCursor.defer,
+      child: MComposingScope(
+        isComposing: () {
+          final range = _controller.value.composing;
+          return range.isValid && !range.isCollapsed;
+        },
+        child: EditableText(
+          key: editableTextKey,
+          groupId: this,
+          controller: _controller,
+          focusNode: _focus,
+          autofocus: widget.autofocus && widget.enabled,
+          readOnly: !widget.enabled,
+          obscureText: _obscured,
+          style: style,
+          maxLines: _maxLines,
+          minLines: _expands ? null : 1,
+          expands: _expands,
+          keyboardType: widget.keyboardType,
+          keyboardAppearance: theme.brightness,
+          textInputAction:
+              widget.textInputAction ?? (_maxLines == 1 ? .done : .newline),
+          inputFormatters: [
+            ...?widget.inputFormatters,
+            if (widget.maxLength case final limit?)
+              LengthLimitingTextInputFormatter(
+                limit,
+                maxLengthEnforcement:
+                    LengthLimitingTextInputFormatter.getDefaultMaxLengthEnforcement(
+                      platform,
+                    ),
+              ),
+          ],
+          onChanged: widget.onChanged,
+          onSubmitted: widget.onSubmitted,
+          cursorOpacityAnimates: !MediaQuery.disableAnimationsOf(context),
+          cursorWidth: pointer ? 1.5 : 2,
+          cursorHeight: pointer ? style.fontSize! * 1.15 : null,
+          cursorRadius: const Radius.circular(2),
+          cursorColor: theme.colors.accentText,
+          backgroundCursorColor: theme.colors.textMuted,
+          paintCursorAboveText: apple,
+          cursorOffset: apple
+              ? Offset(-2 / MediaQuery.devicePixelRatioOf(context), 0)
+              : null,
+          autocorrectionTextRectColor: platform == TargetPlatform.iOS
+              ? selectionColor
+              : null,
+          selectionColor: _focus.hasFocus ? selectionColor : null,
+          selectionControls: _controls,
+          showSelectionHandles: widget.enabled && _showHandles,
+          onSelectionChanged: _selectionChanged,
+          magnifierConfiguration: mTextMagnifierConfiguration,
+          contextMenuBuilder: _contextMenu,
+          rendererIgnoresPointer: true,
+          mouseCursor: MouseCursor.defer,
+        ),
       ),
     );
   }
@@ -280,7 +273,7 @@ class _MFieldState extends State<MField>
         : 0.0;
     final trailing = _trailing(pointer);
     final horizontal = pointer ? 12.0 : 16.0;
-    final lineStyle = theme.typography.bodyLarge.onSurface;
+    final lineStyle = theme.typography.bodyLarge.text;
     final defaultVertical = pointer ? 4.0 : 13.0;
     final vertical = single
         ? ((minHeight - lineStyle.fontSize! * (lineStyle.height ?? 1)) / 2)
@@ -297,9 +290,9 @@ class _MFieldState extends State<MField>
                 vertical,
               ));
     final filled = !plain;
-    final borderColor = widget.errorText != null
-        ? theme.colors.error
-        : theme.colors.primary;
+    final borderColor = widget.errorText == null
+        ? theme.colors.focus
+        : theme.colors.danger.border;
     final showHint = _controller.text.isEmpty && widget.hintText != null;
     final suffixVisible =
         _controller.text.isNotEmpty || (widget.enabled && _focus.hasFocus);
@@ -315,7 +308,7 @@ class _MFieldState extends State<MField>
                 widget.hintText!,
                 maxLines: _maxLines,
                 overflow: TextOverflow.clip,
-                style: theme.typography.bodyLarge.onSurfaceVariant,
+                style: theme.typography.bodyLarge.textMuted,
               ),
             ),
           ),
@@ -337,7 +330,7 @@ class _MFieldState extends State<MField>
                     suffix,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.typography.bodyLarge.onSurfaceVariant,
+                    style: theme.typography.bodyLarge.textMuted,
                   ),
                 ),
               ),
@@ -354,7 +347,7 @@ class _MFieldState extends State<MField>
           widthFactor: 1,
           heightFactor: 1,
           child: IconTheme.merge(
-            data: IconThemeData(color: theme.colors.onSurfaceVariant, size: 18),
+            data: IconThemeData(color: theme.colors.textMuted, size: 18),
             child: child,
           ),
         ),
@@ -362,9 +355,9 @@ class _MFieldState extends State<MField>
     );
     final box = DecoratedBox(
       decoration: BoxDecoration(
-        color: filled ? theme.colors.surfaceContainerHighest : null,
+        color: filled ? theme.colors.fillStronger : null,
         borderRadius: BorderRadius.circular(
-          single ? MuiRadius.forHeight(density.fieldMin) : theme.radii.md,
+          MuiRadius.forHeight(density.fieldMin),
         ),
         border: filled && (_focus.hasFocus || widget.errorText != null)
             ? Border.all(
@@ -433,7 +426,7 @@ class _MFieldState extends State<MField>
               padding: const EdgeInsets.only(left: 4, bottom: 6),
               child: Text(
                 label,
-                style: theme.typography.labelMedium.emphasized.onSurfaceVariant,
+                style: theme.typography.labelMedium.emphasized.textMuted,
               ),
             ),
           ),
@@ -445,7 +438,9 @@ class _MFieldState extends State<MField>
               padding: const EdgeInsets.only(left: 4, top: 4),
               child: Text(
                 error,
-                style: theme.typography.bodySmall.withColor(theme.colors.error),
+                style: theme.typography.bodySmall.withColor(
+                  theme.colors.danger.text,
+                ),
               ),
             ),
           ),

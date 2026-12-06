@@ -169,7 +169,10 @@ class _NavigationColumnState extends State<_NavigationColumn> {
       LogicalKeyboardKey.arrowDown => 1,
       _ => 0,
     };
-    if (delta == 0 || event is KeyUpEvent || _nodes.isEmpty) {
+    if (delta == 0 ||
+        _nodes.isEmpty ||
+        !SingleActivator(event.logicalKey)
+            .accepts(event, HardwareKeyboard.instance)) {
       return KeyEventResult.ignored;
     }
     final focused = _nodes.indexWhere((item) => item.hasPrimaryFocus);
@@ -196,7 +199,7 @@ class _NavigationColumnState extends State<_NavigationColumn> {
         child: MInkWell(
           semanticButton: false,
           focusNode: _nodes[index],
-          focusIndicator: rail ? .ring : .highlight,
+          focusIndicator: rail ? .ring : .inset,
           borderRadius: radius,
           onTap: () {
             _setTabIndex(index);
@@ -208,7 +211,7 @@ class _NavigationColumnState extends State<_NavigationColumn> {
             constraints: const BoxConstraints(minHeight: 32),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: selected ? context.theme.colors.secondaryContainer : null,
+              color: selected ? context.theme.colors.selected : null,
               borderRadius: radius,
             ),
             child: IconTheme.merge(
@@ -246,7 +249,7 @@ class _NavigationColumnState extends State<_NavigationColumn> {
       child: SizedBox(
         width: (widget.rail ? MNavRail.width : MSidebar.width) + inset,
         child: MSurface(
-          color: colors.surfaceContainerLow,
+          color: colors.fillSubtle,
           radius: 0,
           clipBehavior: Clip.none,
           child: Padding(
@@ -278,12 +281,12 @@ class _NavigationColumnState extends State<_NavigationColumn> {
                             ? null
                             : const EdgeInsets.symmetric(horizontal: 8),
                         decoration: BoxDecoration(
-                          color: colors.primaryContainer,
+                          color: colors.accent,
                           borderRadius: radius,
                         ),
                         child: IconTheme.merge(
                           data: IconThemeData(
-                            color: colors.onPrimaryContainer,
+                            color: colors.onAccent,
                             size: context.theme.density.iconLg,
                           ),
                           child: label == null
@@ -301,7 +304,7 @@ class _NavigationColumnState extends State<_NavigationColumn> {
                                             .theme
                                             .typography
                                             .labelLarge
-                                            .onPrimaryContainer,
+                                            .onAccent,
                                       ),
                                     ),
                                   ],
@@ -342,7 +345,7 @@ class _NavigationColumnState extends State<_NavigationColumn> {
                                           .theme
                                           .typography
                                           .labelSmall
-                                          .onSurfaceVariant,
+                                          .textMuted,
                                     ),
                                   ),
                                 ),

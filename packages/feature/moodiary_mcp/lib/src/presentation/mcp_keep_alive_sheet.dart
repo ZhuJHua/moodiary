@@ -54,18 +54,7 @@ class _McpKeepAliveSheetState extends ConsumerState<McpKeepAliveSheet>
       title: l10n.mcpKeepAlivePermissionTitle,
       icon: LucideIcons.batteryCharging,
       actions: [MAction(label: l10n.mcpKeepAliveDone, isPrimary: true)],
-      child: MSurface(
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .stretch,
-          children: [
-            for (var i = 0; i < tiles.length; i++) ...[
-              if (i > 0) const MListDivider(),
-              tiles[i],
-            ],
-          ],
-        ),
-      ),
+      child: MListGroup(children: tiles),
     );
   }
 
@@ -98,7 +87,7 @@ class _McpKeepAliveSheetState extends ConsumerState<McpKeepAliveSheet>
               spacing: 4,
               children: [
                 const Icon(LucideIcons.check, size: 18),
-                Text(done, style: theme.typography.bodyMedium.onSurfaceVariant),
+                Text(done, style: theme.typography.bodyMedium.textMuted),
               ],
             )
           : MButton(

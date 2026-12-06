@@ -85,11 +85,8 @@ void main() {
                           ? (context) => Text(
                               List.filled(40, '思考过程的一行文字').join('\n'),
                               key: ValueKey<String>('detail-${item.id}'),
-                              style: context
-                                  .theme
-                                  .typography
-                                  .bodySmall
-                                  .onSurfaceVariant,
+                              style:
+                                  context.theme.typography.bodySmall.textMuted,
                             )
                           : (context) => SizedBox(
                               key: ValueKey<String>('detail-${item.id}'),

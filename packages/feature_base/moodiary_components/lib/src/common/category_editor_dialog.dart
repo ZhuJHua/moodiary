@@ -94,7 +94,7 @@ class _CategoryEditorContentState extends State<_CategoryEditorContent> {
         const SizedBox(height: 16),
         Text(
           context.l10n.diary.categoryColorLabel,
-          style: context.theme.typography.labelMedium.onSurfaceVariant,
+          style: context.theme.typography.labelMedium.textMuted,
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -113,7 +113,7 @@ class _CategoryEditorContentState extends State<_CategoryEditorContent> {
                     shape: .circle,
                     border: .all(
                       color: widget.draft.color == c.toARGB32()
-                          ? colors.onSurface
+                          ? colors.text
                           : MColors.transparent,
                       width: 2,
                     ),

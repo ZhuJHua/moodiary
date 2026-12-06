@@ -120,7 +120,7 @@ class ImageCard extends StatelessWidget {
             runSpacing: 4,
             children: [
               for (final tag in doc.tags)
-                Text('#$tag', style: style.meta.copyWith(color: style.outline)),
+                Text('#$tag', style: style.meta.copyWith(color: style.muted)),
             ],
           ),
         ),

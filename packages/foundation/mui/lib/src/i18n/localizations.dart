@@ -2,8 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/widgets.dart';
-import 'package:intl/date_symbol_data_local.dart'
-    show initializeDateFormatting;
+import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
 
 import 'strings.g.dart';
 

@@ -71,49 +71,45 @@ class ImageCardStyle {
     final scheme = theme.colors;
     final typography = theme.typography;
 
-    final body = typography.bodyLarge.onSurface.copyWith(
+    final body = typography.bodyLarge.text.copyWith(
       fontSize: 16,
       height: 1.7,
       letterSpacing: 0,
-      color: scheme.onSurface,
+      color: scheme.text,
     );
-    final bodyStrong = typography.bodyLarge.emphasized.onSurface.copyWith(
+    final bodyStrong = typography.bodyLarge.emphasized.text.copyWith(
       fontSize: 16,
       height: 1.7,
       letterSpacing: 0,
-      color: scheme.onSurface,
+      color: scheme.text,
     );
-    final bold = typography.titleLarge.emphasized.onSurface;
+    final bold = typography.titleLarge.emphasized.text;
 
     return ImageCardStyle(
       brightness: theme.brightness,
       widthDp: widthDp,
       watermark: watermark,
-      background: scheme.surfaceContainerLowest,
-      text: scheme.onSurface,
-      muted: scheme.onSurfaceVariant,
-      outline: scheme.outline,
-      hairline: scheme.outlineVariant,
-      accent: scheme.primary,
-      codeSurface: scheme.surfaceContainer,
-      highlight: scheme.secondaryContainer,
-      placeholder: scheme.surfaceContainerHigh,
-      onMedia: theme.onMedia,
+      background: scheme.background,
+      text: scheme.text,
+      muted: scheme.textMuted,
+      outline: scheme.border,
+      hairline: scheme.divider,
+      accent: scheme.accentText,
+      codeSurface: scheme.fill,
+      highlight: scheme.accent.withValues(alpha: .16),
+      placeholder: scheme.fillStrong,
+      onMedia: theme.colors.onMedia,
       mediaScrim: scheme.scrim.withValues(alpha: 0.45),
       body: body,
       bodyStrong: bodyStrong,
-      dateAnchor: bold.copyWith(
-        fontSize: 20,
-        height: 1.3,
-        color: scheme.onSurface,
-      ),
-      meta: typography.bodySmall.onSurfaceVariant.copyWith(
+      dateAnchor: bold.copyWith(fontSize: 20, height: 1.3, color: scheme.text),
+      meta: typography.bodySmall.textMuted.copyWith(
         height: 1.4,
-        color: scheme.onSurfaceVariant,
+        color: scheme.textMuted,
       ),
-      metaStrong: typography.bodySmall.emphasized.onSurfaceVariant.copyWith(
+      metaStrong: typography.bodySmall.emphasized.textMuted.copyWith(
         height: 1.4,
-        color: scheme.onSurfaceVariant,
+        color: scheme.textMuted,
       ),
       mono: body.copyWith(
         fontSize: 14.08,

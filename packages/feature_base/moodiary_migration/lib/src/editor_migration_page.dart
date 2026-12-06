@@ -274,7 +274,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
       children: [
         _Header(
           icon: LucideIcons.database,
-          color: theme.colors.primary,
+          color: theme.colors.accentText,
           title: l10n.editor.migrationTitle,
           subtitle: l10n.editor.migrationContentIntro,
         ),
@@ -316,7 +316,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
       children: [
         _Header(
           icon: LucideIcons.refreshCw,
-          color: theme.colors.primary,
+          color: theme.colors.accentText,
           title: l10n.editor.migrationRunningTitle,
           subtitle: l10n.editor.migrationRunningSubtitle,
         ),
@@ -360,7 +360,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
       children: [
         _Header(
           icon: LucideIcons.circleAlert,
-          color: theme.colors.error,
+          color: theme.colors.danger.text,
           title: _editorFailed > 0
               ? l10n.editor.migrationFailedTitle
               : l10n.editor.migrationErrorTitle,
@@ -375,7 +375,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
               if (stage == _failedStage)
                 _StepRow(
                   icon: LucideIcons.circleAlert,
-                  iconColor: theme.colors.error,
+                  iconColor: theme.colors.danger.text,
                   title: _stageTitle(context, stage),
                   trailing: stage == .editor && _editorFailed > 0
                       ? l10n.editor.migrationStageFailedCount(
@@ -437,7 +437,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
       children: [
         _Header(
           icon: LucideIcons.circleCheck,
-          color: theme.colors.primary,
+          color: theme.colors.accentText,
           title: l10n.editor.migrationDoneTitle,
           subtitle: l10n.editor.migrationContentDoneSubtitle,
         ),
@@ -695,7 +695,7 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
     final l10n = context.l10n;
     final version = LegacyDatabaseGuard.sourceVersion;
     final archiveName = _archive == null ? '' : p.basename(_archive!);
-    final error = context.theme.colors.error;
+    final error = context.theme.colors.danger.text;
     final abandon = MButton(
       variant: .outlined,
       foregroundColor: error,
@@ -711,7 +711,7 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
       _LegacyPhase.landing => <Widget>[
         _Header(
           icon: LucideIcons.circleAlert,
-          color: context.theme.colors.error,
+          color: context.theme.colors.danger.text,
           title: l10n.editor.legacyTitle,
           subtitle: version == null
               ? l10n.editor.legacyIntroUnknown
@@ -745,7 +745,7 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
       _LegacyPhase.exporting => <Widget>[
         _Header(
           icon: LucideIcons.database,
-          color: context.theme.colors.primary,
+          color: context.theme.colors.accentText,
           title: l10n.editor.legacyExporting,
           subtitle: l10n.editor.legacyProgress(done: _completed, total: _total),
         ),
@@ -762,7 +762,7 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
       _LegacyPhase.generated => <Widget>[
         _Header(
           icon: LucideIcons.fileText,
-          color: context.theme.colors.primary,
+          color: context.theme.colors.accentText,
           title: l10n.editor.legacyGenerated,
           subtitle: l10n.editor.legacyGeneratedNote,
         ),
@@ -796,7 +796,7 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
       _LegacyPhase.saved => <Widget>[
         _Header(
           icon: LucideIcons.circleCheck,
-          color: context.theme.colors.primary,
+          color: context.theme.colors.accentText,
           title: l10n.editor.legacySaved,
           subtitle: l10n.editor.legacySharedVerified(name: archiveName),
         ),
@@ -825,7 +825,7 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
       _LegacyPhase.exportFailed => <Widget>[
         _Header(
           icon: LucideIcons.circleAlert,
-          color: context.theme.colors.error,
+          color: context.theme.colors.danger.text,
           title: l10n.editor.legacyExportFailed,
           subtitle: switch (_error) {
             LegacyExportInsufficientSpace() => l10n.editor.legacySpaceError,
@@ -844,7 +844,7 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
       _LegacyPhase.probeFailed => <Widget>[
         _Header(
           icon: LucideIcons.circleAlert,
-          color: context.theme.colors.error,
+          color: context.theme.colors.danger.text,
           title: l10n.editor.legacyProbeFailed,
           subtitle: l10n.editor.legacyProbeNote,
         ),
@@ -894,13 +894,13 @@ class _Header extends StatelessWidget {
         const SizedBox(height: 20),
         Text(
           title,
-          style: theme.typography.titleLarge.onSurface,
+          style: theme.typography.titleLarge.text,
           textAlign: .center,
         ),
         const SizedBox(height: 20),
         Text(
           subtitle,
-          style: theme.typography.bodyMedium.onSurfaceVariant,
+          style: theme.typography.bodyMedium.textMuted,
           textAlign: .center,
         ),
       ],
@@ -918,7 +918,7 @@ class _Card extends StatelessWidget {
     final theme = context.theme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: theme.colors.surfaceContainerLow,
+        color: theme.colors.fillSubtle,
         borderRadius: .circular(theme.radii.lg),
       ),
       child: Column(
@@ -966,18 +966,18 @@ class _StepRow extends StatelessWidget {
           Row(
             crossAxisAlignment: subtitle == null ? .center : .start,
             children: [
-              Icon(icon, size: 20, color: iconColor ?? theme.colors.onSurface),
+              Icon(icon, size: 20, color: iconColor ?? theme.colors.text),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: .start,
                   children: [
-                    Text(title, style: theme.typography.titleSmall.onSurface),
+                    Text(title, style: theme.typography.titleSmall.text),
                     if (subtitle != null) ...[
                       const SizedBox(height: 4),
                       Text(
                         subtitle!,
-                        style: theme.typography.bodySmall.onSurfaceVariant,
+                        style: theme.typography.bodySmall.textMuted,
                       ),
                     ],
                   ],
@@ -988,8 +988,8 @@ class _StepRow extends StatelessWidget {
                 Text(
                   trailing!,
                   style: trailingError
-                      ? theme.typography.bodySmall.error
-                      : theme.typography.bodySmall.onSurfaceVariant,
+                      ? theme.typography.bodySmall.dangerText
+                      : theme.typography.bodySmall.textMuted,
                 ),
               ],
             ],
@@ -1017,10 +1017,8 @@ class _SummaryRow extends StatelessWidget {
       padding: const .all(16),
       child: Row(
         children: [
-          Expanded(
-            child: Text(label, style: theme.typography.bodyMedium.onSurface),
-          ),
-          Text(value, style: theme.typography.bodyMedium.onSurfaceVariant),
+          Expanded(child: Text(label, style: theme.typography.bodyMedium.text)),
+          Text(value, style: theme.typography.bodyMedium.textMuted),
         ],
       ),
     );
@@ -1038,7 +1036,7 @@ class _Footnote extends StatelessWidget {
       padding: const .only(top: 16, bottom: 24),
       child: Text(
         text,
-        style: context.theme.typography.bodySmall.onSurfaceVariant,
+        style: context.theme.typography.bodySmall.textMuted,
         textAlign: .center,
       ),
     );

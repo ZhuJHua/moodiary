@@ -1,15 +1,34 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, visibleForTesting;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/oklab.dart';
 
-enum MSwitchMetrics {
-  touch(Size(52, 32), 24, 30),
+final _onThumbColors = Expando<Color>();
+
+/// The on thumb is white, like the platform switches, unless white misses the
+/// 3:1 a control needs against the track or its hover color.
+@visibleForTesting
+Color onThumbColor(MuiColors colors) =>
+    _onThumbColors[colors] ??= _resolveOnThumbColor(colors);
+
+Color _resolveOnThumbColor(MuiColors colors) {
+  const white = 0xFFFFFFFF;
+  final clear = [
+    colors.accent,
+    colors.accentHover,
+  ].every((track) => contrastRatio(white, track.toARGB32()) >= 3);
+  return clear ? MColors.white : colors.onAccent;
+}
+
+enum _SwitchMetrics {
+  touch(Size(46, 28), 22, 26),
   pointer(Size(34, 20), 14, 18);
 
-  const MSwitchMetrics(this.track, this.thumb, this.pressedThumb);
+  const _SwitchMetrics(this.track, this.thumb, this.pressedThumb);
   final Size track;
   final double thumb, pressedThumb;
   double get travel => track.width - track.height;
@@ -54,10 +73,10 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
   bool get _focusable => widget.busy || widget.onChanged != null;
   bool get _preview => widget.busy && _pending != null;
   bool get _target => _preview ? _pending! : widget.value;
-  MSwitchMetrics get _metrics =>
+  _SwitchMetrics get _metrics =>
       context.theme.density.mode == MuiInputMode.touch
-      ? MSwitchMetrics.touch
-      : MSwitchMetrics.pointer;
+      ? _SwitchMetrics.touch
+      : _SwitchMetrics.pointer;
   double get _direction =>
       Directionality.of(context) == TextDirection.ltr ? 1 : -1;
 
@@ -241,33 +260,35 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
     );
   }
 
-  Widget _track(BuildContext context, MSwitchMetrics metrics) {
+  Widget _track(BuildContext context, _SwitchMetrics metrics) {
     final theme = context.theme;
     final colors = theme.colors;
     final disabled = widget.onChanged == null && !widget.busy;
     final hover = _enabled && _hovered;
+    // A light fill like the platform switches; the thumb's shadow sets it
+    // apart in light mode. High contrast asks for a 3:1 edge instead.
+    final offTrack = !theme.isDark && MediaQuery.highContrastOf(context)
+        ? colors.border
+        : colors.fillStronger;
     final off = disabled
-        ? colors.onSurface.withValues(
-            alpha: theme.states.disabledContainerOpacity,
-          )
+        ? theme.disabledFill
         : hover
         ? Color.alphaBlend(
-            colors.onSurface.withValues(alpha: theme.states.hoverOpacity),
-            colors.surfaceContainerHighest,
+            colors.text.withValues(alpha: theme.states.hoverOpacity),
+            offTrack,
           )
-        : colors.surfaceContainerHighest;
-    final on = hover ? theme.dim.primary : colors.primary;
+        : offTrack;
+    final on = hover ? theme.colors.accentHover : colors.accent;
     final thumbColor = disabled
-        ? colors.onSurface.withValues(alpha: theme.states.disabledOpacity)
+        ? theme.disabledForeground
         : _target
-        ? colors.onPrimary
+        ? onThumbColor(colors)
         : theme.isDark
-        ? colors.onSurfaceVariant
-        : colors.surfaceBright;
+        ? colors.textMuted
+        : colors.thumb;
     final reduced = MediaQuery.disableAnimationsOf(context);
     final size = metrics.track;
     final inset = (size.height - metrics.thumb) / 2;
-    final diameter = 2 * size.width;
     final radius = BorderRadius.circular(size.height / 2);
     final thumb = AnimatedContainer(
       duration: reduced ? Duration.zero : _fade,
@@ -292,7 +313,7 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
             ? Center(
                 child: MSpinner(
                   size: MSpinner.xs,
-                  color: _target ? colors.primary : colors.onSurface,
+                  color: _target ? colors.accent : colors.text,
                   semanticLabel: '',
                 ),
               )
@@ -309,41 +330,14 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
           builder: (context, child) {
             final overshoot = inset / metrics.travel;
             final progress = _position.value.clamp(-overshoot, 1 + overshoot);
-            final center = size.height / 2 + metrics.travel * progress;
             return ColoredBox(
-              color: reduced && !disabled
-                  ? Color.lerp(off, on, _ink.value)!
-                  : off,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  if (!reduced && !disabled)
-                    PositionedDirectional(
-                      start: center - diameter / 2,
-                      top: (size.height - diameter) / 2,
-                      child: Transform.scale(
-                        scale: _ink.value,
-                        child: SizedBox.square(
-                          dimension: diameter,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: on,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  Positioned.fill(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: inset),
-                      child: Align(
-                        alignment: AlignmentDirectional(2 * progress - 1, 0),
-                        child: child,
-                      ),
-                    ),
-                  ),
-                ],
+              color: disabled ? off : Color.lerp(off, on, _ink.value)!,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: inset),
+                child: Align(
+                  alignment: AlignmentDirectional(2 * progress - 1, 0),
+                  child: child,
+                ),
               ),
             );
           },

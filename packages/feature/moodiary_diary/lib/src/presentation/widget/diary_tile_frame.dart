@@ -96,14 +96,14 @@ class DiaryTileFrame extends StatelessWidget {
       padding: margin,
       child: AnimatedContainer(
         duration: context.theme.motion.fast,
-        // 选中色按设计系统取 secondaryContainer；整色在中性主题下太重，叠在底色上取六成
+        // A full selected fill is too heavy on a neutral theme; blend 60%.
         decoration: BoxDecoration(
           color: selected
               ? Color.alphaBlend(
-                  colors.secondaryContainer.withValues(alpha: 0.6),
-                  card ? colors.surfaceContainerLow : colors.surface,
+                  colors.selected.withValues(alpha: 0.6),
+                  card ? colors.fillSubtle : colors.background,
                 )
-              : (card ? colors.surfaceContainerLow : MColors.transparent),
+              : (card ? colors.fillSubtle : null),
           borderRadius: borderRadius,
         ),
         child: Semantics(
@@ -111,7 +111,7 @@ class DiaryTileFrame extends StatelessWidget {
           selected: selecting ? selected : null,
           child: MInkWell(
             borderRadius: borderRadius,
-            overlayColor: colors.onSurface.withValues(alpha: 0.06),
+            overlayColor: colors.text.withValues(alpha: 0.06),
             onTap: onTap,
             onLongPress: onLongPress,
             child: Stack(
@@ -121,11 +121,7 @@ class DiaryTileFrame extends StatelessWidget {
                   Positioned(
                     top: markInset,
                     right: markInset,
-                    width: _kMarkSize,
-                    height: _kMarkSize,
-                    child: ExcludeSemantics(
-                      child: MSelectMark(selected: selected),
-                    ),
+                    child: MSelectMark(selected: selected, size: _kMarkSize),
                   ),
               ],
             ),
@@ -144,7 +140,7 @@ class DiarySyncBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (state == .none) return const SizedBox.shrink();
-    final color = context.theme.colors.primary;
+    final color = context.theme.colors.textMuted;
     return state == .syncing
         ? const MSpinner(size: MSpinner.xs)
         : Icon(LucideIcons.cloudUpload, size: 14, color: color);

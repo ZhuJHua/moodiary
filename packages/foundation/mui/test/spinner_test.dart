@@ -56,7 +56,7 @@ void main() {
           expect(
             paint,
             paints..arc(
-              sweepAngle: 1.5 * math.pi,
+              sweepAngle: 0.64 * math.pi,
               strokeCap: StrokeCap.round,
               strokeWidth: stroke,
               color: _iconColor,
@@ -90,7 +90,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 275));
       expect(tester.binding.transientCallbackCount, greaterThan(0));
       await tester.pumpWidget(_host(const MSpinner(), reduced: true));
-      expect(paint, paints..arc(sweepAngle: 1.5 * math.pi));
+      expect(paint, paints..arc(sweepAngle: 0.64 * math.pi));
       expect(tester.binding.transientCallbackCount, 0);
       await tester.pumpWidget(_host(const MSpinner()));
       expect(tester.binding.transientCallbackCount, greaterThan(0));

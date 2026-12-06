@@ -259,14 +259,14 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                 _titleText(context),
                 maxLines: 1,
                 overflow: .ellipsis,
-                style: theme.typography.titleMedium.emphasized.onSurface,
+                style: theme.typography.titleMedium.emphasized.text,
               ),
             ),
             if (count != null)
               Text(
                 ' [${context.l10n.diary.timelineMonthCount(count: count)}]',
                 maxLines: 1,
-                style: theme.typography.titleMedium.onSurfaceVariant,
+                style: theme.typography.titleMedium.textMuted,
               ),
           ],
         ),
@@ -380,7 +380,7 @@ class _WeekdayHeader extends StatelessWidget {
                 TimeFormat.weekdayShort(sunday.add(Duration(days: i))),
                 textAlign: .center,
                 maxLines: 1,
-                style: context.theme.typography.labelSmall.onSurfaceVariant,
+                style: context.theme.typography.labelSmall.textMuted,
               ),
             ),
         ],
@@ -645,8 +645,7 @@ class _YearMonthCard extends StatelessWidget {
                           TimeFormat.monthAbbr(month),
                           maxLines: 1,
                           overflow: .ellipsis,
-                          style:
-                              theme.typography.titleSmall.emphasized.onSurface,
+                          style: theme.typography.titleSmall.emphasized.text,
                         ),
                       ),
                       Padding(
@@ -654,7 +653,7 @@ class _YearMonthCard extends StatelessWidget {
                         child: Text(
                           '[$count]',
                           maxLines: 1,
-                          style: theme.typography.labelSmall.onSurfaceVariant,
+                          style: theme.typography.labelSmall.textMuted,
                         ),
                       ),
                     ],
@@ -674,7 +673,7 @@ class _YearMonthCard extends StatelessWidget {
                             ),
                             textAlign: .center,
                             maxLines: 1,
-                            style: theme.typography.labelSmall.onSurfaceVariant
+                            style: theme.typography.labelSmall.textMuted
                                 .copyWith(fontSize: 8),
                           ),
                         ),
@@ -700,14 +699,14 @@ class _YearMonthCard extends StatelessWidget {
                             final hasWriting = byDay?.containsKey(day) ?? false;
                             // 今天 > 有日记 > 普通，三档强调
                             final style = day == today
-                                ? theme.typography.labelSmall.emphasized.primary
-                                : hasWriting
                                 ? theme
                                       .typography
                                       .labelSmall
                                       .emphasized
-                                      .onSurface
-                                : theme.typography.labelSmall.onSurfaceVariant;
+                                      .accentText
+                                : hasWriting
+                                ? theme.typography.labelSmall.emphasized.text
+                                : theme.typography.labelSmall.textMuted;
                             return Expanded(
                               child: Center(
                                 child: Text(
@@ -761,8 +760,8 @@ class _DayCell extends StatelessWidget {
       final showLunar = Localizations.localeOf(context).languageCode == 'zh';
       final typo = context.theme.typography;
       final dateStyle = !isToday
-          ? typo.titleSmall.onSurfaceVariant
-          : typo.titleSmall.emphasized.primary;
+          ? typo.titleSmall.textMuted
+          : typo.titleSmall.emphasized.accentText;
       content = Padding(
         padding: const .fromLTRB(4, 3, 4, 3),
         child: Column(
@@ -784,7 +783,7 @@ class _DayCell extends StatelessWidget {
                 textAlign: .center,
                 maxLines: 1,
                 overflow: .ellipsis,
-                style: typo.labelSmall.onSurfaceVariant.copyWith(
+                style: typo.labelSmall.textMuted.copyWith(
                   fontSize: 8,
                   height: 1,
                 ),
@@ -823,9 +822,7 @@ class _DayCell extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        border: isSelected
-            ? Border.all(color: colors.onSurface, width: 2)
-            : null,
+        border: isSelected ? Border.all(color: colors.text, width: 2) : null,
       ),
       child: MInkWell(
         semanticButton: false,
@@ -860,8 +857,8 @@ class _CellHeader extends StatelessWidget {
         (onCover
                 ? typo.labelSmall.onMedia
                 : count == 0
-                ? typo.labelSmall.onSurfaceVariant
-                : typo.labelSmall.onSurfaceVariant)
+                ? typo.labelSmall.textMuted
+                : typo.labelSmall.textMuted)
             .copyWith(fontFeatures: tabular);
 
     // 加粗必须用 .emphasized：copyWith(fontWeight) 在可变字体下不生效
@@ -869,7 +866,7 @@ class _CellHeader extends StatelessWidget {
         ? style
         : (onCover
                   ? typo.labelSmall.emphasized.onMedia
-                  : typo.labelSmall.emphasized.primary)
+                  : typo.labelSmall.emphasized.accentText)
               .copyWith(fontFeatures: tabular);
 
     final row = SizedBox(
@@ -924,7 +921,7 @@ class _CoverCell extends StatelessWidget {
     return Stack(
       fit: .expand,
       children: [
-        ColoredBox(color: colors.surfaceContainerHigh),
+        ColoredBox(color: colors.fillStrong),
         Image(
           image: FastImage(path, tier: .s, decodeWidth: cacheWidth),
           fit: .cover,
@@ -964,7 +961,7 @@ class _TextCell extends StatelessWidget {
     final categoryId = writing.categoryId;
 
     return ColoredBox(
-      color: colors.surfaceContainerHigh,
+      color: colors.fillStrong,
       child: Padding(
         padding: const .fromLTRB(4, 3, 4, 3),
         child: Column(
@@ -995,7 +992,7 @@ class _TextCell extends StatelessWidget {
                         decoration: BoxDecoration(
                           shape: .circle,
                           color:
-                              writing.mood?.colorOf(context) ?? colors.outline,
+                              writing.mood?.colorOf(context) ?? colors.border,
                         ),
                       ),
                     )
@@ -1003,11 +1000,7 @@ class _TextCell extends StatelessWidget {
                       writing.preview,
                       maxLines: 2,
                       overflow: .ellipsis,
-                      style: context
-                          .theme
-                          .typography
-                          .labelSmall
-                          .onSurfaceVariant
+                      style: context.theme.typography.labelSmall.textMuted
                           .copyWith(fontSize: 9, height: 1.25),
                     ),
             ),
@@ -1037,7 +1030,7 @@ class _DayEntries extends StatelessWidget {
             children: [
               Text(
                 TimeFormat.monthDay(day),
-                style: theme.typography.titleSmall.emphasized.onSurface,
+                style: theme.typography.titleSmall.emphasized.text,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -1050,7 +1043,7 @@ class _DayEntries extends StatelessWidget {
                       n == 0
                           ? context.l10n.diary.calendarEmptyDay
                           : context.l10n.diary.timelineMonthCount(count: n),
-                      style: theme.typography.labelMedium.onSurfaceVariant,
+                      style: theme.typography.labelMedium.textMuted,
                     );
                   },
                 ),

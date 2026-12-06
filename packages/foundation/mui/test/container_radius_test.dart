@@ -106,7 +106,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('setting group and row clipping at radius $group', (
+    testWidgets('setting group clips its rows at radius $group', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -125,6 +125,12 @@ void main() {
           ),
         ),
       );
+      expect(
+        tester
+            .widget<SliverClipRRect>(find.byType(SliverClipRRect))
+            .borderRadius,
+        groupCorners,
+      );
       final first = BorderRadius.vertical(top: Radius.circular(group));
       final last = BorderRadius.vertical(bottom: Radius.circular(group));
       for (final (title, corners) in [
@@ -133,15 +139,6 @@ void main() {
         ('last', last),
       ]) {
         final tile = find.widgetWithText(MListTile, title);
-        final row = tester.widget(tile);
-        final groupClip = find.byWidgetPredicate(
-          (widget) => widget is ClipRRect && identical(widget.child, row),
-        );
-        if (corners == null) {
-          expect(groupClip, findsNothing);
-        } else {
-          expect(tester.widget<ClipRRect>(groupClip).borderRadius, corners);
-        }
         final ink = find.descendant(of: tile, matching: find.byType(MInkWell));
         final pointer = theme.density.mode == MuiInputMode.pointer;
         // Pointer rows are inset 4 px on every side, so all four inner corners shrink by 4.

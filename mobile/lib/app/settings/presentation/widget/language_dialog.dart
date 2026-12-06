@@ -15,6 +15,7 @@ class LanguageDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final code = MoodiaryKVs.language.get();
     return SettingChoiceSheet<Language>(
+      icon: LucideIcons.languages,
       title: context.l10n.app.language,
       selected: Language.values.firstWhere(
         (language) => language.languageCode == code,

@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/physics.dart';
 import 'package:mui/mui.dart';
 
 class MSpinner extends StatefulWidget {
@@ -46,7 +45,7 @@ class MSpinner extends StatefulWidget {
 class _MSpinnerState extends State<MSpinner> with TickerProviderStateMixin {
   late final _spin = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1100),
+    duration: const Duration(milliseconds: 1600),
   );
   late final _finish = AnimationController(
     vsync: this,
@@ -95,19 +94,20 @@ class _MSpinnerState extends State<MSpinner> with TickerProviderStateMixin {
     final color =
         widget.color ??
         IconTheme.of(context).color ??
-        context.theme.colors.onSurfaceVariant;
-    final spring = context.theme.motion.springSnappy;
-    Widget result = AnimatedBuilder(
-      animation: Listenable.merge([_spin, _finish]),
-      builder: (context, child) => CustomPaint(
-        size: Size.square(widget.size),
-        painter: _SpinnerPainter(
-          color,
-          widget._stroke,
-          _spin.value,
-          !_animate,
-          _finish.value,
-          spring,
+        context.theme.colors.textMuted;
+    // The boundary keeps each frame's repaint off the surrounding list.
+    Widget result = RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_spin, _finish]),
+        builder: (context, child) => CustomPaint(
+          size: Size.square(widget.size),
+          painter: _SpinnerPainter(
+            color,
+            widget._stroke,
+            _spin.value,
+            !_animate,
+            _finish.value,
+          ),
         ),
       ),
     );
@@ -153,53 +153,71 @@ class _SpinnerPainter extends CustomPainter {
     this.phase,
     this.still,
     this.finish,
-    this.spring,
   );
   final Color color;
   final double stroke, phase, finish;
   final bool still;
-  final SpringDescription spring;
+
+  static const _turn = 2 * math.pi;
+  static const _arc = 0.32, _breath = 0.07;
+
+  double _part(double begin, double end, Curve curve) =>
+      curve.transform(((finish - begin) / (end - begin)).clamp(0.0, 1.0));
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final center = size.center(Offset.zero);
     final radius = size.shortestSide / 2;
-    final elapsed = finish * 600;
-    if (elapsed < 100) {
-      final opacity = 1 - elapsed / 100;
-      final arc = still ? 1.5 : 1 - 0.5 * math.cos(phase * 2 * math.pi);
-      final paint = Paint()
-        ..color = color.withValues(alpha: color.a * opacity)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.min(stroke, radius * 2)
-        ..strokeCap = StrokeCap.round;
+    final width = math.min(stroke, radius);
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width;
+    final rect = Rect.fromCircle(center: center, radius: radius - width / 2);
+    final fill = _part(.3, .6, Curves.easeInOutCubic);
+    if (fill == 0) {
+      canvas.drawOval(
+        rect,
+        ring..color = color.withValues(alpha: color.a * .16),
+      );
+      // Both ends move around the middle of the arc, so neither turns back.
+      final arc = still ? _arc : _arc - _breath * math.cos(_turn * phase);
+      final close = _part(0, .35, Curves.easeInOutCubic);
+      final sweep = arc + (1 - arc) * close;
+      final start = (still ? 0 : 2 * phase) - .25 - arc / 2;
       canvas.drawArc(
-        Rect.fromCircle(
-          center: center,
-          radius: (radius - paint.strokeWidth / 2) * (0.6 + 0.4 * opacity),
-        ),
-        math.pi * (2 * (still ? 0 : phase) - 0.5),
-        arc * math.pi,
+        rect,
+        _turn * start,
+        _turn * sweep,
         false,
-        paint,
+        ring
+          ..color = color
+          ..strokeCap = StrokeCap.round,
       );
       return;
     }
-    final scale = finish == 1
-        ? 1.0
-        : SpringSimulation(spring, 0, 1, 0).x((elapsed - 100) / 1000);
-    final fraction = ((elapsed - 400) / 200).clamp(0.0, 1.0);
-    if (fraction > 0) canvas.saveLayer(Offset.zero & size, Paint());
-    canvas.drawCircle(center, radius * scale, Paint()..color = color);
-    if (fraction == 0) return;
+    final check = _part(.55, 1, Curves.easeOutCubic);
+    if (check > 0) canvas.saveLayer(Offset.zero & size, Paint());
+    if (fill == 1) {
+      canvas.drawCircle(center, radius, Paint()..color = color);
+    } else {
+      final grown = width + (radius - width) * fill;
+      canvas.drawCircle(
+        center,
+        radius - grown / 2,
+        ring
+          ..color = color
+          ..strokeWidth = grown,
+      );
+    }
+    if (check == 0) return;
     final path = Path()
-      ..moveTo(center.dx - radius * .48, center.dy)
-      ..relativeLineTo(radius * .32, radius * .32)
-      ..relativeLineTo(radius * .66, -radius * .68);
+      ..moveTo(center.dx - radius * .44, center.dy + radius * .02)
+      ..relativeLineTo(radius * .30, radius * .30)
+      ..relativeLineTo(radius * .58, -radius * .60);
     final metric = path.computeMetrics().first;
     canvas.drawPath(
-      metric.extractPath(0, metric.length * fraction),
+      metric.extractPath(0, metric.length * check),
       Paint()
         ..blendMode = BlendMode.clear
         ..style = PaintingStyle.stroke
@@ -216,6 +234,5 @@ class _SpinnerPainter extends CustomPainter {
       stroke != old.stroke ||
       phase != old.phase ||
       still != old.still ||
-      finish != old.finish ||
-      spring != old.spring;
+      finish != old.finish;
 }

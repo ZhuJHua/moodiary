@@ -299,6 +299,8 @@ Iterable<String> checkUiBoundary(String source, String path) sync* {
           .normalizePath()
           .toString();
       final forbidden = switch (target) {
+        final value when value.startsWith('package:m3_color_utilities/') =>
+          true,
         'package:flutter/material.dart' ||
         'package:flutter/cupertino.dart' => true,
         final value when value.startsWith('package:material_ui/') => true,
@@ -340,8 +342,12 @@ Iterable<String> checkUiBoundary(String source, String path) sync* {
 }
 
 Iterable<String> _checkUiBoundaries() sync* {
-  for (final dir in ['', for (final pkg in _workspaceDirs) '$pkg/']) {
-    for (final tree in ['lib', 'test', 'integration_test', 'tool']) {
+  for (final dir in [
+    '',
+    for (final pkg in _workspaceDirs) '$pkg/',
+    '${_mui}example/',
+  ]) {
+    for (final tree in ['lib', 'test', 'integration_test', 'tool', 'hook']) {
       for (final file in _dartFiles('$dir$tree')) {
         yield* checkUiBoundary(
           file.readAsStringSync(),
@@ -764,12 +770,11 @@ List<String> muiHeightLiteralKeys(String path, String source) {
 List<String> _checkMuiHeights(bool update) {
   final components = Directory('packages/foundation/mui/lib/src/components');
   final keys = [
-    for (final file in components.listSync(recursive: true).whereType<File>())
-      if (file.path.endsWith('.dart'))
-        ...muiHeightLiteralKeys(
-          file.uri.toString().substring(components.uri.toString().length),
-          file.readAsStringSync(),
-        ),
+    for (final file in _dartFiles(components.path))
+      ...muiHeightLiteralKeys(
+        file.uri.toString().substring(components.uri.toString().length),
+        file.readAsStringSync(),
+      ),
   ]..sort();
   final baseline = File('tool/mui_height_baseline.txt');
   if (update) {

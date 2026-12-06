@@ -47,7 +47,7 @@ class GraphInfoCard extends StatelessWidget {
         button: true,
         label: l10n.diary.graphOpenDiary,
         child: MSurface(
-          level: .high,
+          level: .raised,
           onTap: onOpen,
           child: Padding(
             padding: const .fromLTRB(14, 11, 4, 11),
@@ -68,7 +68,7 @@ class GraphInfoCard extends StatelessWidget {
                         preview.isEmpty ? date : preview,
                         maxLines: 1,
                         overflow: .ellipsis,
-                        style: theme.typography.titleSmall.emphasized.onSurface,
+                        style: theme.typography.titleSmall.emphasized.text,
                       ),
                       if (preview.isNotEmpty ||
                           outgoing > 0 ||
@@ -83,23 +83,20 @@ class GraphInfoCard extends StatelessWidget {
                                   date,
                                   maxLines: 1,
                                   overflow: .ellipsis,
-                                  style: theme
-                                      .typography
-                                      .labelSmall
-                                      .onSurfaceVariant,
+                                  style: theme.typography.labelSmall.textMuted,
                                 ),
                               ),
                             if (outgoing > 0)
-                              _LinkChip(
-                                color: cs.primary,
+                              MTag(
                                 icon: LucideIcons.arrowUpRight,
-                                count: outgoing,
+                                iconColor: cs.chartOutgoing,
+                                label: '$outgoing',
                               ),
                             if (incoming > 0)
-                              _LinkChip(
-                                color: cs.tertiary,
+                              MTag(
                                 icon: LucideIcons.arrowDownLeft,
-                                count: incoming,
+                                iconColor: cs.chartIncoming,
+                                label: '$incoming',
                               ),
                           ],
                         ),
@@ -114,7 +111,7 @@ class GraphInfoCard extends StatelessWidget {
                     icon: const Icon(LucideIcons.crosshair, size: 20),
                     onPressed: onCenter,
                   ),
-                Icon(LucideIcons.chevronRight, color: cs.onSurfaceVariant),
+                Icon(LucideIcons.chevronRight, color: cs.textMuted),
                 if (onClose != null)
                   MIconButton(
                     size: .sm,
@@ -128,38 +125,6 @@ class GraphInfoCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _LinkChip extends StatelessWidget {
-  final Color color;
-  final IconData icon;
-  final int count;
-
-  const _LinkChip({
-    required this.color,
-    required this.icon,
-    required this.count,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.theme;
-    return Container(
-      padding: const .symmetric(horizontal: 7, vertical: 1),
-      decoration: BoxDecoration(
-        color: theme.colors.surfaceContainerHighest,
-        borderRadius: .circular(9),
-      ),
-      child: Row(
-        mainAxisSize: .min,
-        children: [
-          Icon(icon, size: 11, color: color),
-          const SizedBox(width: 3),
-          Text('$count', style: theme.typography.labelSmall.onSurfaceVariant),
-        ],
       ),
     );
   }

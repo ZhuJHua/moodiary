@@ -18,13 +18,11 @@ class MSnackbarHost extends StatefulWidget {
     required this.child,
     this.bottomInset = 0,
     this.obscured = false,
-    this.honorExplicitBottom = false,
   });
 
   final Widget child;
   final double bottomInset;
   final bool obscured;
-  final bool honorExplicitBottom;
 
   @override
   State<MSnackbarHost> createState() => _MSnackbarHostState();
@@ -91,8 +89,8 @@ abstract final class MSnackbar {
   /// Shows [message] and returns a callback that dismisses this snackbar.
   /// A host queues ordinary messages while an action is available.
   ///
-  /// A null [duration] keeps it until it is closed. An [MSnackbarHost] owns
-  /// placement. Without a host, [bottom] overrides the default clearance.
+  /// A null [duration] keeps it until it is closed. [bottom] overrides the
+  /// host's clearance.
   static VoidCallback show(
     BuildContext context, {
     required String message,
@@ -135,9 +133,7 @@ abstract final class MSnackbar {
         icon: icon,
         duration: duration,
         bottom: bottom,
-        bottomInset: host.widget.honorExplicitBottom && bottom != null
-            ? null
-            : bottomInset,
+        bottomInset: bottom != null ? null : bottomInset,
         onClosed: () => remove(),
       ),
     );
@@ -320,7 +316,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                     },
                     child: DecoratedBox(
                       decoration: ShapeDecoration(
-                        color: colors.surfaceBright,
+                        color: colors.thumb,
                         shape: RoundedRectangleBorder(borderRadius: radius),
                         shadows: theme.elevations.high,
                       ),
@@ -332,21 +328,14 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                             if (widget.icon case final icon?)
                               Padding(
                                 padding: const .only(right: 8),
-                                child: Icon(
-                                  icon,
-                                  size: 20,
-                                  color: colors.onSurface,
-                                ),
+                                child: Icon(icon, size: 20, color: colors.text),
                               ),
                             Expanded(
                               child: Text(
                                 widget.message,
                                 maxLines: 2,
                                 overflow: .ellipsis,
-                                style: theme
-                                    .typography
-                                    .bodyMedium
-                                    .onSurfaceVariant,
+                                style: theme.typography.bodyMedium.textMuted,
                               ),
                             ),
                             if (action != null)
@@ -363,7 +352,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                                         .typography
                                         .labelLarge
                                         .emphasized
-                                        .onSurface,
+                                        .text,
                                   ),
                                 ),
                               ),
@@ -398,12 +387,11 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
               size: const Size.square(32),
               painter: _CountdownRing(
                 progress: _countdown,
-                track: colors.outlineVariant,
-                color: _holds > 0 ? colors.outline : colors.primary,
+                track: colors.divider,
+                color: _holds > 0 ? colors.border : colors.accent,
               ),
             ),
-          if (visible)
-            Icon(LucideIcons.x, size: 16, color: colors.onSurfaceVariant),
+          if (visible) Icon(LucideIcons.x, size: 16, color: colors.textMuted),
         ],
       ),
     );

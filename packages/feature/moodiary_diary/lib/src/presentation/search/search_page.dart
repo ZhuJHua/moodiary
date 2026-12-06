@@ -124,8 +124,7 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
                     if (state.elapsed != null)
                       Text(
                         ' · ${context.l10n.diary.searchTime(ms: state.elapsed!.inMilliseconds)}',
-                        style:
-                            context.theme.typography.bodySmall.onSurfaceVariant,
+                        style: context.theme.typography.bodySmall.textMuted,
                       ),
                   ],
                 ),
@@ -303,9 +302,7 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
           if (state.isSearching)
             Positioned.fill(
               child: ColoredBox(
-                color: context.theme.colors.surfaceContainer.withValues(
-                  alpha: 0.8,
-                ),
+                color: context.theme.colors.fill.withValues(alpha: 0.8),
                 child: const MSpinner.page(),
               ),
             ),
@@ -345,7 +342,7 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
                 children: [
                   Text(
                     context.l10n.diary.searchHistory,
-                    style: context.theme.typography.labelLarge.onSurfaceVariant,
+                    style: context.theme.typography.labelLarge.textMuted,
                   ),
                   const Spacer(),
                   MButton(
@@ -392,12 +389,9 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
       child: Column(
         mainAxisSize: .min,
         children: [
-          Icon(icon, size: 56, color: scheme.onSurfaceVariant),
+          Icon(icon, size: 56, color: scheme.textMuted),
           const SizedBox(height: 12),
-          Text(
-            text,
-            style: context.theme.typography.bodyMedium.onSurfaceVariant,
-          ),
+          Text(text, style: context.theme.typography.bodyMedium.textMuted),
         ],
       ),
     );
@@ -435,22 +429,17 @@ class _SearchIndexBannerState extends ConsumerState<_SearchIndexBanner> {
           margin: const .fromLTRB(12, 10, 12, 0),
           padding: const .fromLTRB(12, 8, 8, 8),
           decoration: ShapeDecoration(
-            color: scheme.secondaryContainer,
+            color: scheme.selected,
             shape: RoundedRectangleBorder(borderRadius: .circular(12)),
           ),
           child: Row(
             children: [
-              Icon(
-                LucideIcons.textSearch,
-                size: 20,
-                color: scheme.onSecondaryContainer,
-              ),
+              Icon(LucideIcons.textSearch, size: 20, color: scheme.onSelected),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   context.l10n.diary.searchReindexHint,
-                  style:
-                      context.theme.typography.bodySmall.onSecondaryContainer,
+                  style: context.theme.typography.bodySmall.onSelected,
                 ),
               ),
               const SizedBox(width: 8),

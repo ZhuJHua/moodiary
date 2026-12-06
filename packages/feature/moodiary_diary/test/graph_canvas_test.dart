@@ -193,19 +193,13 @@ void main() {
         const MuiAccent.neutral(),
       );
       final scene = _scene(_graph(n: 4, edges: [(0, 1), (2, 3)]));
-      expect(scene.colors[0], cs.primary);
-      expect(
-        scene.colors[1],
-        const Color(0xFF42A5F5).harmonizeWith(cs.primary),
-      );
+      expect(scene.colors[0], cs.accent);
+      expect(scene.colors[1], const Color(0xFF42A5F5).harmonizeWith(cs.accent));
       expect(
         scene.colors[2],
-        categoryColorOf(
-          colorValue: null,
-          id: 'cat-2',
-        ).harmonizeWith(cs.primary),
+        categoryColorOf(colorValue: null, id: 'cat-2').harmonizeWith(cs.accent),
       );
-      expect(scene.colors[1], isNot(cs.primary));
+      expect(scene.colors[1], isNot(cs.accent));
       expect(scene.colors[1], isNot(scene.colors[2]));
     });
 

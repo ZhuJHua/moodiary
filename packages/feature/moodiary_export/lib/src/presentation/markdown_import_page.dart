@@ -66,12 +66,12 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
                     if (_scanning)
                       Text(
                         l10n.export.importScanning,
-                        style: theme.typography.bodySmall.onSurfaceVariant,
+                        style: theme.typography.bodySmall.textMuted,
                       )
                     else if (count != null)
                       Text(
                         l10n.export.importDetected(count: count),
-                        style: theme.typography.bodySmall.onSurfaceVariant,
+                        style: theme.typography.bodySmall.textMuted,
                       ),
                     const Icon(LucideIcons.chevronRight),
                   ],
@@ -88,8 +88,8 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
   Widget _specSection() {
     final l10n = context.l10n;
     final theme = context.theme;
-    final body = theme.typography.bodyMedium.onSurface;
-    final mono = theme.typography.bodySmall.onSurfaceVariant.copyWith(
+    final body = theme.typography.bodyMedium.text;
+    final mono = theme.typography.bodySmall.textMuted.copyWith(
       fontFamily: 'monospace',
       fontFamilyFallback: const ['Menlo', 'Courier New', 'monospace'],
       height: 1.5,
@@ -126,7 +126,7 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
                   width: double.infinity,
                   padding: const .symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
-                    color: theme.colors.surfaceContainerHigh,
+                    color: theme.colors.fillStrong,
                     borderRadius: .circular(10),
                   ),
                   child: Text(l10n.export.importSpecExample, style: mono),
@@ -209,7 +209,7 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
           Text(
             l10n.export.importProgress(done: done, total: total),
             textAlign: .center,
-            style: context.theme.typography.bodySmall.onSurfaceVariant,
+            style: context.theme.typography.bodySmall.textMuted,
           ),
           const SizedBox(height: 6),
           MProgressBar(value: total == 0 ? null : done / total),

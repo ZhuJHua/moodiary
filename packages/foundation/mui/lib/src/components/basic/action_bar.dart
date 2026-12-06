@@ -151,7 +151,7 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final style = context.theme.typography.labelLarge.emphasized.onSurface;
+    final style = context.theme.typography.labelLarge.emphasized.text;
     final actions = widget.actions;
     final gap = widget.gap;
 
@@ -232,7 +232,7 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
   }
 }
 
-class MActionButton<T> extends StatelessWidget {
+class MActionButton<T> extends StatefulWidget {
   final MAction<T> action;
   final TextStyle? textStyle;
   final double height;
@@ -253,71 +253,91 @@ class MActionButton<T> extends StatelessWidget {
   });
 
   @override
+  State<MActionButton<T>> createState() => _MActionButtonState<T>();
+}
+
+class _MActionButtonState<T> extends State<MActionButton<T>> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final MActionButton(
+      :action,
+      :textStyle,
+      :height,
+      :busy,
+      :enabled,
+      :onTap,
+      :focusNode,
+    ) = widget;
     final scheme = context.theme.colors;
+    final accentFilled = action.isPrimary && !action.isDestructive;
     final Color background;
     final Color foreground;
     if (action.isDestructive) {
-      background = scheme.error;
-      foreground = scheme.onError;
-    } else if (action.isPrimary) {
-      background = scheme.primary;
-      foreground = scheme.onPrimary;
+      background = scheme.danger.solid;
+      foreground = scheme.danger.onSolid;
+    } else if (accentFilled) {
+      background = _hovered || _pressed ? scheme.accentHover : scheme.accent;
+      foreground = scheme.onAccent;
     } else {
-      background = scheme.surfaceContainerHighest;
-      foreground = scheme.onSurfaceVariant;
+      background = scheme.fillStronger;
+      foreground = scheme.text;
     }
 
     final pointer = context.theme.density.mode == MuiInputMode.pointer;
     final radius = BorderRadius.circular(MuiRadius.forHeight(height));
-    final ink = enabled
-        ? foreground
-        : scheme.onSurface.withValues(
-            alpha: context.theme.states.disabledOpacity,
-          );
-    return Semantics(
-      button: true,
+    final ink = enabled ? foreground : context.theme.disabledForeground;
+    Widget button = MInkWell(
+      semanticButton: false,
+      focusNode: focusNode,
       enabled: enabled,
-      child: MInkWell(
-        semanticButton: false,
-        focusNode: focusNode,
-        enabled: enabled,
-        onTap: enabled ? onTap : null,
-        borderRadius: radius,
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : context.theme.motion.themeSwitch,
-          constraints: BoxConstraints(
-            minWidth: pointer ? 0 : double.infinity,
-            minHeight: height,
-          ),
-          padding: const .symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: enabled
-                ? background
-                : scheme.onSurface.withValues(
-                    alpha: context.theme.states.disabledContainerOpacity,
-                  ),
-            borderRadius: radius,
-          ),
-          child: Align(
-            widthFactor: 1,
-            heightFactor: 1,
-            child: busy
-                ? const MSpinner()
-                : Text(
-                    action.label,
-                    style:
-                        (textStyle ??
-                                context.theme.typography.labelLarge.onSurface)
-                            .copyWith(color: ink),
-                    maxLines: 1,
-                    overflow: .ellipsis,
-                  ),
-          ),
+      onTap: enabled ? onTap : null,
+      borderRadius: radius,
+      overlayColor: accentFilled ? MColors.transparent : null,
+      child: AnimatedContainer(
+        duration: context.motion(context.theme.motion.themeSwitch),
+        constraints: BoxConstraints(
+          minWidth: pointer ? 0 : double.infinity,
+          minHeight: height,
+        ),
+        padding: const .symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: enabled ? background : context.theme.disabledFill,
+          borderRadius: radius,
+        ),
+        child: Align(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: busy
+              ? const MSpinner()
+              : Text(
+                  action.label,
+                  style: (textStyle ?? context.theme.typography.labelLarge.text)
+                      .copyWith(color: ink),
+                  maxLines: 1,
+                  overflow: .ellipsis,
+                ),
         ),
       ),
     );
+    if (accentFilled) {
+      button = MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Listener(
+          onPointerDown: enabled ? (_) => _setPressed(true) : null,
+          onPointerUp: (_) => _setPressed(false),
+          onPointerCancel: (_) => _setPressed(false),
+          child: button,
+        ),
+      );
+    }
+    return Semantics(button: true, enabled: enabled, child: button);
   }
 }

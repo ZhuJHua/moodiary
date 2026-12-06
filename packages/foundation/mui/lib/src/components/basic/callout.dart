@@ -26,18 +26,14 @@ class MCallout extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final colors = theme.colors;
-    final accent = switch (level) {
-      .info => theme.info,
-      .success => theme.success,
-      .warning => theme.warning,
-      .error => colors.error,
+    final status = switch (level) {
+      .info => colors.info,
+      .success => colors.success,
+      .warning => colors.warning,
+      .error => colors.danger,
     };
-    final background = Color.alphaBlend(
-      accent.withValues(alpha: theme.isDark ? 0.14 : 0.08),
-      colors.surface,
-    );
     final typography = theme.typography;
-    final body = Text(message, style: typography.bodyMedium.onSurfaceVariant);
+    final body = Text(message, style: typography.bodyMedium.textMuted);
     Widget content = Row(
       crossAxisAlignment: .start,
       spacing: 12,
@@ -53,7 +49,7 @@ class MCallout extends StatelessWidget {
                   .error => LucideIcons.circleAlert,
                 },
             size: 20,
-            color: accent,
+            color: status.onSubtle,
           ),
         ),
         Expanded(
@@ -63,10 +59,7 @@ class MCallout extends StatelessWidget {
                   crossAxisAlignment: .start,
                   spacing: 2,
                   children: [
-                    Text(
-                      title!,
-                      style: typography.titleSmall.emphasized.onSurface,
-                    ),
+                    Text(title!, style: typography.titleSmall.emphasized.text),
                     body,
                   ],
                 ),
@@ -81,7 +74,7 @@ class MCallout extends StatelessWidget {
           MButton(
             variant: .plain,
             size: .sm,
-            foregroundColor: accent,
+            foregroundColor: status.onSubtle,
             onPressed: onAction,
             label: actionLabel!,
           ),
@@ -106,7 +99,7 @@ class MCallout extends StatelessWidget {
             child: MIconButton(
               tooltip: context.muiL10n.close,
               size: .sm,
-              foregroundColor: colors.onSurfaceVariant,
+              foregroundColor: colors.textMuted,
               onPressed: onDismiss,
               icon: const Icon(LucideIcons.x, size: 18),
             ),
@@ -116,7 +109,7 @@ class MCallout extends StatelessWidget {
     }
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: background,
+        color: status.subtle,
         borderRadius: .circular(theme.radii.lg),
       ),
       child: Padding(

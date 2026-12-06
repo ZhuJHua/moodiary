@@ -207,7 +207,7 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
             Icon(
               LucideIcons.tag,
               size: 32,
-              color: context.theme.colors.onSurfaceVariant,
+              color: context.theme.colors.textMuted,
             ),
             Text(context.l10n.diary.tagEmpty, textAlign: .center),
             Text(context.l10n.diary.tagEmptyBody, textAlign: .center),
@@ -219,7 +219,7 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
                         matches.length + pendingMatches.length,
                       )
                     : widget.recentLabel!,
-                style: context.theme.typography.labelMedium.onSurfaceVariant,
+                style: context.theme.typography.labelMedium.textMuted,
               ),
             Wrap(
               spacing: 8,

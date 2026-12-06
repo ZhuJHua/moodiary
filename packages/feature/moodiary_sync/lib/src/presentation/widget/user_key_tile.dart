@@ -320,22 +320,18 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
         Container(
           padding: const .symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerHighest,
+            color: scheme.fillStronger,
             borderRadius: MuiRadius.lg,
           ),
           child: Row(
             crossAxisAlignment: .start,
             spacing: 12,
             children: [
-              Icon(
-                LucideIcons.cloudAlert,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
+              Icon(LucideIcons.cloudAlert, size: 18, color: scheme.textMuted),
               Expanded(
                 child: Text(
                   missing ? l10n.keyGuardMissing : l10n.keyLockedNotice,
-                  style: context.theme.typography.bodyMedium.onSurface,
+                  style: context.theme.typography.bodyMedium.text,
                 ),
               ),
             ],

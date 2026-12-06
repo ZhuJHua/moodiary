@@ -14,10 +14,22 @@ Future<void> _pump(WidgetTester tester, MCallout callout) => tester.pumpWidget(
 void main() {
   testWidgets('each level picks its icon and accent', (tester) async {
     for (final (level, icon, color) in [
-      (MCalloutLevel.info, LucideIcons.info, _theme.info),
-      (MCalloutLevel.success, LucideIcons.circleCheck, _theme.success),
-      (MCalloutLevel.warning, LucideIcons.triangleAlert, _theme.warning),
-      (MCalloutLevel.error, LucideIcons.circleAlert, _theme.colors.error),
+      (MCalloutLevel.info, LucideIcons.info, _theme.colors.info.onSubtle),
+      (
+        MCalloutLevel.success,
+        LucideIcons.circleCheck,
+        _theme.colors.success.onSubtle,
+      ),
+      (
+        MCalloutLevel.warning,
+        LucideIcons.triangleAlert,
+        _theme.colors.warning.onSubtle,
+      ),
+      (
+        MCalloutLevel.error,
+        LucideIcons.circleAlert,
+        _theme.colors.danger.onSubtle,
+      ),
     ]) {
       await _pump(tester, MCallout(level: level, message: 'Body'));
       expect(tester.widget<Icon>(find.byIcon(icon)).color, color);
@@ -44,8 +56,14 @@ void main() {
       ),
     );
     expect(find.text('Off'), findsOneWidget);
-    expect(find.byIcon(LucideIcons.bellOff), findsOneWidget);
-    await tester.tap(find.text('Enable'));
+    final icon = tester.widget<Icon>(find.byIcon(LucideIcons.bellOff));
+    final action = find.text('Enable');
+    final label = tester.widget<RichText>(
+      find.descendant(of: action, matching: find.byType(RichText)),
+    );
+    expect(icon.color, _theme.colors.danger.onSubtle);
+    expect(label.text.style?.color, _theme.colors.danger.onSubtle);
+    await tester.tap(action);
     await tester.tap(find.byTooltip('Close'));
     expect((actions, dismissals), (1, 1));
   });

@@ -89,7 +89,7 @@ class _StyleChoice extends StatelessWidget {
             color: panelGroupColor(context),
             borderRadius: radius,
             border: Border.all(
-              color: selected ? colors.outline : MColors.transparent,
+              color: selected ? colors.border : MColors.transparent,
               width: 1.5,
             ),
           ),
@@ -99,10 +99,10 @@ class _StyleChoice extends StatelessWidget {
             spacing: 8,
             children: [
               IconTheme.merge(
-                data: IconThemeData(color: colors.onSurfaceVariant),
+                data: IconThemeData(color: colors.textMuted),
                 child: _RulePreview(variant),
               ),
-              Text(label, style: theme.typography.labelSmall.onSurfaceVariant),
+              Text(label, style: theme.typography.labelSmall.textMuted),
             ],
           ),
         ),

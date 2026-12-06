@@ -82,22 +82,68 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('选中块用 secondaryContainer，文字跟随前景色', (tester) async {
+  testWidgets('the thumb slides to the picked segment', (tester) async {
     await _pump(tester, selected: .week, onChanged: (_) {});
-    final context = tester.element(find.text('周'));
-    final colors = context.theme.colors;
+    final thumb = find.descendant(
+      of: find.byType(AnimatedAlign),
+      matching: find.byType(DecoratedBox),
+    );
+    final colors = tester.element(thumb).theme.colors;
+    void under(String label) => expect(
+      tester.getRect(thumb).center.dx,
+      closeTo(tester.getRect(find.text(label)).center.dx, 1),
+    );
+    under('周');
+    expect(tester.widget<Text>(find.text('周')).style!.color, colors.text);
+    expect(tester.widget<Text>(find.text('年')).style!.color, colors.textMuted);
+    await _pump(tester, selected: .year, onChanged: (_) {});
+    await tester.pumpAndSettle();
+    under('年');
+    final mouse = await tester.createGesture(kind: .mouse);
+    await mouse.addPointer(location: tester.getCenter(find.text('年')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widgetList<ColoredBox>(
+            find.descendant(
+              of: find.ancestor(
+                of: find.text('年'),
+                matching: find.byType(MInkWell),
+              ),
+              matching: find.byType(ColoredBox),
+            ),
+          )
+          .map((box) => box.color.a),
+      everyElement(0),
+    );
+    await mouse.removePointer();
+    await _pump(tester, selected: .month);
+    await tester.pumpAndSettle();
+    under('月');
+  });
 
-    final selectedBox = tester.widget<Container>(
-      find.ancestor(of: find.text('周'), matching: find.byType(Container)).first,
+  testWidgets('a label wider than its segment shrinks to fit', (tester) async {
+    await tester.pumpWidget(
+      MuiTestApp(
+        home: MScaffold(
+          body: Center(
+            child: SizedBox(
+              width: 120,
+              child: MSegmentedControl<int>(
+                selected: 0,
+                onChanged: (_) {},
+                options: const [
+                  MSegmentOption(value: 0, label: 'Follow system'),
+                  MSegmentOption(value: 1, label: 'On'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
-    expect(
-      (selectedBox.decoration! as BoxDecoration).color,
-      colors.secondaryContainer,
-    );
-    expect(
-      tester.widget<Text>(find.text('周')).style!.color,
-      colors.onSecondaryContainer,
-    );
-    expect(tester.widget<Text>(find.text('年')).style!.color, colors.onSurface);
+    final label = tester.getRect(find.text('Follow system'));
+    expect(label.width, lessThanOrEqualTo(60));
+    expect(label.height, lessThan(tester.getRect(find.text('On')).height));
   });
 }

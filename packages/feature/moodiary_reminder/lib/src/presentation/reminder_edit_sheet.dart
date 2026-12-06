@@ -136,7 +136,7 @@ class _ReminderEditSheetState extends ConsumerState<ReminderEditSheet> {
                       }),
                       child: MSegmentText(
                         l10n.reminder.weekdayShort[index],
-                        style: theme.typography.labelLarge.onSurface,
+                        style: theme.typography.labelLarge.text,
                       ),
                     ),
                 ],

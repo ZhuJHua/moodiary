@@ -332,8 +332,8 @@ void main() {
         // 条目顶部留白 4 + 内容上内边距 5，再到标题首行中线
         final dotY = 4 + 5 + diaryScaledLineHeight(context, style) / 2;
         expect(pixel(42, dotY).a, 0, reason: 'the center must stay hollow');
-        expect(pixel(42, dotY + (big ? 5 : 3.5)), scheme.outline);
-        expect(pixel(42, 1), scheme.outlineVariant);
+        expect(pixel(42, dotY + (big ? 5 : 3.5)), scheme.border);
+        expect(pixel(42, 1), scheme.divider);
         expect(
           pixel(42, size.height - 2),
           isSameColorAs(

@@ -213,7 +213,7 @@ class _RecordSheetState extends State<RecordSheet> {
                       decoration: BoxDecoration(
                         shape: .circle,
                         border: .all(
-                          color: context.theme.colors.outline,
+                          color: context.theme.colors.border,
                           width: 4,
                         ),
                       ),
@@ -224,7 +224,7 @@ class _RecordSheetState extends State<RecordSheet> {
                         icon: Icon(
                           LucideIcons.circleDot,
                           size: 48,
-                          color: context.theme.colors.error,
+                          color: context.theme.colors.danger.text,
                         ),
                         onPressed: _start,
                       ),
@@ -236,7 +236,7 @@ class _RecordSheetState extends State<RecordSheet> {
           const SizedBox(height: 8),
           Text(
             _fmt(_elapsed),
-            style: context.theme.typography.titleMedium.onSurface.tabular,
+            style: context.theme.typography.titleMedium.text.tabular,
           ),
           const SizedBox(height: 12),
           Row(
@@ -282,7 +282,7 @@ class _Waveform extends StatelessWidget {
     return CustomPaint(
       painter: _WaveformPainter(
         .of(amplitudes),
-        color: context.theme.colors.primary,
+        color: context.theme.colors.accent,
       ),
       size: Size(amplitudes.length * _WaveformPainter.stride, 100),
     );

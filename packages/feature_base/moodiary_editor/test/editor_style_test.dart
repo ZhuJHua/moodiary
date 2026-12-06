@@ -145,7 +145,7 @@ void main() {
       await tester.pumpAndSettle();
       final colors = MuiTheme.of(tester.element(find.byType(MoodiaryEditor)))
           .colors;
-      final faint = Color.lerp(colors.surface, colors.onSurfaceVariant, .6);
+      final faint = Color.lerp(colors.background, colors.textMuted, .6);
       for (final label in [
         l10n.editor.meta.weather,
         l10n.editor.meta.place,
@@ -160,14 +160,11 @@ void main() {
         LucideIcons.folder,
         LucideIcons.hash,
       ]) {
-        expect(
-          tester.widget<Icon>(find.byIcon(icon)).color,
-          colors.outlineVariant,
-        );
+        expect(tester.widget<Icon>(find.byIcon(icon)).color, colors.divider);
       }
     });
   }
-  testWidgets('recorded metadata uses onSurfaceVariant and the icon blend', (
+  testWidgets('recorded metadata uses textMuted and the icon blend', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -191,12 +188,12 @@ void main() {
     for (final label in ['Sunny', 'Home', 'Personal']) {
       expect(
         tester.widget<Text>(find.text(label)).style!.color,
-        colors.onSurfaceVariant,
+        colors.textMuted,
       );
     }
     expect(
       tester.widget<Icon>(find.byIcon(LucideIcons.cloud)).color,
-      Color.lerp(colors.surface, colors.onSurfaceVariant, .7),
+      Color.lerp(colors.background, colors.textMuted, .7),
     );
   });
   for (final heading in [false, true]) {

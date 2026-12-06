@@ -154,7 +154,7 @@ class _ReorderRowState extends State<_ReorderRow> {
           borderRadius: BorderRadius.circular(12),
           border: Focus.of(context).hasPrimaryFocus
               ? Border.all(
-                  color: context.theme.colors.primary,
+                  color: context.theme.colors.focus,
                   width: context.theme.borders.focusRing,
                 )
               : null,

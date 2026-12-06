@@ -13,10 +13,7 @@ Widget _host({
   Object? paginationKey,
   int rows = 30,
 }) => MuiTestApp(
-  builder: (context, child) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(disableAnimations: still),
-    child: child!,
-  ),
+  disableAnimations: still,
   home: MScaffold(
     body: MRefresh(
       onRefresh: refresh,

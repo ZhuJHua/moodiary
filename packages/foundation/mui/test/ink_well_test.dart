@@ -181,7 +181,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         overlayColorOf(tester, ink),
-        theme.colors.onPrimary.withValues(alpha: theme.states.hoverOpacity),
+        theme.colors.onAccent.withValues(alpha: theme.states.hoverOpacity),
       );
       final touch = await tester.startGesture(tester.getCenter(ink));
       await tester.pump();
@@ -192,7 +192,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
       expect(
         overlayColorOf(tester, ink),
-        theme.colors.onPrimary.withValues(alpha: theme.states.pressedOpacity),
+        theme.colors.onAccent.withValues(alpha: theme.states.pressedOpacity),
       );
       expect(isPressed(tester, ink), isTrue);
       await touch.up();
@@ -255,7 +255,10 @@ void main() {
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(tester.getCenter(ink));
     await tester.pumpAndSettle();
-    expect(tester.widget<ColoredBox>(overlay).color.a, closeTo(0.08, 0.002));
+    expect(
+      tester.widget<ColoredBox>(overlay).color.a,
+      closeTo(tester.element(ink).theme.states.hoverOpacity, 0.002),
+    );
     MouseCursor? cursor() =>
         RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1);
     expect(cursor(), SystemMouseCursors.click);
@@ -331,6 +334,37 @@ void main() {
     },
   );
 
+  testWidgets('modified activation repeats reach ancestor shortcuts', (
+    tester,
+  ) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      MuiTestApp(
+        home: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(
+              LogicalKeyboardKey.enter,
+              control: true,
+            ): () =>
+                calls++,
+          },
+          child: MInkWell(
+            autofocus: true,
+            onTap: () {},
+            child: const Text('Button'),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(calls, 2);
+  });
+
   testWidgets(
     'secondary tap reports global coordinates and preserves primary action',
     (tester) async {
@@ -359,44 +393,44 @@ void main() {
     },
   );
 
-  testWidgets(
-    'keyboard highlight uses the content color and none removes the indicator',
-    (tester) async {
-      Future<void> mount(MFocusIndicator indicator) => tester.pumpWidget(
-        host(
-          MInputScope(
-            child: IconTheme(
-              data: const IconThemeData(color: Color(0xff123456)),
-              child: DefaultTextStyle(
-                style: const TextStyle(color: Color(0xff654321)),
-                child: MInkWell.fade(
-                  onTap: () {},
-                  focusIndicator: indicator,
-                  child: const SizedBox(width: 100, height: 40),
-                ),
-              ),
-            ),
+  testWidgets('the inset ring stays inside the control and none removes it', (
+    tester,
+  ) async {
+    Future<void> mount(MFocusIndicator indicator) => tester.pumpWidget(
+      host(
+        MInputScope(
+          child: MInkWell(
+            onTap: () {},
+            focusIndicator: indicator,
+            child: const SizedBox(width: 100, height: 40),
           ),
         ),
-      );
-      await mount(MFocusIndicator.highlight);
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pumpAndSettle();
-      final overlay = find.descendant(
-        of: find.byType(MInkWell),
-        matching: find.byType(ColoredBox),
-      );
-      expect(
-        tester.widget<ColoredBox>(overlay).color,
-        const Color(0xff123456).withValues(alpha: 0.10),
-      );
-      expect(find.byType(CompositedTransformFollower), findsNothing);
-      await mount(MFocusIndicator.none);
-      await tester.pumpAndSettle();
-      expect(overlay, findsNothing);
-      expect(find.byType(CompositedTransformFollower), findsNothing);
-    },
-  );
+      ),
+    );
+    final ring = find.descendant(
+      of: find.byType(MInkWell),
+      matching: find.byType(CustomPaint),
+    );
+    await mount(MFocusIndicator.inset);
+    expect(ring, findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(ring), tester.getRect(find.byType(MInkWell)));
+    expect(
+      ring,
+      paints..something((method, arguments) {
+        if (method != #drawRRect) return false;
+        final paint = arguments[1] as Paint;
+        final rect = (arguments[0] as RRect).outerRect;
+        return paint.style == PaintingStyle.stroke &&
+            rect.inflate(paint.strokeWidth / 2) ==
+                Offset.zero & const Size(100, 40);
+      }),
+    );
+    await mount(MFocusIndicator.none);
+    await tester.pumpAndSettle();
+    expect(ring, findsNothing);
+  });
 
   testWidgets('touch semantics keep the GestureDetector node count', (
     tester,
@@ -536,27 +570,6 @@ void main() {
     expect(level(tester, finder), inExclusiveRange(pressed, 1));
     await tester.pumpAndSettle();
     expect(level(tester, finder), 1);
-  });
-
-  testWidgets('没有祖先 Material 也能出反馈', (tester) async {
-    await tester.pumpWidget(
-      MuiTheme(
-        data: _mui,
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: MInkWell(
-            onTap: () {},
-            child: const SizedBox(width: 100, height: 40),
-          ),
-        ),
-      ),
-    );
-    final finder = find.byType(MInkWell);
-    final gesture = await tester.startGesture(tester.getCenter(finder));
-    await tester.pump();
-    expect(isPressed(tester, finder), isTrue);
-    await gesture.up();
-    await tester.pumpAndSettle();
   });
 
   testWidgets('嵌套时内层赢，外层抑制自己的高亮', (tester) async {

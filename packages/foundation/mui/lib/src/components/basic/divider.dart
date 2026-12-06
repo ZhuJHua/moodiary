@@ -5,7 +5,6 @@ class MDivider extends StatelessWidget {
     super.key,
     this.thickness,
     this.space,
-    this.color,
     this.indent = 0,
     this.endIndent = 0,
     this.label,
@@ -14,7 +13,6 @@ class MDivider extends StatelessWidget {
     super.key,
     this.thickness,
     this.space,
-    this.color,
     this.indent = 0,
     this.endIndent = 0,
     this.label,
@@ -22,7 +20,6 @@ class MDivider extends StatelessWidget {
 
   final double? thickness, space;
   final double indent, endIndent;
-  final Color? color;
   final String? label;
   final bool _vertical;
 
@@ -32,7 +29,7 @@ class MDivider extends StatelessWidget {
     final line = SizedBox(
       width: _vertical ? stroke : double.infinity,
       height: _vertical ? double.infinity : stroke,
-      child: ColoredBox(color: color ?? context.theme.colors.outlineVariant),
+      child: ColoredBox(color: context.theme.colors.divider),
     );
     Widget body = line;
     if (label case final text?) {
@@ -52,7 +49,7 @@ class MDivider extends StatelessWidget {
                     : BoxConstraints(maxWidth: available),
                 child: Text(
                   text,
-                  style: context.theme.typography.labelSmall.onSurfaceVariant,
+                  style: context.theme.typography.labelSmall.textMuted,
                 ),
               ),
               Expanded(child: line),

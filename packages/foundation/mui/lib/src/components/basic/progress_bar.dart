@@ -117,7 +117,7 @@ class _MProgressBarState extends State<MProgressBar>
         child: ClipRRect(
           borderRadius: radius,
           child: ColoredBox(
-            color: widget.trackColor ?? colors.surfaceContainerHighest,
+            color: widget.trackColor ?? colors.fillStronger,
             child: AnimatedBuilder(
               animation: Listenable.merge([_travel, _transition]),
               builder: (context, child) {
@@ -135,7 +135,7 @@ class _MProgressBarState extends State<MProgressBar>
               },
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: widget.color ?? colors.primary,
+                  color: widget.color ?? colors.accent,
                   borderRadius: radius,
                 ),
               ),

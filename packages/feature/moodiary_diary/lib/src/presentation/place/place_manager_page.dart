@@ -69,7 +69,17 @@ class _PlaceManagerPageState extends ConsumerState<PlaceManagerPage> {
             : null,
         body: async.buildLoading(
           data: (places) {
-            if (places.isEmpty) return _Empty(onAdd: _onAddPlace);
+            if (places.isEmpty) {
+              return MEmptyState(
+                icon: LucideIcons.mapPinned,
+                title: context.l10n.diary.placeEmpty,
+                action: MButton(
+                  label: context.l10n.diary.placeNew,
+                  onPressed: _onAddPlace,
+                  icon: const Icon(LucideIcons.plus),
+                ),
+              );
+            }
             final q = _query.trim().toLowerCase();
             final filtered = q.isEmpty
                 ? places
@@ -252,39 +262,7 @@ class _NoMatch extends StatelessWidget {
     return Center(
       child: Text(
         context.l10n.diary.placeNoMatch,
-        style: context.theme.typography.bodyMedium.onSurfaceVariant,
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  final VoidCallback onAdd;
-  const _Empty({required this.onAdd});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: .min,
-        children: [
-          Icon(
-            LucideIcons.mapPinned,
-            size: 48,
-            color: context.theme.colors.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            context.l10n.diary.placeEmpty,
-            style: context.theme.typography.titleMedium.onSurface,
-          ),
-          const SizedBox(height: 8),
-          MButton(
-            label: context.l10n.diary.placeNew,
-            onPressed: onAdd,
-            icon: const Icon(LucideIcons.plus),
-          ),
-        ],
+        style: context.theme.typography.bodyMedium.textMuted,
       ),
     );
   }
@@ -340,14 +318,7 @@ class _PlaceTile extends StatelessWidget {
       trailing: selecting
           ? SizedBox.square(
               dimension: 48,
-              child: Center(
-                child: SizedBox.square(
-                  dimension: 22,
-                  child: ExcludeSemantics(
-                    child: MSelectMark(selected: selected),
-                  ),
-                ),
-              ),
+              child: Center(child: MSelectMark(selected: selected)),
             )
           : null,
     );

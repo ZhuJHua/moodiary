@@ -16,6 +16,8 @@ class MuiTestApp extends StatelessWidget {
     this.locale,
     this.builder,
     this.textScaler,
+    this.disableAnimations,
+    this.highContrast,
     this.padding,
     this.scrollBehavior,
     this.navigatorKey,
@@ -27,6 +29,8 @@ class MuiTestApp extends StatelessWidget {
     Locale? locale,
     TransitionBuilder? builder,
     TextScaler? textScaler,
+    bool? disableAnimations,
+    bool? highContrast,
   }) {
     final data = buildMuiTheme(brightness: .light);
     return MuiApp.router(
@@ -34,7 +38,12 @@ class MuiTestApp extends StatelessWidget {
       theme: data,
       locale: locale,
       supportedLocales: _locales(locale),
-      builder: _builder(builder, textScaler, null),
+      builder: _builder(
+        builder,
+        textScaler: textScaler,
+        disableAnimations: disableAnimations,
+        highContrast: highContrast,
+      ),
     );
   }
 
@@ -50,6 +59,7 @@ class MuiTestApp extends StatelessWidget {
   final Locale? locale;
   final TransitionBuilder? builder;
   final TextScaler? textScaler;
+  final bool? disableAnimations, highContrast;
   final EdgeInsets? padding;
   final ScrollBehavior? scrollBehavior;
   final GlobalKey<NavigatorState>? navigatorKey;
@@ -81,7 +91,13 @@ class MuiTestApp extends StatelessWidget {
       themeAnimationStyle: themeAnimationStyle,
       locale: locale,
       supportedLocales: _locales(locale),
-      builder: _builder(builder, textScaler, padding),
+      builder: _builder(
+        builder,
+        textScaler: textScaler,
+        padding: padding,
+        disableAnimations: disableAnimations,
+        highContrast: highContrast,
+      ),
       scrollBehavior: scrollBehavior,
       navigatorKey: navigatorKey,
       navigatorObservers: navigatorObservers,
@@ -93,18 +109,27 @@ Iterable<Locale> _locales(Locale? locale) =>
     locale == null ? const [Locale('en'), Locale('zh')] : [locale];
 
 TransitionBuilder _builder(
-  TransitionBuilder? builder,
+  TransitionBuilder? builder, {
   TextScaler? textScaler,
   EdgeInsets? padding,
-) {
+  bool? disableAnimations,
+  bool? highContrast,
+}) {
   return (context, child) {
     Widget result = builder == null
         ? child!
         : Builder(builder: (context) => builder(context, child));
-    if (textScaler != null || padding != null) {
+    if (textScaler != null ||
+        padding != null ||
+        disableAnimations != null ||
+        highContrast != null) {
       result = MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(textScaler: textScaler, padding: padding),
+        data: MediaQuery.of(context).copyWith(
+          textScaler: textScaler,
+          padding: padding,
+          disableAnimations: disableAnimations,
+          highContrast: highContrast,
+        ),
         child: result,
       );
     }

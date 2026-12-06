@@ -29,7 +29,10 @@ class RecyclePage extends ConsumerWidget {
       body: async.buildLoading(
         data: (diaries) {
           if (diaries.isEmpty) {
-            return _Empty();
+            return MEmptyState(
+              icon: LucideIcons.trash2,
+              title: context.l10n.diary.recycleEmpty,
+            );
           }
           return ListView.separated(
             padding: const .all(12),
@@ -101,29 +104,6 @@ class RecyclePage extends ConsumerWidget {
   }
 }
 
-class _Empty extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: .min,
-        children: [
-          Icon(
-            LucideIcons.trash2,
-            size: 48,
-            color: context.theme.colors.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            context.l10n.diary.recycleEmpty,
-            style: context.theme.typography.titleMedium.onSurface,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _RecycleTile extends StatelessWidget {
   final Diary diary;
   final VoidCallback onRestore;
@@ -160,13 +140,13 @@ class _RecycleTile extends StatelessWidget {
                 media,
                 maxLines: 1,
                 overflow: .ellipsis,
-                style: typo.bodySmall.onSurfaceVariant,
+                style: typo.bodySmall.textMuted,
               ),
               const SizedBox(height: 4),
             ],
             Text(
               TimeFormat.listDateTime(diary.time),
-              style: typo.labelSmall.onSurfaceVariant,
+              style: typo.labelSmall.textMuted,
             ),
             const SizedBox(height: 8),
             Row(

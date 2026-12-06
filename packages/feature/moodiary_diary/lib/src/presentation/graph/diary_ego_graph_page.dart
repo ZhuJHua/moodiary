@@ -212,7 +212,7 @@ class _DiaryEgoGraphPageState extends ConsumerState<DiaryEgoGraphPage>
               return Center(
                 child: Text(
                   l10n.diary.graphNoLocalLinks,
-                  style: theme.typography.bodyMedium.onSurfaceVariant,
+                  style: theme.typography.bodyMedium.textMuted,
                 ),
               );
             }
@@ -222,7 +222,7 @@ class _DiaryEgoGraphPageState extends ConsumerState<DiaryEgoGraphPage>
               return Center(
                 child: Text(
                   l10n.diary.graphNoLocalLinks,
-                  style: theme.typography.bodyMedium.onSurfaceVariant,
+                  style: theme.typography.bodyMedium.textMuted,
                 ),
               );
             }
@@ -289,13 +289,13 @@ class _DiaryEgoGraphPageState extends ConsumerState<DiaryEgoGraphPage>
             mainAxisAlignment: .spaceBetween,
             children: [
               _Legend(
-                color: cs.tertiary,
+                color: cs.chartIncoming,
                 label: l10n.diary.graphIncomingCount(
                   count: _countAtCenter(scene, out: false),
                 ),
               ),
               _Legend(
-                color: cs.primary,
+                color: cs.chartOutgoing,
                 label: l10n.diary.graphOutgoingCount(
                   count: _countAtCenter(scene, out: true),
                 ),
@@ -366,7 +366,7 @@ class _Legend extends StatelessWidget {
       height: 26,
       padding: const .symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: theme.colors.surfaceContainerHigh.withValues(alpha: 0.85),
+        color: theme.colors.fillStrong.withValues(alpha: 0.85),
         borderRadius: .circular(13),
       ),
       child: Row(
@@ -378,7 +378,7 @@ class _Legend extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: .circle),
           ),
           const SizedBox(width: 6),
-          Text(label, style: theme.typography.labelSmall.onSurfaceVariant),
+          Text(label, style: theme.typography.labelSmall.textMuted),
         ],
       ),
     );

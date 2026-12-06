@@ -1,288 +1,119 @@
 import 'package:flutter/widgets.dart';
-import 'package:m3_color_utilities/m3_color_utilities.dart'
-    show
-        Blend,
-        DynamicScheme,
-        Hct,
-        SchemeExpressive,
-        SchemeMonochrome,
-        SchemeNeutral,
-        SchemeTonalSpot,
-        SchemeVibrant,
-        SpecVersion,
-        TonalPalette;
+import 'package:mui/src/themes/color/accent_scale.dart';
+import 'package:mui/src/themes/color/oklab.dart';
+import 'package:mui/src/themes/color/radix_accent.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/src/themes/colors.dart';
 import 'package:mui/src/themes/value.dart';
 
-/// The Material color spec seeded themes are resolved against.
-const SpecVersion muiColorSpec = SpecVersion.spec2025;
-
-/// How a seeded accent spreads into the scheme (a 2025 spec variant).
-enum MuiColorStyle { tonalSpot, neutral, vibrant, expressive }
-
 @immutable
 class MuiAccent with MuiValue {
-  const MuiAccent.neutral() : seed = null, style = MuiColorStyle.tonalSpot;
+  const MuiAccent.neutral() : seed = null;
 
-  const MuiAccent.seeded(
-    Color this.seed, {
-    this.style = MuiColorStyle.tonalSpot,
-  });
+  const MuiAccent.seeded(Color this.seed);
 
   final Color? seed;
-  final MuiColorStyle style;
 
-  bool get isNeutral => seed == null;
-
-  @override
-  List<Object?> get props => [seed, style];
-}
-
-/// Coordinates semantic fills with the accent while preserving neutral themes.
-extension MuiColorHarmonization on MuiColors {
-  Color harmonize(Color fill) {
-    final accent = primary.toARGB32();
-    if (Hct.fromInt(accent).chroma < 6) return fill;
-    return Color(Blend.harmonize(fill.toARGB32(), accent));
-  }
-}
-
-/// A status color with the same four roles as the error family.
-@immutable
-class MuiStatusColors with MuiValue {
-  const MuiStatusColors({
-    required this.color,
-    required this.onColor,
-    required this.container,
-    required this.onContainer,
-  });
-
-  final Color color;
-  final Color onColor;
-  final Color container;
-  final Color onContainer;
-
-  static MuiStatusColors lerp(MuiStatusColors a, MuiStatusColors b, double t) =>
-      MuiStatusColors(
-        color: Color.lerp(a.color, b.color, t)!,
-        onColor: Color.lerp(a.onColor, b.onColor, t)!,
-        container: Color.lerp(a.container, b.container, t)!,
-        onContainer: Color.lerp(a.onContainer, b.onContainer, t)!,
-      );
+  /// A gray seed is neutral too: it has no hue to build an accent from.
+  bool get isNeutral =>
+      seed == null || OkLab.fromArgb(seed!.toARGB32()).lch.c < neutralChroma;
 
   @override
-  List<Object?> get props => [color, onColor, container, onContainer];
+  List<Object?> get props => [seed];
 }
-
-/// The 2025 spec's *Dim roles: at least 5 tones from their base role and
-/// 4.5:1 on surfaceContainerHigh. Fills for pressed and hovered states, and
-/// accent text on raised containers.
-@immutable
-class MuiDimColors with MuiValue {
-  const MuiDimColors({
-    required this.primary,
-    required this.secondary,
-    required this.tertiary,
-    required this.error,
-  });
-
-  final Color primary;
-  final Color secondary;
-  final Color tertiary;
-  final Color error;
-
-  static MuiDimColors lerp(MuiDimColors a, MuiDimColors b, double t) =>
-      MuiDimColors(
-        primary: Color.lerp(a.primary, b.primary, t)!,
-        secondary: Color.lerp(a.secondary, b.secondary, t)!,
-        tertiary: Color.lerp(a.tertiary, b.tertiary, t)!,
-        error: Color.lerp(a.error, b.error, t)!,
-      );
-
-  @override
-  List<Object?> get props => [primary, secondary, tertiary, error];
-}
-
-enum MuiStatus {
-  info(Color(0xFF0053DB)),
-  success(Color(0xFF1E7F4F)),
-  warning(Color(0xFFB97A00));
-
-  const MuiStatus(this.hueSource);
-
-  /// Only the hue is used; tones and chroma come from the error family.
-  final Color hueSource;
-}
-
-/// The standard color roles and their semantic companions.
-typedef MuiColorRoles = ({
-  MuiColors scheme,
-  MuiDimColors dim,
-  Map<MuiStatus, MuiStatusColors> status,
-});
 
 MuiColors resolveColorScheme(
   Brightness brightness,
   MuiAccent accent, {
   double contrastLevel = 0,
-}) =>
-    resolveColorRoles(brightness, accent, contrastLevel: contrastLevel).scheme;
-
-MuiColorRoles resolveColorRoles(
-  Brightness brightness,
-  MuiAccent accent, {
-  double contrastLevel = 0,
+  Color onMedia = MColors.white,
 }) {
-  final isDark = brightness == Brightness.dark;
-  final seed = accent.seed;
-  if (seed == null) {
-    return _monochromeRoles(brightness, contrastLevel);
+  final dark = brightness == Brightness.dark;
+  final grays = grayScale(dark);
+  Color gray(int step) => Color(grays[step - 1]);
+  Color text(Color normal, Color high) =>
+      Color.lerp(normal, high, contrastLevel.clamp(0, 1))!;
+
+  final background = dark ? gray(1) : MColors.white;
+  final fill = gray(3);
+  final fillStrong = gray(dark ? 4 : 3);
+  final stronger = gray(dark ? 5 : 4);
+  final scale = radixAccent(dark)
+      .generate(seed: accent.seed?.toARGB32(), contrastLevel: contrastLevel);
+  Color step(int n) => Color(scale.steps[n - 1]);
+  final ink = text(step(11), step(12));
+  final solid = scale.steps[8];
+  List<Color> mode(RadixScale scale) => dark ? scale.dark : scale.light;
+  MuiStatusColors status(RadixScale scale) {
+    final steps = mode(scale);
+    final radixSolid = steps[8].toARGB32();
+    final solid = solidForWhiteLabel(
+      radixSolid,
+      origin: radixSolid,
+      background: background.toARGB32(),
+    );
+    final ink = text(steps[10], steps[11]);
+    return MuiStatusColors(
+      solid: Color(solid),
+      onSolid: Color(foregroundFor(solid, OkLab.fromArgb(solid).lch)),
+      subtle: steps[2],
+      // Step 11 misses 4.5:1 on step 3 for amber and blue.
+      onSubtle: steps[11],
+      text: ink,
+      border: ink,
+    );
   }
-  final source = Hct.fromInt(seed.toARGB32());
-  final DynamicScheme s = switch (accent.style) {
-    .tonalSpot => SchemeTonalSpot(
-      sourceColorHct: source,
-      isDark: isDark,
-      contrastLevel: contrastLevel,
-      specVersion: muiColorSpec,
-    ),
-    .neutral => SchemeNeutral(
-      sourceColorHct: source,
-      isDark: isDark,
-      contrastLevel: contrastLevel,
-      specVersion: muiColorSpec,
-    ),
-    .vibrant => SchemeVibrant(
-      sourceColorHct: source,
-      isDark: isDark,
-      contrastLevel: contrastLevel,
-      specVersion: muiColorSpec,
-    ),
-    .expressive => SchemeExpressive(
-      sourceColorHct: source,
-      isDark: isDark,
-      contrastLevel: contrastLevel,
-      specVersion: muiColorSpec,
-    ),
-  };
-  final scheme = _toColorScheme(s, brightness);
-  return (
-    scheme: scheme,
-    dim: MuiDimColors(
-      primary: Color(s.primaryDim ?? s.primary),
-      secondary: Color(s.secondaryDim ?? s.secondary),
-      tertiary: Color(s.tertiaryDim ?? s.tertiary),
-      error: Color(s.errorDim ?? s.error),
-    ),
-    status: _statusFamilies(scheme, s.errorPalette.chroma),
-  );
-}
 
-Map<MuiStatus, MuiStatusColors> _statusFamilies(
-  MuiColors scheme,
-  double chroma,
-) => {
-  for (final status in MuiStatus.values)
-    status: _statusOf(scheme, chroma, status),
-};
-
-/// Takes the error family's tones so each status keeps error's contrast.
-MuiStatusColors _statusOf(MuiColors scheme, double chroma, MuiStatus status) {
-  final hue = Hct.fromInt(scheme.harmonize(status.hueSource).toARGB32()).hue;
-  final palette = TonalPalette.fromHueAndChroma(hue, chroma);
-  Color at(Color errorRole) =>
-      Color(palette.getHct(Hct.fromInt(errorRole.toARGB32()).tone).toInt());
-  return MuiStatusColors(
-    color: at(scheme.error),
-    onColor: at(scheme.onError),
-    container: at(scheme.errorContainer),
-    onContainer: at(scheme.onErrorContainer),
-  );
-}
-
-MuiColors _toColorScheme(DynamicScheme s, Brightness brightness) {
-  final primary = Color(s.primary);
   return MuiColors(
     brightness: brightness,
-
-    primary: primary,
-    onPrimary: Color(s.onPrimary),
-    primaryContainer: Color(s.primaryContainer),
-    onPrimaryContainer: Color(s.onPrimaryContainer),
-    primaryFixed: Color(s.primaryFixed),
-    primaryFixedDim: Color(s.primaryFixedDim),
-    onPrimaryFixed: Color(s.onPrimaryFixed),
-    onPrimaryFixedVariant: Color(s.onPrimaryFixedVariant),
-
-    secondary: Color(s.secondary),
-    onSecondary: Color(s.onSecondary),
-    secondaryContainer: Color(s.secondaryContainer),
-    onSecondaryContainer: Color(s.onSecondaryContainer),
-    secondaryFixed: Color(s.secondaryFixed),
-    secondaryFixedDim: Color(s.secondaryFixedDim),
-    onSecondaryFixed: Color(s.onSecondaryFixed),
-    onSecondaryFixedVariant: Color(s.onSecondaryFixedVariant),
-
-    tertiary: Color(s.tertiary),
-    onTertiary: Color(s.onTertiary),
-    tertiaryContainer: Color(s.tertiaryContainer),
-    onTertiaryContainer: Color(s.onTertiaryContainer),
-    tertiaryFixed: Color(s.tertiaryFixed),
-    tertiaryFixedDim: Color(s.tertiaryFixedDim),
-    onTertiaryFixed: Color(s.onTertiaryFixed),
-    onTertiaryFixedVariant: Color(s.onTertiaryFixedVariant),
-
-    error: Color(s.error),
-    onError: Color(s.onError),
-    errorContainer: Color(s.errorContainer),
-    onErrorContainer: Color(s.onErrorContainer),
-
-    surface: Color(s.surface),
-    onSurface: Color(s.onSurface),
-    surfaceDim: Color(s.surfaceDim),
-    surfaceBright: Color(s.surfaceBright),
-    surfaceContainerLowest: Color(s.surfaceContainerLowest),
-    surfaceContainerLow: Color(s.surfaceContainerLow),
-    surfaceContainer: Color(s.surfaceContainer),
-    surfaceContainerHigh: Color(s.surfaceContainerHigh),
-    surfaceContainerHighest: Color(s.surfaceContainerHighest),
-    onSurfaceVariant: Color(s.onSurfaceVariant),
-
-    outline: Color(s.outline),
-    outlineVariant: Color(s.outlineVariant),
-
-    inverseSurface: Color(s.inverseSurface),
-    onInverseSurface: Color(s.inverseOnSurface),
-    inversePrimary: Color(s.inversePrimary),
-
-    shadow: Color(s.shadow),
-    scrim: Color(s.scrim),
-    surfaceTint: primary,
-  );
-}
-
-/// The neutral accent: Monochrome, which only exists in the 2021 spec. Its
-/// *Dim roles are null there, so they are read from its own palettes at
-/// tones that keep the spec's rules (5+ tones apart, 4.5:1 on
-/// surfaceContainerHigh).
-MuiColorRoles _monochromeRoles(Brightness brightness, double contrastLevel) {
-  final dark = brightness == Brightness.dark;
-  final s = SchemeMonochrome(
-    sourceColorHct: Hct.fromInt(0xFF000000),
-    isDark: dark,
-    contrastLevel: contrastLevel,
-  );
-  Color dim(TonalPalette palette, int light, int darkTone) =>
-      Color(palette.tone(dark ? darkTone : light));
-  final scheme = _toColorScheme(s, brightness);
-  return (
-    scheme: scheme,
-    dim: MuiDimColors(
-      primary: dim(s.primaryPalette, 20, 85),
-      secondary: dim(s.secondaryPalette, 33, 72),
-      tertiary: dim(s.tertiaryPalette, 33, 80),
-      error: dim(s.errorPalette, 33, 72),
-    ),
-    status: _statusFamilies(scheme, s.errorPalette.chroma),
+    background: background,
+    fillSubtle: gray(2),
+    fill: fill,
+    fillStrong: fillStrong,
+    fillStronger: stronger,
+    fillRaised: gray(dark ? 4 : 2),
+    raised: dark ? fill : background,
+    overlay: (dark ? fillStrong : background).withValues(alpha: .9),
+    onMedia: onMedia,
+    selected: gray(dark ? 6 : 5),
+    onSelected: gray(12),
+    thumb: dark ? gray(6) : MColors.white,
+    text: text(gray(12), dark ? MColors.white : MColors.black),
+    textMuted: text(gray(11), gray(12)),
+    border: text(gray(9), gray(11)),
+    divider: text(gray(6), gray(9)),
+    accent: step(9),
+    onAccent: Color(scale.foreground),
+    accentHover: step(10),
+    accentText: scale.neutral
+        ? step(9)
+        : Color(
+            guardContrast(
+              ink.toARGB32(),
+              [
+                background.toARGB32(),
+                fill.toARGB32(),
+                fillStrong.toARGB32(),
+                stronger.toARGB32(),
+              ],
+              4.5,
+              dark: dark,
+            ),
+          ),
+    accentSubtle: step(3),
+    onAccentSubtle: step(12),
+    selection: step(5),
+    // A seed can clear the page threshold but disappear against a control.
+    focus: Color(guardContrast(solid, [stronger.toARGB32()], 3, dark: dark)),
+    inverse: gray(12),
+    onInverse: gray(1),
+    scrim: MColors.black,
+    shadow: MColors.black,
+    chartIncoming: mode(radixTeal)[8],
+    chartOutgoing: mode(radixViolet)[8],
+    danger: status(radixRed),
+    success: status(radixGrass),
+    warning: status(radixAmber),
+    info: status(radixBlue),
   );
 }

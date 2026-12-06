@@ -7,7 +7,7 @@ import 'package:mui/mui.dart';
 import '../../foundation/visible_focus_node.dart';
 import 'menu_panel.dart';
 
-enum MMenuPurpose { context, dropdown }
+enum _MenuPurpose { context, dropdown }
 
 sealed class MMenuEntry<T> {
   const factory MMenuEntry({
@@ -68,38 +68,49 @@ class _Entry<T> extends MMenuEntry<T> {
   }) : super._();
 }
 
+/// Routes keys from the focused editor or anchor to its open menu panel.
+class MMenuPanelController extends MenuController {
+  KeyEventResult Function(KeyEvent)? _handleKey;
+
+  KeyEventResult handleKey(KeyEvent event) => isOpen
+      ? _handleKey?.call(event) ?? KeyEventResult.ignored
+      : KeyEventResult.ignored;
+}
+
 abstract final class MMenu {
   /// A non-focusable panel for an editor-owned anchor and overlay.
   static Widget panel<T>({
     required List<MMenuEntry<T>> entries,
     required T selected,
-    required VoidCallback close,
-  }) => _AnchoredPanel(entries: entries, selected: selected, close: close);
+    required MMenuPanelController controller,
+  }) => _AnchoredPanel(
+    entries: entries,
+    selected: selected,
+    controller: controller,
+  );
 
   static Future<T?> show<T>({
     required BuildContext anchorContext,
     required List<MMenuEntry<T>> entries,
     T? selected,
-    MMenuPurpose purpose = MMenuPurpose.dropdown,
   }) => _show(
     anchorContext,
     anchorContext,
     entries,
     selected,
-    purpose,
+    _MenuPurpose.dropdown,
   ).then(_complete<T>);
   static Future<T?> showAt<T>(
     BuildContext context,
     Offset globalPosition, {
     required List<MMenuEntry<T>> entries,
     T? selected,
-    MMenuPurpose purpose = MMenuPurpose.context,
   }) => _show(
     context,
     globalPosition & Size.zero,
     entries,
     selected,
-    purpose,
+    _MenuPurpose.context,
   ).then(_complete<T>);
 
   static T? _complete<T>(MMenuEntry<T>? entry) {
@@ -109,7 +120,7 @@ abstract final class MMenu {
 
   static List<MMenuEntry<T>> _visible<T>(
     List<MMenuEntry<T>> entries,
-    MMenuPurpose purpose,
+    _MenuPurpose purpose,
     bool nested,
   ) {
     final result = <MMenuEntry<T>>[];
@@ -119,7 +130,7 @@ abstract final class MMenu {
         divider = result.isNotEmpty;
         continue;
       }
-      if (purpose == MMenuPurpose.context && !entry.enabled) continue;
+      if (purpose == _MenuPurpose.context && !entry.enabled) continue;
       if (entry.submenu.isNotEmpty &&
           (nested || _visible(entry.submenu, purpose, true).isEmpty)) {
         continue;
@@ -136,8 +147,9 @@ abstract final class MMenu {
     Object anchor,
     List<MMenuEntry<T>> entries,
     T? selected,
-    MMenuPurpose purpose, {
+    _MenuPurpose purpose, {
     GlobalKey? submenu,
+    VoidCallback? onBarrierTap,
   }) {
     final nested = submenu != null;
     final visible = _visible(entries, purpose, nested);
@@ -146,6 +158,7 @@ abstract final class MMenu {
       context,
       anchor: anchor,
       side: nested,
+      onBarrierTap: onBarrierTap,
       touchMenuAnchor:
           !nested &&
           anchor is BuildContext &&
@@ -165,11 +178,11 @@ class _AnchoredPanel<T> extends StatefulWidget {
   const _AnchoredPanel({
     required this.entries,
     required this.selected,
-    required this.close,
+    required this.controller,
   });
   final List<MMenuEntry<T>> entries;
   final T selected;
-  final VoidCallback close;
+  final MMenuPanelController controller;
 
   @override
   State<_AnchoredPanel<T>> createState() => _AnchoredPanelState<T>();
@@ -188,13 +201,22 @@ class _AnchoredPanelState<T> extends State<_AnchoredPanel<T>> {
     if (_index < 0) {
       _index = widget.entries.indexWhere((entry) => entry.enabled);
     }
-    FocusManager.instance.addEarlyKeyEventHandler(_handleKey);
+    widget.controller._handleKey = _handleKey;
     _reveal();
   }
 
   @override
+  void didUpdateWidget(_AnchoredPanel<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller != oldWidget.controller) {
+      oldWidget.controller._handleKey = null;
+      widget.controller._handleKey = _handleKey;
+    }
+  }
+
+  @override
   void dispose() {
-    FocusManager.instance.removeEarlyKeyEventHandler(_handleKey);
+    widget.controller._handleKey = null;
     super.dispose();
   }
 
@@ -204,7 +226,7 @@ class _AnchoredPanelState<T> extends State<_AnchoredPanel<T>> {
   });
 
   void _choose(MMenuEntry<T> entry) {
-    widget.close();
+    widget.controller.close();
     entry.onSelected?.call();
   }
 
@@ -213,12 +235,12 @@ class _AnchoredPanelState<T> extends State<_AnchoredPanel<T>> {
     if (keyboard.isMetaPressed ||
         keyboard.isControlPressed ||
         keyboard.isAltPressed) {
-      return .skipRemainingHandlers;
+      return .ignored;
     }
     if (event is KeyUpEvent) return .handled;
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.tab) {
-      widget.close();
+      widget.controller.close();
     } else if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter ||
         key == LogicalKeyboardKey.space) {
@@ -318,7 +340,7 @@ class _MenuBody<T> extends StatefulWidget {
   });
   final List<MMenuEntry<T>> entries;
   final T? selected;
-  final MMenuPurpose purpose;
+  final _MenuPurpose purpose;
 
   /// Keys the panel when a parent menu opened this one.
   final GlobalKey? submenu;
@@ -335,7 +357,7 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
     (entry) => entry is! MMenuDivider && entry.value == widget.selected,
   );
   late final first =
-      widget.purpose == MMenuPurpose.dropdown &&
+      widget.purpose == _MenuPurpose.dropdown &&
           selected >= 0 &&
           widget.entries[selected].enabled
       ? selected
@@ -350,6 +372,8 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
   int? open;
   int? pending;
   int? next;
+  Offset? down;
+  bool dismissed = false;
 
   @override
   void didChangeDependencies() {
@@ -401,37 +425,57 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
       widget.selected,
       widget.purpose,
       submenu: submenu,
+      onBarrierTap: _barrierTap,
     );
     if (!mounted) return;
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_trackPointer);
     hover?.cancel();
     pending = null;
     setState(() => open = null);
-    if (result != null) {
-      Navigator.of(context).pop(result);
+    if (result != null || dismissed) {
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop(result);
+      }
       return;
     }
     final target = next;
     next = null;
-    if (target != null && widget.entries[target].submenu.isNotEmpty) {
-      unawaited(_activateEntry(target));
+    if (target != null) unawaited(_activateEntry(target));
+  }
+
+  static bool _covers(BuildContext? context, Offset position) {
+    final box = context?.findRenderObject();
+    return box is RenderBox &&
+        (Offset.zero & box.size).contains(box.globalToLocal(position));
+  }
+
+  int _rowAt(Offset position) =>
+      nodes.indexWhere((node) => _covers(node.context, position));
+
+  /// The submenu's barrier also covers this menu, whose rows stay clickable.
+  void _barrierTap() {
+    hover?.cancel();
+    final position = down;
+    down = null;
+    if (position != null && _covers(context, position)) {
+      final row = _rowAt(position);
+      if (row < 0 || row == open || !widget.entries[row].enabled) return;
+      next = row;
+    } else {
+      dismissed = true;
     }
+    Navigator.of(context).pop();
   }
 
   /// The submenu's barrier hides these rows from hover, so resting on another
   /// one is tracked here. The delay lets the pointer cross a row on its way to
   /// the submenu.
   void _trackPointer(PointerEvent event) {
+    if (event is PointerDownEvent) down = event.position;
     if (event is! PointerHoverEvent || !mounted) return;
-    bool covers(BuildContext? context) {
-      final box = context?.findRenderObject();
-      return box is RenderBox &&
-          (Offset.zero & box.size).contains(box.globalToLocal(event.position));
-    }
-
-    final over = covers(submenu.currentContext)
+    final over = _covers(submenu.currentContext, event.position)
         ? -1
-        : nodes.indexWhere((node) => covers(node.context));
+        : _rowAt(event.position);
     final target = over < 0 || over == open || !widget.entries[over].enabled
         ? null
         : over;
@@ -447,7 +491,7 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
           ModalRoute.of(panel)?.isCurrent != true) {
         return;
       }
-      next = target;
+      if (widget.entries[target].submenu.isNotEmpty) next = target;
       Navigator.of(context).pop();
     });
   }
@@ -529,7 +573,7 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
                   autofocus: !byMouse && index == first,
                   focusNode: nodes[index],
                   showShortcut:
-                      widget.purpose != MMenuPurpose.context ||
+                      widget.purpose != _MenuPurpose.context ||
                       context.theme.platform != TargetPlatform.macOS,
                   onTap: () => _activateEntry(index),
                 ),

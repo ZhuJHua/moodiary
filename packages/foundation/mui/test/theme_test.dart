@@ -56,13 +56,11 @@ void main() {
       for (final widget in [probe, overlayProbe]) {
         final context = tester.element(find.byWidget(widget));
         expect(context.theme, dark);
-        expect(IconTheme.of(context).color, dark.colors.onSurface);
+        expect(IconTheme.of(context).color, dark.colors.text);
         final selection = DefaultSelectionStyle.of(context);
-        expect(selection.cursorColor, dark.colors.primary);
-        expect(
-          selection.selectionColor,
-          dark.colors.primary.withValues(alpha: .25),
-        );
+        expect(selection.cursorColor, dark.colors.accentText);
+        expect(selection.selectionColor, dark.colors.selection);
+        expect(selection.selectionColor!.a, 1.0);
       }
       overlay.remove();
       overlay.dispose();

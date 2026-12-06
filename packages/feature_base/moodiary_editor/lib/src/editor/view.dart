@@ -35,8 +35,17 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
   (String?, double, String?, bool, bool)? _headerKey;
   Widget? _header;
   late final ft.TiptapNodeViewBuilder _codeBlockHeader = _buildCodeHeader;
+  MMenuPanelController? _languageMenu;
   Widget _buildCodeHeader(BuildContext context, ft.TiptapNodeView node) =>
-      _CodeHeader(node: node, editor: host.editor, readOnly: host.readOnly);
+      _CodeHeader(
+        node: node,
+        editor: host.editor,
+        readOnly: host.readOnly,
+        onMenuOpened: (menu) => _languageMenu = menu,
+        onMenuClosed: (menu) {
+          if (identical(_languageMenu, menu)) _languageMenu = null;
+        },
+      );
   @override
   void initState() {
     super.initState();
@@ -223,57 +232,65 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
       );
     }
     return MSurface(
-      color: context.theme.colors.surface,
+      color: context.theme.colors.background,
       radius: 0,
       child: MediaQuery.withNoTextScaling(
         child: Stack(
           fit: StackFit.expand,
           children: [
             Positioned.fill(
-              child: ft.TiptapEditor(
-                key: host.editorKey,
-                controller: host.editor,
-                focusNode: host.bodyFocus,
-                scrollController: host.scroll,
-                readOnly: host.readOnly,
-                keyboardEnabled: !host.panelMode,
-                style: _style!,
-                codeHighlighter: _codeHighlight,
-                placeholder: host._loading
-                    ? ''
-                    : context.l10n.editor.content.bodyPlaceholder,
-                // Room for the caret ring under the last line, and no more:
-                // a document that fits above the keyboard must not scroll.
-                caretBottomMargin: _linkBar && !host.readOnly ? 12 + 52 : 12,
-                onEditingTap: () => widget.controller?.panel.showKeyboard(),
-                onFind: widget.controller?.openSearch,
-                onEditLink: () =>
-                    unawaited(widget.controller?.editLink(context)),
-                onEscape: _escape,
-                header: _header,
-                footer: host.readOnly
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const SizedBox(height: 24),
-                          _LinkedDiaries(host: host),
-                          // Read mode runs under the gesture bar, like iOS.
-                          SizedBox(
-                            height: MediaQuery.viewPaddingOf(context).bottom,
-                          ),
-                        ],
-                      )
-                    : null,
-                nodeViews: host.nodeViews,
-                nodeHeightEstimator: host.estimateNodeHeight,
-                codeBlockHeader: _codeBlockHeader,
-                contextMenuBuilder: _contextMenu,
-                onLinkTap: widget.onUrlTap,
-                onReferenceTap: widget.onOpenDiaryLink,
-                onPasteText: parsePastedMarkdown,
-                onPasteImage: host.pasteImage,
-                onPasteClipboard: host.pasteClipboard,
-                onCopyClipboard: host.copyClipboard,
+              child: MComposingScope(
+                isComposing: () {
+                  final range = host.editor.composing;
+                  return range.isValid && !range.isCollapsed;
+                },
+                child: ft.TiptapEditor(
+                  key: host.editorKey,
+                  controller: host.editor,
+                  focusNode: host.bodyFocus,
+                  scrollController: host.scroll,
+                  readOnly: host.readOnly,
+                  keyboardEnabled: !host.panelMode,
+                  style: _style!,
+                  codeHighlighter: _codeHighlight,
+                  placeholder: host._loading
+                      ? ''
+                      : context.l10n.editor.content.bodyPlaceholder,
+                  // Room for the caret ring under the last line, and no more:
+                  // a document that fits above the keyboard must not scroll.
+                  caretBottomMargin: _linkBar && !host.readOnly ? 12 + 52 : 12,
+                  onEditingTap: () => widget.controller?.panel.showKeyboard(),
+                  onFind: widget.controller?.openSearch,
+                  onEditLink: () =>
+                      unawaited(widget.controller?.editLink(context)),
+                  onEscape: _escape,
+                  onOverlayKey: (event) =>
+                      _languageMenu?.handleKey(event) ?? KeyEventResult.ignored,
+                  header: _header,
+                  footer: host.readOnly
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(height: 24),
+                            _LinkedDiaries(host: host),
+                            // Read mode runs under the gesture bar, like iOS.
+                            SizedBox(
+                              height: MediaQuery.viewPaddingOf(context).bottom,
+                            ),
+                          ],
+                        )
+                      : null,
+                  nodeViews: host.nodeViews,
+                  nodeHeightEstimator: host.estimateNodeHeight,
+                  codeBlockHeader: _codeBlockHeader,
+                  contextMenuBuilder: _contextMenu,
+                  onLinkTap: widget.onUrlTap,
+                  onReferenceTap: widget.onOpenDiaryLink,
+                  onPasteText: parsePastedMarkdown,
+                  onPasteImage: host.pasteImage,
+                  onPasteClipboard: host.pasteClipboard,
+                  onCopyClipboard: host.copyClipboard,
+                ),
               ),
             ),
             ValueListenableBuilder<ft.TiptapReferenceSuggestion?>(
