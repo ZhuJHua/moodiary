@@ -46,7 +46,8 @@ class SettingInputTile extends StatelessWidget {
           (hasValue
               ? context.muiL10n.configured
               : context.muiL10n.notConfigured),
-      trailing: IconButton.filled(
+      trailing: MIconButton(
+        tone: .filled,
         tooltip: context.muiL10n.input,
         icon: Icon(LucideIcons.squarePen, color: scheme.onPrimary),
         onPressed: () => _showInputDialog(context),

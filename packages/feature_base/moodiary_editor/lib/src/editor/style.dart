@@ -46,7 +46,7 @@ TextStyle _textStyle({
 
 /// Document typography and colours supplied by the host.
 ft.TiptapEditorStyle buildEditorStyle({
-  ColorScheme? colors,
+  MuiColors? colors,
   required Brightness brightness,
   String? fontFamily,
   double fontScale = 1,

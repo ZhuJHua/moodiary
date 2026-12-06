@@ -25,13 +25,14 @@ class _CategoryManagerPageState extends ConsumerState<CategoryManagerPage> {
     final counts =
         ref.watch(categoryDiaryCountsProvider).value?.byCategory ??
         const <String, int>{};
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.diary.categoryManagerTitle)),
-      floatingActionButton: (async.value?.isNotEmpty ?? false)
-          ? FloatingActionButton(
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.diary.categoryManagerTitle)),
+      fab: (async.value?.isNotEmpty ?? false)
+          ? MFab(
               heroTag: 'categoryManagerFab',
+              tooltip: context.l10n.diary.categoryNew,
               onPressed: _onAddCategory,
-              child: const Icon(LucideIcons.plus),
+              icon: const Icon(LucideIcons.plus),
             )
           : null,
       body: async.buildLoading(
@@ -83,52 +84,19 @@ class _CategoryManagerPageState extends ConsumerState<CategoryManagerPage> {
         },
       );
     }
-    return ReorderableListView.builder(
+    return MReorderableList(
       padding: padding,
-      buildDefaultDragHandles: false,
-      proxyDecorator: (child, index, animation) => AnimatedBuilder(
-        animation: animation,
-        builder: (context, _) {
-          final t = Curves.easeOut.transform(animation.value);
-          return Transform.scale(
-            scale: 1 + 0.03 * t,
-            child: Material(
-              color: Colors.transparent,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: .circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: context.theme.colors.shadow.withValues(
-                        alpha: 0.12 * t,
-                      ),
-                      blurRadius: 14,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: child,
-              ),
-            ),
-          );
-        },
-        child: child,
-      ),
       onReorderItem: (oldIndex, newIndex) =>
           _onReorder(categories, oldIndex, newIndex),
-      itemCount: categories.length,
+      itemIds: [for (final item in categories) item.id],
       itemBuilder: (context, index) {
         final c = categories[index];
-        return ReorderableDelayedDragStartListener(
-          key: ValueKey(c.id),
-          index: index,
-          child: _CategoryTile(
-            category: c,
-            count: counts[c.id] ?? 0,
-            dragIndex: index,
-            onRename: () => _onEditCategory(c),
-            onDelete: () => _onDelete(c, counts[c.id] ?? 0),
-          ),
+        return _CategoryTile(
+          category: c,
+          count: counts[c.id] ?? 0,
+          dragIndex: index,
+          onRename: () => _onEditCategory(c),
+          onDelete: () => _onDelete(c, counts[c.id] ?? 0),
         );
       },
     );
@@ -252,10 +220,10 @@ class _Empty extends StatelessWidget {
             style: context.theme.typography.titleMedium.onSurface,
           ),
           const SizedBox(height: 8),
-          FilledButton.icon(
+          MButton(
+            label: context.l10n.diary.categoryNew,
             onPressed: onAdd,
             icon: const Icon(LucideIcons.plus),
-            label: Text(context.l10n.diary.categoryNew),
           ),
         ],
       ),

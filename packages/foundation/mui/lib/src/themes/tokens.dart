@@ -69,6 +69,9 @@ class MuiSpacing with MuiValue {
 @immutable
 class MuiMotion with MuiValue {
   const MuiMotion({
+    this.quick = const Duration(milliseconds: 100),
+    this.medium = const Duration(milliseconds: 300),
+    this.long = const Duration(milliseconds: 350),
     this.fast = const Duration(milliseconds: 150),
     this.normal = const Duration(milliseconds: 250),
     this.slow = const Duration(milliseconds: 400),
@@ -79,8 +82,21 @@ class MuiMotion with MuiValue {
     this.emphasized = const Cubic(0.05, 0.7, 0.1, 1),
     this.enterCurve = Curves.easeOutCubic,
     this.exitCurve = Curves.easeInCubic,
+    this.springSnappy = const SpringDescription(
+      mass: 1,
+      stiffness: 700,
+      damping: 38.1,
+    ),
+    this.springSmooth = const SpringDescription(
+      mass: 1,
+      stiffness: 380,
+      damping: 39,
+    ),
   });
 
+  final Duration quick;
+  final Duration medium;
+  final Duration long;
   final Duration fast;
   final Duration normal;
   final Duration slow;
@@ -93,9 +109,14 @@ class MuiMotion with MuiValue {
   final Curve emphasized;
   final Curve enterCurve;
   final Curve exitCurve;
+  final SpringDescription springSnappy;
+  final SpringDescription springSmooth;
 
   @override
   List<Object?> get props => [
+    quick,
+    medium,
+    long,
     fast,
     normal,
     slow,
@@ -106,6 +127,12 @@ class MuiMotion with MuiValue {
     emphasized,
     enterCurve,
     exitCurve,
+    springSnappy.mass,
+    springSnappy.stiffness,
+    springSnappy.damping,
+    springSmooth.mass,
+    springSmooth.stiffness,
+    springSmooth.damping,
   ];
 
   static MuiMotion lerp(MuiMotion a, MuiMotion b, double t) => t < 0.5 ? a : b;
@@ -190,9 +217,9 @@ class MuiElevations with MuiValue {
 class MuiStateTokens with MuiValue {
   const MuiStateTokens({
     this.disabledOpacity = 0.38,
-    this.disabledContainerOpacity = 0.12,
+    this.disabledContainerOpacity = 0.10,
     this.hoverOpacity = 0.08,
-    this.pressedOpacity = 0.12,
+    this.pressedOpacity = 0.10,
     this.pressedContentOpacity = 0.55,
     this.focusOpacity = 0.10,
     this.dragOpacity = 0.16,

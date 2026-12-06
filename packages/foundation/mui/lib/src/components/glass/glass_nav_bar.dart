@@ -66,7 +66,11 @@ class MGlassNavBar extends StatelessWidget {
               : liquid.GlassTabBarExtraButton(
                   icon: tooltip == null
                       ? action.icon
-                      : Tooltip(message: tooltip, child: action.icon),
+                      : MTooltip(
+                          message: tooltip,
+                          excludeFromSemantics: true,
+                          child: action.icon,
+                        ),
                   label: tooltip ?? '',
                   onTap: action.onPressed ?? () {},
                   enabled: action.onPressed != null,
@@ -431,7 +435,7 @@ class _ActionButtonState extends State<_ActionButton>
       ),
     );
     if (tooltip != null) {
-      button = Tooltip(
+      button = MTooltip(
         message: tooltip,
         excludeFromSemantics: true,
         child: button,

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 Future<void> _pumpChart(
   WidgetTester tester,
@@ -11,28 +12,31 @@ Future<void> _pumpChart(
 }) async {
   final theme = buildMuiTheme(brightness: .light);
   await tester.pumpWidget(
-    MaterialApp(
+    MuiTestApp(
       theme: theme.copyWith(
-        colorScheme: theme.colorScheme.copyWith(
+        colors: theme.colors.copyWith(
           onSurfaceVariant: const Color(0xFF000000),
           outlineVariant: const Color(0xFFFFFFFF),
         ),
       ),
-      home: Scaffold(
-        body: RepaintBoundary(
-          key: const ValueKey('chart-image'),
-          child: ColoredBox(
-            color: const Color(0xFFFFFFFF),
-            child: SizedBox(
-              width: 300,
-              child: MLineChart(
-                values: values,
-                connectGaps: connectGaps,
-                yMin: 1,
-                yMax: 5,
-                ringColor: const Color(0xFFFFFFFF),
-                pointColor: (_, _) => const Color(0xFFFF0000),
-                semanticsLabel: 'Trend',
+      home: MScaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: RepaintBoundary(
+            key: const ValueKey('chart-image'),
+            child: ColoredBox(
+              color: const Color(0xFFFFFFFF),
+              child: SizedBox(
+                width: 300,
+                child: MLineChart(
+                  values: values,
+                  connectGaps: connectGaps,
+                  yMin: 1,
+                  yMax: 5,
+                  ringColor: const Color(0xFFFFFFFF),
+                  pointColor: (_, _) => const Color(0xFFFF0000),
+                  semanticsLabel: 'Trend',
+                ),
               ),
             ),
           ),
@@ -69,20 +73,22 @@ void main() {
   ) async {
     for (final enabled in [true, false]) {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: buildMuiTheme(brightness: .light),
-          home: Scaffold(
-            body: MSkeleton(
-              enabled: enabled,
-              child: SizedBox(
-                width: 300,
-                child: MLineChart(
-                  height: 180,
-                  values: const [2, 4],
-                  yMin: 1,
-                  yMax: 5,
-                  pointColor: (_, _) => const Color(0xFFFF0000),
-                  semanticsLabel: 'Trend',
+        MuiTestApp(
+          home: MScaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: MSkeleton(
+                enabled: enabled,
+                child: SizedBox(
+                  width: 300,
+                  child: MLineChart(
+                    height: 180,
+                    values: const [2, 4],
+                    yMin: 1,
+                    yMax: 5,
+                    pointColor: (_, _) => const Color(0xFFFF0000),
+                    semanticsLabel: 'Trend',
+                  ),
                 ),
               ),
             ),

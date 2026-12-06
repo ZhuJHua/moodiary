@@ -14,6 +14,7 @@ import 'package:moodiary_sync/src/data/remote_lease.dart';
 import 'package:moodiary_sync/src/data/sync_key_manager.dart';
 import 'package:moodiary_sync/src/presentation/widget/user_key_change_flow.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 class _Backend extends Fake implements IRemoteSyncBackend {
   final keyfile = Completer<Uint8List?>();
@@ -203,15 +204,10 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [syncLoggerProvider.overrideWithValue(logger)],
-          child: MaterialApp(
-            theme: buildMuiTheme(brightness: .light),
+          child: MuiTestApp(
             navigatorKey: navigatorKey,
             builder: (_, child) =>
                 MToastHost(navigatorKey: navigatorKey, child: child!),
-            localizationsDelegates: const [
-              ...GlobalMaterialLocalizations.delegates,
-              GlobalMuiLocalizations.delegate,
-            ],
             home: Consumer(
               builder: (ctx, widgetRef, _) {
                 context = ctx;
@@ -238,9 +234,8 @@ void main() {
       await tester.tap(find.text(l10n.sync.keyContinue));
       await tester.pumpAndSettle();
       expect(backend.claiming, isTrue);
-      Navigator.of(context).push<void>(
-        MaterialPageRoute(builder: (_) => const Text('Other route')),
-      );
+      Navigator.of(context)
+          .push<void>(MPageRoute(builder: (_) => const Text('Other route')));
       await tester.pumpAndSettle();
       backend.claim.complete();
       await tester.pumpAndSettle();
@@ -323,15 +318,10 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [syncLoggerProvider.overrideWithValue(logger)],
-          child: MaterialApp(
-            theme: buildMuiTheme(brightness: .light),
+          child: MuiTestApp(
             navigatorKey: navigatorKey,
             builder: (_, child) =>
                 MToastHost(navigatorKey: navigatorKey, child: child!),
-            localizationsDelegates: const [
-              ...GlobalMaterialLocalizations.delegates,
-              GlobalMuiLocalizations.delegate,
-            ],
             home: Consumer(
               builder: (ctx, widgetRef, _) {
                 context = ctx;
@@ -420,15 +410,10 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [syncLoggerProvider.overrideWithValue(logger)],
-          child: MaterialApp(
-            theme: buildMuiTheme(brightness: .light),
+          child: MuiTestApp(
             navigatorKey: navigatorKey,
             builder: (_, child) =>
                 MToastHost(navigatorKey: navigatorKey, child: child!),
-            localizationsDelegates: const [
-              ...GlobalMaterialLocalizations.delegates,
-              GlobalMuiLocalizations.delegate,
-            ],
             home: Consumer(
               builder: (ctx, widgetRef, _) {
                 context = ctx;
@@ -482,15 +467,10 @@ void main() {
             activeSyncBackendProvider.overrideWithValue(backend),
             configuredCloudBackendIdsProvider.overrideWith((_) async => {}),
           ],
-          child: MaterialApp(
-            theme: buildMuiTheme(brightness: .light),
+          child: MuiTestApp(
             navigatorKey: navigatorKey,
             builder: (_, child) =>
                 MToastHost(navigatorKey: navigatorKey, child: child!),
-            localizationsDelegates: const [
-              ...GlobalMaterialLocalizations.delegates,
-              GlobalMuiLocalizations.delegate,
-            ],
             home: Consumer(
               builder: (ctx, widgetRef, _) {
                 context = ctx;

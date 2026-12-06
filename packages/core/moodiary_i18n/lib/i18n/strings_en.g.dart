@@ -71,6 +71,11 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get accentGroupSurface => 'Surface';
 	@override String get accentGroupSemantic => 'Semantic';
 	@override String get accentSeed => 'Picked';
+	@override String get colorStyle => 'Color style';
+	@override String get colorStyleTonalSpot => 'Soft';
+	@override String get colorStyleNeutral => 'Muted';
+	@override String get colorStyleVibrant => 'Vibrant';
+	@override String get colorStyleExpressive => 'Expressive';
 	@override String get language => 'Language';
 	@override String get homeNavigatorDiary => 'Diary';
 	@override String get homeNavigatorAssistant => 'Assistant';
@@ -111,6 +116,7 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get aboutUpdateDownload => 'Download';
 	@override String get aboutUpdateFailed => 'Could not check for updates, try again later';
 	@override String get aboutSource => 'Source code';
+	@override String get noLicenses => 'No licenses available';
 	@override String get aboutLicenses => 'Open source licenses';
 	@override String get aboutPrivacy => 'Privacy policy';
 	@override String get fontTitle => 'Fonts';

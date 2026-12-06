@@ -30,22 +30,21 @@ class MetaTile<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
-    return Card.filled(
+    return MSurface(
       margin: const .symmetric(vertical: 4),
-      color: selected ? colors.secondaryContainer : colors.surfaceContainerLow,
-      clipBehavior: .antiAlias,
-      child: ListTile(
+      color: selected ? colors.secondaryContainer : null,
+      child: MListTile(
         selected: selected,
         onTap: onTap,
         onLongPress: onLongPress,
         leading: leading,
-        title: Text(
+        titleWidget: Text(
           title,
           maxLines: 1,
           overflow: .ellipsis,
           style: context.theme.typography.titleMedium.onSurface,
         ),
-        subtitle: Text(
+        subtitleWidget: Text(
           subtitle,
           style: context.theme.typography.labelSmall.onSurfaceVariant,
         ),
@@ -67,7 +66,7 @@ class MetaTile<T> extends StatelessWidget {
                   ),
                 ),
                 if (dragIndex != null)
-                  ReorderableDragStartListener(
+                  MReorderHandle(
                     index: dragIndex!,
                     child: Padding(
                       padding: const .only(left: 4),

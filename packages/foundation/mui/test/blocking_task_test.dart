@@ -1,13 +1,56 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 void main() {
-  final theme = buildMuiTheme(brightness: Brightness.light);
   late BuildContext page;
   late int taps;
 
   for (final observe in [false, true]) {
+    testWidgets('each task restores its own theme (observer=$observe)', (
+      tester,
+    ) async {
+      final dark = buildMuiTheme(brightness: .dark);
+      await tester.pumpWidget(
+        MuiTestApp(
+          navigatorObservers: [if (observe) MBlockingTaskObserver()],
+          home: Column(
+            children: [
+              const Text('light'),
+              MuiTheme(data: dark, child: const Text('dark')),
+            ],
+          ),
+        ),
+      );
+      final first = MBlockingTask.run(
+        tester.element(find.text('dark')),
+        label: 'first',
+      );
+      await tester.pump();
+      expect(
+        tester.widget<Text>(find.text('first')).style!.color,
+        dark.colors.onInverseSurface,
+      );
+      final light = tester.element(find.text('light'));
+      final second = MBlockingTask.run(light, label: 'second');
+      await tester.pump();
+      expect(
+        tester.widget<Text>(find.text('second')).style!.color,
+        light.theme.colors.onInverseSurface,
+      );
+      final done = second.done();
+      await tester.pump();
+      await done;
+      expect(
+        tester.widget<Text>(find.text('first')).style!.color,
+        dark.colors.onInverseSurface,
+      );
+      final cleanup = first.done();
+      await tester.pumpAndSettle();
+      await cleanup;
+    });
+
     testWidgets(
       'blocking suspends and restores keyboard focus (observer=$observe)',
       (tester) async {
@@ -15,13 +58,12 @@ void main() {
         addTearDown(node.dispose);
         var count = 0;
         await tester.pumpWidget(
-          MaterialApp(
-            theme: theme,
+          MuiTestApp(
             navigatorObservers: [if (observe) MBlockingTaskObserver()],
-            home: Scaffold(
-              body: TextButton(
+            home: MScaffold(
+              body: MInkWell(
                 focusNode: node,
-                onPressed: () => count++,
+                onTap: () => count++,
                 child: const Text('Run'),
               ),
             ),
@@ -54,26 +96,22 @@ void main() {
   Future<void> pumpWindow(WidgetTester tester, {bool observe = false}) {
     taps = 0;
     return tester.pumpWidget(
-      MuiTheme(
-        data: theme,
-        child: MaterialApp(
-          theme: theme,
-          navigatorObservers: [
-            if (observe)
-              MBlockingTaskObserver(
-                coversTasks: (route) => route.settings.name == '/lock',
-              ),
-          ],
-          home: Builder(
-            builder: (context) {
-              page = context;
-              return GestureDetector(
-                behavior: .opaque,
-                onTap: () => taps++,
-                child: const SizedBox.expand(),
-              );
-            },
-          ),
+      MuiTestApp(
+        navigatorObservers: [
+          if (observe)
+            MBlockingTaskObserver(
+              coversTasks: (route) => route.settings.name == '/lock',
+            ),
+        ],
+        home: Builder(
+          builder: (context) {
+            page = context;
+            return GestureDetector(
+              behavior: .opaque,
+              onTap: () => taps++,
+              child: const SizedBox.expand(),
+            );
+          },
         ),
       ),
     );
@@ -110,17 +148,18 @@ void main() {
     late BuildContext nestedPage;
     var outerTaps = 0;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
+      MuiTestApp(
+        home: MScaffold(
           body: Column(
             children: [
-              TextButton(
+              MButton(
+                variant: .plain,
                 onPressed: () => outerTaps++,
-                child: const Text('Outside'),
+                label: 'Outside',
               ),
               Expanded(
                 child: Navigator(
-                  onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  onGenerateRoute: (_) => MPageRoute<void>(
                     builder: (context) {
                       nestedPage = context;
                       return const SizedBox.expand();
@@ -169,7 +208,7 @@ void main() {
         await tester.pump();
         expect(find.text('Second'), findsOneWidget);
         expect(find.text('First'), findsNothing);
-        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.byType(MSpinner), findsOneWidget);
         expect(ModalRoute.of(tester.element(find.text('Second'))), same(popup));
 
         final done = (oldestFirst ? first : second).done();
@@ -190,10 +229,10 @@ void main() {
     await pumpWindow(tester);
     final navigator = Navigator.of(page);
     late BuildContext caller;
-    final route = MaterialPageRoute<void>(
+    final route = MPageRoute<void>(
       builder: (context) {
         caller = context;
-        return const Scaffold();
+        return const MScaffold(body: SizedBox.expand());
       },
     );
     navigator.push(route);
@@ -216,8 +255,8 @@ void main() {
     final navigator = Navigator.of(page);
     final task = MBlockingTask.run(page, label: 'Exporting');
     navigator.push<void>(
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
+      MPageRoute(
+        builder: (_) => MScaffold(
           body: GestureDetector(
             behavior: .opaque,
             onTap: () => taps++,
@@ -252,9 +291,9 @@ void main() {
     final task = MBlockingTask.run(page, label: 'Exporting');
     await tester.pump();
     navigator.push<void>(
-      MaterialPageRoute(
+      MPageRoute(
         settings: const RouteSettings(name: '/lock'),
-        builder: (_) => const Scaffold(body: Text('Locked')),
+        builder: (_) => const MScaffold(body: Text('Locked')),
       ),
     );
     await tester.pumpAndSettle();
@@ -276,13 +315,11 @@ void main() {
     final navigator = Navigator.of(page);
     final task = MBlockingTask.run(page);
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(MSpinner), findsOneWidget);
     expect(find.byType(Text), findsNothing);
-    final popup = ModalRoute.of(
-      tester.element(find.byType(CircularProgressIndicator)),
-    )!;
-    final next = MaterialPageRoute<void>(
-      builder: (_) => const Scaffold(body: Text('Next')),
+    final popup = ModalRoute.of(tester.element(find.byType(MSpinner)))!;
+    final next = MPageRoute<void>(
+      builder: (_) => const MScaffold(body: Text('Next')),
     );
     navigator.push(next);
     await tester.pumpAndSettle();

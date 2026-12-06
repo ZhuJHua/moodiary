@@ -1,8 +1,14 @@
+import 'package:flutter/gestures.dart' show Drag, Velocity, VelocityTracker;
 import 'package:mui/mui.dart';
+import 'package:mui/src/foundation/back_gesture.dart';
+
+part 'sheet_routes.dart';
+part 'sheet_scroll.dart';
 
 const double _kSheetActionHeight = 52;
 const double _kSheetActionGap = 12;
 const double _kSheetPadding = 20;
+const double _kPanelTopPadding = 16;
 
 abstract final class MSheet {
   static Future<T?> show<T>(
@@ -10,59 +16,65 @@ abstract final class MSheet {
     required WidgetBuilder builder,
     Object? anchor,
     bool showHandle = true,
+    double width = 560,
+    AnimationStyle? animationStyle,
     bool barrierDismissible = true,
+    bool enableDrag = true,
   }) {
     final windowClass = MWindowClass.of(context);
+    final style = MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : animationStyle;
     if (windowClass.isAtLeast(.expanded) && anchor != null) {
       return MPopover.show<T>(
         context,
         anchor: anchor,
         rootNavigator: true,
+        animationStyle: style,
         barrierDismissible: barrierDismissible,
-        builder: (context) => SizedBox(width: 560, child: builder(context)),
-      );
-    }
-    if (windowClass.isAtLeast(.medium)) {
-      return showDialog<T>(
-        context: context,
-        barrierDismissible: barrierDismissible,
-        barrierColor: context.theme.colors.scrim.withValues(alpha: 0.32),
-        builder: (context) => Dialog(
-          constraints: const BoxConstraints.tightFor(width: 560),
-          backgroundColor: context.theme.colors.surfaceContainer,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(
-              context.theme.containerRadius(.modal),
+        builder: (context) => MPredictiveBack(
+          child: Semantics(
+            namesRoute: true,
+            explicitChildNodes: true,
+            label: MuiLocalizations.of(
+              context,
+              allowFallback: true,
+            ).dialogLabel,
+            child: Padding(
+              padding: const EdgeInsets.only(top: _kPanelTopPadding),
+              child: SizedBox(width: width, child: builder(context)),
             ),
           ),
-          clipBehavior: Clip.antiAlias,
-          child: Builder(builder: builder),
         ),
       );
     }
-    return showModalBottomSheet<T>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      isDismissible: barrierDismissible,
-      showDragHandle: showHandle,
-      shape: RoundedRectangleBorder(
-        borderRadius: .vertical(
-          top: .circular(context.theme.containerRadius(.modal)),
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final themes = InheritedTheme.capture(from: context, to: navigator.context);
+    final labels = MuiLocalizations.of(context, allowFallback: true);
+    final scrim = context.theme.colors.scrim.withValues(alpha: 0.32);
+    if (windowClass.isAtLeast(.medium)) {
+      return navigator.push(
+        _CenteredSheetRoute<T>(
+          themes: themes,
+          labels: labels,
+          barrierColor: scrim,
+          barrierDismissible: barrierDismissible,
+          style: style,
+          builder: builder,
+          width: width,
         ),
-      ),
-      clipBehavior: .antiAlias,
-      barrierColor: context.theme.colors.scrim.withValues(alpha: 0.32),
-      builder: (sheetContext) => Semantics(
-        scopesRoute: true,
-        namesRoute: true,
-        explicitChildNodes: true,
-        label: MaterialLocalizations.of(sheetContext).bottomSheetLabel,
-        child: _SheetInsets(
-          topGap: showHandle ? 0 : 12,
-          child: Builder(builder: builder),
-        ),
+      );
+    }
+    return navigator.push(
+      _BottomSheetRoute<T>(
+        themes: themes,
+        labels: labels,
+        barrierColor: scrim,
+        barrierDismissible: barrierDismissible,
+        style: style,
+        builder: builder,
+        showHandle: showHandle,
+        enableDrag: enableDrag,
       ),
     );
   }
@@ -145,26 +157,6 @@ abstract final class MSheet {
   }
 }
 
-class _SheetInsets extends StatelessWidget {
-  final double topGap;
-  final Widget child;
-
-  const _SheetInsets({required this.topGap, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final bottomInset = media.viewInsets.bottom;
-    return Padding(
-      padding: .only(
-        top: topGap,
-        bottom: bottomInset + (bottomInset > 0 ? 0 : media.viewPadding.bottom),
-      ),
-      child: child,
-    );
-  }
-}
-
 class MSheetOption<T> {
   final T value;
   final String label;
@@ -199,58 +191,71 @@ class MSheetOptionTile<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
     final typography = context.theme.typography;
-    final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
-    return Semantics(
-      selected: selected,
-      enabled: option.enabled,
-      child: Padding(
-        padding: const .only(bottom: 6),
-        child: Material(
-          color: selected
-              ? scheme.primaryContainer
-              : scheme.surfaceContainerHighest,
-          clipBehavior: .antiAlias,
-          shape: const RoundedRectangleBorder(borderRadius: MuiRadius.md),
-          child: MInkWell(
-            onTap: option.enabled ? onTap : null,
-            child: Opacity(
-              opacity: option.enabled ? 1 : 0.4,
-              child: Padding(
-                padding: const .symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  children: [
-                    if (option.leading != null || option.icon != null) ...[
-                      option.leading ??
-                          Icon(option.icon, size: 20, color: foreground),
-                      const SizedBox(width: 12),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: .start,
-                        mainAxisSize: .min,
-                        children: [
-                          Text(
-                            option.label,
-                            style:
-                                (selected
-                                        ? typography.bodyLarge.emphasized
-                                        : typography.bodyLarge)
-                                    .onSurface
-                                    .copyWith(color: foreground),
-                          ),
-                          if (option.subtitle != null)
+    final foreground = selected
+        ? scheme.onSecondaryContainer
+        : scheme.onSurface;
+    return MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        checked: selected,
+        inMutuallyExclusiveGroup: true,
+        enabled: option.enabled,
+        child: Padding(
+          padding: const .only(bottom: 6),
+          child: MSurface(
+            color: selected
+                ? scheme.secondaryContainer
+                : scheme.surfaceContainerHighest,
+            clipBehavior: .antiAlias,
+            radius: MuiRadius.md.topLeft.x,
+            child: MInkWell(
+              semanticButton: false,
+              borderRadius: MuiRadius.md,
+              onTap: option.enabled ? onTap : null,
+              child: Opacity(
+                opacity: option.enabled ? 1 : 0.4,
+                child: Padding(
+                  padding: .symmetric(
+                    horizontal: 16,
+                    vertical: context.theme.density.mode == MuiInputMode.pointer
+                        ? 8
+                        : 12,
+                  ),
+                  child: Row(
+                    children: [
+                      if (option.leading != null || option.icon != null) ...[
+                        option.leading ??
+                            Icon(option.icon, size: 20, color: foreground),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: .start,
+                          mainAxisSize: .min,
+                          children: [
                             Text(
-                              option.subtitle!,
-                              style: selected
-                                  ? typography.bodySmall.onPrimaryContainer
-                                  : typography.bodySmall.onSurfaceVariant,
+                              option.label,
+                              style:
+                                  (selected
+                                          ? typography.bodyLarge.emphasized
+                                          : typography.bodyLarge)
+                                      .onSurface
+                                      .copyWith(color: foreground),
                             ),
-                        ],
+                            if (option.subtitle != null)
+                              Text(
+                                option.subtitle!,
+                                style: selected
+                                    ? typography.bodySmall.onPrimaryContainer
+                                    : typography.bodySmall.onSurfaceVariant,
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                    if (selected)
-                      Icon(LucideIcons.check, size: 18, color: foreground),
-                  ],
+                      if (selected)
+                        Icon(LucideIcons.check, size: 18, color: foreground),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -300,6 +305,7 @@ class MSheetScaffold<T> extends StatelessWidget {
     final scheme = context.theme.colors;
     final typography = context.theme.typography;
     final hasHeader = title != null || subtitle != null || icon != null;
+    final pointer = context.theme.density.mode == MuiInputMode.pointer;
 
     final header = hasHeader
         ? Padding(
@@ -360,7 +366,7 @@ class MSheetScaffold<T> extends StatelessWidget {
               _kSheetPadding,
               hasHeader && !foldHeader ? 16 : 8,
               _kSheetPadding,
-              actions.isEmpty ? 16 : 4,
+              actions.isEmpty ? 16 : 12,
             ),
             child: foldHeader && header != null
                 ? Column(
@@ -384,7 +390,10 @@ class MSheetScaffold<T> extends StatelessWidget {
             child: MActionBar<T>(
               actions: actions,
               layout: actionsLayout,
-              height: _kSheetActionHeight,
+              trailing: pointer,
+              height: pointer
+                  ? context.theme.density.controlMd
+                  : _kSheetActionHeight,
               gap: _kSheetActionGap,
             ),
           ),

@@ -397,52 +397,40 @@ class _CatalogRow extends StatelessWidget {
     final typography = context.theme.typography;
     return Padding(
       padding: const .only(bottom: 8),
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: MuiRadius.md,
-        clipBehavior: .antiAlias,
-        child: MInkWell(
-          onTap: busy ? null : onDownload,
-          child: Padding(
-            padding: const .symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                if (busy)
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  )
-                else
-                  Icon(
-                    LucideIcons.cloudDownload,
-                    size: 18,
-                    color: scheme.primary,
-                  ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: .start,
-                    mainAxisSize: .min,
-                    children: [
-                      Text(
-                        l10n.assistant.modelCatalogDownload,
-                        style: typography.labelLarge.emphasized.onSurface,
-                      ),
-                      Text(
-                        error ?? l10n.assistant.modelCatalogMissing,
-                        style: error == null
-                            ? typography.bodySmall.onSurfaceVariant
-                            : typography.bodySmall.error,
-                      ),
-                    ],
-                  ),
+      child: MSurface(
+        onTap: busy ? null : onDownload,
+        child: Padding(
+          padding: const .symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              if (busy)
+                const MSpinner(size: MSpinner.sm)
+              else
+                Icon(
+                  LucideIcons.cloudDownload,
+                  size: 18,
+                  color: scheme.primary,
                 ),
-              ],
-            ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: .start,
+                  mainAxisSize: .min,
+                  children: [
+                    Text(
+                      l10n.assistant.modelCatalogDownload,
+                      style: typography.labelLarge.emphasized.onSurface,
+                    ),
+                    Text(
+                      error ?? l10n.assistant.modelCatalogMissing,
+                      style: error == null
+                          ? typography.bodySmall.onSurfaceVariant
+                          : typography.bodySmall.error,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -537,52 +525,17 @@ class _LevelChips extends StatelessWidget {
         runSpacing: 6,
         children: [
           for (final level in levels)
-            _LevelChip(
+            MChip(
               label: reasoningLevelLabel(level, l10n),
               selected: !off && level == effective,
               onTap: () => onChanged(level),
             ),
-          _LevelChip(
+          MChip(
             label: l10n.assistant.reasoningOff,
             selected: off,
             onTap: () => onChanged(reasoningOffValue),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _LevelChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _LevelChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    final typography = context.theme.typography;
-    return Material(
-      color: selected ? scheme.primary : scheme.surfaceContainerHighest,
-      shape: const StadiumBorder(),
-      clipBehavior: .antiAlias,
-      child: MInkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const .symmetric(horizontal: 10, vertical: 5),
-          child: Text(
-            label,
-            style: selected
-                ? typography.labelMedium.emphasized.onPrimary
-                : typography.labelMedium.onSurfaceVariant,
-          ),
-        ),
       ),
     );
   }
@@ -729,87 +682,80 @@ class _ModelTile extends StatelessWidget {
       padding: const .only(bottom: 6),
       child: Opacity(
         opacity: onTap == null ? 0.45 : 1,
-        child: Material(
-          color: selected
-              ? scheme.secondaryContainer
-              : scheme.surfaceContainerLow,
-          borderRadius: MuiRadius.md,
-          clipBehavior: .antiAlias,
-          child: MInkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const .symmetric(horizontal: 12, vertical: 10),
-              child: Column(
-                crossAxisAlignment: .start,
-                mainAxisSize: .min,
-                children: [
-                  Row(
-                    crossAxisAlignment: .start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: .start,
-                          mainAxisSize: .min,
-                          children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    option.label,
-                                    maxLines: 1,
-                                    overflow: .ellipsis,
-                                    style: selected
-                                        ? typography
-                                              .titleSmall
-                                              .emphasized
-                                              .onSecondaryContainer
-                                        : typography.titleSmall.onSurface,
-                                  ),
+        child: MSurface(
+          color: selected ? scheme.secondaryContainer : null,
+          onTap: onTap,
+          child: Padding(
+            padding: const .symmetric(horizontal: 12, vertical: 14),
+            child: Column(
+              crossAxisAlignment: .start,
+              mainAxisSize: .min,
+              children: [
+                Row(
+                  crossAxisAlignment: .start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: .start,
+                        mainAxisSize: .min,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  option.label,
+                                  maxLines: 1,
+                                  overflow: .ellipsis,
+                                  style: selected
+                                      ? typography
+                                            .titleSmall
+                                            .emphasized
+                                            .onSecondaryContainer
+                                      : typography.titleSmall.onSurface,
                                 ),
-                                if (missing) ...[
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    l10n.assistant.modelNotInCatalog,
-                                    style: typography.labelSmall.error,
-                                  ),
-                                ] else if (option.deprecated) ...[
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    l10n.assistant.modelDeprecated,
-                                    style:
-                                        typography.labelSmall.onSurfaceVariant,
-                                  ),
-                                ],
-                              ],
-                            ),
-                            if (option.label != option.id)
-                              Text(
-                                option.id,
-                                maxLines: 1,
-                                overflow: .ellipsis,
-                                style: typography.labelSmall.onSurfaceVariant,
                               ),
-                            if (badges.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Wrap(spacing: 6, runSpacing: 4, children: badges),
+                              if (missing) ...[
+                                const SizedBox(width: 6),
+                                Text(
+                                  l10n.assistant.modelNotInCatalog,
+                                  style: typography.labelSmall.error,
+                                ),
+                              ] else if (option.deprecated) ...[
+                                const SizedBox(width: 6),
+                                Text(
+                                  l10n.assistant.modelDeprecated,
+                                  style: typography.labelSmall.onSurfaceVariant,
+                                ),
+                              ],
                             ],
+                          ),
+                          if (option.label != option.id)
+                            Text(
+                              option.id,
+                              maxLines: 1,
+                              overflow: .ellipsis,
+                              style: typography.labelSmall.onSurfaceVariant,
+                            ),
+                          if (badges.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Wrap(spacing: 6, runSpacing: 4, children: badges),
                           ],
+                        ],
+                      ),
+                    ),
+                    if (selected)
+                      Padding(
+                        padding: const .only(left: 8, top: 2),
+                        child: Icon(
+                          LucideIcons.circleCheck,
+                          size: 18,
+                          color: scheme.onSecondaryContainer,
                         ),
                       ),
-                      if (selected)
-                        Padding(
-                          padding: const .only(left: 8, top: 2),
-                          child: Icon(
-                            LucideIcons.circleCheck,
-                            size: 18,
-                            color: scheme.onSecondaryContainer,
-                          ),
-                        ),
-                    ],
-                  ),
-                  ?below,
-                ],
-              ),
+                  ],
+                ),
+                ?below,
+              ],
             ),
           ),
         ),

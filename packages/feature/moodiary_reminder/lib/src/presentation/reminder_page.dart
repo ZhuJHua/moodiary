@@ -32,14 +32,14 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
-    _busy = true;
+    setState(() => _busy = true);
     try {
       await action();
     } catch (error, stack) {
       logger.e('Reminder action failed', error: error, stackTrace: stack);
       if (mounted) toast.error(message: context.l10n.reminder.failed);
     } finally {
-      _busy = false;
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -77,8 +77,8 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
         ? theme.colors.primary
         : theme.colors.onSurfaceVariant;
     final summary = reminderStatusLabel(l10n, state);
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.reminder.title)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(l10n.reminder.title)),
       body: Padding(
         padding: const .symmetric(horizontal: 16),
         child: CustomScrollView(
@@ -106,6 +106,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                   subtitle: summary,
                   leading: const Icon(LucideIcons.bell),
                   value: state.enabled,
+                  busy: _busy,
                   onChanged: items.isEmpty
                       ? null
                       : (enabled) => _run(() async {
@@ -137,13 +138,15 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                           .tabular,
                     ),
                     subtitle: days,
-                    trailing: Switch(
+                    trailing: MSwitch(
+                      semanticLabel: '${reminder.time}, $days',
+                      busy: _busy,
                       value: reminder.enabled,
                       onChanged: (enabled) => _run(
                         () => _service.save(reminder.withEnabled(enabled)),
                       ),
                     ),
-                    onTap: () => _run(() => _edit(reminder)),
+                    onTap: _busy ? null : () => _run(() => _edit(reminder)),
                   );
                 }),
                 MListTile(

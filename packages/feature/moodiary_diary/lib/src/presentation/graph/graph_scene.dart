@@ -329,7 +329,7 @@ final emptyGraphData = DiaryGraphData(nodes: const [], edges: Int32List(0));
 DiaryGraphData filterGraph(
   DiaryGraphData full, {
   String? categoryId,
-  DateTimeRange? range,
+  (DateTime, DateTime)? range,
 }) {
   if (categoryId == null && range == null) return full;
 
@@ -337,7 +337,7 @@ DiaryGraphData filterGraph(
     if (categoryId != null && n.categoryId != categoryId) return false;
     if (range != null) {
       final t = n.time.toLocal();
-      if (t.isBefore(range.start) || t.isAfter(range.end)) return false;
+      if (t.isBefore(range.$1) || t.isAfter(range.$2)) return false;
     }
     return true;
   }

@@ -86,17 +86,13 @@ class _ViewModeSheetState extends State<ViewModeSheet> {
         crossAxisAlignment: .stretch,
         children: [
           if (showModes) ...[
-            SegmentedButton<ViewModeType>(
-              showSelectedIcon: false,
-              selected: {.getType(_mode)},
-              segments: [
+            MSegmentedControl<ViewModeType>(
+              selected: .getType(_mode),
+              options: [
                 for (final type in ViewModeType.values)
-                  ButtonSegment(
-                    value: type,
-                    label: Text(_label(context, type)),
-                  ),
+                  MSegmentOption(value: type, label: _label(context, type)),
               ],
-              onSelectionChanged: (value) => _pickMode(value.first),
+              onChanged: _pickMode,
             ),
             const SizedBox(height: 20),
             MFormSection(l10n.diary.sortTitle),

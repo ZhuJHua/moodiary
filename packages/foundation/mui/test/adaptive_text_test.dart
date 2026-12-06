@@ -1,13 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 const _long = 'Source Han Serif SC VF Heavy Condensed Display';
 
 Future<void> _pump(WidgetTester tester, MuiDensity density) =>
     tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: .light, density: density),
-        home: const Scaffold(
+      MuiTestApp(
+        density: density,
+        home: const MScaffold(
           body: Center(child: SizedBox(width: 80, child: AdaptiveText(_long))),
         ),
       ),
@@ -41,9 +42,9 @@ void main() {
       const MuiDensity.pointer(),
     ]) {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: buildMuiTheme(brightness: .light, density: density),
-          home: const Scaffold(body: Center(child: AdaptiveText('Hi'))),
+        MuiTestApp(
+          density: density,
+          home: const MScaffold(body: Center(child: AdaptiveText('Hi'))),
         ),
       );
       expect(find.byType(Marquee), findsNothing);

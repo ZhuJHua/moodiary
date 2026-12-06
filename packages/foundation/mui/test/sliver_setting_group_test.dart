@@ -4,15 +4,15 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 Widget _host({
   required int itemCount,
   String? title,
   double viewportHeight = 600,
   ScrollController? controller,
-}) => MaterialApp(
-  theme: buildMuiTheme(brightness: Brightness.light),
-  home: Scaffold(
+}) => MuiTestApp(
+  home: MScaffold(
     body: SizedBox(
       height: viewportHeight,
       child: CustomScrollView(
@@ -38,11 +38,15 @@ void main() {
     expect(find.byType(MListDivider), findsNWidgets(2));
   });
 
-  testWidgets('分隔线是一个设备像素：thickness 0 即 Skia hairline', (tester) async {
+  testWidgets('分隔线高一个设备像素，不占列表高度', (tester) async {
     await tester.pumpWidget(_host(itemCount: 2));
-    final divider = tester.widget<Divider>(find.byType(Divider));
-    expect(divider.thickness, 0, reason: '改成 1/devicePixelRatio 会跨两行各画一半');
-    expect(divider.height, 0, reason: '线本身不该占额外高度');
+    final divider = find.byType(MDivider);
+    final line = find.descendant(
+      of: divider,
+      matching: find.byType(ColoredBox),
+    );
+    expect(tester.getSize(line).height, 1 / tester.view.devicePixelRatio);
+    expect(tester.getSize(divider).height, 0);
   });
 
   testWidgets('给了标题才有标题行', (tester) async {
@@ -198,10 +202,7 @@ void main() {
   });
 
   group('圆角落在首末项上', () {
-    final lg = buildMuiTheme(brightness: Brightness.light)
-        .extension<MuiTokens>()!
-        .radii
-        .lg;
+    final lg = buildMuiTheme(brightness: Brightness.light).tokens.radii.lg;
 
     List<BorderRadius> radiiOf(WidgetTester tester) => tester
         .widgetList<ClipRRect>(
@@ -229,8 +230,6 @@ void main() {
     testWidgets('按压反馈是 MInkWell 的自绘遮罩，不吃 material 水波', (tester) async {
       await tester.pumpWidget(_host(itemCount: 2));
       expect(find.byType(MInkWell), findsNWidgets(2));
-      expect(find.byType(InkWell), findsNothing);
-      expect(find.byType(ListTile), findsNothing);
     });
   });
 }
@@ -250,15 +249,9 @@ class _ReorderHostState extends State<_ReorderHost> {
   late var _items = widget.initial;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    theme: buildMuiTheme(brightness: Brightness.light),
+  Widget build(BuildContext context) => MuiTestApp(
     locale: const Locale('zh'),
-    localizationsDelegates: const [
-      ...GlobalMaterialLocalizations.delegates,
-      GlobalMuiLocalizations.delegate,
-    ],
-    supportedLocales: const [Locale('zh'), Locale('en')],
-    home: Scaffold(
+    home: MScaffold(
       body: CustomScrollView(
         slivers: [
           MSliverReorderableSettingGroup<String>(

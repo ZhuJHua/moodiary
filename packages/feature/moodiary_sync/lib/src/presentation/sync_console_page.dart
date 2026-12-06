@@ -156,16 +156,16 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
         ? entries.where((e) => e.hasProblem).toList()
         : entries;
 
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         title: Text(context.l10n.sync.consoleTitle),
         actions: [
-          IconButton(
+          MIconButton(
             tooltip: context.l10n.sync.logClear,
             icon: const Icon(LucideIcons.eraser),
             onPressed: _clearLogs,
           ),
-          IconButton(
+          MIconButton(
             tooltip: context.l10n.sync.pageTitle,
             icon: const Icon(LucideIcons.slidersHorizontal),
             onPressed: _openSettings,
@@ -210,7 +210,7 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
                           Icon(
                             LucideIcons.chevronDown,
                             size: 14,
-                            color: context.theme.colors.outline,
+                            color: context.theme.colors.onSurfaceVariant,
                           ),
                         ],
                       ),
@@ -229,7 +229,7 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
           if (_loading)
             const SliverFillRemaining(
               hasScrollBody: false,
-              child: Center(child: CircularProgressIndicator()),
+              child: MSpinner.page(),
             )
           else if (visible.isEmpty)
             const SliverFillRemaining(hasScrollBody: false, child: _Empty())
@@ -365,20 +365,14 @@ class _StatusPanel extends ConsumerWidget {
                           sub,
                           maxLines: 2,
                           overflow: .ellipsis,
-                          style: typography.bodySmall.outline.copyWith(
+                          style: typography.bodySmall.onSurfaceVariant.copyWith(
                             fontFeatures: const [.tabularFigures()],
                           ),
                         ),
                       ],
                       if (running) ...[
                         const SizedBox(height: 10),
-                        const ClipRRect(
-                          borderRadius: .all(.circular(2)),
-                          child: RepaintBoundary(
-                            // ignore: deprecated_member_use
-                            child: LinearProgressIndicator(year2023: false),
-                          ),
-                        ),
+                        const RepaintBoundary(child: MProgressBar()),
                       ],
                     ],
                   ),
@@ -397,7 +391,7 @@ class _StatusPanel extends ConsumerWidget {
               ],
             ),
           ),
-          _hair(context),
+          const MDivider(space: 1, indent: 18, endIndent: 18),
           Padding(
             padding: const .fromLTRB(10, 14, 10, 14),
             child: Row(
@@ -448,7 +442,7 @@ class _StatusPanel extends ConsumerWidget {
                   style: typography.bodySmall.error,
                 ),
               ),
-          _hair(context),
+          const MDivider(space: 1, indent: 18, endIndent: 18),
           Padding(
             padding: const .fromLTRB(18, 12, 18, 12),
             child: Row(
@@ -477,7 +471,10 @@ class _StatusPanel extends ConsumerWidget {
             padding: const .fromLTRB(12, 0, 12, 12),
             child: SizedBox(
               height: 44,
-              child: FilledButton(
+              child: MButton(
+                label: running
+                    ? (stopping ? l10n.sync.stopping : l10n.sync.stop)
+                    : l10n.sync.syncNow,
                 onPressed: running
                     ? (stopping
                           ? null
@@ -487,16 +484,6 @@ class _StatusPanel extends ConsumerWidget {
                     : configured && !busy
                     ? onSync
                     : null,
-                style: FilledButton.styleFrom(
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppBorderRadius.mediumBorderRadius,
-                  ),
-                ),
-                child: Text(
-                  running
-                      ? (stopping ? l10n.sync.stopping : l10n.sync.stop)
-                      : l10n.sync.syncNow,
-                ),
               ),
             ),
           ),
@@ -592,15 +579,6 @@ class _StatusPanel extends ConsumerWidget {
         : l10n.sync.minutesSeconds(minutes: m, seconds: s);
   }
 
-  Widget _hair(BuildContext context) => Padding(
-    padding: const .symmetric(horizontal: 18),
-    child: Divider(
-      height: 1,
-      thickness: 0,
-      color: context.theme.colors.outlineVariant,
-    ),
-  );
-
   Widget _divider(BuildContext context) => Container(
     width: 1,
     height: 40,
@@ -650,7 +628,7 @@ class _PollCountdownState extends State<_PollCountdown> {
       minutes == 0
           ? l10n.sync.nextPollInSeconds(seconds: seconds)
           : l10n.sync.nextPollIn(minutes: minutes, seconds: seconds),
-      style: context.theme.typography.bodySmall.outline.copyWith(
+      style: context.theme.typography.bodySmall.onSurfaceVariant.copyWith(
         fontFeatures: const [.tabularFigures()],
       ),
     );
@@ -690,19 +668,15 @@ class _ProbeButtonState extends ConsumerState<_ProbeButton> {
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    return IconButton(
+    return MIconButton(
       tooltip: context.l10n.sync.testConnection,
       onPressed:
           widget.enabled && !_busy && !ref.watch(syncOperationBusyProvider)
           ? _probe
           : null,
       icon: _busy
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Icon(widget.icon, size: 22, color: scheme.outline),
+          ? const MSpinner()
+          : Icon(widget.icon, size: 22, color: scheme.onSurfaceVariant),
     );
   }
 }
@@ -813,7 +787,7 @@ class _Empty extends StatelessWidget {
       child: Column(
         mainAxisSize: .min,
         children: [
-          Icon(LucideIcons.cloudSync, size: 40, color: scheme.outline),
+          Icon(LucideIcons.cloudSync, size: 40, color: scheme.onSurfaceVariant),
           const SizedBox(height: 12),
           Text(
             context.l10n.sync.logEmpty,
@@ -870,7 +844,7 @@ class _Line extends StatelessWidget {
               width: 58,
               child: Text(
                 TimeFormat.timeHms(at),
-                style: typography.bodySmall.outline.copyWith(
+                style: typography.bodySmall.onSurfaceVariant.copyWith(
                   fontFeatures: const [.tabularFigures()],
                 ),
               ),
@@ -891,7 +865,7 @@ class _Line extends StatelessWidget {
               const SizedBox(width: 10),
               Text(
                 result,
-                style: typography.labelSmall.outline.copyWith(
+                style: typography.labelSmall.onSurfaceVariant.copyWith(
                   color: resultColor,
                   fontFeatures: const [.tabularFigures()],
                 ),
@@ -902,8 +876,8 @@ class _Line extends StatelessWidget {
               child: Text(
                 elapsed,
                 textAlign: .end,
-                style: typography.labelSmall.outline.copyWith(
-                  color: scheme.outline.withValues(alpha: 0.7),
+                style: typography.labelSmall.onSurfaceVariant.copyWith(
+                  color: scheme.onSurfaceVariant,
                   fontFeatures: const [.tabularFigures()],
                 ),
               ),
@@ -932,7 +906,7 @@ class _RunLine extends StatelessWidget {
       iconColor: failed
           ? scheme.error
           : run.hasProblem
-          ? scheme.tertiary
+          ? context.theme.warning
           : (run.outcome == .changed || run.open)
           ? scheme.primary
           : scheme.outline,
@@ -983,9 +957,9 @@ class _RunLine extends StatelessWidget {
     .failed => (l10n.sync.logRunFailed, scheme.error),
     .partial => (
       '${l10n.sync.logRunPartial} · ${run.failedCount}',
-      scheme.tertiary,
+      context.theme.warning,
     ),
-    .stopped => (l10n.sync.logRunStopped, scheme.tertiary),
+    .stopped => (l10n.sync.logRunStopped, context.theme.warning),
     .upToDate => (l10n.sync.logRunUpToDate, null),
     .changed => (
       [
@@ -1095,7 +1069,7 @@ class _EventRow extends StatelessWidget {
               width: 58,
               child: Text(
                 TimeFormat.timeHms(event.at),
-                style: typography.bodySmall.outline.copyWith(
+                style: typography.bodySmall.onSurfaceVariant.copyWith(
                   fontFeatures: const [.tabularFigures()],
                 ),
               ),
@@ -1117,7 +1091,11 @@ class _EventRow extends StatelessWidget {
               ),
             ),
             if (hasPayload)
-              Icon(LucideIcons.chevronRight, size: 16, color: scheme.outline),
+              Icon(
+                LucideIcons.chevronRight,
+                size: 16,
+                color: scheme.onSurfaceVariant,
+              ),
           ],
         ),
       ),
@@ -1170,7 +1148,7 @@ class _FoldTileState extends State<_FoldTile> {
                   width: 58,
                   child: Text(
                     TimeFormat.timeHms(events.first.at),
-                    style: typography.bodySmall.outline.copyWith(
+                    style: typography.bodySmall.onSurfaceVariant.copyWith(
                       fontFeatures: const [.tabularFigures()],
                     ),
                   ),
@@ -1197,7 +1175,7 @@ class _FoldTileState extends State<_FoldTile> {
                   child: Icon(
                     LucideIcons.chevronDown,
                     size: 16,
-                    color: scheme.outline,
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -1237,7 +1215,7 @@ void _showPayloadSheet(BuildContext context, SyncEvent event) {
         ),
         MAction(label: ctx.l10n.common.ok, isPrimary: true),
       ],
-      child: SelectableText(
+      child: Text(
         pretty,
         style: context.theme.typography.bodySmall.onSurface.copyWith(
           fontFamily: 'monospace',
@@ -1251,7 +1229,7 @@ Color _levelColor(BuildContext context, SyncEventLevel level) {
   final scheme = context.theme.colors;
   return switch (level) {
     .error => scheme.error,
-    .warn => scheme.tertiary,
+    .warn => context.theme.warning,
     .info => scheme.onSurfaceVariant,
   };
 }

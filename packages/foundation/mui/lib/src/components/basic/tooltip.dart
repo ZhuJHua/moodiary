@@ -7,12 +7,19 @@ class MTooltip extends StatefulWidget {
     required this.message,
     this.shortcut,
     this.commandId,
+    this.excludeFromSemantics = false,
+    this.beside = false,
     required this.child,
   });
 
   final String message;
   final ShortcutActivator? shortcut;
   final String? commandId;
+  final bool excludeFromSemantics;
+
+  /// Shows the hint at the end side of [child] instead of below it, for
+  /// children stacked in a column.
+  final bool beside;
   final Widget child;
 
   @override
@@ -23,35 +30,26 @@ class _MTooltipState extends State<MTooltip> {
   static final _lastHidden = Expando<({Object owner, DateTime at})>();
   static const _relayWindow = Duration(milliseconds: 600);
   final _owner = Object();
-  var _tooltip = GlobalKey<TooltipState>();
+  var _tooltip = GlobalKey<RawTooltipState>();
   final _childKey = GlobalKey();
   bool _focused = false;
   bool _showForFocus = false;
 
   @override
   Widget build(BuildContext context) {
-    if (MInputScope.pointerKindOf(context) == MuiInputMode.touch ||
-        widget.message.isEmpty) {
-      _focused = false;
-      _showForFocus = false;
-      return Tooltip(message: widget.message, child: widget.child);
-    }
+    if (widget.message.isEmpty) return widget.child;
+    final pointer = MInputScope.pointerKindOf(context) == MuiInputMode.pointer;
     final theme = context.theme;
-    final decoration =
-        TooltipTheme.of(context).decoration ??
-        BoxDecoration(
-          color: theme.colors.inverseSurface,
-          borderRadius: MuiRadius.sm,
-        );
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     final overlay = Overlay.of(context);
     final id = widget.commandId;
     final shortcut =
         widget.shortcut ??
         (id == null ? null : MShortcuts.lookup(context, id)?.activator);
-    final label = shortcut != null
-        ? MShortcuts.labelOf(shortcut, platform: theme.raw.platform)
-        : null;
     final showForFocus = _focused && MInputScope.focusVisibleOf(context);
+    final label = (pointer || showForFocus) && shortcut != null
+        ? MShortcuts.labelOf(shortcut, platform: theme.platform)
+        : null;
     if (_showForFocus != showForFocus) {
       _showForFocus = showForFocus;
       if (showForFocus) {
@@ -61,37 +59,99 @@ class _MTooltipState extends State<MTooltip> {
           }
         });
       } else {
-        _tooltip = GlobalKey<TooltipState>();
+        _tooltip = GlobalKey<RawTooltipState>();
       }
     }
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
+      includeSemantics: false,
       onFocusChange: (focused) => setState(() => _focused = focused),
-      child: Tooltip(
+      child: RawTooltip(
         key: _tooltip,
-        decoration: decoration is BoxDecoration
-            ? decoration.copyWith(boxShadow: theme.elevations.high)
-            : decoration,
-        waitDuration: const Duration(milliseconds: 500),
+        semanticsTooltip: widget.excludeFromSemantics ? null : widget.message,
+        hoverDelay: const Duration(milliseconds: 500),
         ignorePointer: true,
-        richMessage: TextSpan(
-          text: widget.message,
-          children: [
-            if (label != null)
-              TextSpan(
-                text: '  $label',
-                style: theme.typography.bodySmall.withColor(
-                  theme.colors.onInverseSurface.withValues(alpha: 0.72),
+        positionDelegate: (position) {
+          final preferred = positionDependentBox(
+            size: position.overlaySize,
+            childSize: position.tooltipSize,
+            target: position.target,
+            preferBelow: true,
+            verticalOffset: 24,
+          );
+          final bottomLimit =
+              position.overlaySize.height - position.tooltipSize.height;
+          if (widget.beside) {
+            final reach = position.targetSize.width / 2 + 8;
+            final end = position.target.dx + reach;
+            final start =
+                position.target.dx - reach - position.tooltipSize.width;
+            final fitsEnd =
+                end + position.tooltipSize.width <= position.overlaySize.width;
+            if (rtl ? start >= 0 : fitsEnd) {
+              return Offset(
+                rtl ? start : end,
+                (position.target.dy - position.tooltipSize.height / 2)
+                    .clamp(0.0, bottomLimit)
+                    .toDouble(),
+              );
+            }
+          }
+          return Offset(
+            preferred.dx,
+            preferred.dy.clamp(0.0, bottomLimit).toDouble(),
+          );
+        },
+        tooltipBuilder: (context, animation) => _TooltipLifetime(
+          onHidden: () {
+            if (pointer) {
+              _lastHidden[overlay] = (owner: _owner, at: clock.now());
+            }
+          },
+          child: ExcludeSemantics(
+            child: FadeTransition(
+              opacity: animation,
+              child: Container(
+                constraints: BoxConstraints(minHeight: pointer ? 24 : 32),
+                padding: EdgeInsets.symmetric(
+                  horizontal: pointer ? 8 : 16,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colors.inverseSurface,
+                  borderRadius: BorderRadius.circular(MuiRadius.forHeight(28)),
+                  boxShadow: pointer ? theme.elevations.high : null,
+                ),
+                child: Align(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Text.rich(
+                    TextSpan(
+                      text: widget.message,
+                      children: [
+                        if (label != null)
+                          TextSpan(
+                            text: '  $label',
+                            style: theme.typography.bodySmall.withColor(
+                              theme.colors.onInverseSurface.withValues(
+                                alpha: 0.72,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    style: theme.typography.bodySmall
+                        .withColor(theme.colors.onInverseSurface)
+                        .copyWith(
+                          fontSize: pointer ? 12 : null,
+                          height: pointer ? 16 / 12 : null,
+                        ),
+                  ),
                 ),
               ),
-            _LifetimeSpan(
-              child: _TooltipLifetime(
-                onHidden: () =>
-                    _lastHidden[overlay] = (owner: _owner, at: clock.now()),
-              ),
             ),
-          ],
+          ),
         ),
         child: MouseRegion(
           onEnter: (_) {
@@ -109,20 +169,10 @@ class _MTooltipState extends State<MTooltip> {
   }
 }
 
-class _LifetimeSpan extends WidgetSpan {
-  const _LifetimeSpan({required super.child});
-
-  @override
-  void computeToPlainText(
-    StringBuffer buffer, {
-    bool includeSemanticsLabels = true,
-    bool includePlaceholders = true,
-  }) {}
-}
-
 class _TooltipLifetime extends StatefulWidget {
-  const _TooltipLifetime({required this.onHidden});
+  const _TooltipLifetime({required this.onHidden, required this.child});
   final VoidCallback onHidden;
+  final Widget child;
 
   @override
   State<_TooltipLifetime> createState() => _TooltipLifetimeState();
@@ -136,5 +186,5 @@ class _TooltipLifetimeState extends State<_TooltipLifetime> {
   }
 
   @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
+  Widget build(BuildContext context) => widget.child;
 }

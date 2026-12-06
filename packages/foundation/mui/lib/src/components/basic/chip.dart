@@ -2,7 +2,8 @@ import 'package:mui/mui.dart';
 
 enum MChipSize {
   small(32),
-  medium(36);
+  medium(36),
+  large(48);
 
   const MChipSize(this.height);
   final double height;
@@ -14,6 +15,7 @@ class MChip extends StatelessWidget {
   const MChip({
     super.key,
     required this.label,
+    this.maxLines = 1,
     this.leading,
     this.trailing,
     this.selected = false,
@@ -26,6 +28,7 @@ class MChip extends StatelessWidget {
   });
 
   final String label;
+  final int maxLines;
   final Widget? leading;
   final Widget? trailing;
   final bool selected;
@@ -41,14 +44,23 @@ class MChip extends StatelessWidget {
     final colors = context.theme.colors;
     final density = context.theme.density;
     final pointer = density.mode == MuiInputMode.pointer;
-    final height = density.controlSm + (size == MChipSize.medium ? 4 : 0);
+    final height = pointer
+        ? density.controlSm + (size == MChipSize.small ? 0 : 4)
+        : size.height;
     final (fill, foreground) = switch ((onTap, variant, selected)) {
       (null, _, _) => (
-        colors.onSurface.withValues(alpha: 0.12),
-        colors.onSurface.withValues(alpha: 0.38),
+        colors.onSurface.withValues(
+          alpha: context.theme.states.disabledContainerOpacity,
+        ),
+        colors.onSurface.withValues(
+          alpha: context.theme.states.disabledOpacity,
+        ),
       ),
-      (_, .ghost, _) => (Colors.transparent, colors.onSurfaceVariant),
-      (_, .tonal, true) => (colors.primaryContainer, colors.onPrimaryContainer),
+      (_, .ghost, _) => (MColors.transparent, colors.onSurfaceVariant),
+      (_, .tonal, true) => (
+        colors.secondaryContainer,
+        colors.onSecondaryContainer,
+      ),
       (_, .tonal, false) => (
         colors.surfaceContainerHighest,
         colors.onSurfaceVariant,
@@ -58,7 +70,8 @@ class MChip extends StatelessWidget {
     final removeLabel = onRemove == null
         ? null
         : removeTooltip ?? context.muiL10n.remove;
-    return DecoratedBox(
+    final removeWidth = pointer ? 30.0 : density.hitTarget;
+    final chip = DecoratedBox(
       decoration: ShapeDecoration(color: fill, shape: shape),
       child: IconTheme.merge(
         data: IconThemeData(color: foreground),
@@ -77,6 +90,7 @@ class MChip extends StatelessWidget {
                   selected: variant == .tonal ? selected : null,
                   label: semanticLabel ?? label,
                   child: MInkWell(
+                    semanticButton: false,
                     shape: shape,
                     enabled: onTap != null,
                     onTap: onTap,
@@ -106,7 +120,7 @@ class MChip extends StatelessWidget {
                               Flexible(
                                 child: Text(
                                   label,
-                                  maxLines: 1,
+                                  maxLines: maxLines,
                                   overflow: .ellipsis,
                                 ),
                               ),
@@ -119,34 +133,44 @@ class MChip extends StatelessWidget {
                   ),
                 ),
               ),
-              if (removeLabel != null)
-                Semantics(
-                  container: true,
-                  button: true,
-                  label: removeLabel,
-                  child: Tooltip(
-                    message: removeLabel,
-                    excludeFromSemantics: true,
-                    child: MInkWell(
-                      shape: shape,
-                      onTap: onRemove,
-                      child: SizedBox(
-                        height: height,
-                        child: Padding(
-                          padding: EdgeInsetsDirectional.only(
-                            start: 6,
-                            end: pointer ? 8 : 10,
-                          ),
-                          child: const Icon(LucideIcons.x, size: 16),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              if (removeLabel != null) SizedBox(width: removeWidth),
             ],
           ),
         ),
       ),
+    );
+    if (removeLabel == null) return chip;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(
+            vertical: pointer ? 0 : (density.hitTarget - height) / 2,
+          ),
+          child: chip,
+        ),
+        PositionedDirectional(
+          end: 0,
+          top: 0,
+          bottom: 0,
+          width: removeWidth,
+          child: Semantics(
+            container: true,
+            button: true,
+            label: removeLabel,
+            child: MTooltip(
+              message: removeLabel,
+              excludeFromSemantics: true,
+              child: MInkWell(
+                semanticButton: false,
+                shape: pointer ? shape : null,
+                onTap: onRemove,
+                child: Icon(LucideIcons.x, size: 16, color: foreground),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -2,6 +2,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 
 void main() {
+  test('motion springs participate in value equality and discrete lerp', () {
+    const motion = MuiMotion();
+    final snappy = motion.springSnappy;
+    expect((snappy.mass, snappy.stiffness, snappy.damping), (1, 700, 38.1));
+    final equivalent = MuiMotion(
+      springSnappy: SpringDescription(
+        mass: snappy.mass,
+        stiffness: 700,
+        damping: 38.1,
+      ),
+    );
+    expect(equivalent, motion);
+    expect(equivalent.hashCode, motion.hashCode);
+    const swapped = MuiMotion(
+      springSnappy: SpringDescription(mass: 1, stiffness: 380, damping: 39),
+    );
+    expect(swapped, isNot(motion));
+    expect(MuiMotion.lerp(motion, swapped, .49), same(motion));
+    expect(MuiMotion.lerp(motion, swapped, .5), same(swapped));
+  });
   test('external focus ring has independent width and gap', () {
     const borders = MuiBorders();
     const wider = MuiBorders(focusRing: 4);

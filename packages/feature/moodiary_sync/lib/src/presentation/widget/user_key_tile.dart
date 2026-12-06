@@ -179,24 +179,14 @@ class _UserKeyTileState extends ConsumerState<UserKeyTile> {
     final async = ref.watch(syncDekControllerProvider);
     final dekB64 = async.maybeWhen(data: (v) => v, orElse: () => null);
     final hasKey = dekB64 != null && dekB64.isNotEmpty;
-    final scheme = context.theme.colors;
-
     return MListTile(
       title: context.l10n.sync.e2eTitle,
       leading: const Icon(LucideIcons.key),
       subtitle: hasKey ? context.l10n.sync.e2eOn : context.l10n.sync.e2eOff,
-      trailing: IconButton.filled(
+      trailing: MIconButton(
+        tone: .filled,
         tooltip: context.l10n.sync.e2eManage,
-        icon: _probing
-            ? SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: scheme.onPrimary,
-                ),
-              )
-            : Icon(LucideIcons.settings, color: scheme.onPrimary),
+        icon: _probing ? const MSpinner() : const Icon(LucideIcons.settings),
         onPressed: _probing || ref.watch(syncOperationBusyProvider)
             ? null
             : _open,
@@ -261,7 +251,6 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n.sync;
-    final scheme = context.theme.colors;
     final on = widget.mode == .on;
 
     return MSheetScaffold<String>(
@@ -307,10 +296,7 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
                   onSubmitted: (_) => _submit(),
                 ),
                 if (on) ...[
-                  Divider(
-                    height: 12,
-                    color: scheme.outlineVariant.withValues(alpha: 0.6),
-                  ),
+                  const MDivider(space: 12),
                   MDangerRow(
                     label: l10n.keyTurnOff,
                     icon: LucideIcons.shieldOff,
@@ -356,18 +342,14 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
           ),
         ),
         if (!missing)
-          FilledButton.icon(
+          MButton(
+            expand: true,
+            size: .lg,
+            label: l10n.keyUnlockAction,
             onPressed: widget.onUnlock,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-            ),
             icon: const Icon(LucideIcons.lockKeyholeOpen, size: 18),
-            label: Text(l10n.keyUnlockAction),
           ),
-        Divider(
-          height: 12,
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
-        ),
+        const MDivider(space: 12),
         MDangerRow(
           label: l10n.keyForgotReset,
           icon: LucideIcons.rotateCcw,

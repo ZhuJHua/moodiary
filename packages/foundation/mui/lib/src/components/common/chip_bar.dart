@@ -77,6 +77,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
 
   Widget _arrow(bool forward, Color color) {
     final right = forward == (Directionality.of(context) == TextDirection.ltr);
+    final strings = MuiLocalizations.of(context, allowFallback: true);
     final density = context.theme.density;
     return PositionedDirectional(
       start: forward ? null : 0,
@@ -101,7 +102,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
                 position.minScrollExtent,
                 position.maxScrollExtent,
               ),
-              duration: Durations.medium2,
+              duration: context.theme.motion.medium,
               curve: Curves.easeOut,
             );
           },
@@ -110,9 +111,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
             child: Icon(
               right ? LucideIcons.chevronRight : LucideIcons.chevronLeft,
               size: density.icon,
-              semanticLabel: forward
-                  ? MaterialLocalizations.of(context).nextPageTooltip
-                  : MaterialLocalizations.of(context).previousPageTooltip,
+              semanticLabel: forward ? strings.nextPage : strings.previousPage,
             ),
           ),
         ),
@@ -141,7 +140,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
     Scrollable.ensureVisible(
       chipContext,
       alignment: 0.5,
-      duration: Durations.medium2,
+      duration: context.theme.motion.medium,
       curve: Curves.easeOutCubic,
     );
   }
@@ -247,7 +246,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
     return KeyedSubtree(
       key: key,
       child: AnimatedContainer(
-        duration: Durations.short4,
+        duration: context.theme.motion.enter,
         curve: Curves.easeOut,
         height: height,
         decoration: ShapeDecoration(color: bg, shape: const StadiumBorder()),
@@ -273,7 +272,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
                   const SizedBox(width: 6),
                 ] else if (color != null) ...[
                   AnimatedContainer(
-                    duration: Durations.short4,
+                    duration: context.theme.motion.enter,
                     width: 7,
                     height: 7,
                     decoration: BoxDecoration(color: color, shape: .circle),
@@ -283,7 +282,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 140),
                   child: AnimatedDefaultTextStyle(
-                    duration: Durations.short4,
+                    duration: context.theme.motion.enter,
                     style: selected
                         ? (color == null
                               ? context

@@ -10,6 +10,7 @@ import 'package:moodiary_diary/src/presentation/widget/diary_card_parts.dart';
 import 'package:moodiary_diary/src/presentation/widget/timeline_tile.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
+import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
 
@@ -47,11 +48,9 @@ Place place() => Place(
   lastModified: DateTime(2026),
 );
 
-Widget wrap(Widget child) => MuiTheme(
-  data: _mui,
-  child: MaterialApp(
-    home: Scaffold(body: ListView(children: [child])),
-  ),
+Widget wrap(Widget child) => MuiTestApp(
+  theme: _mui,
+  home: MScaffold(body: ListView(children: [child])),
 );
 
 DiaryTimelineTile tile({
@@ -353,7 +352,7 @@ void main() {
       for (final m in DiaryMood.values)
         MoodPalette.classic.color(
           m,
-          buildMuiTheme(brightness: Brightness.light).colorScheme,
+          buildMuiTheme(brightness: Brightness.light).colors,
         ),
     };
     expect(colors.length, DiaryMood.values.length);

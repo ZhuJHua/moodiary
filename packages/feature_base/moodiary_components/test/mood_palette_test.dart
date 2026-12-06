@@ -54,7 +54,7 @@ void main() {
           final colors = buildMuiTheme(
             brightness: brightness,
             accent: accent,
-          ).colorScheme;
+          ).colors;
           for (final mood in DiaryMood.values) {
             expect(
               _contrast(
@@ -80,7 +80,7 @@ void main() {
             final colors = buildMuiTheme(
               brightness: brightness,
               accent: MuiAccent.seeded(Color(seed)),
-            ).colorScheme;
+            ).colors;
             final fills = [
               for (final mood in DiaryMood.values) palette.color(mood, colors),
             ];

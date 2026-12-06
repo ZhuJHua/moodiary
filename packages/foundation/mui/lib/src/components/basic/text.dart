@@ -53,6 +53,7 @@ class AdaptiveText extends StatelessWidget {
         if (context.theme.density.mode == MuiInputMode.pointer) {
           return MTooltip(
             message: text,
+            excludeFromSemantics: true,
             child: Text(
               text,
               style: textStyle,

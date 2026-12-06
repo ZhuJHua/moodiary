@@ -154,12 +154,12 @@ class _MoodInsightsPageState extends ConsumerState<MoodInsightsPage>
     final today = moodDayKey(clock.now());
     final containsToday =
         !today.isBefore(bounds.start) && today.isBefore(bounds.end);
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         title: Text(context.l10n.insights.title),
         actions: [
           if (!containsToday)
-            IconButton(
+            MIconButton(
               tooltip: context.l10n.diary.calendarBackToToday,
               icon: TodayGlyph(day: today.day),
               onPressed: () => _jump(today),
@@ -196,9 +196,10 @@ class _MoodInsightsPageState extends ConsumerState<MoodInsightsPage>
                     child: Column(
                       children: [
                         Text(context.l10n.insights.loadError),
-                        TextButton(
+                        MButton(
+                          variant: .plain,
+                          label: context.l10n.insights.retry,
                           onPressed: _refresh,
-                          child: Text(context.l10n.insights.retry),
                         ),
                       ],
                     ),
@@ -386,9 +387,10 @@ class _MoodInsightsPageState extends ConsumerState<MoodInsightsPage>
                   ),
                 ),
                 if (day != null)
-                  TextButton(
+                  MButton(
+                    variant: .plain,
+                    label: context.l10n.insights.view,
                     onPressed: info == null ? null : () => _showDay(day),
-                    child: Text(context.l10n.insights.view),
                   ),
               ],
             ),
@@ -553,9 +555,7 @@ class _Block extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const .only(bottom: 12),
-    child: Card.filled(
-      color: context.theme.colors.surfaceContainerLow,
-      margin: .zero,
+    child: MSurface(
       child: Padding(
         padding: .symmetric(horizontal: 14 - inkBleed, vertical: 14),
         child: Column(

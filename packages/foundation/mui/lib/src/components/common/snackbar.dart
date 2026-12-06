@@ -104,35 +104,42 @@ abstract final class MSnackbar {
     final host = context.findAncestorStateOfType<_MSnackbarHostState>();
     if (host == null) {
       _current?.remove();
+      final overlay = Overlay.of(context, rootOverlay: true);
+      final themes = InheritedTheme.capture(from: context, to: overlay.context);
       final handle = _Handle();
       handle.entry = OverlayEntry(
-        builder: (_) => _Snackbar(
-          key: handle.key,
-          message: message,
-          action: action,
-          icon: icon,
-          duration: duration,
-          bottom: bottom,
-          onClosed: handle.remove,
+        builder: (_) => themes.wrap(
+          _Snackbar(
+            key: handle.key,
+            message: message,
+            action: action,
+            icon: icon,
+            duration: duration,
+            bottom: bottom,
+            onClosed: handle.remove,
+          ),
         ),
       );
-      Overlay.of(context, rootOverlay: true).insert(handle.entry);
+      overlay.insert(handle.entry);
       _current = handle;
       return handle.call;
     }
     final key = UniqueKey();
+    final themes = InheritedTheme.capture(from: context, to: host.context);
     late final VoidCallback remove;
-    Widget snackbar(double bottomInset) => _Snackbar(
-      key: key,
-      message: message,
-      action: action,
-      icon: icon,
-      duration: duration,
-      bottom: bottom,
-      bottomInset: host.widget.honorExplicitBottom && bottom != null
-          ? null
-          : bottomInset,
-      onClosed: () => remove(),
+    Widget snackbar(double bottomInset) => themes.wrap(
+      _Snackbar(
+        key: key,
+        message: message,
+        action: action,
+        icon: icon,
+        duration: duration,
+        bottom: bottom,
+        bottomInset: host.widget.honorExplicitBottom && bottom != null
+            ? null
+            : bottomInset,
+        onClosed: () => remove(),
+      ),
     );
     remove = () {
       void hide() {
@@ -311,60 +318,57 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                       }
                       _release();
                     },
-                    child: Material(
-                      type: .transparency,
-                      child: DecoratedBox(
-                        decoration: ShapeDecoration(
-                          color: colors.surfaceBright,
-                          shape: RoundedRectangleBorder(borderRadius: radius),
-                          shadows: theme.elevations.high,
-                        ),
-                        child: Padding(
-                          padding: const .fromLTRB(16, 4, 4, 4),
-                          child: Row(
-                            spacing: 4,
-                            children: [
-                              if (widget.icon case final icon?)
-                                Padding(
-                                  padding: const .only(right: 8),
-                                  child: Icon(
-                                    icon,
-                                    size: 20,
-                                    color: colors.onSurface,
-                                  ),
-                                ),
-                              Expanded(
-                                child: Text(
-                                  widget.message,
-                                  maxLines: 2,
-                                  overflow: .ellipsis,
-                                  style: theme
-                                      .typography
-                                      .bodyMedium
-                                      .onSurfaceVariant,
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: colors.surfaceBright,
+                        shape: RoundedRectangleBorder(borderRadius: radius),
+                        shadows: theme.elevations.high,
+                      ),
+                      child: Padding(
+                        padding: const .fromLTRB(16, 4, 4, 4),
+                        child: Row(
+                          spacing: 4,
+                          children: [
+                            if (widget.icon case final icon?)
+                              Padding(
+                                padding: const .only(right: 8),
+                                child: Icon(
+                                  icon,
+                                  size: 20,
+                                  color: colors.onSurface,
                                 ),
                               ),
-                              if (action != null)
-                                MInkWell(
-                                  onTap: _act,
-                                  borderRadius: MuiRadius.inside(radius, 4),
-                                  child: Container(
-                                    height: 40,
-                                    alignment: .center,
-                                    padding: const .symmetric(horizontal: 12),
-                                    child: Text(
-                                      action.label,
-                                      style: theme
-                                          .typography
-                                          .labelLarge
-                                          .emphasized
-                                          .onSurface,
-                                    ),
+                            Expanded(
+                              child: Text(
+                                widget.message,
+                                maxLines: 2,
+                                overflow: .ellipsis,
+                                style: theme
+                                    .typography
+                                    .bodyMedium
+                                    .onSurfaceVariant,
+                              ),
+                            ),
+                            if (action != null)
+                              MInkWell(
+                                onTap: _act,
+                                borderRadius: MuiRadius.inside(radius, 4),
+                                child: Container(
+                                  height: 40,
+                                  alignment: .center,
+                                  padding: const .symmetric(horizontal: 12),
+                                  child: Text(
+                                    action.label,
+                                    style: theme
+                                        .typography
+                                        .labelLarge
+                                        .emphasized
+                                        .onSurface,
                                   ),
                                 ),
-                              _closeButton(context),
-                            ],
-                          ),
+                              ),
+                            _closeButton(context),
+                          ],
                         ),
                       ),
                     ),
@@ -408,7 +412,9 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
       button: true,
       label: context.muiL10n.close,
       excludeSemantics: true,
+      onTap: close,
       child: MInkWell(
+        semanticButton: false,
         onTap: close,
         shape: const CircleBorder(),
         child: indicator,

@@ -428,14 +428,9 @@ class _Header extends StatelessWidget {
         size: 16,
         color: accent,
       ),
-      null when loading => SizedBox.square(
-        key: const ValueKey('loading'),
-        dimension: 15,
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          color: colors.primary,
-          value: still ? 0.7 : null,
-        ),
+      null when loading => const MSpinner(
+        key: ValueKey('loading'),
+        size: MSpinner.sm,
       ),
       null => AnimatedRotation(
         key: const ValueKey('pull'),

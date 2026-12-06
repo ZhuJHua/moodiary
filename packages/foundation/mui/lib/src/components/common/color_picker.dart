@@ -269,7 +269,7 @@ class _SaturationValuePanel extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [Colors.white, Color(0x00FFFFFF)],
+                          colors: [MColors.white, Color(0x00FFFFFF)],
                         ),
                       ),
                     ),
@@ -280,7 +280,7 @@ class _SaturationValuePanel extends StatelessWidget {
                         gradient: LinearGradient(
                           begin: .bottomCenter,
                           end: .topCenter,
-                          colors: [Colors.black, Color(0x00000000)],
+                          colors: [MColors.black, Color(0x00000000)],
                         ),
                       ),
                     ),
@@ -369,9 +369,12 @@ class _Knob extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         shape: .circle,
-        border: Border.all(color: Colors.white, width: 2.5),
+        border: Border.all(color: MColors.white, width: 2.5),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 4),
+          BoxShadow(
+            color: MColors.black.withValues(alpha: 0.35),
+            blurRadius: 4,
+          ),
         ],
       ),
     );
@@ -431,9 +434,11 @@ class _ModeButton extends StatelessWidget {
     final radius = BorderRadius.circular(MuiRadius.forHeight(height));
     return Padding(
       padding: const .only(top: 20),
-      child: Material(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: radius,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: radius,
+        ),
         child: MInkWell(
           borderRadius: radius,
           onTap: onTap,
@@ -523,9 +528,11 @@ class _MSwatchRowState extends State<MSwatchRow> {
               selected: swatch.toARGB32() == selected.toARGB32(),
               child: AspectRatio(
                 aspectRatio: 1,
-                child: Material(
-                  color: swatch,
-                  borderRadius: MuiRadius.sm,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: swatch,
+                    borderRadius: MuiRadius.sm,
+                  ),
                   child: MInkWell(
                     borderRadius: MuiRadius.sm,
                     focusNode: _nodes[index],
@@ -535,8 +542,8 @@ class _MSwatchRowState extends State<MSwatchRow> {
                             LucideIcons.check,
                             size: 15,
                             color: swatch.computeLuminance() > 0.45
-                                ? Colors.black
-                                : Colors.white,
+                                ? MColors.black
+                                : MColors.white,
                           )
                         : const SizedBox.expand(),
                   ),

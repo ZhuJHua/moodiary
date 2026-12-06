@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:fast_image/fast_image.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,14 +14,10 @@ import '../widget/today_glyph.dart';
 
 const double _kCellAspect = 46 / 54;
 const double _kCellGap = 3;
-const double _kMinCellHeight = 44;
 const double _kGridPadding = 8;
 
 // 恒定六行，翻月时下半屏不跳动
 const int _kGridRows = 6;
-
-// 月历最多占窗口高度的比例；超过时单元格变宽变矮，而不是溢出
-const double _kMaxGridShare = 0.55;
 
 // 锚页：往前 6000 个周期，往后不设界
 const int _kAnchorPage = 6000;
@@ -119,8 +113,8 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   void _goToPage(int page) {
     _pageCtl.animateToPage(
       page,
-      duration: Durations.medium4,
-      curve: Easing.emphasizedDecelerate,
+      duration: context.theme.motion.slow,
+      curve: context.theme.motion.emphasized,
     );
   }
 
@@ -256,8 +250,8 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
 
     final count = _periodCount(byDay);
 
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         title: Row(
           children: [
             Flexible(
@@ -277,7 +271,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
           ],
         ),
         actions: [
-          IconButton(
+          MIconButton(
             tooltip: _scope == _Scope.year
                 ? context.l10n.diary.calendarMonthView
                 : context.l10n.diary.calendarYearView,
@@ -288,7 +282,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             ),
             onPressed: _toggleYearScope,
           ),
-          IconButton(
+          MIconButton(
             tooltip: context.l10n.diary.calendarBackToToday,
             icon: TodayGlyph(day: _current.day),
             onPressed: _backToToday,
@@ -416,42 +410,26 @@ class _PeriodPager extends StatelessWidget {
       builder: (context, constraints) {
         final cell =
             (constraints.maxWidth - _kGridPadding * 2 - _kCellGap * 6) / 7;
-        // Wide, short windows (desktop, landscape tablets) would make six
-        // rows of width-derived cells taller than the screen; cap the grid at
-        // a share of the window height and let the cells grow wider instead.
-        // Portrait phones stay under the cap and keep the default aspect.
-        final maxHeight = MediaQuery.sizeOf(context).height * _kMaxGridShare;
-        final maxCellHeight =
-            (maxHeight - _kCellGap * (_kGridRows - 1) - 8) / _kGridRows;
-        final cellHeight = math.max(
-          _kMinCellHeight,
-          math.min(cell / _kCellAspect, maxCellHeight),
-        );
-        final aspect = cell / cellHeight;
         final height =
-            cellHeight * _kGridRows + _kCellGap * (_kGridRows - 1) + 8;
+            cell / _kCellAspect * _kGridRows + _kCellGap * (_kGridRows - 1) + 8;
 
         return AnimatedSize(
-          duration: Durations.medium4,
-          curve: Easing.emphasizedDecelerate,
+          duration: context.theme.motion.slow,
+          curve: context.theme.motion.emphasized,
           alignment: .topCenter,
           child: SizedBox(
-            height: math.min(height, maxHeight),
+            height: height,
             child: NotificationListener<ScrollEndNotification>(
               // 只认分页器自身的滚动结束通知
               onNotification: (n) {
                 if (n.depth == 0) onSettled();
                 return false;
               },
-              child: _CellAspect(
-                aspect: aspect,
-                scrollable: cellHeight > maxCellHeight,
-                child: PageView.builder(
-                  controller: controller,
-                  onPageChanged: onPageChanged,
-                  itemBuilder: (context, page) =>
-                      pageBuilder(context, periodForPage(page)),
-                ),
+              child: PageView.builder(
+                controller: controller,
+                onPageChanged: onPageChanged,
+                itemBuilder: (context, page) =>
+                    pageBuilder(context, periodForPage(page)),
               ),
             ),
           ),
@@ -479,7 +457,6 @@ class _MonthGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (:leading, :days) = monthGeometry(month);
-    final layout = _CellAspect.of(context);
 
     return Padding(
       padding: const .symmetric(horizontal: _kGridPadding, vertical: 4),
@@ -487,12 +464,10 @@ class _MonthGrid extends StatelessWidget {
         maxScaleFactor: _kCellMaxTextScale,
         child: GridView.count(
           crossAxisCount: 7,
-          physics: layout.scrollable
-              ? null
-              : const NeverScrollableScrollPhysics(),
+          physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: _kCellGap,
           crossAxisSpacing: _kCellGap,
-          childAspectRatio: layout.aspect,
+          childAspectRatio: _kCellAspect,
           children: [
             for (var i = 0; i < leading; i++) const SizedBox.shrink(),
             for (var d = 1; d <= days; d++)
@@ -644,6 +619,7 @@ class _YearMonthCard extends StatelessWidget {
     final sunday = DateTime(2026, 8, 2);
 
     return MInkWell(
+      semanticButton: false,
       borderRadius: BorderRadius.circular(10),
       onTap: onTap,
       child: Semantics(
@@ -698,9 +674,8 @@ class _YearMonthCard extends StatelessWidget {
                             ),
                             textAlign: .center,
                             maxLines: 1,
-                            style: theme.typography.labelSmall.outline.copyWith(
-                              fontSize: 8,
-                            ),
+                            style: theme.typography.labelSmall.onSurfaceVariant
+                                .copyWith(fontSize: 8),
                           ),
                         ),
                     ],
@@ -732,7 +707,7 @@ class _YearMonthCard extends StatelessWidget {
                                       .labelSmall
                                       .emphasized
                                       .onSurface
-                                : theme.typography.labelSmall.outline;
+                                : theme.typography.labelSmall.onSurfaceVariant;
                             return Expanded(
                               child: Center(
                                 child: Text(
@@ -809,7 +784,10 @@ class _DayCell extends StatelessWidget {
                 textAlign: .center,
                 maxLines: 1,
                 overflow: .ellipsis,
-                style: typo.labelSmall.outline.copyWith(fontSize: 8, height: 1),
+                style: typo.labelSmall.onSurfaceVariant.copyWith(
+                  fontSize: 8,
+                  height: 1,
+                ),
               ),
             ],
           ],
@@ -824,6 +802,7 @@ class _DayCell extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
+      onTap: onTap,
       label: [
         TimeFormat.monthDay(day),
         if (w == null)
@@ -838,7 +817,7 @@ class _DayCell extends StatelessWidget {
   Widget _cell(
     BuildContext context,
     Widget content,
-    ColorScheme colors,
+    MuiColors colors,
     BorderRadius radius,
   ) {
     return DecoratedBox(
@@ -848,7 +827,12 @@ class _DayCell extends StatelessWidget {
             ? Border.all(color: colors.onSurface, width: 2)
             : null,
       ),
-      child: MInkWell(borderRadius: radius, onTap: onTap, child: content),
+      child: MInkWell(
+        semanticButton: false,
+        borderRadius: radius,
+        onTap: onTap,
+        child: content,
+      ),
     );
   }
 }
@@ -876,7 +860,7 @@ class _CellHeader extends StatelessWidget {
         (onCover
                 ? typo.labelSmall.onMedia
                 : count == 0
-                ? typo.labelSmall.outline
+                ? typo.labelSmall.onSurfaceVariant
                 : typo.labelSmall.onSurfaceVariant)
             .copyWith(fontFeatures: tabular);
 
@@ -908,7 +892,7 @@ class _CellHeader extends StatelessWidget {
           end: .bottomCenter,
           colors: [
             context.theme.colors.scrim.withValues(alpha: 0.55),
-            Colors.transparent,
+            MColors.transparent,
           ],
         ),
       ),
@@ -1096,24 +1080,4 @@ class _DayEntries extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Cell aspect ratio for the month grid, computed by [_PeriodPager] from the
-/// available width and height.
-class _CellAspect extends InheritedWidget {
-  const _CellAspect({
-    required this.aspect,
-    required this.scrollable,
-    required super.child,
-  });
-
-  final double aspect;
-  final bool scrollable;
-
-  static _CellAspect of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_CellAspect>()!;
-
-  @override
-  bool updateShouldNotify(_CellAspect oldWidget) =>
-      aspect != oldWidget.aspect || scrollable != oldWidget.scrollable;
 }

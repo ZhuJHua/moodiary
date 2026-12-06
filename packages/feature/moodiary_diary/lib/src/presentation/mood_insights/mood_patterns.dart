@@ -94,7 +94,7 @@ class MoodWeekdayPattern extends StatelessWidget {
             alignment: .centerLeft,
             child: Text(
               '3.0',
-              style: context.theme.typography.labelSmall.outline,
+              style: context.theme.typography.labelSmall.onSurfaceVariant,
             ),
           ),
         ),
@@ -129,9 +129,11 @@ class MoodWeekdayPattern extends StatelessWidget {
                                           span *
                                           (height / 2 - 4);
                                 return Semantics(
+                                  container: true,
                                   label:
                                       '${TimeFormat.weekdayShort(DateTime(2026, 10, 18 + i))}: ${value?.toStringAsFixed(1) ?? context.l10n.insights.unrecorded}',
-                                  child: Tooltip(
+                                  child: MTooltip(
+                                    excludeFromSemantics: true,
                                     message:
                                         value?.toStringAsFixed(1) ??
                                         context.l10n.insights.unrecorded,

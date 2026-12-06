@@ -38,17 +38,20 @@ class OffscreenMeasurer {
   }
 
   Widget _wrap(Widget child) {
-    Widget subtree = Directionality(
+    final subtree = InheritedTheme.captureAll(
+      _context,
+      Overlay.wrap(alwaysSizeToContent: true, child: child),
+    );
+    // Captured themes may read the locale, so they sit below these.
+    return Directionality(
       textDirection: Directionality.of(_context),
       child: MediaQuery(
         data: MediaQuery.of(_context),
-        child: Overlay.wrap(alwaysSizeToContent: true, child: child),
+        child: Localizations.maybeLocaleOf(_context) == null
+            ? subtree
+            : Localizations.override(context: _context, child: subtree),
       ),
     );
-    if (Localizations.maybeLocaleOf(_context) != null) {
-      subtree = Localizations.override(context: _context, child: subtree);
-    }
-    return InheritedTheme.captureAll(_context, subtree);
   }
 
   void dispose() {

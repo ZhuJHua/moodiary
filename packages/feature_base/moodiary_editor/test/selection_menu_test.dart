@@ -1,5 +1,3 @@
-// ignore_for_file: deprecated_member_use
-
 import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
@@ -13,6 +11,7 @@ import 'package:moodiary_native/moodiary_native.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
@@ -48,7 +47,7 @@ void main() {
     );
   });
 
-  Future<(ft.TiptapController, MaterialLocalizations)> openMenu(
+  Future<(ft.TiptapController, WidgetsLocalizations)> openMenu(
     WidgetTester tester,
   ) async {
     final doc = schema.node(
@@ -65,15 +64,8 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         child: TranslationProvider(
-          child: MaterialApp(
-            theme: buildMuiTheme(brightness: Brightness.light),
-            localizationsDelegates: const [
-              ...GlobalMaterialLocalizations.delegates,
-              GlobalMuiLocalizations.delegate,
-            ],
-            builder: (context, child) =>
-                MaterialUiCompatibilityBridge(child: child!),
-            home: Scaffold(
+          child: MuiTestApp(
+            home: MScaffold(
               body: MoodiaryEditor(initialContent: jsonEncode(doc.toJson())),
             ),
           ),
@@ -96,7 +88,7 @@ void main() {
     );
     await gesture.up();
     await tester.pumpAndSettle();
-    final labels = MaterialLocalizations.of(
+    final labels = WidgetsLocalizations.of(
       tester.element(find.byType(ft.TiptapEditor)),
     );
     return (controller, labels);

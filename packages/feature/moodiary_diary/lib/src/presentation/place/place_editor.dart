@@ -10,7 +10,6 @@ import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
-import 'package:moodiary_utils/moodiary_utils.dart';
 
 import '../map/map_tile_source.dart';
 import '../map/map_tiles.dart';
@@ -86,8 +85,8 @@ class PlaceMarker extends StatelessWidget {
     final theme = context.theme;
     final color = placeIconColor(context, place.icon);
     return AnimatedContainer(
-      duration: Durations.short4,
-      curve: Easing.emphasizedDecelerate,
+      duration: context.theme.motion.enter,
+      curve: context.theme.motion.emphasized,
       padding: .all(selected ? 5 : 0),
       decoration: BoxDecoration(
         shape: .circle,
@@ -288,7 +287,6 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final colors = theme.colors;
     final l10n = context.l10n;
     final source = MapTileSource.of(MoodiaryKVs.mapTileSource.get()!);
     final tiandituKey =
@@ -298,10 +296,6 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
       for (final p in ref.watch(placeControllerProvider).value ?? const [])
         if (p.id != widget.existing?.id) p,
     ];
-    OutlineInputBorder border([BorderSide side = .none]) => OutlineInputBorder(
-      borderRadius: AppBorderRadius.mediumBorderRadius,
-      borderSide: side,
-    );
 
     return MSheetScaffold<bool>(
       title: widget.existing == null
@@ -325,7 +319,7 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
             _buildMap(source!, tiandituKey, others),
             const SizedBox(height: 16),
           ],
-          TextField(
+          MField(
             controller: _controller,
             autofocus: !showMap,
             textInputAction: .done,
@@ -333,22 +327,11 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
               _edited = true;
               _draft.name = value;
             }),
-            style: theme.typography.bodyLarge.onSurface,
-            decoration: InputDecoration(
-              labelText: l10n.diary.placeNameLabel,
-              errorText: _edited && _draft.name.trim().isEmpty
-                  ? l10n.diary.placeNameEmpty
-                  : null,
-              filled: true,
-              isDense: true,
-              fillColor: colors.surfaceContainerHighest,
-              contentPadding: const .symmetric(horizontal: 16, vertical: 13),
-              border: border(),
-              enabledBorder: border(),
-              focusedBorder: border(
-                BorderSide(color: colors.primary, width: 1.5),
-              ),
-            ),
+            label: l10n.diary.placeNameLabel,
+            showClear: false,
+            errorText: _edited && _draft.name.trim().isEmpty
+                ? l10n.diary.placeNameEmpty
+                : null,
           ),
           const SizedBox(height: 16),
           Text(
@@ -370,19 +353,10 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
           ),
           if (!showMap && widget.existing != null) ...[
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.diary.placeRelocate,
-                    style: theme.typography.bodyMedium.onSurface,
-                  ),
-                ),
-                Switch(
-                  value: _draft.relocate,
-                  onChanged: (v) => setState(() => _draft.relocate = v),
-                ),
-              ],
+            MSwitchField(
+              label: l10n.diary.placeRelocate,
+              value: _draft.relocate,
+              onChanged: (v) => setState(() => _draft.relocate = v),
             ),
           ],
         ],
@@ -478,7 +452,7 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
                   child: Column(
                     mainAxisAlignment: .center,
                     children: [
-                      const MLoading(),
+                      const MSpinner(size: MSpinner.lg),
                       const SizedBox(height: 10),
                       Text(
                         context.l10n.diary.positionLocating,
@@ -531,8 +505,8 @@ class _IconTile extends StatelessWidget {
       onTap: onTap,
       borderRadius: .circular(12),
       child: AnimatedContainer(
-        duration: Durations.short4,
-        curve: Easing.emphasizedDecelerate,
+        duration: context.theme.motion.enter,
+        curve: context.theme.motion.emphasized,
         width: 40,
         height: 40,
         decoration: BoxDecoration(

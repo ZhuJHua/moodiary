@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 const _destinations = [
   MNavDestination(
@@ -13,10 +14,134 @@ const _destinations = [
   ),
   MNavDestination(icon: Icon(LucideIcons.search), label: 'Search'),
 ];
-const _list = ColoredBox(key: ValueKey('list'), color: Colors.white);
-const _detail = ColoredBox(key: ValueKey('detail'), color: Colors.black);
+const _list = ColoredBox(key: ValueKey('list'), color: MColors.white);
+const _detail = ColoredBox(key: ValueKey('detail'), color: MColors.black);
+
+Widget _shell(Widget body, {required bool collapsed}) => Row(
+  children: [
+    MSidebar(
+      destinations: _destinations,
+      selectedIndex: 0,
+      onDestinationSelected: (_) {},
+      collapsed: collapsed,
+    ),
+    Expanded(child: body),
+  ],
+);
 
 void main() {
+  testWidgets('Tab finishes the sidebar before entering the body', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(1200, 600);
+    addTearDown(tester.view.reset);
+    Widget action(String label) => MButton(label: label, onPressed: () {});
+    await tester.pumpWidget(
+      MuiTestApp(
+        home: _shell(
+          collapsed: false,
+          MListDetail(
+            list: Column(children: [action('a'), action('b')]),
+            detail: Column(children: [action('c'), action('d')]),
+          ),
+        ),
+      ),
+    );
+    final order = <String>[];
+    for (var step = 0; step < 6; step++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      for (final label in ['Home', 'a', 'b', 'c', 'd']) {
+        if (Focus.of(tester.element(find.text(label))).hasPrimaryFocus) {
+          order.add(label);
+        }
+      }
+    }
+    expect(order, ['Home', 'a', 'b', 'c', 'd']);
+  });
+
+  testWidgets('expanded sidebar labels its new action', (tester) async {
+    for (final collapsed in [false, true]) {
+      await tester.pumpWidget(
+        MuiTestApp(
+          home: Align(
+            alignment: Alignment.topLeft,
+            child: MSidebar(
+              destinations: _destinations,
+              selectedIndex: 0,
+              onDestinationSelected: (_) {},
+              collapsed: collapsed,
+              newAction: MGlassNavAction(
+                icon: const Icon(LucideIcons.plus),
+                tooltip: 'Write',
+                onPressed: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Write'), collapsed ? findsNothing : findsOneWidget);
+    }
+  });
+
+  for (final direction in TextDirection.values) {
+    testWidgets('rail hints open beside the rail ($direction)', (tester) async {
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: const MuiDensity.pointer(),
+          builder: (_, child) => MInputScope(
+            child: Directionality(textDirection: direction, child: child!),
+          ),
+          home: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: MSidebar(
+              destinations: _destinations,
+              selectedIndex: 0,
+              onDestinationSelected: (_) {},
+              collapsed: true,
+            ),
+          ),
+        ),
+      );
+      final item = tester.getRect(find.byIcon(LucideIcons.search));
+      final mouse = await tester.createGesture(kind: .mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(item.center);
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      final hint = tester.getRect(find.text('Search'));
+      expect(hint.center.dy, moreOrLessEquals(item.center.dy, epsilon: 1));
+      if (direction == TextDirection.ltr) {
+        expect(hint.left, greaterThan(item.right));
+      } else {
+        expect(hint.right, lessThan(item.left));
+      }
+    });
+  }
+
+  testWidgets('window bar drags from a text title', (tester) async {
+    var drags = 0;
+    await tester.pumpWidget(
+      MuiTestApp(
+        platform: TargetPlatform.linux,
+        home: Align(
+          alignment: Alignment.topCenter,
+          child: MWindowBar(
+            title: const Text('Title'),
+            actions: const [SizedBox(width: 50, child: Text('A'))],
+            onDragStart: (_) => drags++,
+          ),
+        ),
+      ),
+    );
+    expect(tester.getTopRight(find.text('A')).dx, 800);
+    await tester.drag(find.text('Title'), const Offset(40, 0));
+    expect(drags, 1);
+  });
+
   for (final rail in [false, true]) {
     testWidgets('wrapped keyboard focus scrolls destinations (rail=$rail)', (
       tester,
@@ -30,7 +155,7 @@ void main() {
       );
       final selections = <int>[];
       await tester.pumpWidget(
-        MaterialApp(
+        MuiTestApp(
           home: Align(
             child: SizedBox(
               height: 160,
@@ -67,7 +192,7 @@ void main() {
   ) async {
     var selected = -1;
     await tester.pumpWidget(
-      MaterialApp(
+      MuiTestApp(
         home: MInputScope(
           child: Row(
             children: [
@@ -81,7 +206,7 @@ void main() {
                   onPressed: () {},
                 ),
               ),
-              TextButton(onPressed: () {}, child: const Text('After')),
+              MButton(variant: .plain, onPressed: () {}, label: 'After'),
             ],
           ),
         ),
@@ -89,19 +214,18 @@ void main() {
     );
     expect(tester.getSize(find.byType(MNavRail)).width, 72);
     expect(find.byIcon(LucideIcons.star), findsOneWidget);
-    expect(find.byType(Badge), findsOneWidget);
+    expect(find.byType(MBadge), findsOneWidget);
     final items = find.byType(MInkWell);
     expect(tester.getSize(items.at(0)), const Size(40, 40));
     expect(tester.getSize(items.at(1)), const Size(48, 36));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: tester.getCenter(items.at(1)));
     await tester.pump();
-    final tooltip = tester
-        .widgetList<Tooltip>(find.byType(Tooltip))
-        .firstWhere(
-          (item) => item.richMessage?.toPlainText().contains('Home') ?? false,
-        );
-    expect(tooltip.richMessage!.toPlainText(), contains('1'));
+    await tester.pump(const Duration(milliseconds: 501));
+    expect(
+      find.textContaining(RegExp(r'Home.*1'), findRichText: true),
+      findsOneWidget,
+    );
     await mouse.removePointer();
     final first = tester.widget<MInkWell>(items.at(1)).focusNode!;
     final second = tester.widget<MInkWell>(items.at(2)).focusNode!;
@@ -125,7 +249,7 @@ void main() {
     tester,
   ) async {
     Future<void> show(bool collapsed, double scale) => tester.pumpWidget(
-      MaterialApp(
+      MuiTestApp(
         home: MediaQuery(
           data: MediaQueryData(textScaler: TextScaler.linear(scale)),
           child: Align(
@@ -163,7 +287,7 @@ void main() {
     (tester) async {
       final widths = <double>[];
       await tester.pumpWidget(
-        MaterialApp(
+        MuiTestApp(
           home: MListDetail(
             list: _list,
             detail: _detail,
@@ -211,12 +335,10 @@ void main() {
     }) async {
       tester.view.physicalSize = Size(width, 600);
       await tester.pumpWidget(
-        MaterialApp(
-          home: MAdaptiveScaffold(
-            destinations: _destinations,
-            selectedIndex: 0,
-            onDestinationSelected: (_) {},
-            body: MListDetail(
+        MuiTestApp(
+          home: _shell(
+            collapsed: width < 1200,
+            MListDetail(
               list: _list,
               detail: _detail,
               listWidth: requested,
@@ -261,14 +383,14 @@ void main() {
         (TargetPlatform.linux, 0, 0),
       ]) {
         await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData(platform: platform),
+          MuiTestApp(
+            platform: platform,
             themeAnimationStyle: AnimationStyle.noAnimation,
             home: Align(
               alignment: Alignment.topCenter,
               child: MWindowBar(
                 leading: leading,
-                title: const TextField(),
+                title: const MField(),
                 actions: const [action],
                 onDragStart: (_) => drags++,
                 onDoubleTap: () => doubles++,
@@ -282,7 +404,7 @@ void main() {
       }
       await tester.drag(find.byWidget(action), const Offset(-50, 0));
       expect(drags, 0);
-      await tester.drag(find.byType(TextField), const Offset(50, 0));
+      await tester.drag(find.byType(MField), const Offset(50, 0));
       expect(drags, 0);
       const blank = Offset(640, 20);
       await tester.dragFrom(blank, const Offset(40, 0));
@@ -295,43 +417,12 @@ void main() {
     },
   );
 
-  testWidgets('scaffold switches navigation and snackbar clearance', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    for (final (width, type) in [
-      (500.0, MGlassNavBar),
-      (600.0, MNavRail),
-      (840.0, MNavRail),
-      (1200.0, MSidebar),
-      (1600.0, MSidebar),
-    ]) {
-      tester.view.physicalSize = Size(width, 640);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: MAdaptiveScaffold(
-            destinations: _destinations,
-            selectedIndex: 0,
-            onDestinationSelected: (_) {},
-            body: _detail,
-          ),
-        ),
-      );
-      expect(find.byType(type), findsOneWidget);
-      expect(
-        tester.widget<MSnackbarHost>(find.byType(MSnackbarHost)).bottomInset,
-        width < 600 ? MGlassNavBar.barExtent : 0,
-      );
-    }
-  });
-
   testWidgets('density debounces recent input and freezes during gestures', (
     tester,
   ) async {
     final published = <MuiDensity>[];
     Future<void> show() => tester.pumpWidget(
-      MaterialApp(
+      MuiTestApp(
         builder: (context, child) =>
             MAdaptiveRoot(onDensityChanged: published.add, child: child!),
         home: const SizedBox.expand(),
@@ -405,19 +496,16 @@ void main() {
       final contentWidth = ValueNotifier(1200.0);
       addTearDown(contentWidth.dispose);
       await tester.pumpWidget(
-        MaterialApp(
+        MuiTestApp(
           home: Align(
             child: ValueListenableBuilder<double>(
               valueListenable: contentWidth,
               builder: (context, width, child) => SizedBox(
                 width: width,
                 child: StatefulBuilder(
-                  builder: (context, setState) => MAdaptiveScaffold(
-                    destinations: _destinations,
-                    selectedIndex: 0,
-                    onDestinationSelected: (_) {},
+                  builder: (context, setState) => _shell(
                     collapsed: collapsed,
-                    body: MListDetail(
+                    MListDetail(
                       list: _list,
                       detail: SizedBox.expand(key: detailKey),
                       onNeedsCompact: () => setState(() => collapsed = true),
@@ -440,59 +528,6 @@ void main() {
     },
   );
 
-  testWidgets(
-    'density switch applies Material and mui geometry on the same frame',
-    (tester) async {
-      final touch = buildMuiTheme(brightness: .light);
-      final pointer = buildMuiTheme(
-        brightness: .light,
-        density: const MuiDensity.pointer(),
-      );
-      Future<void> show(ThemeData data, AnimationStyle? style) =>
-          tester.pumpWidget(
-            MaterialApp(
-              theme: data,
-              themeAnimationStyle: style,
-              home: Material(
-                child: Column(
-                  children: [
-                    const Card(),
-                    FilledButton(onPressed: () {}, child: const Text('Action')),
-                    Builder(
-                      builder: (context) => SizedBox(
-                        key: const ValueKey('control'),
-                        height: context.theme.density.controlMd,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-      void verify(ThemeData data, double height) {
-        expect(
-          Theme.of(tester.element(find.byType(Card))).cardTheme.shape,
-          data.cardTheme.shape,
-        );
-        expect(
-          Theme.of(tester.element(find.byType(FilledButton))).filledButtonTheme,
-          data.filledButtonTheme,
-        );
-        expect(
-          tester.getSize(find.byKey(const ValueKey('control'))).height,
-          height,
-        );
-      }
-
-      await show(touch, null);
-      verify(touch, 40);
-      await show(pointer, MuiThemeAnimation.forDensityChange(touch, pointer));
-      verify(pointer, 32);
-      await tester.pump(const Duration(milliseconds: 100));
-      verify(pointer, 32);
-    },
-  );
-
   test('only density projections skip theme animation', () {
     final touch = buildMuiTheme(brightness: .light);
     final pointer = buildMuiTheme(
@@ -501,9 +536,19 @@ void main() {
     );
     expect(
       MuiThemeAnimation.forDensityChange(touch, pointer),
-      AnimationStyle.noAnimation,
+      const AnimationStyle(duration: Duration.zero),
     );
     expect(MuiThemeAnimation.forDensityChange(touch, touch), isNull);
+    final otherPlatform = touch.platform == TargetPlatform.macOS
+        ? TargetPlatform.iOS
+        : TargetPlatform.macOS;
+    expect(
+      MuiThemeAnimation.forDensityChange(
+        touch,
+        pointer.copyWith(platform: otherPlatform),
+      ),
+      isNull,
+    );
     expect(
       MuiThemeAnimation.forDensityChange(
         touch,
@@ -517,10 +562,85 @@ void main() {
         buildMuiTheme(
           brightness: .light,
           density: const MuiDensity.pointer(),
-          accent: const MuiAccent.seeded(Colors.red),
+          accent: const MuiAccent.seeded(Color(0xFFF44336)),
         ),
       ),
       isNull,
+    );
+  });
+
+  testWidgets('navigation paints into the safe area and tints its action', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(1200, 800),
+            padding: EdgeInsets.fromLTRB(40, 24, 30, 20),
+          ),
+          child: Row(
+            children: [
+              MSidebar(
+                destinations: _destinations,
+                selectedIndex: 0,
+                onDestinationSelected: (_) {},
+                newAction: MGlassNavAction(
+                  icon: const Icon(LucideIcons.plus),
+                  onPressed: () {},
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final surface = tester.getRect(
+      find.descendant(
+        of: find.byType(MSidebar),
+        matching: find.byType(MSurface),
+      ),
+    );
+    expect(surface.topLeft, Offset.zero);
+    expect(surface.width, MSidebar.width + 40);
+    expect(
+      tester.getTopLeft(find.byType(MInkWell).first),
+      const Offset(48, 32),
+    );
+    final plus = tester.element(find.byIcon(LucideIcons.plus));
+    expect(IconTheme.of(plus).color, plus.theme.colors.onPrimaryContainer);
+    expect(tester.getSize(find.byIcon(LucideIcons.plus)), const Size(20, 20));
+    expect(tester.getSize(find.byIcon(LucideIcons.search)).height, 20);
+  });
+
+  testWidgets('an expanded sidebar only hints destinations with a shortcut', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        home: MInputScope(
+          child: MSidebar(
+            destinations: _destinations,
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(find.text('Search')));
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 501));
+    expect(find.text('Search'), findsOneWidget);
+    await mouse.moveTo(tester.getCenter(find.text('Home')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 501));
+    expect(
+      find.textContaining(RegExp(r'Home.*1'), findRichText: true),
+      findsOneWidget,
     );
   });
 }

@@ -6,6 +6,7 @@ import 'package:moodiary_mobile/app/settings/presentation/widget/mood_palette_sh
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
+import 'package:mui/testing.dart';
 
 void main() {
   setUpAll(setupPluralResolvers);
@@ -27,15 +28,11 @@ void main() {
             child: TranslationProvider(
               child: ValueListenableBuilder<MuiAccent>(
                 valueListenable: accent,
-                builder: (context, value, _) => MaterialApp(
-                  theme: buildMuiTheme(brightness: brightness, accent: value),
+                builder: (context, value, _) => MuiTestApp(
+                  brightness: brightness,
+                  accent: value,
                   locale: const Locale('zh'),
-                  supportedLocales: AppLocaleUtils.supportedLocales,
-                  localizationsDelegates: const [
-                    ...GlobalMaterialLocalizations.delegates,
-                    GlobalMuiLocalizations.delegate,
-                  ],
-                  home: const Scaffold(body: MoodPaletteSheet()),
+                  home: const MScaffold(body: MoodPaletteSheet()),
                 ),
               ),
             ),
@@ -51,7 +48,7 @@ void main() {
           final colors = buildMuiTheme(
             brightness: brightness,
             accent: value,
-          ).colorScheme;
+          ).colors;
           expect(find.byType(MoodGlyph), findsNWidgets(10));
           for (final palette in MoodPalette.values) {
             for (final mood in DiaryMood.values) {

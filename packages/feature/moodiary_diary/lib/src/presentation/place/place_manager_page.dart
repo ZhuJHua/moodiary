@@ -37,8 +37,8 @@ class _PlaceManagerPageState extends ConsumerState<PlaceManagerPage> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _exitSelection();
       },
-      child: Scaffold(
-        appBar: AppBar(
+      child: MScaffold(
+        appBar: MAppBar(
           title: Text(
             _selecting
                 ? l10n.diary.placeSelectedTitle(count: _selected.length)
@@ -46,22 +46,25 @@ class _PlaceManagerPageState extends ConsumerState<PlaceManagerPage> {
           ),
           actions: [
             if (_selecting) ...[
-              TextButton(
+              MButton(
+                variant: .plain,
+                label: l10n.diary.placeMerge,
                 onPressed: _selected.length >= 2 ? _onMerge : null,
-                child: Text(l10n.diary.placeMerge),
               ),
-              TextButton(
+              MButton(
+                variant: .plain,
+                label: l10n.common.cancel,
                 onPressed: _exitSelection,
-                child: Text(l10n.common.cancel),
               ),
             ],
           ],
         ),
-        floatingActionButton: (async.value?.isNotEmpty ?? false) && !_selecting
-            ? FloatingActionButton(
+        fab: (async.value?.isNotEmpty ?? false) && !_selecting
+            ? MFab(
                 heroTag: 'placeManagerFab',
+                tooltip: context.l10n.diary.placeNew,
                 onPressed: _onAddPlace,
-                child: const Icon(LucideIcons.plus),
+                icon: const Icon(LucideIcons.plus),
               )
             : null,
         body: async.buildLoading(
@@ -119,53 +122,21 @@ class _PlaceManagerPageState extends ConsumerState<PlaceManagerPage> {
         },
       );
     }
-    return ReorderableListView.builder(
+    return MReorderableList(
+      longPressToDrag: false,
       padding: padding,
-      buildDefaultDragHandles: false,
-      proxyDecorator: (child, index, animation) => AnimatedBuilder(
-        animation: animation,
-        builder: (context, _) {
-          final t = Curves.easeOut.transform(animation.value);
-          return Transform.scale(
-            scale: 1 + 0.03 * t,
-            child: Material(
-              color: Colors.transparent,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: .circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: context.theme.colors.shadow.withValues(
-                        alpha: 0.12 * t,
-                      ),
-                      blurRadius: 14,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: child,
-              ),
-            ),
-          );
-        },
-        child: child,
-      ),
       onReorderItem: (oldIndex, newIndex) =>
           _onReorder(places, oldIndex, newIndex),
-      itemCount: places.length,
+      itemIds: [for (final item in places) item.id],
       itemBuilder: (context, index) {
         final p = places[index];
-        return ReorderableDelayedDragStartListener(
-          key: ValueKey(p.id),
-          index: index,
-          child: _PlaceTile(
-            place: p,
-            count: counts[p.id] ?? 0,
-            dragIndex: index,
-            onLongPress: () => _enterSelection(p.id),
-            onEdit: () => _onEditPlace(p),
-            onDelete: () => _onDelete(p),
-          ),
+        return _PlaceTile(
+          place: p,
+          count: counts[p.id] ?? 0,
+          dragIndex: index,
+          onLongPress: () => _enterSelection(p.id),
+          onEdit: () => _onEditPlace(p),
+          onDelete: () => _onDelete(p),
         );
       },
     );
@@ -308,10 +279,10 @@ class _Empty extends StatelessWidget {
             style: context.theme.typography.titleMedium.onSurface,
           ),
           const SizedBox(height: 8),
-          FilledButton.icon(
+          MButton(
+            label: context.l10n.diary.placeNew,
             onPressed: onAdd,
             icon: const Icon(LucideIcons.plus),
-            label: Text(context.l10n.diary.placeNew),
           ),
         ],
       ),

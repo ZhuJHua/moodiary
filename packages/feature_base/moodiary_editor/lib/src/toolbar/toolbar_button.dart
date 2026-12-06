@@ -41,12 +41,15 @@ class ToolbarIconButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: tone != .plain,
+      enabled: onTap != null,
+      onTap: onTap,
       label: tooltip,
       excludeSemantics: true,
-      child: Tooltip(
+      child: MTooltip(
         message: tooltip,
         excludeFromSemantics: true,
         child: MInkWell(
+          semanticButton: false,
           onTap: onTap,
           enabled: onTap != null,
           borderRadius: .circular(context.theme.radii.sm),
@@ -141,11 +144,13 @@ class ToolbarNameChip extends StatelessWidget {
       button: true,
       label: named ? label : placeholder,
       hint: tooltip,
+      onTap: onTap,
       excludeSemantics: true,
-      child: Tooltip(
+      child: MTooltip(
         message: tooltip,
         excludeFromSemantics: true,
         child: MInkWell(
+          semanticButton: false,
           onTap: onTap,
           borderRadius: .circular(context.theme.radii.sm),
           child: Container(
@@ -187,11 +192,7 @@ class ToolbarDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 20,
-      child: VerticalDivider(
-        width: margin * 2 + 1,
-        thickness: 1,
-        color: context.theme.colors.outlineVariant,
-      ),
+      child: MDivider.vertical(space: margin * 2 + 1),
     );
   }
 }

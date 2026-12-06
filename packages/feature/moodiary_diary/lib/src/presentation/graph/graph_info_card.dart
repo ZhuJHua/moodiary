@@ -43,99 +43,88 @@ class GraphInfoCard extends StatelessWidget {
           child: child,
         ),
       ),
-      child: Card.filled(
-        margin: EdgeInsets.zero,
-        shape: const RoundedRectangleBorder(borderRadius: MuiRadius.xl),
-        clipBehavior: Clip.antiAlias,
-        child: Semantics(
-          button: true,
-          label: l10n.diary.graphOpenDiary,
-          child: MInkWell(
-            onTap: onOpen,
-            child: Padding(
-              padding: const .fromLTRB(14, 11, 4, 11),
-              child: Row(
-                children: [
-                  Container(
-                    width: 11,
-                    height: 11,
-                    decoration: BoxDecoration(color: accent, shape: .circle),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: .start,
-                      mainAxisSize: .min,
-                      children: [
-                        Text(
-                          preview.isEmpty ? date : preview,
-                          maxLines: 1,
-                          overflow: .ellipsis,
-                          style:
-                              theme.typography.titleSmall.emphasized.onSurface,
-                        ),
-                        if (preview.isNotEmpty ||
-                            outgoing > 0 ||
-                            incoming > 0) ...[
-                          const SizedBox(height: 3),
-                          Row(
-                            spacing: 6,
-                            children: [
-                              if (preview.isNotEmpty)
-                                Flexible(
-                                  child: Text(
-                                    date,
-                                    maxLines: 1,
-                                    overflow: .ellipsis,
-                                    style: theme
-                                        .typography
-                                        .labelSmall
-                                        .onSurfaceVariant,
-                                  ),
-                                ),
-                              if (outgoing > 0)
-                                _LinkChip(
-                                  color: cs.primary,
-                                  icon: LucideIcons.arrowUpRight,
-                                  count: outgoing,
-                                ),
-                              if (incoming > 0)
-                                _LinkChip(
-                                  color: cs.tertiary,
-                                  icon: LucideIcons.arrowDownLeft,
-                                  count: incoming,
-                                ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (onCenter != null)
-                    IconButton(
-                      tooltip: l10n.diary.graphSetAsCenter,
-                      iconSize: 20,
-                      visualDensity: .compact,
-                      icon: Icon(
-                        LucideIcons.crosshair,
-                        color: cs.onSurfaceVariant,
+      child: Semantics(
+        button: true,
+        label: l10n.diary.graphOpenDiary,
+        child: MSurface(
+          level: .high,
+          onTap: onOpen,
+          child: Padding(
+            padding: const .fromLTRB(14, 11, 4, 11),
+            child: Row(
+              children: [
+                Container(
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(color: accent, shape: .circle),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: .start,
+                    mainAxisSize: .min,
+                    children: [
+                      Text(
+                        preview.isEmpty ? date : preview,
+                        maxLines: 1,
+                        overflow: .ellipsis,
+                        style: theme.typography.titleSmall.emphasized.onSurface,
                       ),
-                      onPressed: onCenter,
-                    ),
-                  Icon(LucideIcons.chevronRight, color: cs.onSurfaceVariant),
-                  if (onClose != null)
-                    IconButton(
-                      tooltip: MaterialLocalizations.of(context)
-                          .closeButtonTooltip,
-                      iconSize: 20,
-                      visualDensity: .compact,
-                      icon: Icon(LucideIcons.x, color: cs.onSurfaceVariant),
-                      onPressed: onClose,
-                    )
-                  else
-                    const SizedBox(width: 8),
-                ],
-              ),
+                      if (preview.isNotEmpty ||
+                          outgoing > 0 ||
+                          incoming > 0) ...[
+                        const SizedBox(height: 3),
+                        Row(
+                          spacing: 6,
+                          children: [
+                            if (preview.isNotEmpty)
+                              Flexible(
+                                child: Text(
+                                  date,
+                                  maxLines: 1,
+                                  overflow: .ellipsis,
+                                  style: theme
+                                      .typography
+                                      .labelSmall
+                                      .onSurfaceVariant,
+                                ),
+                              ),
+                            if (outgoing > 0)
+                              _LinkChip(
+                                color: cs.primary,
+                                icon: LucideIcons.arrowUpRight,
+                                count: outgoing,
+                              ),
+                            if (incoming > 0)
+                              _LinkChip(
+                                color: cs.tertiary,
+                                icon: LucideIcons.arrowDownLeft,
+                                count: incoming,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (onCenter != null)
+                  MIconButton(
+                    size: .sm,
+                    tooltip: l10n.diary.graphSetAsCenter,
+                    icon: const Icon(LucideIcons.crosshair, size: 20),
+                    onPressed: onCenter,
+                  ),
+                Icon(LucideIcons.chevronRight, color: cs.onSurfaceVariant),
+                if (onClose != null)
+                  MIconButton(
+                    size: .sm,
+                    tooltip: context.muiL10n.close,
+                    icon: const Icon(LucideIcons.x, size: 20),
+                    onPressed: onClose,
+                  )
+                else
+                  const SizedBox(width: 8),
+              ],
             ),
           ),
         ),

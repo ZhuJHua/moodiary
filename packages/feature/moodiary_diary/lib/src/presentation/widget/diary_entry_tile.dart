@@ -87,11 +87,12 @@ class DiaryEntryTile extends ConsumerWidget {
                             Icon(
                               LucideIcons.paperclip,
                               size: 12,
-                              color: colors.outline,
+                              color: colors.onSurfaceVariant,
                             ),
                             Text(
                               '$attachments',
-                              style: theme.typography.labelSmall.outline,
+                              style:
+                                  theme.typography.labelSmall.onSurfaceVariant,
                             ),
                             const SizedBox(width: 6),
                           ],
@@ -125,7 +126,7 @@ class DiaryEntryTile extends ConsumerWidget {
                             showDate
                                 ? TimeFormat.compactDateTime(diary.time)
                                 : TimeFormat.clock(diary.time),
-                            style: theme.typography.labelSmall.outline,
+                            style: theme.typography.labelSmall.onSurfaceVariant,
                           ),
                         ],
                       ),

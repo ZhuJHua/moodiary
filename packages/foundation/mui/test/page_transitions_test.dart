@@ -1,31 +1,43 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart' show MethodCall, SystemChannels;
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, MethodCall, SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
-import 'package:swift_transitions/swift_transitions.dart'
-    show SwiftPageTransitionsBuilder;
+import 'package:mui/src/routes/page_transitions.dart';
+import 'package:mui/testing.dart';
 
 final _theme = buildMuiTheme(brightness: Brightness.light);
 const _radii = MuiRadii();
 final _rounded = BorderRadius.horizontal(left: Radius.circular(_radii.md));
 
 void main() {
-  Widget host(TargetPlatform platform) => MaterialApp(
-    theme: _theme.copyWith(platform: platform),
+  Widget host(
+    TargetPlatform platform, {
+    bool dialog = false,
+    bool canPop = true,
+  }) => MuiTestApp(
+    theme: _theme,
+    platform: platform,
     home: Builder(
-      builder: (context) => Scaffold(
+      builder: (context) => MScaffold(
         body: SizedBox.expand(
           key: const Key('home'),
           child: Center(
-            child: TextButton(
+            child: MButton(
+              variant: .plain,
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      const Scaffold(body: SizedBox.expand(key: Key('detail'))),
+                MPageRoute<void>(
+                  fullscreenDialog: dialog,
+                  builder: (_) => PopScope(
+                    canPop: canPop,
+                    child: const MScaffold(
+                      body: SizedBox.expand(key: Key('detail')),
+                    ),
+                  ),
                 ),
               ),
-              child: const Text('push'),
+              label: 'push',
             ),
           ),
         ),
@@ -70,25 +82,98 @@ void main() {
       tester.getTopLeft(find.byKey(Key(page))).dx;
 
   group('平台分工', () {
-    test('Android 是我们那套，iOS 是 Swift，桌面使用短淡入', () {
-      final builders = _theme.pageTransitionsTheme.builders;
-      expect(
-        builders[TargetPlatform.android],
-        isA<MuiPageTransitionsBuilder>(),
-      );
-      expect(builders[TargetPlatform.iOS], isA<SwiftPageTransitionsBuilder>());
-      for (final platform in [
-        TargetPlatform.macOS,
-        TargetPlatform.windows,
-        TargetPlatform.linux,
-      ]) {
-        final builder = builders[platform]!;
-        expect(builder, isA<MuiDesktopPageTransitionsBuilder>());
-        expect(builder.transitionDuration, const Duration(milliseconds: 150));
+    test('桌面端转场 150 毫秒，Android 450 毫秒', () {
+      Duration of(TargetPlatform platform) {
+        final builder = muiPageTransitions(_theme.copyWith(platform: platform));
         expect(builder.reverseTransitionDuration, builder.transitionDuration);
+        return builder.transitionDuration;
+      }
+
+      expect(of(.android), const Duration(milliseconds: 450));
+      for (final platform in <TargetPlatform>[.macOS, .windows, .linux]) {
+        expect(of(platform), const Duration(milliseconds: 150));
       }
     });
+    for (final retain in [false, true]) {
+      testWidgets('覆盖页面后保留状态 maintainState=$retain，Esc 关闭上层', (tester) async {
+        await tester.pumpWidget(host(TargetPlatform.macOS));
+        final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+        unawaited(
+          navigator.push(
+            MPageRoute<void>(
+              maintainState: retain,
+              builder: (_) => const Text('covered'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final original = tester.element(find.text('covered'));
+        unawaited(
+          navigator.push(
+            MPageRoute<void>(
+              barrierDismissible: true,
+              builder: (_) => const Text('cover'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(original.mounted, retain);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('cover'), findsNothing);
+        expect(find.text('covered'), findsOneWidget);
+      });
+    }
+    for (final canPop in [true, false]) {
+      testWidgets('iOS 取消与完成滑动 canPop=$canPop', (tester) async {
+        await tester.pumpWidget(host(TargetPlatform.iOS, canPop: canPop));
+        await tester.tap(find.text('push'));
+        await tester.pumpAndSettle();
+        final gesture = await tester.startGesture(const Offset(10, 200));
+        await gesture.moveBy(const Offset(40, 0));
+        await gesture.moveBy(const Offset(100, 0));
+        await tester.pump();
+        expect(dxOf(tester, 'detail'), canPop ? greaterThan(0) : equals(0));
+        if (canPop) expect(dxOf(tester, 'home'), lessThan(0));
+        await tester.pump(const Duration(milliseconds: 250));
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(dxOf(tester, 'detail'), closeTo(0, .001));
+        await tester.dragFrom(const Offset(10, 200), const Offset(650, 0));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('detail')),
+          canPop ? findsNothing : findsOneWidget,
+        );
+      });
+    }
 
+    testWidgets('iOS 全屏对话框从底部进入，底页保持原位', (tester) async {
+      await tester.pumpWidget(host(TargetPlatform.iOS, dialog: true));
+      await tester.tap(find.text('push'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final position = tester.getTopLeft(find.byKey(const Key('detail')));
+      expect(position.dx, 0);
+      expect(position.dy, greaterThan(0));
+      expect(dxOf(tester, 'home'), 0);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.byKey(const Key('detail'))), Offset.zero);
+    });
+
+    testWidgets('减少动效时桌面页面立即可见', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(host(TargetPlatform.macOS));
+      await tester.tap(find.text('push'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.getTopLeft(find.byKey(const Key('detail'))), Offset.zero);
+      expect(above<FadeTransition>(tester, 'detail').first.opacity.value, 1);
+    });
     testWidgets('桌面页面从下方 4 像素淡入到原位', (tester) async {
       await tester.pumpWidget(host(TargetPlatform.macOS));
       await tester.tap(find.text('push'));
@@ -106,18 +191,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 75));
       expect(displacement(), 0);
       expect(opacity(), 1);
-    });
-
-    test('时长与官方 FadeForwards 对齐', () {
-      final builder =
-          _theme.pageTransitionsTheme.builders[TargetPlatform.android]!;
-      expect(
-        builder.transitionDuration,
-        const Duration(
-          milliseconds:
-              FadeForwardsPageTransitionsBuilder.kTransitionMilliseconds,
-        ),
-      );
     });
   });
 
@@ -150,6 +223,17 @@ void main() {
   });
 
   group('Android 跟手', () {
+    testWidgets('PopScope 阻止预测性返回', (tester) async {
+      await tester.pumpWidget(host(TargetPlatform.android, canPop: false));
+      await tester.tap(find.text('push'));
+      await tester.pumpAndSettle();
+      await backGesture(tester, 'startBackGesture');
+      await backGesture(tester, 'updateBackGestureProgress', progress: .6);
+      expect(dxOf(tester, 'detail'), 0);
+      await backGesture(tester, 'commitBackGesture');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('detail')), findsOneWidget);
+    });
     testWidgets('整屏跟手，旧页三分之一视差 + 压暗 + 左缘圆角', (tester) async {
       await tester.pumpWidget(host(TargetPlatform.android));
       final width = tester.getSize(find.byKey(const Key('home'))).width;
@@ -165,7 +249,7 @@ void main() {
       final scrim = scrimAbove(tester, 'home')!;
       expect(scrim.a, greaterThan(0));
       expect(scrim.a, lessThanOrEqualTo(0.32));
-      expect(scrim.withValues(alpha: 1), _theme.colorScheme.scrim);
+      expect(scrim.withValues(alpha: 1), _theme.colors.scrim);
 
       expect(
         above<ClipRRect>(tester, 'detail').map((c) => c.borderRadius),
@@ -243,7 +327,7 @@ void main() {
       await backGesture(tester, 'commitBackGesture');
       await tester.pump(const Duration(milliseconds: 16));
 
-      final width = tester.getSize(find.byType(MaterialApp)).width;
+      final width = tester.getSize(find.byType(MuiTestApp)).width;
       expect(dxOf(tester, 'detail'), greaterThan(0));
       expect(dxOf(tester, 'detail'), lessThan(width));
 
@@ -278,7 +362,7 @@ void main() {
         navigator.push(
           PageRouteBuilder<void>(
             pageBuilder: (_, _, _) =>
-                const Scaffold(body: SizedBox.expand(key: Key('top'))),
+                const MScaffold(body: SizedBox.expand(key: Key('top'))),
           ),
         ),
       );

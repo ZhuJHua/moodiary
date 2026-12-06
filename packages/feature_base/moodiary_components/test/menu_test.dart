@@ -128,14 +128,15 @@ void main() {
 
     Widget guardHost() => muiTestApp(
       Builder(
-        builder: (context) => TextButton(
+        builder: (context) => MButton(
+          variant: .plain,
           onPressed: () => AppAuth.guard(context, .syncCloudReset, () async {
             log.add('outer');
             if (await AppAuth.verify(context, .syncKeyDisable)) {
               log.add('inner');
             }
           }),
-          child: const Text('go'),
+          label: 'go',
         ),
       ),
     );

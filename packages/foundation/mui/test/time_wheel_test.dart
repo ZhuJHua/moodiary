@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 void main() {
   testWidgets(
@@ -10,9 +11,8 @@ void main() {
       var callbacks = 0;
       late StateSetter update;
       await tester.pumpWidget(
-        MaterialApp(
-          theme: buildMuiTheme(brightness: .light),
-          home: Scaffold(
+        MuiTestApp(
+          home: MScaffold(
             body: StatefulBuilder(
               builder: (context, setState) {
                 update = setState;
@@ -76,9 +76,8 @@ void main() {
     var hour = 8;
     var minute = 30;
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: .light),
-        home: Scaffold(
+      MuiTestApp(
+        home: MScaffold(
           body: StatefulBuilder(
             builder: (context, setState) => MTimeWheel(
               hour: hour,

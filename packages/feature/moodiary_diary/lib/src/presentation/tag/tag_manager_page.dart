@@ -30,13 +30,14 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
   @override
   Widget build(BuildContext context) {
     final catalog = ref.watch(tagCatalogProvider);
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.diary.tagManagerTitle)),
-      floatingActionButton: catalog.value?.usage.isNotEmpty == true
-          ? FloatingActionButton(
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.diary.tagManagerTitle)),
+      fab: catalog.value?.usage.isNotEmpty == true
+          ? MFab(
               heroTag: 'tagManagerFab',
+              tooltip: context.l10n.diary.tagNew,
               onPressed: () => _edit(),
-              child: const Icon(LucideIcons.plus),
+              icon: const Icon(LucideIcons.plus),
             )
           : null,
       body: catalog.buildLoading(
@@ -58,10 +59,10 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
                     style: context.theme.typography.titleMedium.onSurface,
                   ),
                   const SizedBox(height: 8),
-                  FilledButton.icon(
+                  MButton(
+                    label: context.l10n.diary.tagNew,
                     onPressed: () => _edit(),
                     icon: const Icon(LucideIcons.plus),
-                    label: Text(context.l10n.diary.tagNew),
                   ),
                 ],
               ),
@@ -113,7 +114,7 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
             ? colors.surfaceContainerHighest
             : colors.secondaryContainer,
         foreground: tag.count == 0
-            ? colors.outline
+            ? colors.onSurfaceVariant
             : colors.onSecondaryContainer,
       ),
       title: tag.name,

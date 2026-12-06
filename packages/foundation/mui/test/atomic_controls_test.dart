@@ -1,17 +1,195 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 Future<void> _pump(WidgetTester tester, MuiDensity density, Widget child) =>
     tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: .light, density: density),
-        home: Scaffold(body: Center(child: child)),
+      MuiTestApp(
+        density: density,
+        home: MScaffold(body: Center(child: child)),
       ),
     );
 
 void main() {
+  testWidgets(
+    'media button owns short and long presses across its touch target',
+    (tester) async {
+      final events = <String>[];
+      await _pump(
+        tester,
+        const MuiDensity.touch(),
+        GestureDetector(
+          onLongPress: () => events.add('parent'),
+          child: MIconButton(
+            tone: .overlay,
+            diameter: 36,
+            onPressed: () => events.add('tap'),
+            onLongPress: () => events.add('hold'),
+            icon: const Icon(LucideIcons.info),
+          ),
+        ),
+      );
+      final button = find.byType(MIconButton);
+      await tester.tap(button);
+      await tester.longPress(button);
+      await tester.longPressAt(tester.getTopLeft(button) + const Offset(2, 2));
+      expect(events, ['tap', 'hold', 'hold']);
+      final element = tester.element(find.byIcon(LucideIcons.info));
+      expect(IconTheme.of(element).color, element.theme.onMedia);
+    },
+  );
+
+  testWidgets('slider steps, clamps and announces formatted values', (
+    tester,
+  ) async {
+    var value = 2.0;
+    final ends = <double>[];
+    await _pump(
+      tester,
+      const MuiDensity.pointer(),
+      StatefulBuilder(
+        builder: (context, setState) => MSlider(
+          min: 1,
+          max: 4,
+          divisions: 3,
+          value: value,
+          label: '$value',
+          semanticFormatter: (value) => '${value.toInt()} days',
+          onChanged: (next) => setState(() => value = next),
+          onChangeEnd: ends.add,
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    for (final key in [
+      LogicalKeyboardKey.arrowRight,
+      LogicalKeyboardKey.home,
+      LogicalKeyboardKey.end,
+    ]) {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+    }
+    final node = find.semantics
+        .byPredicate((node) => node.value == '4 days')
+        .evaluate()
+        .single;
+    expect(node.value, '4 days');
+    node.owner!.performAction(node.id, SemanticsAction.decrease);
+    await tester.pump();
+    expect(ends, [3, 1, 4, 3]);
+  });
+
+  testWidgets(
+    'drag shows the current slider label and commits once on release',
+    (tester) async {
+      var value = 0.0;
+      final starts = <double>[], ends = <double>[];
+      await _pump(
+        tester,
+        const MuiDensity.touch(),
+        SizedBox(
+          width: 200,
+          child: StatefulBuilder(
+            builder: (context, setState) => MSlider(
+              value: value,
+              divisions: 4,
+              label: 'Level $value',
+              onChangeStart: starts.add,
+              onChanged: (next) => setState(() => value = next),
+              onChangeEnd: ends.add,
+            ),
+          ),
+        ),
+      );
+      final slider = find.byType(MSlider);
+      expect(tester.getSize(slider).height, greaterThanOrEqualTo(44));
+      expect(find.textContaining('Level'), findsNothing);
+      final gesture = await tester.startGesture(
+        tester.getCenter(slider) - const Offset(90, 0),
+      );
+      await gesture.moveBy(const Offset(40, 0));
+      await gesture.moveBy(const Offset(50, 0));
+      await tester.pump();
+      expect(find.text('Level 0.5'), findsOneWidget);
+      expect(starts, [0]);
+      expect(ends, isEmpty);
+      await gesture.up();
+      await tester.pump();
+      expect(ends, [0.5]);
+      expect(find.textContaining('Level'), findsNothing);
+    },
+  );
+
+  testWidgets('compact slider leaves gestures and semantics to its parent', (
+    tester,
+  ) async {
+    var taps = 0;
+    await _pump(
+      tester,
+      const MuiDensity.touch(),
+      Semantics(
+        label: 'Playback',
+        child: GestureDetector(
+          onTap: () => taps++,
+          behavior: HitTestBehavior.opaque,
+          child: const MSlider.compact(value: 0.5),
+        ),
+      ),
+    );
+    await tester.tapAt(tester.getCenter(find.byType(MSlider)));
+    expect(taps, 1);
+    final node = tester.getSemantics(find.bySemanticsLabel('Playback'));
+    expect(node.childrenCount, 0);
+    expect(
+      node.getSemanticsData().hasAction(SemanticsAction.increase),
+      isFalse,
+    );
+  });
+
+  testWidgets('radio row selects once and participates in group navigation', (
+    tester,
+  ) async {
+    final changes = <int?>[];
+    var selected = 1;
+    await _pump(
+      tester,
+      const MuiDensity.pointer(),
+      StatefulBuilder(
+        builder: (context, setState) => RadioGroup<int>(
+          groupValue: selected,
+          onChanged: (next) {
+            changes.add(next);
+            setState(() => selected = next!);
+          },
+          child: Column(
+            children: [
+              for (final value in [1, 2])
+                MListTile.radio(value: value, title: 'Option $value'),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Option 2')),
+      isSemantics(
+        label: 'Option 2',
+        hasCheckedState: true,
+        isInMutuallyExclusiveGroup: true,
+        isButton: false,
+        hasTapAction: true,
+      ),
+    );
+    await tester.tap(find.text('Option 2'));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    expect(changes, [2, 1]);
+  });
+
   testWidgets('touch small button also responds outside its painted surface', (
     tester,
   ) async {
@@ -81,7 +259,7 @@ void main() {
     addTearDown(focus.dispose);
     final field = MField(controller: controller, focusNode: focus);
     await _pump(tester, const MuiDensity.pointer(), field);
-    final input = find.byType(TextField);
+    final input = find.byType(MField);
     final clear = find.byIcon(LucideIcons.x);
     expect(tester.getSize(input).height, 32);
     expect(clear, findsNothing);
@@ -103,10 +281,7 @@ void main() {
     await _pump(tester, const MuiDensity.touch(), field);
     await tester.pumpAndSettle();
     expect(clear, findsOneWidget);
-    expect(
-      tester.widget<TextField>(input).decoration!.constraints!.minHeight,
-      48,
-    );
+    expect(tester.getSize(input).height, 48);
   });
   testWidgets(
     'macOS paints a centered 32 px pointer field and lays out a 48 px touch field',
@@ -123,7 +298,9 @@ void main() {
         final editable = tester.state<EditableTextState>(
           find.byType(EditableText),
         );
-        final fill = InputDecorator.containerOf(editable.context)!;
+        final fill = tester.renderObject<RenderBox>(
+          find.byType(TextSelectionGestureDetector),
+        );
         final line = editable.renderEditable;
         expect(fill.size.height, 32);
         expect(
@@ -183,47 +360,33 @@ void main() {
     const MuiDensity.touch(),
     const MuiDensity.pointer(),
   ]) {
-    test('Material defaults follow ${density.mode}', () {
-      final theme = buildMuiTheme(brightness: .light, density: density);
-      final pointer = density.mode == .pointer;
-      for (final style in [
-        theme.filledButtonTheme.style!,
-        theme.textButtonTheme.style!,
-        theme.elevatedButtonTheme.style!,
-        theme.outlinedButtonTheme.style!,
-        theme.iconButtonTheme.style!,
-        theme.segmentedButtonTheme.style!,
-      ]) {
-        expect(
-          (style.shape!.resolve({})! as RoundedRectangleBorder).borderRadius,
-          BorderRadius.circular(pointer ? 6 : 8),
-        );
-        if (pointer) {
-          expect(style.minimumSize!.resolve({})!.height, 32);
-          expect(style.visualDensity, VisualDensity.standard);
-          expect(
-            style.padding!.resolve({}),
-            const EdgeInsets.symmetric(horizontal: 12),
-          );
-        }
-      }
+    testWidgets('${density.mode} field paints its error outline', (
+      tester,
+    ) async {
+      await _pump(tester, density, const MField(errorText: 'Required'));
+      final field = find.byType(MField);
+      final theme = tester.element(field).theme;
+      final fill = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: field,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DecoratedBox &&
+                widget.decoration is BoxDecoration &&
+                (widget.decoration as BoxDecoration).color ==
+                    theme.colors.surfaceContainerHighest,
+          ),
+        ),
+      );
+      final decoration = fill.decoration as BoxDecoration;
       expect(
-        (theme.inputDecorationTheme.enabledBorder! as OutlineInputBorder)
-            .borderRadius,
-        BorderRadius.circular(pointer ? 6 : 8),
+        decoration.borderRadius,
+        BorderRadius.circular(density.mode == .pointer ? 6 : 8),
       );
       expect(
-        (theme.popupMenuTheme.shape! as RoundedRectangleBorder).borderRadius,
-        BorderRadius.circular(pointer ? 8 : 16),
+        decoration.border,
+        Border.all(color: theme.colors.error, width: theme.borders.thin),
       );
-      final tooltip = theme.tooltipTheme.decoration! as BoxDecoration;
-      expect(tooltip.borderRadius, BorderRadius.circular(6));
-      if (pointer) {
-        expect(
-          tooltip.boxShadow,
-          theme.extension<MuiTokens>()!.elevations.high,
-        );
-      }
     });
     testWidgets('${density.mode} segment corners share a center', (
       tester,
@@ -344,14 +507,41 @@ void main() {
           onPressed: busy ? () => calls++ : null,
         ),
       );
-      expect(
-        find.byType(CircularProgressIndicator),
-        busy ? findsOneWidget : findsNothing,
-      );
+      expect(find.byType(MSpinner), busy ? findsOneWidget : findsNothing);
       await tester.tap(find.text('Save'));
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(calls, 0);
+    }
+  });
+
+  testWidgets('only buttons with a container keep one while disabled', (
+    tester,
+  ) async {
+    for (final (button, filled) in <(Widget, bool)>[
+      for (final variant in MButtonVariant.values)
+        (
+          MButton(label: 'Save', variant: variant, onPressed: null),
+          variant != .plain && variant != .danger,
+        ),
+      for (final tone in MCircleButtonTone.values)
+        (
+          MIconButton(
+            icon: const Icon(LucideIcons.plus),
+            tone: tone,
+            onPressed: null,
+          ),
+          tone != .plain,
+        ),
+    ]) {
+      await _pump(tester, const MuiDensity.touch(), button);
+      await tester.pumpAndSettle();
+      final decoration =
+          tester
+                  .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+                  .decoration!
+              as ShapeDecoration;
+      expect(decoration.color!.a > 0, filled, reason: '$button');
     }
   });
 
@@ -382,9 +572,9 @@ void main() {
                 ],
               ),
             ),
-            TextButton(
+            MInkWell(
               focusNode: after,
-              onPressed: () {},
+              onTap: () {},
               child: const Text('After'),
             ),
           ],

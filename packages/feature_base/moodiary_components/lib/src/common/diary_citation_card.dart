@@ -99,44 +99,40 @@ class DiaryCitationCard extends StatelessWidget {
 
     return SizedBox(
       width: width,
-      child: Material(
-        color: color ?? scheme.surfaceContainer,
-        borderRadius: MuiRadius.md,
-        clipBehavior: .antiAlias,
-        child: MInkWell(
-          onTap: state == .ready ? onTap : null,
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: .stretch,
-              children: [
-                ColoredBox(color: accent, child: const SizedBox(width: 3)),
-                Expanded(
-                  child: Padding(
-                    padding: const .fromLTRB(10, 8, 10, 8),
-                    child: body,
-                  ),
+      child: MSurface(
+        color: color,
+        onTap: state == .ready ? onTap : null,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: .stretch,
+            children: [
+              ColoredBox(color: accent, child: const SizedBox(width: 3)),
+              Expanded(
+                child: Padding(
+                  padding: const .fromLTRB(10, 8, 10, 8),
+                  child: body,
                 ),
-                if (onRemove case final remove?)
-                  MInkWell.fade(
-                    onTap: remove,
-                    child: Padding(
-                      padding: const .symmetric(horizontal: 10),
-                      child: Icon(
-                        LucideIcons.x,
-                        size: 16,
-                        color: scheme.onSurfaceVariant,
-                      ),
+              ),
+              if (onRemove case final remove?)
+                MInkWell.fade(
+                  onTap: remove,
+                  child: Padding(
+                    padding: const .symmetric(horizontal: 10),
+                    child: Icon(
+                      LucideIcons.x,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _bar(ColorScheme scheme, double width) => Container(
+  Widget _bar(MuiColors scheme, double width) => Container(
     width: width,
     height: 10,
     decoration: BoxDecoration(

@@ -65,16 +65,9 @@ class MapPage extends ConsumerStatefulWidget {
 
 class _MapPageState extends ConsumerState<MapPage>
     with TickerProviderStateMixin {
-  late final _expand = AnimationController(
-    vsync: this,
-    duration: Durations.medium3,
-    reverseDuration: Durations.medium2,
-  )..addStatusListener(_onExpandStatus);
-  late final _progress = CurvedAnimation(
-    parent: _expand,
-    curve: Easing.emphasizedDecelerate,
-    reverseCurve: Easing.emphasizedDecelerate.flipped,
-  );
+  late final _expand = AnimationController(vsync: this)
+    ..addStatusListener(_onExpandStatus);
+  late final _progress = CurvedAnimation(parent: _expand, curve: Curves.linear);
   late final _camera = AnimationController(vsync: this)
     ..addListener(_tweenCamera);
   final _source = MoodiaryKVs.mapTileSource.getNotifier();
@@ -117,6 +110,16 @@ class _MapPageState extends ConsumerState<MapPage>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final motion = context.theme.motion;
+    _expand.duration = motion.long;
+    _expand.reverseDuration = motion.medium;
+    _progress.curve = motion.emphasized;
+    _progress.reverseCurve = motion.emphasized.flipped;
+  }
+
+  @override
   void dispose() {
     _source.removeListener(_onSourceChanged);
     _progress.dispose();
@@ -153,7 +156,7 @@ class _MapPageState extends ConsumerState<MapPage>
   void _tweenCamera() {
     final tween = _cameraTween;
     if (tween == null) return;
-    final t = Easing.emphasizedDecelerate.transform(_camera.value);
+    final t = context.theme.motion.emphasized.transform(_camera.value);
     _map.move(
       LatLng(
         lerpDouble(tween.from.center.latitude, tween.to.center.latitude, t)!,
@@ -191,7 +194,7 @@ class _MapPageState extends ConsumerState<MapPage>
 
   void _expandMap() {
     if (!_mapReady || !_expand.isDismissed) return;
-    _animateCamera(_fullOverview(), Durations.medium3);
+    _animateCamera(_fullOverview(), context.theme.motion.long);
     _expand.forward();
   }
 
@@ -201,7 +204,7 @@ class _MapPageState extends ConsumerState<MapPage>
       _expand.value = 0;
       return;
     }
-    _animateCamera(_cardOverview(), Durations.medium2);
+    _animateCamera(_cardOverview(), context.theme.motion.medium);
     _expand.reverse();
   }
 
@@ -210,7 +213,7 @@ class _MapPageState extends ConsumerState<MapPage>
   }
 
   void _resetCard() {
-    _animateCamera(_cardOverview(), Durations.medium3);
+    _animateCamera(_cardOverview(), context.theme.motion.long);
     setState(() => _cardMoved = false);
   }
 
@@ -239,7 +242,7 @@ class _MapPageState extends ConsumerState<MapPage>
       _animateCamera((
         center: _latLng(fp.place),
         zoom: math.max(_map.camera.zoom, _kFocusZoom),
-      ), Durations.medium3);
+      ), context.theme.motion.long);
       if (_expand.isDismissed) setState(() => _cardMoved = true);
     }
     _openPlace(fp);
@@ -262,7 +265,7 @@ class _MapPageState extends ConsumerState<MapPage>
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _collapse();
       },
-      child: Scaffold(
+      child: MScaffold(
         appBar: async.hasValue ? null : _appBar(context),
         body: async.buildLoading(
           data: (fps) => _buildBody(context, fps, keyAsync),
@@ -271,8 +274,8 @@ class _MapPageState extends ConsumerState<MapPage>
     );
   }
 
-  PreferredSizeWidget _appBar(BuildContext context) =>
-      AppBar(title: Text(context.l10n.diary.mapTitle));
+  MAppBar _appBar(BuildContext context) =>
+      MAppBar(title: Text(context.l10n.diary.mapTitle));
 
   Widget _buildBody(
     BuildContext context,
@@ -308,18 +311,20 @@ class _MapPageState extends ConsumerState<MapPage>
         message: l10n.mapChooseSource,
         actions: [
           for (final s in MapTileSource.values)
-            FilledButton.tonal(
+            MButton(
+              variant: .tonal,
+              label: s.label,
               onPressed: () => MoodiaryKVs.mapTileSource.set(s.name),
-              child: Text(s.label),
             ),
         ],
       ),
       _ when !hasMap && keyAsync.hasValue => _MapCover(
         message: l10n.mapTiandituNoKey,
         actions: [
-          FilledButton.tonal(
+          MButton(
+            variant: .tonal,
+            label: l10n.mapSource,
             onPressed: () => showMapSourcePicker(context),
-            child: Text(l10n.mapSource),
           ),
         ],
       ),
@@ -350,7 +355,8 @@ class _MapPageState extends ConsumerState<MapPage>
           tiandituKey: tiandituKey,
           cover: cover,
           headerBottom:
-              MediaQuery.paddingOf(context).top + header.preferredSize.height,
+              MediaQuery.paddingOf(context).top +
+              MAppBar.toolbarHeightOf(context),
         ),
       ],
     );
@@ -447,8 +453,10 @@ class _MapPageState extends ConsumerState<MapPage>
                     opacity: const Interval(0.55, 1).transform(t),
                     enabled: _expand.isCompleted,
                     onBack: _collapse,
-                    onFitAll: () =>
-                        _animateCamera(_fullOverview(), Durations.medium3),
+                    onFitAll: () => _animateCamera(
+                      _fullOverview(),
+                      context.theme.motion.long,
+                    ),
                   ),
               ],
             ),
@@ -484,7 +492,7 @@ class _CardControls extends StatelessWidget {
           mainAxisSize: .min,
           children: [
             AnimatedSwitcher(
-              duration: Durations.short4,
+              duration: context.theme.motion.enter,
               transitionBuilder: (child, animation) => ScaleTransition(
                 scale: animation,
                 child: FadeTransition(opacity: animation, child: child),
@@ -549,7 +557,7 @@ class _ExpandedControls extends StatelessWidget {
                 tone: .overlay,
                 elevated: true,
                 size: 44,
-                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                tooltip: context.muiL10n.back,
                 icon: const Icon(LucideIcons.arrowLeft),
                 onPressed: onBack,
               ),
@@ -599,16 +607,16 @@ class _FootprintPin extends StatelessWidget {
       onTap: onTap,
       child: Center(
         child: AnimatedContainer(
-          duration: Durations.short4,
-          curve: Easing.emphasizedDecelerate,
+          duration: context.theme.motion.enter,
+          curve: context.theme.motion.emphasized,
           padding: .all(selected ? 7 : 0),
           decoration: BoxDecoration(
             shape: .circle,
             color: color.withValues(alpha: selected ? 0.24 : 0),
           ),
           child: AnimatedContainer(
-            duration: Durations.short4,
-            curve: Easing.emphasizedDecelerate,
+            duration: context.theme.motion.enter,
+            curve: context.theme.motion.emphasized,
             width: size,
             height: size,
             alignment: .center,
@@ -675,7 +683,7 @@ class _PlaceTile extends StatelessWidget {
                 Icon(
                   LucideIcons.chevronRight,
                   size: 18,
-                  color: theme.colors.outline,
+                  color: theme.colors.onSurfaceVariant,
                 ),
               ],
             ),
@@ -757,10 +765,7 @@ class _PlaceSheetState extends ConsumerState<_PlaceSheet> {
               builder: (context, snapshot) {
                 final list = snapshot.data;
                 if (list == null) {
-                  return const SizedBox(
-                    height: 120,
-                    child: Center(child: MLoading()),
-                  );
+                  return const SizedBox(height: 120, child: MSpinner.page());
                 }
                 return ListView.builder(
                   shrinkWrap: true,

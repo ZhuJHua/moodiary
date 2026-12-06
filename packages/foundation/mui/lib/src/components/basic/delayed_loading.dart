@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:mui/mui.dart';
 
 /// Delays loading presentation, restarting the grace period when loadKey changes.
@@ -9,11 +10,13 @@ class MDelayedLoading extends StatefulWidget {
     required this.loading,
     required this.builder,
     this.delay = const Duration(milliseconds: 300),
+    this.minVisible = Duration.zero,
     this.loadKey,
   });
 
   final bool loading;
   final Duration delay;
+  final Duration minVisible;
   final Object? loadKey;
   final Widget Function(BuildContext context, bool showLoading) builder;
 
@@ -23,7 +26,7 @@ class MDelayedLoading extends StatefulWidget {
 
 class _MDelayedLoadingState extends State<MDelayedLoading> {
   Timer? _timer;
-  bool _showLoading = false;
+  Stopwatch? _visible;
 
   @override
   void initState() {
@@ -34,18 +37,40 @@ class _MDelayedLoadingState extends State<MDelayedLoading> {
   @override
   void didUpdateWidget(MDelayedLoading oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.loading != oldWidget.loading ||
-        widget.loadKey != oldWidget.loadKey ||
+    if (widget.loadKey != oldWidget.loadKey ||
         widget.delay != oldWidget.delay) {
       _restart();
+      return;
+    }
+    final visible = _visible;
+    if (visible == null) {
+      if (widget.loading != oldWidget.loading) _restart();
+      return;
+    }
+    if (widget.loading == oldWidget.loading &&
+        widget.minVisible == oldWidget.minVisible) {
+      return;
+    }
+    _timer?.cancel();
+    if (widget.loading) return;
+    final remaining = widget.minVisible - visible.elapsed;
+    if (!visible.isRunning || remaining <= Duration.zero) {
+      _visible = null;
+    } else {
+      _timer = Timer(remaining, () => setState(() => _visible = null));
     }
   }
 
   void _restart() {
     _timer?.cancel();
-    _showLoading = widget.loading && widget.delay <= Duration.zero;
-    if (widget.loading && !_showLoading) {
-      _timer = Timer(widget.delay, () => setState(() => _showLoading = true));
+    _visible = null;
+    if (!widget.loading) return;
+    if (widget.delay <= Duration.zero) {
+      _visible = clock.stopwatch();
+    } else {
+      _timer = Timer(widget.delay, () {
+        setState(() => _visible = clock.stopwatch());
+      });
     }
   }
 
@@ -56,5 +81,8 @@ class _MDelayedLoadingState extends State<MDelayedLoading> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _showLoading);
+  Widget build(BuildContext context) {
+    _visible?.start();
+    return widget.builder(context, _visible != null);
+  }
 }

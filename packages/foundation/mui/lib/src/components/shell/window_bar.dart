@@ -23,10 +23,13 @@ class MWindowBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final platform = context.theme.raw.platform;
+    final platform = context.theme.platform;
     return SizedBox(
       height: height,
-      child: Material(
+      child: MSurface(
+        color: context.theme.colors.surface,
+        radius: 0,
+        clipBehavior: Clip.none,
         child: Padding(
           padding: EdgeInsets.only(
             left: leftInset ?? (platform == TargetPlatform.macOS ? 72 : 0),
@@ -44,14 +47,21 @@ class MWindowBar extends StatelessWidget {
                 children: [
                   if (leading != null)
                     Listener(behavior: HitTestBehavior.opaque, child: leading),
-                  if (title != null)
-                    Flexible(
-                      child: Listener(
-                        behavior: HitTestBehavior.opaque,
-                        child: title,
-                      ),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        if (title != null)
+                          Flexible(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onPanStart: onDragStart,
+                              child: title,
+                            ),
+                          ),
+                        const Spacer(),
+                      ],
                     ),
-                  const Spacer(),
+                  ),
                   for (final action in actions)
                     Listener(behavior: HitTestBehavior.opaque, child: action),
                 ],

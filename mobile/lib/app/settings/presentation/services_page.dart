@@ -18,8 +18,8 @@ class ServicesPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.app.services)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.app.services)),
       body: Padding(
         padding: const .symmetric(horizontal: 8.0),
         child: CustomScrollView(
@@ -158,11 +158,7 @@ class _SemanticSectionState extends ConsumerState<_SemanticSection> {
             title: context.l10n.app.semanticRebuildTitle,
             subtitle: context.l10n.app.semanticRebuildSubtitle,
             trailing: _rebuilding
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const MSpinner()
                 : const Icon(LucideIcons.chevronRight),
             onTap: _rebuilding ? null : _rebuild,
           ),
@@ -271,14 +267,11 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
       title: spec.displayName,
       subtitle: subtitle,
       trailing: downloading
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const MSpinner()
           : (downloaded && !isActive)
-          ? IconButton(
-              icon: Icon(LucideIcons.trash2, color: scheme.onSurfaceVariant),
+          ? MIconButton(
+              tooltip: context.l10n.common.delete,
+              icon: const Icon(LucideIcons.trash2),
               onPressed: () => _delete(spec),
             )
           : null,

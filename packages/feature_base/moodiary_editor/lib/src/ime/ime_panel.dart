@@ -393,7 +393,7 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
       _ => (max(_insets, _safeBottom), null),
     };
     return ColoredBox(
-      color: widget.backgroundColor ?? Colors.transparent,
+      color: widget.backgroundColor ?? MColors.transparent,
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: height),
         duration: _animate ? const Duration(milliseconds: 200) : Duration.zero,

@@ -51,7 +51,7 @@ class _DiaryHeader extends StatelessWidget {
     final selected = await showGeneralDialog<VoidCallback>(
       context: anchor,
       barrierDismissible: true,
-      barrierColor: Colors.transparent,
+      barrierColor: MColors.transparent,
       barrierLabel: anchor.l10n.common.close,
       requestFocus: false,
       transitionDuration: Duration.zero,
@@ -99,9 +99,10 @@ class _DiaryHeader extends StatelessWidget {
       String? semanticLabel,
     }) => Semantics(
       label: semanticLabel,
-      button: true,
+      button: !readOnly && action != null,
       child: Builder(
-        builder: (anchor) => InkWell(
+        builder: (anchor) => MInkWell(
+          semanticButton: false,
           onTap: readOnly || action == null ? null : () => action(anchor),
           borderRadius: BorderRadius.circular(8),
           child: Padding(
@@ -171,7 +172,7 @@ class _DiaryHeader extends StatelessWidget {
         ' · ${context.l10n.diary.wordCount(count: host.characterCount ?? 0)}';
     Widget date() => button(
       dateText,
-      (_) => config.onPickDate?.call(),
+      config.onPickDate,
       size: 18,
       emphasized: true,
       color: colors.onSurface,
@@ -197,7 +198,7 @@ class _DiaryHeader extends StatelessWidget {
     Widget time() => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        button(timeText, (_) => config.onPickTime?.call()),
+        button(timeText, config.onPickTime),
         if (readOnly)
           SizedBox(
             width: countWidth,
@@ -246,7 +247,7 @@ class _DiaryHeader extends StatelessWidget {
                 ),
               ),
               Builder(
-                builder: (anchor) => InkWell(
+                builder: (anchor) => MInkWell(
                   onTap: readOnly
                       ? null
                       : () => unawaited(_popover(anchor, 'mood')),
@@ -266,10 +267,12 @@ class _DiaryHeader extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        components.MoodGlyph(
-                          mood: models.DiaryMood.values
-                              .asNameMap()[meta['mood']],
-                          size: 18 * scale,
+                        ExcludeSemantics(
+                          child: components.MoodGlyph(
+                            mood: models.DiaryMood.values
+                                .asNameMap()[meta['mood']],
+                            size: 18 * scale,
+                          ),
                         ),
                         const SizedBox(width: 4),
                         Text(
@@ -323,7 +326,7 @@ class _DiaryHeader extends StatelessWidget {
                     if (!readOnly)
                       button(
                         tags.isEmpty ? metaLabels.tag : '',
-                        semanticLabel: metaLabels.addTag,
+                        semanticLabel: tags.isEmpty ? null : metaLabels.addTag,
                         (_) => config.onAddTag?.call(),
                         icon: LucideIcons.hash,
                         color: faint,
@@ -394,14 +397,10 @@ class _LinkedDiaries extends StatelessWidget {
               SizedBox(
                 width: 36,
                 height: 36,
-                child: IconButton(
+                child: MIconButton(
                   tooltip: links['graphTip'] as String?,
                   onPressed: host._configuration.onOpenGraph,
-                  icon: Icon(
-                    LucideIcons.waypoints,
-                    size: 18,
-                    color: colors.onSurfaceVariant,
-                  ),
+                  icon: const Icon(LucideIcons.waypoints, size: 18),
                 ),
               ),
             ],
@@ -416,7 +415,7 @@ class _LinkedDiaries extends StatelessWidget {
                 child: Text(label as String? ?? '', style: text(12, dim: true)),
               ),
               for (final item in items)
-                InkWell(
+                MInkWell(
                   borderRadius: BorderRadius.circular(12),
                   onTap: () => host._configuration.onOpenDiaryLink?.call(
                     item['id'] as String,

@@ -7,8 +7,9 @@ extension on _MediaNodeState {
     VoidCallback? onTap, {
     double size = 44,
     bool filled = false,
-  }) => Tooltip(
+  }) => MTooltip(
     message: label,
+    excludeFromSemantics: true,
     child: Semantics(
       button: true,
       label: label,
@@ -16,15 +17,17 @@ extension on _MediaNodeState {
       child: SizedBox(
         width: size,
         height: size,
-        child: InkWell(
+        child: MInkWell(
+          semanticButton: false,
+          enabled: onTap != null,
           onTap: onTap,
-          customBorder: const CircleBorder(),
+          shape: const CircleBorder(),
           child: DecoratedBox(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: filled
                   ? context.theme.colors.onSurface
-                  : Colors.transparent,
+                  : MColors.transparent,
             ),
             child: Center(child: icon),
           ),

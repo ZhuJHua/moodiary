@@ -7,9 +7,106 @@ import 'package:moodiary_migration/moodiary_migration.dart';
 import 'package:moodiary_mobile/app/router/route_error_page.dart';
 import 'package:moodiary_mobile/app/router/router.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
+
+class _PushObserver extends NavigatorObserver {
+  RouteSettings? lastPush;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    lastPush = route.settings;
+  }
+}
 
 void main() {
   group('route tree config', () {
+    testWidgets(
+      'changing locale updates the title and preserves the pushed route',
+      (tester) async {
+        const details = Key('details');
+        final router = GoRouter(
+          routes: [
+            moodiaryRoute(path: '/', builder: (_, _) => const Text('home')),
+            moodiaryRoute(
+              path: '/details',
+              builder: (_, _) => const MField(key: details),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+        final theme = buildMuiTheme(brightness: .light);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        Future<void> show(Locale locale) async {
+          await tester.pumpWidget(
+            MuiApp.router(
+              routerConfig: router,
+              theme: theme,
+              locale: locale,
+              onGenerateTitle: (context) => context.muiL10n.cancel,
+              builder: (context, child) {
+                expect(HeroControllerScope.maybeOf(context), isNotNull);
+                return child!;
+              },
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await show(const Locale('en'));
+        expect(tester.widget<Title>(find.byType(Title)).title, 'Cancel');
+        router.push<void>('/details');
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(details), 'draft');
+        final route = ModalRoute.of(tester.element(find.byKey(details)));
+        await show(const Locale('zh'));
+        expect(tester.widget<Title>(find.byType(Title)).title, '取消');
+        final context = tester.element(find.byKey(details));
+        expect(ModalRoute.of(context), same(route));
+        expect(context.muiL10n.cancel, '取消');
+        expect(find.text('draft'), findsOneWidget);
+        expect(MediaQuery.textScalerOf(context).scale(12), 18);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('home'), findsOneWidget);
+      },
+    );
+    testWidgets(
+      'observer receives page metadata and push returns the popped result',
+      (tester) async {
+        final observer = _PushObserver();
+        final router = GoRouter(
+          observers: [observer],
+          routes: [
+            moodiaryRoute(path: '/', builder: (_, _) => const Text('home')),
+            moodiaryRoute(
+              path: '/probe',
+              name: 'probe',
+              builder: (context, state) =>
+                  Text(GoRouterState.of(context).params['id'] as String),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+        await tester.pumpWidget(MuiTestApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
+        expect(observer.lastPush!.name, '/');
+        final result = router.push<int>(
+          '/probe?filter=all',
+          extra: {'id': 'detail'},
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('detail'), findsOneWidget);
+        final page = observer.lastPush! as Page;
+        expect(page.name, 'probe');
+        expect(page.arguments, {'filter': 'all'});
+        expect(page.key, router.state.pageKey);
+        expect(page.restorationId, router.state.pageKey.value);
+        router.pop(42);
+        await tester.pumpAndSettle();
+        expect(await result, 42);
+      },
+    );
     testWidgets('unknown location lands on our own error page', (tester) async {
       final container = ProviderContainer.test(
         retry: (_, _) => null,
@@ -22,16 +119,15 @@ void main() {
       final router = container.read(appRouterProvider)
         ..go('/definitely-not-a-route');
       await tester.pumpWidget(
-        TranslationProvider(
-          child: MaterialApp.router(
-            theme: buildMuiTheme(brightness: Brightness.light),
-            routerConfig: router,
-          ),
-        ),
+        TranslationProvider(child: MuiTestApp.router(routerConfig: router)),
       );
       await tester.pumpAndSettle();
 
       expect(find.byType(RouteErrorPage), findsOneWidget);
+      final page =
+          ModalRoute.of(tester.element(find.byType(RouteErrorPage)))!.settings
+              as MPage;
+      expect(page.restorationId, (page.key! as ValueKey<String>).value);
       expect(find.text('/definitely-not-a-route'), findsOneWidget);
     });
   });

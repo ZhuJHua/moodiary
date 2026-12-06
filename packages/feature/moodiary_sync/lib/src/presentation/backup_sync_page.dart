@@ -21,8 +21,8 @@ class BackupSyncPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.sync.pageTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.sync.pageTitle)),
       body: Padding(
         padding: const .symmetric(horizontal: 8.0),
         child: CustomScrollView(
@@ -195,11 +195,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
                 ? context.l10n.sync.stoppingSubtitle
                 : context.l10n.sync.stopSubtitle,
             leading: const Icon(LucideIcons.circleStop),
-            trailing: const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            trailing: const MSpinner(),
             onTap: stopping
                 ? null
                 : () {
@@ -378,12 +374,14 @@ class _AutoSyncSection extends ConsumerWidget {
                       ? ctx.theme.typography.bodySmall.error
                       : ctx.theme.typography.bodySmall.onSurfaceVariant,
                 ),
-                Slider(
+                MSlider(
                   value: index.toDouble(),
                   min: 0,
                   max: (_pollPresets.length - 1).toDouble(),
                   divisions: _pollPresets.length - 1,
                   label: _fmtInterval(seconds),
+                  semanticFormatter: (value) =>
+                      _fmtInterval(_pollPresets[value.round()]),
                   onChanged: (v) => setSheetState(() => index = v.round()),
                 ),
               ],
@@ -445,12 +443,13 @@ class _NetworkSection extends ConsumerWidget {
                   l10n.sync.concurrencyNote,
                   style: ctx.theme.typography.bodySmall.onSurfaceVariant,
                 ),
-                Slider(
+                MSlider(
                   value: value,
                   min: 1,
                   max: 16,
                   divisions: 15,
                   label: '${value.round()}',
+                  semanticFormatter: (value) => '${value.round()}',
                   onChanged: (v) => setSheetState(() => value = v),
                 ),
               ],

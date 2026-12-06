@@ -124,15 +124,23 @@ class _CommandAction extends ContextAction<_CommandIntent> {
 }
 
 class _CommandScope extends InheritedWidget {
-  const _CommandScope({required this.commands, required super.child});
+  const _CommandScope({
+    required this.root,
+    required this.focusScope,
+    required this.commands,
+    required super.child,
+  });
+  final bool root;
+  final FocusScopeNode focusScope;
   final Map<String, MCommand> commands;
 
   @override
   bool updateShouldNotify(_CommandScope oldWidget) =>
+      focusScope != oldWidget.focusScope ||
       !mapEquals(commands, oldWidget.commands);
 }
 
-class MShortcuts extends StatelessWidget {
+class MShortcuts extends StatefulWidget {
   const MShortcuts({super.key, required this.commands, required this.child})
     : _root = false;
 
@@ -145,6 +153,9 @@ class MShortcuts extends StatelessWidget {
   final List<MCommand> commands;
   final Widget child;
   final bool _root;
+
+  @override
+  State<MShortcuts> createState() => _MShortcutsState();
 
   static MCommand? lookup(BuildContext context, String id) =>
       context.dependOnInheritedWidgetOfExactType<_CommandScope>()?.commands[id];
@@ -170,17 +181,82 @@ class MShortcuts extends StatelessWidget {
           apple && key == LogicalKeyboardKey.backspace ? '⌫' : key.keyLabel,
     ].join(apple ? '' : '+');
   }
+}
+
+class _MShortcutsState extends State<MShortcuts> {
+  var _bindings = <ShortcutActivator, Intent>{};
+  var _commands = <String, MCommand>{};
+  bool _outermost = false;
+
+  /// Late handlers all run, whatever the others return.
+  static KeyEvent? _handledEvent;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget._root) {
+      FocusManager.instance.addLateKeyEventHandler(_unfocusedKey);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (!widget._root) {
+      FocusManager.instance.removeLateKeyEventHandler(_unfocusedKey);
+    }
+    super.dispose();
+  }
+
+  /// Until something on the page takes focus, the route's scope holds it and
+  /// key events never pass through the [Shortcuts] below.
+  KeyEventResult _unfocusedKey(KeyEvent event) {
+    if (!_outermost ||
+        event is KeyUpEvent ||
+        identical(event, _handledEvent) ||
+        !TickerMode.valuesOf(context).enabled) {
+      return .ignored;
+    }
+    final scope = FocusScope.of(context, createDependency: false);
+    if (FocusManager.instance.primaryFocus != scope) return .ignored;
+    // A hidden tab stays mounted under an ExcludeFocus.
+    FocusNode? node = Focus.maybeOf(
+      context,
+      scopeOk: true,
+      createDependency: false,
+    );
+    for (; node != null && node != scope; node = node.parent) {
+      if (!node.descendantsAreFocusable) return .ignored;
+    }
+    for (final MapEntry(key: activator, value: intent) in _bindings.entries) {
+      if (intent is! _CommandIntent ||
+          !activator.accepts(event, HardwareKeyboard.instance)) {
+        continue;
+      }
+      final action = _CommandAction(_commands);
+      if (!action.isEnabled(intent)) return .ignored;
+      _handledEvent = event;
+      action.invoke(intent);
+      return .handled;
+    }
+    return .ignored;
+  }
 
   @override
   Widget build(BuildContext context) {
     final inherited = context
         .dependOnInheritedWidgetOfExactType<_CommandScope>();
+    final focusScope = FocusScope.of(context, createDependency: false);
+    _outermost =
+        inherited == null ||
+        inherited.root ||
+        inherited.focusScope != focusScope;
+    final commands = widget.commands;
     final effective = {
       ...?inherited?.commands,
       for (final command in commands) command.id: command,
     };
     final bindings = <ShortcutActivator, Intent>{};
-    if (_root && defaultTargetPlatform == TargetPlatform.macOS) {
+    if (widget._root && defaultTargetPlatform == TargetPlatform.macOS) {
       bindings[const SingleActivator(LogicalKeyboardKey.period, meta: true)] =
           const DismissIntent();
     }
@@ -198,11 +274,15 @@ class MShortcuts extends StatelessWidget {
       }
       bindings[activator] = _CommandIntent(command);
     }
+    _bindings = bindings;
+    _commands = effective;
     return _CommandScope(
+      root: widget._root,
+      focusScope: focusScope,
       commands: effective,
       child: Actions(
         actions: {_CommandIntent: _CommandAction(effective)},
-        child: Shortcuts(shortcuts: bindings, child: child),
+        child: Shortcuts(shortcuts: bindings, child: widget.child),
       ),
     );
   }

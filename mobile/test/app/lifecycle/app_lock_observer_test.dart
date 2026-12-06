@@ -5,6 +5,7 @@ import 'package:moodiary_mobile/app/router/router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 void main() {
   setUp(() {
@@ -22,9 +23,18 @@ void main() {
   GoRouter buildTestRouter() => GoRouter(
     initialLocation: DiaryHomeRoute.path,
     routes: [
-      GoRoute(path: DiaryHomeRoute.path, builder: (_, _) => const Text('home')),
-      GoRoute(path: DiaryRoute.path, builder: (_, _) => const Text('diary')),
-      GoRoute(path: LockRoute.path, builder: (_, _) => const Text('lock')),
+      moodiaryRoute(
+        path: DiaryHomeRoute.path,
+        builder: (_, _) => const Text('home'),
+      ),
+      moodiaryRoute(
+        path: DiaryRoute.path,
+        builder: (_, _) => const Text('diary'),
+      ),
+      moodiaryRoute(
+        path: LockRoute.path,
+        builder: (_, _) => const Text('lock'),
+      ),
     ],
   );
 
@@ -42,7 +52,7 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [appRouterProvider.overrideWithValue(router)],
-        child: MaterialApp.router(
+        child: MuiTestApp.router(
           routerConfig: router,
           builder: (_, child) => AppLockObserver(child: child!),
         ),

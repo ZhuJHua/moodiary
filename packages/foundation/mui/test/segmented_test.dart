@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 enum _Range { week, month, year }
 
@@ -9,9 +10,8 @@ Future<void> _pump(
   ValueChanged<_Range>? onChanged,
 }) {
   return tester.pumpWidget(
-    MaterialApp(
-      theme: buildMuiTheme(brightness: .light),
-      home: Scaffold(
+    MuiTestApp(
+      home: MScaffold(
         body: MSegmentedControl<_Range>(
           selected: selected,
           onChanged: onChanged,

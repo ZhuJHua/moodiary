@@ -59,6 +59,8 @@ class MCircleButton extends StatelessWidget {
         shadows: elevated && enabled ? theme.elevations.high : null,
       ),
       child: MInkWell(
+        enabled: enabled,
+        semanticButton: false,
         shape: const CircleBorder(),
         onTap: onPressed,
         overlayColor: tone == MCircleButtonTone.filled
@@ -82,7 +84,18 @@ class MCircleButton extends StatelessWidget {
     );
 
     final message = tooltip;
-    if (message != null) button = Tooltip(message: message, child: button);
-    return Semantics(button: true, label: tooltip, child: button);
+    if (message != null) {
+      button = MTooltip(
+        message: message,
+        excludeFromSemantics: true,
+        child: button,
+      );
+    }
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: tooltip,
+      child: button,
+    );
   }
 }

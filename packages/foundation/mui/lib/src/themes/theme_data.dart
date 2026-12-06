@@ -1,4 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:mui/src/themes/color_scheme.dart';
+import 'package:mui/src/themes/colors.dart';
 import 'package:mui/src/themes/density.dart';
 import 'package:mui/src/themes/mui_tokens.dart';
 import 'package:mui/src/themes/tokens.dart';
@@ -7,35 +9,78 @@ import 'package:mui/src/themes/value.dart';
 
 @immutable
 class MuiThemeData with MuiValue {
-  MuiThemeData(this.raw)
-    : tokens = raw.extension<MuiTokens>() ?? MuiTokens.fallback(raw.brightness);
+  MuiThemeData({
+    required this.colors,
+    required this.tokens,
+    required this.platform,
+    MuiTypography? typography,
+  }) : typography =
+           typography?.copyWith(colors: colors, onMedia: tokens.onMedia) ??
+           MuiTypography(
+             colors: colors,
+             onMedia: tokens.onMedia,
+             font: tokens.font,
+             platform: platform,
+           );
 
-  final ThemeData raw;
-
+  final MuiColors colors;
+  final MuiTypography typography;
   final MuiTokens tokens;
+  final TargetPlatform platform;
 
-  Brightness get brightness => raw.brightness;
-
+  Brightness get brightness => colors.brightness;
   bool get isDark => brightness == Brightness.dark;
 
-  ColorScheme get colors => raw.colorScheme;
-
-  late final MuiTypography typography = MuiTypography(
-    raw.textTheme,
-    raw.colorScheme,
-    tokens.onMedia,
-    tokens.font,
+  MuiThemeData copyWith({
+    MuiColors? colors,
+    MuiTypography? typography,
+    MuiTokens? tokens,
+    TargetPlatform? platform,
+  }) => MuiThemeData(
+    colors: colors ?? this.colors,
+    typography:
+        typography ??
+        this.typography.copyWith(
+          platform: platform != this.platform ? platform : null,
+          font: tokens != null && tokens.font != this.tokens.font
+              ? tokens.font
+              : null,
+        ),
+    tokens: tokens ?? this.tokens,
+    platform: platform ?? this.platform,
   );
+
+  static MuiThemeData lerp(MuiThemeData a, MuiThemeData b, double t) {
+    if (identical(a, b) || t == 0) return a;
+    if (t == 1) return b;
+    final colors = MuiColors.lerp(a.colors, b.colors, t);
+    final tokens = a.tokens.lerp(b.tokens, t);
+    return MuiThemeData(
+      colors: colors,
+      typography: MuiTypography.lerp(
+        a.typography,
+        b.typography,
+        t,
+        colors: colors,
+        onMedia: tokens.onMedia,
+      ),
+      tokens: tokens,
+      platform: t < 0.5 ? a.platform : b.platform,
+    );
+  }
 
   Color get onMedia => tokens.onMedia;
 
+  MuiDimColors get dim => tokens.dim;
+
   Color get overlay => colors.surfaceContainerLowest.withValues(alpha: 0.9);
 
-  Color get success => tokens.success;
-  Color get info => tokens.info;
-  Color get warning => tokens.warning;
+  Color get success => tokens.success.color;
+  Color get info => tokens.info.color;
+  Color get warning => tokens.warning.color;
+  MuiStatusColors status(MuiStatus status) => tokens.status(status);
 
-  MuiFontConfig get font => tokens.font;
+  MuiFontConfig get font => typography.font;
   MuiRadii get radii => tokens.radii;
   MuiDensity get density => tokens.density;
   double containerRadius(MuiContainer role) => tokens.containerRadius(role);
@@ -46,5 +91,5 @@ class MuiThemeData with MuiValue {
   MuiStateTokens get states => tokens.states;
 
   @override
-  List<Object?> get props => [raw, tokens];
+  List<Object?> get props => [colors, typography, tokens, platform];
 }

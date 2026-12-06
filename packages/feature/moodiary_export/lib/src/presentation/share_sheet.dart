@@ -75,9 +75,9 @@ Future<void> _exportSingle(
 
   // PDF 必须先有字体：缺少字体文件会在写文件那一步失败。
   if (format == ExportFormat.pdf && settings.pdf.eastAsiaFont.isEmpty) {
-    final picked = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const PdfFontPage(selected: '')),
-    );
+    final picked = await Navigator.of(
+      context,
+    ).push<String>(MPageRoute(builder: (_) => const PdfFontPage(selected: '')));
     if (picked == null || !context.mounted) return;
     settings = settings.copyWith(
       pdf: settings.pdf.copyWith(eastAsiaFont: picked),

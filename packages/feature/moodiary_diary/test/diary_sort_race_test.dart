@@ -257,7 +257,7 @@ void main() {
         expect(inMeta(find.text('12')), findsNWidgets(2));
         expect(inMeta(find.text('34')), findsNWidgets(2));
         expect(inMeta(find.byIcon(qweatherIcon('101')!)), findsNWidgets(2));
-        expect(inMeta(find.byType(CircularProgressIndicator)), findsOneWidget);
+        expect(inMeta(find.byType(MSpinner)), findsOneWidget);
         expect(inMeta(find.byIcon(LucideIcons.cloudUpload)), findsOneWidget);
         expect(inMeta(find.textContaining('-12°')), findsNWidgets(2));
         expect(inMeta(find.textContaining(place.name)), findsNWidgets(2));
@@ -312,11 +312,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getSize(header).height, greaterThan(34));
       expect(tester.getTopLeft(header).dy, tester.getTopLeft(scrollable).dy);
-      expect(background(), light.colorScheme.surface);
+      expect(background(), light.colors.surface);
       theme.value = Brightness.dark;
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(header).dy, tester.getTopLeft(scrollable).dy);
-      expect(background(), dark.colorScheme.surface);
+      expect(background(), dark.colors.surface);
     },
   );
 
@@ -370,7 +370,7 @@ void main() {
     final tiles = tester.widgetList<DiaryFeedTile>(find.byType(DiaryFeedTile));
     expect(tiles, isNotEmpty);
     expect(tiles.map((tile) => tile.sort), everyElement(DiarySort.timeDesc));
-    expect(find.byType(MLoading), findsNothing);
+    expect(find.byType(MSpinner), findsNothing);
     expect(scroll.pixels, 240);
     final expected =
         (repository.rows.toList()..sort(diarySortComparator(.lastModifiedDesc)))
@@ -488,7 +488,7 @@ void main() {
         final pending = container.read(provider.notifier).loadMore();
         await tester.pump();
         expect(container.read(provider).requireValue.isLoadingMore, isTrue);
-        expect(find.byType(MLoading), findsNothing);
+        expect(find.byType(MSpinner), findsNothing);
         final summary = container.read(syncPendingStateProvider.notifier);
         summary.begin(
           newDiaryIds: {'entry-5'},

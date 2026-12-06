@@ -21,7 +21,7 @@ class MNavDestination {
   Widget iconFor(bool selected, {bool showBadge = true}) {
     final glyph = selected ? selectedIcon ?? icon : icon;
     return badge != null && showBadge
-        ? Badge(label: badge, child: glyph)
+        ? MBadge(label: badge, child: glyph)
         : glyph;
   }
 }
@@ -185,13 +185,16 @@ class _NavigationColumnState extends State<_NavigationColumn> {
     final rail = widget.rail;
     final radius = BorderRadius.circular(MuiRadius.forHeight(rail ? 36 : 32));
     return MTooltip(
-      message: destination.label,
+      message: rail || destination.shortcut != null ? destination.label : '',
+      excludeFromSemantics: true,
+      beside: true,
       shortcut: destination.shortcut,
       child: Semantics(
         button: true,
         selected: selected,
         label: rail ? destination.label : null,
         child: MInkWell(
+          semanticButton: false,
           focusNode: _nodes[index],
           focusIndicator: rail ? .ring : .highlight,
           borderRadius: radius,
@@ -208,19 +211,22 @@ class _NavigationColumnState extends State<_NavigationColumn> {
               color: selected ? context.theme.colors.secondaryContainer : null,
               borderRadius: radius,
             ),
-            child: rail
-                ? destination.iconFor(selected)
-                : Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Row(
-                      spacing: 8,
-                      children: [
-                        destination.iconFor(selected, showBadge: false),
-                        Expanded(child: Text(destination.label)),
-                        ?destination.badge,
-                      ],
+            child: IconTheme.merge(
+              data: IconThemeData(size: context.theme.density.iconLg),
+              child: rail
+                  ? destination.iconFor(selected)
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          destination.iconFor(selected, showBadge: false),
+                          Expanded(child: Text(destination.label)),
+                          ?destination.badge,
+                        ],
+                      ),
                     ),
-                  ),
+            ),
           ),
         ),
       ),
@@ -231,76 +237,126 @@ class _NavigationColumnState extends State<_NavigationColumn> {
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
     final action = widget.newAction;
+    final label = widget.rail ? null : action?.tooltip;
     final radius = BorderRadius.circular(MuiRadius.forHeight(40));
-    return SizedBox(
-      width: widget.rail ? MNavRail.width : MSidebar.width,
-      child: Material(
-        color: colors.surfaceContainerLow,
-        textStyle: context.theme.typography.bodyMedium.onSurface,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            crossAxisAlignment: widget.rail
-                ? CrossAxisAlignment.center
-                : CrossAxisAlignment.start,
-            spacing: 8,
-            children: [
-              if (action != null)
-                MTooltip(
-                  message: action.tooltip ?? '',
-                  child: MInkWell(
-                    borderRadius: radius,
-                    onTap: action.onPressed,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: colors.primaryContainer,
-                        borderRadius: radius,
+    final padding = MediaQuery.paddingOf(context);
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    final inset = ltr ? padding.left : padding.right;
+    return FocusTraversalGroup(
+      child: SizedBox(
+        width: (widget.rail ? MNavRail.width : MSidebar.width) + inset,
+        child: MSurface(
+          color: colors.surfaceContainerLow,
+          radius: 0,
+          clipBehavior: Clip.none,
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              8 + inset,
+              8 + padding.top,
+              8,
+              8 + padding.bottom,
+            ),
+            child: Column(
+              crossAxisAlignment: widget.rail
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                if (action != null)
+                  MTooltip(
+                    message: label == null ? action.tooltip ?? '' : '',
+                    beside: true,
+                    child: MInkWell(
+                      enabled: action.onPressed != null,
+                      borderRadius: radius,
+                      onTap: action.onPressed,
+                      child: Container(
+                        width: label == null ? 40 : double.infinity,
+                        height: 40,
+                        alignment: Alignment.center,
+                        padding: label == null
+                            ? null
+                            : const EdgeInsets.symmetric(horizontal: 8),
+                        decoration: BoxDecoration(
+                          color: colors.primaryContainer,
+                          borderRadius: radius,
+                        ),
+                        child: IconTheme.merge(
+                          data: IconThemeData(
+                            color: colors.onPrimaryContainer,
+                            size: context.theme.density.iconLg,
+                          ),
+                          child: label == null
+                              ? action.icon
+                              : Row(
+                                  spacing: 8,
+                                  children: [
+                                    action.icon,
+                                    Expanded(
+                                      child: Text(
+                                        label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context
+                                            .theme
+                                            .typography
+                                            .labelLarge
+                                            .onPrimaryContainer,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
                       ),
-                      child: action.icon,
                     ),
                   ),
-                ),
-              Expanded(
-                child: Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  onKeyEvent: _navigate,
-                  child: SingleChildScrollView(
-                    child: Column(
-                      spacing: 4,
-                      children: [
-                        for (
-                          var index = 0;
-                          index < widget.destinations.length;
-                          index++
-                        ) ...[
-                          if (widget.groupHeadings[index] case final heading?)
-                            Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: Semantics(
-                                header: true,
-                                child: Text(
-                                  heading,
-                                  style: context
-                                      .theme
-                                      .typography
-                                      .labelSmall
-                                      .onSurface,
+                Expanded(
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: _navigate,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        spacing: 4,
+                        children: [
+                          for (
+                            var index = 0;
+                            index < widget.destinations.length;
+                            index++
+                          ) ...[
+                            if (widget.groupHeadings[index] case final heading?)
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    8,
+                                    index == 0 ? 4 : 12,
+                                    8,
+                                    0,
+                                  ),
+                                  child: Semantics(
+                                    header: true,
+                                    child: Text(
+                                      heading,
+                                      style: context
+                                          .theme
+                                          .typography
+                                          .labelSmall
+                                          .onSurfaceVariant,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          _item(context, index),
+                            _item(context, index),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              ?widget.footer,
-            ],
+                ?widget.footer,
+              ],
+            ),
           ),
         ),
       ),

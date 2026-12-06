@@ -39,7 +39,9 @@ class MActionBar<T> extends StatefulWidget {
   final MActionsLayout layout;
   final double height;
   final double gap;
-  final bool alert;
+
+  /// Sizes the buttons to their labels and aligns them to the right.
+  final bool trailing;
   final int? autofocusIndex;
 
   const MActionBar({
@@ -48,7 +50,7 @@ class MActionBar<T> extends StatefulWidget {
     required this.layout,
     required this.height,
     required this.gap,
-    this.alert = false,
+    this.trailing = false,
     this.autofocusIndex,
   });
 
@@ -58,6 +60,34 @@ class MActionBar<T> extends StatefulWidget {
 
 class _MActionBarState<T> extends State<MActionBar<T>> {
   int? _busyIndex;
+  final _initialFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _queueInitialFocus();
+  }
+
+  @override
+  void didUpdateWidget(MActionBar<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.autofocusIndex == null) _queueInitialFocus();
+  }
+
+  void _queueInitialFocus() {
+    if (widget.autofocusIndex == null) return;
+    // EditableText requests its autofocus in a post-frame callback of its own,
+    // so a field in the same scope is queued first and keeps the focus.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) FocusScope.of(context).autofocus(_initialFocus);
+    });
+  }
+
+  @override
+  void dispose() {
+    _initialFocus.dispose();
+    super.dispose();
+  }
 
   bool _fitsInRow(BuildContext context, double maxWidth, TextStyle? style) {
     final actions = widget.actions;
@@ -108,7 +138,7 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
       key: ValueKey(index),
       order: NumericFocusOrder(index.toDouble()),
       child: MActionButton<T>(
-        autofocus: widget.autofocusIndex == index,
+        focusNode: widget.autofocusIndex == index ? _initialFocus : null,
         action: action,
         textStyle: style,
         height: widget.height,
@@ -129,21 +159,18 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
       canPop: _busyIndex == null,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final pointerAlert =
-              widget.alert &&
-              context.theme.density.mode == MuiInputMode.pointer;
+          final trailing = widget.trailing;
           final horizontal = switch (widget.layout) {
             .horizontal => true,
             .vertical => false,
             .auto =>
               actions.length == 1 ||
-                  ((pointerAlert || actions.length == 2) &&
+                  ((trailing || actions.length == 2) &&
                       _fitsInRow(context, constraints.maxWidth, style)),
           };
 
-          if (pointerAlert) {
-            final windows =
-                context.theme.raw.platform == TargetPlatform.windows;
+          if (trailing) {
+            final windows = context.theme.platform == TargetPlatform.windows;
             int rank(MActionRole role) => switch (role) {
               .cancel => windows ? 2 : 0,
               .confirm => windows ? 0 : 2,
@@ -212,7 +239,7 @@ class MActionButton<T> extends StatelessWidget {
   final bool busy;
   final bool enabled;
   final VoidCallback onTap;
-  final bool autofocus;
+  final FocusNode? focusNode;
 
   const MActionButton({
     super.key,
@@ -222,7 +249,7 @@ class MActionButton<T> extends StatelessWidget {
     required this.busy,
     required this.enabled,
     required this.onTap,
-    this.autofocus = false,
+    this.focusNode,
   });
 
   @override
@@ -242,37 +269,55 @@ class MActionButton<T> extends StatelessWidget {
     }
 
     final pointer = context.theme.density.mode == MuiInputMode.pointer;
-    return FilledButton(
-      autofocus: autofocus,
-      onPressed: enabled ? onTap : null,
-      style: FilledButton.styleFrom(
-        backgroundColor: background,
-        foregroundColor: foreground,
-        disabledBackgroundColor: scheme.onSurface.withValues(
-          alpha: context.theme.states.disabledContainerOpacity,
-        ),
-        disabledForegroundColor: scheme.onSurface.withValues(
-          alpha: context.theme.states.disabledOpacity,
-        ),
-        minimumSize: Size(pointer ? 0 : double.infinity, height),
-        tapTargetSize: pointer ? MaterialTapTargetSize.shrinkWrap : null,
-        visualDensity: pointer ? VisualDensity.standard : null,
-        padding: const .symmetric(horizontal: 12),
-        textStyle: textStyle,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(MuiRadius.forHeight(height)),
+    final radius = BorderRadius.circular(MuiRadius.forHeight(height));
+    final ink = enabled
+        ? foreground
+        : scheme.onSurface.withValues(
+            alpha: context.theme.states.disabledOpacity,
+          );
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: MInkWell(
+        semanticButton: false,
+        focusNode: focusNode,
+        enabled: enabled,
+        onTap: enabled ? onTap : null,
+        borderRadius: radius,
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : context.theme.motion.themeSwitch,
+          constraints: BoxConstraints(
+            minWidth: pointer ? 0 : double.infinity,
+            minHeight: height,
+          ),
+          padding: const .symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: enabled
+                ? background
+                : scheme.onSurface.withValues(
+                    alpha: context.theme.states.disabledContainerOpacity,
+                  ),
+            borderRadius: radius,
+          ),
+          child: Align(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: busy
+                ? const MSpinner()
+                : Text(
+                    action.label,
+                    style:
+                        (textStyle ??
+                                context.theme.typography.labelLarge.onSurface)
+                            .copyWith(color: ink),
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                  ),
+          ),
         ),
       ),
-      child: busy
-          ? SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: foreground,
-              ),
-            )
-          : Text(action.label, maxLines: 1, overflow: .ellipsis),
     );
   }
 }

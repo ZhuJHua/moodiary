@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 Widget _block({required bool expanded, required double screenWidth}) =>
     Container(
@@ -31,9 +32,9 @@ void main() {
     MuiRadii radii = const MuiRadii(),
   }) async {
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: Brightness.light, radii: radii),
-        home: Scaffold(
+      MuiTestApp(
+        radii: radii,
+        home: MScaffold(
           body: Builder(
             builder: (context) {
               hostContext = context;
@@ -47,9 +48,8 @@ void main() {
 
   Future<double> realHeight(WidgetTester tester, bool expanded) async {
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: Brightness.light),
-        home: Scaffold(
+      MuiTestApp(
+        home: MScaffold(
           body: SizedBox(
             width: screenWidth,
             child: Align(
@@ -131,7 +131,7 @@ void main() {
     );
     expect(
       measurer
-          .measure(const SelectionArea(child: SizedBox(width: 50, height: 44)))
+          .measure(const MSelectionArea(child: SizedBox(width: 50, height: 44)))
           .height,
       44,
     );
@@ -142,9 +142,8 @@ void main() {
   testWidgets('被量的子树里带 GlobalKey 会撞车（带 GlobalKey 的祖先包不进来）', (tester) async {
     final shared = GlobalKey();
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: Brightness.light),
-        home: Scaffold(
+      MuiTestApp(
+        home: MScaffold(
           body: Builder(
             builder: (context) {
               hostContext = context;

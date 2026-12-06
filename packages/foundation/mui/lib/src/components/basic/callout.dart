@@ -27,7 +27,7 @@ class MCallout extends StatelessWidget {
     final theme = context.theme;
     final colors = theme.colors;
     final accent = switch (level) {
-      .info => colors.harmonize(theme.info),
+      .info => theme.info,
       .success => theme.success,
       .warning => theme.warning,
       .error => colors.error,
@@ -78,15 +78,12 @@ class MCallout extends StatelessWidget {
         spacing: 12,
         children: [
           Expanded(child: content),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: accent,
-              minimumSize: const Size(0, 36),
-              padding: const .symmetric(horizontal: 12),
-              tapTargetSize: .shrinkWrap,
-            ),
+          MButton(
+            variant: .plain,
+            size: .sm,
+            foregroundColor: accent,
             onPressed: onAction,
-            child: Text(actionLabel!),
+            label: actionLabel!,
           ),
         ],
       );
@@ -98,14 +95,20 @@ class MCallout extends StatelessWidget {
         children: [
           Expanded(child: content),
           Transform.translate(
-            offset: const Offset(0, -6),
-            child: IconButton(
+            offset: Offset(
+              0,
+              theme.density.mode == MuiInputMode.touch
+                  ? -6
+                  : onAction == null
+                  ? -4
+                  : 0,
+            ),
+            child: MIconButton(
               tooltip: context.muiL10n.close,
-              iconSize: 18,
-              visualDensity: .compact,
-              color: colors.onSurfaceVariant,
+              size: .sm,
+              foregroundColor: colors.onSurfaceVariant,
               onPressed: onDismiss,
-              icon: const Icon(LucideIcons.x),
+              icon: const Icon(LucideIcons.x, size: 18),
             ),
           ),
         ],

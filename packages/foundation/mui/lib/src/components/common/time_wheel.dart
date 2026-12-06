@@ -7,11 +7,13 @@ class MTimeWheel extends StatefulWidget {
     required this.hour,
     required this.minute,
     required this.onChanged,
+    this.onValidityChanged,
   });
 
   final int hour;
   final int minute;
   final void Function(int hour, int minute) onChanged;
+  final ValueChanged<bool>? onValidityChanged;
 
   @override
   State<MTimeWheel> createState() => _MTimeWheelState();
@@ -27,10 +29,19 @@ class _MTimeWheelState extends State<MTimeWheel> {
   int? _pendingHour;
   int? _pendingMinute;
   bool _syncScheduled = false;
+  bool _hourValid = true;
+  bool _minuteValid = true;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (context.theme.density.mode == .touch &&
+        (!_hourValid || !_minuteValid)) {
+      _hourValid = _minuteValid = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onValidityChanged?.call(_hourValid && _minuteValid);
+      });
+    }
     if (context.theme.density.mode == MuiInputMode.touch &&
         !_hours.hasClients) {
       _pendingHour = widget.hour;
@@ -88,14 +99,22 @@ class _MTimeWheelState extends State<MTimeWheel> {
   Widget build(BuildContext context) {
     final theme = context.theme;
     if (theme.density.mode == MuiInputMode.pointer) {
-      final labels = MaterialLocalizations.of(context);
-      Widget field(bool hours) => Flexible(
+      final labels = context.muiL10n;
+      Widget field(bool hours) => Expanded(
         child: _TimeField(
+          autofocus: hours,
           value: hours ? widget.hour : widget.minute,
           max: hours ? 23 : 59,
-          label: hours
-              ? labels.timePickerHourLabel
-              : labels.timePickerMinuteLabel,
+          label: hours ? labels.hour : labels.minute,
+          error: hours ? labels.invalidHour : labels.invalidMinute,
+          onValid: (valid) {
+            if (hours) {
+              _hourValid = valid;
+            } else {
+              _minuteValid = valid;
+            }
+            widget.onValidityChanged?.call(_hourValid && _minuteValid);
+          },
           onCommit: (value) => widget.onChanged(
             hours ? value : widget.hour,
             hours ? widget.minute : value,
@@ -114,11 +133,14 @@ class _MTimeWheelState extends State<MTimeWheel> {
         ),
       );
       return Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 8,
-        children: [field(true), const Text(':'), field(false)],
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [field(true), field(false)],
       );
     }
+    final itemHeight = MediaQuery.textScalerOf(context)
+        .scale(36)
+        .clamp(44.0, double.infinity);
     Widget column(
       int count,
       FixedExtentScrollController controller,
@@ -127,7 +149,7 @@ class _MTimeWheelState extends State<MTimeWheel> {
     }) => Expanded(
       child: ListWheelScrollView.useDelegate(
         controller: controller,
-        itemExtent: 44,
+        itemExtent: itemHeight,
         physics: const FixedExtentScrollPhysics(),
         diameterRatio: 1.6,
         overAndUnderCenterOpacity: 0.28,
@@ -155,12 +177,12 @@ class _MTimeWheelState extends State<MTimeWheel> {
         return false;
       },
       child: SizedBox(
-        height: 176,
+        height: 4 * itemHeight,
         child: Stack(
           alignment: .center,
           children: [
             Container(
-              height: 44,
+              height: itemHeight,
               decoration: BoxDecoration(
                 color: theme.colors.surfaceContainerHighest,
                 borderRadius: .circular(theme.radii.md),
@@ -212,12 +234,18 @@ class _TimeField extends StatefulWidget {
     required this.value,
     required this.max,
     required this.label,
+    required this.error,
+    required this.onValid,
     required this.onCommit,
     required this.onStep,
+    this.autofocus = false,
   });
+  final bool autofocus;
   final int value;
   final int max;
   final String label;
+  final String error;
+  final ValueChanged<bool> onValid;
   final ValueChanged<int> onCommit;
   final void Function(int value, int direction, bool accelerated) onStep;
 
@@ -229,12 +257,20 @@ class _TimeFieldState extends State<_TimeField> {
   late final _text = TextEditingController(text: _format(widget.value));
   final _focus = FocusNode();
   bool _edited = false;
+  bool _valid = true;
+  late int _committed = widget.value;
   String _format(int value) => value.toString().padLeft(2, '0');
 
   @override
   void initState() {
     super.initState();
     _focus.addListener(_focusChanged);
+    if (widget.autofocus) {
+      _text.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _text.text.length,
+      );
+    }
   }
 
   void _focusChanged() {
@@ -249,14 +285,14 @@ class _TimeFieldState extends State<_TimeField> {
   }
 
   void _commit() {
-    if (!_edited) return;
+    if (!_edited || !_valid) return;
     _edited = false;
     final value = _parsed;
     _text.text = _format(value);
-    if (value != widget.value) widget.onCommit(value);
   }
 
   void _step(int direction, bool accelerated) {
+    if (!_valid) return;
     final value = _parsed;
     _edited = false;
     _text.text = _format(value);
@@ -266,7 +302,10 @@ class _TimeFieldState extends State<_TimeField> {
   @override
   void didUpdateWidget(_TimeField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value) {
+    _committed = widget.value;
+    if (_valid &&
+        oldWidget.value != widget.value &&
+        (!_edited || int.tryParse(_text.text) != widget.value)) {
       _edited = false;
       _text.text = _format(widget.value);
     }
@@ -291,20 +330,32 @@ class _TimeFieldState extends State<_TimeField> {
             _step(-1, shift),
       },
     },
-    child: SizedBox(
-      width: 80,
-      child: MField(
-        controller: _text,
-        focusNode: _focus,
-        label: widget.label,
-        minHeight: context.theme.density.fieldMin,
-        keyboardType: TextInputType.number,
-        textInputAction: TextInputAction.done,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        showClear: false,
-        onChanged: (_) => _edited = true,
-        onSubmitted: (_) => _commit(),
-      ),
+    child: MField(
+      controller: _text,
+      focusNode: _focus,
+      autofocus: widget.autofocus,
+      label: widget.label,
+      errorText: _valid ? null : widget.error,
+      minHeight: context.theme.density.fieldMin,
+      keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.done,
+      showClear: false,
+      onChanged: (text) {
+        _edited = true;
+        final value = int.tryParse(text);
+        final valid =
+            RegExp(r'^\d{1,2}$').hasMatch(text) &&
+            value != null &&
+            value <= widget.max;
+        if (valid != _valid) {
+          setState(() => _valid = valid);
+          widget.onValid(valid);
+        }
+        if (valid && value != _committed) {
+          widget.onCommit(_committed = value);
+        }
+      },
+      onSubmitted: (_) => _commit(),
     ),
   );
 }

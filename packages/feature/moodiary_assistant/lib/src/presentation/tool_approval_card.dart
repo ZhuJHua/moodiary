@@ -29,9 +29,6 @@ class ToolApprovalCard extends StatelessWidget {
     final destructive = request.tier == .destructive;
     final preview = this.preview;
     final fg = colors.onSurfaceVariant;
-    final buttonShape = RoundedRectangleBorder(
-      borderRadius: MuiRadius.inside(MuiRadius.xl, _kInset),
-    );
 
     return MGlassContainer.card(
       borderRadius: MuiRadius.xl.topLeft.x,
@@ -75,11 +72,7 @@ class ToolApprovalCard extends StatelessWidget {
                 if (preview == null)
                   const Padding(
                     padding: .symmetric(vertical: 10),
-                    child: SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+                    child: MSpinner(size: MSpinner.lg),
                   )
                 else ...[
                   if (preview.lines.isNotEmpty) const SizedBox(height: 8),
@@ -127,20 +120,16 @@ class ToolApprovalCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              TextButton(
+              MButton(
+                variant: .plain,
+                label: l10n.assistant.approvalSkip,
                 onPressed: onSkip,
-                style: TextButton.styleFrom(shape: buttonShape),
-                child: Text(l10n.assistant.approvalSkip),
               ),
               const SizedBox(width: 4),
-              FilledButton(
+              MButton(
+                variant: destructive ? .dangerFilled : .filled,
+                label: preview?.confirmLabel ?? l10n.common.ok,
                 onPressed: preview == null ? null : onApprove,
-                style: FilledButton.styleFrom(
-                  shape: buttonShape,
-                  backgroundColor: destructive ? colors.error : null,
-                  foregroundColor: destructive ? colors.onError : null,
-                ),
-                child: Text(preview?.confirmLabel ?? l10n.common.ok),
               ),
             ],
           ),

@@ -34,14 +34,21 @@ class _AccentPageState extends ConsumerState<AccentPage> {
   Widget build(BuildContext context) {
     final scheme = resolveColorScheme(
       context.theme.brightness,
-      MuiAccent.seeded(_seed),
+      MuiAccent.seeded(
+        _seed,
+        style: colorStyleOf(MoodiaryKVs.themeColorStyle.get()),
+      ),
     );
 
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         title: Text(context.l10n.app.accentCustomTitle),
         actions: [
-          TextButton(onPressed: _save, child: Text(context.l10n.common.save)),
+          MButton(
+            variant: .plain,
+            label: context.l10n.common.save,
+            onPressed: _save,
+          ),
           const SizedBox(width: 8),
         ],
       ),

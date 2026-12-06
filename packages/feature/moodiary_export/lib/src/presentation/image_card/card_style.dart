@@ -64,11 +64,10 @@ class ImageCardStyle {
   });
 
   factory ImageCardStyle.of(
-    ThemeData raw, {
+    MuiThemeData theme, {
     required double widthDp,
     required bool watermark,
   }) {
-    final theme = MuiTheme.viewOf(raw);
     final scheme = theme.colors;
     final typography = theme.typography;
 
@@ -87,7 +86,7 @@ class ImageCardStyle {
     final bold = typography.titleLarge.emphasized.onSurface;
 
     return ImageCardStyle(
-      brightness: raw.brightness,
+      brightness: theme.brightness,
       widthDp: widthDp,
       watermark: watermark,
       background: scheme.surfaceContainerLowest,
@@ -122,7 +121,7 @@ class ImageCardStyle {
         fontFamily: 'monospace',
         fontFamilyFallback: const ['Menlo', 'Courier New', 'monospace'],
       ),
-      codeTheme: raw.brightness == Brightness.dark
+      codeTheme: theme.brightness == Brightness.dark
           ? darkCodeTheme
           : lightCodeTheme,
     );

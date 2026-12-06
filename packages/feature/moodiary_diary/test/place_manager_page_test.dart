@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_data/moodiary_data.dart';
+import 'package:moodiary_diary/src/presentation/place/place_editor.dart';
 import 'package:moodiary_diary/src/presentation/place/place_manager_page.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -9,6 +10,15 @@ import 'package:mui/mui.dart';
 
 import 'support/place_controller_stub.dart';
 import 'support/pump.dart';
+
+class _PlaceRepository extends Fake implements PlaceRepository {
+  Place? saved;
+
+  @override
+  Future<void> insertAPlace(Place place, {bool fromSync = false}) async {
+    saved = place;
+  }
+}
 
 void main() {
   final t = DateTime.utc(2026, 9, 5);
@@ -46,7 +56,10 @@ void main() {
     stub = StubPlaceController(places);
   });
 
-  Future<void> pumpPage(WidgetTester tester) async {
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    PlaceRepository? repository,
+  }) async {
     final footprints = <String, PlaceFootprint>{
       'a': (count: 2, first: t, last: t),
       'b': (count: 1, first: t, last: t),
@@ -54,14 +67,16 @@ void main() {
     await tester.pumpWidget(
       muiTestApp(
         Builder(
-          builder: (context) => FilledButton(
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(builder: (_) => const PlaceManagerPage()),
-            ),
-            child: const Text('open manager'),
+          builder: (context) => MButton(
+            onPressed: () => Navigator.of(
+              context,
+            ).push<void>(MPageRoute(builder: (_) => const PlaceManagerPage())),
+            label: 'open manager',
           ),
         ),
         overrides: [
+          if (repository != null)
+            placeRepositoryProvider.overrideWithValue(repository),
           placeControllerProvider.overrideWith(() => stub),
           placeFootprintsProvider.overrideWithValue(AsyncData(footprints)),
         ],
@@ -76,14 +91,44 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('家门口'));
     await tester.pump();
-    await tester.tap(find.widgetWithText(TextButton, '合并'));
+    await tester.tap(find.widgetWithText(MButton, '合并'));
     await tester.pumpAndSettle();
   }
 
+  testWidgets('地点手柄把首项拖到末尾，重新打开仍按保存的顺序显示', (tester) async {
+    await pumpPage(tester);
+    final handle = find.byIcon(LucideIcons.gripHorizontal);
+    final start = tester.getCenter(handle.first);
+    final target = tester.getCenter(handle.last) + const Offset(0, 8);
+    final gesture = await tester.startGesture(start);
+    await gesture.moveBy(const Offset(0, 24));
+    await tester.pump();
+    for (var step = 1; step <= 10; step++) {
+      await gesture.moveTo(
+        Offset.lerp(start + const Offset(0, 24), target, step / 10)!,
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pumpAndSettle();
+    expect(MoodiaryKVs.placeOrder.get(), isNull);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(MoodiaryKVs.placeOrder.get(), ['b', 'c', 'a']);
+    expect(find.text('已选 1 个地点'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    stub = StubPlaceController(places);
+    await pumpPage(tester);
+    final positions = [
+      for (final name in ['家门口', '公司', '家'])
+        tester.getCenter(find.text(name)).dy,
+    ];
+    expect(positions, orderedEquals([...positions]..sort()));
+  });
+
   Future<void> confirmMerge(WidgetTester tester) async {
-    await tester.tap(find.widgetWithText(FilledButton, '合并').last);
+    await tester.tap(find.text('合并').last);
     await pumpTransition(tester);
-    await tester.tap(find.widgetWithText(FilledButton, '合并').last);
+    await tester.tap(find.text('合并').last);
     await pumpTransition(tester);
   }
 
@@ -92,6 +137,51 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('无地图时名称自动聚焦，空白阻止保存，有效名称去除首尾空格', (tester) async {
+    MoodiaryKVs.mapTileSource.set('tianditu');
+    final repository = _PlaceRepository();
+    await pumpPage(tester, repository: repository);
+    await tester.tap(find.text('家'));
+    await tester.pumpAndSettle();
+    final field = find.widgetWithText(MField, '名称');
+    final editable = tester.widget<EditableText>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    );
+    expect(editable.focusNode.hasFocus, isTrue);
+    expect(find.text('名称不能为空'), findsNothing);
+    await tester.enterText(field, '   ');
+    await tester.tap(find.text('确认'));
+    await tester.pump();
+    expect(find.text('名称不能为空'), findsOneWidget);
+    expect(repository.saved, isNull);
+    await tester.enterText(field, '  新家  ');
+    await tester.pump();
+    expect(find.text('名称不能为空'), findsNothing);
+    await tester.tap(find.text('确认'));
+    await pumpTransition(tester);
+    expect(repository.saved?.name, '新家');
+    expect(repository.saved?.id, 'a');
+    await burnToast(tester);
+  });
+
+  testWidgets('地图可用时名称不自动聚焦', (tester) async {
+    MoodiaryKVs.mapTileSource.set('osm');
+    await pumpPage(tester);
+    await tester.tap(find.text('家'));
+    await pumpTransition(tester);
+    final field = find.widgetWithText(MField, '名称');
+    expect(find.byType(PlaceMarker), findsWidgets);
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(of: field, matching: find.byType(EditableText)),
+          )
+          .focusNode
+          .hasFocus,
+      isFalse,
+    );
+  });
+
   testWidgets('长按进入多选：标题计数、合并按钮按选中数启停', (tester) async {
     await pumpPage(tester);
     expect(find.text('常用地点'), findsOneWidget);
@@ -99,8 +189,7 @@ void main() {
     await tester.longPress(find.text('家'));
     await tester.pump();
     expect(find.text('已选 1 个地点'), findsOneWidget);
-    TextButton mergeButton() =>
-        tester.widget(find.widgetWithText(TextButton, '合并'));
+    MButton mergeButton() => tester.widget(find.widgetWithText(MButton, '合并'));
     expect(mergeButton().onPressed, isNull);
 
     await tester.tap(find.text('家门口'));
@@ -132,12 +221,12 @@ void main() {
     await openMerge(tester);
     await tester.tap(find.widgetWithText(MSheetOptionTile<String>, '家门口'));
     await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, '合并').last);
+    await tester.tap(find.text('合并').last);
     await pumpTransition(tester);
 
     expect(find.text('「家门口」将合并 2 个地点，3 篇日记随之指向它，原地点会被删除。'), findsOneWidget);
     expect(stub.merged, isNull);
-    await tester.tap(find.widgetWithText(FilledButton, '合并').last);
+    await tester.tap(find.text('合并').last);
     await pumpTransition(tester);
 
     expect(stub.merged!.keptId, 'b');
@@ -166,7 +255,8 @@ void main() {
     expect(find.text('已合并为「家」'), findsOneWidget);
     expect(find.text('常用地点'), findsOneWidget);
 
-    await tester.tap(find.byType(BackButton));
+    final strings = tester.element(find.byType(MAppBar)).muiL10n;
+    await tester.tap(find.bySemanticsLabel(strings.back));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
@@ -217,7 +307,7 @@ void main() {
     await openMerge(tester);
 
     expect(find.text('合并地点'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, '取消'));
+    await tester.tap(find.text('取消').hitTestable());
     await tester.pumpAndSettle();
 
     expect(find.text('合并地点'), findsNothing);
@@ -227,7 +317,7 @@ void main() {
 
   testWidgets('搜索后进多选：看不见的查询不留在背后，列表恢复全量', (tester) async {
     await pumpPage(tester);
-    await tester.enterText(find.byType(TextField), '家');
+    await tester.enterText(find.byType(MField), '家');
     await tester.pump();
     expect(find.text('公司'), findsNothing);
 
@@ -235,16 +325,16 @@ void main() {
     await tester.pump();
     expect(find.text('已选 1 个地点'), findsOneWidget);
 
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(MField), findsNothing);
     expect(find.text('公司'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await tester.tap(find.widgetWithText(MButton, '取消'));
     await tester.pump();
     expect(find.text('常用地点'), findsOneWidget);
     expect(find.text('公司'), findsOneWidget);
 
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller?.text ?? '',
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
       isEmpty,
     );
   });
