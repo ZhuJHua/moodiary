@@ -43,7 +43,7 @@ class _AssistantNotesPageState extends State<AssistantNotesPage> {
         children: [
           Text(
             l10n.assistant.notesLede,
-            style: context.theme.typography.bodySmall.onSurfaceVariant,
+            style: context.theme.typography.bodySmall.textMuted,
           ),
           const SizedBox(height: 12),
           MField(

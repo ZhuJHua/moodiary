@@ -42,7 +42,6 @@ class _MToastHostState extends State<MToastHost> {
   Widget build(BuildContext context) => MSnackbarHost(
     bottomInset: widget.bottomInset,
     obscured: widget.obscured || _tasks > 0,
-    honorExplicitBottom: true,
     child: widget.child,
   );
 
@@ -62,13 +61,12 @@ class Toast {
   factory Toast() => _instance;
 
   final _hosts = <_MToastHostState>[];
-  final _legacyTasks = <MBlockingTaskHandle>[];
 
   BuildContext? get _context {
     final context =
         _hosts.lastOrNull?.widget.navigatorKey.currentState?.overlay?.context;
-    // Without a mounted MToastHost (tests, helper trees) a toast is a no-op,
-    // matching the old SmartDialog behaviour; log it so a missing host shows up.
+    // Without a mounted MToastHost (tests, helper trees) a toast is a no-op;
+    // log it so a missing host shows up.
     if (context == null) {
       debugPrint('toast ignored: no MToastHost with a mounted root Navigator.');
     }
@@ -106,21 +104,6 @@ class Toast {
       context,
       label: message ?? context.muiL10n.toastLoading,
     );
-  }
-
-  @Deprecated(
-    'Use MBlockingTask.run(context) or toast.block() and retain the handle.',
-  )
-  void loading({String? message}) => _legacyTasks.add(block(message: message));
-
-  @Deprecated('Use the task handle’s done() or MSnackbar.dismiss(context).')
-  Future<void> dismiss() async {
-    if (_legacyTasks.isNotEmpty) {
-      await _legacyTasks.removeLast().done();
-    } else {
-      final context = _context;
-      if (context != null) MSnackbar.dismiss(context);
-    }
   }
 }
 

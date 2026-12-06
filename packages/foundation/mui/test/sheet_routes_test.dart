@@ -140,12 +140,12 @@ void main() {
           final fill = tester.widget<ColoredBox>(
             find.ancestor(of: panel, matching: find.byType(ColoredBox)).first,
           );
-          expect(fill.color, context.theme.colors.surfaceContainer);
+          expect(fill.color, context.theme.colors.raised);
           expect(rect, Rect.fromLTWH(0, 700, width, 100));
         } else if (name == 'anchored') {
           expect(
             MSurface.backgroundColorOf(context),
-            context.theme.colors.surfaceContainerHigh,
+            context.theme.colors.raised,
           );
           expect(
             rect,
@@ -154,7 +154,7 @@ void main() {
         } else {
           expect(
             MSurface.backgroundColorOf(context),
-            context.theme.colors.surfaceContainer,
+            context.theme.colors.raised,
           );
           expect(rect.center, Offset(width / 2, 400 + 8));
           expect(rect.width, 320);

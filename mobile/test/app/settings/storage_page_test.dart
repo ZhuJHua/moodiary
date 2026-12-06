@@ -71,13 +71,10 @@ void main() {
           syncOperationBusyProvider.overrideWith((ref) => busy),
         ],
         child: TranslationProvider(
-          child: MuiTestApp(
-            locale: const Locale('zh'),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(disableAnimations: true),
-              child: child!,
-            ),
-            home: const StoragePage(),
+          child: const MuiTestApp(
+            locale: Locale('zh'),
+            disableAnimations: true,
+            home: StoragePage(),
           ),
         ),
       ),
@@ -192,7 +189,7 @@ void main() {
   );
 
   testWidgets(
-    'safe selection cleans immediately without a confirmation sheet',
+    'safe selection cleans immediately without a confirmation alert',
     (tester) async {
       final cache = File('${root.path}/cache.bin')
         ..writeAsBytesSync(List.filled(1024, 0));
@@ -227,12 +224,12 @@ void main() {
       expect(_checkboxTiles(), findsNothing);
       expect(find.text('已清理'), findsNothing);
       expect(scans, 2);
-      expect(find.byType(MSheetScaffold<bool>), findsNothing);
+      expect(find.text('清理 1 项？'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets('careful selection opens a sheet, cancel keeps files', (
+  testWidgets('careful selection opens an alert, cancel keeps files', (
     tester,
   ) async {
     final container = await show(tester, kind: .legacyBackup);
@@ -244,13 +241,6 @@ void main() {
     expect(find.text('旧版数据库备份删除后无法恢复'), findsOneWidget);
     expect(find.byType(MNoticeItem), findsOneWidget);
     expect(find.byIcon(LucideIcons.triangleAlert), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(MSheetScaffold<bool>),
-        matching: find.byType(MListDivider),
-      ),
-      findsOneWidget,
-    );
     expect(container.read(storageSelectionProvider).cleaning, isFalse);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();

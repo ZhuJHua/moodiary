@@ -11,7 +11,6 @@ void main() {
       final end = buildMuiTheme(brightness: .dark, onMedia: MColors.black);
       MuiTypography override() => MuiTypography(
         colors: end.colors,
-        onMedia: end.onMedia,
         platform: end.platform,
         font: const MuiFontConfig(
           family: 'Diary',
@@ -30,16 +29,13 @@ void main() {
       expect(custom, equal);
       expect(custom.hashCode, equal.hashCode);
       expect(custom.copyWith(), custom);
-      final recolored = custom.copyWith(
-        colors: start.colors,
-        tokens: start.tokens,
-      );
+      final recolored = custom.copyWith(colors: start.colors);
+      expect(recolored.typography.bodySmall.text.color, start.colors.text);
       expect(
-        recolored.typography.bodySmall.onSurface.color,
-        start.colors.onSurface,
+        recolored.typography.bodySmall.onMedia.color,
+        start.colors.onMedia,
       );
-      expect(recolored.typography.bodySmall.onMedia.color, start.onMedia);
-      expect(recolored.typography.bodySmall.primary.fontVariations, [
+      expect(recolored.typography.bodySmall.accentText.fontVariations, [
         const FontVariation('wght', 350),
       ]);
       for (final t in [.25, .5, .75]) {
@@ -49,8 +45,8 @@ void main() {
           final last = custom.typography.byLevel(name);
           final current = frame.typography.byLevel(name);
           expect(
-            current.primary,
-            TextStyle.lerp(first.primary, last.primary, t),
+            current.accentText,
+            TextStyle.lerp(first.accentText, last.accentText, t),
             reason: '$name $t',
           );
           expect(
@@ -140,13 +136,13 @@ void main() {
       final theme = buildMuiTheme(brightness: brightness);
       expect(MuiTypography.levels, expected.keys.toList());
       for (final entry in expected.entries) {
-        final style = theme.typography.byLevel(entry.key).onSurface;
+        final style = theme.typography.byLevel(entry.key).text;
         expect(
           (style.fontSize, style.height, style.letterSpacing, style.fontWeight),
           entry.value,
           reason: entry.key,
         );
-        expect(style.color, theme.colors.onSurface, reason: entry.key);
+        expect(style.color, theme.colors.text, reason: entry.key);
         expect(style.fontVariations, [
           FontVariation('wght', entry.value.$4.value.toDouble()),
         ], reason: entry.key);
@@ -158,8 +154,8 @@ void main() {
       final mui = buildMuiTheme(brightness: brightness);
       for (final level in MuiTypography.levels) {
         final typography = mui.typography;
-        final base = typography.byLevel(level).onSurface;
-        final emphasized = typography.byLevel(level).emphasized.onSurface;
+        final base = typography.byLevel(level).text;
+        final emphasized = typography.byLevel(level).emphasized.text;
         expect(emphasized.fontSize, base.fontSize, reason: '$level 字号被改了');
         expect(emphasized.height, base.height, reason: '$level 行高被改了');
         expect(
@@ -178,7 +174,7 @@ void main() {
     });
   }
 
-  testWidgets('链式用法：context.theme.typography.titleLarge.onSurfaceVariant', (
+  testWidgets('链式用法：context.theme.typography.titleLarge.textMuted', (
     tester,
   ) async {
     final mui = buildMuiTheme(brightness: Brightness.light);
@@ -189,18 +185,19 @@ void main() {
         theme: mui,
         home: Builder(
           builder: (context) {
-            style = context.theme.typography.titleLarge.onSurfaceVariant;
-            emphasized = context.theme.typography.bodyMedium.emphasized.primary;
+            style = context.theme.typography.titleLarge.textMuted;
+            emphasized =
+                context.theme.typography.bodyMedium.emphasized.accentText;
             return const SizedBox();
           },
         ),
       ),
     );
-    expect(style.color, mui.colors.onSurfaceVariant);
+    expect(style.color, mui.colors.textMuted);
     expect(style.fontSize, 22);
     expect(style.fontWeight, FontWeight.w400);
 
-    expect(emphasized.color, mui.colors.primary);
+    expect(emphasized.color, mui.colors.accentText);
     expect(emphasized.fontSize, 14);
     expect(emphasized.fontWeight, FontWeight.w600);
     expect(emphasized.fontVariations, [const FontVariation('wght', 600)]);
@@ -224,6 +221,6 @@ void main() {
     );
     expect(seen.colors, mui.colors);
     expect(seen.tokens, mui.tokens);
-    expect(seen.colors.primary, const Color(0xFF000000));
+    expect(seen.colors.accent, const Color(0xFF000000));
   });
 }

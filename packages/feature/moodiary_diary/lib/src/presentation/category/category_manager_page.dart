@@ -38,7 +38,15 @@ class _CategoryManagerPageState extends ConsumerState<CategoryManagerPage> {
       body: async.buildLoading(
         data: (categories) {
           if (categories.isEmpty) {
-            return _Empty(onAdd: _onAddCategory);
+            return MEmptyState(
+              icon: LucideIcons.folder,
+              title: context.l10n.diary.categoryEmpty,
+              action: MButton(
+                label: context.l10n.diary.categoryNew,
+                onPressed: _onAddCategory,
+                icon: const Icon(LucideIcons.plus),
+              ),
+            );
           }
           final q = _query.trim().toLowerCase();
           final filtered = q.isEmpty
@@ -193,39 +201,7 @@ class _NoMatch extends StatelessWidget {
     return Center(
       child: Text(
         context.l10n.diary.categoryNoMatch,
-        style: context.theme.typography.bodyMedium.onSurfaceVariant,
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  final VoidCallback onAdd;
-  const _Empty({required this.onAdd});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: .min,
-        children: [
-          Icon(
-            LucideIcons.folder,
-            size: 48,
-            color: context.theme.colors.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            context.l10n.diary.categoryEmpty,
-            style: context.theme.typography.titleMedium.onSurface,
-          ),
-          const SizedBox(height: 8),
-          MButton(
-            label: context.l10n.diary.categoryNew,
-            onPressed: onAdd,
-            icon: const Icon(LucideIcons.plus),
-          ),
-        ],
+        style: context.theme.typography.bodyMedium.textMuted,
       ),
     );
   }

@@ -201,6 +201,8 @@ class _SetPasswordSheetState extends ConsumerState<_SetPasswordSheet> {
   @override
   Widget build(BuildContext context) {
     return MSheetScaffold<void>(
+      icon: LucideIcons.lockKeyhole,
+      title: context.l10n.lock.title,
       child: Padding(
         padding: const .symmetric(vertical: 8),
         child: LockPinPad(

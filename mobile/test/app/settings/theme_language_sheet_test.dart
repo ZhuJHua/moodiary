@@ -117,14 +117,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<Route<dynamic>> open(WidgetTester tester, String title) async {
+  Future<Route<dynamic>> open(
+    WidgetTester tester,
+    String title,
+    IconData icon,
+  ) async {
     final entry = find.text(title);
     await tester.ensureVisible(entry);
     final count = observer.pushed.length;
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(observer.pushed, hasLength(count + 1));
-    expect(find.byType(MSheetScaffold<void>), findsOneWidget);
+    final sheet = tester.widget<MSheetScaffold<void>>(
+      find.byType(MSheetScaffold<void>),
+    );
+    expect(sheet.title, title);
+    expect(sheet.icon, icon);
     return observer.pushed.last;
   }
 
@@ -159,13 +167,17 @@ void main() {
         l10n.app.themeModeLight,
         l10n.app.themeModeDark,
       ];
-      final first = await open(tester, l10n.app.themeMode);
+      final first = await open(tester, l10n.app.themeMode, LucideIcons.sunMoon);
       checkOptions(labels, 0);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(observer.popped, [first]);
       expect(store.writes, isEmpty);
-      final second = await open(tester, l10n.app.themeMode);
+      final second = await open(
+        tester,
+        l10n.app.themeMode,
+        LucideIcons.sunMoon,
+      );
       final option = find.descendant(
         of: find.byType(MSheetScaffold<void>),
         matching: find.text(labels[mode.index]),
@@ -193,14 +205,22 @@ void main() {
         l10n.app.languageSimplifiedChinese,
         l10n.app.languageEnglish,
       ];
-      final first = await open(tester, l10n.app.language);
+      final first = await open(
+        tester,
+        l10n.app.language,
+        LucideIcons.languages,
+      );
       checkOptions(labels, 0);
       final sheet = find.byType(MSheetScaffold<void>);
       await tester.tap(find.text(tester.element(sheet).muiL10n.cancel));
       await tester.pumpAndSettle();
       expect(observer.popped, [first]);
       expect(store.writes, isEmpty);
-      final second = await open(tester, l10n.app.language);
+      final second = await open(
+        tester,
+        l10n.app.language,
+        LucideIcons.languages,
+      );
       await tester.tap(
         find.descendant(of: sheet, matching: find.text(labels[language.index])),
       );

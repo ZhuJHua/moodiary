@@ -143,7 +143,7 @@ void main() {
         node.getSemanticsData().hasAction(ui.SemanticsAction.longPress),
         isTrue,
       );
-      expect(IconTheme.of(context).color, context.theme.onMedia);
+      expect(IconTheme.of(context).color, context.theme.colors.onMedia);
       final debug = FastTileImageView.debugOverlay;
       final initial = debug.value;
       addTearDown(() => debug.value = initial);

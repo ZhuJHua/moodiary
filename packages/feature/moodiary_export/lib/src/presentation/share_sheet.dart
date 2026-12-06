@@ -17,7 +17,7 @@ Future<void> showDiaryShareSheet(BuildContext context, String diaryId) async {
   );
   final needsFont = settings.pdf.eastAsiaFont.isEmpty;
 
-  final format = await MSheet.picker<ExportFormat>(
+  final format = await MSheet.actions<ExportFormat>(
     context,
     title: l10n.share.sheetTitle,
     subtitle: l10n.share.sheetSubtitle,

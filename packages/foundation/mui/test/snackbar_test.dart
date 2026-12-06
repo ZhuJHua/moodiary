@@ -55,7 +55,7 @@ void main() {
       expect(notice.theme.brightness, dark.brightness);
       expect(
         tester.widget<Text>(find.text('notice')).style!.color,
-        dark.colors.onSurfaceVariant,
+        dark.colors.textMuted,
       );
       close();
       await tester.pumpAndSettle();
@@ -406,7 +406,6 @@ void main() {
       tester.element(find.byType(MScaffold)),
       message: 'compact',
       duration: null,
-      bottom: 400,
     );
     await tester.pumpAndSettle();
     final bar = find

@@ -123,7 +123,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
                       _scopeCount == null
                           ? l10n.export.counting
                           : l10n.export.entryCount(count: _scopeCount!),
-                      style: theme.typography.bodySmall.onSurfaceVariant,
+                      style: theme.typography.bodySmall.textMuted,
                     ),
                     const Icon(LucideIcons.chevronRight),
                   ],
@@ -536,7 +536,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
               child: Text(
                 blocked,
                 textAlign: .center,
-                style: context.theme.typography.bodySmall.error,
+                style: context.theme.typography.bodySmall.dangerText,
               ),
             ),
           if (_running && _progress != null) _progressBar(_progress!, l10n),
@@ -608,7 +608,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
           Text(
             label,
             textAlign: .center,
-            style: context.theme.typography.bodySmall.onSurfaceVariant,
+            style: context.theme.typography.bodySmall.textMuted,
           ),
           const SizedBox(height: 6),
           MProgressBar(
@@ -724,7 +724,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
       return;
     }
 
-    final choice = await MSheet.picker<int>(
+    final choice = await MSheet.actions<int>(
       context,
       title: l10n.export.generated,
       icon: LucideIcons.image,

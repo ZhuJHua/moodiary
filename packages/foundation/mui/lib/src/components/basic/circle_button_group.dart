@@ -32,7 +32,7 @@ class MCircleButtonGroup extends StatelessWidget {
     const shape = StadiumBorder();
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: theme.overlay,
+        color: theme.colors.overlay,
         shape: shape,
         shadows: theme.elevations.high,
       ),
@@ -69,7 +69,7 @@ class MCircleButtonGroup extends StatelessWidget {
                           size: theme.density.mode == MuiInputMode.pointer
                               ? theme.density.icon
                               : size * 0.45,
-                          color: scheme.onSurface,
+                          color: scheme.text,
                         ),
                         child: Center(child: item.icon),
                       ),

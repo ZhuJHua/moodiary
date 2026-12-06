@@ -36,8 +36,8 @@ class DiaryCitationCard extends StatelessWidget {
     final typography = context.theme.typography;
     final muted = state != .ready;
     final accent = muted
-        ? scheme.outlineVariant
-        : mood?.colorOf(context) ?? scheme.outlineVariant;
+        ? scheme.divider
+        : mood?.colorOf(context) ?? scheme.divider;
 
     final Widget body = switch (state) {
       .loading => Column(
@@ -53,7 +53,7 @@ class DiaryCitationCard extends StatelessWidget {
         l10n.diary.linkNotFound,
         maxLines: 1,
         overflow: .ellipsis,
-        style: typography.bodySmall.onSurfaceVariant,
+        style: typography.bodySmall.textMuted,
       ),
       .recycled || .ready => Column(
         crossAxisAlignment: .start,
@@ -68,17 +68,17 @@ class DiaryCitationCard extends StatelessWidget {
               if (time case final t?)
                 Text(
                   TimeFormat.monthDay(t),
-                  style: typography.labelSmall.onSurfaceVariant,
+                  style: typography.labelSmall.textMuted,
                 ),
               if (state == .recycled) ...[
                 const SizedBox(width: 6),
                 Text(
                   l10n.diary.citationRecycled,
-                  style: typography.labelSmall.onSurfaceVariant,
+                  style: typography.labelSmall.textMuted,
                 ),
               ] else if (qweatherIcon(weatherIcon) case final icon?) ...[
                 const SizedBox(width: 5),
-                Icon(icon, size: 12, color: scheme.onSurfaceVariant),
+                Icon(icon, size: 12, color: scheme.textMuted),
               ],
             ],
           ),
@@ -89,8 +89,8 @@ class DiaryCitationCard extends StatelessWidget {
               maxLines: 1,
               overflow: .ellipsis,
               style: muted
-                  ? typography.bodySmall.onSurfaceVariant
-                  : typography.bodySmall.onSurface,
+                  ? typography.bodySmall.textMuted
+                  : typography.bodySmall.text,
             ),
           ],
         ],
@@ -121,7 +121,7 @@ class DiaryCitationCard extends StatelessWidget {
                     child: Icon(
                       LucideIcons.x,
                       size: 16,
-                      color: scheme.onSurfaceVariant,
+                      color: scheme.textMuted,
                     ),
                   ),
                 ),
@@ -136,7 +136,7 @@ class DiaryCitationCard extends StatelessWidget {
     width: width,
     height: 10,
     decoration: BoxDecoration(
-      color: scheme.surfaceContainerHighest,
+      color: scheme.fillStronger,
       borderRadius: MuiRadius.sm,
     ),
   );

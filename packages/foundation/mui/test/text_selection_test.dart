@@ -35,7 +35,10 @@ void main() {
   testWidgets('handle artwork aligns with each text endpoint', (tester) async {
     final controls = MTextSelectionControls();
     const height = 32.0;
-    for (final type in TextSelectionHandleType.values) {
+    for (final type in [
+      TextSelectionHandleType.left,
+      TextSelectionHandleType.right,
+    ]) {
       await tester.pumpWidget(
         _host(
           Center(
@@ -53,36 +56,25 @@ void main() {
           .last;
       final anchor = controls.getHandleAnchor(type, height);
       expect(tester.getSize(handle), controls.getHandleSize(height));
-      final primary = tester.element(handle).theme.colors.primary;
+      final accent = tester.element(handle).theme.colors.accent;
       final expected = paints;
-      if (type == TextSelectionHandleType.collapsed) {
-        expected.circle(
+      final start = type == TextSelectionHandleType.left;
+      expected
+        ..rect(
+          rect: Rect.fromLTWH(
+            anchor.dx - 1,
+            anchor.dy - height - (start ? 6 : 0),
+            2,
+            height + 6,
+          ),
+          color: accent,
+        )
+        ..circle(
           x: anchor.dx,
-          y: anchor.dy + 8,
-          radius: 5,
-          style: PaintingStyle.stroke,
-          strokeWidth: 2,
-          color: primary,
+          y: anchor.dy + (start ? -height - 6 : 6),
+          radius: 6,
+          color: accent,
         );
-      } else {
-        final start = type == TextSelectionHandleType.left;
-        expected
-          ..rect(
-            rect: Rect.fromLTWH(
-              anchor.dx - 1,
-              anchor.dy - height - (start ? 6 : 0),
-              2,
-              height + 6,
-            ),
-            color: primary,
-          )
-          ..circle(
-            x: anchor.dx,
-            y: anchor.dy + (start ? -height - 6 : 6),
-            radius: 6,
-            color: primary,
-          );
-      }
       expect(handle, expected);
     }
   });

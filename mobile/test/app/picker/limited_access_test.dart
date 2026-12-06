@@ -160,8 +160,8 @@ void main() {
               ) as AssetPicker).builder
               as MoodiaryPickerDelegate;
       final colors = delegate.theme.colorScheme;
-      expect(colors.primary, skin.colors.primary);
-      expect(colors.surface, skin.colors.surface);
+      expect(colors.primary, skin.colors.accent);
+      expect(colors.surface, skin.colors.background);
       expect(colors.brightness, skin.brightness);
       expect(delegate.theme.platform, skin.platform);
       await tester.tap(manage);

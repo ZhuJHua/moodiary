@@ -23,22 +23,19 @@ class MNoticeItem extends StatelessWidget {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: theme.colors.surfaceContainerHigh,
+            color: theme.colors.fillStrong,
             borderRadius: .circular(theme.radii.md),
           ),
-          child: Icon(icon, size: 20, color: theme.colors.onSurfaceVariant),
+          child: Icon(icon, size: 20, color: theme.colors.textMuted),
         ),
         Expanded(
           child: Column(
             crossAxisAlignment: .start,
             mainAxisSize: .min,
             children: [
-              Text(title, style: theme.typography.titleSmall.onSurface),
+              Text(title, style: theme.typography.titleSmall.text),
               if (body != null)
-                Text(
-                  body!,
-                  style: theme.typography.bodyMedium.onSurfaceVariant,
-                ),
+                Text(body!, style: theme.typography.bodyMedium.textMuted),
             ],
           ),
         ),

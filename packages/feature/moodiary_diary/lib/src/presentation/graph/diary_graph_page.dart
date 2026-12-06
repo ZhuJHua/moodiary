@@ -75,12 +75,12 @@ class GraphEmptyState extends StatelessWidget {
           SizedBox(
             width: 120,
             height: 88,
-            child: CustomPaint(painter: _EmptyGlyph(cs.outlineVariant)),
+            child: CustomPaint(painter: _EmptyGlyph(cs.divider)),
           ),
           const SizedBox(height: 20),
           Text(
             context.l10n.diary.graphEmptyTitle,
-            style: theme.typography.titleMedium.onSurface,
+            style: theme.typography.titleMedium.text,
           ),
           const SizedBox(height: 8),
           Padding(
@@ -88,7 +88,7 @@ class GraphEmptyState extends StatelessWidget {
             child: Text(
               context.l10n.diary.graphEmptyDesc,
               textAlign: .center,
-              style: theme.typography.bodySmall.onSurfaceVariant,
+              style: theme.typography.bodySmall.textMuted,
             ),
           ),
           const SizedBox(height: 24),
@@ -353,7 +353,7 @@ class _GraphViewState extends ConsumerState<_GraphView> {
                   accentColor: categoryColorOf(colorValue: c.color, id: c.id),
                 ),
             ],
-            fadeColor: theme.colors.surface,
+            fadeColor: theme.colors.background,
           ),
         ),
         Expanded(
@@ -389,7 +389,7 @@ class _GraphViewState extends ConsumerState<_GraphView> {
                             nodes: scene.nodeCount,
                             edges: scene.edgeCount,
                           ),
-                          style: theme.typography.labelSmall.onSurfaceVariant,
+                          style: theme.typography.labelSmall.textMuted,
                         ),
                       ),
                     ),
@@ -603,13 +603,10 @@ class _SheetGroup extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icon, size: 16, color: theme.colors.onSurfaceVariant),
+            Icon(icon, size: 16, color: theme.colors.textMuted),
             const SizedBox(width: 6),
             Flexible(
-              child: Text(
-                label,
-                style: theme.typography.titleSmall.onSurfaceVariant,
-              ),
+              child: Text(label, style: theme.typography.titleSmall.textMuted),
             ),
           ],
         ),
@@ -656,15 +653,11 @@ class _FilteredEmpty extends StatelessWidget {
       child: Column(
         mainAxisSize: .min,
         children: [
-          Icon(
-            LucideIcons.filterX,
-            size: 40,
-            color: theme.colors.onSurfaceVariant,
-          ),
+          Icon(LucideIcons.filterX, size: 40, color: theme.colors.textMuted),
           const SizedBox(height: 12),
           Text(
             context.l10n.diary.graphFilterEmpty,
-            style: theme.typography.bodyMedium.onSurfaceVariant,
+            style: theme.typography.bodyMedium.textMuted,
           ),
           const SizedBox(height: 8),
           MButton(

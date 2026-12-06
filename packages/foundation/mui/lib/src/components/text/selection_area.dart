@@ -10,7 +10,7 @@ class MSelectionArea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultSelectionStyle.merge(
-    selectionColor: context.theme.colors.primary.withValues(alpha: .28),
+    selectionColor: context.theme.colors.selection,
     child: SelectableRegion(
       selectionControls: switch (context.theme.platform) {
         .macOS || .windows || .linux => _desktopControls,

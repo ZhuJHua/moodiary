@@ -4,10 +4,37 @@ import 'package:flutter/physics.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 import 'package:mui/mui.dart';
 
+import 'package:mui/src/themes/color/accent_scale.dart';
+
 import 'glass_platform.dart';
 
 const double _kBarTopPadding = 20;
 const double _kBarHeight = 64;
+
+final _selectedLabelColors = Expando<Color>();
+
+/// The selected label sits on the indicator pill, darker than the page, so the
+/// accent text is guarded against that blend rather than the plain surfaces.
+@visibleForTesting
+Color selectedLabelColor(MuiColors colors) =>
+    _selectedLabelColors[colors] ??= _resolveSelectedLabelColor(colors);
+
+Color _resolveSelectedLabelColor(MuiColors colors) {
+  final pill = Color.alphaBlend(
+    colors.text.withValues(alpha: _kIndicatorAlpha),
+    colors.background,
+  );
+  return Color(
+    guardContrast(
+      colors.accentText.toARGB32(),
+      [pill.toARGB32()],
+      4.5,
+      dark: colors.brightness == Brightness.dark,
+    ),
+  );
+}
+
+const double _kIndicatorAlpha = .16;
 
 class MGlassNavDestination {
   final Widget icon;
@@ -53,8 +80,8 @@ class MGlassNavBar extends StatelessWidget {
           quality: liquid.GlassQuality.premium,
           iconSize: 25,
           iconLabelSpacing: 2,
-          selectedIconColor: colors.primary,
-          selectedLabelColor: colors.primary,
+          selectedIconColor: colors.accentText,
+          selectedLabelColor: selectedLabelColor(colors),
           tabs: [
             for (final destination in destinations)
               liquid.GlassTab(icon: destination.icon, label: destination.label),
@@ -71,6 +98,7 @@ class MGlassNavBar extends StatelessWidget {
                           excludeFromSemantics: true,
                           child: action.icon,
                         ),
+                  iconColor: colors.accentText,
                   label: tooltip ?? '',
                   onTap: action.onPressed ?? () {},
                   enabled: action.onPressed != null,
@@ -183,7 +211,7 @@ class _MGlassNavBarCommonState extends State<_MGlassNavBarCommon>
                   id: _NavBarSlot.indicator,
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
-                      color: scheme.primary.withValues(alpha: 0.16),
+                      color: scheme.text.withValues(alpha: _kIndicatorAlpha),
                       shape: const StadiumBorder(),
                     ),
                   ),
@@ -312,7 +340,8 @@ class _Tab extends StatelessWidget {
     final theme = context.theme;
     final label = theme.typography.labelSmall;
     final inheritedStyle = DefaultTextStyle.of(context).style;
-    final labelStyle = (selected ? label.emphasized : label).onSurface.copyWith(
+    final labelStyle = (selected ? label.emphasized : label).text.copyWith(
+      color: selected ? selectedLabelColor(theme.colors) : null,
       height: inheritedStyle.height,
       letterSpacing: inheritedStyle.letterSpacing,
     );
@@ -335,8 +364,8 @@ class _Tab extends StatelessWidget {
                     data: IconThemeData(
                       size: 25,
                       color: selected
-                          ? theme.colors.primary
-                          : theme.colors.onSurface,
+                          ? theme.colors.accentText
+                          : theme.colors.text,
                     ),
                     child: destination.icon,
                   ),
@@ -412,7 +441,7 @@ class _ActionButtonState extends State<_ActionButton>
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
+    final theme = context.theme;
     final action = widget.action;
     final onPressed = action.onPressed;
     final tooltip = action.tooltip;
@@ -428,7 +457,12 @@ class _ActionButtonState extends State<_ActionButton>
         scale: animate ? _scale : const AlwaysStoppedAnimation(1.0),
         child: MGlassContainer.circle(
           child: IconTheme.merge(
-            data: IconThemeData(size: 24, color: scheme.onSurface),
+            data: IconThemeData(
+              size: 24,
+              color: onPressed == null
+                  ? theme.disabledForeground
+                  : theme.colors.accentText,
+            ),
             child: Center(child: action.icon),
           ),
         ),

@@ -136,7 +136,7 @@ class _LockPinPadState extends State<LockPinPad>
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    final displayLarge = context.theme.typography.displayLarge.onSurface;
+    final displayLarge = context.theme.typography.displayLarge.text;
     final dotSize = displayLarge.fontSize! * displayLarge.height!;
     return Focus(
       autofocus:
@@ -169,10 +169,7 @@ class _LockPinPadState extends State<LockPinPad>
       child: Column(
         mainAxisSize: .min,
         children: [
-          Text(
-            widget.title,
-            style: context.theme.typography.titleMedium.onSurface,
-          ),
+          Text(widget.title, style: context.theme.typography.titleMedium.text),
           const SizedBox(height: 24),
           AnimatedBuilder(
             animation: _shake,
@@ -194,9 +191,7 @@ class _LockPinPadState extends State<LockPinPad>
                     height: 14,
                     decoration: BoxDecoration(
                       shape: .circle,
-                      color: filled
-                          ? scheme.onSurface
-                          : scheme.surfaceContainerHighest,
+                      color: filled ? scheme.text : scheme.fillStronger,
                     ),
                   ),
                 );
@@ -231,7 +226,7 @@ class _LockPinPadState extends State<LockPinPad>
                         icon: widget.biometricIcon,
                         onTap: widget.onBiometric ?? () {},
                         size: dotSize,
-                        color: scheme.primary,
+                        color: scheme.accentText,
                         iconSize: 28,
                       )
                     : SizedBox(width: dotSize, height: dotSize),
@@ -254,7 +249,7 @@ class _LockPinPadState extends State<LockPinPad>
             opacity: widget.error == null ? 0 : 1,
             child: Text(
               widget.error ?? ' ',
-              style: context.theme.typography.bodySmall.error,
+              style: context.theme.typography.bodySmall.dangerText,
             ),
           ),
         ],
@@ -279,7 +274,7 @@ class _NumButton extends StatelessWidget {
     final scheme = context.theme.colors;
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: scheme.surfaceContainerHighest,
+        color: scheme.fillStronger,
         shape: const CircleBorder(),
       ),
       child: MInkWell(
@@ -291,7 +286,7 @@ class _NumButton extends StatelessWidget {
           child: Center(
             child: Text(
               label,
-              style: context.theme.typography.displaySmall.onSurface,
+              style: context.theme.typography.displaySmall.text,
             ),
           ),
         ),
@@ -325,7 +320,7 @@ class _IconButton extends StatelessWidget {
         child: Icon(
           icon,
           size: iconSize,
-          color: color ?? context.theme.colors.onSurface,
+          color: color ?? context.theme.colors.text,
         ),
       ),
     );

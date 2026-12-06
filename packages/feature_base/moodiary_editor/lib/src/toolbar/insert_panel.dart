@@ -94,9 +94,7 @@ class _Section extends StatelessWidget {
           padding: const .only(left: 2),
           child: Text(
             title,
-            style: typo.labelMedium.withColor(
-              context.theme.colors.onSurfaceVariant,
-            ),
+            style: typo.labelMedium.withColor(context.theme.colors.textMuted),
           ),
         ),
         Row(
@@ -143,14 +141,14 @@ class _Tile extends StatelessWidget {
                 color: panelGroupColor(context),
                 borderRadius: .circular(14),
               ),
-              child: Icon(item.icon, size: 21, color: colors.onSurface),
+              child: Icon(item.icon, size: 21, color: colors.text),
             ),
             Text(
               label,
               maxLines: 1,
               overflow: .ellipsis,
               style: context.theme.typography.labelMedium.withColor(
-                colors.onSurface,
+                colors.text,
               ),
             ),
           ],

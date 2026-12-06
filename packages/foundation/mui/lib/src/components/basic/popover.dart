@@ -4,21 +4,15 @@ const double _kMenuScreenPadding = 12;
 const double _kMenuAnchorGap = 6;
 
 class MPopover extends StatelessWidget {
-  const MPopover({
-    super.key,
-    required this.child,
-    this.backgroundColor,
-    this.borderRadius,
-  });
+  const MPopover({super.key, required this.child});
   final Widget child;
-  final Color? backgroundColor;
-  final double? borderRadius;
 
   static Future<T?> show<T>(
     BuildContext context, {
     required Object anchor,
     required WidgetBuilder builder,
     bool barrierDismissible = true,
+    VoidCallback? onBarrierTap,
     bool rootNavigator = false,
     bool side = false,
     bool touchMenuAnchor = false,
@@ -55,6 +49,7 @@ class MPopover extends StatelessWidget {
       _PopoverRoute<T>(
         style: style,
         barrierDismissible: barrierDismissible,
+        onBarrierTap: onBarrierTap,
         barrierLabel: MuiLocalizations.of(
           context,
           allowFallback: true,
@@ -103,9 +98,8 @@ class MPopover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MSurface.floating(
-      level: .high,
-      color: backgroundColor,
-      radius: borderRadius ?? context.theme.containerRadius(.modal),
+      level: .raised,
+      radius: context.theme.containerRadius(.modal),
       child: child,
     );
   }
@@ -114,6 +108,7 @@ class MPopover extends StatelessWidget {
 class _PopoverRoute<T> extends RawDialogRoute<T> {
   _PopoverRoute({
     required this.style,
+    required this.onBarrierTap,
     required super.barrierDismissible,
     required super.barrierLabel,
     required super.pageBuilder,
@@ -127,6 +122,17 @@ class _PopoverRoute<T> extends RawDialogRoute<T> {
        );
 
   final AnimationStyle? style;
+  final VoidCallback? onBarrierTap;
+
+  @override
+  Widget buildModalBarrier() => onBarrierTap == null
+      ? super.buildModalBarrier()
+      : ModalBarrier(
+          dismissible: barrierDismissible,
+          onDismiss: onBarrierTap,
+          semanticsLabel: barrierLabel,
+          barrierSemanticsDismissible: semanticsDismissible,
+        );
 
   @override
   Duration get reverseTransitionDuration =>

@@ -24,20 +24,20 @@ enum MoodPalette {
       context.dependOnInheritedWidgetOfExactType<MoodPaletteScope>()?.palette ??
       classic;
 
-  Color color(DiaryMood mood, MuiColors colorScheme) => colorScheme.harmonize(
-    Color((colorScheme.brightness == .dark ? _dark : _light)[mood.index]),
-  );
+  Color color(DiaryMood mood, MuiColors colorScheme) =>
+      Color((colorScheme.brightness == .dark ? _dark : _light)[mood.index]);
 
   Color onColor(DiaryMood mood, MuiColors colorScheme) =>
-      Color.lerp(color(mood, colorScheme), const Color(0xFF000000), 0.75)!;
+      Color.lerp(color(mood, colorScheme), const Color(0xFF000000), 0.76)!;
 
-  // Small text on the fill: a near-black of the same hue on light fills,
-  // white on dark ones, split where both reach the same contrast.
+  // Black and white have equal contrast at luminance 0.179. On lighter
+  // fills, keep a hint of the mood color in the dark label.
   Color textColor(DiaryMood mood, MuiColors colorScheme) {
     final fill = color(mood, colorScheme);
-    return fill.computeLuminance() > 0.179
-        ? Color.lerp(fill, const Color(0xFF000000), 0.9)!
-        : const Color(0xFFFFFFFF);
+    final foreground = MColors.readableOn(fill);
+    return foreground == MColors.black
+        ? Color.lerp(fill, foreground, 0.9)!
+        : foreground;
   }
 
   String label(BuildContext context) => switch (this) {

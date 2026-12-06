@@ -87,6 +87,8 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
       child: _buildChoices(source, tiandituKey),
       builder: (context, child) =>
           MSheetScaffold<({String keptId, String name})>(
+            icon: LucideIcons.merge,
+            isDestructive: true,
             title: context.l10n.diary.placeMergeSheetTitle,
             subtitle: context.l10n.diary.placeMergeSheetSubtitle(
               count: widget.candidates.length - 1,
@@ -138,21 +140,25 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
         ],
         MFormSection(context.l10n.diary.placeMergeKeepLabel),
         const SizedBox(height: 6),
-        for (final place in widget.candidates)
-          MSheetOptionTile<String>(
-            option: MSheetOption(
-              value: place.id,
-              leading: PlaceBadge(place: place, size: 32),
-              label: place.name,
-              subtitle: _candidateSubtitle(
-                place,
-                kept,
-                footprints[place.id]?.count ?? 0,
+        MListGroup(
+          children: [
+            for (final place in widget.candidates)
+              MSheetOptionTile<String>(
+                option: MSheetOption(
+                  value: place.id,
+                  leading: PlaceBadge(place: place, size: 32),
+                  label: place.name,
+                  subtitle: _candidateSubtitle(
+                    place,
+                    kept,
+                    footprints[place.id]?.count ?? 0,
+                  ),
+                ),
+                selected: place.id == _keptId,
+                onTap: () => _select(place),
               ),
-            ),
-            selected: place.id == _keptId,
-            onTap: () => _select(place),
-          ),
+          ],
+        ),
       ],
     );
   }
@@ -192,7 +198,7 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
                 ),
                 minZoom: 3,
                 maxZoom: 18,
-                backgroundColor: theme.colors.surfaceContainerHighest,
+                backgroundColor: theme.colors.fillStronger,
                 interactionOptions: const InteractionOptions(
                   flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                 ),

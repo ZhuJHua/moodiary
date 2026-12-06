@@ -5,19 +5,11 @@ const double _kHorizontalPadding = 16;
 const double _kSlotGap = 16;
 
 class MListHeader extends StatelessWidget {
-  const MListHeader({
-    super.key,
-    this.title,
-    this.titleWidget,
-    this.subtitle,
-    this.subtitleWidget,
-  }) : assert(title != null || titleWidget != null);
+  const MListHeader({super.key, required this.title, this.subtitle});
 
-  final String? title;
-  final Widget? titleWidget;
+  final String title;
 
   final String? subtitle;
-  final Widget? subtitleWidget;
 
   @override
   Widget build(BuildContext context) {
@@ -28,13 +20,16 @@ class MListHeader extends StatelessWidget {
         crossAxisAlignment: .start,
         mainAxisSize: .min,
         children: [
-          _asText(title, titleWidget, theme.typography.titleLarge.primary)!,
-          if (subtitle != null || subtitleWidget != null)
-            _asText(
-              subtitle,
-              subtitleWidget,
-              theme.typography.bodyMedium.onSurfaceVariant,
-            )!,
+          Text(
+            title,
+            style:
+                (theme.density.mode == MuiInputMode.pointer
+                        ? theme.typography.titleMedium
+                        : theme.typography.titleLarge)
+                    .text,
+          ),
+          if (subtitle case final detail?)
+            Text(detail, style: theme.typography.bodyMedium.textMuted),
         ],
       ),
     );
@@ -89,8 +84,6 @@ class MListTile extends StatelessWidget {
     this.isFirst,
     this.isLast,
     this.contentPadding,
-    this.tileColor,
-    this.shape,
     this.selected = false,
     this.canRequestFocus = true,
     this.semanticButton = true,
@@ -114,17 +107,15 @@ class MListTile extends StatelessWidget {
     required this.onChanged,
     this.busy = false,
     this.selected = false,
-    this.hoverActions = const [],
-    this.contextMenu = const [],
-  }) : assert(title != null || titleWidget != null),
+  }) : hoverActions = const [],
+       contextMenu = const [],
+       assert(title != null || titleWidget != null),
        title = title ?? '',
        _switch = true,
        trailing = null,
        onTap = null,
        onLongPress = null,
        contentPadding = null,
-       tileColor = null,
-       shape = null,
        canRequestFocus = false,
        semanticButton = false;
   const MListTile.checkbox({
@@ -139,9 +130,9 @@ class MListTile extends StatelessWidget {
     required bool this.value,
     required this.onChanged,
     this.selected = false,
-    this.hoverActions = const [],
-    this.contextMenu = const [],
-  }) : assert(title != null || titleWidget != null),
+  }) : hoverActions = const [],
+       contextMenu = const [],
+       assert(title != null || titleWidget != null),
        title = title ?? '',
        _switch = false,
        busy = false,
@@ -149,8 +140,6 @@ class MListTile extends StatelessWidget {
        onTap = null,
        onLongPress = null,
        contentPadding = null,
-       tileColor = null,
-       shape = null,
        canRequestFocus = true,
        semanticButton = false;
   final String title;
@@ -177,10 +166,6 @@ class MListTile extends StatelessWidget {
   final bool? isLast;
 
   final EdgeInsets? contentPadding;
-
-  final Color? tileColor;
-
-  final ShapeBorder? shape;
 
   final bool selected;
 
@@ -221,12 +206,7 @@ class MListTile extends StatelessWidget {
             onChanged: callback,
             busy: busy,
           )
-        : ExcludeSemantics(
-            child: SizedBox.square(
-              dimension: 22,
-              child: MSelectMark(selected: rowValue, enabled: callback != null),
-            ),
-          );
+        : MSelectMark(selected: rowValue, enabled: callback != null);
     final tap = rowValue == null
         ? onTap
         : callback == null || busy
@@ -237,13 +217,13 @@ class MListTile extends StatelessWidget {
     void menu(Offset position) =>
         MMenu.showAt(context, position, entries: contextMenu);
 
-    final fg = selected ? theme.colors.onSecondaryContainer : null;
+    final fg = selected ? theme.colors.onSelected : null;
     final titleStyle = selected
-        ? theme.typography.bodyLarge.emphasized.onSecondaryContainer
-        : theme.typography.bodyLarge.onSurface;
+        ? theme.typography.bodyLarge.emphasized.onSelected
+        : theme.typography.bodyLarge.text;
     final subtitleStyle = selected
-        ? theme.typography.bodyMedium.onSecondaryContainer
-        : theme.typography.bodyMedium.onSurfaceVariant;
+        ? theme.typography.bodyMedium.onSelected
+        : theme.typography.bodyMedium.textMuted;
 
     final heading = _asText(title, titleWidget, titleStyle)!;
     final detail = _asText(subtitle, subtitleWidget, subtitleStyle);
@@ -260,7 +240,7 @@ class MListTile extends StatelessWidget {
           if (leading != null) ...[
             IconTheme.merge(
               data: IconThemeData(
-                color: fg ?? theme.colors.onSurfaceVariant,
+                color: fg ?? theme.colors.textMuted,
                 size: density.iconLg,
               ),
               child: leading!,
@@ -274,21 +254,21 @@ class MListTile extends StatelessWidget {
               children: [heading, ?detail],
             ),
           ),
-          if (accessory != null) ...[
-            const SizedBox(width: _kSlotGap),
-            IconTheme.merge(
-              data: IconThemeData(
-                color: fg ?? theme.colors.onSurfaceVariant,
-                size: density.iconLg,
-              ),
-              child: accessory,
-            ),
-          ],
           if (!busy &&
               pointer &&
               hoverActions.isNotEmpty &&
               _HoverValue.of(context))
             ...hoverActions,
+          if (accessory != null) ...[
+            const SizedBox(width: _kSlotGap),
+            IconTheme.merge(
+              data: IconThemeData(
+                color: fg ?? theme.colors.textMuted,
+                size: density.iconLg,
+              ),
+              child: accessory,
+            ),
+          ],
         ],
       ),
     );
@@ -302,8 +282,7 @@ class MListTile extends StatelessWidget {
       child: Align(alignment: .centerLeft, child: row),
     );
 
-    final background = selected ? theme.colors.secondaryContainer : tileColor;
-    if (background != null) row = ColoredBox(color: background, child: row);
+    if (selected) row = ColoredBox(color: theme.colors.selected, child: row);
 
     final radius = pointer
         ? MuiRadius.inside(
@@ -316,7 +295,7 @@ class MListTile extends StatelessWidget {
       row = MInkWell(
         semanticButton: semanticButton,
         enabled: !busy,
-        focusIndicator: .highlight,
+        focusIndicator: .inset,
         onSecondaryTapAt: contextMenu.isEmpty ? null : menu,
         onLongPressStart: contextMenu.isEmpty
             ? null
@@ -324,8 +303,7 @@ class MListTile extends StatelessWidget {
         onTap: tap,
         onLongPress: onLongPress,
         canRequestFocus: canRequestFocus,
-        borderRadius: shape == null ? radius : null,
-        shape: shape,
+        borderRadius: radius,
         child: row,
       );
     }
@@ -344,28 +322,6 @@ class MListTile extends StatelessWidget {
     return pointer
         ? Padding(padding: const EdgeInsets.all(4), child: row)
         : row;
-  }
-
-  static Widget groupItem({
-    required int index,
-    required int count,
-    required Widget child,
-  }) {
-    final first = index == 0;
-    final last = index == count - 1;
-    if (!first && !last) return child;
-    return Builder(
-      builder: (context) {
-        final radius = Radius.circular(context.theme.containerRadius(.group));
-        return ClipRRect(
-          borderRadius: BorderRadius.vertical(
-            top: first ? radius : Radius.zero,
-            bottom: last ? radius : Radius.zero,
-          ),
-          child: child,
-        );
-      },
-    );
   }
 
   BorderRadius? _groupRadius(BuildContext context) {
@@ -424,14 +380,12 @@ class _RadioTileState<T> extends State<_RadioTile<T>> {
             borderRadius: MuiRadius.sm,
             border: state.states.contains(WidgetState.focused)
                 ? Border.all(
-                    color: theme.colors.primary,
+                    color: theme.colors.focus,
                     width: theme.borders.focusRing,
                   )
                 : null,
             color: state.states.contains(WidgetState.hovered)
-                ? theme.colors.onSurface.withValues(
-                    alpha: theme.states.hoverOpacity,
-                  )
+                ? theme.colors.text.withValues(alpha: theme.states.hoverOpacity)
                 : MColors.transparent,
           ),
           child: Opacity(
@@ -439,10 +393,7 @@ class _RadioTileState<T> extends State<_RadioTile<T>> {
             child: MListTile(
               title: widget.title,
               subtitleWidget: widget.subtitle,
-              leading: SizedBox.square(
-                dimension: 22,
-                child: MSelectMark(selected: state.value == true),
-              ),
+              leading: MSelectMark(selected: state.value == true),
             )._buildRow(context, null, visualOnly: true),
           ),
         ),

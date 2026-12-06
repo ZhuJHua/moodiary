@@ -87,12 +87,7 @@ class _DiaryTimelineViewState extends ConsumerState<DiaryTimelineView>
           final headerHeight =
               (diaryScaledLineHeight(
                         context,
-                        context
-                            .theme
-                            .typography
-                            .titleSmall
-                            .emphasized
-                            .onSurface,
+                        context.theme.typography.titleSmall.emphasized.text,
                       ) +
                       14)
                   .clamp(34.0, double.infinity);
@@ -261,7 +256,7 @@ class _MonthHeader extends StatelessWidget {
             right: 0,
             top: 0,
             bottom: -1,
-            child: ColoredBox(color: colors.surface),
+            child: ColoredBox(color: colors.background),
           ),
           Container(
             height: height,
@@ -270,14 +265,13 @@ class _MonthHeader extends StatelessWidget {
               children: [
                 Text(
                   TimeFormat.monthTitle(month),
-                  style:
-                      context.theme.typography.titleSmall.emphasized.onSurface,
+                  style: context.theme.typography.titleSmall.emphasized.text,
                 ),
                 if (count != null) ...[
                   const SizedBox(width: 8),
                   Text(
                     context.l10n.diary.timelineMonthCount(count: count!),
-                    style: context.theme.typography.labelSmall.onSurfaceVariant
+                    style: context.theme.typography.labelSmall.textMuted
                         .copyWith(fontFeatures: const [.tabularFigures()]),
                   ),
                 ],

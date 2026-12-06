@@ -14,7 +14,7 @@ class CaptureTile extends StatelessWidget {
     return MInkWell(
       onTap: onTap,
       child: ColoredBox(
-        color: theme.colors.surfaceContainerHigh,
+        color: theme.colors.fillStrong,
         child: Column(
           mainAxisAlignment: .center,
           spacing: 6,
@@ -22,11 +22,11 @@ class CaptureTile extends StatelessWidget {
             Icon(
               video ? LucideIcons.video : LucideIcons.camera,
               size: 22,
-              color: theme.colors.onSurfaceVariant,
+              color: theme.colors.textMuted,
             ),
             Text(
               video ? l10n.picker.record : l10n.picker.capture,
-              style: theme.typography.labelSmall.onSurfaceVariant,
+              style: theme.typography.labelSmall.textMuted,
             ),
           ],
         ),

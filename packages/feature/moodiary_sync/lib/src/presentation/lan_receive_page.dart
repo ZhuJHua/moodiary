@@ -96,7 +96,7 @@ class _LanReceivePageState extends ConsumerState<LanReceivePage> {
                 padding: const .all(24),
                 child: Text(
                   _startError!,
-                  style: context.theme.typography.bodyMedium.error,
+                  style: context.theme.typography.bodyMedium.dangerText,
                 ),
               ),
             )
@@ -112,7 +112,7 @@ class _LanReceivePageState extends ConsumerState<LanReceivePage> {
                 Center(
                   child: Text(
                     context.l10n.sync.lanPin,
-                    style: context.theme.typography.labelLarge.onSurfaceVariant,
+                    style: context.theme.typography.labelLarge.textMuted,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -125,7 +125,7 @@ class _LanReceivePageState extends ConsumerState<LanReceivePage> {
                 Center(
                   child: Text(
                     context.l10n.sync.lanPinHelp,
-                    style: context.theme.typography.bodySmall.onSurfaceVariant,
+                    style: context.theme.typography.bodySmall.textMuted,
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -149,18 +149,26 @@ class _StatusHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    final (icon, color, active) = switch (state) {
-      LanReceiveWaiting() => (LucideIcons.radioTower, scheme.primary, true),
-      LanReceiveReceiving() => (LucideIcons.download, scheme.primary, true),
-      LanReceiveImporting() => (LucideIcons.refreshCw, scheme.primary, true),
-      LanReceiveDone() => (LucideIcons.check, scheme.primary, false),
-      LanReceiveFailed() => (LucideIcons.x, scheme.error, false),
+    final (icon, active) = switch (state) {
+      LanReceiveWaiting() => (LucideIcons.radioTower, true),
+      LanReceiveReceiving() => (LucideIcons.download, true),
+      LanReceiveImporting() => (LucideIcons.refreshCw, true),
+      LanReceiveDone() => (LucideIcons.check, false),
+      LanReceiveFailed() => (LucideIcons.x, false),
     };
     return LanRipple(
       size: 168,
       active: active,
-      color: color,
-      child: Icon(icon, size: 34, color: color),
+      backgroundColor: state is LanReceiveFailed
+          ? scheme.danger.subtle
+          : scheme.accent.withValues(alpha: .14),
+      child: Icon(
+        icon,
+        size: 34,
+        color: state is LanReceiveFailed
+            ? scheme.danger.onSubtle
+            : scheme.accentText,
+      ),
     );
   }
 }
@@ -195,14 +203,14 @@ class _StatusLine extends StatelessWidget {
       LanReceiveWaiting() => Text(
         context.l10n.sync.lanWaiting,
         key: const ValueKey('waiting'),
-        style: typography.titleMedium.onSurface,
+        style: typography.titleMedium.text,
       ),
       LanReceiveReceiving(:final received, :final total) => Column(
         key: const ValueKey('receiving'),
         children: [
           Text(
             context.l10n.sync.lanReceiving,
-            style: typography.titleMedium.onSurface,
+            style: typography.titleMedium.text,
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -217,29 +225,26 @@ class _StatusLine extends StatelessWidget {
             total != null
                 ? '${lanFmtBytes(received)} / ${lanFmtBytes(total)}'
                 : lanFmtBytes(received),
-            style: typography.bodySmall.onSurfaceVariant,
+            style: typography.bodySmall.textMuted,
           ),
         ],
       ),
       LanReceiveImporting() => Text(
         context.l10n.sync.lanSaving,
         key: const ValueKey('importing'),
-        style: typography.titleMedium.onSurface,
+        style: typography.titleMedium.text,
       ),
       LanReceiveDone(:final report) => Column(
         key: const ValueKey('done'),
         children: [
-          Text(
-            context.l10n.sync.lanDone,
-            style: typography.titleMedium.onSurface,
-          ),
+          Text(context.l10n.sync.lanDone, style: typography.titleMedium.text),
           const SizedBox(height: 6),
           Text(
             _summary(report),
             textAlign: .center,
             style: report.failed > 0 || report.cancelled
-                ? typography.bodyMedium.error
-                : typography.bodyMedium.onSurfaceVariant,
+                ? typography.bodyMedium.dangerText
+                : typography.bodyMedium.textMuted,
           ),
           const SizedBox(height: 4),
           Text(
@@ -247,8 +252,8 @@ class _StatusLine extends StatelessWidget {
                 ? context.l10n.sync.lanDonePartialHint
                 : context.l10n.sync.lanDoneHint,
             style: report.failed > 0 || report.cancelled
-                ? typography.bodySmall.error
-                : typography.bodySmall.onSurfaceVariant,
+                ? typography.bodySmall.dangerText
+                : typography.bodySmall.textMuted,
           ),
         ],
       ),
@@ -258,19 +263,19 @@ class _StatusLine extends StatelessWidget {
           children: [
             Text(
               context.l10n.sync.lanFailed,
-              style: typography.titleMedium.error,
+              style: typography.titleMedium.dangerText,
             ),
             const SizedBox(height: 6),
             Text(
               message,
               textAlign: .center,
-              style: typography.bodySmall.error,
+              style: typography.bodySmall.dangerText,
             ),
             if (!locked && !incompatible) ...[
               const SizedBox(height: 4),
               Text(
                 context.l10n.sync.lanFailedHint,
-                style: typography.bodySmall.onSurfaceVariant,
+                style: typography.bodySmall.textMuted,
               ),
             ],
           ],
@@ -301,7 +306,7 @@ class _AddressCard extends StatelessWidget {
     return Container(
       padding: const .all(16),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
+        color: scheme.fillSubtle,
         borderRadius: .circular(16),
       ),
       child: Column(
@@ -309,13 +314,13 @@ class _AddressCard extends StatelessWidget {
         children: [
           Text(
             context.l10n.sync.lanLocalAddress,
-            style: typography.labelLarge.onSurfaceVariant,
+            style: typography.labelLarge.textMuted,
           ),
           const SizedBox(height: 10),
           if (ips.isEmpty)
             Text(
               context.l10n.sync.lanNoWifi,
-              style: typography.bodyMedium.error,
+              style: typography.bodyMedium.dangerText,
             )
           else
             Wrap(
@@ -332,7 +337,7 @@ class _AddressCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             context.l10n.sync.lanReceiveHint,
-            style: typography.bodySmall.onSurfaceVariant,
+            style: typography.bodySmall.textMuted,
           ),
         ],
       ),
@@ -358,13 +363,13 @@ class _AddressChip extends StatelessWidget {
           children: [
             Text(
               address,
-              style: context.theme.typography.bodyMedium.onSurface.copyWith(
+              style: context.theme.typography.bodyMedium.text.copyWith(
                 fontFamily: 'monospace',
                 fontFeatures: const [.tabularFigures()],
               ),
             ),
             const SizedBox(width: 6),
-            Icon(LucideIcons.copy, size: 14, color: scheme.onSurfaceVariant),
+            Icon(LucideIcons.copy, size: 14, color: scheme.textMuted),
           ],
         ),
       ),

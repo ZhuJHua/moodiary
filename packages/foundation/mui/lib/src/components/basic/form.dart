@@ -3,17 +3,22 @@ import 'package:mui/mui.dart';
 class MFormSection extends StatelessWidget {
   final String label;
 
-  const MFormSection(this.label, {super.key});
+  final EdgeInsetsGeometry padding;
+
+  const MFormSection(
+    this.label, {
+    super.key,
+    this.padding = const EdgeInsets.only(left: 4, top: 4),
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const .only(left: 4, top: 4),
+      padding: padding,
       child: Text(
         label,
-        style: context.theme.typography.labelMedium.emphasized.primary.copyWith(
-          letterSpacing: 0.6,
-        ),
+        style: context.theme.typography.labelMedium.emphasized.textMuted
+            .copyWith(letterSpacing: 0.6),
       ),
     );
   }
@@ -44,7 +49,7 @@ class _MSwitchFieldState extends State<MSwitchField> {
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
     return MSurface(
-      color: scheme.surfaceContainerHighest,
+      color: scheme.fillStronger,
       radius: MuiRadius.md.topLeft.x,
       child: MergeSemantics(
         child: MInkWell(
@@ -61,7 +66,7 @@ class _MSwitchFieldState extends State<MSwitchField> {
                 Expanded(
                   child: Text(
                     widget.label,
-                    style: context.theme.typography.bodyLarge.onSurface,
+                    style: context.theme.typography.bodyLarge.text,
                   ),
                 ),
                 MSwitch(
@@ -95,7 +100,7 @@ class MDangerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
     return MSurface(
-      color: scheme.error.withValues(alpha: 0.08),
+      color: scheme.danger.subtle,
       radius: MuiRadius.md.topLeft.x,
       child: MInkWell(
         onTap: onPressed,
@@ -104,11 +109,16 @@ class MDangerRow extends StatelessWidget {
           child: Row(
             mainAxisAlignment: .center,
             children: [
-              Icon(icon, size: 16, color: scheme.error),
+              Icon(icon, size: 16, color: scheme.danger.onSubtle),
               const SizedBox(width: 8),
               Text(
                 label,
-                style: context.theme.typography.labelLarge.emphasized.error,
+                style: context
+                    .theme
+                    .typography
+                    .labelLarge
+                    .emphasized
+                    .onDangerSubtle,
               ),
             ],
           ),

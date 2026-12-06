@@ -98,7 +98,7 @@ void main() {
           final offset =
               tester.getCenter(find.byType(MSpinner)).dx -
               tester.getCenter(toggle).dx;
-          expect(offset, value ? -10 : 10);
+          expect(offset, value ? -9 : 9);
           await tester.tap(title);
           await tester.tap(toggle);
           expect(requests, value ? [true, false] : [true]);

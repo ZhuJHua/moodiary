@@ -243,12 +243,12 @@ void main() {
       );
       ImePanelContainer<EditorPanel> container() =>
           tester.widget(find.byType(ImePanelContainer<EditorPanel>));
-      expect(container().backgroundColor, theme.colors.surface);
+      expect(container().backgroundColor, theme.colors.background);
       tester.view.viewInsets = const FakeViewPadding(bottom: 900);
       focus.value = .editor;
       await tester.pump();
       expect(controller.panel.type, ImePanelType.keyboard);
-      expect(container().backgroundColor, theme.colors.surface);
+      expect(container().backgroundColor, theme.colors.background);
 
       tester.binding.handleAppLifecycleStateChanged(.paused);
       addTearDown(
@@ -259,7 +259,7 @@ void main() {
       expect(controller.panel.type, ImePanelType.none);
       expect(focus.value, EditorFocusTarget.editor);
       expect(find.byType(EditorToolbar), findsOneWidget);
-      expect(container().backgroundColor, theme.colors.surface);
+      expect(container().backgroundColor, theme.colors.background);
       expect(
         tester.getSize(find.byType(ImePanelContainer<EditorPanel>)).height,
         20,
@@ -269,11 +269,11 @@ void main() {
       for (final panel in [EditorPanel.format, EditorPanel.insert]) {
         controller.panel.showPanel(panel);
         await tester.pumpAndSettle();
-        expect(container().backgroundColor, theme.colors.surfaceContainerLow);
+        expect(container().backgroundColor, theme.colors.fillSubtle);
       }
       controller.panel.showPanel(.block);
       await tester.pumpAndSettle();
-      expect(container().backgroundColor, theme.colors.surface);
+      expect(container().backgroundColor, theme.colors.background);
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
     });

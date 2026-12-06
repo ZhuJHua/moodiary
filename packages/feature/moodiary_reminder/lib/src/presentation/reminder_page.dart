@@ -73,9 +73,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
     final theme = context.theme;
     final items = state.reminders;
     final canAdd = items.length < Reminder.maxCount;
-    final addColor = canAdd
-        ? theme.colors.primary
-        : theme.colors.onSurfaceVariant;
+    final addColor = canAdd ? theme.colors.accentText : theme.colors.textMuted;
     final summary = reminderStatusLabel(l10n, state);
     return MScaffold(
       appBar: MAppBar(title: Text(l10n.reminder.title)),
@@ -127,8 +125,8 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                 ...items.map((reminder) {
                   final days = reminderDaysLabel(l10n, reminder.weekdays);
                   final color = state.enabled && reminder.enabled
-                      ? theme.colors.onSurface
-                      : theme.colors.onSurfaceVariant;
+                      ? theme.colors.text
+                      : theme.colors.textMuted;
                   return MListTile(
                     leading: Icon(LucideIcons.alarmClock, color: color),
                     titleWidget: Text(
@@ -180,7 +178,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                             ? l10n.reminder.openApp
                             : l10n.reminder.newDiary,
                         style: theme.typography.bodyMedium.withColor(
-                          theme.colors.onSurfaceVariant,
+                          theme.colors.textMuted,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -190,6 +188,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                   onTap: () => _run(() async {
                     final picked = await MSheet.picker<ReminderTapAction>(
                       context,
+                      icon: LucideIcons.mousePointerClick,
                       title: l10n.reminder.tapAction,
                       selected: state.tapAction,
                       options: [

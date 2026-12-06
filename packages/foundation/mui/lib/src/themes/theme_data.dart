@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:mui/src/themes/color_scheme.dart';
 import 'package:mui/src/themes/colors.dart';
 import 'package:mui/src/themes/density.dart';
 import 'package:mui/src/themes/mui_tokens.dart';
@@ -15,13 +14,8 @@ class MuiThemeData with MuiValue {
     required this.platform,
     MuiTypography? typography,
   }) : typography =
-           typography?.copyWith(colors: colors, onMedia: tokens.onMedia) ??
-           MuiTypography(
-             colors: colors,
-             onMedia: tokens.onMedia,
-             font: tokens.font,
-             platform: platform,
-           );
+           typography?.copyWith(colors: colors) ??
+           MuiTypography(colors: colors, font: tokens.font, platform: platform);
 
   final MuiColors colors;
   final MuiTypography typography;
@@ -62,23 +56,22 @@ class MuiThemeData with MuiValue {
         b.typography,
         t,
         colors: colors,
-        onMedia: tokens.onMedia,
       ),
       tokens: tokens,
       platform: t < 0.5 ? a.platform : b.platform,
     );
   }
 
-  Color get onMedia => tokens.onMedia;
+  Color get disabledForeground =>
+      colors.text.withValues(alpha: states.disabledOpacity);
+  Color get disabledFill =>
+      colors.text.withValues(alpha: states.disabledContainerOpacity);
 
-  MuiDimColors get dim => tokens.dim;
-
-  Color get overlay => colors.surfaceContainerLowest.withValues(alpha: 0.9);
-
-  Color get success => tokens.success.color;
-  Color get info => tokens.info.color;
-  Color get warning => tokens.warning.color;
-  MuiStatusColors status(MuiStatus status) => tokens.status(status);
+  Color get danger => colors.danger.text;
+  Color get success => colors.success.text;
+  Color get info => colors.info.text;
+  Color get warning => colors.warning.text;
+  MuiStatusColors status(MuiStatus status) => colors.status(status);
 
   MuiFontConfig get font => typography.font;
   MuiRadii get radii => tokens.radii;
@@ -92,4 +85,16 @@ class MuiThemeData with MuiValue {
 
   @override
   List<Object?> get props => [colors, typography, tokens, platform];
+}
+
+extension MuiTargetPlatform on TargetPlatform {
+  bool get isDesktop => switch (this) {
+    TargetPlatform.windows ||
+    TargetPlatform.macOS ||
+    TargetPlatform.linux => true,
+    _ => false,
+  };
+
+  bool get isApple =>
+      this == TargetPlatform.iOS || this == TargetPlatform.macOS;
 }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,12 +17,12 @@ final _thumb = find
 
 double _position(WidgetTester tester) =>
     tester.getCenter(_thumb).dx - tester.getCenter(_track).dx;
-double _ink(WidgetTester tester) => tester
-    .widget<Transform>(
-      find.descendant(of: _track, matching: find.byType(Transform)),
-    )
-    .transform
-    .entry(0, 0);
+double _ink(WidgetTester tester) {
+  final colors = tester.element(_switch).theme.colors;
+  final off = colors.fillStronger.r;
+  return (_trackColor(tester).r - off) / (colors.accent.r - off);
+}
+
 Color _trackColor(WidgetTester tester) => tester
     .widget<ColoredBox>(
       find.descendant(of: _track, matching: find.byType(ColoredBox)).first,
@@ -39,18 +41,18 @@ BoxDecoration _thumbDecoration(WidgetTester tester) =>
 Widget _host(
   Widget child, {
   MuiDensity density = const MuiDensity.touch(),
-  Brightness brightness = Brightness.light,
-  MuiAccent accent = const MuiAccent.neutral(),
+  MuiThemeData? theme,
   bool reduced = false,
   bool ticking = true,
+  bool highContrast = false,
   TextDirection direction = TextDirection.ltr,
 }) => MuiTestApp(
-  brightness: brightness,
+  theme: theme,
   density: density,
-  accent: accent,
   home: MediaQuery(
     data: MediaQueryData(
       disableAnimations: reduced,
+      highContrast: highContrast,
       textScaler: const TextScaler.linear(2),
       gestureSettings: const DeviceGestureSettings(touchSlop: 0),
     ),
@@ -74,8 +76,8 @@ void main() {
       await tester.pumpWidget(build(true));
       await tester.pumpWidget(build(false));
       await tester.pumpAndSettle();
-      expect(_position(tester), -10);
-      expect(_ink(tester), 0);
+      expect(_position(tester), -9);
+      expect(_ink(tester), closeTo(0, .001));
     },
   );
 
@@ -110,7 +112,7 @@ void main() {
       expect(_position(tester), greaterThan(turning));
       await tester.pumpAndSettle();
       expect(_position(tester), start);
-      expect(_ink(tester), 0);
+      expect(_ink(tester), closeTo(0, .001));
       expect(calls, [true, false]);
     },
   );
@@ -134,11 +136,11 @@ void main() {
       );
       await tester.tap(_switch);
       await tester.pump();
-      expect(_position(tester), -10);
+      expect(_position(tester), -9);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(_position(tester), 10);
-      expect(_ink(tester), .4);
+      expect(_position(tester), 9);
+      expect(_ink(tester), closeTo(.4, .001));
     },
   );
 
@@ -152,19 +154,19 @@ void main() {
       await tester.pumpWidget(build(false, false));
       await tester.tap(_switch);
       await tester.pump();
-      expect(_position(tester), -10);
+      expect(_position(tester), -9);
       await tester.pump();
       expect(calls, [true]);
-      expect(_position(tester), -10);
+      expect(_position(tester), -9);
       await tester.pumpWidget(build(false, true));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(_position(tester), -10);
-      expect(_ink(tester), 0);
+      expect(_position(tester), -9);
+      expect(_ink(tester), closeTo(0, .001));
       expect(find.byType(MSpinner), findsOneWidget);
       await tester.pumpWidget(build(true, true));
       await tester.pump(const Duration(seconds: 1));
-      expect(_position(tester), 10);
-      expect(_ink(tester), 1);
+      expect(_position(tester), 9);
+      expect(_ink(tester), closeTo(1, .001));
     },
   );
 
@@ -199,7 +201,7 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(seconds: 1));
           expect(_position(tester), -start);
-          expect(_ink(tester), .4);
+          expect(_ink(tester), closeTo(.4, .001));
           expect(
             tester.widget<MSpinner>(find.byType(MSpinner)).size,
             MSpinner.xs,
@@ -224,7 +226,7 @@ void main() {
           update(() => value = !initial);
           await tester.pump();
           checkSemantics();
-          expect(_ink(tester), .4);
+          expect(_ink(tester), closeTo(.4, .001));
           update(() => value = initial);
           await tester.pump();
           expect(_position(tester), -start);
@@ -235,7 +237,7 @@ void main() {
           await tester.pumpAndSettle();
           checkSemantics();
           expect(_position(tester), accepted ? -start : start);
-          expect(_ink(tester), value ? 1 : 0);
+          expect(_ink(tester), closeTo(value ? 1 : 0, .001));
           expect(find.byType(MSpinner), findsNothing);
         },
       );
@@ -256,7 +258,7 @@ void main() {
       expect(_position(tester), greaterThan(0));
       await tester.pumpWidget(build(false));
       await tester.pumpAndSettle();
-      expect(_position(tester), -10);
+      expect(_position(tester), -9);
       await tester.pumpWidget(build(true));
       await drag.up();
       expect(calls, isEmpty);
@@ -278,7 +280,7 @@ void main() {
             );
             final sign =
                 (direction == TextDirection.ltr ? 1 : -1) * (initial ? -1 : 1);
-            expect(_position(tester), -sign * 10);
+            expect(_position(tester), -sign * 9);
             final drag = await tester.startGesture(tester.getCenter(_thumb));
             for (var step = 1; step <= 5; step++) {
               await drag.moveBy(
@@ -293,8 +295,8 @@ void main() {
       }
     }
   }
-  for (final distance in [9.9, 10.1]) {
-    testWidgets('slow drag to $distance of 20 logical pixels', (tester) async {
+  for (final distance in [8.9, 9.1]) {
+    testWidgets('slow drag to $distance of 18 logical pixels', (tester) async {
       final calls = <bool>[];
       await tester.pumpWidget(
         _host(control.MSwitch(value: false, onChanged: calls.add)),
@@ -302,7 +304,7 @@ void main() {
       final drag = await tester.startGesture(tester.getCenter(_thumb));
       await drag.moveBy(Offset(distance, 0));
       await drag.up();
-      expect(calls, distance > 10 ? [true] : isEmpty);
+      expect(calls, distance > 9 ? [true] : isEmpty);
     });
   }
 
@@ -321,20 +323,20 @@ void main() {
       );
       expect(
         tester.getSize(_switch),
-        pointer ? const Size(34, 24) : const Size(52, 48),
+        pointer ? const Size(34, 24) : const Size(48, 48),
       );
       expect(
         tester.getSize(_track),
-        pointer ? const Size(34, 20) : const Size(52, 32),
+        pointer ? const Size(34, 20) : const Size(46, 28),
       );
-      expect(tester.getSize(_thumb), Size.square(pointer ? 14 : 24));
+      expect(tester.getSize(_thumb), Size.square(pointer ? 14 : 22));
       final start = tester.getTopLeft(_thumb);
       final press = await tester.startGesture(tester.getCenter(_thumb));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 160));
       expect(
         tester.getSize(_thumb),
-        pointer ? const Size(18, 14) : const Size(30, 24),
+        pointer ? const Size(18, 14) : const Size(26, 22),
       );
       expect(tester.getTopLeft(_thumb), start);
       await press.cancel();
@@ -346,79 +348,128 @@ void main() {
     });
   }
 
+  test('on thumb is white unless white misses 3:1 on the track', () {
+    double ratio(Color a, Color b) {
+      final x = a.computeLuminance() + .05, y = b.computeLuminance() + .05;
+      return math.max(x, y) / math.min(x, y);
+    }
+
+    for (final brightness in Brightness.values) {
+      for (final seed in [null, ...kAccentSwatches]) {
+        final colors = buildMuiTheme(
+          brightness: brightness,
+          accent: seed == null
+              ? const MuiAccent.neutral()
+              : MuiAccent.seeded(seed),
+        ).colors;
+        final thumb = control.onThumbColor(colors);
+        final whiteClears = [
+          colors.accent,
+          colors.accentHover,
+        ].every((track) => ratio(MColors.white, track) >= 3);
+        expect(thumb, whiteClears ? MColors.white : colors.onAccent);
+        for (final track in [colors.accent, colors.accentHover]) {
+          expect(
+            ratio(thumb, track),
+            greaterThanOrEqualTo(3),
+            reason: '$brightness $seed',
+          );
+        }
+      }
+    }
+    final blue = buildMuiTheme(
+      brightness: Brightness.light,
+      accent: const MuiAccent.seeded(Color(0xFF0090FF)),
+    ).colors;
+    expect(control.onThumbColor(blue), MColors.white);
+  });
+
   for (final brightness in Brightness.values) {
-    for (final accent in [
-      const MuiAccent.neutral(),
-      const MuiAccent.seeded(Color(0xff3257ad)),
-    ]) {
-      testWidgets(
-        '$brightness neutral=${accent.isNeutral} color roles and off contrast',
-        (tester) async {
-          Widget build(bool value, bool enabled) => _host(
-            control.MSwitch(value: value, onChanged: enabled ? (_) {} : null),
-            brightness: brightness,
-            accent: accent,
-          );
-          await tester.pumpWidget(build(false, true));
-          final theme = tester.element(_switch).theme;
-          final colors = theme.colors;
-          final thumb = brightness == Brightness.dark
-              ? colors.onSurfaceVariant
-              : colors.surfaceBright;
-          expect(_trackColor(tester), colors.surfaceContainerHighest);
-          expect(_thumbDecoration(tester).color, thumb);
-          expect(_thumbDecoration(tester).boxShadow!.single.offset.dy, 1);
-          expect(
-            thumb.computeLuminance(),
-            greaterThan(colors.surfaceContainerHighest.computeLuminance()),
-          );
-          final mouse = await tester.createGesture(
-            kind: PointerDeviceKind.mouse,
-          );
-          await mouse.addPointer();
-          await mouse.moveTo(tester.getCenter(_switch));
-          await tester.pumpAndSettle();
-          expect(
-            _trackColor(tester),
-            Color.alphaBlend(
-              colors.onSurface.withValues(alpha: theme.states.hoverOpacity),
-              colors.surfaceContainerHighest,
-            ),
-          );
-          await tester.pumpWidget(build(true, true));
-          await tester.pumpAndSettle();
-          Color inkColor() =>
-              (tester
-                          .widget<DecoratedBox>(
-                            find
-                                .descendant(
-                                  of: _track,
-                                  matching: find.byType(DecoratedBox),
-                                )
-                                .first,
-                          )
-                          .decoration
-                      as BoxDecoration)
-                  .color!;
-          expect(inkColor(), theme.dim.primary);
-          expect(_thumbDecoration(tester).color, colors.onPrimary);
-          await mouse.removePointer();
-          await tester.pumpAndSettle();
-          expect(inkColor(), colors.primary);
-          await tester.pumpWidget(build(true, false));
-          await tester.pumpAndSettle();
-          expect(
-            _trackColor(tester),
-            colors.onSurface.withValues(
-              alpha: theme.states.disabledContainerOpacity,
-            ),
-          );
-          expect(
-            _thumbDecoration(tester).color,
-            colors.onSurface.withValues(alpha: theme.states.disabledOpacity),
-          );
-        },
-      );
+    for (final contrastLevel in [0.0, 1.0]) {
+      for (final accent in [
+        const MuiAccent.neutral(),
+        const MuiAccent.seeded(Color(0xff3257ad)),
+      ]) {
+        testWidgets(
+          '$brightness neutral=${accent.isNeutral} contrast=$contrastLevel switch colors',
+          (tester) async {
+            Widget build(bool value, bool enabled) => _host(
+              control.MSwitch(value: value, onChanged: enabled ? (_) {} : null),
+              highContrast: contrastLevel == 1,
+              theme: buildMuiTheme(
+                brightness: brightness,
+                accent: accent,
+                contrastLevel: contrastLevel,
+              ),
+            );
+            await tester.pumpWidget(build(false, true));
+            final theme = tester.element(_switch).theme;
+            final colors = theme.colors;
+            final thumb = brightness == Brightness.dark
+                ? colors.textMuted
+                : colors.thumb;
+            final offTrack = !theme.isDark && contrastLevel == 1
+                ? colors.border
+                : colors.fillStronger;
+            // Light mode's pale track relies on the thumb's shadow unless the
+            // system asks for high contrast.
+            final contrasted = theme.isDark || contrastLevel == 1;
+            void expectContrast() {
+              double luminance(Color c) =>
+                  Color(c.toARGB32()).computeLuminance();
+              final a = luminance(_thumbDecoration(tester).color!);
+              final b = luminance(_trackColor(tester));
+              expect(
+                (math.max(a, b) + .05) / (math.min(a, b) + .05),
+                greaterThanOrEqualTo(3),
+              );
+            }
+
+            expect(_trackColor(tester), offTrack);
+            expect(_thumbDecoration(tester).color, thumb);
+            expect(_thumbDecoration(tester).boxShadow!.single.offset.dy, 1);
+            if (contrasted) expectContrast();
+            final mouse = await tester.createGesture(
+              kind: PointerDeviceKind.mouse,
+            );
+            await mouse.addPointer();
+            await mouse.moveTo(tester.getCenter(_switch));
+            await tester.pumpAndSettle();
+            expect(
+              _trackColor(tester),
+              Color.alphaBlend(
+                colors.text.withValues(alpha: theme.states.hoverOpacity),
+                offTrack,
+              ),
+            );
+            if (contrasted) expectContrast();
+            await tester.pumpWidget(build(true, true));
+            await tester.pumpAndSettle();
+            expect(_trackColor(tester), theme.colors.accentHover);
+            expect(
+              _thumbDecoration(tester).color,
+              control.onThumbColor(colors),
+            );
+            expectContrast();
+            await mouse.removePointer();
+            await tester.pumpAndSettle();
+            expect(_trackColor(tester), colors.accent);
+            expectContrast();
+            await tester.pumpWidget(build(true, false));
+            await tester.pumpAndSettle();
+            expect(
+              _trackColor(tester),
+              colors.text.withValues(
+                alpha: theme.states.disabledContainerOpacity,
+              ),
+            );
+            expect(
+              _thumbDecoration(tester).color,
+              colors.text.withValues(alpha: theme.states.disabledOpacity),
+            );
+          },
+        );
+      }
     }
   }
 
@@ -438,13 +489,13 @@ void main() {
       await tester.pumpWidget(build(false));
       await tester.pumpWidget(build(true));
       await tester.pump(const Duration(milliseconds: 30));
-      expect(_position(tester), inExclusiveRange(-10, 10));
+      expect(_position(tester), inExclusiveRange(-9, 9));
       await tester.pumpWidget(build(true, reduced: true));
-      expect(_position(tester), 10);
+      expect(_position(tester), 9);
       await tester.pumpAndSettle();
       final on = _trackColor(tester);
       await tester.pumpWidget(build(false, reduced: true));
-      expect(_position(tester), -10);
+      expect(_position(tester), -9);
       expect(_trackColor(tester), on);
       await tester.pump(const Duration(milliseconds: 75));
       final mid = _trackColor(tester);

@@ -188,7 +188,7 @@ void main() {
         expect(pixels(surface), greaterThan(100));
         expect(pixels(ink), enabled ? 0 : greaterThan(10));
         expect(
-          pixels(theme.colors.surfaceContainerHighest),
+          pixels(theme.colors.fillStronger),
           enabled ? greaterThan(10) : 0,
         );
         image.dispose();

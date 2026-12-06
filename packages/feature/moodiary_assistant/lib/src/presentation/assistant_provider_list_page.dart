@@ -110,7 +110,11 @@ class _AssistantProviderListPageState
       body: !_loaded
           ? const MSpinner.page()
           : _providers.isEmpty
-          ? const _EmptyState()
+          ? MEmptyState(
+              icon: LucideIcons.cloudOff,
+              title: l10n.assistant.modelProviderEmptyTitle,
+              description: l10n.assistant.modelProviderEmptyHint,
+            )
           : MReorderableList(
               padding: const .fromLTRB(0, 8, 0, 88),
               onReorderItem: _onReorder,
@@ -183,16 +187,14 @@ class _ProviderCard extends StatelessWidget {
                             provider.name,
                             maxLines: 1,
                             overflow: .ellipsis,
-                            style:
-                                context.theme.typography.titleMedium.onSurface,
+                            style: context.theme.typography.titleMedium.text,
                           ),
                         ),
                         if (isDefault) ...[
                           const SizedBox(width: 8),
-                          _Badge(
-                            text: l10n.assistant.modelProviderDefault,
-                            color: scheme.secondaryContainer,
-                            onColor: scheme.onSecondaryContainer,
+                          MTag(
+                            label: l10n.assistant.modelProviderDefault,
+                            tone: .selected,
                           ),
                         ],
                       ],
@@ -202,15 +204,13 @@ class _ProviderCard extends StatelessWidget {
                       provider.defaultModel,
                       maxLines: 1,
                       overflow: .ellipsis,
-                      style:
-                          context.theme.typography.bodySmall.onSurfaceVariant,
+                      style: context.theme.typography.bodySmall.textMuted,
                     ),
                     if (!hasKey) ...[
                       const SizedBox(height: 8),
-                      _Badge(
-                        text: l10n.assistant.modelProviderNoKey,
-                        color: scheme.errorContainer,
-                        onColor: scheme.onErrorContainer,
+                      MTag(
+                        label: l10n.assistant.modelProviderNoKey,
+                        tone: .danger,
                       ),
                     ],
                   ],
@@ -223,7 +223,7 @@ class _ProviderCard extends StatelessWidget {
                   child: Icon(
                     LucideIcons.gripVertical,
                     size: 20,
-                    color: scheme.onSurfaceVariant,
+                    color: scheme.textMuted,
                   ),
                 ),
               ),
@@ -247,66 +247,13 @@ class _ProviderCard extends StatelessWidget {
                   padding: const .all(12),
                   child: Icon(
                     LucideIcons.ellipsisVertical,
-                    color: scheme.onSurfaceVariant,
+                    color: scheme.textMuted,
                   ),
                 ),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  final String text;
-  final Color? color;
-  final Color? onColor;
-
-  const _Badge({required this.text, this.color, this.onColor});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    final bg = color ?? scheme.secondaryContainer;
-    final on = onColor ?? scheme.onSecondaryContainer;
-    return Container(
-      padding: const .symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: .circular(8)),
-      child: Text(
-        text,
-        style: context.theme.typography.labelSmall.onSurface.copyWith(
-          color: on,
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    final l10n = context.l10n;
-    return Center(
-      child: Column(
-        mainAxisSize: .min,
-        children: [
-          Icon(LucideIcons.cloudOff, size: 48, color: scheme.onSurfaceVariant),
-          const SizedBox(height: 12),
-          Text(
-            l10n.assistant.modelProviderEmptyTitle,
-            style: context.theme.typography.titleMedium.onSurface,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            l10n.assistant.modelProviderEmptyHint,
-            style: context.theme.typography.bodySmall.onSurfaceVariant,
-          ),
-        ],
       ),
     );
   }

@@ -8,6 +8,30 @@ import 'package:mui/testing.dart';
 final _mui = buildMuiTheme(brightness: Brightness.light);
 
 void main() {
+  for (final dismissible in [true, false]) {
+    testWidgets(
+      'command-period honors MAlert barrierDismissible=$dismissible',
+      (tester) async {
+        await tester.pumpWidget(const MuiTestApp(home: Text('Anchor')));
+        MAlert.confirm(
+          tester.element(find.text('Anchor')),
+          title: 'Confirm?',
+          barrierDismissible: dismissible,
+        );
+        await tester.pumpAndSettle();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.period);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Confirm?'),
+          dismissible ? findsNothing : findsOneWidget,
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
+  }
+
   Widget host(void Function(BuildContext context) onReady) {
     final body = Builder(
       builder: (context) => Center(
@@ -91,10 +115,7 @@ void main() {
       final content = tester.element(find.text('content'));
       expect(ModalRoute.of(content)!.navigator, same(root));
       expect(content.theme.brightness, dark.brightness);
-      expect(
-        MSurface.backgroundColorOf(content),
-        dark.colors.surfaceContainerHigh,
-      );
+      expect(MSurface.backgroundColorOf(content), dark.colors.raised);
       root.pop();
       await tester.pumpAndSettle();
       await result;
@@ -157,11 +178,11 @@ void main() {
       await open(tester);
 
       expect(find.byIcon(LucideIcons.triangleAlert), findsOneWidget);
-      expect(backgroundOf(tester, '删除'), _mui.colors.error);
-      expect(backgroundOf(tester, '取消'), _mui.colors.surfaceContainerHighest);
+      expect(backgroundOf(tester, '删除'), _mui.colors.danger.solid);
+      expect(backgroundOf(tester, '取消'), _mui.colors.fillStronger);
     });
 
-    testWidgets('非破坏性确认用 primary 色且不加图标', (tester) async {
+    testWidgets('非破坏性确认用 accent 色且不加图标', (tester) async {
       await tester.pumpWidget(
         host(
           (context) =>
@@ -171,7 +192,7 @@ void main() {
       await open(tester);
 
       expect(find.byIcon(LucideIcons.triangleAlert), findsNothing);
-      expect(backgroundOf(tester, '开始修复'), _mui.colors.primary);
+      expect(backgroundOf(tester, '开始修复'), _mui.colors.accent);
     });
 
     testWidgets('barrierDismissible: false 时点遮罩不关闭', (tester) async {

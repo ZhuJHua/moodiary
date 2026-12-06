@@ -28,7 +28,7 @@ class ToolApprovalCard extends StatelessWidget {
     final display = assistantToolDisplay(context, request.tool);
     final destructive = request.tier == .destructive;
     final preview = this.preview;
-    final fg = colors.onSurfaceVariant;
+    final fg = colors.textMuted;
 
     return MGlassContainer.card(
       borderRadius: MuiRadius.xl.topLeft.x,
@@ -49,12 +49,12 @@ class ToolApprovalCard extends StatelessWidget {
                     const SizedBox(width: 7),
                     Text(
                       display.title,
-                      style: typography.labelMedium.emphasized.onSurfaceVariant,
+                      style: typography.labelMedium.emphasized.textMuted,
                     ),
                     if (preview != null && preview.subtitle.isNotEmpty) ...[
                       Text(
                         ' · ',
-                        style: typography.labelMedium.onSurfaceVariant.copyWith(
+                        style: typography.labelMedium.textMuted.copyWith(
                           color: fg.withValues(alpha: 0.5),
                         ),
                       ),
@@ -63,7 +63,7 @@ class ToolApprovalCard extends StatelessWidget {
                           preview.subtitle,
                           maxLines: 1,
                           overflow: .ellipsis,
-                          style: typography.labelMedium.onSurfaceVariant,
+                          style: typography.labelMedium.textMuted,
                         ),
                       ),
                     ],
@@ -87,7 +87,7 @@ class ToolApprovalCard extends StatelessWidget {
                               width: 40,
                               child: Text(
                                 line.label,
-                                style: typography.bodyMedium.onSurfaceVariant,
+                                style: typography.bodyMedium.textMuted,
                               ),
                             ),
                           Expanded(
@@ -95,7 +95,7 @@ class ToolApprovalCard extends StatelessWidget {
                               line.value,
                               maxLines: 2,
                               overflow: .ellipsis,
-                              style: typography.bodyMedium.onSurface,
+                              style: typography.bodyMedium.text,
                             ),
                           ),
                         ],
@@ -104,7 +104,10 @@ class ToolApprovalCard extends StatelessWidget {
                   if (preview.warning case final warning?)
                     Padding(
                       padding: const .only(top: 2),
-                      child: Text(warning, style: typography.labelSmall.error),
+                      child: Text(
+                        warning,
+                        style: typography.labelSmall.dangerText,
+                      ),
                     ),
                 ],
               ],
@@ -116,7 +119,7 @@ class ToolApprovalCard extends StatelessWidget {
                 padding: const .only(left: 8),
                 child: Text(
                   l10n.assistant.approvalOrReply,
-                  style: typography.labelSmall.onSurfaceVariant,
+                  style: typography.labelSmall.textMuted,
                 ),
               ),
               const Spacer(),

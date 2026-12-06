@@ -92,13 +92,13 @@ void main() {
     );
     final colors = t.element(find.text('全部日记')).theme.colors;
     final rows = [
-      ('全部日记', const DiaryFilter.all(), colors.onSurface),
+      ('全部日记', const DiaryFilter.all(), colors.text),
       (
         '旅行',
         const DiaryFilter.category('tr'),
         categoryColorOf(colorValue: three.first.color, id: three.first.id),
       ),
-      ('无分类', const DiaryFilter.uncategorized(), colors.onSurface),
+      ('无分类', const DiaryFilter.uncategorized(), colors.text),
     ];
     final bars = find.byWidgetPredicate(
       (widget) =>

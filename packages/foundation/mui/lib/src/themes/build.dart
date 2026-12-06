@@ -39,17 +39,13 @@ MuiThemeData buildMuiTheme({
   double contrastLevel = 0,
   TargetPlatform? platform,
 }) {
-  final roles = resolveColorRoles(
+  final colors = resolveColorScheme(
     brightness,
     accent,
     contrastLevel: contrastLevel,
+    onMedia: onMedia,
   );
   final tokens = MuiTokens(
-    onMedia: onMedia,
-    dim: roles.dim,
-    success: roles.status[MuiStatus.success]!,
-    info: roles.status[MuiStatus.info]!,
-    warning: roles.status[MuiStatus.warning]!,
     font: font,
     radii: radii,
     density: density,
@@ -61,7 +57,7 @@ MuiThemeData buildMuiTheme({
   );
 
   return MuiThemeData(
-    colors: roles.scheme,
+    colors: colors,
     tokens: tokens,
     platform: platform ?? defaultTargetPlatform,
   );

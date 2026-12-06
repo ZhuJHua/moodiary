@@ -14,6 +14,47 @@ Future<void> _pump(WidgetTester tester, MuiDensity density, Widget child) =>
     );
 
 void main() {
+  for (final brightness in Brightness.values) {
+    testWidgets('$brightness select mark: off is a hairline ring', (
+      tester,
+    ) async {
+      Future<BoxDecoration> pump(bool selected) async {
+        await tester.pumpWidget(
+          MuiTestApp(
+            brightness: brightness,
+            home: Center(
+              child: SizedBox.square(
+                dimension: 22,
+                child: MSelectMark(selected: selected),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return tester
+                .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+                .decoration!
+            as BoxDecoration;
+      }
+
+      final colors = buildMuiTheme(brightness: brightness).colors;
+      final off = await pump(false);
+      expect(off.color, isNull);
+      expect((off.border! as Border).top.color, colors.divider);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(highContrast: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final contrasted = await pump(false);
+      expect((contrasted.border! as Border).top.color, colors.border);
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+      final on = await pump(true);
+      expect(on.color, colors.accent);
+      expect((on.border! as Border).top.color, colors.accent);
+    });
+  }
+
   testWidgets(
     'media button owns short and long presses across its touch target',
     (tester) async {
@@ -38,7 +79,7 @@ void main() {
       await tester.longPressAt(tester.getTopLeft(button) + const Offset(2, 2));
       expect(events, ['tap', 'hold', 'hold']);
       final element = tester.element(find.byIcon(LucideIcons.info));
-      expect(IconTheme.of(element).color, element.theme.onMedia);
+      expect(IconTheme.of(element).color, element.theme.colors.onMedia);
     },
   );
 
@@ -106,7 +147,15 @@ void main() {
       );
       final slider = find.byType(MSlider);
       expect(tester.getSize(slider).height, greaterThanOrEqualTo(44));
-      expect(find.textContaining('Level'), findsNothing);
+      double labelOpacity() => tester
+          .widget<AnimatedOpacity>(
+            find.ancestor(
+              of: find.textContaining('Level'),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .opacity;
+      expect(labelOpacity(), 0);
       final gesture = await tester.startGesture(
         tester.getCenter(slider) - const Offset(90, 0),
       );
@@ -114,14 +163,67 @@ void main() {
       await gesture.moveBy(const Offset(50, 0));
       await tester.pump();
       expect(find.text('Level 0.5'), findsOneWidget);
+      expect(labelOpacity(), 1);
       expect(starts, [0]);
       expect(ends, isEmpty);
       await gesture.up();
       await tester.pump();
       expect(ends, [0.5]);
-      expect(find.textContaining('Level'), findsNothing);
+      expect(labelOpacity(), 0);
     },
   );
+
+  testWidgets('tick labels sit under their divisions inside the slider', (
+    tester,
+  ) async {
+    var value = 1.0;
+    await _pump(
+      tester,
+      const MuiDensity.touch(),
+      SizedBox(
+        width: 300,
+        child: StatefulBuilder(
+          builder: (context, setState) => MSlider(
+            value: value,
+            min: 1,
+            max: 16,
+            divisions: 15,
+            tickLabel: (index) => const {0: '1', 7: '8', 15: '16'}[index],
+            onChanged: (next) => setState(() => value = next),
+          ),
+        ),
+      ),
+    );
+    final slider = tester.getRect(find.byType(MSlider));
+    for (final label in ['1', '8', '16']) {
+      final rect = tester.getRect(find.text(label));
+      expect(rect.left, greaterThanOrEqualTo(slider.left));
+      expect(rect.right, lessThanOrEqualTo(slider.right));
+    }
+    await tester.tapAt(tester.getCenter(find.text('8')));
+    await tester.pumpAndSettle();
+    expect(value, 8);
+  });
+
+  testWidgets('seek line shows its time only while pressed', (tester) async {
+    Future<double> opacity(bool pressed) async {
+      await _pump(
+        tester,
+        const MuiDensity.touch(),
+        SizedBox(
+          width: 200,
+          child: MSeekLine(value: .5, pressed: pressed, label: '1:17'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester
+          .widget<AnimatedOpacity>(find.byType(AnimatedOpacity))
+          .opacity;
+    }
+
+    expect(await opacity(false), 0);
+    expect(await opacity(true), 1);
+  });
 
   testWidgets('compact slider leaves gestures and semantics to its parent', (
     tester,
@@ -374,7 +476,7 @@ void main() {
                 widget is DecoratedBox &&
                 widget.decoration is BoxDecoration &&
                 (widget.decoration as BoxDecoration).color ==
-                    theme.colors.surfaceContainerHighest,
+                    theme.colors.fillStronger,
           ),
         ),
       );
@@ -385,7 +487,10 @@ void main() {
       );
       expect(
         decoration.border,
-        Border.all(color: theme.colors.error, width: theme.borders.thin),
+        Border.all(
+          color: theme.colors.danger.border,
+          width: theme.borders.thin,
+        ),
       );
     });
     testWidgets('${density.mode} segment corners share a center', (
@@ -620,6 +725,11 @@ void main() {
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(selection, 2);
     for (final (key, expected) in [
       (LogicalKeyboardKey.arrowLeft, 1),
       (LogicalKeyboardKey.end, 3),

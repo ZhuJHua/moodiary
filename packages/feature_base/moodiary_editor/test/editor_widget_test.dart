@@ -300,7 +300,7 @@ void main() {
   test('style parameters preserve document tokens', () {
     final style = buildEditorStyle(
       colors: buildMuiTheme(brightness: .light).colors
-          .copyWith(primary: const Color(0xff123456)),
+          .copyWith(selection: const Color(0x47123456)),
       brightness: Brightness.light,
       fontFamily: 'Custom',
       fontScale: 1.2,
@@ -312,10 +312,7 @@ void main() {
     expect(style.blockSpacing, closeTo(style.paragraph.fontSize! * .75, .001));
     expect(style.firstLineIndent, style.paragraph.fontSize! * 2);
     expect(style.headings.first.fontSize, style.paragraph.fontSize! * 1.5);
-    expect(
-      style.selectionColor,
-      const Color(0xff123456).withValues(alpha: .28),
-    );
+    expect(style.selectionColor, const Color(0x47123456));
     final dark = buildEditorStyle(brightness: Brightness.dark);
     expect(dark.marks['highlight']!.backgroundColor, const Color(0xff5c4b14));
     expect(dark.marks['highlight']!.color, const Color(0xfff6ebc8));
@@ -467,6 +464,54 @@ void main() {
     await controller.blur();
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'diary editor gives Escape to the IME and keeps save during composition',
+    (tester) async {
+      final controller = MoodiaryEditorController();
+      var saves = 0;
+      await tester.pumpWidget(
+        _app(
+          CallbackShortcuts(
+            bindings: {MKeys.primary(LogicalKeyboardKey.keyS): () => saves++},
+            child: MoodiaryEditor(
+              controller: controller,
+              initialContent: _json([_p('')]),
+            ),
+          ),
+        ),
+      );
+      await settleEditor(tester);
+      await controller.focus();
+      await tester.pump();
+      const editing = TextEditingValue(
+        text: '\u200bn',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 1, end: 2),
+      );
+      tester.testTextInput.updateEditingValue(editing);
+      await tester.pump();
+      expect(
+        await KeyEventSimulator.simulateKeyDownEvent(LogicalKeyboardKey.escape),
+        isFalse,
+      );
+      await KeyEventSimulator.simulateKeyUpEvent(LogicalKeyboardKey.escape);
+      final modifier = defaultTargetPlatform == TargetPlatform.macOS
+          ? LogicalKeyboardKey.metaLeft
+          : LogicalKeyboardKey.controlLeft;
+      await tester.sendKeyDownEvent(modifier);
+      // Modified shortcuts stay with the app and leave the composition alone.
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyS), isTrue);
+      expect(saves, 1);
+      expect(_editor(tester).controller.composing, editing.composing);
+      await tester.sendKeyUpEvent(modifier);
+      await controller.flush();
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    }),
+  );
 
   testWidgets(
     'autosave between Pinyin keystrokes preserves the IME marked range',
@@ -1319,6 +1364,15 @@ void main() {
       }
 
       await open();
+      final modifier = MKeys.primary(LogicalKeyboardKey.keyA).meta
+          ? LogicalKeyboardKey.metaLeft
+          : LogicalKeyboardKey.controlLeft;
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(modifier);
+      expect(editor.controller.state.selection, isA<ft.AllSelection>());
+      expect(automatic, findsOneWidget);
+      editor.controller.setSelection(selection);
       expect(
         await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA, character: 'a'),
         isTrue,
@@ -1353,7 +1407,8 @@ void main() {
       expect(automatic, findsNothing);
       checkEditor('dart');
       await open();
-      await tester.tap(automatic, kind: ui.PointerDeviceKind.mouse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
       checkEditor(null);
       expect(automatic, findsOneWidget);
@@ -1401,9 +1456,55 @@ void main() {
         expect(triggerFocus.hasPrimaryFocus, isTrue);
       }
     },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    }),
   );
 
   for (final readOnly in [false, true]) {
+    testWidgets(
+      'code language menu takes keys after a tap from outside the body',
+      (tester) async {
+        final controller = MoodiaryEditorController();
+        await tester.pumpWidget(
+          _app(
+            MoodiaryEditor(
+              controller: controller,
+              initialContent: _json([
+                _schema.node(
+                  'codeBlock',
+                  attrs: {'language': 'dart'},
+                  content: [_schema.node('text', text: 'code')],
+                ),
+              ]),
+            ),
+          ),
+        );
+        await settleEditor(tester);
+        expect(_editor(tester).focusNode!.hasPrimaryFocus, isFalse);
+        final automatic = find.text(l10n.editor.content.codeAutoDetect);
+        await tester.tap(find.text('dart'));
+        await tester.pump();
+        expect(automatic, findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pump();
+        expect(automatic, findsNothing);
+        await tester.tap(find.text('dart'));
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.home);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(automatic, findsOneWidget);
+        expect(
+          _editor(tester).controller.state.doc.child(0).attrs['language'],
+          isNull,
+        );
+        await controller.flush();
+      },
+    );
+
     testWidgets(
       'phone table code header ellipsizes and copies with readOnly=$readOnly',
       (tester) async {
@@ -1588,7 +1689,7 @@ void main() {
   ) async {
     final style = buildEditorStyle(
       colors: buildMuiTheme(brightness: .light).colors
-          .copyWith(onSurface: const Color(0xff000000)),
+          .copyWith(text: const Color(0xff000000)),
       brightness: Brightness.light,
     );
     final controller = ft.TiptapController(

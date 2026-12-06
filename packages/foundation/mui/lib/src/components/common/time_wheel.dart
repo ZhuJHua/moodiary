@@ -163,7 +163,7 @@ class _MTimeWheelState extends State<MTimeWheel> {
                   alignment: alignment,
                   child: Text(
                     value.toString().padLeft(2, '0'),
-                    style: theme.typography.headlineMedium.onSurface.tabular,
+                    style: theme.typography.headlineMedium.text.tabular,
                   ),
                 ),
               ),
@@ -184,7 +184,7 @@ class _MTimeWheelState extends State<MTimeWheel> {
             Container(
               height: itemHeight,
               decoration: BoxDecoration(
-                color: theme.colors.surfaceContainerHighest,
+                color: theme.colors.fillStronger,
                 borderRadius: .circular(theme.radii.md),
               ),
             ),
@@ -195,10 +195,10 @@ class _MTimeWheelState extends State<MTimeWheel> {
                 end: .bottomCenter,
                 stops: const [0, 0.25, 0.75, 1],
                 colors: [
-                  theme.colors.onSurface.withValues(alpha: 0),
-                  theme.colors.onSurface,
-                  theme.colors.onSurface,
-                  theme.colors.onSurface.withValues(alpha: 0),
+                  theme.colors.text.withValues(alpha: 0),
+                  theme.colors.text,
+                  theme.colors.text,
+                  theme.colors.text.withValues(alpha: 0),
                 ],
               ).createShader(bounds),
               child: Row(
@@ -217,10 +217,7 @@ class _MTimeWheelState extends State<MTimeWheel> {
               ),
             ),
             IgnorePointer(
-              child: Text(
-                ':',
-                style: theme.typography.headlineMedium.onSurface,
-              ),
+              child: Text(':', style: theme.typography.headlineMedium.text),
             ),
           ],
         ),

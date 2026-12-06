@@ -13,7 +13,7 @@ abstract class _MuiRoute<T> extends PageRoute<T> {
   Widget buildContent(BuildContext context);
 
   PageTransitionsBuilder get _transitions =>
-      muiPageTransitions(MuiTheme.of(navigator!.context));
+      muiPageTransitions(MuiTheme.read(navigator!.context));
 
   @override
   Duration get transitionDuration => _transitions.transitionDuration;

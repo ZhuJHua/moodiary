@@ -584,7 +584,7 @@ void main() {
   }
 
   for (final scope in [MoodInsightsScope.month, MoodInsightsScope.year]) {
-    _testWidgets('$scope selected picker label uses onPrimaryContainer', (
+    _testWidgets('$scope selected picker label uses onSelected', (
       tester,
     ) async {
       await openPage(tester);
@@ -600,18 +600,18 @@ void main() {
       final selectedLabel = tester.widget<Text>(
         find.descendant(of: selectedCell, matching: find.byType(Text)),
       );
-      expect(selectedLabel.style?.color, colorScheme.onPrimaryContainer);
+      expect(selectedLabel.style?.color, colorScheme.onSelected);
       final other = scope == .year
           ? DateTime(today.year - 1)
           : DateTime(today.year, today.month == 1 ? 2 : 1);
       final otherLabel = tester.widget<Text>(
         find.descendant(of: cell(other), matching: find.byType(Text)),
       );
-      expect(otherLabel.style?.color, colorScheme.onSurface);
+      expect(otherLabel.style?.color, colorScheme.text);
     });
   }
 
-  _testWidgets('week picker highlighted row numbers use onPrimaryContainer', (
+  _testWidgets('week picker highlighted row numbers use onSelected', (
     tester,
   ) async {
     await openPage(tester);
@@ -640,9 +640,7 @@ void main() {
         );
         expect(
           number.style?.color,
-          week == selectedWeek
-              ? colorScheme.onPrimaryContainer
-              : colorScheme.onSurface,
+          week == selectedWeek ? colorScheme.onSelected : colorScheme.text,
         );
       }
     }
@@ -810,7 +808,7 @@ void main() {
       );
       expect(
         (highlight.decoration as BoxDecoration).color,
-        tester.element(row).theme.colors.primaryContainer,
+        tester.element(row).theme.colors.selected,
       );
       final tomorrow = moodDayOffset(today, 1);
       final target = tomorrow.isBefore(moodDayOffset(week, 7))
@@ -1526,14 +1524,14 @@ void main() {
       await tester.ensureVisible(find.text(l10n.insights.view));
       await tester.tap(find.text(l10n.insights.view));
       await tester.pumpAndSettle();
-      final list = find.byType(ListView).last;
+      final sheet = find.byType(MSheetScaffold<void>);
       final scrollable = find
-          .descendant(of: list, matching: find.byType(Scrollable))
+          .descendant(of: sheet, matching: find.byType(Scrollable))
           .first;
       final position = tester.state<ScrollableState>(scrollable).position;
-      expect(tester.getSize(list).height, lessThanOrEqualTo(844 * .75));
+      expect(tester.getSize(sheet).height, lessThanOrEqualTo(844 * .75));
       if (count == 1) {
-        expect(tester.getSize(list).height, lessThan(300));
+        expect(tester.getSize(sheet).height, lessThan(300));
         expect(position.maxScrollExtent, 0);
         expect(position.physics.shouldAcceptUserOffset(position), isFalse);
         await tester.drag(
@@ -1542,6 +1540,7 @@ void main() {
         );
       } else {
         expect(position.maxScrollExtent, greaterThan(0));
+        expect(find.text('Entry 19'), findsNothing);
         await tester.scrollUntilVisible(
           find.text('Entry 19'),
           300,
@@ -1550,7 +1549,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Entry 19').hitTestable(), findsOneWidget);
         // The handle remains available while the content scrolls.
-        final top = tester.getTopLeft(list);
+        final top = tester.getTopLeft(sheet);
         await tester.dragFrom(Offset(195, top.dy - 24), const Offset(0, 600));
       }
       await tester.pumpAndSettle();

@@ -11,16 +11,16 @@ class MOverlayLabel extends StatelessWidget {
     final theme = context.theme;
     final radius = BorderRadius.circular(theme.radii.sm - 2);
     return DecoratedBox(
-      decoration: BoxDecoration(color: theme.overlay, borderRadius: radius),
+      decoration: BoxDecoration(
+        color: theme.colors.overlay,
+        borderRadius: radius,
+      ),
       child: MInkWell(
         borderRadius: radius,
         onTap: onTap,
         child: Padding(
           padding: const .symmetric(horizontal: 8, vertical: 3),
-          child: Text(
-            label,
-            style: theme.typography.labelSmall.onSurfaceVariant,
-          ),
+          child: Text(label, style: theme.typography.labelSmall.textMuted),
         ),
       ),
     );

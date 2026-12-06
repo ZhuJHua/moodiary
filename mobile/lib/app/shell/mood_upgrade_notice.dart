@@ -37,8 +37,7 @@ Future<void> showPendingMoodNotice(BuildContext context) async {
                     MoodGlyph(mood: mood, size: 30),
                     Text(
                       mood.label(context),
-                      style:
-                          context.theme.typography.labelSmall.onSurfaceVariant,
+                      style: context.theme.typography.labelSmall.textMuted,
                     ),
                   ],
                 ),
@@ -48,7 +47,7 @@ Future<void> showPendingMoodNotice(BuildContext context) async {
         Text(
           context.l10n.insights.noticeCaption,
           textAlign: .center,
-          style: context.theme.typography.bodySmall.onSurfaceVariant,
+          style: context.theme.typography.bodySmall.textMuted,
         ),
       ],
     ),

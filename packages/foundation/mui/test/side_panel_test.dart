@@ -3,13 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
-Widget _app(Widget home, {bool reduced = false}) => MuiTestApp(
-  builder: (context, child) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
-    child: child!,
-  ),
-  home: home,
-);
+Widget _app(Widget home, {bool reduced = false}) =>
+    MuiTestApp(disableAnimations: reduced, home: home);
 
 const _start = MSidePanel(semanticLabel: 'Categories', child: Text('Start'));
 const _end = MSidePanel(width: 240, child: Text('End'));
@@ -54,9 +49,9 @@ void main() {
     final body = tester.element(find.text('Open'));
     expect(
       DefaultTextStyle.of(body).style,
-      body.theme.typography.bodyMedium.onSurface,
+      body.theme.typography.bodyMedium.text,
     );
-    expect(IconTheme.of(body).color, body.theme.colors.onSurface);
+    expect(IconTheme.of(body).color, body.theme.colors.text);
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     expect(key.currentState!.isStartPanelOpen, isTrue);
@@ -75,13 +70,13 @@ void main() {
                 .first,
           )
           .color,
-      panel.theme.colors.surfaceContainerLow,
+      panel.theme.colors.fillSubtle,
     );
     expect(
       DefaultTextStyle.of(panel).style,
-      panel.theme.typography.bodyMedium.onSurface,
+      panel.theme.typography.bodyMedium.text,
     );
-    expect(IconTheme.of(panel).color, panel.theme.colors.onSurface);
+    expect(IconTheme.of(panel).color, panel.theme.colors.text);
     expect(find.bySemanticsLabel('Close'), findsOneWidget);
     expect(find.bySemanticsLabel('Categories'), findsOneWidget);
     await tester.tap(find.text('Done'));
@@ -251,8 +246,7 @@ void main() {
           of: target,
           matching: find.byWidgetPredicate(
             (widget) =>
-                widget is ColoredBox &&
-                widget.color == theme.colors.surfaceContainerLow,
+                widget is ColoredBox && widget.color == theme.colors.fillSubtle,
           ),
         ),
         findsOneWidget,

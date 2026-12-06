@@ -47,9 +47,7 @@ class _MSplitterState extends State<MSplitter> {
             child: Center(
               child: Container(
                 width: 1 / MediaQuery.devicePixelRatioOf(context),
-                color: _hovered || _focused
-                    ? colors.outline
-                    : colors.outlineVariant,
+                color: _hovered || _focused ? colors.border : colors.divider,
               ),
             ),
           ),

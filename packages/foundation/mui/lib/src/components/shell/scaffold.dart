@@ -109,7 +109,7 @@ class MScaffoldState extends State<MScaffold> with WidgetsBindingObserver {
       );
     }
     final layout = ColoredBox(
-      color: widget.backgroundColor ?? context.theme.colors.surface,
+      color: widget.backgroundColor ?? context.theme.colors.background,
       child: ContentDefaults(
         child: CustomMultiChildLayout(
           delegate: _ScaffoldLayout(

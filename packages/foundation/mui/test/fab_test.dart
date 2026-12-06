@@ -41,7 +41,7 @@ void main() {
       final surface = tester.widget<PhysicalModel>(
         find.descendant(of: fab, matching: find.byType(PhysicalModel)),
       );
-      expect(surface.color, theme.colors.surfaceContainerHigh);
+      expect(surface.color, theme.colors.fillStrong);
       expect(surface.borderRadius, BorderRadius.circular(12));
       expect(
         find.descendant(of: fab, matching: find.byType(Hero)),
@@ -147,7 +147,7 @@ void main() {
             ),
           )
           .color,
-      theme.colors.primaryContainer,
+      theme.colors.accent,
     );
     expect(tester.getSize(find.byType(MFab).last), const Size.square(56));
     expect(find.bySemanticsLabel('New entry'), findsOneWidget);

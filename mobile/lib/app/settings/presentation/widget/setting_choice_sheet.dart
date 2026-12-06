@@ -4,12 +4,14 @@ class SettingChoiceSheet<T> extends StatefulWidget {
   const SettingChoiceSheet({
     super.key,
     required this.title,
+    required this.icon,
     required this.selected,
     required this.options,
     required this.onSelected,
   });
 
   final String title;
+  final IconData icon;
   final T selected;
   final List<MSheetOption<T>> options;
   final Future<void> Function(T) onSelected;
@@ -41,21 +43,28 @@ class _SettingChoiceSheetState<T> extends State<SettingChoiceSheet<T>> {
   @override
   Widget build(BuildContext context) => MSheetScaffold<void>(
     title: widget.title,
+    icon: widget.icon,
     actions: [MAction(label: context.muiL10n.cancel)],
     child: Column(
       mainAxisSize: .min,
-      children: [for (final option in widget.options) _option(option)],
+      crossAxisAlignment: .stretch,
+      children: [
+        MListGroup(
+          children: [for (final option in widget.options) _option(option)],
+        ),
+      ],
     ),
   );
 
   Widget _option(MSheetOption<T> option) {
     final selected = option.value == widget.selected;
-    final onTap = _applying ? null : () => _select(option.value);
+    final enabled = option.enabled && !_applying;
+    final onTap = enabled ? () => _select(option.value) : null;
     return Semantics(
       container: true,
       excludeSemantics: true,
       label: option.label,
-      enabled: !_applying,
+      enabled: enabled,
       checked: selected,
       selected: selected,
       button: true,

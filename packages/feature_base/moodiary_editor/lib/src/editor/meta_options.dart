@@ -57,10 +57,7 @@ class _MetaOptions extends StatelessWidget {
     void choose(VoidCallback action) => Navigator.of(context).pop(action);
     Widget divider() => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-      child: SizedBox(
-        height: 1,
-        child: ColoredBox(color: colors.outlineVariant),
-      ),
+      child: SizedBox(height: 1, child: ColoredBox(color: colors.divider)),
     );
     Widget item(
       String label,
@@ -73,7 +70,7 @@ class _MetaOptions extends StatelessWidget {
     }) => Semantics(
       selected: active,
       child: MSurface(
-        color: active ? colors.secondaryContainer : MColors.transparent,
+        color: colors.selected.withValues(alpha: active ? 1 : 0),
         onTap: () => choose(action),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
@@ -85,10 +82,10 @@ class _MetaOptions extends StatelessWidget {
                   icon,
                   size: 18,
                   color: danger
-                      ? colors.error
+                      ? colors.danger.text
                       : dim
-                      ? colors.onSurfaceVariant
-                      : colors.onSurface,
+                      ? colors.textMuted
+                      : colors.text,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -98,10 +95,10 @@ class _MetaOptions extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: _textStyle(
                       color: danger
-                          ? colors.error
+                          ? colors.danger.text
                           : dim
-                          ? colors.onSurfaceVariant
-                          : colors.onSurface,
+                          ? colors.textMuted
+                          : colors.text,
                       size: 14,
                       weight: active ? FontWeight.w600 : FontWeight.w400,
                     ),
@@ -110,7 +107,7 @@ class _MetaOptions extends StatelessWidget {
                 if (trail != null)
                   Text(
                     trail,
-                    style: _textStyle(color: colors.onSurfaceVariant, size: 12),
+                    style: _textStyle(color: colors.textMuted, size: 12),
                   ),
               ],
             ),
@@ -138,9 +135,9 @@ class _MetaOptions extends StatelessWidget {
                         selected: active,
                         button: true,
                         child: MSurface(
-                          color: active
-                              ? colors.secondaryContainer
-                              : MColors.transparent,
+                          color: colors.selected.withValues(
+                            alpha: active ? 1 : 0,
+                          ),
                           onTap: () => choose(
                             () => mood
                                 ? config.onChangeMood?.call(value)
@@ -167,15 +164,15 @@ class _MetaOptions extends StatelessWidget {
                                       components.qweatherIcon(value) ??
                                           LucideIcons.cloud,
                                       size: 22,
-                                      color: colors.onSurfaceVariant,
+                                      color: colors.textMuted,
                                     ),
                                   const SizedBox(height: 4),
                                   Text(
                                     option['label'] as String? ?? '',
                                     style: _textStyle(
                                       color: active
-                                          ? colors.onSurface
-                                          : colors.onSurfaceVariant,
+                                          ? colors.text
+                                          : colors.textMuted,
                                       size: 12,
                                       weight: active
                                           ? FontWeight.w600
@@ -305,7 +302,7 @@ class _MetaOptions extends StatelessWidget {
       },
       child: MSurface.floating(
         key: ValueKey('meta-$kind'),
-        level: .high,
+        level: .raised,
         child: SizedBox(
           width: kind == 'mood'
               ? 300

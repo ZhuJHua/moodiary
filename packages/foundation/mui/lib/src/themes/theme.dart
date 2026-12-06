@@ -8,10 +8,10 @@ class MuiTheme extends InheritedTheme {
   MuiTheme({super.key, required this.data, required Widget child})
     : super(
         child: IconTheme(
-          data: IconThemeData(color: data.colors.onSurface),
+          data: IconThemeData(color: data.colors.text),
           child: DefaultSelectionStyle(
-            cursorColor: data.colors.primary,
-            selectionColor: data.colors.primary.withValues(alpha: 0.25),
+            cursorColor: data.colors.accentText,
+            selectionColor: data.colors.selection,
             child: child,
           ),
         ),
@@ -23,6 +23,11 @@ class MuiTheme extends InheritedTheme {
 
   static MuiThemeData of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<MuiTheme>()?.data ?? _fallback;
+
+  /// Reads the theme without rebuilding [context] when it changes, for values
+  /// read once, such as a route's transition or a scroll view's platform.
+  static MuiThemeData read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<MuiTheme>()?.data ?? _fallback;
 
   @override
   bool updateShouldNotify(MuiTheme oldWidget) => data != oldWidget.data;
@@ -120,6 +125,9 @@ class _AnimatedMuiThemeState extends State<AnimatedMuiTheme>
 
 extension MuiThemeContext on BuildContext {
   MuiThemeData get theme => MuiTheme.of(this);
+
+  Duration motion(Duration duration) =>
+      MediaQuery.disableAnimationsOf(this) ? Duration.zero : duration;
 
   double get safeBottom => MediaQuery.paddingOf(this).bottom;
 }

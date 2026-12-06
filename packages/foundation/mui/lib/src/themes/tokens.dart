@@ -41,7 +41,6 @@ class MuiSpacing with MuiValue {
     this.lg = 16,
     this.xl = 24,
     this.pagePadding = const .symmetric(horizontal: 16),
-    this.minTapTarget = 48,
   });
 
   final double xs;
@@ -50,10 +49,9 @@ class MuiSpacing with MuiValue {
   final double lg;
   final double xl;
   final EdgeInsets pagePadding;
-  final double minTapTarget;
 
   @override
-  List<Object?> get props => [xs, sm, md, lg, xl, pagePadding, minTapTarget];
+  List<Object?> get props => [xs, sm, md, lg, xl, pagePadding];
 
   static MuiSpacing lerp(MuiSpacing a, MuiSpacing b, double t) => MuiSpacing(
     xs: lerpDouble(a.xs, b.xs, t)!,
@@ -62,7 +60,6 @@ class MuiSpacing with MuiValue {
     lg: lerpDouble(a.lg, b.lg, t)!,
     xl: lerpDouble(a.xl, b.xl, t)!,
     pagePadding: EdgeInsets.lerp(a.pagePadding, b.pagePadding, t)!,
-    minTapTarget: lerpDouble(a.minTapTarget, b.minTapTarget, t)!,
   );
 }
 
@@ -87,11 +84,6 @@ class MuiMotion with MuiValue {
       stiffness: 700,
       damping: 38.1,
     ),
-    this.springSmooth = const SpringDescription(
-      mass: 1,
-      stiffness: 380,
-      damping: 39,
-    ),
   });
 
   final Duration quick;
@@ -110,7 +102,6 @@ class MuiMotion with MuiValue {
   final Curve enterCurve;
   final Curve exitCurve;
   final SpringDescription springSnappy;
-  final SpringDescription springSmooth;
 
   @override
   List<Object?> get props => [
@@ -130,9 +121,6 @@ class MuiMotion with MuiValue {
     springSnappy.mass,
     springSnappy.stiffness,
     springSnappy.damping,
-    springSmooth.mass,
-    springSmooth.stiffness,
-    springSmooth.damping,
   ];
 
   static MuiMotion lerp(MuiMotion a, MuiMotion b, double t) => t < 0.5 ? a : b;
@@ -218,11 +206,11 @@ class MuiStateTokens with MuiValue {
   const MuiStateTokens({
     this.disabledOpacity = 0.38,
     this.disabledContainerOpacity = 0.10,
-    this.hoverOpacity = 0.08,
-    this.pressedOpacity = 0.10,
+    this.hoverOpacity = 0.05,
+    this.pressedOpacity = 0.08,
     this.pressedContentOpacity = 0.55,
-    this.focusOpacity = 0.10,
     this.dragOpacity = 0.16,
+    this.barrierOpacity = 0.32,
   });
 
   final double disabledOpacity;
@@ -230,8 +218,8 @@ class MuiStateTokens with MuiValue {
   final double hoverOpacity;
   final double pressedOpacity;
   final double pressedContentOpacity;
-  final double focusOpacity;
   final double dragOpacity;
+  final double barrierOpacity;
 
   @override
   List<Object?> get props => [
@@ -240,9 +228,28 @@ class MuiStateTokens with MuiValue {
     hoverOpacity,
     pressedOpacity,
     pressedContentOpacity,
-    focusOpacity,
     dragOpacity,
+    barrierOpacity,
   ];
+
+  MuiStateTokens copyWith({
+    double? disabledOpacity,
+    double? disabledContainerOpacity,
+    double? hoverOpacity,
+    double? pressedOpacity,
+    double? pressedContentOpacity,
+    double? dragOpacity,
+    double? barrierOpacity,
+  }) => MuiStateTokens(
+    disabledOpacity: disabledOpacity ?? this.disabledOpacity,
+    disabledContainerOpacity:
+        disabledContainerOpacity ?? this.disabledContainerOpacity,
+    hoverOpacity: hoverOpacity ?? this.hoverOpacity,
+    pressedOpacity: pressedOpacity ?? this.pressedOpacity,
+    pressedContentOpacity: pressedContentOpacity ?? this.pressedContentOpacity,
+    dragOpacity: dragOpacity ?? this.dragOpacity,
+    barrierOpacity: barrierOpacity ?? this.barrierOpacity,
+  );
 
   static MuiStateTokens lerp(MuiStateTokens a, MuiStateTokens b, double t) =>
       MuiStateTokens(
@@ -259,7 +266,7 @@ class MuiStateTokens with MuiValue {
           b.pressedContentOpacity,
           t,
         )!,
-        focusOpacity: lerpDouble(a.focusOpacity, b.focusOpacity, t)!,
+        barrierOpacity: lerpDouble(a.barrierOpacity, b.barrierOpacity, t)!,
         dragOpacity: lerpDouble(a.dragOpacity, b.dragOpacity, t)!,
       );
 }

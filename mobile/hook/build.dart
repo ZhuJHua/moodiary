@@ -17,6 +17,7 @@ const _externalLicensePackages = [
   'sqlite3_simple',
   'sqlite3_vec',
   'flutter_tiptap',
+  'mui',
 ];
 const _outPath = 'assets/licenses/third_party.json';
 

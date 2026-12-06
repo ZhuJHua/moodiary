@@ -77,8 +77,8 @@ void main() {
         );
         final decoration =
             tester.widget<DecoratedBox>(fill).decoration as BoxDecoration;
-        expect(track.color, colors.surfaceContainerHighest);
-        expect(decoration.color, colors.primary);
+        expect(track.color, colors.fillStronger);
+        expect(decoration.color, colors.accent);
         expect(
           decoration.borderRadius,
           height == 2 ? BorderRadius.zero : BorderRadius.circular(height / 2),

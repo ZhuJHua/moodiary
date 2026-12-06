@@ -312,11 +312,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getSize(header).height, greaterThan(34));
       expect(tester.getTopLeft(header).dy, tester.getTopLeft(scrollable).dy);
-      expect(background(), light.colors.surface);
+      expect(background(), light.colors.background);
       theme.value = Brightness.dark;
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(header).dy, tester.getTopLeft(scrollable).dy);
-      expect(background(), dark.colors.surface);
+      expect(background(), dark.colors.background);
     },
   );
 

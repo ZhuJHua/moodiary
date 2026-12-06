@@ -29,8 +29,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     final context = tester.element(find.byWidget(_probe));
     expect(
-      context.theme.colors.primary,
-      Color.lerp(light.colors.primary, dark.colors.primary, .5),
+      context.theme.colors.accent,
+      Color.lerp(light.colors.accent, dark.colors.accent, .5),
     );
     await tester.pump(const Duration(milliseconds: 400));
     expect(context.theme, dark);
@@ -46,19 +46,19 @@ void main() {
       final context = tester.element(find.byWidget(_probe));
       final colors = context.theme.colors;
       expect(
-        colors.primary,
-        Color.lerp(light.colors.primary, dark.colors.primary, fraction),
+        colors.accent,
+        Color.lerp(light.colors.accent, dark.colors.accent, fraction),
       );
       expect(
-        colors.surface,
-        Color.lerp(light.colors.surface, dark.colors.surface, fraction),
+        colors.background,
+        Color.lerp(light.colors.background, dark.colors.background, fraction),
       );
       expect(
-        colors.onSurface,
-        Color.lerp(light.colors.onSurface, dark.colors.onSurface, fraction),
+        colors.text,
+        Color.lerp(light.colors.text, dark.colors.text, fraction),
       );
-      expect(IconTheme.of(context).color, colors.onSurface);
-      expect(DefaultSelectionStyle.of(context).cursorColor, colors.primary);
+      expect(IconTheme.of(context).color, colors.text);
+      expect(DefaultSelectionStyle.of(context).cursorColor, colors.accentText);
     }
 
     await _show(tester, light);
@@ -81,20 +81,19 @@ void main() {
       brightness: .light,
       accent: const MuiAccent.seeded(Color(0xff0066ff)),
     );
-    Color primary() =>
-        tester.element(find.byWidget(_probe)).theme.colors.primary;
+    Color accent() => tester.element(find.byWidget(_probe)).theme.colors.accent;
 
     await _show(tester, light);
     await _show(tester, dark);
     await tester.pump(const Duration(milliseconds: 250));
-    final visible = primary();
-    expect(visible, Color.lerp(light.colors.primary, dark.colors.primary, .25));
+    final visible = accent();
+    expect(visible, Color.lerp(light.colors.accent, dark.colors.accent, .25));
     await _show(tester, seeded);
-    expect(primary(), visible);
+    expect(accent(), visible);
     await tester.pump(const Duration(milliseconds: 500));
-    expect(primary(), Color.lerp(visible, seeded.colors.primary, .5));
+    expect(accent(), Color.lerp(visible, seeded.colors.accent, .5));
     await tester.pumpAndSettle();
-    expect(primary(), seeded.colors.primary);
+    expect(accent(), seeded.colors.accent);
   });
 
   testWidgets(
@@ -110,8 +109,8 @@ void main() {
       await _show(tester, dark);
       await tester.pump(const Duration(milliseconds: 250));
       expect(
-        visible().colors.surface,
-        Color.lerp(light.colors.surface, dark.colors.surface, .25),
+        visible().colors.background,
+        Color.lerp(light.colors.background, dark.colors.background, .25),
       );
       dispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);

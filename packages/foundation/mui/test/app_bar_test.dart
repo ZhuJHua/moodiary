@@ -23,6 +23,34 @@ Widget _app(
 );
 
 void main() {
+  testWidgets('icon buttons use the text color at the large icon size', (
+    tester,
+  ) async {
+    for (final density in const [MuiDensity.touch(), MuiDensity.pointer()]) {
+      await tester.pumpWidget(
+        _app(
+          MScaffold(
+            body: const SizedBox.expand(),
+            appBar: MAppBar(
+              title: _title,
+              actions: [
+                MIconButton(
+                  icon: const Icon(LucideIcons.plus, key: ValueKey('action')),
+                  onPressed: () {},
+                ),
+              ],
+            ),
+          ),
+          density: density,
+        ),
+      );
+      final context = tester.element(find.byKey(const ValueKey('action')));
+      final icon = IconTheme.of(context);
+      expect(icon.color, context.theme.colors.text);
+      expect(icon.size, density.iconLg);
+    }
+  });
+
   testWidgets('crowded actions stay tappable against the safe trailing edge', (
     tester,
   ) async {
@@ -321,11 +349,7 @@ void main() {
       } else {
         final context = tester.element(target);
         final style = DefaultTextStyle.of(context);
-        expect(style.style, context.theme.typography.titleLarge.onSurface);
-        expect(
-          IconTheme.of(context).color,
-          context.theme.colors.onSurfaceVariant,
-        );
+        expect(style.style, context.theme.typography.titleLarge.text);
         expect(style.maxLines, 1);
         expect(style.overflow, TextOverflow.ellipsis);
       }

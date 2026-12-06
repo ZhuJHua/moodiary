@@ -3,7 +3,7 @@ import 'package:mui/mui.dart';
 
 enum MBadgeTone { error, neutral }
 
-abstract final class MBadgeMetrics {
+abstract final class _BadgeMetrics {
   static const dot = 8.0;
   static const count = 16.0;
   static const outline = 2.0;
@@ -19,10 +19,6 @@ class MBadge extends StatefulWidget {
     this.count,
     this.label,
     this.tone = .error,
-    this.dotSize,
-    this.alignment = AlignmentDirectional.topEnd,
-    this.offset,
-    this.backgroundColor,
   }) : _inline = false;
   const MBadge.inline({
     super.key,
@@ -31,20 +27,12 @@ class MBadge extends StatefulWidget {
     this.isVisible = true,
   }) : child = null,
        tone = .neutral,
-       dotSize = null,
-       alignment = AlignmentDirectional.center,
-       offset = null,
-       backgroundColor = null,
        _inline = true;
 
   final Widget? child, label;
   final bool isVisible, _inline;
   final int? count;
   final MBadgeTone tone;
-  final double? dotSize;
-  final AlignmentDirectional alignment;
-  final Offset? offset;
-  final Color? backgroundColor;
 
   @override
   State<MBadge> createState() => _MBadgeState();
@@ -83,7 +71,7 @@ class _MBadgeState extends State<MBadge> with SingleTickerProviderStateMixin {
             spring,
             start,
             end,
-            visible ? MBadgeMetrics.entryVelocity * (end - start) : 0,
+            visible ? _BadgeMetrics.entryVelocity * (end - start) : 0,
             snapToEnd: true,
           ),
         );
@@ -106,17 +94,15 @@ class _MBadgeState extends State<MBadge> with SingleTickerProviderStateMixin {
     final content =
         widget.label ??
         (count == null ? null : Text(count > 99 ? '99+' : '$count'));
-    final size = content == null
-        ? widget.dotSize ?? MBadgeMetrics.dot
-        : MBadgeMetrics.count;
+    final size = content == null ? _BadgeMetrics.dot : _BadgeMetrics.count;
     final error = widget.tone == MBadgeTone.error;
     Widget mark = DefaultTextStyle(
       style: theme.typography.labelSmall.emphasized.withColor(
         widget._inline
-            ? colors.onSurfaceVariant
+            ? colors.textMuted
             : error
-            ? colors.onError
-            : colors.onInverseSurface,
+            ? colors.danger.onSolid
+            : colors.onInverse,
       ),
       child: content ?? const SizedBox.shrink(),
     );
@@ -127,14 +113,15 @@ class _MBadgeState extends State<MBadge> with SingleTickerProviderStateMixin {
             ? null
             : EdgeInsets.symmetric(horizontal: theme.spacing.xs),
         decoration: ShapeDecoration(
-          color: error ? colors.error : colors.inverseSurface,
+          color: !error
+              ? colors.inverse
+              : content == null
+              ? colors.danger.text
+              : colors.danger.solid,
           shape: StadiumBorder(
             side: BorderSide(
-              color:
-                  widget.backgroundColor ??
-                  MSurface.backgroundColorOf(context) ??
-                  colors.surface,
-              width: MBadgeMetrics.outline,
+              color: MSurface.backgroundColorOf(context) ?? colors.background,
+              width: _BadgeMetrics.outline,
               strokeAlign: BorderSide.strokeAlignOutside,
             ),
           ),
@@ -150,16 +137,16 @@ class _MBadgeState extends State<MBadge> with SingleTickerProviderStateMixin {
           : ExcludeSemantics(
               excluding: !widget.isVisible,
               child: Transform.scale(
-                scale: _scale.value.clamp(0, MBadgeMetrics.peakScale),
+                scale: _scale.value.clamp(0, _BadgeMetrics.peakScale),
                 child: child,
               ),
             ),
     );
     final child = widget.child;
     if (child == null) return mark;
-    final direction = Directionality.of(context);
-    final anchor = widget.alignment.resolve(direction);
-    final offset = widget.offset ?? Offset.zero;
+    final anchor = AlignmentDirectional.topEnd.resolve(
+      Directionality.of(context),
+    );
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -172,15 +159,9 @@ class _MBadgeState extends State<MBadge> with SingleTickerProviderStateMixin {
               minHeight: 0,
               maxWidth: double.infinity,
               maxHeight: double.infinity,
-              child: Transform.translate(
-                offset: Offset(
-                  direction == TextDirection.rtl ? -offset.dx : offset.dx,
-                  offset.dy,
-                ),
-                child: FractionalTranslation(
-                  translation: Offset(anchor.x / 2, anchor.y / 2),
-                  child: mark,
-                ),
+              child: FractionalTranslation(
+                translation: Offset(anchor.x / 2, anchor.y / 2),
+                child: mark,
               ),
             ),
           ),

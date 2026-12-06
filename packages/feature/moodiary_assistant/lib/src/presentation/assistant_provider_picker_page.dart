@@ -100,7 +100,7 @@ class _AssistantProviderPickerPageState
               child: Center(
                 child: Text(
                   l10n.assistant.llmPickerEmpty,
-                  style: context.theme.typography.bodyMedium.onSurfaceVariant,
+                  style: context.theme.typography.bodyMedium.textMuted,
                 ),
               ),
             )
@@ -128,33 +128,27 @@ class _CustomTile extends StatelessWidget {
     final scheme = context.theme.colors;
     final l10n = context.l10n;
     return MSurface(
-      color: scheme.secondaryContainer,
+      color: scheme.selected,
       child: MListTile(
         leading: Container(
           width: 40,
           height: 40,
-          decoration: BoxDecoration(
-            color: scheme.onSecondaryContainer,
-            shape: .circle,
-          ),
+          decoration: BoxDecoration(color: scheme.onSelected, shape: .circle),
           child: Icon(
             LucideIcons.slidersHorizontal,
             size: 20,
-            color: scheme.secondaryContainer,
+            color: scheme.selected,
           ),
         ),
         titleWidget: Text(
           l10n.common.custom,
-          style: context.theme.typography.titleMedium.onSecondaryContainer,
+          style: context.theme.typography.titleMedium.onSelected,
         ),
         subtitleWidget: Text(
           l10n.assistant.llmPickerCustomDes,
-          style: context.theme.typography.bodySmall.onSecondaryContainer,
+          style: context.theme.typography.bodySmall.onSelected,
         ),
-        trailing: Icon(
-          LucideIcons.chevronRight,
-          color: scheme.onSecondaryContainer,
-        ),
+        trailing: Icon(LucideIcons.chevronRight, color: scheme.onSelected),
         onTap: onTap,
       ),
     );
@@ -177,7 +171,7 @@ class _PresetCard extends StatelessWidget {
         title: name,
         subtitleWidget: Text(
           l10n.assistant.llmPickerModelCount(count: preset.models.length),
-          style: context.theme.typography.bodyMedium.onSurfaceVariant,
+          style: context.theme.typography.bodyMedium.textMuted,
           maxLines: 1,
           overflow: .ellipsis,
         ),
@@ -201,11 +195,11 @@ class _InlineError extends StatelessWidget {
       padding: const .only(top: 32),
       child: Column(
         children: [
-          Icon(LucideIcons.cloudOff, size: 40, color: scheme.onSurfaceVariant),
+          Icon(LucideIcons.cloudOff, size: 40, color: scheme.textMuted),
           const SizedBox(height: 12),
           Text(
             l10n.assistant.llmPickerLoadFailed,
-            style: context.theme.typography.bodyMedium.onSurfaceVariant,
+            style: context.theme.typography.bodyMedium.textMuted,
           ),
           const SizedBox(height: 12),
           MButton(
@@ -238,7 +232,7 @@ class _UpdatedFooter extends StatelessWidget {
       child: Center(
         child: Text(
           parts.join(' · '),
-          style: context.theme.typography.labelSmall.onSurfaceVariant,
+          style: context.theme.typography.labelSmall.textMuted,
         ),
       ),
     );

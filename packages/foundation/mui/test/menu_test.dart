@@ -24,7 +24,7 @@ void main() {
     await tester.pumpAndSettle();
     final item = tester.element(find.text('Choose'));
     expect(item.theme.brightness, dark.brightness);
-    expect(MSurface.backgroundColorOf(item), dark.colors.surfaceContainerHigh);
+    expect(MSurface.backgroundColorOf(item), dark.colors.raised);
     await tester.tap(find.text('Choose'));
     await tester.pumpAndSettle();
     expect(await result, 1);
@@ -264,6 +264,58 @@ void main() {
       await mouse.up();
       await tester.pumpAndSettle();
       expect(results, [4]);
+    });
+
+    testWidgets('a click on empty space closes every level', (tester) async {
+      final (mouse, results) = await open(tester);
+      await openSubmenu(tester, mouse);
+      await mouse.down(const Offset(700, 500));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Child'), findsNothing);
+      expect(find.text('First'), findsNothing);
+      expect(results, isEmpty);
+    });
+
+    testWidgets('a click reaches the rows beside an open submenu', (
+      tester,
+    ) async {
+      final (mouse, results) = await open(tester);
+      await openSubmenu(tester, mouse);
+      await mouse.down(tester.getCenter(find.text('More')));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Child'), findsOneWidget);
+      await mouse.down(tester.getCenter(find.text('Last')));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(results, [4]);
+      expect(find.text('First'), findsNothing);
+    });
+
+    testWidgets('a highlighted row fades in without darkening past its color', (
+      tester,
+    ) async {
+      final (mouse, _) = await open(tester);
+      await mouse.moveTo(tester.getCenter(find.text('More')));
+      final target = tester.element(find.text('More')).theme.colors.selected;
+      for (var frame = 0; frame < 30; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final box = tester
+            .widgetList<DecoratedBox>(
+              find.ancestor(
+                of: find.text('More'),
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .map((box) => box.decoration)
+            .whereType<BoxDecoration>()
+            .first;
+        final color = box.color;
+        if (color == null) continue;
+        expect(color.withValues(alpha: 1), isSameColorAs(target));
+      }
+      await tester.pumpAndSettle();
     });
 
     testWidgets('resting on another row leaves a newer route alone', (

@@ -68,11 +68,20 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     final chip = find.byType(MChip);
-    Color? fill() {
-      final box = tester.widget<DecoratedBox>(
-        find.descendant(of: chip, matching: find.byType(DecoratedBox)),
-      );
-      return (box.decoration as ShapeDecoration).color;
+    ShapeDecoration decoration() =>
+        tester
+                .widget<DecoratedBox>(
+                  find.descendant(
+                    of: chip,
+                    matching: find.byType(DecoratedBox),
+                  ),
+                )
+                .decoration
+            as ShapeDecoration;
+    Color? fill() => decoration().color;
+    Color? outline() {
+      final side = (decoration().shape as StadiumBorder).side;
+      return side == BorderSide.none ? null : side.color;
     }
 
     var taps = 0;
@@ -80,11 +89,13 @@ void main() {
     await _pump(tester, MChip(label: 'Travel', onTap: tap));
     final colors = tester.element(chip).theme.colors;
     final width = tester.getSize(chip).width;
-    expect(fill(), colors.surfaceContainerHighest);
+    expect(fill(), colors.fillStrong);
+    expect(outline(), isNull);
     await tester.tap(chip);
     expect(taps, 1);
     await _pump(tester, MChip(label: 'Travel', selected: true, onTap: tap));
-    expect(fill(), colors.secondaryContainer);
+    expect(fill(), colors.selected);
+    expect(outline(), colors.textMuted);
     expect(tester.getSize(chip).width, width);
     await _pump(tester, MChip(label: 'Create', variant: .ghost, onTap: tap));
     expect(fill(), MColors.transparent);
@@ -93,7 +104,7 @@ void main() {
       isSemantics(hasSelectedState: false),
     );
     await _pump(tester, const MChip(label: 'Travel'));
-    expect(fill(), colors.onSurface.withValues(alpha: 0.10));
+    expect(fill(), colors.text.withValues(alpha: 0.10));
     expect(
       find.semantics.byLabel('Travel').evaluate().single,
       isSemantics(hasEnabledState: true, isEnabled: false, hasTapAction: false),
@@ -141,6 +152,15 @@ void main() {
     expect((taps, removals), (2, 1));
     await _pump(tester, MChip(label: 'Travel', onRemove: () => removals++));
     expect(find.semantics.byLabel('Delete'), findsOneWidget);
+    expect(
+      find.semantics.byLabel('Travel').evaluate().single,
+      isSemantics(isButton: false, hasEnabledState: false),
+    );
+    final context = tester.element(find.byType(MChip));
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('Travel'))).style.color,
+      context.theme.colors.textMuted,
+    );
     await tester.tap(find.byIcon(LucideIcons.x));
     expect((taps, removals), (2, 2));
     await tester.pumpAndSettle();

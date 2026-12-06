@@ -14,6 +14,7 @@ class ThemeModeDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
       SettingChoiceSheet<MThemeMode>(
+        icon: LucideIcons.sunMoon,
         title: context.l10n.app.themeMode,
         selected: themeModeFromIndex(
           ref.watch(kvValueProvider(MoodiaryKVs.themeMode)),

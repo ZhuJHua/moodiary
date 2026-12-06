@@ -30,21 +30,21 @@ void main() {
       await tester.pump();
       expect(
         tester.widget<Text>(find.text('first')).style!.color,
-        dark.colors.onInverseSurface,
+        dark.colors.onInverse,
       );
       final light = tester.element(find.text('light'));
       final second = MBlockingTask.run(light, label: 'second');
       await tester.pump();
       expect(
         tester.widget<Text>(find.text('second')).style!.color,
-        light.theme.colors.onInverseSurface,
+        light.theme.colors.onInverse,
       );
       final done = second.done();
       await tester.pump();
       await done;
       expect(
         tester.widget<Text>(find.text('first')).style!.color,
-        dark.colors.onInverseSurface,
+        dark.colors.onInverse,
       );
       final cleanup = first.done();
       await tester.pumpAndSettle();

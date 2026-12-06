@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
+import 'package:moodiary_components/moodiary_components.dart' show StatusDot;
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -89,7 +90,7 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
     final lanUri = lan ? _lanUri(state) : null;
     return Container(
       decoration: BoxDecoration(
-        color: context.theme.colors.surfaceContainerLow,
+        color: context.theme.colors.fillSubtle,
         borderRadius: .circular(context.theme.radii.lg),
       ),
       child: Column(
@@ -125,9 +126,9 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
     final typography = context.theme.typography;
     final l10n = context.l10n.app;
     final led = switch (state.status) {
-      .running => context.theme.success,
-      .failed => colors.error,
-      .starting || .stopped => colors.outline,
+      .running => colors.success.text,
+      .failed => colors.danger.text,
+      .starting || .stopped => colors.border,
     };
     final title = switch (state.status) {
       .running => l10n.mcpStatusRunning,
@@ -149,24 +150,14 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
         children: [
           Row(
             children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  shape: .circle,
-                  color: led,
-                  boxShadow: [
-                    BoxShadow(color: led.withValues(alpha: 0.6), blurRadius: 8),
-                  ],
-                ),
-              ),
+              StatusDot(color: led),
               const Gap(8),
               Expanded(
                 child: Text(
                   micro,
                   maxLines: 1,
                   overflow: .ellipsis,
-                  style: typography.labelSmall.onSurfaceVariant.copyWith(
+                  style: typography.labelSmall.textMuted.copyWith(
                     letterSpacing: 0.8,
                   ),
                 ),
@@ -177,8 +168,8 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
           Text(
             title,
             style: state.status == .failed
-                ? typography.headlineSmall.error
-                : typography.headlineSmall.onSurface,
+                ? typography.headlineSmall.dangerText
+                : typography.headlineSmall.text,
           ),
           if (state.status == .failed && state.failure == .portInUse) ...[
             const Gap(4),
@@ -186,7 +177,7 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
               l10n.mcpPortInUse(port: _port(state)),
               maxLines: 2,
               overflow: .ellipsis,
-              style: typography.bodySmall.onSurfaceVariant,
+              style: typography.bodySmall.textMuted,
             ),
           ],
         ],
@@ -212,7 +203,7 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
               children: [
                 Text(
                   label,
-                  style: typography.labelSmall.onSurfaceVariant.copyWith(
+                  style: typography.labelSmall.textMuted.copyWith(
                     letterSpacing: 0.8,
                   ),
                 ),
@@ -222,8 +213,8 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
                   maxLines: 1,
                   overflow: .ellipsis,
                   style: uri == null
-                      ? typography.titleMedium.onSurfaceVariant
-                      : typography.titleMedium.emphasized.onSurface.tabular,
+                      ? typography.titleMedium.textMuted
+                      : typography.titleMedium.emphasized.text.tabular,
                 ),
               ],
             ),
@@ -237,7 +228,7 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
                     icon: Icon(
                       LucideIcons.copy,
                       size: 20,
-                      color: context.theme.colors.onSurfaceVariant,
+                      color: context.theme.colors.textMuted,
                     ),
                     onPressed: () => _copy('$uri', l10n.mcpEndpointCopied),
                   ),
@@ -316,7 +307,7 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
   }
 
   Widget _value(BuildContext context, String text) =>
-      Text(text, style: context.theme.typography.bodyMedium.onSurfaceVariant);
+      Text(text, style: context.theme.typography.bodyMedium.textMuted);
 
   void _copy(String text, String tip) {
     Clipboard.setData(ClipboardData(text: text));
@@ -349,7 +340,7 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
     final l10n = context.l10n.app;
     var address = local;
     if (lan != null) {
-      final picked = await MSheet.picker<Uri>(
+      final picked = await MSheet.actions<Uri>(
         context,
         title: l10n.mcpConfigPickTitle,
         icon: LucideIcons.clipboardCopy,
@@ -439,12 +430,12 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
         child: Container(
           padding: const .all(12),
           decoration: BoxDecoration(
-            color: context.theme.colors.surfaceContainerHigh,
+            color: context.theme.colors.fillStrong,
             borderRadius: .circular(context.theme.radii.md),
           ),
           child: Text(
             token,
-            style: context.theme.typography.bodyMedium.onSurface.tabular,
+            style: context.theme.typography.bodyMedium.text.tabular,
           ),
         ),
       ),

@@ -12,14 +12,14 @@ class LanRipple extends StatefulWidget {
   final double size;
   final Widget child;
   final bool active;
-  final Color? color;
+  final Color backgroundColor;
 
   const LanRipple({
     super.key,
     required this.size,
     required this.child,
     this.active = true,
-    this.color,
+    required this.backgroundColor,
   });
 
   @override
@@ -58,7 +58,7 @@ class _LanRippleState extends State<LanRipple>
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.color ?? context.theme.colors.primary;
+    final color = context.theme.colors.accent;
     return SizedBox(
       width: widget.size,
       height: widget.size,
@@ -78,7 +78,7 @@ class _LanRippleState extends State<LanRipple>
             height: widget.size * 0.42,
             decoration: BoxDecoration(
               shape: .circle,
-              color: color.withValues(alpha: .14),
+              color: widget.backgroundColor,
             ),
             child: Center(child: widget.child),
           ),
@@ -143,18 +143,13 @@ class LanPinBoxes extends StatelessWidget {
               height: 56,
               margin: .only(left: i == 0 || i == 3 ? 0 : 8),
               decoration: BoxDecoration(
-                color: context.theme.colors.surfaceContainerHigh,
+                color: context.theme.colors.fillStrong,
                 borderRadius: .circular(14),
               ),
               child: Center(
                 child: Text(
                   i < pin.length ? pin[i] : '',
-                  style: context
-                      .theme
-                      .typography
-                      .headlineMedium
-                      .emphasized
-                      .primary
+                  style: context.theme.typography.headlineMedium.emphasized.text
                       .copyWith(fontFeatures: const [.tabularFigures()]),
                 ),
               ),
@@ -235,8 +230,8 @@ class _LanPinInputState extends State<LanPinInput> {
                     focusNode: _focusNode,
                     readOnly: !widget.enabled,
                     rendererIgnoresPointer: true,
-                    style: context.theme.typography.bodyLarge.onSurface,
-                    cursorColor: scheme.primary,
+                    style: context.theme.typography.bodyLarge.text,
+                    cursorColor: scheme.accentText,
                     backgroundCursorColor: MColors.transparent,
                     keyboardType: .number,
                     inputFormatters: [
@@ -264,16 +259,18 @@ class _LanPinInputState extends State<LanPinInput> {
                       height: 56,
                       margin: .only(left: i == 0 || i == 3 ? 0 : 8),
                       decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHigh,
+                        color: scheme.fillStrong,
                         borderRadius: .circular(14),
                         border: .all(
                           width: 2,
-                          color:
-                              widget.enabled &&
-                                  _focusNode.hasFocus &&
-                                  i == activeIndex
-                              ? scheme.primary
-                              : MColors.transparent,
+                          color: scheme.focus.withValues(
+                            alpha:
+                                widget.enabled &&
+                                    _focusNode.hasFocus &&
+                                    i == activeIndex
+                                ? 1
+                                : 0,
+                          ),
                         ),
                       ),
                       child: Center(
@@ -284,7 +281,7 @@ class _LanPinInputState extends State<LanPinInput> {
                               .typography
                               .headlineSmall
                               .emphasized
-                              .onSurface
+                              .text
                               .copyWith(
                                 fontFeatures: const [.tabularFigures()],
                               ),

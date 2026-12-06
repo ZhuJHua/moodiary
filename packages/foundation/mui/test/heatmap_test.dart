@@ -180,7 +180,7 @@ void main() {
       expect(MHeatmap.emptyColor(context), MHeatmap.levelColor(context, 0));
       expect(
         first.border?.top.color,
-        tester.element(cells.first).theme.colors.onSurface,
+        tester.element(cells.first).theme.colors.text,
       );
       expect(visited, [colored, end]);
       await tester.tap(cells.last);
@@ -212,10 +212,7 @@ void main() {
             if (method != #drawPath) return false;
             final path = arguments[0] as Path;
             final stroke = arguments[1] as Paint;
-            expect(
-              stroke.color.toARGB32(),
-              theme.colors.outlineVariant.toARGB32(),
-            );
+            expect(stroke.color.toARGB32(), theme.colors.divider.toARGB32());
             expect(stroke.style, PaintingStyle.stroke);
             expect(stroke.strokeWidth, greaterThan(0));
             // Extracted paths use float32 coordinates.
@@ -272,8 +269,8 @@ void main() {
           .map((cell) => cell.decoration! as BoxDecoration)
           .toList();
       expect(decorations.map((decoration) => decoration.color), [null, null]);
-      expect(decorations.first.border?.top.color, colors.onSurface);
-      expect(decorations.last.border?.top.color, colors.outline);
+      expect(decorations.first.border?.top.color, colors.text);
+      expect(decorations.last.border?.top.color, colors.border);
       for (var i = 0; i < 2; i++) {
         expect(tester.getSize(cells.at(i)), tester.getSize(swatches.at(i)));
       }
@@ -352,6 +349,25 @@ void main() {
       MHeatmap.levelColor(tester.element(cells.first), 0),
       MHeatmap.levelColor(tester.element(cells.last), 3),
     ]);
+  });
+
+  testWidgets('a month with too few columns drops its label', (tester) async {
+    await tester.pumpWidget(
+      MuiTestApp(
+        home: MScaffold(
+          body: MHeatmap(
+            endDate: DateTime(2026, 3, 31),
+            weeks: 10,
+            monthLabel: (month) => 'm${month.month}',
+            semanticsLabel: 'months',
+          ),
+        ),
+      ),
+    );
+    // The first column starts on 25 January; February begins one column later.
+    expect(find.text('m1'), findsNothing);
+    expect(find.text('m2'), findsOneWidget);
+    expect(find.text('m3'), findsOneWidget);
   });
 
   testWidgets('month labels optionally select the first day of that month', (

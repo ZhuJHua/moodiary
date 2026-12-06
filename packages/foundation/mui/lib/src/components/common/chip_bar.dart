@@ -147,7 +147,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final fade = widget.fadeColor ?? context.theme.colors.surface;
+    final fade = widget.fadeColor ?? context.theme.colors.background;
     final values = {for (final it in widget.items) it.value};
     _chipKeys.removeWhere((k, _) => !values.contains(k));
 
@@ -230,15 +230,15 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
     final Color bg;
     final Color fg;
     if (!selected) {
-      bg = scheme.surfaceContainerHigh;
-      fg = scheme.onSurfaceVariant;
+      bg = scheme.fillStrong;
+      fg = scheme.textMuted;
     } else if (color == null) {
-      bg = scheme.secondaryContainer;
-      fg = scheme.onSecondaryContainer;
+      bg = scheme.selected;
+      fg = scheme.onSelected;
     } else {
       bg = .alphaBlend(
         color.withValues(alpha: dark ? 0.30 : 0.16),
-        scheme.surfaceContainerHigh,
+        scheme.fillStrong,
       );
       fg = categoryTextColor(color, dark: dark);
     }
@@ -290,15 +290,15 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
                                     .typography
                                     .labelMedium
                                     .emphasized
-                                    .onSecondaryContainer
+                                    .onSelected
                               : context
                                     .theme
                                     .typography
                                     .labelMedium
                                     .emphasized
-                                    .onSecondaryContainer
+                                    .onSelected
                                     .copyWith(color: fg))
-                        : context.theme.typography.labelMedium.onSurfaceVariant,
+                        : context.theme.typography.labelMedium.textMuted,
                     child: Text(item.label, maxLines: 1, overflow: .ellipsis),
                   ),
                 ),

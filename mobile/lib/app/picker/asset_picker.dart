@@ -54,11 +54,12 @@ abstract final class MAssetPicker {
       maxAssets: maxAssets,
       requestType: type,
     );
+    final theme = context.theme;
     final video = type == RequestType.video;
     final delegate = MoodiaryPickerDelegate(
       provider: provider,
       initialPermission: permission,
-      mui: context.theme,
+      mui: theme,
       recentLabel: context.l10n.picker.recentAlbum,
       textDelegate: assetPickerTextDelegateFromLocale(
         Localizations.maybeLocaleOf(context),
@@ -80,8 +81,6 @@ abstract final class MAssetPicker {
     );
 
     final navigator = Navigator.of(context, rootNavigator: true);
-    final motion = context.theme.motion;
-    final scrim = context.theme.colors.scrim;
     unawaited(
       MoodiaryCamera.retrieveLost().then((lost) {
         if (lost != null) _prepend(provider, lost);
@@ -89,8 +88,10 @@ abstract final class MAssetPicker {
     );
     return navigator.push<List<AssetEntity>>(
       PickerPageRoute<List<AssetEntity>>(
-        motion: motion,
-        scrim: scrim,
+        motion: theme.motion,
+        barrierColor: theme.colors.scrim.withValues(
+          alpha: theme.states.barrierOpacity,
+        ),
         builder: (_) => PickerScope(
           theme: delegate.mui,
           child:

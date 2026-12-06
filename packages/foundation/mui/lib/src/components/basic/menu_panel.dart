@@ -26,9 +26,9 @@ class MenuPanel extends StatelessWidget {
       ),
     );
     return pointer
-        ? MSurface.floating(level: .high, child: content)
+        ? MSurface.floating(level: .raised, child: content)
         : MSurface.outlined(
-            level: .high,
+            level: .raised,
             elevation: 8,
             borderWidth: context.theme.borders.hairline,
             shadowColor: context.theme.colors.shadow.withValues(alpha: 0.24),
@@ -74,15 +74,13 @@ class MenuPanelRow<T> extends StatelessWidget {
     );
     final Color fg;
     if (!enabled) {
-      fg = scheme.onSurface.withValues(
-        alpha: context.theme.states.disabledOpacity,
-      );
+      fg = context.theme.disabledForeground;
     } else if (entry.isDestructive) {
-      fg = scheme.error;
+      fg = scheme.danger.text;
     } else if (highlighted ?? selected) {
-      fg = scheme.onSecondaryContainer;
+      fg = scheme.onSelected;
     } else {
-      fg = scheme.onSurface;
+      fg = scheme.text;
     }
 
     return Padding(
@@ -92,14 +90,10 @@ class MenuPanelRow<T> extends StatelessWidget {
         button: true,
         enabled: enabled,
         child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : context.theme.motion.themeSwitch,
+          duration: context.motion(context.theme.motion.themeSwitch),
           curve: Curves.fastOutSlowIn,
           decoration: BoxDecoration(
-            color: (highlighted ?? selected)
-                ? scheme.secondaryContainer
-                : MColors.transparent,
+            color: (highlighted ?? selected) ? scheme.selected : null,
             borderRadius: radius,
           ),
           clipBehavior: .antiAlias,
@@ -108,7 +102,8 @@ class MenuPanelRow<T> extends StatelessWidget {
             enabled: enabled,
             autofocus: autofocus,
             focusNode: focusNode,
-            focusIndicator: .highlight,
+            focusIndicator: .inset,
+            borderRadius: radius,
             onTap: enabled ? onTap : null,
             child: Container(
               constraints: BoxConstraints(
@@ -146,14 +141,11 @@ class MenuPanelRow<T> extends StatelessWidget {
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 96),
                       child: Text(
-                        MShortcuts.labelOf(
-                          shortcut,
-                          platform: context.theme.platform,
-                        ),
+                        MKeys.label(shortcut, platform: context.theme.platform),
                         maxLines: 1,
                         overflow: .ellipsis,
                         style: context.theme.typography.bodySmall.withColor(
-                          enabled ? scheme.onSurfaceVariant : fg,
+                          enabled ? scheme.textMuted : fg,
                         ),
                       ),
                     ),

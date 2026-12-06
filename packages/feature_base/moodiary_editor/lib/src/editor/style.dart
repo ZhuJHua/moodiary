@@ -60,20 +60,21 @@ ft.TiptapEditorStyle buildEditorStyle({
           defaultTargetPlatform == TargetPlatform.macOS
       ? '.AppleSystemUIFontMonospaced'
       : 'monospace';
-  final onSurface =
-          colors?.onSurface ??
-          (dark ? const Color(0xffeeeeee) : const Color(0xff1b1b1b)),
-      variant = colors?.onSurfaceVariant ?? const Color(0xff777777),
-      primary = colors?.primary ?? onSurface,
-      outline = colors?.outlineVariant ?? const Color(0xffc6c6c6),
-      container = colors?.surfaceContainer ?? const Color(0xfff0f0f0),
-      surface = colors?.surface ?? const Color(0xffffffff),
-      raised = colors?.surfaceContainerHigh ?? container;
+  final palette =
+      colors ?? resolveColorScheme(brightness, const MuiAccent.neutral());
+  final textColor = palette.text,
+      variant = palette.textMuted,
+      accent = palette.accent,
+      accentText = palette.accentText,
+      outline = palette.divider,
+      container = palette.fill,
+      surface = palette.background,
+      raised = palette.fillStrong;
   final base = _textStyle(
     family: fontFamily,
     size: body,
     height: 1.65,
-    color: onSurface,
+    color: textColor,
   ).copyWith(leadingDistribution: TextLeadingDistribution.even);
   return ft.TiptapEditorStyle(
     centerMedia: true,
@@ -123,20 +124,20 @@ ft.TiptapEditorStyle buildEditorStyle({
     markerColor: variant,
     quoteBorderColor: outline,
     ruleColor: outline,
-    caretColor: primary,
-    selectionColor: primary.withValues(alpha: .28),
-    handleColor: primary,
-    magnifierBorderColor: colors?.surfaceBright ?? surface,
+    caretColor: accentText,
+    selectionColor: colors?.selection ?? accent.withValues(alpha: .28),
+    handleColor: accent,
+    magnifierBorderColor: colors?.thumb ?? surface,
     magnifierShadowColor: (colors?.shadow ?? const Color(0xff000000))
         .withValues(alpha: dark ? .42 : .12),
-    composingColor: primary,
+    composingColor: accentText,
     codeBackground: container,
     codeHeaderDivider: outline,
     opaqueBackground: container,
     opaqueBorder: outline,
-    taskFillColor: onSurface,
+    taskFillColor: textColor,
     taskCheckColor: surface,
-    reference: TextStyle(color: onSurface, fontWeight: FontWeight.w500),
+    reference: TextStyle(color: textColor, fontWeight: FontWeight.w500),
     referenceBackground: raised,
     referencePadding: 4,
     referenceRadius: 6,
@@ -158,7 +159,7 @@ ft.TiptapEditorStyle buildEditorStyle({
       fontFamily: mono,
       fontSize: 14 * fontScale,
       height: 1.6,
-      color: onSurface,
+      color: textColor,
     ),
     marks: {
       'bold': const TextStyle(fontWeight: FontWeight.w700),
@@ -176,11 +177,14 @@ ft.TiptapEditorStyle buildEditorStyle({
         backgroundColor: dark
             ? const Color(0xff5c4b14)
             : const Color(0xfffbe7a1),
-        color: dark ? const Color(0xfff6ebc8) : onSurface,
+        color: dark ? const Color(0xfff6ebc8) : textColor,
       ),
-      'link': TextStyle(color: primary, decoration: TextDecoration.underline),
+      'link': TextStyle(
+        color: accentText,
+        decoration: TextDecoration.underline,
+      ),
     },
-    placeholderStyle: base.copyWith(color: variant.withValues(alpha: .55)),
+    placeholderStyle: base.copyWith(color: variant),
     keyboardAppearance: brightness,
     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
   );

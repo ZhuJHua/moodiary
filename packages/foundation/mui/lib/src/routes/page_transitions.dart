@@ -14,22 +14,20 @@ const double _kFadeForwardsShift = 0.25;
 
 const Duration _kFadeForwardsDuration = Duration(milliseconds: 450);
 
-PageTransitionsBuilder muiPageTransitions(MuiThemeData theme) =>
-    switch (theme.platform) {
-      TargetPlatform.iOS => const SwiftPageTransitionsBuilder(),
-      TargetPlatform.macOS ||
-      TargetPlatform.windows ||
-      TargetPlatform.linux => const MuiDesktopPageTransitionsBuilder(),
-      TargetPlatform.android ||
-      TargetPlatform.fuchsia => MuiPageTransitionsBuilder(
-        motion: theme.motion,
-        scrim: theme.colors.scrim,
-        radius: theme.radii.md,
-      ),
-    };
+PageTransitionsBuilder muiPageTransitions(MuiThemeData theme) {
+  if (theme.platform == TargetPlatform.iOS) {
+    return const SwiftPageTransitionsBuilder();
+  }
+  if (theme.platform.isDesktop) return const _DesktopPageTransitionsBuilder();
+  return _PageTransitionsBuilder(
+    motion: theme.motion,
+    scrim: theme.colors.scrim,
+    radius: theme.radii.md,
+  );
+}
 
-class MuiPageTransitionsBuilder extends PageTransitionsBuilder {
-  const MuiPageTransitionsBuilder({
+class _PageTransitionsBuilder extends PageTransitionsBuilder {
+  const _PageTransitionsBuilder({
     required this.motion,
     required this.scrim,
     required this.radius,
@@ -105,8 +103,8 @@ class MuiPageTransitionsBuilder extends PageTransitionsBuilder {
   }
 }
 
-class MuiDesktopPageTransitionsBuilder extends PageTransitionsBuilder {
-  const MuiDesktopPageTransitionsBuilder();
+class _DesktopPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _DesktopPageTransitionsBuilder();
 
   @override
   Duration get transitionDuration => const Duration(milliseconds: 150);
@@ -193,7 +191,7 @@ class _FadeForwards extends StatelessWidget {
     child: ColoredBox(
       // Keeps the window behind both fading pages from showing through.
       color: secondaryAnimation.isAnimating
-          ? context.theme.colors.surface
+          ? context.theme.colors.background
           : const Color(0x00000000),
       child: DualTransitionBuilder(
         animation: ReverseAnimation(secondaryAnimation),

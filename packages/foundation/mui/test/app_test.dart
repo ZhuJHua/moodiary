@@ -59,7 +59,7 @@ void main() {
         expect(bar.minThumbLength, 48);
         expect(
           bar.thumbColor,
-          context.theme.colors.secondary.withValues(alpha: 0.4),
+          context.theme.colors.textMuted.withValues(alpha: 0.4),
         );
       } else {
         expect(find.byType(RawScrollbar), findsNothing);
@@ -174,8 +174,8 @@ void main() {
       expect(
         tester.widget<Title>(find.byType(Title)).color,
         brightness == Brightness.dark
-            ? theme.colors.surface
-            : theme.colors.primary,
+            ? theme.colors.background
+            : theme.colors.accent,
       );
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }

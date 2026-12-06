@@ -9,9 +9,9 @@ class ContentDefaults extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     return DefaultTextStyle(
-      style: theme.typography.bodyMedium.onSurface,
+      style: theme.typography.bodyMedium.text,
       child: IconTheme.merge(
-        data: IconThemeData(color: theme.colors.onSurface),
+        data: IconThemeData(color: theme.colors.text),
         child: child,
       ),
     );

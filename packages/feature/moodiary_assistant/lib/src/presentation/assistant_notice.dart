@@ -90,7 +90,7 @@ class _AssistantNoticeState extends State<AssistantNotice>
   Widget _block(BuildContext context, {required double factor}) {
     final scheme = context.theme.colors;
     final typography = context.theme.typography;
-    final fg = scheme.onSurfaceVariant;
+    final fg = scheme.textMuted;
 
     final Widget leading = widget.icon == null
         ? const MSpinner(size: MSpinner.sm)
@@ -106,7 +106,7 @@ class _AssistantNoticeState extends State<AssistantNotice>
           Text(
             widget.kind,
             maxLines: 1,
-            style: typography.labelMedium.emphasized.onSurfaceVariant,
+            style: typography.labelMedium.emphasized.textMuted,
           ),
           if (widget.summary.isNotEmpty && summaryOpacity > 0)
             Expanded(
@@ -116,7 +116,7 @@ class _AssistantNoticeState extends State<AssistantNotice>
                   children: [
                     Text(
                       ' · ',
-                      style: typography.labelMedium.onSurfaceVariant.copyWith(
+                      style: typography.labelMedium.textMuted.copyWith(
                         color: fg.withValues(alpha: 0.5),
                       ),
                     ),
@@ -125,7 +125,7 @@ class _AssistantNoticeState extends State<AssistantNotice>
                         widget.summary,
                         maxLines: 1,
                         overflow: .ellipsis,
-                        style: typography.labelMedium.onSurfaceVariant,
+                        style: typography.labelMedium.textMuted,
                       ),
                     ),
                   ],

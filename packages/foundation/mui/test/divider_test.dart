@@ -36,10 +36,7 @@ void main() {
         tester.getTopLeft(line).dx - tester.getTopLeft(divider).dx,
         direction == TextDirection.ltr ? 16 : 4,
       );
-      expect(
-        tester.widget<ColoredBox>(line).color,
-        theme.colors.outlineVariant,
-      );
+      expect(tester.widget<ColoredBox>(line).color, theme.colors.divider);
     }
   });
   testWidgets('labeled vertical rule reserves its specified space', (

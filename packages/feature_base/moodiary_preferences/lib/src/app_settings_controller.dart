@@ -21,20 +21,49 @@ class AppSettingsController extends _$AppSettingsController {
   int _revision = 0;
 
   @override
-  AppSettings build() => AppSettings(
-    lightTheme: buildMuiTheme(brightness: Brightness.light),
-    darkTheme: buildMuiTheme(brightness: Brightness.dark),
-    themeMode: themeModeFromIndex(MoodiaryKVs.themeMode.get()),
-    systemAccentSeed: null,
-    fontConfig: const MuiFontConfig(),
-    editorFont: null,
-  );
+  AppSettings build() {
+    final listener = AppLifecycleListener(onResume: _refreshSystemAccent);
+    ref.onDispose(listener.dispose);
+    return AppSettings(
+      lightTheme: buildMuiTheme(brightness: Brightness.light),
+      darkTheme: buildMuiTheme(brightness: Brightness.dark),
+      highContrastLightTheme: buildMuiTheme(
+        brightness: .light,
+        contrastLevel: 1,
+      ),
+      highContrastDarkTheme: buildMuiTheme(brightness: .dark, contrastLevel: 1),
+      themeMode: themeModeFromIndex(MoodiaryKVs.themeMode.get()),
+      systemAccentSeed: null,
+      fontConfig: const MuiFontConfig(),
+      editorFont: null,
+    );
+  }
+
+  int _refreshRevision = 0;
+
+  Future<void> _refreshSystemAccent() async {
+    final operationRef = ref;
+    final revision = ++_refreshRevision;
+    final seed = await ref.read(themeBuilderProvider).refreshSystemSeed();
+    if (!operationRef.mounted ||
+        revision != _refreshRevision ||
+        seed == state.systemAccentSeed) {
+      return;
+    }
+    if (AccentMode.fromIndex(MoodiaryKVs.themeAccentMode.get()!) == .system) {
+      await bumpTheme();
+    } else {
+      state = state.copyWith(systemAccentSeed: seed);
+    }
+  }
 
   void initFromBuilt(BuiltTheme built, {required MThemeMode themeMode}) {
     _revision++;
     state = AppSettings(
       lightTheme: built.lightTheme,
       darkTheme: built.darkTheme,
+      highContrastLightTheme: built.highContrastLightTheme,
+      highContrastDarkTheme: built.highContrastDarkTheme,
       themeMode: themeMode,
       systemAccentSeed: built.systemAccentSeed,
       fontConfig: built.fontConfig,
@@ -68,6 +97,8 @@ abstract class AppSettings with _$AppSettings {
   const factory AppSettings({
     required MuiThemeData lightTheme,
     required MuiThemeData darkTheme,
+    required MuiThemeData highContrastLightTheme,
+    required MuiThemeData highContrastDarkTheme,
     required MThemeMode themeMode,
     required Color? systemAccentSeed,
     required MuiFontConfig fontConfig,

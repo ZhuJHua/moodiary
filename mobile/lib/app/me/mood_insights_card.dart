@@ -36,7 +36,7 @@ class MoodInsightsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final typo = context.theme.typography;
-    final headline = typo.headlineSmall.emphasized.onSurface;
+    final headline = typo.headlineSmall.emphasized.text;
     final topRowHeight =
         MediaQuery.textScalerOf(context).scale(headline.fontSize!) *
         headline.height!;
@@ -55,7 +55,7 @@ class MoodInsightsCard extends StatelessWidget {
                   child: !data.hasRecordedMood
                       ? Text(
                           context.l10n.insights.empty,
-                          style: typo.bodyMedium.onSurfaceVariant,
+                          style: typo.bodyMedium.textMuted,
                           maxLines: 1,
                           overflow: .ellipsis,
                         )
@@ -78,7 +78,7 @@ class MoodInsightsCard extends StatelessWidget {
                                           ?.label(context) ??
                                       context.l10n.insights.unrecorded,
                                 ),
-                                style: typo.bodyMedium.onSurfaceVariant,
+                                style: typo.bodyMedium.textMuted,
                               ),
                             ),
                           ],
@@ -104,7 +104,7 @@ class MoodInsightsCard extends StatelessWidget {
                             : TimeFormat.weekdayNarrow(
                                 moodDayOffset(data.today, i - 6),
                               ),
-                        style: typo.labelSmall.onSurfaceVariant,
+                        style: typo.labelSmall.textMuted,
                       ),
                     ],
                   ),
@@ -117,7 +117,7 @@ class MoodInsightsCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   context.l10n.insights.title,
-                  style: typo.labelMedium.onSurfaceVariant,
+                  style: typo.labelMedium.textMuted,
                 ),
               ),
               SizedBox(
@@ -127,7 +127,7 @@ class MoodInsightsCard extends StatelessWidget {
                     ? Icon(
                         LucideIcons.chevronRight,
                         size: 18,
-                        color: context.theme.colors.onSurfaceVariant,
+                        color: context.theme.colors.textMuted,
                       )
                     : null,
               ),

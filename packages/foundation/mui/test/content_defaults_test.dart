@@ -30,13 +30,13 @@ void main() {
     expect(ModalRoute.of(flight), isNull);
     expect(
       DefaultTextStyle.of(flight).style,
-      flight.theme.typography.bodyMedium.onSurface,
+      flight.theme.typography.bodyMedium.text,
     );
     await tester.pumpAndSettle();
     final page = tester.element(find.text('Details'));
     expect(
       DefaultTextStyle.of(page).style,
-      page.theme.typography.bodyMedium.onSurface,
+      page.theme.typography.bodyMedium.text,
     );
   });
 }

@@ -205,8 +205,8 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
     return _DetailScaffold(
       share: (anchor) => _shareFrom(anchor, title),
       icon: _audio
-          ? Icon(LucideIcons.music, size: 48, color: colors.onSurfaceVariant)
-          : FileTypeIcon(extension, size: 64, color: colors.onSurfaceVariant),
+          ? Icon(LucideIcons.music, size: 48, color: colors.textMuted)
+          : FileTypeIcon(extension, size: 64, color: colors.textMuted),
       title: title,
       rename: () => _rename(context, ref, type, widget.name, label),
       meta: meta,
@@ -256,8 +256,8 @@ class _DetailScaffold extends StatelessWidget {
           height: 120,
           alignment: .center,
           decoration: BoxDecoration(
-            color: colors.surfaceContainer,
-            border: Border.all(color: colors.outlineVariant),
+            color: colors.fill,
+            border: Border.all(color: colors.divider),
             borderRadius: AppBorderRadius.xLargeBorderRadius,
           ),
           child: icon,
@@ -284,19 +284,15 @@ class _DetailScaffold extends StatelessWidget {
                       maxLines: 2,
                       overflow: .ellipsis,
                       textAlign: .center,
-                      style: context
-                          .theme
-                          .typography
-                          .titleLarge
-                          .emphasized
-                          .onSurface,
+                      style:
+                          context.theme.typography.titleLarge.emphasized.text,
                     ),
                   ),
                   const SizedBox(width: 8),
                   Icon(
                     LucideIcons.pencilLine,
                     size: 16,
-                    color: colors.onSurfaceVariant,
+                    color: colors.textMuted,
                   ),
                 ],
               ),
@@ -306,7 +302,7 @@ class _DetailScaffold extends StatelessWidget {
         Text(
           meta,
           textAlign: .center,
-          style: context.theme.typography.bodyMedium.onSurfaceVariant.tabular,
+          style: context.theme.typography.bodyMedium.textMuted.tabular,
         ),
         const SizedBox(height: 32),
         const Spacer(flex: 3),
@@ -455,7 +451,7 @@ class _AudioActionState extends State<_AudioAction>
             0.0,
             1.0,
           );
-    final style = context.theme.typography.labelMedium.onSurfaceVariant.tabular;
+    final style = context.theme.typography.labelMedium.textMuted.tabular;
     return Column(
       mainAxisSize: .min,
       children: [
@@ -464,7 +460,11 @@ class _AudioActionState extends State<_AudioAction>
             Text(TimeFormat.mediaDuration(progress.position), style: style),
             const SizedBox(width: 12),
             Expanded(
-              child: MAudioScrubBar(fraction: fraction, onSeek: _enqueue),
+              child: MAudioScrubBar(
+                fraction: fraction,
+                duration: total,
+                onSeek: _enqueue,
+              ),
             ),
             const SizedBox(width: 12),
             Text(TimeFormat.mediaDuration(total), style: style),

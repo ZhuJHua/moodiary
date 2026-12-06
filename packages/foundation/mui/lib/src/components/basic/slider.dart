@@ -14,6 +14,7 @@ class MSlider extends StatefulWidget {
     this.onChangeStart,
     this.onChangeEnd,
     this.label,
+    this.tickLabel,
     this.semanticFormatter,
   }) : assert(min < max && value >= min && value <= max),
        assert(divisions == null || divisions > 0),
@@ -31,12 +32,16 @@ class MSlider extends StatefulWidget {
        onChangeStart = null,
        onChangeEnd = null,
        label = null,
+       tickLabel = null,
        semanticFormatter = null;
 
   final double value, min, max;
   final int? divisions;
   final ValueChanged<double>? onChanged, onChangeStart, onChangeEnd;
   final String? label;
+
+  /// The caption under a division, or null to leave that one unlabeled.
+  final String? Function(int index)? tickLabel;
   final String Function(double)? semanticFormatter;
   final bool _compact;
 
@@ -47,7 +52,7 @@ class MSlider extends StatefulWidget {
 class _MSliderState extends State<MSlider> {
   final _focus = FocusNode();
   double? _dragValue;
-  bool _focused = false, _hovered = false;
+  bool _hovered = false, _pressed = false;
   double get _range => widget.max - widget.min;
   double get _step => _range / (widget.divisions ?? 20);
 
@@ -76,6 +81,7 @@ class _MSliderState extends State<MSlider> {
         oldWidget.divisions != widget.divisions) {
       _dragValue = null;
     }
+    if (widget.onChanged == null) _pressed = false;
   }
 
   void _commit(double value) {
@@ -95,94 +101,112 @@ class _MSliderState extends State<MSlider> {
     final theme = context.theme;
     final compact = widget._compact;
     final pointer = theme.density.mode == MuiInputMode.pointer;
-    final radius = pointer || compact ? 7.0 : 10.0;
+    final trackHeight = compact
+        ? 8.0
+        : pointer
+        ? 10.0
+        : 14.0;
+    final handleHeight = compact
+        ? 18.0
+        : pointer
+        ? 22.0
+        : 30.0;
+    final heldHeight = handleHeight + 8;
+    final inset = trackHeight / 2;
     final enabled = widget.onChanged != null;
     final shown = enabled ? _dragValue ?? widget.value : widget.value;
-    final fraction = (shown - widget.min) / _range;
+    final target = (shown - widget.min) / _range;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final position = rtl ? 1 - fraction : fraction;
+    final dragging = _dragValue != null;
+    final press = !enabled
+        ? 0.0
+        : dragging || _pressed
+        ? 1.0
+        : _hovered
+        ? .4
+        : 0.0;
+    final focusRing =
+        enabled && _focus.hasFocus && MInputScope.focusVisibleOf(context);
+    final fast = context.motion(theme.motion.fast);
     final color = enabled || compact
-        ? theme.colors.primary
-        : theme.colors.onSurface.withValues(
-            alpha: theme.states.disabledOpacity,
-          );
+        ? theme.colors.accent
+        : Color.alphaBlend(theme.disabledForeground, theme.colors.background);
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.hasBoundedWidth
             ? constraints.maxWidth
             : constraints.constrainWidth(144);
-        final trackWidth = math.max(0.0, width - 2 * radius);
-        final center = radius + trackWidth * position;
+        final trackWidth = math.max(0.0, width - 2 * inset);
         final height = compact
-            ? 2 * radius
+            ? 20.0
             : pointer
             ? theme.density.controlMd
             : theme.density.hitTarget;
-        final trackHeight = compact ? 3.0 : 4.0;
         double at(Offset offset) => _atFraction(
           trackWidth == 0
               ? 0
-              : ((rtl ? width - offset.dx : offset.dx) - radius) / trackWidth,
+              : ((rtl ? width - offset.dx : offset.dx) - inset) / trackWidth,
         );
-        final track = SizedBox(
-          width: width,
-          height: height,
-          child: Stack(
-            alignment: Alignment.centerLeft,
-            clipBehavior: Clip.none,
-            children: [
-              for (final active in [false, true])
-                PositionedDirectional(
-                  start: radius,
-                  width: trackWidth * (active ? fraction : 1),
-                  child: Container(
-                    height: trackHeight,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? color
-                          : theme.colors.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(2),
+        final divisions = widget.divisions;
+        final spacing = divisions == null ? 0.0 : trackWidth / divisions;
+        final glide = compact || (dragging && divisions == null);
+        Widget track = TweenAnimationBuilder<double>(
+          tween: Tween(end: target),
+          duration: glide ? Duration.zero : fast,
+          curve: Curves.easeOut,
+          builder: (context, fraction, child) => SizedBox(
+            width: width,
+            height: height,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: press),
+                    duration: fast,
+                    curve: Curves.easeOut,
+                    builder: (context, press, _) => CustomPaint(
+                      painter: _SliderPainter(
+                        fraction: fraction,
+                        press: press,
+                        trackHeight: trackHeight,
+                        handleHeight: handleHeight,
+                        ticks: spacing >= 12 ? divisions! : 0,
+                        endDot: !compact && divisions == null,
+                        rtl: rtl,
+                        color: color,
+                        rail: theme.colors.fillStronger,
+                        activeTick: theme.colors.onAccent,
+                        tick: theme.colors.textMuted,
+                        ring: focusRing ? color.withValues(alpha: .4) : null,
+                      ),
                     ),
                   ),
                 ),
-              if (enabled && (_hovered || _focused))
-                Positioned(
-                  left: center - radius - 4,
-                  child: Container(
-                    width: 2 * radius + 8,
-                    height: 2 * radius + 8,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: color.withValues(alpha: theme.states.hoverOpacity),
-                      border: _focused
-                          ? Border.all(
-                              color: color,
-                              width: theme.borders.focusRing,
-                            )
-                          : null,
+                if (enabled && widget.label != null)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: (height + heldHeight) / 2 + 4,
+                    child: Align(
+                      alignment: Alignment(
+                        (rtl ? 1 - fraction : fraction) * 2 - 1,
+                        0,
+                      ),
+                      child: child,
                     ),
                   ),
-                ),
-              Positioned(
-                left: center - radius,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: color,
-                  ),
-                  child: SizedBox.square(dimension: 2 * radius),
-                ),
-              ),
-              if (enabled && _dragValue != null && widget.label != null)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: height - 2,
-                  child: Align(
-                    alignment: Alignment(position * 2 - 1, 0),
+              ],
+            ),
+          ),
+          child: enabled && widget.label != null
+              ? IgnorePointer(
+                  child: AnimatedOpacity(
+                    opacity: dragging ? 1 : 0,
+                    duration: fast,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: theme.colors.inverseSurface,
+                        color: theme.colors.inverse,
                         borderRadius: MuiRadius.sm,
                       ),
                       child: Padding(
@@ -192,17 +216,36 @@ class _MSliderState extends State<MSlider> {
                         ),
                         child: Text(
                           widget.label!,
-                          style: theme.typography.labelLarge.withColor(
-                            theme.colors.onInverseSurface,
+                          style: theme.typography.labelMedium.withColor(
+                            theme.colors.onInverse,
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          ),
+                )
+              : null,
         );
+        final tickLabel = widget.tickLabel;
+        if (tickLabel != null && divisions != null) {
+          final labels = [
+            for (var i = 0; i <= divisions; i++)
+              if (tickLabel(i) case final label?) (i, label),
+          ];
+          track = Column(
+            mainAxisSize: .min,
+            children: [
+              track,
+              _TickLabels(
+                labels: labels,
+                selected: (target * divisions).round(),
+                inset: inset,
+                spacing: spacing,
+                width: width,
+              ),
+            ],
+          );
+        }
         if (compact) {
           return IgnorePointer(child: ExcludeSemantics(child: track));
         }
@@ -259,13 +302,19 @@ class _MSliderState extends State<MSlider> {
               mouseCursor: enabled
                   ? SystemMouseCursors.click
                   : SystemMouseCursors.basic,
-              onShowFocusHighlight: (value) => setState(() => _focused = value),
               onShowHoverHighlight: (value) => setState(() => _hovered = value),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 excludeFromSemantics: true,
+                onTapDown: enabled
+                    ? (_) => setState(() => _pressed = true)
+                    : null,
+                onTapCancel: enabled
+                    ? () => setState(() => _pressed = false)
+                    : null,
                 onTapUp: enabled
                     ? (details) {
+                        setState(() => _pressed = false);
                         _focus.requestFocus();
                         _commit(at(details.localPosition));
                       }
@@ -290,4 +339,159 @@ class _MSliderState extends State<MSlider> {
       },
     );
   }
+}
+
+class _TickLabels extends StatelessWidget {
+  const _TickLabels({
+    required this.labels,
+    required this.selected,
+    required this.inset,
+    required this.spacing,
+    required this.width,
+  });
+
+  final List<(int, String)> labels;
+  final int selected;
+  final double inset, spacing, width;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.theme.typography.labelMedium;
+    var gap = width;
+    for (var i = 1; i < labels.length; i++) {
+      gap = math.min(gap, (labels[i].$1 - labels[i - 1].$1) * spacing);
+    }
+    final slot = math.max(0.0, gap - 4);
+    return SizedBox(
+      width: width,
+      height: MediaQuery.textScalerOf(context).scale(20),
+      child: Stack(
+        children: [
+          for (final (index, label) in labels)
+            PositionedDirectional(
+              start: (inset + index * spacing - slot / 2).clamp(
+                0,
+                math.max(0.0, width - slot),
+              ),
+              top: 0,
+              bottom: 0,
+              width: slot,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: switch (inset + index * spacing) {
+                  final x when x < slot / 2 => .centerStart,
+                  final x when x > width - slot / 2 => .centerEnd,
+                  _ => .center,
+                },
+                child: Text(
+                  label,
+                  style: index == selected
+                      ? style.emphasized.text
+                      : style.textMuted,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The active and inactive bars stop short of the handle, which thins and
+/// grows as it is pressed.
+class _SliderPainter extends CustomPainter {
+  const _SliderPainter({
+    required this.fraction,
+    required this.press,
+    required this.trackHeight,
+    required this.handleHeight,
+    required this.ticks,
+    required this.endDot,
+    required this.rtl,
+    required this.color,
+    required this.rail,
+    required this.activeTick,
+    required this.tick,
+    required this.ring,
+  });
+
+  final double fraction, press, trackHeight, handleHeight;
+  final int ticks;
+  final bool endDot, rtl;
+  final Color color, rail, activeTick, tick;
+  final Color? ring;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (rtl) {
+      canvas.translate(size.width, 0);
+      canvas.scale(-1, 1);
+    }
+    final y = size.height / 2;
+    final inset = trackHeight / 2;
+    final span = math.max(0.0, size.width - trackHeight);
+    final x = inset + span * fraction;
+    final width = 4 - 1.5 * press;
+    final gap = trackHeight * .35 + press + width / 2;
+    final outer = Radius.circular(inset);
+    const inner = Radius.circular(2);
+    void bar(double left, double right, Radius start, Radius end, Color color) {
+      if (right <= left) return;
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTRB(left, y - inset, right, y + inset),
+          topLeft: start,
+          bottomLeft: start,
+          topRight: end,
+          bottomRight: end,
+        ),
+        Paint()..color = color,
+      );
+    }
+
+    bar(0, x - gap, outer, inner, color);
+    bar(x + gap, size.width, inner, outer, rail);
+    final dots = [
+      for (var i = 0; i <= ticks && ticks > 0; i++) inset + span * i / ticks,
+      if (endDot) inset + span,
+    ];
+    for (final dot in dots) {
+      if ((dot - x).abs() < gap + 3) continue;
+      canvas.drawCircle(
+        Offset(dot, y),
+        2,
+        Paint()
+          ..color = dot < x
+              ? activeTick.withValues(alpha: .7)
+              : tick.withValues(alpha: .5),
+      );
+    }
+    final handle = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(x, y),
+        width: width,
+        height: handleHeight + 8 * press,
+      ),
+      Radius.circular(width / 2),
+    );
+    if (ring case final ring?) {
+      canvas.drawRRect(handle.inflate(3), Paint()..color = ring);
+    }
+    canvas.drawRRect(handle, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_SliderPainter old) =>
+      old.fraction != fraction ||
+      old.press != press ||
+      old.trackHeight != trackHeight ||
+      old.handleHeight != handleHeight ||
+      old.ticks != ticks ||
+      old.endDot != endDot ||
+      old.rtl != rtl ||
+      old.color != color ||
+      old.rail != rail ||
+      old.activeTick != activeTick ||
+      old.tick != tick ||
+      old.ring != ring;
 }

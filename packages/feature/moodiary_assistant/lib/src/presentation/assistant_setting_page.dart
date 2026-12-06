@@ -225,7 +225,7 @@ class _ToolSectionState extends State<_ToolSection> {
             padding: const .fromLTRB(16, 8, 16, 0),
             child: Text(
               l10n.assistant.toolSectionNote,
-              style: context.theme.typography.bodySmall.onSurfaceVariant,
+              style: context.theme.typography.bodySmall.textMuted,
             ),
           ),
         ),

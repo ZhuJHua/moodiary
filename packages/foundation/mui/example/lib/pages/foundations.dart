@@ -1,0 +1,172 @@
+import 'package:mui/mui.dart';
+import 'package:mui_example/kit.dart';
+
+class Foundations extends StatelessWidget {
+  const Foundations({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final c = theme.colors;
+    final type = theme.typography;
+    return DemoPage(
+      sections: [
+        Section(
+          '强调色',
+          children: [
+            _Grid([
+              _Swatch('accent', c.accent),
+              _Swatch('onAccent', c.onAccent),
+              _Swatch('accentHover', c.accentHover),
+              _Swatch('accentText', c.accentText),
+              _Swatch('accentSubtle', c.accentSubtle),
+              _Swatch('onAccentSubtle', c.onAccentSubtle),
+              _Swatch('selection', c.selection),
+              _Swatch('focus', c.focus),
+            ]),
+          ],
+        ),
+        Section(
+          '表面与内容',
+          children: [
+            _Grid([
+              _Swatch('background', c.background),
+              _Swatch('fillSubtle', c.fillSubtle),
+              _Swatch('fill', c.fill),
+              _Swatch('fillStrong', c.fillStrong),
+              _Swatch('fillStronger', c.fillStronger),
+              _Swatch('raised', c.raised),
+              _Swatch('overlay', c.overlay),
+              _Swatch('onMedia', c.onMedia),
+              _Swatch('selected', c.selected),
+              _Swatch('onSelected', c.onSelected),
+              _Swatch('thumb', c.thumb),
+              _Swatch('text', c.text),
+              _Swatch('textMuted', c.textMuted),
+              _Swatch('border', c.border),
+              _Swatch('divider', c.divider),
+              _Swatch('inverse', c.inverse),
+              _Swatch('onInverse', c.onInverse),
+              _Swatch('scrim', c.scrim),
+              _Swatch('shadow', c.shadow),
+            ]),
+          ],
+        ),
+        Section(
+          '图表',
+          children: [
+            _Grid([
+              _Swatch('chartIncoming', c.chartIncoming),
+              _Swatch('chartOutgoing', c.chartOutgoing),
+            ]),
+          ],
+        ),
+        for (final status in MuiStatus.values)
+          Section(
+            status.name,
+            children: [
+              _Grid([
+                _Swatch('solid', c.status(status).solid),
+                _Swatch('onSolid', c.status(status).onSolid),
+                _Swatch('subtle', c.status(status).subtle),
+                _Swatch('onSubtle', c.status(status).onSubtle),
+                _Swatch('text', c.status(status).text),
+                _Swatch('border', c.status(status).border),
+              ]),
+            ],
+          ),
+        Section(
+          '排版',
+          children: [
+            for (final (name, role) in [
+              ('headlineMedium', type.headlineMedium),
+              ('headlineSmall', type.headlineSmall),
+              ('titleLarge', type.titleLarge),
+              ('titleMedium', type.titleMedium),
+              ('titleSmall', type.titleSmall),
+              ('bodyLarge', type.bodyLarge),
+              ('bodyMedium', type.bodyMedium),
+              ('bodySmall', type.bodySmall),
+              ('labelLarge', type.labelLarge),
+              ('labelMedium', type.labelMedium),
+              ('labelSmall', type.labelSmall),
+            ])
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  SizedBox(
+                    width: 128,
+                    child: Text(name, style: type.labelSmall.textMuted),
+                  ),
+                  Expanded(child: Text('今天天气很好 Aa 123', style: role.text)),
+                ],
+              ),
+          ],
+        ),
+        Section(
+          '圆角与层级',
+          children: [
+            Specimens([
+              for (final role in MuiContainer.values)
+                SizedBox(
+                  width: 112,
+                  child: MSurface.outlined(
+                    radius: theme.containerRadius(role),
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      '${role.name}\n${theme.containerRadius(role).round()}',
+                    ),
+                  ),
+                ),
+              const SizedBox(
+                width: 112,
+                child: MSurface.floating(
+                  padding: EdgeInsets.all(16),
+                  child: Text('floating'),
+                ),
+              ),
+            ]),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Grid extends StatelessWidget {
+  const _Grid(this.children);
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => GridView.extent(
+    maxCrossAxisExtent: 180,
+    mainAxisSpacing: 8,
+    crossAxisSpacing: 8,
+    childAspectRatio: 2.4,
+    shrinkWrap: true,
+    padding: EdgeInsets.zero,
+    physics: const NeverScrollableScrollPhysics(),
+    children: children,
+  );
+}
+
+class _Swatch extends StatelessWidget {
+  const _Swatch(this.name, this.color);
+  final String name;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: 8,
+    children: [
+      SizedBox.square(
+        dimension: 24,
+        child: MSurface.outlined(color: color, child: const SizedBox.expand()),
+      ),
+      Flexible(
+        child: Text(name, style: context.theme.typography.labelMedium.text),
+      ),
+    ],
+  );
+}

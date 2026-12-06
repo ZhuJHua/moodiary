@@ -23,12 +23,12 @@ extension AsyncValueExtension<T> on AsyncValue<T> {
               children: [
                 Icon(
                   LucideIcons.circleAlert,
-                  color: context.theme.colors.onSurfaceVariant,
+                  color: context.theme.colors.textMuted,
                 ),
                 const SizedBox(height: 8),
                 Text(
                   context.l10n.common.loadFailed,
-                  style: context.theme.typography.bodyMedium.onSurfaceVariant,
+                  style: context.theme.typography.bodyMedium.textMuted,
                 ),
               ],
             ),

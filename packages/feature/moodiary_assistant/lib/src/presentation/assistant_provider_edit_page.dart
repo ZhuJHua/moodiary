@@ -349,11 +349,7 @@ class _AssistantProviderEditPageState
               padding: const .symmetric(horizontal: 12, vertical: 14),
               child: Row(
                 children: [
-                  Icon(
-                    LucideIcons.cpu,
-                    size: 20,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  Icon(LucideIcons.cpu, size: 20, color: scheme.textMuted),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -363,14 +359,14 @@ class _AssistantProviderEditPageState
                       maxLines: 1,
                       overflow: .ellipsis,
                       style: _defaultModel.isEmpty
-                          ? context.theme.typography.bodyMedium.onSurfaceVariant
-                          : context.theme.typography.bodyMedium.onSurface,
+                          ? context.theme.typography.bodyMedium.textMuted
+                          : context.theme.typography.bodyMedium.text,
                     ),
                   ),
                   Icon(
                     LucideIcons.chevronRight,
                     size: 18,
-                    color: scheme.onSurfaceVariant,
+                    color: scheme.textMuted,
                   ),
                 ],
               ),
@@ -383,17 +379,16 @@ class _AssistantProviderEditPageState
             Expanded(
               child: Text(
                 l10n.assistant.modelListCount(count: count),
-                style: context.theme.typography.bodySmall.onSurfaceVariant,
+                style: context.theme.typography.bodySmall.textMuted,
               ),
             ),
             if (_isPreset)
               MButton(
                 variant: .plain,
                 label: l10n.assistant.modelListUpdate,
-                onPressed: _refreshingCatalog ? null : _refreshCatalog,
-                icon: _refreshingCatalog
-                    ? const MSpinner(size: MSpinner.sm)
-                    : const Icon(LucideIcons.rotateCw, size: 18),
+                busy: _refreshingCatalog,
+                onPressed: _refreshCatalog,
+                icon: const Icon(LucideIcons.rotateCw, size: 18),
               )
             else ...[
               MButton(
@@ -405,10 +400,9 @@ class _AssistantProviderEditPageState
               MButton(
                 variant: .plain,
                 label: l10n.assistant.modelListFetch,
-                onPressed: _fetchingModels ? null : _fetchModels,
-                icon: _fetchingModels
-                    ? const MSpinner(size: MSpinner.sm)
-                    : const Icon(LucideIcons.rotateCw, size: 18),
+                busy: _fetchingModels,
+                onPressed: _fetchModels,
+                icon: const Icon(LucideIcons.rotateCw, size: 18),
               ),
             ],
           ],
@@ -427,7 +421,7 @@ class _AssistantProviderEditPageState
           padding: const .only(left: 4, top: 2, bottom: 2),
           child: Text(
             l10n.assistant.modelProviderCapabilitiesHint,
-            style: context.theme.typography.bodySmall.onSurfaceVariant,
+            style: context.theme.typography.bodySmall.textMuted,
           ),
         ),
         MListTile.switchTile(
@@ -552,10 +546,7 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: context.theme.typography.labelLarge.onSurfaceVariant,
-    );
+    return Text(text, style: context.theme.typography.labelLarge.textMuted);
   }
 }
 
@@ -574,7 +565,7 @@ class _LabeledField extends StatelessWidget {
           padding: const .only(left: 4, bottom: 6),
           child: Text(
             label,
-            style: context.theme.typography.labelLarge.onSurfaceVariant,
+            style: context.theme.typography.labelLarge.textMuted,
           ),
         ),
         child,

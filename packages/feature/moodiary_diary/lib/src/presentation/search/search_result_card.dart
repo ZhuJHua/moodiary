@@ -67,10 +67,10 @@ class SearchResultCard extends ConsumerWidget {
             Text.rich(
               _excerptSpans(
                 excerpt,
-                typography.bodyMedium.onSurfaceVariant.copyWith(height: 1.4),
-                typography.bodyMedium.onPrimaryContainer.copyWith(
+                typography.bodyMedium.textMuted.copyWith(height: 1.4),
+                typography.bodyMedium.onAccentSubtle.copyWith(
                   height: 1.4,
-                  backgroundColor: scheme.primaryContainer,
+                  backgroundColor: scheme.accentSubtle,
                 ),
               ),
               maxLines: 3,
@@ -89,10 +89,10 @@ class SearchResultCard extends ConsumerWidget {
                           tag.name == tagName ||
                               (keyword.isNotEmpty &&
                                   tag.name.toLowerCase().contains(keyword))
-                          ? typography.labelSmall.onPrimaryContainer.copyWith(
-                              backgroundColor: scheme.primaryContainer,
+                          ? typography.labelSmall.onAccentSubtle.copyWith(
+                              backgroundColor: scheme.accentSubtle,
                             )
-                          : typography.labelSmall.onSurfaceVariant,
+                          : typography.labelSmall.textMuted,
                     ),
                 ],
               ),
@@ -100,15 +100,11 @@ class SearchResultCard extends ConsumerWidget {
             ],
             Row(
               children: [
-                Icon(
-                  LucideIcons.clock,
-                  size: 13,
-                  color: scheme.onSurfaceVariant,
-                ),
+                Icon(LucideIcons.clock, size: 13, color: scheme.textMuted),
                 const SizedBox(width: 4),
                 Text(
                   TimeFormat.mediumDate(diary.time),
-                  style: typography.bodySmall.onSurfaceVariant,
+                  style: typography.bodySmall.textMuted,
                 ),
               ],
             ),

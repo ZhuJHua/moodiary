@@ -49,7 +49,7 @@ class SettingInputTile extends StatelessWidget {
       trailing: MIconButton(
         tone: .filled,
         tooltip: context.muiL10n.input,
-        icon: Icon(LucideIcons.squarePen, color: scheme.onPrimary),
+        icon: Icon(LucideIcons.squarePen, color: scheme.onAccent),
         onPressed: () => _showInputDialog(context),
       ),
     );

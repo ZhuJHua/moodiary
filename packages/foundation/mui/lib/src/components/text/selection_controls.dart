@@ -19,19 +19,21 @@ class MTextSelectionControls extends TextSelectionControls
     TextSelectionHandleType type,
     double textLineHeight, [
     VoidCallback? onTap,
-  ]) => _HandleHitTest(
-    child: GestureDetector(
-      onTap: onTap,
-      child: CustomPaint(
-        size: getHandleSize(textLineHeight),
-        painter: _HandlePainter(
-          type,
-          textLineHeight,
-          context.theme.colors.primary,
-        ),
-      ),
-    ),
-  );
+  ]) => type == TextSelectionHandleType.collapsed
+      ? const SizedBox.shrink()
+      : _HandleHitTest(
+          child: GestureDetector(
+            onTap: onTap,
+            child: CustomPaint(
+              size: getHandleSize(textLineHeight),
+              painter: _HandlePainter(
+                type,
+                textLineHeight,
+                context.theme.colors.accent,
+              ),
+            ),
+          ),
+        );
 }
 
 /// The selection overlay keeps hidden handles mounted at zero opacity, where
@@ -64,27 +66,11 @@ class _HandlePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..color = color;
-    if (type == TextSelectionHandleType.collapsed) {
-      canvas.drawCircle(
-        Offset(6, lineHeight + 8),
-        5,
-        paint
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-      return;
-    }
     final start = type == TextSelectionHandleType.left;
     final center = Offset(6, start ? 6 : lineHeight + 6);
     canvas.drawRect(Rect.fromLTWH(5, start ? 6 : 0, 2, lineHeight + 6), paint);
     canvas.drawCircle(center, 6, paint);
   }
-
-  // The caret line belongs to the field, so a second tap there still counts.
-  @override
-  bool? hitTest(Offset position) => type == TextSelectionHandleType.collapsed
-      ? position.dy >= lineHeight
-      : null;
 
   @override
   bool shouldRepaint(_HandlePainter oldDelegate) =>

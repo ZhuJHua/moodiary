@@ -53,14 +53,12 @@ Future<T?> _showPicker<T>(
     anchor: anchor,
     builder: builder,
     width: 344,
-    animationStyle: MediaQuery.disableAnimationsOf(context)
-        ? AnimationStyle.noAnimation
-        : AnimationStyle(
-            duration: motion.enter,
-            reverseDuration: motion.exit,
-            curve: motion.enterCurve,
-            reverseCurve: motion.exitCurve,
-          ),
+    animationStyle: AnimationStyle(
+      duration: motion.enter,
+      reverseDuration: motion.exit,
+      curve: motion.enterCurve,
+      reverseCurve: motion.exitCurve,
+    ),
   );
 }
 
@@ -149,8 +147,23 @@ class _CalendarState extends State<_Calendar> {
   bool startEdited = false, endEdited = false;
   double dragDistance = 0;
   DateTime? hovered;
-  String get locale => Localizations.localeOf(context).toString();
-  DateFormat get format => DateFormat.yMd(locale);
+  Locale? _locale;
+  late DateFormat format, _fullDateFormat, _monthFormat;
+  late NumberFormat _dayFormat;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = Localizations.localeOf(context);
+    if (locale == _locale) return;
+    _locale = locale;
+    final name = locale.toString();
+    format = DateFormat.yMd(name);
+    _fullDateFormat = DateFormat.yMMMMEEEEd(name);
+    _monthFormat = DateFormat.yMMMM(name);
+    _dayFormat = NumberFormat.decimalPattern(name);
+  }
+
   DateTime _bound(DateTime date) => date.isBefore(widget.first)
       ? widget.first
       : date.isAfter(widget.last)
@@ -191,7 +204,19 @@ class _CalendarState extends State<_Calendar> {
   }
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) return .ignored;
+    final key = event.logicalKey;
+    final keyboard = HardwareKeyboard.instance;
+    final byYear =
+        (key == LogicalKeyboardKey.pageUp ||
+            key == LogicalKeyboardKey.pageDown) &&
+        keyboard.isShiftPressed;
+    if (event is KeyUpEvent ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed ||
+        (keyboard.isShiftPressed && !byYear)) {
+      return .ignored;
+    }
     final step = switch (event.logicalKey) {
       LogicalKeyboardKey.arrowLeft => -1,
       LogicalKeyboardKey.arrowRight => 1,
@@ -205,7 +230,7 @@ class _CalendarState extends State<_Calendar> {
         event.logicalKey == LogicalKeyboardKey.pageDown) {
       _month(
         (event.logicalKey == LogicalKeyboardKey.pageUp ? -1 : 1) *
-            (HardwareKeyboard.instance.isShiftPressed ? 12 : 1),
+            (byYear ? 12 : 1),
       );
     } else if (event.logicalKey == LogicalKeyboardKey.home ||
         event.logicalKey == LogicalKeyboardKey.end) {
@@ -219,7 +244,7 @@ class _CalendarState extends State<_Calendar> {
     } else if (event.logicalKey == LogicalKeyboardKey.enter ||
         event.logicalKey == LogicalKeyboardKey.numpadEnter ||
         event.logicalKey == LogicalKeyboardKey.space) {
-      _select(cursor);
+      if (event is KeyDownEvent) _select(cursor);
     } else {
       return .ignored;
     }
@@ -272,11 +297,11 @@ class _CalendarState extends State<_Calendar> {
     );
   }
 
-  Widget _cell(DateTime date) {
+  Widget _cell(DateTime date, DateTime today) {
     final colors = context.theme.colors;
     final strings = context.muiL10n;
     final active = date == start || date == end;
-    final today = date == _day(DateTime.now());
+    final isToday = date == today;
     final inside =
         widget.range &&
         start != null &&
@@ -285,8 +310,8 @@ class _CalendarState extends State<_Calendar> {
         !date.isAfter(end!);
     final enabled = _allowed(date);
     final label = [
-      DateFormat.yMMMMEEEEd(locale).format(date),
-      if (today) strings.today,
+      _fullDateFormat.format(date),
+      if (isToday) strings.today,
       if (widget.range && date == start) strings.startDate,
       if (widget.range && date == end) strings.endDate,
       if (inside && !active) strings.inRange,
@@ -295,7 +320,7 @@ class _CalendarState extends State<_Calendar> {
         date == cursor &&
         focus.hasFocus &&
         FocusManager.instance.highlightMode == .traditional;
-    final band = colors.secondaryContainer;
+    final band = colors.selected;
     return Semantics(
       label: label,
       button: true,
@@ -329,15 +354,15 @@ class _CalendarState extends State<_Calendar> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: active
-                    ? colors.primary
+                    ? colors.accent
                     : hovered == date
-                    ? colors.onSurface.withValues(
+                    ? colors.text.withValues(
                         alpha: context.theme.states.hoverOpacity,
                       )
                     : null,
                 border: focused
                     ? Border.all(
-                        color: active ? colors.onPrimary : colors.primary,
+                        color: active ? colors.onAccent : colors.focus,
                         width: context.theme.borders.focusRing,
                       )
                     : null,
@@ -346,24 +371,24 @@ class _CalendarState extends State<_Calendar> {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    NumberFormat.decimalPattern(locale).format(date.day),
+                    _dayFormat.format(date.day),
                     style:
-                        (today
+                        (isToday
                                 ? context.theme.typography.bodyMedium.emphasized
                                 : context.theme.typography.bodyMedium)
-                            .onSurface
+                            .text
                             .copyWith(
                               color: !enabled
-                                  ? colors.onSurface.withValues(
+                                  ? colors.text.withValues(
                                       alpha:
                                           context.theme.states.disabledOpacity,
                                     )
                                   : active
-                                  ? colors.onPrimary
-                                  : today
-                                  ? colors.primary
-                                  : colors.onSurface,
-                              decoration: today
+                                  ? colors.onAccent
+                                  : isToday
+                                  ? colors.accentText
+                                  : colors.text,
+                              decoration: isToday
                                   ? TextDecoration.underline
                                   : null,
                             ),
@@ -378,6 +403,7 @@ class _CalendarState extends State<_Calendar> {
   }
 
   Widget _grid() {
+    final today = _day(DateTime.now());
     final offset =
         (DateTime(cursor.year, cursor.month).weekday - firstWeekday) % 7;
     final height = MediaQuery.textScalerOf(context)
@@ -427,6 +453,7 @@ class _CalendarState extends State<_Calendar> {
                         child: switch (week * 7 + column - offset + 1) {
                           final day when day > 0 && day <= days => _cell(
                             DateTime(cursor.year, cursor.month, day),
+                            today,
                           ),
                           _ => null,
                         },
@@ -444,7 +471,7 @@ class _CalendarState extends State<_Calendar> {
   Widget build(BuildContext context) {
     final strings = context.muiL10n;
     final valid = _allowed(start) && _allowed(end) && !end!.isBefore(start!);
-    final monthLabel = DateFormat.yMMMM(locale).format(cursor);
+    final monthLabel = _monthFormat.format(cursor);
     return MSheetScaffold<MDateRangeResult>(
       actions: [
         MAction(label: strings.cancel),

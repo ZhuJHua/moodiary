@@ -51,12 +51,12 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
                   Icon(
                     LucideIcons.hash,
                     size: 48,
-                    color: context.theme.colors.onSurfaceVariant,
+                    color: context.theme.colors.textMuted,
                   ),
                   const SizedBox(height: 12),
                   Text(
                     context.l10n.diary.tagEmpty,
-                    style: context.theme.typography.titleMedium.onSurface,
+                    style: context.theme.typography.titleMedium.text,
                   ),
                   const SizedBox(height: 8),
                   MButton(
@@ -84,11 +84,7 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
                     ? Center(
                         child: Text(
                           context.l10n.diary.tagNoMatch,
-                          style: context
-                              .theme
-                              .typography
-                              .bodyMedium
-                              .onSurfaceVariant,
+                          style: context.theme.typography.bodyMedium.textMuted,
                         ),
                       )
                     : ListView.builder(
@@ -110,12 +106,8 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
     return MetaTile<String>(
       leading: MetaBadge(
         icon: LucideIcons.hash,
-        background: tag.count == 0
-            ? colors.surfaceContainerHighest
-            : colors.secondaryContainer,
-        foreground: tag.count == 0
-            ? colors.onSurfaceVariant
-            : colors.onSecondaryContainer,
+        background: tag.count == 0 ? colors.fillStronger : colors.selected,
+        foreground: tag.count == 0 ? colors.textMuted : colors.onSelected,
       ),
       title: tag.name,
       subtitle: tag.lastUsed == null

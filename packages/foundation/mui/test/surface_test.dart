@@ -53,19 +53,16 @@ void main() {
           ),
         );
         final context = tester.element(find.text('child'));
-        expect(
-          MSurface.backgroundColorOf(context),
-          theme.colors.surfaceContainerLow,
-        );
+        expect(MSurface.backgroundColorOf(context), theme.colors.fillSubtle);
         expect(
           MSurface.backgroundColorOf(tester.element(find.byType(MSurface))),
           isNull,
         );
         expect(
           DefaultTextStyle.of(context).style,
-          theme.typography.bodyMedium.onSurface,
+          theme.typography.bodyMedium.text,
         );
-        expect(IconTheme.of(context).color, theme.colors.onSurface);
+        expect(IconTheme.of(context).color, theme.colors.text);
         final clip = tester.widget<ClipRRect>(
           find.descendant(
             of: find.byType(MSurface),
@@ -81,7 +78,7 @@ void main() {
           ),
         );
         final background = boxes.first.decoration as BoxDecoration;
-        expect(background.color, theme.colors.surfaceContainerLow);
+        expect(background.color, theme.colors.fillSubtle);
         expect(background.boxShadow, isNull);
         final border =
             (boxes
@@ -93,7 +90,7 @@ void main() {
                         as BoxDecoration)
                     .border!
                 as Border;
-        expect(border.top.color, theme.colors.outlineVariant);
+        expect(border.top.color, theme.colors.divider);
         expect(border.top.width, 1 / tester.view.devicePixelRatio);
         expect(find.byType(MInkWell), findsOneWidget);
         await tester.tap(find.text('child'));
@@ -149,7 +146,11 @@ void main() {
                   .widget<DecoratedBox>(
                     find.descendant(
                       of: find.byType(MSurface).last,
-                      matching: find.byType(DecoratedBox),
+                      matching: find.byWidgetPredicate(
+                        (widget) =>
+                            widget is DecoratedBox &&
+                            widget.position == DecorationPosition.background,
+                      ),
                     ),
                   )
                   .decoration

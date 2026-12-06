@@ -794,7 +794,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
             child: _pillSeg(
               LucideIcons.text,
               context.l10n.diary.wordCount(count: count ?? 0),
-              typo.bodySmall.onSurfaceVariant,
+              typo.bodySmall.textMuted,
             ),
           ),
         ),
@@ -804,14 +804,14 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
           builder: (_, sec, _) => _pillSeg(
             LucideIcons.timer,
             _fmtDuration(sec),
-            typo.bodySmall.onSurfaceVariant,
+            typo.bodySmall.textMuted,
           ),
         ),
     ];
     return Row(
       children: [
         for (final (i, seg) in stats.indexed) ...[
-          if (i > 0) Text(' · ', style: typo.bodySmall.onSurfaceVariant),
+          if (i > 0) Text(' · ', style: typo.bodySmall.textMuted),
           seg,
         ],
         const Spacer(),
@@ -843,29 +843,26 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
           children: [
             const MSpinner(size: MSpinner.xs),
             const SizedBox(width: 4),
-            Text(
-              context.l10n.diary.saving,
-              style: typo.bodySmall.onSurfaceVariant,
-            ),
+            Text(context.l10n.diary.saving, style: typo.bodySmall.textMuted),
           ],
         );
       case 'saved':
         return _pillSeg(
           LucideIcons.circleCheck,
           context.l10n.diary.saved,
-          typo.bodySmall.primary,
+          typo.bodySmall.textMuted,
         );
       case 'failed':
         return _pillSeg(
           LucideIcons.circleAlert,
           context.l10n.diary.unsaved,
-          typo.bodySmall.error,
+          typo.bodySmall.dangerText,
         );
       default:
         return _pillSeg(
           LucideIcons.cloudCheck,
           context.l10n.diary.autoSaved,
-          typo.bodySmall.onSurfaceVariant,
+          typo.bodySmall.textMuted,
         );
     }
   }
@@ -1224,25 +1221,15 @@ class _TocDrawer extends StatelessWidget {
               Icon(
                 LucideIcons.tableOfContents,
                 size: 20,
-                color: colors.primary,
+                color: colors.textMuted,
               ),
               const SizedBox(width: 10),
               Text(
                 context.l10n.diary.outline,
-                style: typo.titleMedium.emphasized.onSurface,
+                style: typo.titleMedium.emphasized.text,
               ),
               const Spacer(),
-              Container(
-                padding: const .symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerHighest,
-                  borderRadius: .circular(999),
-                ),
-                child: Text(
-                  '${headings.length}',
-                  style: typo.labelSmall.onSurfaceVariant,
-                ),
-              ),
+              MTag(label: '${headings.length}'),
             ],
           ),
         ),
@@ -1263,10 +1250,9 @@ class _TocDrawer extends StatelessWidget {
                       ? base.emphasized
                       : base;
                   final labelStyle =
-                      (isActive
-                              ? weighted.onSecondaryContainer
-                              : weighted.onSurface)
-                          .copyWith(height: 1.3);
+                      (isActive ? weighted.onSelected : weighted.text).copyWith(
+                        height: 1.3,
+                      );
                   return Padding(
                     padding: .only(
                       left: (h.level - 1) * 14.0,
@@ -1284,9 +1270,7 @@ class _TocDrawer extends StatelessWidget {
                         curve: Curves.easeOut,
                         padding: const .symmetric(horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          color: isActive
-                              ? colors.secondaryContainer
-                              : MColors.transparent,
+                          color: isActive ? colors.selected : null,
                           borderRadius: .circular(12),
                         ),
                         child: Row(
@@ -1299,10 +1283,8 @@ class _TocDrawer extends StatelessWidget {
                                 decoration: BoxDecoration(
                                   shape: .circle,
                                   color: isActive
-                                      ? colors.onSecondaryContainer
-                                      : colors.onSurfaceVariant.withValues(
-                                          alpha: 0.5,
-                                        ),
+                                      ? colors.onSelected
+                                      : colors.textMuted.withValues(alpha: 0.5),
                                 ),
                               ),
                             ],

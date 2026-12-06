@@ -26,16 +26,16 @@ class AdaptiveText extends StatelessWidget {
     final textScaler = MediaQuery.textScalerOf(context);
     var textStyle = style;
     if (isTileTitle == true) {
-      textStyle = typography.bodyLarge.onSurface;
+      textStyle = typography.bodyLarge.text;
     }
     if (isTileSubtitle == true) {
-      textStyle = typography.bodyMedium.onSurfaceVariant;
+      textStyle = typography.bodyMedium.textMuted;
     }
     if (isTitle == true) {
-      textStyle = typography.titleLarge.onSurface;
+      textStyle = typography.titleLarge.text;
     }
     if (isPrimaryTitle == true) {
-      textStyle = typography.titleLarge.primary;
+      textStyle = typography.titleLarge.accentText;
     }
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -45,7 +45,10 @@ class AdaptiveText extends StatelessWidget {
           maxLines: 1,
           textScaler: textScaler,
         )..layout(maxWidth: maxWidth ?? constraints.maxWidth);
-        if (!textPainter.didExceedMaxLines) {
+        final overflows = textPainter.didExceedMaxLines;
+        final height = textPainter.height;
+        textPainter.dispose();
+        if (!overflows) {
           return Text(text, style: textStyle, maxLines: 1, overflow: .ellipsis);
         }
         // Under pointer density a scrolling marquee is noise in a dense
@@ -63,7 +66,7 @@ class AdaptiveText extends StatelessWidget {
           );
         }
         return SizedBox(
-          height: textPainter.height,
+          height: height,
           width: maxWidth ?? constraints.maxWidth,
           child: Marquee(
             text: text,

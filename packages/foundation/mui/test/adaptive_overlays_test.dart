@@ -280,16 +280,19 @@ void main() {
           title: 'Item',
           selected: true,
           onTap: () {},
+          trailing: const Text('Trailing'),
           hoverActions: const [Text('Action')],
         ),
       ),
     );
     expect(find.text('Action'), findsNothing);
+    final trailing = tester.getRect(find.text('Trailing'));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: const Offset(790, 590));
     await mouse.moveTo(tester.getCenter(find.text('Item')));
     await tester.pumpAndSettle();
     expect(find.text('Action'), findsOneWidget);
+    expect(tester.getRect(find.text('Trailing')), trailing);
     await mouse.removePointer();
     await tester.pumpAndSettle();
     expect(find.text('Action'), findsNothing);

@@ -342,7 +342,7 @@ class _MapPageState extends ConsumerState<MapPage>
               padding: const .fromLTRB(20, 16, 20, 0),
               child: Text(
                 l10n.mapPlaces,
-                style: context.theme.typography.titleSmall.emphasized.onSurface,
+                style: context.theme.typography.titleSmall.emphasized.text,
               ),
             ),
             Expanded(child: list),
@@ -381,7 +381,7 @@ class _MapPageState extends ConsumerState<MapPage>
           initialCameraFit: _initialFit ??= _fitOf(fps, const .all(36)),
           minZoom: 3,
           maxZoom: 18,
-          backgroundColor: theme.colors.surfaceContainer,
+          backgroundColor: theme.colors.fill,
           interactionOptions: InteractionOptions(
             flags: interactive
                 ? InteractiveFlag.all & ~InteractiveFlag.rotate
@@ -623,7 +623,10 @@ class _FootprintPin extends StatelessWidget {
             decoration: BoxDecoration(
               color: color,
               shape: .circle,
-              border: .all(color: theme.onMedia, width: selected ? 3 : 2),
+              border: .all(
+                color: theme.colors.onMedia,
+                width: selected ? 3 : 2,
+              ),
               boxShadow: theme.elevations.high,
             ),
             child: single
@@ -654,7 +657,7 @@ class _PlaceTile extends StatelessWidget {
       padding: const .only(bottom: 8),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: theme.colors.surfaceContainerLow,
+          color: theme.colors.fillSubtle,
           borderRadius: .circular(14),
         ),
         child: MInkWell(
@@ -671,19 +674,19 @@ class _PlaceTile extends StatelessWidget {
                     fp.place.name,
                     maxLines: 1,
                     overflow: .ellipsis,
-                    style: theme.typography.titleMedium.onSurface,
+                    style: theme.typography.titleMedium.text,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   context.l10n.diary.timelineMonthCount(count: fp.stat.count),
-                  style: theme.typography.labelLarge.onSurfaceVariant,
+                  style: theme.typography.labelLarge.textMuted,
                 ),
                 const SizedBox(width: 4),
                 Icon(
                   LucideIcons.chevronRight,
                   size: 18,
-                  color: theme.colors.onSurfaceVariant,
+                  color: theme.colors.textMuted,
                 ),
               ],
             ),
@@ -724,58 +727,31 @@ class _PlaceSheetState extends ConsumerState<_PlaceSheet> {
         .value
         ?.firstWhereOrNull((fp) => fp.place.id == widget.placeId);
     if (fp == null) return const SizedBox.shrink();
-    final theme = context.theme;
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+        maxHeight: MediaQuery.sizeOf(context).height * .6,
       ),
-      child: Column(
-        mainAxisSize: .min,
-        crossAxisAlignment: .stretch,
-        children: [
-          Padding(
-            padding: const .fromLTRB(20, 0, 20, 12),
-            child: Row(
-              children: [
-                PlaceBadge(place: fp.place, size: 40),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: .start,
-                    children: [
-                      Text(
-                        fp.place.name,
-                        maxLines: 1,
-                        overflow: .ellipsis,
-                        style: theme.typography.titleLarge.emphasized.onSurface,
-                      ),
-                      Text(
-                        '${context.l10n.diary.timelineMonthCount(count: fp.stat.count)} · ${_range(fp.stat.first, fp.stat.last)}',
-                        style: theme.typography.labelMedium.onSurfaceVariant,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Flexible(
-            child: FutureBuilder<List<Diary>>(
-              future: _diaries,
-              builder: (context, snapshot) {
-                final list = snapshot.data;
-                if (list == null) {
-                  return const SizedBox(height: 120, child: MSpinner.page());
-                }
-                return ListView.builder(
-                  shrinkWrap: true,
-                  padding: const .fromLTRB(16, 0, 16, 16),
-                  itemCount: list.length,
-                  itemBuilder: (context, i) =>
-                      DiaryEntryTile(diary: list[i], showDate: true),
+      child: MSheetScaffold<void>(
+        title: fp.place.name,
+        subtitle:
+            '${context.l10n.diary.timelineMonthCount(count: fp.stat.count)} · ${_range(fp.stat.first, fp.stat.last)}',
+        icon: placeIconOf(fp.place.icon),
+        slivers: [
+          FutureBuilder<List<Diary>>(
+            future: _diaries,
+            builder: (context, snapshot) {
+              final list = snapshot.data;
+              if (list == null) {
+                return const SliverToBoxAdapter(
+                  child: SizedBox(height: 120, child: MSpinner.page()),
                 );
-              },
-            ),
+              }
+              return SliverList.builder(
+                itemCount: list.length,
+                itemBuilder: (context, i) =>
+                    DiaryEntryTile(diary: list[i], showDate: true),
+              );
+            },
           ),
         ],
       ),
@@ -793,13 +769,13 @@ class _MapCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     return ColoredBox(
-      color: theme.colors.surfaceContainer,
+      color: theme.colors.fill,
       child: Column(
         mainAxisAlignment: .center,
         children: [
-          Icon(LucideIcons.map, size: 32, color: theme.colors.onSurfaceVariant),
+          Icon(LucideIcons.map, size: 32, color: theme.colors.textMuted),
           const SizedBox(height: 12),
-          Text(message, style: theme.typography.titleSmall.onSurface),
+          Text(message, style: theme.typography.titleSmall.text),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -828,19 +804,19 @@ class _Empty extends StatelessWidget {
             width: 72,
             height: 72,
             decoration: BoxDecoration(
-              color: theme.colors.surfaceContainer,
+              color: theme.colors.fill,
               borderRadius: .circular(theme.radii.xl),
             ),
             child: Icon(
               LucideIcons.mapPinned,
               size: 34,
-              color: theme.colors.onSurfaceVariant,
+              color: theme.colors.textMuted,
             ),
           ),
           const SizedBox(height: 14),
           Text(
             context.l10n.diary.mapEmpty,
-            style: theme.typography.titleMedium.emphasized.onSurface,
+            style: theme.typography.titleMedium.emphasized.text,
           ),
         ],
       ),

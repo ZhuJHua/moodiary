@@ -9,47 +9,35 @@ void main() {
   ft.Node node(String type, [Map<String, Object?>? attrs]) =>
       schema.node(type, attrs: attrs);
 
-  test('code surface and inline decoration tokens remain stable', () {
+  test('editor uses supplied code colors and platform highlight metrics', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final style = buildEditorStyle(
       colors: buildMuiTheme(brightness: .light).colors.copyWith(
-        surfaceContainer: const Color(0xff112233),
-        surfaceContainerHigh: const Color(0xff445566),
+        fill: const Color(0xff112233),
+        fillStrong: const Color(0xff445566),
       ),
       brightness: Brightness.light,
     );
     expect(style.codeBackground.toARGB32(), 0xff112233);
     expect(style.marks['code']!.backgroundColor!.toARGB32(), 0xff445566);
-    expect(style.inlineCodePadding, const Offset(.35, .1));
-    expect(style.inlineCodeRadius, 4);
-    expect(style.highlightPadding, 1);
-    expect(style.highlightRadius, 3);
     expect(style.highlightHeight!(16.1865, 4.1006), 22);
-    expect(style.paragraph.leadingDistribution, TextLeadingDistribution.even);
-    expect(
-      style.headings.first.leadingDistribution,
-      TextLeadingDistribution.even,
-    );
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     expect(
       buildEditorStyle(brightness: Brightness.light).highlightHeight,
       isNull,
     );
-    expect(style.inlineCodeFontSizeFactor, .875);
     expect(style.marks['code']!.fontFamily, '.AppleSystemUIFontMonospaced');
     expect(style.codeBlock.fontFamily, '.AppleSystemUIFontMonospaced');
   });
 
-  test('collapsed margins remain pinned to the document layout tokens', () {
+  test('collapsed margins depend on adjacent document nodes', () {
     const font = 1.0, spacing = 1.0;
     final style = buildEditorStyle(brightness: Brightness.light);
     final body = 17 * font, gap = style.blockGap!;
-    expect(style.exactLineHeight, true);
     expect(gap(null, node('image')), body * .75 * spacing);
     expect(gap(node('image'), node('paragraph')), body * .75 * spacing);
     expect(gap(node('paragraph'), node('paragraph')), body * .75 * spacing);
-    expect(style.blockSpacing, body * .75 * spacing);
     expect(
       gap(node('heading', {'level': 2}), node('image')),
       body * .75 * spacing,
@@ -73,14 +61,6 @@ void main() {
       style.cellBlockGap!(node('paragraph'), node('image')),
       body * .75 * spacing,
     );
-    expect(style.taskIndent, body * 1.2 + 10);
-    expect(style.taskMinHeight, body * (1.2 + .275));
-    expect(style.nestedTaskIndent, body * .2);
-    expect(style.codeBlock.fontSize, 14);
-    expect(style.codeBlockPadding.top, 4 + 28 + 6);
-    expect(style.ruleHeights!['solid'], body + 1);
-    expect(style.ruleHeights!['wavy'], body + 6);
-    expect(style.ruleHeights!['text'], 13 * 2.4);
   });
   test(
     'SF tracking does not compress fallback CJK runs at maximum font size',

@@ -67,7 +67,7 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
     final scheme = context.theme.colors;
     final theme = context.theme.isDark ? darkCodeTheme : lightCodeTheme;
 
-    final base = context.theme.typography.bodyMedium.onSurface.copyWith(
+    final base = context.theme.typography.bodyMedium.text.copyWith(
       fontFamily: 'JetBrainsMono',
       package: 'gpt_markdown',
     );
@@ -86,14 +86,13 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
                   padding: const .symmetric(horizontal: 14, vertical: 6),
                   child: Text(
                     language ?? widget.name,
-                    style:
-                        context.theme.typography.labelMedium.onSurfaceVariant,
+                    style: context.theme.typography.labelMedium.textMuted,
                   ),
                 ),
                 const Spacer(),
                 MButton(
                   variant: .plain,
-                  foregroundColor: scheme.onSurfaceVariant,
+                  foregroundColor: scheme.textMuted,
                   size: .sm,
                   label: _copied
                       ? l10n.assistant.copied

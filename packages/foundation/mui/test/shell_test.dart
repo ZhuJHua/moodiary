@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/glass/glass_nav_bar.dart' as glass;
 import 'package:mui/testing.dart';
 
 const _destinations = [
@@ -62,6 +63,74 @@ void main() {
     expect(order, ['Home', 'a', 'b', 'c', 'd']);
   });
 
+  testWidgets('glass bar tints its action icon with the accent', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MuiTestApp(
+        accent: const MuiAccent.seeded(Color(0xFF3E63DD)),
+        home: Align(
+          alignment: Alignment.bottomCenter,
+          child: MGlassNavBar(
+            destinations: const [
+              MGlassNavDestination(
+                icon: Icon(LucideIcons.house),
+                label: 'Home',
+              ),
+              MGlassNavDestination(icon: Icon(LucideIcons.user), label: 'Me'),
+            ],
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+            action: MGlassNavAction(
+              icon: const Icon(LucideIcons.plus),
+              tooltip: 'Write',
+              onPressed: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    final action = find.byIcon(LucideIcons.plus);
+    final colors = tester.element(action).theme.colors;
+    expect(IconTheme.of(tester.element(action)).color, colors.accentText);
+    expect(
+      find.ancestor(of: action, matching: find.byType(MGlassContainer)),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<Text>(find.text('Home')).style?.color,
+      glass.selectedLabelColor(colors),
+    );
+    expect(tester.widget<Text>(find.text('Me')).style?.color, colors.text);
+  });
+
+  test('selected glass label clears 4.5:1 on the indicator pill', () {
+    double ratio(Color a, Color b) {
+      final x = a.computeLuminance() + .05, y = b.computeLuminance() + .05;
+      return x > y ? x / y : y / x;
+    }
+
+    for (final brightness in Brightness.values) {
+      for (final seed in [null, ...kAccentSwatches]) {
+        final colors = buildMuiTheme(
+          brightness: brightness,
+          accent: seed == null
+              ? const MuiAccent.neutral()
+              : MuiAccent.seeded(seed),
+        ).colors;
+        final pill = Color.alphaBlend(
+          colors.text.withValues(alpha: .16),
+          colors.background,
+        );
+        expect(
+          ratio(glass.selectedLabelColor(colors), pill),
+          greaterThanOrEqualTo(4.5),
+          reason: '$brightness $seed',
+        );
+      }
+    }
+  });
+
   testWidgets('expanded sidebar labels its new action', (tester) async {
     for (final collapsed in [false, true]) {
       await tester.pumpWidget(
@@ -82,6 +151,15 @@ void main() {
           ),
         ),
       );
+      final action = find.byIcon(LucideIcons.plus);
+      final context = tester.element(action);
+      final box = find
+          .ancestor(of: action, matching: find.byType(DecoratedBox))
+          .first;
+      final decoration =
+          tester.widget<DecoratedBox>(box).decoration as BoxDecoration;
+      expect(decoration.color, context.theme.colors.accent);
+      expect(IconTheme.of(context).color, context.theme.colors.onAccent);
       expect(find.text('Write'), collapsed ? findsNothing : findsOneWidget);
     }
   });
@@ -234,6 +312,11 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     expect(second.hasPrimaryFocus, isTrue);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pump();
+    expect(second.hasPrimaryFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(selected, 1);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
@@ -273,7 +356,7 @@ void main() {
     expect(tester.getSize(find.byType(MInkWell).first).height, 32);
     expect(
       tester.widget<MInkWell>(find.byType(MInkWell).first).focusIndicator,
-      MFocusIndicator.highlight,
+      MFocusIndicator.inset,
     );
     await show(false, 3);
     expect(tester.getSize(find.byType(MInkWell).first).height, greaterThan(32));
@@ -609,7 +692,7 @@ void main() {
       const Offset(48, 32),
     );
     final plus = tester.element(find.byIcon(LucideIcons.plus));
-    expect(IconTheme.of(plus).color, plus.theme.colors.onPrimaryContainer);
+    expect(IconTheme.of(plus).color, plus.theme.colors.onAccent);
     expect(tester.getSize(find.byIcon(LucideIcons.plus)), const Size(20, 20));
     expect(tester.getSize(find.byIcon(LucideIcons.search)).height, 20);
   });

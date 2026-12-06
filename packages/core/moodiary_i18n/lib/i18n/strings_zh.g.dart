@@ -76,44 +76,29 @@ class Translations$app$zh {
 	/// zh: '色盲友好'
 	String get moodPaletteColorblind => '色盲友好';
 
-	/// zh: '主题色'
-	String get accentTitle => '主题色';
+	/// zh: '强调色'
+	String get accentTitle => '强调色';
 
 	/// zh: '默认'
 	String get accentNeutral => '默认';
 
-	/// zh: '壁纸取色'
-	String get accentSystem => '壁纸取色';
+	/// zh: '跟随系统'
+	String get accentSystem => '跟随系统';
 
-	/// zh: '自定义配色'
-	String get accentCustomTitle => '自定义配色';
+	/// zh: '自定义强调色'
+	String get accentCustomTitle => '自定义强调色';
 
-	/// zh: '强调'
-	String get accentGroupAccent => '强调';
+	/// zh: '强调色'
+	String get accentGroupAccent => '强调色';
 
-	/// zh: '表面'
-	String get accentGroupSurface => '表面';
+	/// zh: '灰阶'
+	String get accentGroupSurface => '灰阶';
 
-	/// zh: '语义'
-	String get accentGroupSemantic => '语义';
+	/// zh: '状态色'
+	String get accentGroupSemantic => '状态色';
 
 	/// zh: '选取的颜色'
 	String get accentSeed => '选取的颜色';
-
-	/// zh: '配色风格'
-	String get colorStyle => '配色风格';
-
-	/// zh: '柔和'
-	String get colorStyleTonalSpot => '柔和';
-
-	/// zh: '淡雅'
-	String get colorStyleNeutral => '淡雅';
-
-	/// zh: '鲜明'
-	String get colorStyleVibrant => '鲜明';
-
-	/// zh: '多彩'
-	String get colorStyleExpressive => '多彩';
 
 	/// zh: '语言'
 	String get language => '语言';

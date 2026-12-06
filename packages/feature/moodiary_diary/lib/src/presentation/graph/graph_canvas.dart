@@ -542,7 +542,7 @@ class _GraphCanvasState extends State<GraphCanvas>
   @override
   Widget build(BuildContext context) {
     final dir = Directionality.of(context);
-    final template = context.theme.typography.labelSmall.onSurface;
+    final template = context.theme.typography.labelSmall.text;
     final factor = MediaQuery.textScalerOf(context).scale(11) / 11;
     if (_labelColor != widget.palette.label ||
         _labelDir != dir ||

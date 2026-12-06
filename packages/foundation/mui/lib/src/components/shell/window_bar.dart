@@ -27,7 +27,7 @@ class MWindowBar extends StatelessWidget {
     return SizedBox(
       height: height,
       child: MSurface(
-        color: context.theme.colors.surface,
+        color: context.theme.colors.background,
         radius: 0,
         clipBehavior: Clip.none,
         child: Padding(

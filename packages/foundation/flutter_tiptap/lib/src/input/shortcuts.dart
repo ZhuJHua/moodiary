@@ -201,25 +201,6 @@ Map<ShortcutActivator, Intent> _editorShortcuts() {
 extension on TiptapEditorState {
   KeyEventResult _routeTextInputKey(FocusNode node, KeyEvent event) {
     if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
-    // A selected atom holds keyboard focus without an IME connection. Printable
-    // hardware input can therefore leave the atom without racing native deltas.
-    if (!_input.attached &&
-        !widget.readOnly &&
-        widget.controller.state.selection is m.NodeSelection) {
-      final keyboard = HardwareKeyboard.instance;
-      final character = event.character;
-      if (!keyboard.isControlPressed &&
-          !keyboard.isAltPressed &&
-          !keyboard.isMetaPressed &&
-          character != null &&
-          character.isNotEmpty &&
-          !RegExp(r'[\x00-\x1f\x7f]').hasMatch(character)) {
-        if (event is KeyDownEvent || event is KeyRepeatEvent) {
-          widget.controller.exec('insertText', {'text': character});
-        }
-        return KeyEventResult.handled;
-      }
-    }
     final composing = widget.controller.composing;
     final isComposing = composing.isValid && !composing.isCollapsed;
     final mobile =
@@ -240,6 +221,31 @@ extension on TiptapEditorState {
           LogicalKeyboardKey.delete,
           LogicalKeyboardKey.tab,
         ].contains(event.logicalKey);
+    // A focused editor can host a non-focusable overlay. Marked text keeps
+    // priority; an ignored overlay key follows its normal native/editing path.
+    if (!isComposing) {
+      final result = widget.onOverlayKey?.call(event) ?? KeyEventResult.ignored;
+      if (result != KeyEventResult.ignored) return result;
+    }
+    // A selected atom holds keyboard focus without an IME connection. Printable
+    // hardware input can therefore leave the atom without racing native deltas.
+    if (!_input.attached &&
+        !widget.readOnly &&
+        widget.controller.state.selection is m.NodeSelection) {
+      final keyboard = HardwareKeyboard.instance;
+      final character = event.character;
+      if (!keyboard.isControlPressed &&
+          !keyboard.isAltPressed &&
+          !keyboard.isMetaPressed &&
+          character != null &&
+          character.isNotEmpty &&
+          !RegExp(r'[\x00-\x1f\x7f]').hasMatch(character)) {
+        if (event is KeyDownEvent || event is KeyRepeatEvent) {
+          widget.controller.exec('insertText', {'text': character});
+        }
+        return KeyEventResult.handled;
+      }
+    }
     if (!isComposing && !plainNativeEdit) {
       final keyboard = HardwareKeyboard.instance;
       for (final entry in _editorShortcuts().entries) {
@@ -296,6 +302,7 @@ extension on TiptapEditorState {
                   LogicalKeyboardKey.tab,
                 ].contains(event.logicalKey)) &&
         const [
+          LogicalKeyboardKey.escape,
           LogicalKeyboardKey.enter,
           LogicalKeyboardKey.numpadEnter,
           LogicalKeyboardKey.backspace,

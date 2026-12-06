@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
-const List<Color> kAccentSwatches = [
+const List<Color> kColorSwatches = [
   Color(0xFF0A0A0A),
   Color(0xFF525252),
   Color(0xFFA3A3A3),
@@ -13,6 +13,18 @@ const List<Color> kAccentSwatches = [
   Color(0xFF4F794A),
   Color(0xFF2E59A7),
   Color(0xFF45465E),
+];
+
+/// Radix step 9 swatches. Gray has its own neutral accent.
+const List<Color> kAccentSwatches = [
+  Color(0xFFE5484D),
+  Color(0xFFF76B15),
+  Color(0xFFFFC53D),
+  Color(0xFF30A46C),
+  Color(0xFF12A594),
+  Color(0xFF0090FF),
+  Color(0xFF3E63DD),
+  Color(0xFF6E56CF),
 ];
 
 abstract final class MColorPicker {
@@ -436,7 +448,7 @@ class _ModeButton extends StatelessWidget {
       padding: const .only(top: 20),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
+          color: scheme.fillStronger,
           borderRadius: radius,
         ),
         child: MInkWell(
@@ -448,12 +460,7 @@ class _ModeButton extends StatelessWidget {
             child: Center(
               child: Text(
                 label,
-                style: context
-                    .theme
-                    .typography
-                    .labelSmall
-                    .emphasized
-                    .onSurfaceVariant,
+                style: context.theme.typography.labelSmall.emphasized.textMuted,
               ),
             ),
           ),
@@ -488,7 +495,7 @@ class MSwatchRow extends StatefulWidget {
 
   const MSwatchRow({
     super.key,
-    this.swatches = kAccentSwatches,
+    this.swatches = kColorSwatches,
     required this.selected,
     required this.onSelected,
   });
@@ -512,7 +519,9 @@ class _MSwatchRowState extends State<MSwatchRow> {
   Widget build(BuildContext context) {
     final swatches = widget.swatches;
     final selected = widget.selected;
-    final pointer = context.theme.density.mode == MuiInputMode.pointer;
+    final density = context.theme.density;
+    final pointer = density.mode == MuiInputMode.pointer;
+    final maxSize = pointer ? density.controlMd : density.hitTarget;
     while (_nodes.length < swatches.length) {
       _nodes.add(FocusNode());
     }
@@ -523,29 +532,30 @@ class _MSwatchRowState extends State<MSwatchRow> {
       spacing: 8,
       children: [
         for (final (index, swatch) in swatches.indexed)
-          Expanded(
-            child: Semantics(
-              selected: swatch.toARGB32() == selected.toARGB32(),
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: swatch,
-                    borderRadius: MuiRadius.sm,
-                  ),
-                  child: MInkWell(
-                    borderRadius: MuiRadius.sm,
-                    focusNode: _nodes[index],
-                    onTap: () => widget.onSelected(swatch),
-                    child: swatch.toARGB32() == selected.toARGB32()
-                        ? Icon(
-                            LucideIcons.check,
-                            size: 15,
-                            color: swatch.computeLuminance() > 0.45
-                                ? MColors.black
-                                : MColors.white,
-                          )
-                        : const SizedBox.expand(),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxSize),
+              child: Semantics(
+                selected: swatch.toARGB32() == selected.toARGB32(),
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: swatch,
+                      borderRadius: MuiRadius.sm,
+                    ),
+                    child: MInkWell(
+                      borderRadius: MuiRadius.sm,
+                      focusNode: _nodes[index],
+                      onTap: () => widget.onSelected(swatch),
+                      child: swatch.toARGB32() == selected.toARGB32()
+                          ? Icon(
+                              LucideIcons.check,
+                              size: 15,
+                              color: MColors.readableOn(swatch),
+                            )
+                          : const SizedBox.expand(),
+                    ),
                   ),
                 ),
               ),

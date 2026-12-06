@@ -33,24 +33,14 @@ class MCircleButton extends StatelessWidget {
     final enabled = onPressed != null;
 
     final (Color background, Color foreground) = switch (tone) {
-      MCircleButtonTone.filled => (scheme.primary, scheme.onPrimary),
-      MCircleButtonTone.tonal => (
-        scheme.secondaryContainer,
-        scheme.onSecondaryContainer,
-      ),
-      MCircleButtonTone.plain => (
-        scheme.surfaceContainerHigh,
-        scheme.onSurfaceVariant,
-      ),
-      MCircleButtonTone.overlay => (theme.overlay, scheme.onSurface),
+      MCircleButtonTone.filled => (scheme.accent, scheme.onAccent),
+      MCircleButtonTone.tonal => (scheme.selected, scheme.onSelected),
+      MCircleButtonTone.plain => (scheme.fillStrong, scheme.textMuted),
+      MCircleButtonTone.overlay => (theme.colors.overlay, scheme.text),
     };
 
-    final fill = enabled
-        ? background
-        : scheme.onSurface.withValues(alpha: states.disabledContainerOpacity);
-    final ink = enabled
-        ? foreground
-        : scheme.onSurface.withValues(alpha: states.disabledOpacity);
+    final fill = enabled ? background : theme.disabledFill;
+    final ink = enabled ? foreground : theme.disabledForeground;
 
     Widget button = DecoratedBox(
       decoration: ShapeDecoration(

@@ -47,99 +47,89 @@ class MChip extends StatelessWidget {
     final height = pointer
         ? density.controlSm + (size == MChipSize.small ? 0 : 4)
         : size.height;
-    final (fill, foreground) = switch ((onTap, variant, selected)) {
-      (null, _, _) => (
-        colors.onSurface.withValues(
-          alpha: context.theme.states.disabledContainerOpacity,
-        ),
-        colors.onSurface.withValues(
-          alpha: context.theme.states.disabledOpacity,
-        ),
+    final enabled = onTap != null || onRemove != null;
+    final (fill, foreground) = switch ((enabled, variant, selected)) {
+      (false, _, _) => (
+        context.theme.disabledFill,
+        context.theme.disabledForeground,
       ),
-      (_, .ghost, _) => (MColors.transparent, colors.onSurfaceVariant),
-      (_, .tonal, true) => (
-        colors.secondaryContainer,
-        colors.onSecondaryContainer,
-      ),
-      (_, .tonal, false) => (
-        colors.surfaceContainerHighest,
-        colors.onSurfaceVariant,
-      ),
+      (_, .ghost, _) => (MColors.transparent, colors.textMuted),
+      (_, .tonal, true) => (colors.selected, colors.onSelected),
+      (_, .tonal, false) => (colors.fillStrong, colors.textMuted),
     };
     const shape = StadiumBorder();
+    final picked =
+        selected && variant == .tonal && onTap != null && onRemove == null;
     final removeLabel = onRemove == null
         ? null
         : removeTooltip ?? context.muiL10n.remove;
-    final removeWidth = pointer ? 30.0 : density.hitTarget;
     final chip = DecoratedBox(
-      decoration: ShapeDecoration(color: fill, shape: shape),
+      decoration: ShapeDecoration(
+        color: fill,
+        shape: picked
+            ? shape.copyWith(side: BorderSide(color: colors.textMuted))
+            : shape,
+      ),
       child: IconTheme.merge(
         data: IconThemeData(color: foreground),
         child: DefaultTextStyle(
           style: context.theme.typography.labelLarge
               .withColor(foreground)
               .copyWith(fontSize: pointer ? 12 : null),
-          child: Row(
-            mainAxisSize: .min,
-            children: [
-              Flexible(
-                child: Semantics(
-                  container: true,
-                  button: true,
-                  enabled: onTap != null,
-                  selected: variant == .tonal ? selected : null,
-                  label: semanticLabel ?? label,
-                  child: MInkWell(
-                    semanticButton: false,
-                    shape: shape,
-                    enabled: onTap != null,
-                    onTap: onTap,
-                    child: ExcludeSemantics(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: height),
-                        child: Padding(
-                          padding: EdgeInsetsDirectional.only(
-                            start: pointer
-                                ? 8
-                                : leading == null
-                                ? 12
-                                : 10,
-                            end: onRemove != null
-                                ? 0
-                                : pointer
-                                ? 8
-                                : trailing == null
-                                ? 12
-                                : 10,
-                          ),
-                          child: Row(
-                            mainAxisSize: .min,
-                            spacing: 6,
-                            children: [
-                              ?leading,
-                              Flexible(
-                                child: Text(
-                                  label,
-                                  maxLines: maxLines,
-                                  overflow: .ellipsis,
-                                ),
-                              ),
-                              ?trailing,
-                            ],
+          child: Semantics(
+            container: true,
+            button: onTap != null || onRemove == null ? true : null,
+            enabled: onTap != null || onRemove == null ? onTap != null : null,
+            selected: variant == .tonal ? selected : null,
+            label: semanticLabel ?? label,
+            child: MInkWell(
+              semanticButton: false,
+              shape: shape,
+              enabled: onTap != null,
+              onTap: onTap,
+              child: ExcludeSemantics(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: height),
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(
+                      start: pointer
+                          ? 8
+                          : leading == null
+                          ? 12
+                          : 10,
+                      end: onRemove != null
+                          ? height
+                          : pointer
+                          ? 8
+                          : trailing == null
+                          ? 12
+                          : 10,
+                    ),
+                    child: Row(
+                      mainAxisSize: .min,
+                      spacing: 6,
+                      children: [
+                        ?leading,
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: maxLines,
+                            overflow: .ellipsis,
                           ),
                         ),
-                      ),
+                        ?trailing,
+                      ],
                     ),
                   ),
                 ),
               ),
-              if (removeLabel != null) SizedBox(width: removeWidth),
-            ],
+            ),
           ),
         ),
       ),
     );
     if (removeLabel == null) return chip;
+    final removeSize = height - (pointer ? 6 : 8);
     return Stack(
       fit: StackFit.passthrough,
       children: [
@@ -153,7 +143,7 @@ class MChip extends StatelessWidget {
           end: 0,
           top: 0,
           bottom: 0,
-          width: removeWidth,
+          width: pointer ? height : density.hitTarget,
           child: Semantics(
             container: true,
             button: true,
@@ -161,11 +151,31 @@ class MChip extends StatelessWidget {
             child: MTooltip(
               message: removeLabel,
               excludeFromSemantics: true,
-              child: MInkWell(
-                semanticButton: false,
-                shape: pointer ? shape : null,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
                 onTap: onRemove,
-                child: Icon(LucideIcons.x, size: 16, color: foreground),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(
+                      end: (height - removeSize) / 2,
+                    ),
+                    child: SizedBox.square(
+                      dimension: removeSize,
+                      child: MInkWell(
+                        semanticButton: false,
+                        shape: const CircleBorder(),
+                        onTap: onRemove,
+                        child: Icon(
+                          LucideIcons.x,
+                          size: pointer ? 12 : 16,
+                          color: foreground,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

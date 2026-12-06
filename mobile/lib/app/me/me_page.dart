@@ -122,7 +122,7 @@ class _SectionLabel extends StatelessWidget {
       padding: const .fromLTRB(6, 0, 6, 8),
       child: Text(
         text,
-        style: context.theme.typography.labelMedium.emphasized.onSurfaceVariant,
+        style: context.theme.typography.labelMedium.emphasized.textMuted,
       ),
     );
   }
@@ -154,7 +154,7 @@ class _HeatmapCard extends StatelessWidget {
                 child: Center(
                   child: Text(
                     data == null ? '' : l10n.app.meHeatmapEmpty,
-                    style: typo.bodyMedium.onSurfaceVariant,
+                    style: typo.bodyMedium.textMuted,
                   ),
                 ),
               )
@@ -195,7 +195,6 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final typo = context.theme.typography;
-    final colors = context.theme.colors;
     final l10n = context.l10n;
     return Row(
       crossAxisAlignment: .start,
@@ -210,47 +209,26 @@ class _Header extends StatelessWidget {
                 children: [
                   Text(
                     '${stats.lastYearCount}',
-                    style: typo.headlineSmall.emphasized.onSurface.copyWith(
+                    style: typo.headlineSmall.emphasized.text.copyWith(
                       fontFeatures: const [.tabularFigures()],
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    l10n.app.meYearLabel,
-                    style: typo.bodyMedium.onSurfaceVariant,
-                  ),
+                  Text(l10n.app.meYearLabel, style: typo.bodyMedium.textMuted),
                 ],
               ),
               Text(
                 l10n.app.meThisMonth(count: stats.thisMonthCount),
-                style: typo.labelMedium.onSurfaceVariant,
+                style: typo.labelMedium.textMuted,
               ),
             ],
           ),
         ),
         if (stats.streakDays > 0)
-          Container(
-            padding: const .fromLTRB(8, 4, 10, 4),
-            decoration: ShapeDecoration(
-              color: colors.secondaryContainer,
-              shape: const StadiumBorder(),
-            ),
-            child: Row(
-              mainAxisSize: .min,
-              children: [
-                Icon(
-                  LucideIcons.flame,
-                  size: 14,
-                  color: colors.onSecondaryContainer,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  l10n.app.meStreak(count: stats.streakDays),
-                  style: typo.labelMedium.emphasized.onSecondaryContainer
-                      .copyWith(fontFeatures: const [.tabularFigures()]),
-                ),
-              ],
-            ),
+          MTag(
+            label: l10n.app.meStreak(count: stats.streakDays),
+            icon: LucideIcons.flame,
+            tone: .selected,
           ),
       ],
     );
@@ -290,8 +268,8 @@ class _Footer extends StatelessWidget {
             maxLines: 1,
             overflow: .ellipsis,
             style: day == null
-                ? typo.labelMedium.onSurfaceVariant
-                : typo.labelMedium.onSurfaceVariant,
+                ? typo.labelMedium.textMuted
+                : typo.labelMedium.textMuted,
           ),
         ),
         const SizedBox(width: 8),
@@ -346,12 +324,12 @@ class _Metric extends StatelessWidget {
         children: [
           AnimatedText(
             value == null ? '' : '${value!}',
-            style: typo.titleMedium.emphasized.onSurface.copyWith(
+            style: typo.titleMedium.emphasized.text.copyWith(
               fontFeatures: const [.tabularFigures()],
             ),
           ),
           const SizedBox(height: 4),
-          AdaptiveText(label, style: typo.labelSmall.onSurfaceVariant),
+          AdaptiveText(label, style: typo.labelSmall.textMuted),
         ],
       ),
     );
@@ -426,10 +404,10 @@ class _RecallTile extends StatelessWidget {
     final colors = context.theme.colors;
     final typo = context.theme.typography;
     final enabled = onTap != null;
-    final disabled = colors.onSurface.withValues(
+    final disabled = colors.text.withValues(
       alpha: context.theme.states.disabledOpacity,
     );
-    final fg = enabled ? colors.onSurface : disabled;
+    final fg = enabled ? colors.text : disabled;
 
     return MSurface(
       onTap: onTap,
@@ -438,13 +416,9 @@ class _RecallTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: .start,
           children: [
-            Icon(
-              icon,
-              size: 20,
-              color: enabled ? colors.onSurfaceVariant : disabled,
-            ),
+            Icon(icon, size: 20, color: enabled ? colors.textMuted : disabled),
             const SizedBox(height: 20),
-            Text(label, style: typo.bodyMedium.onSurface.copyWith(color: fg)),
+            Text(label, style: typo.bodyMedium.text.copyWith(color: fg)),
           ],
         ),
       ),
@@ -467,15 +441,17 @@ class _ManageRows extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
     final l10n = context.l10n;
-    Widget chevron() =>
-        Icon(LucideIcons.chevronRight, color: colors.onSurfaceVariant);
-    Widget lead(IconData i) => Icon(i, color: colors.onSurfaceVariant);
+    Widget chevron() => Icon(LucideIcons.chevronRight, color: colors.textMuted);
+    Widget lead(IconData i) => Icon(i, color: colors.textMuted);
     Widget countChevron(int? count) => count == null
         ? chevron()
         : Row(
             mainAxisSize: .min,
             children: [
-              Text('$count', style: context.theme.typography.bodySmall.primary),
+              Text(
+                '$count',
+                style: context.theme.typography.bodySmall.textMuted,
+              ),
               const SizedBox(width: 4),
               chevron(),
             ],

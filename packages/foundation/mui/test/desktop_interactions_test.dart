@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/oklab.dart';
 import 'package:mui/testing.dart';
 
 Widget _host(Widget child, {MuiDensity density = const MuiDensity.pointer()}) =>
@@ -19,6 +20,107 @@ Widget _host(Widget child, {MuiDensity density = const MuiDensity.pointer()}) =>
     );
 
 void main() {
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'neutral filled button reacts to hover and press in $brightness',
+      (tester) async {
+        final theme = buildMuiTheme(brightness: brightness);
+        await tester.pumpWidget(
+          MuiTestApp(
+            theme: theme,
+            home: Center(
+              child: MButton(label: 'Action', onPressed: () {}),
+            ),
+          ),
+        );
+        final button = find.byType(MButton);
+        final surface = find.descendant(
+          of: button,
+          matching: find.byType(DecoratedBox),
+        );
+        Color? fill() =>
+            (tester.widget<DecoratedBox>(surface).decoration as ShapeDecoration)
+                .color;
+        final idle = fill();
+        expect(idle, theme.colors.accent);
+
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: const Offset(1, 1));
+        await mouse.moveTo(tester.getCenter(button));
+        await tester.pumpAndSettle();
+        expect(fill(), theme.colors.accentHover);
+        expect(fill(), isNot(idle));
+        await mouse.removePointer();
+        await tester.pumpAndSettle();
+        expect(fill(), idle);
+
+        final touch = await tester.startGesture(tester.getCenter(button));
+        await tester.pumpAndSettle();
+        expect(fill(), theme.colors.accentHover);
+        expect(fill(), isNot(idle));
+        await touch.up();
+        await tester.pumpAndSettle();
+        expect(fill(), idle);
+      },
+    );
+  }
+
+  testWidgets('primary action uses a contrasting solid fill when pressed', (
+    tester,
+  ) async {
+    final theme = buildMuiTheme(
+      brightness: .light,
+      accent: const MuiAccent.seeded(Color(0xffb46060)),
+    );
+    await tester.pumpWidget(
+      MuiTestApp(
+        theme: theme,
+        home: Center(
+          child: MActionButton<void>(
+            action: const MAction(label: 'Confirm', isPrimary: true),
+            textStyle: null,
+            height: 40,
+            busy: false,
+            enabled: true,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    final button = find.byType(MActionButton<void>);
+    final surface = find.descendant(
+      of: button,
+      matching: find.byType(DecoratedBox),
+    );
+    final label = find.text('Confirm');
+    final touch = await tester.startGesture(tester.getCenter(label));
+    await tester.pumpAndSettle();
+    final background =
+        (tester.widget<DecoratedBox>(surface).decoration as BoxDecoration)
+            .color!;
+    final foreground = tester
+        .widget<RichText>(
+          find.descendant(of: label, matching: find.byType(RichText)),
+        )
+        .text
+        .style!
+        .color!;
+    final overlay = tester
+        .widget<MInkWell>(
+          find.descendant(of: button, matching: find.byType(MInkWell)),
+        )
+        .overlayColor;
+    expect(overlay, MColors.transparent);
+    expect(background, theme.colors.accentHover);
+    expect(foreground, theme.colors.onAccent);
+    expect(
+      contrastRatio(foreground.toARGB32(), background.toARGB32()),
+      greaterThanOrEqualTo(4.5),
+    );
+    await touch.up();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('chip wheel and paging follow actual scroll extents', (
     tester,
   ) async {
@@ -171,9 +273,10 @@ void main() {
     final choices = <Color>[];
     await tester.pumpWidget(
       _host(
-        MSwatchRow(selected: kAccentSwatches.first, onSelected: choices.add),
+        MSwatchRow(selected: kColorSwatches.first, onSelected: choices.add),
       ),
     );
+    expect(tester.getSize(find.byType(MInkWell).first), const Size.square(32));
     final inks = tester.widgetList<MInkWell>(find.byType(MInkWell)).toList();
     inks.first.focusNode!.requestFocus();
     await tester.pump();
@@ -182,7 +285,7 @@ void main() {
     expect(inks[1].focusNode!.hasPrimaryFocus, isTrue);
     expect(choices, isEmpty);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    expect(choices, [kAccentSwatches[1]]);
+    expect(choices, [kColorSwatches[1]]);
   });
 
   testWidgets('picker commits a keyboard-selected swatch on confirmation', (
@@ -191,7 +294,7 @@ void main() {
     await tester.pumpWidget(_host(const SizedBox()));
     final result = MColorPicker.show(
       tester.element(find.byType(MScaffold)),
-      initialColor: kAccentSwatches.first,
+      initialColor: kColorSwatches.first,
     );
     await tester.pumpAndSettle();
     final swatches = find.descendant(
@@ -210,7 +313,7 @@ void main() {
     );
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    expect((await result)?.toARGB32(), kAccentSwatches[1].toARGB32());
+    expect((await result)?.toARGB32(), kColorSwatches[1].toARGB32());
   });
 
   testWidgets(

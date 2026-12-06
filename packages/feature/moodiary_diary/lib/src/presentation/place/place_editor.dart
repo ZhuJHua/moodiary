@@ -46,7 +46,7 @@ Color placeIconColor(BuildContext context, String? icon) => switch (icon) {
   'trees' => kCategoryPalette[6],
   'hospital' => kCategoryPalette[0],
   'plane' => kCategoryPalette[4],
-  _ => context.theme.colors.outline,
+  _ => context.theme.colors.border,
 };
 
 class PlaceBadge extends StatelessWidget {
@@ -98,7 +98,7 @@ class PlaceMarker extends StatelessWidget {
         decoration: BoxDecoration(
           color: color,
           shape: .circle,
-          border: .all(color: theme.onMedia, width: selected ? 3 : 2),
+          border: .all(color: theme.colors.onMedia, width: selected ? 3 : 2),
           boxShadow: theme.elevations.high,
         ),
         child: Icon(
@@ -298,6 +298,7 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
     ];
 
     return MSheetScaffold<bool>(
+      icon: LucideIcons.mapPin,
       title: widget.existing == null
           ? l10n.diary.placeCreateTitle
           : l10n.diary.placeEditTitle,
@@ -336,7 +337,7 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
           const SizedBox(height: 16),
           Text(
             l10n.diary.placeIconLabel,
-            style: theme.typography.labelMedium.onSurfaceVariant,
+            style: theme.typography.labelMedium.textMuted,
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -387,7 +388,7 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
                 initialZoom: lat != null ? _kEditorZoom : 3,
                 minZoom: 3,
                 maxZoom: 18,
-                backgroundColor: theme.colors.surfaceContainerHighest,
+                backgroundColor: theme.colors.fillStronger,
                 interactionOptions: const InteractionOptions(
                   flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                 ),
@@ -448,7 +449,7 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
             if (_locating)
               Positioned.fill(
                 child: ColoredBox(
-                  color: theme.overlay,
+                  color: theme.colors.overlay,
                   child: Column(
                     mainAxisAlignment: .center,
                     children: [
@@ -456,7 +457,7 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
                       const SizedBox(height: 10),
                       Text(
                         context.l10n.diary.positionLocating,
-                        style: theme.typography.labelMedium.onSurfaceVariant,
+                        style: theme.typography.labelMedium.textMuted,
                       ),
                     ],
                   ),
@@ -510,13 +511,13 @@ class _IconTile extends StatelessWidget {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: selected ? color : colors.surfaceContainerHighest,
+          color: selected ? color : colors.fillStronger,
           borderRadius: .circular(12),
         ),
         child: Icon(
           placeIconOf(name),
           size: 20,
-          color: selected ? onCategoryColor(color) : colors.onSurfaceVariant,
+          color: selected ? onCategoryColor(color) : colors.textMuted,
         ),
       ),
     );

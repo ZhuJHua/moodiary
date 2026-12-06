@@ -252,7 +252,7 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
         snippet.isEmpty ? date : snippet,
         maxLines: 1,
         overflow: .ellipsis,
-        style: context.theme.typography.bodyLarge.onSurface,
+        style: context.theme.typography.bodyLarge.text,
       ),
       subtitle: snippet.isEmpty ? null : date,
       onChanged: (picked) => setState(() {
