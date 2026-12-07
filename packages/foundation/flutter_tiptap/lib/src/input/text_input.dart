@@ -297,7 +297,8 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     _selectedToInBatch = null;
     _selectionAtBatchStart = controller.state.selection;
     try {
-      for (final delta in textEditingDeltas) {
+      for (var i = 0; i < textEditingDeltas.length; i++) {
+        final delta = textEditingDeltas[i];
         if (fromPlatform &&
             delta.oldText == _nativeValue?.text &&
             _nativeWindow != null &&
@@ -354,7 +355,16 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
                 : TextRange.empty,
           );
         }
-        _process(next, from, to, text);
+        _process(
+          next,
+          from,
+          to,
+          text,
+          backspace: _selectsBackspace(
+            delta,
+            textEditingDeltas.elementAtOrNull(i + 1),
+          ),
+        );
         _nativeValue = fromPlatform ? nativeNext : null;
         _nativeDocument = fromPlatform ? controller.state.doc : null;
         _nativeWindow =
@@ -373,13 +383,44 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     owner._scheduleGeometry(reveal: true);
   }
 
-  void _process(TextEditingValue next, int? from, int? to, String text) {
+  // iOS Backspace selects the grapheme before the caret, then deletes it in
+  // the same batch. That selection is neither a select-all, an IME clear nor a
+  // caret move: read as one, Backspace on the sentinel clears the document and
+  // drops a pending input rule undo. The editor's caret decides, because
+  // _value may hold a stale native one.
+  bool _selectsBackspace(TextEditingDelta delta, TextEditingDelta? next) {
+    if (delta is! TextEditingDeltaNonTextUpdate ||
+        next is! TextEditingDeltaDeletion ||
+        delta.oldText != _value.text ||
+        next.oldText != _value.text ||
+        _window?.placeholder != false ||
+        (delta.composing.isValid && !delta.composing.isCollapsed)) {
+      return false;
+    }
+    final range = next.deletedRange, selection = controller.state.selection;
+    return delta.selection.start == range.start &&
+        delta.selection.end == range.end &&
+        m.graphemeBefore(_value.text, range.end).length ==
+            range.end - range.start &&
+        selection is m.TextSelection &&
+        selection.empty &&
+        selection.head == _window!.start + range.end - 1;
+  }
+
+  void _process(
+    TextEditingValue next,
+    int? from,
+    int? to,
+    String text, {
+    bool backspace = false,
+  }) {
     var window = _window!;
-    if (from == null && next.selection.baseOffset == 0) {
+    if (from == null && !backspace && next.selection.baseOffset == 0) {
       _selectedToInBatch = next.selection.extentOffset;
     }
     // Android's select-all spans the editable, sentinel included.
     if (from == null &&
+        !backspace &&
         next.selection.baseOffset == 0 &&
         next.selection.extentOffset == next.text.length) {
       finishComposition();
@@ -415,7 +456,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     var base = window.start, structural = false, rule = false;
     if (from != null && to != null) {
       // An IME's "clear" selects from the sentinel to the caret, then deletes
-      // that in one batch. Backspace never selects first.
+      // that in one batch.
       if (from == 0 &&
           to > 0 &&
           to == _selectedToInBatch &&
@@ -514,7 +555,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
       }
     }
     _value = next;
-    if (!structural && !rule) {
+    if (!structural && !rule && !backspace) {
       final length = controller.state.doc.content.size;
       int position(int offset) {
         if (_batchDocumentOffset != null) {
