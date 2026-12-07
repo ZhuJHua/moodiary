@@ -154,6 +154,118 @@ void main() {
     expect(key.currentState!.debugInputValue.text, '\u200b');
   });
 
+  // One select-then-delete pair, as iOS sends for Backspace.
+  List<TextEditingDelta> selectThenDelete(String text, int from, int to) => [
+    TextEditingDeltaNonTextUpdate(
+      oldText: text,
+      selection: TextSelection(baseOffset: from, extentOffset: to),
+      composing: TextRange.empty,
+    ),
+    TextEditingDeltaDeletion(
+      oldText: text,
+      deletedRange: TextRange(start: from, end: to),
+      selection: TextSelection.collapsed(offset: from),
+      composing: TextRange.empty,
+    ),
+  ];
+
+  Future<void> iosBackspace(
+    WidgetTester tester,
+    ft.TiptapEditorState state,
+  ) async {
+    final text = state.debugInputValue.text;
+    final caret = state.debugInputValue.selection.start;
+    final from = caret - text.substring(0, caret).characters.last.length;
+    state.debugApplyDeltas(selectThenDelete(text, from, caret));
+    await tester.pump();
+  }
+
+  testWidgets('iOS Backspace in an empty paragraph joins it backward', (
+    tester,
+  ) async {
+    final c = controller([paragraph('ab'), paragraph('')], position: 5);
+    final key = await mount(tester, c);
+    expect(key.currentState!.debugInputValue.text, '​');
+    await iosBackspace(tester, key.currentState!);
+    expect(c.state.doc.blocks.map((b) => b.textContent), ['ab']);
+    expect(c.state.selection.head, 3);
+    expect(key.currentState!.debugInputValue.text, '​ab');
+  });
+
+  testWidgets('iOS Backspace at a paragraph start joins only that paragraph', (
+    tester,
+  ) async {
+    final c = controller([
+      paragraph('ab'),
+      paragraph('cd'),
+      paragraph('ef'),
+    ], position: 9);
+    final key = await mount(tester, c);
+    await iosBackspace(tester, key.currentState!);
+    expect(c.state.doc.blocks.map((b) => b.textContent), ['ab', 'cdef']);
+    expect(c.state.selection.head, 7);
+  });
+
+  testWidgets('iOS Backspace after typing and moving to the start joins', (
+    tester,
+  ) async {
+    final c = controller([paragraph('ab'), paragraph('cd')], position: 7);
+    final key = await mount(tester, c);
+    await delta(tester, key, from: 3, to: 3, text: 'e');
+    c.setSelection(const ft.TextSelection(5));
+    await tester.pump();
+    await iosBackspace(tester, key.currentState!);
+    expect(c.state.doc.blocks.map((b) => b.textContent), ['abcde']);
+    expect(c.state.selection.head, 3);
+  });
+
+  testWidgets('held iOS Backspace deletes a word, then joins backward', (
+    tester,
+  ) async {
+    final c = controller([paragraph('x'), paragraph('ab')], position: 6);
+    final key = await mount(tester, c);
+    key.currentState!.debugApplyDeltas([
+      ...selectThenDelete('​ab', 1, 3),
+      ...selectThenDelete('​', 0, 1),
+    ]);
+    await tester.pump();
+    expect(c.state.doc.blocks.map((b) => b.textContent), ['x']);
+    expect(c.state.selection.head, 2);
+  });
+
+  testWidgets('iOS Backspace undoes a mark input rule', (tester) async {
+    final c = controller([paragraph('')]);
+    final key = await mount(tester, c);
+    await delta(tester, key, text: '**x**');
+    expect(c.state.doc.blocks.first.textContent, 'x');
+    await iosBackspace(tester, key.currentState!);
+    expect(c.state.doc.blocks.first.textContent, '**x**');
+  });
+
+  testWidgets('an IME select and delete in one batch deletes after a rule', (
+    tester,
+  ) async {
+    final c = controller([paragraph('')]);
+    final key = await mount(tester, c);
+    await delta(tester, key, text: '**word**');
+    final text = key.currentState!.debugInputValue.text;
+    key.currentState!.debugApplyDeltas(selectThenDelete(text, 1, 5));
+    await tester.pump();
+    expect(c.state.doc.blocks.first.textContent, '');
+  });
+
+  testWidgets('IME select-all and delete in one batch empties the document', (
+    tester,
+  ) async {
+    final c = controller([paragraph('ab'), paragraph('cd')], position: 2);
+    final key = await mount(tester, c);
+    final text = key.currentState!.debugInputValue.text;
+    key.currentState!.debugApplyDeltas(selectThenDelete(text, 0, text.length));
+    await tester.pump();
+    expect(c.state.doc.childCount, 1);
+    expect(c.state.doc.blocks.first.textContent, '');
+  });
+
   Future<void> imeClear(WidgetTester tester, ft.TiptapEditorState state) async {
     final text = state.debugInputValue.text;
     final selection = state.debugInputValue.selection;
