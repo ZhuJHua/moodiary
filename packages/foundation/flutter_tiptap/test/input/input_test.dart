@@ -183,13 +183,8 @@ void main() {
               controller.state.selection,
               ft.TextSelection(end + correction.length + 2),
             );
-            final expectedText = blockType == 'long paragraph'
-                ? '\u200b${('$original $correction ').substring(original.length + correction.length + 2 - 2048)}'
-                : '\u200b${block.content.map((node) => node.isText
-                      ? node.text!
-                      : node.type == 'hardBreak'
-                      ? '\n'
-                      : '\ufffc').join()} $correction ';
+            final expectedText =
+                '\u200b${block.content.inlineText(breaks: true)} $correction ';
             expect(key.currentState!.debugInputValue.text, expectedText);
             expect(
               key.currentState!.debugInputValue.selection,
@@ -276,17 +271,12 @@ void main() {
               controller.state.selection,
               ft.TextSelection(end + correction.length + 2),
             );
-            final tail =
-                '${List.filled(extraWords, 'word').join()} $correction ';
-            final canonicalText = extraWords > 0
-                ? '\u200b${tail.substring(tail.length - 2048)}'
-                : correctedText;
             expect(
               key.currentState!.debugInputValue,
               TextEditingValue(
-                text: canonicalText,
+                text: correctedText,
                 selection: TextSelection.collapsed(
-                  offset: canonicalText.length,
+                  offset: correctedText.length,
                 ),
               ),
             );
@@ -654,28 +644,33 @@ void main() {
     variant: androidPlatform,
   );
 
-  testWidgets('Android deletion keys map a windowed caret back to the document', (
-    tester,
-  ) async {
-    final ime = FakeIme(tester),
-        c = document(
-          '${List.filled(2499, 'a').join()}XYZ${List.filled(2498, 'b').join()}',
-        );
-    c.setSelection(const ft.TextSelection(2501));
-    await mount(tester, c);
-    final keyboard = _AndroidKeyboard(ime);
-    await keyboard.key(LogicalKeyboardKey.backspace);
-    await keyboard.key(LogicalKeyboardKey.delete);
-    expect(c.state.doc.blocks.first.textContent.length, 4998);
-    expect(c.state.doc.blocks.first.textContent.substring(2497, 2502), 'aaZbb');
-    expect(c.state.selection.head, 2500);
-    expect(ime.value.text.length, lessThanOrEqualTo(2049));
-    await keyboard.commitText('Q');
-    expect(
-      c.state.doc.blocks.first.textContent.substring(2497, 2503),
-      'aaQZbb',
-    );
-  }, variant: androidPlatform);
+  testWidgets(
+    'Android deletion keys in a long paragraph keep their document position',
+    (tester) async {
+      final ime = FakeIme(tester),
+          c = document(
+            '${List.filled(2499, 'a').join()}XYZ${List.filled(2498, 'b').join()}',
+          );
+      c.setSelection(const ft.TextSelection(2501));
+      await mount(tester, c);
+      final keyboard = _AndroidKeyboard(ime);
+      await keyboard.key(LogicalKeyboardKey.backspace);
+      await keyboard.key(LogicalKeyboardKey.delete);
+      expect(c.state.doc.blocks.first.textContent.length, 4998);
+      expect(
+        c.state.doc.blocks.first.textContent.substring(2497, 2502),
+        'aaZbb',
+      );
+      expect(c.state.selection.head, 2500);
+      expect(ime.value.text, '\u200b${c.state.doc.blocks.first.textContent}');
+      await keyboard.commitText('Q');
+      expect(
+        c.state.doc.blocks.first.textContent.substring(2497, 2503),
+        'aaQZbb',
+      );
+    },
+    variant: androidPlatform,
+  );
 
   testWidgets(
     'Android soft Enter with Unicode zero is handled once after earlier text deltas',
@@ -970,25 +965,6 @@ void main() {
       await tester.pump();
       expect(c.state.doc.blocks.first.textContent, 'ABC');
       expect(c.state.selection.head, 4);
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
-  );
-
-  testWidgets(
-    'native input in a previous long-block window keeps its document position',
-    (tester) async {
-      final ime = FakeIme(tester), c = document(List.filled(6000, 'a').join());
-      c.setSelection(const ft.TextSelection(3001));
-      await mount(tester, c);
-      ime.holdUpdates = true;
-      for (final character in ['X', 'Y', 'Z']) {
-        await ime.edit(text: character);
-      }
-      await tester.pump();
-      final text = c.state.doc.blocks.first.textContent;
-      expect(text.substring(2998, 3005), 'aaXYZaa');
-      expect(c.state.selection.head, 3004);
-      expect(ime.pending, isNotEmpty);
     },
     variant: const TargetPlatformVariant({TargetPlatform.iOS}),
   );

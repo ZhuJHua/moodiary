@@ -551,27 +551,62 @@ void main() {
     },
   );
 
-  testWidgets(
-    'long input is windowed and editing retains surrounding document text',
-    (tester) async {
-      final text = List.filled(10000, '中').join();
-      final c = controller([paragraph(text)], position: 5001);
+  testWidgets('a long paragraph is sent to the IME whole', (tester) async {
+    final text = List.filled(10000, '中').join();
+    final c = controller([paragraph(text)], position: 5001);
+    final key = await mount(tester, c);
+    expect(key.currentState!.debugInputValue.text, '\u200b$text');
+    expect(key.currentState!.debugInputValue.selection.extentOffset, 5001);
+    await delta(tester, key, text: 'X');
+    final edited = '${text.substring(0, 5000)}X${text.substring(5000)}';
+    expect(c.state.doc.blocks.first.textContent, edited);
+    expect(key.currentState!.debugInputValue.text, '\u200b$edited');
+  });
+
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+    testWidgets('typing after a tap lands in the tapped empty paragraph', (
+      tester,
+    ) async {
+      final c = controller([
+        paragraph('a'),
+        paragraph(''),
+        paragraph(''),
+      ], position: 2);
       final key = await mount(tester, c);
-      expect(
-        key.currentState!.debugInputValue.text.length,
-        lessThanOrEqualTo(2049),
-      );
+      await delta(tester, key, from: 1, to: 2, text: '');
+      final geometry = key.currentState!.geometry!;
+      final global = tester.getTopLeft(find.byType(ft.TiptapEditor));
+      await tester.tapAt(global + geometry.caretRect(5).center);
+      await tester.pump();
+      expect(c.state.selection.head, 5);
       await delta(tester, key, text: 'X');
       expect(
-        c.state.doc.blocks.first.textContent,
-        '${text.substring(0, 5000)}X${text.substring(5000)}',
+        [for (final b in c.state.doc.content) b.textContent],
+        ['', '', 'X'],
       );
-      expect(
-        key.currentState!.debugInputValue.text.length,
-        lessThanOrEqualTo(2049),
-      );
-    },
-  );
+    }, variant: TargetPlatformVariant({platform}));
+
+    testWidgets(
+      'typing after a tap lands in the tapped paragraph with equal text',
+      (tester) async {
+        final c = controller([paragraph('a'), paragraph('ab')], position: 2);
+        final key = await mount(tester, c);
+        await delta(tester, key, text: 'b');
+        expect(key.currentState!.debugInputValue.text, '\u200bab');
+        final geometry = key.currentState!.geometry!;
+        final global = tester.getTopLeft(find.byType(ft.TiptapEditor));
+        await tester.tapAt(global + geometry.caretRect(7).center);
+        await tester.pump();
+        expect(c.state.selection.head, 7);
+        await delta(tester, key, text: 'X');
+        expect(
+          [for (final b in c.state.doc.content) b.textContent],
+          ['ab', 'abX'],
+        );
+      },
+      variant: TargetPlatformVariant({platform}),
+    );
+  }
 
   testWidgets(
     'keyboard shortcuts, grapheme deletion, selection and clipboard',
