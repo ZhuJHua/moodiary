@@ -82,17 +82,25 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     _window = null;
   }
 
-  void finishComposition() {
-    if (_composition == null) return;
+  /// Commits the composition and returns how the commit moved document
+  /// positions.
+  m.Mapping? finishComposition() {
+    if (_composition == null) return null;
     final applying = _applying;
     _applying = true;
-    controller.exec('commitComposition', {'composition': _composition});
+    final marked = controller.composing;
+    final commit = controller.exec('commitComposition', {
+      'composition': _composition,
+      if (marked.isValid && !marked.isCollapsed)
+        'marked': (from: marked.start, to: marked.end),
+    });
     controller._setComposing(TextRange.empty);
     _composition = null;
     _freshComposition = false;
     _value = _value.copyWith(composing: TextRange.empty);
     _applying = applying;
     if (!applying) synchronize();
+    return commit.mapping;
   }
 
   void synchronize() {

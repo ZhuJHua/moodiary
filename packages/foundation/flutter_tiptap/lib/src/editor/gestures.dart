@@ -20,7 +20,6 @@ extension _Gestures on TiptapEditorState {
   }
 
   void _selectPosition(int position, {bool extend = false}) {
-    _input.finishComposition();
     _goalX = null;
     final controller = widget.controller, doc = controller.state.doc;
     controller.setSelection(
@@ -44,21 +43,24 @@ extension _Gestures on TiptapEditorState {
         _render?._inChrome(_local(global)) == true) {
       return;
     }
+    final local = _local(global);
+    var task = hit != null ? hit.task : _render?._taskAt(local);
+    var position = hit?.position ?? geometry.positionForOffset(local);
+    final chip = hit != null ? hit.reference : _render?._referenceAt(local);
+    // The target was read from the shown text, which the commit may edit.
+    if (_input.finishComposition() case final commit?) {
+      if (task != null) task = commit.map(task);
+      position = commit.map(position);
+    }
     if (!widget.readOnly) widget.onEditingTap?.call();
-    final task = hit != null ? hit.task : _render?._taskAt(_local(global));
     if (activateControls && task != null && !word && !block && !extend) {
       _toggleTask(task);
       return;
     }
-    final position =
-        hit?.position ?? geometry.positionForOffset(_local(global));
     final doc = widget.controller.state.doc;
     final row = doc.rowAt(doc.rowIndexAt(position));
     if (row.node.type == 'tableRow') _snapCaret = true;
     if (activateControls && !word && !block && !extend) {
-      final chip = hit != null
-          ? hit.reference
-          : _render?._referenceAt(_local(global));
       final keyboard = HardwareKeyboard.instance;
       final open =
           widget.readOnly ||
@@ -75,7 +77,6 @@ extension _Gestures on TiptapEditorState {
     final atom = doc.nodeAt(position);
     if (atom?.type == 'horizontalRule' && !extend) {
       if (widget.readOnly) return;
-      _input.finishComposition();
       final rect = geometry.rowRect(position);
       final before = _local(global).dy < rect.center.dy;
       widget.controller.setSelection(
@@ -91,7 +92,6 @@ extension _Gestures on TiptapEditorState {
     }
     if (!extend && row.isAtomRow) {
       if (widget.readOnly) return;
-      _input.finishComposition();
       widget.controller.setSelection(m.NodeSelection(doc, row.position));
       _input.close(commit: false);
       _nodeFocused = true;
@@ -99,7 +99,6 @@ extension _Gestures on TiptapEditorState {
       _hideContextMenu();
       return;
     }
-    _input.finishComposition();
     _goalX = null;
     if (word || block) {
       final doc = widget.controller.state.doc;
@@ -107,7 +106,6 @@ extension _Gestures on TiptapEditorState {
       if (row.isAtomRow) {
         widget.controller.setSelection(m.NodeSelection(doc, row.position));
       } else {
-        final chip = _render?._referenceAt(_local(global));
         final resolved = doc.resolve(position);
         final chipPosition = resolved.nodeAfter == chip
             ? position
@@ -133,9 +131,9 @@ extension _Gestures on TiptapEditorState {
     _hideContextMenu();
   }
 
-  void _toggleTask(int position) {
+  void _toggleTask(int task) {
     if (widget.readOnly) return;
-    _input.finishComposition();
+    final position = _input.finishComposition()?.map(task) ?? task;
     final state = widget.controller.state,
         node = widget.controller.state.doc.nodeAt(position);
     if (node?.type != 'taskItem') return;
