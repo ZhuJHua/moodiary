@@ -1,23 +1,19 @@
 part of '../editor.dart';
 
 class _InputWindow {
-  const _InputWindow(this.start, this.rowIndex, this.placeholder);
-  final int start, rowIndex;
+  const _InputWindow(this.start, this.placeholder);
+  final int start;
   final bool placeholder;
 }
 
 class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   _TiptapTextInput(this.owner);
   static const _sentinel = '\u200b';
-  static const _windowSize = 2048;
   final TiptapEditorState owner;
   TextInputConnection? _connection;
   (String?, double, FontWeight?, TextDirection, TextAlign)? _lastStyle;
   TextEditingValue _value = TextEditingValue.empty;
   TextEditingValue? _platformValue;
-  TextEditingValue? _nativeValue;
-  m.Node? _nativeDocument;
-  _InputWindow? _nativeWindow;
   _InputWindow? _window;
   bool _applying = false, _freshComposition = false;
   int _serial = 0;
@@ -78,18 +74,12 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     _connection?.close();
     _connection = null;
     _platformValue = null;
-    _nativeWindow = null;
-    _nativeValue = null;
-    _nativeDocument = null;
   }
 
   void cancelComposition() {
     _composition = null;
     _freshComposition = false;
     _window = null;
-    _nativeWindow = null;
-    _nativeDocument = null;
-    _nativeValue = null;
   }
 
   void finishComposition() {
@@ -105,21 +95,6 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     if (!applying) synchronize();
   }
 
-  int _boundaryBefore(m.Node block, int offset) {
-    if (offset <= 0 || offset >= block.content.size) return offset;
-    final start = math.max<int>(0, offset - 64);
-    final text = block.content
-        .cut(start, math.min<int>(block.content.size, offset + 64))
-        .inlineText(atom: '\n');
-    var position = start, result = start;
-    for (final cluster in text.characters) {
-      position += cluster.length;
-      if (position > offset) break;
-      result = position;
-    }
-    return result;
-  }
-
   void synchronize() {
     if (_applying) return;
     final state = controller.state,
@@ -130,13 +105,8 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     if (selection is! m.TextSelection ||
         !head.parent.isTextblock ||
         !anchor.parent.isTextblock ||
-        head.start() != anchor.start() ||
-        selection.to - selection.from > _windowSize - 2) {
-      _window = _InputWindow(
-        selection.from,
-        doc.rowIndexAt(selection.head),
-        true,
-      );
+        head.start() != anchor.start()) {
+      _window = _InputWindow(selection.from, true);
       _value = TextEditingValue(
         text: '$_sentinel\ufffc',
         selection: TextSelection(
@@ -145,38 +115,9 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         ),
       );
     } else {
-      final block = head.parent, blockStart = head.start();
-      var from = math.max(0, head.parentOffset - _windowSize ~/ 2);
-      if (_composition != null &&
-          _window?.rowIndex == doc.rowIndexAt(selection.head) &&
-          _window?.placeholder == false) {
-        from = (_window!.start - blockStart).clamp(0, block.content.size);
-      }
-      from = math.min(
-        from,
-        (selection.from - blockStart).clamp(0, block.content.size),
-      );
-      if (selection.to - blockStart > from + _windowSize) {
-        from = selection.to - blockStart - _windowSize;
-      }
-      from = math.min(from, math.max(0, block.content.size - _windowSize));
-      from = _boundaryBefore(block, from);
-      final to = _boundaryBefore(
-        block,
-        math.min(block.content.size, from + _windowSize),
-      );
-      final text = block.content
-          .cut(from, to)
-          .map(
-            (n) => n.isText
-                ? n.text!
-                : n.type == 'hardBreak'
-                ? '\n'
-                : '\ufffc',
-          )
-          .join();
-      final start = blockStart + from, composing = controller.composing;
-      _window = _InputWindow(start, doc.rowIndexAt(selection.head), false);
+      final text = head.parent.content.inlineText(breaks: true);
+      final start = head.start(), composing = controller.composing;
+      _window = _InputWindow(start, false);
       final comp =
           composing.isValid &&
               composing.start >= start &&
@@ -299,15 +240,6 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     try {
       for (var i = 0; i < textEditingDeltas.length; i++) {
         final delta = textEditingDeltas[i];
-        if (fromPlatform &&
-            delta.oldText == _nativeValue?.text &&
-            _nativeWindow != null &&
-            identical(controller.state.doc, _nativeDocument)) {
-          // A queued delta still belongs to the previous window, even if the
-          // framework has already sent a newly centred window to the engine.
-          _value = _nativeValue!;
-          _window = _nativeWindow;
-        }
         final nativeNext = delta.apply(TextEditingValue(text: delta.oldText));
         if (fromPlatform) _platformValue = nativeNext;
         int? from, to;
@@ -365,15 +297,6 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
             textEditingDeltas.elementAtOrNull(i + 1),
           ),
         );
-        _nativeValue = fromPlatform ? nativeNext : null;
-        _nativeDocument = fromPlatform ? controller.state.doc : null;
-        _nativeWindow =
-            fromPlatform &&
-                next.text == nativeNext.text &&
-                _batchDocumentOffset == null &&
-                _window?.placeholder == false
-            ? _window
-            : null;
       }
     } finally {
       _applying = false;
@@ -433,7 +356,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         !window.placeholder &&
         controller.state.selection is m.AllSelection) {
       controller.exec('selectAll');
-      window = _InputWindow(0, window.rowIndex, true);
+      window = const _InputWindow(0, true);
     }
     final wasComposing =
         _value.composing.isValid && !_value.composing.isCollapsed;
@@ -604,11 +527,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     if (rule || (from != null && (window.placeholder || structural))) {
       _batchDocumentOffset =
           controller.state.selection.head - next.selection.extentOffset;
-      _window = _InputWindow(
-        base,
-        controller.state.doc.rowIndexAt(controller.state.selection.head),
-        false,
-      );
+      _window = _InputWindow(base, false);
     }
   }
 
