@@ -61,27 +61,24 @@ extension _ViewportHitTest on _RenderEditorViewport {
   }
 
   Rect _visualCaretRect(int position) {
-    if (_controller.state.selection is m.GapSelection ||
-        _doc.rowCount == 0 ||
-        _heights == null) {
-      _lastCaretGeometry = null;
-      return caretRect(position);
-    }
+    _lastCaretGeometry = _controller.state.selection is m.GapSelection
+        ? null
+        : _textCaretGeometry(position);
+    return _lastCaretGeometry?.rect ?? caretRect(position);
+  }
+
+  _CaretGeometry? _textCaretGeometry(int position) {
+    if (_doc.rowCount == 0 || _heights == null) return null;
     final i = _indexForPosition(position), row = _row(i);
+    if (row.value.isAtomRow) return null;
     final layout = _layoutBlock(i), origin = _origin(i);
-    if (_row(i).value.isAtomRow) {
-      _lastCaretGeometry = null;
-      return caretRect(position);
-    }
-    final value = layout
+    return layout
         .caretGeometry(
           (position - row.position - 1).clamp(0, layout.node.content.size),
           _style.caretWidth,
           _style.caretHeightFactor,
         )
         .shift(origin);
-    _lastCaretGeometry = value;
-    return value.rect;
   }
 
   TextRange _boundary(int position, bool word) {

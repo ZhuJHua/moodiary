@@ -292,13 +292,13 @@ class TiptapEditorState extends State<TiptapEditor>
     widget.controller.removeListener(_changed);
     _focusNode.removeListener(_focusChanged);
     _scroll.removeListener(_scrolled);
-    _caret.dispose();
     _autoScroll?.cancel();
     _caretHandleTimer?.cancel();
     _tapMenuTimer?.cancel();
     _hideContextMenu();
     _systemMenu?.dispose();
     _input.close(commit: false);
+    _caret.dispose();
     if (widget.focusNode == null) _focusNode.dispose();
     if (widget.scrollController == null) _scroll.dispose();
     super.dispose();
@@ -398,6 +398,7 @@ class TiptapEditorState extends State<TiptapEditor>
       )..addListener(_overflowScrolled);
     }
     _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    if (!_tickerEnabled) _input._clearFloatingCursor();
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
     _resetBlink();
     _scheduleGeometry();
@@ -406,6 +407,7 @@ class TiptapEditorState extends State<TiptapEditor>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) _input._clearFloatingCursor();
     _snapCaret = true;
     _resetBlink();
     _scheduleGeometry();
@@ -453,8 +455,14 @@ class TiptapEditorState extends State<TiptapEditor>
   }
 
   @visibleForTesting
-  ({Rect? rect, double opacity, bool timer}) get debugCaret =>
-      (rect: _caret.rect, opacity: _caret.opacity, timer: _caret.running);
+  ({Rect? rect, double opacity, bool timer}) get debugCaret => (
+    rect: _caret.rect,
+    opacity: _caret.floatingRect == null ? _caret.opacity : 0,
+    timer: _caret.running,
+  );
+
+  @visibleForTesting
+  Rect? get debugFloatingCaret => _caret.enabled ? _caret.floatingRect : null;
 
   bool _revealAllowed({bool geometry = false}) =>
       widget.controller.state.selection is! m.NodeSelection &&

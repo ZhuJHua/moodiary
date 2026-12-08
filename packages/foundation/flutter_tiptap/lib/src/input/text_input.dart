@@ -9,6 +9,11 @@ class _InputWindow {
 class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   _TiptapTextInput(this.owner);
   static const _sentinel = '\u200b';
+  static const _floatingReturnDuration = Duration(milliseconds: 125);
+  static const _floatingCursorPadding = EdgeInsets.symmetric(
+    horizontal: 0.5,
+    vertical: 1,
+  );
   final TiptapEditorState owner;
   TextInputConnection? _connection;
   (String?, double, FontWeight?, TextDirection, TextAlign)? _lastStyle;
@@ -22,6 +27,11 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   int? _selectedToInBatch;
   m.Selection? _selectionAtBatchStart;
   Offset? _floatingOrigin;
+  Offset? _floatingPreviousOffset;
+  AnimationController? _floatingReturn;
+  ({int position, m.Node document})? _floatingTarget;
+  ({Rect from, int position, int caretPosition, m.Node document})?
+  _floatingCommit;
   TiptapController get controller => owner.widget.controller;
   bool get attached => _connection?.attached == true;
   @override
@@ -70,6 +80,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   }
 
   void close({bool commit = true}) {
+    _clearFloatingCursor();
     if (commit) finishComposition();
     _connection?.close();
     _connection = null;
@@ -104,6 +115,10 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   }
 
   void synchronize() {
+    final pending = _floatingCommit;
+    if (pending != null && !identical(pending.document, controller.state.doc)) {
+      _cancelFloatingCommit();
+    }
     if (_applying) return;
     final state = controller.state,
         selection = state.selection,
@@ -249,6 +264,9 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
       for (var i = 0; i < textEditingDeltas.length; i++) {
         final delta = textEditingDeltas[i];
         final nativeNext = delta.apply(TextEditingValue(text: delta.oldText));
+        if (_floatingCommit != null && nativeNext.text != delta.oldText) {
+          _cancelFloatingCommit();
+        }
         if (fromPlatform) _platformValue = nativeNext;
         int? from, to;
         var text = '';
@@ -631,25 +649,168 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
 
   @override
   void performPrivateCommand(String action, Map<String, dynamic> data) {}
+
+  void _cancelFloatingCommit() {
+    if (_floatingCommit == null) return;
+    _floatingCommit = null;
+    _floatingReturn?.stop();
+    owner._caret.floatingRect = null;
+  }
+
+  void _clearFloatingCursor() {
+    _cancelFloatingCommit();
+    if (_floatingPreviousOffset != null) _floatingOrigin = null;
+    _floatingPreviousOffset = null;
+    _floatingTarget = null;
+    owner._caret.floatingRect = null;
+    _floatingReturn?.dispose();
+    _floatingReturn = null;
+  }
+
+  Rect _boundFloatingRect(Rect rect, Size viewport) => Rect.fromLTWH(
+    rect.left.clamp(0.0, math.max(0.0, viewport.width - rect.width)),
+    rect.top.clamp(0.0, math.max(0.0, viewport.height - rect.height)),
+    rect.width,
+    rect.height,
+  );
+
+  void _scheduleFloatingCommit(({int position, m.Node document}) target) {
+    final from = owner._caret.floatingRect;
+    if (from == null) return;
+    _floatingCommit = (
+      from: from,
+      position: target.position,
+      caretPosition: m.Selection.near(target.document, target.position).head,
+      document: target.document,
+    );
+    final animation = _floatingReturn ??=
+        AnimationController(
+            vsync: owner,
+            duration: _floatingReturnDuration,
+            // Keep the commit timing when Reduce Motion skips interpolation.
+            animationBehavior: AnimationBehavior.preserve,
+          )
+          ..addListener(_updateFloatingReturn)
+          ..addStatusListener(_finishFloatingReturn);
+    animation.value = 0;
+    animation.animateTo(1, curve: Curves.decelerate);
+  }
+
+  void _updateFloatingReturn() {
+    final pending = _floatingCommit;
+    final render = owner._render;
+    if (pending == null ||
+        owner._reduceMotion ||
+        render == null ||
+        !render.attached ||
+        !render.hasSize ||
+        !identical(pending.document, controller.state.doc)) {
+      return;
+    }
+    final target =
+        render._textCaretGeometry(pending.caretPosition)?.rect ??
+        render.caretRect(pending.caretPosition);
+    owner._caret.floatingRect = Rect.lerp(
+      pending.from,
+      target,
+      _floatingReturn!.value,
+    );
+  }
+
+  void _finishFloatingReturn(AnimationStatus status) {
+    final pending = _floatingCommit;
+    if (status != AnimationStatus.completed || pending == null) return;
+    if (!owner.mounted || !owner._focusNode.hasPrimaryFocus) {
+      _cancelFloatingCommit();
+      return;
+    }
+    if (!attached || owner.widget.readOnly) {
+      _cancelFloatingCommit();
+      return;
+    }
+    if (!identical(pending.document, controller.state.doc)) {
+      _cancelFloatingCommit();
+      return;
+    }
+    // Like EditableText, only commit the single-finger caret move.
+    if (!controller.state.selection.empty) {
+      _cancelFloatingCommit();
+      return;
+    }
+    _floatingCommit = null;
+    owner._selectPosition(pending.position);
+    final render = owner._render;
+    if (render != null && render.attached && render.hasSize) {
+      owner._snapCaret = true;
+      owner._updateCaret(render);
+    }
+    owner._caret.floatingRect = null;
+  }
+
   @override
   void updateFloatingCursor(RawFloatingCursorPoint point) {
+    if (point.state == FloatingCursorDragState.Start) {
+      _cancelFloatingCommit();
+      _floatingTarget = null;
+    }
+    final isiOS = defaultTargetPlatform == TargetPlatform.iOS;
+    final render = owner._render;
     final geometry = owner.geometry;
-    if (geometry == null || owner.widget.readOnly) return;
+    if (geometry == null || owner.widget.readOnly) {
+      if (isiOS) _clearFloatingCursor();
+      return;
+    }
     if (point.state == FloatingCursorDragState.Start) {
       finishComposition();
       _floatingOrigin = geometry
           .caretRect(controller.state.selection.head)
           .center;
+      if (isiOS) {
+        final head = controller.state.selection.head;
+        final caret =
+            render?._textCaretGeometry(head)?.rect ?? geometry.caretRect(head);
+        _floatingPreviousOffset = Offset.zero;
+        owner._caret.floatingRect = _boundFloatingRect(
+          _floatingCursorPadding.inflateRect(caret),
+          geometry.viewportSize,
+        );
+      }
     }
     if (_floatingOrigin != null &&
         point.state == FloatingCursorDragState.Update) {
-      owner._selectPosition(
-        geometry.positionForOffset(
-          _floatingOrigin! + (point.offset ?? Offset.zero),
-        ),
-      );
+      final offset = point.offset ?? Offset.zero;
+      var hitPoint = _floatingOrigin! + offset;
+      if (isiOS) {
+        final previousOffset = _floatingPreviousOffset;
+        final rect = owner._caret.floatingRect;
+        if (previousOffset == null || rect == null) return;
+        // Discard movement beyond the edges so reversing moves inward at once.
+        final bounded = _boundFloatingRect(
+          rect.shift(offset - previousOffset),
+          geometry.viewportSize,
+        );
+        _floatingPreviousOffset = offset;
+        owner._caret.floatingRect = bounded;
+        hitPoint = bounded.center;
+      }
+      final position = geometry.positionForOffset(hitPoint);
+      if (isiOS) {
+        _floatingTarget = (position: position, document: controller.state.doc);
+      } else {
+        owner._selectPosition(position);
+      }
     }
-    if (point.state == FloatingCursorDragState.End) _floatingOrigin = null;
+    if (point.state == FloatingCursorDragState.End) {
+      _floatingOrigin = null;
+      _floatingPreviousOffset = null;
+      final target = _floatingTarget;
+      _floatingTarget = null;
+      if (target != null) {
+        _scheduleFloatingCommit(target);
+      } else if (isiOS && _floatingCommit == null) {
+        owner._caret.floatingRect = null;
+      }
+    }
   }
 
   @override
@@ -663,6 +824,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
 
   @override
   void connectionClosed() {
+    _clearFloatingCursor();
     _connection = null;
     finishComposition();
   }

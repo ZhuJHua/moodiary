@@ -145,6 +145,7 @@ extension _Gestures on TiptapEditorState {
   }
 
   void _pointerStarted(PointerDownEvent event) {
+    _input._cancelFloatingCommit();
     if (_render?._inChrome(_local(event.position)) == true) {
       _pointerDown = null;
       _pointerHit = null;
