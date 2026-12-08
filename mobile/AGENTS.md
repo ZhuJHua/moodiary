@@ -11,5 +11,5 @@ Composition-root details for dependency injection, bootstrap, and app mounting.
 
 ## App theme and localization
 
-- Mount `MuiApp.router` and keep `MInputScope` and the route's `MToastHost` in its builder. The app always uses touch density.
-- Pass `TranslationProvider.of(context).flutterLocale` and `AppLocaleUtils.supportedLocales` to `MuiApp.router`. `MuiApp` installs the mui and third-party localization delegates.
+- Mount `MuiApp.router` and keep the route's `MToastHost` in its builder. The app always uses touch density.
+- Pass `TranslationProvider.of(context).flutterLocale` and `AppLocaleUtils.supportedLocales` to `MuiApp.router`. `MuiApp` installs the `mui` and `Widgets` localization delegates; `PickerScope` installs third-party Material localizations.

@@ -16,4 +16,23 @@ void main() {
     expect(MKeys.label(activator), apple ? '⌘⇧N' : 'Ctrl+Shift+N');
     expect(() => MKeys.plain(LogicalKeyboardKey.keyN), throwsAssertionError);
   }, variant: platforms);
+
+  test('MKeys.primary honors explicit platform override', () {
+    for (final platform in TargetPlatform.values) {
+      final apple =
+          platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
+      final activator = MKeys.primary(
+        LogicalKeyboardKey.keyK,
+        alt: true,
+        platform: platform,
+      );
+      expect(activator.meta, apple, reason: '$platform');
+      expect(activator.control, !apple, reason: '$platform');
+      expect(activator.alt, isTrue, reason: '$platform');
+      expect(
+        MKeys.label(activator, platform: platform),
+        apple ? '⌥⌘K' : 'Ctrl+Alt+K',
+      );
+    }
+  });
 }

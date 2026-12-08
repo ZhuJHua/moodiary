@@ -380,7 +380,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     final picked = await _editorController.withInputSuspended(
       () => MDatePicker.show(
         context,
-        anchor: anchor,
+        anchor: .widget(anchor),
         initial: current.time.toLocal(),
         first: DateTime(1949, 10, 1),
         last: .now(),
@@ -396,7 +396,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     final picked = await _editorController.withInputSuspended(
       () => MTimePicker.show(
         context,
-        anchor: anchor,
+        anchor: .widget(anchor),
         hour: current.time.toLocal().hour,
         minute: current.time.toLocal().minute,
       ),

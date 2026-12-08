@@ -105,7 +105,7 @@ class MTextSelectionMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
-    if (context.theme.density.mode == MuiInputMode.pointer) {
+    if (context.theme.density.mode == MuiDensityMode.pointer) {
       return CustomSingleChildLayout(
         delegate: DesktopTextSelectionToolbarLayoutDelegate(
           anchor: anchorAbove,

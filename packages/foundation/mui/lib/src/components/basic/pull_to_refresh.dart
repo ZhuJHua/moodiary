@@ -79,9 +79,7 @@ class MRefreshState extends State<MRefresh> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _pointer =
-        context.theme.density.mode == MuiInputMode.pointer ||
-        MInputScope.pointerKindOf(context) == MuiInputMode.pointer;
+    _pointer = context.theme.density.mode == MuiDensityMode.pointer;
     _syncEnabled();
   }
 

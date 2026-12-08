@@ -37,7 +37,11 @@ void main() {
         case 'sheet':
           MSheet.show<void>(anchor, builder: (_) => field);
         case 'popover':
-          MPopover.show<void>(anchor, anchor: anchor, builder: (_) => field);
+          MPopover.show<void>(
+            anchor,
+            anchor: .widget(anchor),
+            builder: (_) => field,
+          );
         case 'alert':
           MAlert.show<void>(
             anchor,

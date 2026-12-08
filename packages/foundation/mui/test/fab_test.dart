@@ -15,17 +15,15 @@ void main() {
       Future<void> pump(bool reduced) => tester.pumpWidget(
         MuiTestApp(
           theme: theme,
-          home: MediaQuery(
-            data: MediaQueryData(disableAnimations: reduced),
-            child: Center(
-              child: MFab(
-                size: .small,
-                tone: .surface,
-                icon: const Icon(LucideIcons.plus),
-                heroTag: null,
-                tooltip: 'New',
-                onPressed: () => presses++,
-              ),
+          disableAnimations: reduced,
+          home: Center(
+            child: MFab(
+              size: .small,
+              tone: .surface,
+              icon: const Icon(LucideIcons.plus),
+              heroTag: null,
+              tooltip: 'New',
+              onPressed: () => presses++,
             ),
           ),
         ),
@@ -100,30 +98,28 @@ void main() {
     await tester.pumpWidget(
       MuiTestApp(
         theme: theme,
+        textScaler: const TextScaler.linear(2),
         home: Builder(
-          builder: (context) => MediaQuery(
-            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
-            child: Directionality(
-              textDirection: TextDirection.rtl,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    MFab(
-                      heroTag: 'new',
-                      icon: const Icon(LucideIcons.plus),
-                      label: const Text('New entry'),
-                      onPressed: () => Navigator.push<void>(
-                        context,
-                        MPageRoute(
-                          builder: (_) =>
-                              const MScaffold(body: SizedBox.expand()),
-                        ),
+          builder: (context) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  MFab(
+                    heroTag: 'new',
+                    icon: const Icon(LucideIcons.plus),
+                    label: const Text('New entry'),
+                    onPressed: () => Navigator.push<void>(
+                      context,
+                      MPageRoute(
+                        builder: (_) =>
+                            const MScaffold(body: Text('Entry editor')),
                       ),
                     ),
-                    const MFab(heroTag: 'other', onPressed: null),
-                  ],
-                ),
+                  ),
+                  const MFab(heroTag: 'other', onPressed: null),
+                ],
               ),
             ),
           ),
@@ -132,6 +128,7 @@ void main() {
     );
     final text = find.text('New entry');
     final rect = tester.getRect(find.byType(MFab).first);
+    expect(rect.width, greaterThan(MFabMetrics.regular));
     expect(rect.contains(tester.getTopLeft(text)), isTrue);
     expect(rect.contains(tester.getBottomRight(text)), isTrue);
     expect(
@@ -150,6 +147,14 @@ void main() {
       theme.colors.accent,
     );
     expect(tester.getSize(find.byType(MFab).last), const Size.square(56));
+    final disabledSurface = tester.widget<PhysicalModel>(
+      find.descendant(
+        of: find.byType(MFab).last,
+        matching: find.byType(PhysicalModel),
+      ),
+    );
+    expect(disabledSurface.color, theme.disabledFill);
+    expect(disabledSurface.elevation, 0);
     expect(find.bySemanticsLabel('New entry'), findsOneWidget);
     expect(tester.widgetList<Hero>(find.byType(Hero)).map((hero) => hero.tag), [
       'new',
@@ -157,6 +162,7 @@ void main() {
     ]);
     await tester.tap(text);
     await tester.pumpAndSettle();
+    expect(find.text('Entry editor'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

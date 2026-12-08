@@ -59,7 +59,7 @@ class _LayoutsState extends State<Layouts> {
                   destinations: _destinations,
                   selectedIndex: _rail,
                   onDestinationSelected: (next) => setState(() => _rail = next),
-                  newAction: MGlassNavAction(
+                  newAction: MNavAction(
                     icon: const Icon(LucideIcons.squarePen),
                     tooltip: '写日记',
                     onPressed: () => say('写日记'),
@@ -146,7 +146,7 @@ class _LayoutsState extends State<Layouts> {
                     selectedIndex: _glass,
                     onDestinationSelected: (next) =>
                         setState(() => _glass = next),
-                    action: MGlassNavAction(
+                    action: MNavAction(
                       icon: const Icon(LucideIcons.squarePen),
                       tooltip: '写日记',
                       onPressed: () => say('写日记'),

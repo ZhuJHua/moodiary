@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -14,8 +12,14 @@ import 'package:mui/mui.dart';
 class AccentSheet extends ConsumerWidget {
   const AccentSheet({super.key});
 
-  static Future<void> show(BuildContext context) {
-    return MSheet.show<void>(context, builder: (_) => const AccentSheet());
+  static Future<void> show(BuildContext context) async {
+    final mode = await MSheet.show<AccentMode>(
+      context,
+      builder: (_) => const AccentSheet(),
+    );
+    if (mode == AccentMode.custom && context.mounted) {
+      await const AccentRoute().push<void>(context);
+    }
   }
 
   @override
@@ -43,12 +47,7 @@ class AccentSheet extends ConsumerWidget {
           ),
       ],
       onSelected: (mode) async {
-        if (mode == .custom) {
-          // Opens the editor above the sheet; the sheet removes itself once
-          // it is no longer the current route.
-          unawaited(GoRouter.of(context).pushRoute(const AccentRoute()));
-          return;
-        }
+        if (mode == .custom) return;
         MoodiaryKVs.themeAccentMode.set(mode.index);
         await ref.read(appSettingsControllerProvider.notifier).bumpTheme();
       },

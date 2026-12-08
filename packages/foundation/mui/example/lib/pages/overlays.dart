@@ -44,14 +44,11 @@ class Overlays extends StatelessWidget {
         '菜单与浮层',
         children: [
           Specimens([
-            Opener(
-              '菜单',
-              (anchor) => MMenu.show(anchorContext: anchor, entries: _entries),
-            ),
+            Opener('菜单', (anchor) => MMenu.show(anchor, entries: _entries)),
             Opener(
               '单选菜单',
               (anchor) => MMenu.show(
-                anchorContext: anchor,
+                anchor,
                 selected: 2,
                 entries: [
                   for (var index = 0; index < 5; index++)
@@ -63,7 +60,7 @@ class Overlays extends StatelessWidget {
               'MPopover',
               (anchor) => MPopover.show<void>(
                 anchor,
-                anchor: anchor,
+                anchor: .widget(anchor),
                 builder: (_) => const Padding(
                   padding: EdgeInsets.all(16),
                   child: Text('浮层内容'),
@@ -127,9 +124,14 @@ class Overlays extends StatelessWidget {
                 c,
                 title: '有未保存的修改',
                 actions: const [
-                  MAction(label: '保存', value: '保存', isPrimary: true),
+                  MAction(
+                    label: '保存',
+                    value: '保存',
+                    role: .confirm,
+                    isPrimary: true,
+                  ),
                   MAction(label: '不保存', value: '不保存', isDestructive: true),
-                  MAction(label: '取消', role: MActionRole.cancel),
+                  MAction(label: '取消', role: .cancel),
                 ],
               ),
             ),
@@ -196,8 +198,13 @@ class Overlays extends StatelessWidget {
                 builder: (_) => const MSheetScaffold<String>(
                   title: '添加链接',
                   actions: [
-                    MAction(label: '取消', role: MActionRole.cancel),
-                    MAction(label: '确认', value: '确认', isPrimary: true),
+                    MAction(label: '取消', role: .cancel),
+                    MAction(
+                      label: '确认',
+                      value: '确认',
+                      role: .confirm,
+                      isPrimary: true,
+                    ),
                   ],
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -245,8 +252,13 @@ class Overlays extends StatelessWidget {
                   MNoticeItem(icon: LucideIcons.bellOff, title: '随时关闭'),
                 ],
                 actions: const [
-                  MAction(label: '以后再说', value: false),
-                  MAction(label: '开启', value: true, isPrimary: true),
+                  MAction(label: '以后再说', value: false, role: .cancel),
+                  MAction(
+                    label: '开启',
+                    value: true,
+                    role: .confirm,
+                    isPrimary: true,
+                  ),
                 ],
               ),
             ),
@@ -261,7 +273,7 @@ class Overlays extends StatelessWidget {
               '日期',
               (anchor) => MDatePicker.show(
                 anchor,
-                anchor: anchor,
+                anchor: .widget(anchor),
                 initial: DateTime(2026, 12, 3),
                 first: DateTime(2020),
                 last: DateTime(2030),
@@ -271,7 +283,7 @@ class Overlays extends StatelessWidget {
               '日期范围',
               (anchor) async => (await MDateRangePicker.show(
                 anchor,
-                anchor: anchor,
+                anchor: .widget(anchor),
                 first: DateTime(2020),
                 last: DateTime(2030),
               ))?.range,
@@ -280,7 +292,7 @@ class Overlays extends StatelessWidget {
               '时间',
               (anchor) => MTimePicker.show(
                 anchor,
-                anchor: anchor,
+                anchor: .widget(anchor),
                 hour: 21,
                 minute: 18,
               ),

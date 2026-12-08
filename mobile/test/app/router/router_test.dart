@@ -81,7 +81,6 @@ void main() {
             moodiaryRoute(path: '/', builder: (_, _) => const Text('home')),
             moodiaryRoute(
               path: '/probe',
-              name: 'probe',
               builder: (context, state) =>
                   Text(GoRouterState.of(context).params['id'] as String),
             ),
@@ -91,15 +90,11 @@ void main() {
         await tester.pumpWidget(MuiTestApp.router(routerConfig: router));
         await tester.pumpAndSettle();
         expect(observer.lastPush!.name, '/');
-        final result = router.push<int>(
-          '/probe?filter=all',
-          extra: {'id': 'detail'},
-        );
+        final result = router.push<int>('/probe', extra: {'id': 'detail'});
         await tester.pumpAndSettle();
         expect(find.text('detail'), findsOneWidget);
         final page = observer.lastPush! as Page;
-        expect(page.name, 'probe');
-        expect(page.arguments, {'filter': 'all'});
+        expect(page.name, '/probe');
         expect(page.key, router.state.pageKey);
         expect(page.restorationId, router.state.pageKey.value);
         router.pop(42);

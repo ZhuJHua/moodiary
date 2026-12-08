@@ -36,13 +36,14 @@ class _MTooltipState extends State<MTooltip> {
   @override
   Widget build(BuildContext context) {
     if (widget.message.isEmpty) return widget.child;
-    final pointer = MInputScope.pointerKindOf(context) == MuiInputMode.pointer;
+    final liveMouse = MInputScope.pointerKindOf(context) == MPointerKind.mouse;
     final theme = context.theme;
+    final pointerDensity = theme.density.mode == MuiDensityMode.pointer;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final overlay = Overlay.of(context);
     final shortcut = widget.shortcut;
     final showForFocus = _focused && MInputScope.focusVisibleOf(context);
-    final label = (pointer || showForFocus) && shortcut != null
+    final label = (liveMouse || showForFocus) && shortcut != null
         ? MKeys.label(shortcut, platform: theme.platform)
         : null;
     if (_showForFocus != showForFocus) {
@@ -100,7 +101,7 @@ class _MTooltipState extends State<MTooltip> {
         },
         tooltipBuilder: (context, animation) => _TooltipLifetime(
           onHidden: () {
-            if (pointer) {
+            if (liveMouse) {
               _lastHidden[overlay] = (owner: _owner, at: clock.now());
             }
           },
@@ -108,15 +109,17 @@ class _MTooltipState extends State<MTooltip> {
             child: FadeTransition(
               opacity: animation,
               child: Container(
-                constraints: BoxConstraints(minHeight: pointer ? 24 : 32),
+                constraints: BoxConstraints(
+                  minHeight: pointerDensity ? 24 : 32,
+                ),
                 padding: EdgeInsets.symmetric(
-                  horizontal: pointer ? 8 : 16,
+                  horizontal: pointerDensity ? 8 : 16,
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
                   color: theme.colors.inverse,
                   borderRadius: BorderRadius.circular(MuiRadius.forHeight(28)),
-                  boxShadow: pointer ? theme.elevations.high : null,
+                  boxShadow: pointerDensity ? theme.elevations.high : null,
                 ),
                 child: Align(
                   widthFactor: 1,
@@ -137,8 +140,8 @@ class _MTooltipState extends State<MTooltip> {
                     style: theme.typography.bodySmall
                         .withColor(theme.colors.onInverse)
                         .copyWith(
-                          fontSize: pointer ? 12 : null,
-                          height: pointer ? 16 / 12 : null,
+                          fontSize: pointerDensity ? 12 : null,
+                          height: pointerDensity ? 16 / 12 : null,
                         ),
                   ),
                 ),

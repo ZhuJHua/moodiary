@@ -59,25 +59,22 @@ void main() {
     'navigation remains available to Shortcuts and pointer down clears focus-visible',
     (tester) async {
       var shortcuts = 0;
-      late MuiInputMode kind;
+      late MPointerKind kind;
       late bool visible;
       await tester.pumpWidget(
         MuiTestApp(
-          home: MInputScope(
-            child: CallbackShortcuts(
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.tab): () =>
-                    shortcuts++,
-              },
-              child: Focus(
-                autofocus: true,
-                child: Builder(
-                  builder: (context) {
-                    kind = MInputScope.pointerKindOf(context);
-                    visible = MInputScope.focusVisibleOf(context);
-                    return const SizedBox.expand();
-                  },
-                ),
+          home: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.tab): () => shortcuts++,
+            },
+            child: Focus(
+              autofocus: true,
+              child: Builder(
+                builder: (context) {
+                  kind = MInputScope.pointerKindOf(context);
+                  visible = MInputScope.focusVisibleOf(context);
+                  return const SizedBox.expand();
+                },
               ),
             ),
           ),
@@ -89,7 +86,7 @@ void main() {
         kind: PointerDeviceKind.mouse,
       );
       await tester.pump();
-      expect(kind, MuiInputMode.pointer);
+      expect(kind, MPointerKind.mouse);
       await mouse.up();
       await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
       await tester.pump();
@@ -100,8 +97,127 @@ void main() {
       expect(visible, isTrue);
       await tester.tapAt(const Offset(30, 30));
       await tester.pump();
-      expect(kind, MuiInputMode.touch);
+      expect(kind, MPointerKind.touch);
       expect(visible, isFalse);
     },
   );
+
+  testWidgets(
+    'MuiApp mounts one shared MInputScope and MWindowClassScope above builder',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(900, 700);
+      addTearDown(tester.view.reset);
+
+      MInputTracker? builderTracker;
+      MWindowClass? builderClass;
+      MInputTracker? homeTracker;
+      MWindowClass? homeClass;
+
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: const MuiDensity.pointer(),
+          builder: (context, child) {
+            builderTracker = MInputScope.maybeOf(context);
+            builderClass = MWindowClass.of(context);
+            return child!;
+          },
+          home: Builder(
+            builder: (context) {
+              homeTracker = MInputScope.maybeOf(context);
+              homeClass = MWindowClass.of(context);
+              return const Text('Home');
+            },
+          ),
+        ),
+      );
+
+      expect(find.byType(MInputScope), findsOneWidget);
+      expect(find.byType(MWindowClassScope), findsOneWidget);
+      expect(builderTracker, isNotNull);
+      expect(homeTracker, same(builderTracker));
+      expect(builderTracker!.pointerKind, MPointerKind.touch);
+      expect(builderClass, MWindowClass.expanded);
+      expect(homeClass, MWindowClass.expanded);
+    },
+  );
+
+  group('cross-input accessibility', () {
+    const touch = MuiDensity.touch();
+    const pointer = MuiDensity.pointer();
+
+    Widget host(MuiDensity density, Widget body) => MuiTestApp(
+      density: density,
+      home: MScaffold(body: Center(child: body)),
+    );
+
+    MListTile row(void Function(String) log) => MListTile(
+      title: 'Row',
+      onTap: () => log('tap'),
+      contextMenu: [
+        MMenuEntry(value: 0, label: 'Rename', onSelected: () => log('rename')),
+      ],
+    );
+
+    testWidgets('a mobile bottom sheet closes with Escape', (tester) async {
+      await tester.pumpWidget(host(touch, const Text('page')));
+      final closed = MSheet.show<void>(
+        tester.element(find.text('page')),
+        builder: (_) => const Text('sheet'),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('sheet'), findsNothing);
+      await closed;
+    });
+
+    testWidgets('a mobile row opens its context menu on right click', (
+      tester,
+    ) async {
+      final log = <String>[];
+      await tester.pumpWidget(host(touch, row(log.add)));
+      await tester.tap(
+        find.text('Row'),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rename'));
+      await tester.pumpAndSettle();
+      expect(log, ['rename']);
+    });
+
+    testWidgets('a desktop row opens its context menu on long press', (
+      tester,
+    ) async {
+      final log = <String>[];
+      await tester.pumpWidget(host(pointer, row(log.add)));
+      await tester.longPress(find.text('Row'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rename'));
+      await tester.pumpAndSettle();
+      expect(log, ['rename']);
+    });
+
+    for (final density in [touch, pointer]) {
+      testWidgets('${density.mode.name} buttons answer touch, mouse and keys', (
+        tester,
+      ) async {
+        var presses = 0;
+        await tester.pumpWidget(
+          host(
+            density,
+            MButton(variant: .plain, label: 'Go', onPressed: () => presses++),
+          ),
+        );
+        await tester.tap(find.text('Go'));
+        await tester.tap(find.text('Go'), kind: PointerDeviceKind.mouse);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(presses, 3);
+      });
+    }
+  });
 }

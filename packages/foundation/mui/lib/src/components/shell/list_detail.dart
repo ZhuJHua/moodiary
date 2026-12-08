@@ -4,7 +4,13 @@ import 'package:mui/mui.dart';
 
 class MSplitter extends StatefulWidget {
   const MSplitter({super.key, required this.onDelta, required this.onReset});
-  static const hitWidth = 8.0;
+  static const hitWidth = 20.0;
+  static const _coreHitWidth = 8.0;
+  static const _touchDevices = {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+  };
   final ValueChanged<double> onDelta;
   final VoidCallback onReset;
 
@@ -32,22 +38,51 @@ class _MSplitterState extends State<MSplitter> {
         widget.onDelta(delta);
         return KeyEventResult.handled;
       },
-      child: MouseRegion(
-        cursor: SystemMouseCursors.resizeColumn,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          dragStartBehavior: DragStartBehavior.down,
-          onHorizontalDragUpdate: (details) => widget.onDelta(details.delta.dx),
-          onDoubleTap: widget.onReset,
-          child: SizedBox(
-            width: MSplitter.hitWidth,
-            height: double.infinity,
-            child: Center(
-              child: Container(
-                width: 1 / MediaQuery.devicePixelRatioOf(context),
-                color: _hovered || _focused ? colors.border : colors.divider,
+      child: SizedBox(
+        width: MSplitter.hitWidth,
+        height: double.infinity,
+        child: RawGestureDetector(
+          behavior: HitTestBehavior.translucent,
+          gestures: {
+            HorizontalDragGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  HorizontalDragGestureRecognizer
+                >(
+                  () => HorizontalDragGestureRecognizer(
+                    debugOwner: this,
+                    supportedDevices: MSplitter._touchDevices,
+                  ),
+                  (recognizer) {
+                    recognizer
+                      ..dragStartBehavior = DragStartBehavior.down
+                      ..onUpdate = (details) =>
+                          widget.onDelta(details.delta.dx);
+                  },
+                ),
+          },
+          child: Center(
+            child: MouseRegion(
+              cursor: SystemMouseCursors.resizeColumn,
+              onEnter: (_) => setState(() => _hovered = true),
+              onExit: (_) => setState(() => _hovered = false),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                dragStartBehavior: DragStartBehavior.down,
+                onHorizontalDragUpdate: (details) =>
+                    widget.onDelta(details.delta.dx),
+                onDoubleTap: widget.onReset,
+                child: SizedBox(
+                  width: MSplitter._coreHitWidth,
+                  height: double.infinity,
+                  child: Center(
+                    child: Container(
+                      width: 1 / MediaQuery.devicePixelRatioOf(context),
+                      color: _hovered || _focused
+                          ? colors.border
+                          : colors.divider,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

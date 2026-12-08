@@ -100,7 +100,7 @@ class _MSliderState extends State<MSlider> {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final compact = widget._compact;
-    final pointer = theme.density.mode == MuiInputMode.pointer;
+    final pointer = theme.density.mode == MuiDensityMode.pointer;
     final trackHeight = compact
         ? 8.0
         : pointer

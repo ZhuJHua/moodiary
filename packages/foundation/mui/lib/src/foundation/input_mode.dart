@@ -3,16 +3,20 @@ import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:mui/src/themes/density.dart';
+
+/// The kind of pointer the user last used. Unlike the theme's density mode,
+/// which an app fixes, this follows the live device and only drives feedback
+/// such as hover affordances and shortcut hints.
+enum MPointerKind { touch, mouse }
 
 class MInputTracker extends ChangeNotifier {
-  MuiInputMode _pointerKind = MuiInputMode.touch;
+  MPointerKind _pointerKind = MPointerKind.touch;
   bool _focusVisible = false;
 
-  MuiInputMode get pointerKind => _pointerKind;
+  MPointerKind get pointerKind => _pointerKind;
   bool get focusVisible => _focusVisible;
 
-  void _update(MuiInputMode kind, bool visible) {
+  void _update(MPointerKind kind, bool visible) {
     if (kind == _pointerKind && visible == _focusVisible) return;
     _pointerKind = kind;
     _focusVisible = visible;
@@ -27,10 +31,10 @@ class MInputTracker extends ChangeNotifier {
     }
     final kind = switch (event.kind) {
       PointerDeviceKind.mouse ||
-      PointerDeviceKind.trackpad => MuiInputMode.pointer,
+      PointerDeviceKind.trackpad => MPointerKind.mouse,
       PointerDeviceKind.touch ||
       PointerDeviceKind.stylus ||
-      PointerDeviceKind.invertedStylus => MuiInputMode.touch,
+      PointerDeviceKind.invertedStylus => MPointerKind.touch,
       PointerDeviceKind.unknown => _pointerKind,
     };
     _update(kind, event is! PointerDownEvent && _focusVisible);
@@ -52,8 +56,8 @@ class MInputScope extends StatefulWidget {
   static bool focusVisibleOf(BuildContext context) =>
       maybeOf(context)?.focusVisible ?? false;
 
-  static MuiInputMode pointerKindOf(BuildContext context) =>
-      maybeOf(context)?.pointerKind ?? MuiInputMode.touch;
+  static MPointerKind pointerKindOf(BuildContext context) =>
+      maybeOf(context)?.pointerKind ?? MPointerKind.touch;
 
   @override
   State<MInputScope> createState() => _MInputScopeState();

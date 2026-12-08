@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
@@ -145,5 +146,152 @@ void main() {
     final label = tester.getRect(find.text('Follow system'));
     expect(label.width, lessThanOrEqualTo(60));
     expect(label.height, lessThan(tester.getRect(find.text('On')).height));
+  });
+
+  for (final density in const [MuiDensity.touch(), MuiDensity.pointer()]) {
+    testWidgets('${density.mode} segment corners share a center', (
+      tester,
+    ) async {
+      for (final height in <double?>[null, 44]) {
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: density,
+            home: MScaffold(
+              body: Center(
+                child: MSegmentGroup(
+                  height: height,
+                  children: [
+                    MSegment(
+                      selected: true,
+                      onTap: () {},
+                      semanticLabel: 'Mon',
+                      child: const Text('Mon'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        final boxes = tester
+            .widgetList<Container>(
+              find.descendant(
+                of: find.byType(MSegmentGroup),
+                matching: find.byType(Container),
+              ),
+            )
+            .toList();
+        final outer = MuiRadius.forHeight(height ?? density.controlMd);
+        expect(
+          (boxes.first.decoration! as BoxDecoration).borderRadius,
+          BorderRadius.circular(outer),
+        );
+        expect(
+          (boxes.last.decoration! as BoxDecoration).borderRadius,
+          BorderRadius.circular(outer - (density.mode == .pointer ? 2 : 4)),
+        );
+      }
+    });
+  }
+
+  testWidgets(
+    'weekday group has one tab stop and toggles only the focused day',
+    (tester) async {
+      final days = {1, 3, 5};
+      final after = FocusNode();
+      addTearDown(after.dispose);
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: const MuiDensity.pointer(),
+          home: MScaffold(
+            body: Center(
+              child: Column(
+                children: [
+                  StatefulBuilder(
+                    builder: (context, update) => MSegmentGroup(
+                      height: 32,
+                      children: [
+                        for (var day = 1; day <= 7; day++)
+                          MSegment(
+                            selected: days.contains(day),
+                            semanticLabel: '$day',
+                            onTap: () => update(() {
+                              if (!days.remove(day)) days.add(day);
+                            }),
+                            child: Text('$day'),
+                          ),
+                      ],
+                    ),
+                  ),
+                  MInkWell(
+                    focusNode: after,
+                    onTap: () {},
+                    child: const Text('After'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      Future<void> key(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+      }
+
+      await key(LogicalKeyboardKey.tab);
+      await key(LogicalKeyboardKey.arrowRight);
+      await key(LogicalKeyboardKey.arrowRight);
+      expect(days, {1, 3, 5});
+      await key(LogicalKeyboardKey.space);
+      expect(days, {1, 5});
+      await key(LogicalKeyboardKey.end);
+      await key(LogicalKeyboardKey.space);
+      expect(days, {1, 5, 7});
+      await key(LogicalKeyboardKey.home);
+      await key(LogicalKeyboardKey.space);
+      expect(days, {5, 7});
+      await key(LogicalKeyboardKey.tab);
+      expect(after.hasPrimaryFocus, isTrue);
+    },
+  );
+
+  testWidgets('single selection follows keyboard focus', (tester) async {
+    var selection = 2;
+    await tester.pumpWidget(
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        home: MScaffold(
+          body: Center(
+            child: StatefulBuilder(
+              builder: (context, update) => MSegmentedControl<int>(
+                options: [
+                  for (var number = 1; number <= 3; number++)
+                    MSegmentOption(value: number, label: '$number'),
+                ],
+                selected: selection,
+                onChanged: (value) => update(() => selection = value),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(selection, 2);
+    for (final (key, expected) in [
+      (LogicalKeyboardKey.arrowLeft, 1),
+      (LogicalKeyboardKey.end, 3),
+      (LogicalKeyboardKey.home, 1),
+    ]) {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+      expect(selection, expected);
+    }
   });
 }

@@ -66,19 +66,6 @@ class OffscreenMeasurer {
   }
 }
 
-Size getWidgetSizeOffScreen({
-  required BuildContext context,
-  required Widget widget,
-  required Size viewSize,
-}) {
-  final measurer = OffscreenMeasurer(context, viewSize: viewSize);
-  try {
-    return measurer.measure(widget);
-  } finally {
-    measurer.dispose();
-  }
-}
-
 class _MeasureRoot extends RenderBox
     with RenderObjectWithChildMixin<RenderBox> {
   _MeasureRoot(this.childConstraints);

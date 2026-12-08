@@ -78,8 +78,13 @@ class _ViewModeSheetState extends State<ViewModeSheet> {
       title: showModes ? l10n.diary.pageViewModeButton : l10n.diary.sortTitle,
       icon: LucideIcons.arrowDownUp,
       actions: [
-        MAction(label: l10n.common.cancel),
-        MAction(label: l10n.common.ok, isPrimary: true, onPressed: _apply),
+        MAction(label: l10n.common.cancel, role: .cancel),
+        MAction(
+          label: l10n.common.ok,
+          role: .confirm,
+          isPrimary: true,
+          onPressed: _apply,
+        ),
       ],
       child: Column(
         mainAxisSize: .min,

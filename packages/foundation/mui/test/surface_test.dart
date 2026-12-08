@@ -178,6 +178,17 @@ void main() {
         ),
       ),
     );
+    expect(
+      find.descendant(
+        of: find.byType(MSurface),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.position == DecorationPosition.foreground,
+        ),
+      ),
+      findsNothing,
+    );
     await tester.tapAt(tester.getCenter(find.byType(MSurface)));
     expect(taps, 0);
     await tester.tapAt(const Offset(10, 10));
@@ -197,6 +208,11 @@ void main() {
           ),
         ),
       ),
+    );
+    final actionElement = tester.element(find.text('action'));
+    expect(
+      MSurface.backgroundColorOf(actionElement),
+      actionElement.theme.colors.raised,
     );
     expect(find.byType(MInkWell), findsOneWidget);
     await tester.tap(find.text('action'));

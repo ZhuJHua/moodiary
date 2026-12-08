@@ -90,7 +90,7 @@ class MCallout extends StatelessWidget {
           Transform.translate(
             offset: Offset(
               0,
-              theme.density.mode == MuiInputMode.touch
+              theme.density.mode == MuiDensityMode.touch
                   ? -6
                   : onAction == null
                   ? -4

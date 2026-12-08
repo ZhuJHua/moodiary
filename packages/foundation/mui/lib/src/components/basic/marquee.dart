@@ -2,16 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-class IntegralCurve extends Curve {
+class _IntegralCurve extends Curve {
   static double delta = 0.01;
 
-  const IntegralCurve._(this.original, this.integral, this._values);
+  const _IntegralCurve._(this.original, this.integral, this._values);
 
   final Curve original;
   final double integral;
   final Map<double, double> _values;
 
-  factory IntegralCurve(Curve original) {
+  factory _IntegralCurve(Curve original) {
     double integral = 0.0;
     final values = <double, double>{};
 
@@ -25,7 +25,7 @@ class IntegralCurve extends Curve {
       values[t] = values[t]! / integral;
     }
 
-    return IntegralCurve._(original, integral, values);
+    return _IntegralCurve._(original, integral, values);
   }
 
   @override
@@ -92,8 +92,8 @@ class Marquee extends StatefulWidget {
          "The decelerationDuration must be positive or zero as time travel "
          "isn't invented yet.",
        ),
-       accelerationCurve = IntegralCurve(accelerationCurve),
-       decelerationCurve = IntegralCurve(decelerationCurve);
+       _accelerationCurve = _IntegralCurve(accelerationCurve),
+       _decelerationCurve = _IntegralCurve(decelerationCurve);
   final String text;
   final TextStyle? style;
   final TextScaler? textScaler;
@@ -109,9 +109,9 @@ class Marquee extends StatefulWidget {
   final double fadingEdgeEndFraction;
   final double startPadding;
   final Duration accelerationDuration;
-  final IntegralCurve accelerationCurve;
+  final _IntegralCurve _accelerationCurve;
   final Duration decelerationDuration;
-  final IntegralCurve decelerationCurve;
+  final _IntegralCurve _decelerationCurve;
   final VoidCallback? onDone;
 
   @override
@@ -178,12 +178,12 @@ class _MarqueeState extends State<Marquee> with SingleTickerProviderStateMixin {
   void _initialize(BuildContext context) {
     final totalLength = _getTextWidth(context) + widget.blankSpace;
     final accelerationLength =
-        widget.accelerationCurve.integral *
+        widget._accelerationCurve.integral *
         widget.velocity *
         _accelerationDuration.inMilliseconds /
         1000.0;
     final decelerationLength =
-        widget.decelerationCurve.integral *
+        widget._decelerationCurve.integral *
         widget.velocity *
         _decelerationDuration.inMilliseconds /
         1000.0;
@@ -226,7 +226,7 @@ class _MarqueeState extends State<Marquee> with SingleTickerProviderStateMixin {
     await _animateTo(
       _accelerationTarget,
       _accelerationDuration,
-      widget.accelerationCurve,
+      widget._accelerationCurve,
     );
   }
 
@@ -238,7 +238,7 @@ class _MarqueeState extends State<Marquee> with SingleTickerProviderStateMixin {
     await _animateTo(
       _decelerationTarget,
       _decelerationDuration,
-      widget.decelerationCurve.flipped,
+      widget._decelerationCurve.flipped,
     );
   }
 
@@ -276,7 +276,9 @@ class _MarqueeState extends State<Marquee> with SingleTickerProviderStateMixin {
     return ListView.builder(
       controller: _controller,
       scrollDirection: widget.scrollAxis,
-      reverse: widget.textDirection == .rtl,
+      reverse: widget.scrollAxis == .horizontal
+          ? widget.textDirection != Directionality.of(context)
+          : widget.textDirection == .rtl,
       physics: const NeverScrollableScrollPhysics(),
       itemBuilder: (_, i) {
         return i.isEven

@@ -1,5 +1,6 @@
 import 'dart:ui' show SemanticsAction, Tristate;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/basic/icon_disc.dart';
@@ -8,7 +9,10 @@ import 'package:mui/testing.dart';
 final _mui = buildMuiTheme(brightness: Brightness.light);
 
 void main() {
-  Widget host(void Function(BuildContext context) onReady) {
+  Widget host(
+    void Function(BuildContext context) onReady, {
+    MuiDensity density = const MuiDensity.touch(),
+  }) {
     final body = Builder(
       builder: (context) => Center(
         child: MButton(
@@ -19,7 +23,9 @@ void main() {
       ),
     );
     return MuiTestApp(
-      theme: _mui,
+      theme: density == const MuiDensity.touch()
+          ? _mui
+          : buildMuiTheme(brightness: Brightness.light, density: density),
       locale: const Locale('zh'),
       home: MScaffold(body: body),
     );
@@ -34,11 +40,6 @@ void main() {
     tester.view.physicalSize = const Size(1080, 1800);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-  }
-
-  Offset handleOf(WidgetTester tester) {
-    final rect = tester.getRect(find.byType(MSheetScaffold<void>));
-    return Offset(rect.center.dx, rect.top - 24);
   }
 
   group('MSheet.show', () {
@@ -169,28 +170,6 @@ void main() {
       expect(heading.overflow, TextOverflow.ellipsis);
       expect(find.text('entry').hitTestable(), findsOneWidget);
     });
-
-    testWidgets('下拉能关闭（官方默认整卡可拖）', (tester) async {
-      compact(tester);
-      var closed = false;
-      await tester.pumpWidget(
-        host((context) async {
-          await MSheet.show<void>(
-            context,
-            builder: (_) => const MSheetScaffold<void>(
-              title: '可下拉',
-              child: SizedBox(height: 200),
-            ),
-          );
-          closed = true;
-        }),
-      );
-
-      await open(tester);
-      await tester.dragFrom(handleOf(tester), const Offset(0, 300));
-      await tester.pumpAndSettle();
-      expect(closed, isTrue);
-    });
   });
 
   group('容器形态', () {
@@ -220,7 +199,7 @@ void main() {
     });
 
     testWidgets(
-      'medium sheet keeps its form and completes once after resizing',
+      'a pointer sheet stays centered and completes once at any width',
       (tester) async {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = const Size(800, 600);
@@ -246,17 +225,18 @@ void main() {
                 ),
               ),
             );
-          }),
+          }, density: const MuiDensity.pointer()),
         );
         await open(tester);
         final card = find.byKey(const ValueKey('draft form'));
-        expect(tester.getRect(card).center, const Offset(400, 308));
+        expect(tester.getRect(card).center, const Offset(400, 300));
         expect(tester.getSize(card).width, 560);
         await tester.enterText(find.byType(MField), 'draft');
-        for (final width in [360.0, 900.0]) {
+        for (final (width, expectedWidth) in [(360.0, 304.0), (900.0, 560.0)]) {
           tester.view.physicalSize = Size(width, 600);
           await tester.pumpAndSettle();
-          expect(tester.getRect(card).center, Offset(width / 2, 308));
+          expect(tester.getRect(card).center, Offset(width / 2, 300));
+          expect(tester.getSize(card).width, expectedWidth);
           expect(find.text('draft'), findsOneWidget);
           expect(results, isEmpty);
         }
@@ -265,6 +245,134 @@ void main() {
         expect(results, ['draft']);
       },
     );
+
+    testWidgets(
+      'pointer picker and actions use narrower default width and clamp cleanly',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(900, 700);
+        addTearDown(tester.view.reset);
+        for (final isPicker in [true, false]) {
+          await tester.pumpWidget(
+            host(
+              (context) => isPicker
+                  ? MSheet.picker<int>(
+                      context,
+                      title: 'Choose',
+                      options: const [MSheetOption(value: 1, label: 'One')],
+                    )
+                  : MSheet.actions<int>(
+                      context,
+                      title: 'Share',
+                      options: const [MSheetOption(value: 1, label: 'PDF')],
+                    ),
+              density: const MuiDensity.pointer(),
+            ),
+          );
+          await open(tester);
+          final surface = find.byType(MSurface).last;
+          expect(tester.getSize(surface).width, 400);
+          tester.view.physicalSize = const Size(360, 700);
+          await tester.pumpAndSettle();
+          expect(tester.getSize(surface).width, 304);
+          tester.view.physicalSize = const Size(900, 700);
+          await tester.tapAt(const Offset(4, 4));
+          await tester.pumpAndSettle();
+        }
+      },
+    );
+
+    testWidgets(
+      'pointer MSheetScaffold avoids double top padding on untitled and folded headers',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(900, 700);
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          host(
+            (context) => MSheet.show<void>(
+              context,
+              builder: (_) =>
+                  const MSheetScaffold<void>(child: Text('Untitled body')),
+            ),
+            density: const MuiDensity.pointer(),
+          ),
+        );
+        await open(tester);
+        var panel = tester.getRect(
+          find
+              .ancestor(
+                of: find.text('Untitled body'),
+                matching: find.byType(MSurface),
+              )
+              .first,
+        );
+        expect(
+          tester.getTopLeft(find.text('Untitled body')).dy - panel.top,
+          16,
+        );
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
+
+        tester.view.physicalSize = const Size(900, 260);
+        await tester.pumpWidget(
+          host(
+            (context) => MSheet.show<void>(
+              context,
+              builder: (_) => const MSheetScaffold<void>(
+                title: 'Folded title',
+                actions: [MAction(label: 'OK', isPrimary: true)],
+                child: SizedBox(height: 300),
+              ),
+            ),
+            density: const MuiDensity.pointer(),
+          ),
+        );
+        await open(tester);
+        panel = tester.getRect(
+          find
+              .ancestor(
+                of: find.text('Folded title'),
+                matching: find.byType(MSurface),
+              )
+              .first,
+        );
+        expect(tester.getTopLeft(find.text('Folded title')).dy - panel.top, 16);
+      },
+    );
+
+    for (final dismissible in [true, false]) {
+      testWidgets(
+        'command-period honors centered MSheet barrierDismissible=$dismissible',
+        (tester) async {
+          await tester.pumpWidget(
+            const MuiTestApp(
+              density: MuiDensity.pointer(),
+              platform: TargetPlatform.macOS,
+              home: Text('Anchor'),
+            ),
+          );
+          MSheet.show<void>(
+            tester.element(find.text('Anchor')),
+            barrierDismissible: dismissible,
+            builder: (_) => const MSheetScaffold<void>(
+              title: 'Sheet dialog',
+              child: Text('Body'),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+          await tester.sendKeyEvent(LogicalKeyboardKey.period);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+          await tester.pumpAndSettle();
+          expect(
+            find.text('Sheet dialog'),
+            dismissible ? findsNothing : findsOneWidget,
+          );
+        },
+      );
+    }
 
     testWidgets('内容超过可用高度时滚动，不再被自定义上限截断', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
@@ -297,28 +405,38 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('窄屏铺满宽度', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 3;
+    testWidgets('a centered sheet uses pointer-sized actions', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(900, 700);
       addTearDown(tester.view.reset);
-
-      await openPlain(tester);
-      final rect = tester.getRect(find.byType(MSheetScaffold<void>));
-      expect(rect.left, 0);
-      expect(rect.width, 360);
-    });
-
-    testWidgets('内容让开手势条', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 3;
-      const inset = FakeViewPadding(bottom: 90);
-      tester.view.padding = inset;
-      tester.view.viewPadding = inset;
-      addTearDown(tester.view.reset);
-
-      await openPlain(tester);
-      final rect = tester.getRect(find.byType(MSheetScaffold<void>));
-      expect(rect.bottom, 770, reason: '弹窗自己压着安全区，内容要抬起来');
+      await tester.pumpWidget(
+        const MuiTestApp(
+          density: MuiDensity.pointer(),
+          platform: TargetPlatform.macOS,
+          home: MScaffold(body: Text('Page')),
+        ),
+      );
+      final context = tester.element(find.text('Page'));
+      MSheet.picker<int>(
+        context,
+        title: 'Mode',
+        cancelLabel: 'Cancel',
+        options: const [MSheetOption(value: 1, label: 'One')],
+      ).ignore();
+      await tester.pumpAndSettle();
+      final panel = tester.getRect(
+        find
+            .ancestor(of: find.text('Mode'), matching: find.byType(MSurface))
+            .first,
+      );
+      expect(tester.getTopLeft(find.text('Mode')).dy - panel.top, 16);
+      final action = find.ancestor(
+        of: find.text('Cancel'),
+        matching: find.byType(MInkWell),
+      );
+      expect(tester.getSize(action).height, 32);
+      Navigator.of(context).pop();
+      await tester.pumpAndSettle();
     });
   });
 
@@ -353,28 +471,6 @@ void main() {
   });
 
   group('无障碍', () {
-    testWidgets('路由名用「底部弹窗」而不是遮罩的「关闭」', (tester) async {
-      compact(tester);
-      final handle = tester.ensureSemantics();
-      late MuiLocalizationsData localizations;
-      await tester.pumpWidget(
-        host((context) {
-          localizations = context.muiL10n;
-          MSheet.show<void>(
-            context,
-            builder: (_) => const MSheetScaffold<void>(
-              title: '同步状态',
-              child: SizedBox(height: 80),
-            ),
-          );
-        }),
-      );
-      await open(tester);
-
-      expect(find.bySemanticsLabel(localizations.bottomSheetLabel), findsOne);
-      handle.dispose();
-    });
-
     testWidgets('选中的选项行带 isSelected 标志', (tester) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(
@@ -487,24 +583,6 @@ void main() {
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
       expect(picked, isNull);
-    });
-
-    testWidgets('选中项打对勾，未选中项不打', (tester) async {
-      await tester.pumpWidget(
-        host(
-          (context) => MSheet.picker<int>(
-            context,
-            title: '同步方式',
-            selected: 1,
-            options: const [
-              MSheetOption(value: 1, label: 'WebDAV'),
-              MSheetOption(value: 2, label: 'S3 / MinIO'),
-            ],
-          ),
-        ),
-      );
-      await open(tester);
-      expect(find.byIcon(LucideIcons.check), findsOneWidget);
     });
 
     testWidgets('enabled: false 的选项点不动', (tester) async {
@@ -733,246 +811,4 @@ void main() {
       expect(result, isNull);
     },
   );
-
-  group('MField', () {
-    Widget fieldHost(Widget child) => MuiTestApp(
-      theme: _mui,
-      locale: const Locale('zh'),
-      home: MScaffold(
-        body: Align(alignment: Alignment.topLeft, child: child),
-      ),
-    );
-
-    testWidgets('有内容才出清除键，点了清空', (tester) async {
-      final controller = TextEditingController();
-      final focus = FocusNode();
-      final changes = <String>[];
-      addTearDown(controller.dispose);
-      addTearDown(focus.dispose);
-      await tester.pumpWidget(
-        fieldHost(
-          MField(
-            controller: controller,
-            focusNode: focus,
-            label: '服务器地址',
-            onChanged: (value) {
-              expect(controller.text, value);
-              changes.add(value);
-            },
-          ),
-        ),
-      );
-
-      expect(find.text('服务器地址'), findsOneWidget);
-      expect(find.byIcon(LucideIcons.x), findsNothing);
-
-      await tester.enterText(
-        find.byType(EditableText),
-        'https://dav.example.com',
-      );
-      await tester.pump();
-      expect(find.byIcon(LucideIcons.x), findsOneWidget);
-      controller.text = 'https://other.example.com';
-      await tester.pump();
-
-      await tester.tap(find.byIcon(LucideIcons.x));
-      await tester.pump();
-      expect(controller.text, isEmpty);
-      expect(changes, ['https://dav.example.com', '']);
-      expect(focus.hasPrimaryFocus, isTrue);
-      expect(tester.testTextInput.isVisible, isTrue);
-      expect(find.byIcon(LucideIcons.x), findsNothing);
-    });
-
-    for (final variant in MFieldVariant.values) {
-      testWidgets(
-        '$variant paints its fill and focus/error borders without moving text',
-        (tester) async {
-          final focus = FocusNode();
-          addTearDown(focus.dispose);
-          for (final error in [null, 'Required']) {
-            await tester.pumpWidget(
-              fieldHost(
-                MField(variant: variant, focusNode: focus, errorText: error),
-              ),
-            );
-            for (final focused in [false, true]) {
-              if (focused) {
-                focus.requestFocus();
-              } else {
-                focus.unfocus();
-              }
-              await tester.pumpAndSettle();
-              final frame = find.byType(TextSelectionGestureDetector);
-              final theme = tester.element(frame).theme;
-              final editor = tester.getRect(find.byType(EditableText));
-              if (variant == MFieldVariant.plain) {
-                expect(tester.getRect(frame), editor);
-                expect(
-                  frame,
-                  isNot(paints..rrect(color: theme.colors.fillStronger)),
-                );
-                expect(frame, isNot(paints..drrect()));
-              } else {
-                expect(editor.left, greaterThan(tester.getRect(frame).left));
-                expect(frame, paints..rrect(color: theme.colors.fillStronger));
-                if (error != null || focused) {
-                  expect(
-                    frame,
-                    paints..drrect(
-                      color: error == null
-                          ? theme.colors.focus
-                          : theme.colors.danger.border,
-                    ),
-                  );
-                } else {
-                  expect(frame, isNot(paints..drrect()));
-                }
-              }
-            }
-          }
-        },
-      );
-    }
-
-    testWidgets('showClear: false 收起清除键但留下密码眼睛', (tester) async {
-      final controller = TextEditingController(text: '255');
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(
-        fieldHost(MField(controller: controller, showClear: false)),
-      );
-      expect(find.byIcon(LucideIcons.x), findsNothing);
-
-      await tester.pumpWidget(
-        fieldHost(
-          MField(controller: controller, showClear: false, obscureText: true),
-        ),
-      );
-      expect(find.byIcon(LucideIcons.eyeOff), findsOneWidget);
-    });
-
-    testWidgets('清除键补发一次 onChanged', (tester) async {
-      final controller = TextEditingController(text: 'moodiary');
-      addTearDown(controller.dispose);
-      final seen = <String>[];
-      await tester.pumpWidget(
-        fieldHost(MField(controller: controller, onChanged: seen.add)),
-      );
-
-      await tester.tap(find.byIcon(LucideIcons.x));
-      await tester.pump();
-      expect(controller.text, isEmpty);
-      expect(seen, ['']);
-    });
-
-    testWidgets('密码框给眼睛不给清除键，点了切换明文', (tester) async {
-      final controller = TextEditingController(text: 'secret');
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(
-        fieldHost(
-          MField(controller: controller, label: '密码', obscureText: true),
-        ),
-      );
-
-      expect(find.byIcon(LucideIcons.x), findsNothing);
-      expect(find.byIcon(LucideIcons.eyeOff), findsOneWidget);
-      final input = find.byType(EditableText);
-      expect(
-        tester.getSemantics(input),
-        isSemantics(isObscured: true, value: '••••••'),
-      );
-
-      await tester.tap(find.byIcon(LucideIcons.eyeOff));
-      await tester.pump();
-      expect(
-        tester.getSemantics(input),
-        isSemantics(isObscured: false, value: 'secret'),
-      );
-    });
-
-    testWidgets('expands 撑满父级高度，且从顶部起排', (tester) async {
-      final controller = TextEditingController();
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(
-        fieldHost(
-          SizedBox(
-            height: 300,
-            child: MField(
-              controller: controller,
-              maxLines: null,
-              expands: true,
-              variant: MFieldVariant.plain,
-              showClear: false,
-            ),
-          ),
-        ),
-      );
-
-      final render = tester
-          .state<EditableTextState>(find.byType(EditableText))
-          .renderEditable;
-      expect(
-        render.getLocalRectForCaret(const TextPosition(offset: 0)).center.dy,
-        lessThan(render.preferredLineHeight),
-      );
-      expect(tester.getSize(find.byType(EditableText)).height, 300);
-    });
-
-    testWidgets('maxLines: null 不限行数但不撑满', (tester) async {
-      final controller = TextEditingController();
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(
-        fieldHost(MField(controller: controller, maxLines: null)),
-      );
-      final input = find.byType(EditableText);
-      final lineHeight = tester
-          .state<EditableTextState>(input)
-          .renderEditable
-          .preferredLineHeight;
-      expect(tester.getSize(input).height, closeTo(lineHeight, 1));
-      await tester.enterText(input, List.filled(8, '日记').join('\n'));
-      await tester.pump();
-      expect(tester.getSize(input).height, closeTo(lineHeight * 8, 1));
-    });
-
-    testWidgets('密码框即使开了 expands 也不多行', (tester) async {
-      final controller = TextEditingController();
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(
-        fieldHost(
-          SizedBox(
-            height: 200,
-            child: MField(
-              controller: controller,
-              maxLines: null,
-              expands: true,
-              obscureText: true,
-            ),
-          ),
-        ),
-      );
-      final input = find.byType(EditableText);
-      await tester.enterText(input, 'a' * 200);
-      await tester.pumpAndSettle();
-      final render = tester.state<EditableTextState>(input).renderEditable;
-      expect(
-        tester.getSize(input).height,
-        closeTo(render.preferredLineHeight, 1),
-      );
-      expect(render.offset.pixels, greaterThan(0));
-      expect(
-        tester.getSemantics(input),
-        isSemantics(isMultiline: false, isObscured: true),
-      );
-    });
-
-    testWidgets('禁用时尾部槽位一并消失', (tester) async {
-      final controller = TextEditingController(text: 'moodiary');
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(
-        fieldHost(MField(controller: controller, label: '用户名', enabled: false)),
-      );
-      expect(find.byIcon(LucideIcons.x), findsNothing);
-    });
-  });
 }

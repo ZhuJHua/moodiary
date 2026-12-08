@@ -132,15 +132,13 @@ class Moodiary extends ConsumerWidget {
       onGenerateTitle: (context) => context.l10n.common.appName,
       routerConfig: router,
       builder: (context, child) {
-        return MInputScope(
-          child: MGlassPrivacyOverlay(
-            isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,
-            child: MoodPaletteScope(
-              palette: MoodPalette.fromName(palette),
-              child: ReminderNavigation(
-                child: AppLockObserver(
-                  child: _RouteToastHost(router: router, child: child!),
-                ),
+        return MGlassPrivacyOverlay(
+          isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,
+          child: MoodPaletteScope(
+            palette: MoodPalette.fromName(palette),
+            child: ReminderNavigation(
+              child: AppLockObserver(
+                child: _RouteToastHost(router: router, child: child!),
               ),
             ),
           ),

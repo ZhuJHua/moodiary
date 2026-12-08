@@ -101,7 +101,6 @@ class _AssistantProviderListPageState
     return MScaffold(
       appBar: MAppBar(title: Text(l10n.assistant.modelProviderTitle)),
       fab: MFab(
-        size: .extended,
         heroTag: 'assistantProviderFab',
         onPressed: () => const AssistantProviderPickerRoute().push(context),
         icon: const Icon(LucideIcons.plus),

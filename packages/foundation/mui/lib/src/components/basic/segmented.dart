@@ -97,7 +97,7 @@ class _MSegmentGroupState extends State<MSegmentGroup> {
     // A null height keeps the group content-sized (e.g. icon-over-label
     // segments); the radius then follows the default control tier.
     final height = widget.height;
-    final padding = density.mode == MuiInputMode.pointer ? 2.0 : 4.0;
+    final padding = density.mode == MuiDensityMode.pointer ? 2.0 : 4.0;
     final radius = BorderRadius.circular(
       MuiRadius.forHeight(height ?? density.controlMd),
     );
@@ -284,7 +284,8 @@ class MSegment extends StatelessWidget {
   }
 }
 
-// 跟随所在 MSegment 的前景色（选中 / 禁用）
+/// Follows the foreground color of its enclosing [MSegment] (selected or
+/// disabled).
 class MSegmentText extends StatelessWidget {
   final String text;
   final TextStyle style;
@@ -315,12 +316,13 @@ class MSegmentOption<T> {
   const MSegmentOption({required this.value, required this.label, this.icon});
 }
 
-// 单选的常用形态；多选、混排图标与自定义内容直接组合 MSegmentGroup + MSegment
+/// Single-select segmented control; compose [MSegmentGroup] and [MSegment]
+/// directly for multi-select, mixed icons, or custom content.
 class MSegmentedControl<T> extends StatelessWidget {
   final List<MSegmentOption<T>> options;
   final T selected;
 
-  // 为 null 时整组禁用
+  /// When null, the entire control is disabled.
   final ValueChanged<T>? onChanged;
 
   final double? height;
@@ -338,7 +340,7 @@ class MSegmentedControl<T> extends StatelessWidget {
     final style = context.theme.typography.labelLarge.text;
     final changed = onChanged;
     final density = context.theme.density;
-    final minHeight = density.mode == MuiInputMode.touch
+    final minHeight = density.mode == MuiDensityMode.touch
         ? density.hitTarget
         : density.controlMd;
     final scaledHeight =

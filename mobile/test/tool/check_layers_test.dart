@@ -7,22 +7,34 @@ void main() {
     final keys = layers.muiHeightLiteralKeys('sample.dart', '''
 void build() {
   SizedBox(height: 12);
-  SizedBox(height:\n12);
-  Box(height: (-2.5));
-  Box(height: size);
-  Box(height: 2 * size);
-  Box(minHeight: 5);
-  Box(height: rail ? 36 : null);
-  Box(height: rail ? size : null);
+  const SizedBox(height:\n12);
+  widgets.BoxConstraints.tightFor(height: 48);
+  Container(height: (-2.5));
+  Container(height: size);
+  Container(height: 2 * size);
+  BoxConstraints(minHeight: 5);
+  Container(height: rail ? 36 : null);
+  Container(height: rail ? size : null);
   print('height: 10'); // SizedBox(height: 8)
 }
 ''');
     expect(keys, [
       'sample.dart: SizedBox(height: 12) #1',
       'sample.dart: SizedBox(height: 12) #2',
-      'sample.dart: Box(height: (-2.5)) #1',
-      'sample.dart: Box(height: rail ? 36 : null) #1',
+      'sample.dart: BoxConstraints.tightFor(height: 48) #1',
+      'sample.dart: Container(height: (-2.5)) #1',
+      'sample.dart: Container(height: rail ? 36 : null) #1',
     ]);
+  });
+
+  test('mui height baseline ignores line heights and data dimensions', () {
+    final keys = layers.muiHeightLiteralKeys('sample.dart', '''
+void build() {
+  const TextStyle(height: 1.2);
+  VideoPortSnapshot(height: 0);
+}
+''');
+    expect(keys, isEmpty);
   });
 
   test('manual containers are production violations, not comment matches', () {

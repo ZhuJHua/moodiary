@@ -8,14 +8,12 @@ Widget _host(
   bool enabled = true,
   TextDirection direction = TextDirection.ltr,
 }) => MuiTestApp(
+  disableAnimations: reduced,
   home: Directionality(
     textDirection: direction,
-    child: MediaQuery(
-      data: MediaQueryData(disableAnimations: reduced),
-      child: TickerMode(
-        enabled: enabled,
-        child: Center(child: SizedBox(width: 200, child: bar)),
-      ),
+    child: TickerMode(
+      enabled: enabled,
+      child: Center(child: SizedBox(width: 200, child: bar)),
     ),
   ),
 );
@@ -28,14 +26,12 @@ void main() {
       'empty track under intrinsic dialog constraints (reduced motion: $reduced)',
       (tester) async {
         Widget dialog(double? value) => MuiTestApp(
-          home: MediaQuery(
-            data: MediaQueryData(disableAnimations: reduced),
-            child: Center(
-              child: IntrinsicWidth(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 280),
-                  child: MProgressBar(value: value),
-                ),
+          disableAnimations: reduced,
+          home: Center(
+            child: IntrinsicWidth(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 280),
+                child: MProgressBar(value: value),
               ),
             ),
           ),

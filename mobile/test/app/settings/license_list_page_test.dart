@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_lint/testing.dart';
 import 'package:moodiary_mobile/app/licenses.dart';
 import 'package:moodiary_mobile/app/settings/setting_routes.dart';
 import 'package:moodiary_router/moodiary_router.dart';
@@ -49,9 +51,20 @@ void main() {
   tearDown(LicenseRegistry.reset);
 
   testWidgets(
-    'the registry includes Dart packages, QWeather and native notices',
+    'the registry includes Dart packages, mui notices and native notices',
     (tester) async {
       const manifest = 'assets/licenses/third_party.json';
+      final muiEntries = jsonDecode(
+        File('$repoRoot/packages/foundation/mui/third_party.json')
+            .readAsStringSync(),
+      ) as List;
+      final mergedManifest = jsonEncode([
+        ...muiEntries,
+        {
+          'packages': ['Native library'],
+          'text': 'Native notice',
+        },
+      ]);
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMessageHandler('flutter/assets', (message) async {
         expect(
@@ -63,11 +76,7 @@ void main() {
           ),
           manifest,
         );
-        return ByteData.sublistView(
-          utf8.encode(
-            '[{"packages":["Native library"],"text":"Native notice"}]',
-          ),
-        );
+        return ByteData.sublistView(utf8.encode(mergedManifest));
       });
       try {
         await rootBundle.loadString(manifest);
@@ -81,7 +90,13 @@ void main() {
       registerThirdPartyLicenses();
       await open(tester);
       await tester.pumpAndSettle();
-      for (final name in ['Dart library', 'QWeather Icons', 'Native library']) {
+      for (final name in [
+        'Dart library',
+        'Dosis',
+        'QWeather Icons',
+        'Radix Colors 3.0.0',
+        'Native library',
+      ]) {
         expect(find.text(name), findsOneWidget);
       }
     },

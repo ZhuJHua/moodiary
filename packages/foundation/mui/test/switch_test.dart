@@ -1,10 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/basic/switch.dart' as control;
+import 'package:mui/src/themes/color/oklab.dart';
 import 'package:mui/testing.dart';
 
 final _switch = find.byType(control.MSwitch);
@@ -349,11 +348,6 @@ void main() {
   }
 
   test('on thumb is white unless white misses 3:1 on the track', () {
-    double ratio(Color a, Color b) {
-      final x = a.computeLuminance() + .05, y = b.computeLuminance() + .05;
-      return math.max(x, y) / math.min(x, y);
-    }
-
     for (final brightness in Brightness.values) {
       for (final seed in [null, ...kAccentSwatches]) {
         final colors = buildMuiTheme(
@@ -363,14 +357,14 @@ void main() {
               : MuiAccent.seeded(seed),
         ).colors;
         final thumb = control.onThumbColor(colors);
-        final whiteClears = [
-          colors.accent,
-          colors.accentHover,
-        ].every((track) => ratio(MColors.white, track) >= 3);
+        final whiteClears = [colors.accent, colors.accentHover].every(
+          (track) =>
+              contrastRatio(MColors.white.toARGB32(), track.toARGB32()) >= 3,
+        );
         expect(thumb, whiteClears ? MColors.white : colors.onAccent);
         for (final track in [colors.accent, colors.accentHover]) {
           expect(
-            ratio(thumb, track),
+            contrastRatio(thumb.toARGB32(), track.toARGB32()),
             greaterThanOrEqualTo(3),
             reason: '$brightness $seed',
           );
@@ -415,12 +409,11 @@ void main() {
             // system asks for high contrast.
             final contrasted = theme.isDark || contrastLevel == 1;
             void expectContrast() {
-              double luminance(Color c) =>
-                  Color(c.toARGB32()).computeLuminance();
-              final a = luminance(_thumbDecoration(tester).color!);
-              final b = luminance(_trackColor(tester));
               expect(
-                (math.max(a, b) + .05) / (math.min(a, b) + .05),
+                contrastRatio(
+                  _thumbDecoration(tester).color!.toARGB32(),
+                  _trackColor(tester).toARGB32(),
+                ),
                 greaterThanOrEqualTo(3),
               );
             }

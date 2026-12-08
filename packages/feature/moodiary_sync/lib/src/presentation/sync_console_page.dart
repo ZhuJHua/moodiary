@@ -280,13 +280,10 @@ class _StatusPanel extends ConsumerWidget {
     final busy = ref.watch(syncOperationBusyProvider);
     final bad = configured && status.health.isBad;
 
-    final led = !configured
-        ? scheme.border
-        : bad
-        ? scheme.danger.text
-        : status.health == .reachable
-        ? scheme.success.text
-        : scheme.border;
+    final led = syncHealthColor(
+      scheme,
+      configured ? status.health : .notConfigured,
+    );
     final micro = [
       backend.type.label,
       if (configured) ?syncHealthShort(l10n, status.health),

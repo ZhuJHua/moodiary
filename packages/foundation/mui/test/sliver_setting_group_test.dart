@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
@@ -199,6 +200,106 @@ void main() {
       );
       semantics.dispose();
     });
+
+    testWidgets('触摸密度下同样支持 Alt+方向键排序且手柄常显', (tester) async {
+      await pumpHost(tester);
+      expect(
+        find.byIcon(LucideIcons.gripVertical).hitTestable(),
+        findsNWidgets(3),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(calls, [(0, 1)]);
+      expect(order(tester), ['b', 'a', 'c']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(calls, [(0, 1), (1, 0)]);
+      expect(order(tester), ['a', 'b', 'c']);
+    });
+
+    testWidgets('键盘聚焦无子焦点行时绘制焦点环，触摸点击后隐藏', (tester) async {
+      await pumpHost(tester);
+      BoxBorder? focusRingOf(String label) {
+        final box = tester.widget<DecoratedBox>(
+          find
+              .ancestor(
+                of: find.text(label),
+                matching: find.byWidgetPredicate(
+                  (w) =>
+                      w is DecoratedBox &&
+                      w.position == DecorationPosition.foreground,
+                ),
+              )
+              .first,
+        );
+        return (box.decoration as BoxDecoration).border;
+      }
+
+      expect(focusRingOf('a'), isNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(focusRingOf('a'), isNotNull);
+
+      await tester.tap(find.text('a'));
+      await tester.pump();
+      expect(focusRingOf('a'), isNull);
+    });
+
+    testWidgets(
+      'pointer reorder handles appear on hover and unfurnished rows support Alt+arrows',
+      (tester) async {
+        final items = ['First', 'Second', 'Third'];
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.pointer(),
+            platform: TargetPlatform.macOS,
+            home: MScaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) => CustomScrollView(
+                  slivers: [
+                    MSliverReorderableSettingGroup<String>(
+                      items: List.of(items),
+                      itemBuilder: (_, item, handle) =>
+                          MListTile(title: item, trailing: handle),
+                      onReorder: (from, to) => setState(
+                        () => items.insert(to, items.removeAt(from)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(
+          find.byIcon(LucideIcons.gripVertical).hitTestable(),
+          findsNothing,
+        );
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: const Offset(790, 590));
+        await mouse.moveTo(tester.getCenter(find.text('Second')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byIcon(LucideIcons.gripVertical).hitTestable(),
+          findsOneWidget,
+        );
+        await mouse.removePointer();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        expect(items, ['Second', 'First', 'Third']);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+        await tester.pumpAndSettle();
+        expect(items, ['First', 'Second', 'Third']);
+      },
+    );
   });
 }
 

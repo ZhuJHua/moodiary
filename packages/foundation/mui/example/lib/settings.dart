@@ -60,18 +60,18 @@ class _Settings extends StatelessWidget {
             onSelected: (color) => set(accent: MuiAccent.seeded(color)),
           ),
           const MFormSection('密度'),
-          MSegmentedControl<MuiInputMode?>(
+          MSegmentedControl<MuiDensityMode?>(
             options: const [
               MSegmentOption(value: null, label: '自动'),
-              MSegmentOption(value: MuiInputMode.touch, label: '触摸'),
-              MSegmentOption(value: MuiInputMode.pointer, label: '指针'),
+              MSegmentOption(value: MuiDensityMode.touch, label: '触摸'),
+              MSegmentOption(value: MuiDensityMode.pointer, label: '指针'),
             ],
             selected: value.density?.mode,
             onChanged: (mode) => set(
               density: () => switch (mode) {
                 null => null,
-                MuiInputMode.touch => const MuiDensity.touch(),
-                MuiInputMode.pointer => const MuiDensity.pointer(),
+                MuiDensityMode.touch => const MuiDensity.touch(),
+                MuiDensityMode.pointer => const MuiDensity.pointer(),
               },
             ),
           ),

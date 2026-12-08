@@ -22,68 +22,30 @@ class _CenteredSheetRoute<T> extends RawDialogRoute<T> {
          barrierLabel: labels.modalBarrierDismissLabel,
          transitionDuration:
              style?.duration ?? const Duration(milliseconds: 150),
-         transitionBuilder: (context, animation, _, child) => FadeTransition(
-           opacity: animation.drive(
-             CurveTween(
-               curve: animation.status == AnimationStatus.reverse
-                   ? style?.reverseCurve ?? Curves.easeIn
-                   : style?.curve ?? Curves.easeOut,
+         transitionBuilder: (context, animation, _, child) {
+           if (style == AnimationStyle.noAnimation ||
+               MediaQuery.disableAnimationsOf(context)) {
+             return child;
+           }
+           return FadeTransition(
+             opacity: animation.drive(
+               CurveTween(
+                 curve: animation.status == AnimationStatus.reverse
+                     ? style?.reverseCurve ?? Curves.easeIn
+                     : style?.curve ?? Curves.easeOut,
+               ),
              ),
-           ),
-           child: child,
-         ),
+             child: child,
+           );
+         },
          pageBuilder: (context, _, _) => themes.wrap(
-           Builder(
-             builder: (context) {
-               final insets = MediaQuery.viewInsetsOf(context);
-               final panel = SizedBox(
-                 width: width,
-                 child: Semantics(
-                   namesRoute: true,
-                   explicitChildNodes: true,
-                   label: labels.dialogLabel,
-                   child: MSurface.outlined(
-                     level: .raised,
-                     borderWidth: context.theme.borders.hairline,
-                     radius: context.theme.containerRadius(.modal),
-                     child: DefaultTextStyle(
-                       style: context.theme.typography.bodyMedium.text,
-                       child: Padding(
-                         padding: const EdgeInsets.only(top: _kPanelTopPadding),
-                         child: Builder(builder: builder),
-                       ),
-                     ),
-                   ),
-                 ),
-               );
-               return MPredictiveBack(
-                 child: SafeArea(
-                   child: AnimatedPadding(
-                     duration:
-                         style == AnimationStyle.noAnimation ||
-                             MediaQuery.disableAnimationsOf(context)
-                         ? Duration.zero
-                         : const Duration(milliseconds: 100),
-                     padding:
-                         insets +
-                         const EdgeInsets.symmetric(
-                           horizontal: 40,
-                           vertical: 24,
-                         ),
-                     child: Builder(
-                       builder: (context) => MediaQuery.removeViewInsets(
-                         context: context,
-                         removeLeft: true,
-                         removeTop: true,
-                         removeRight: true,
-                         removeBottom: true,
-                         child: Center(child: panel),
-                       ),
-                     ),
-                   ),
-                 ),
-               );
-             },
+           MPredictiveBack(
+             child: ModalDialogShell(
+               constraints: BoxConstraints.tightFor(width: width),
+               semanticLabel: labels.dialogLabel,
+               disableAnimations: style == AnimationStyle.noAnimation,
+               child: Builder(builder: builder),
+             ),
            ),
          ),
        );
@@ -132,10 +94,12 @@ class _BottomSheetRoute<T> extends PopupRoute<T> {
   bool _closing = false;
   final panelKey = GlobalKey();
 
+  bool get _canDrag => enableDrag && barrierDismissible;
+
   double get panelHeight => panelKey.currentContext?.size?.height ?? 0;
 
   void move(double delta) {
-    if (!isCurrent || _closing || popGestureInProgress) return;
+    if (!_canDrag || !isCurrent || _closing || popGestureInProgress) return;
     final height = panelHeight;
     if (height <= 0) return;
     _tracking = true;
@@ -158,7 +122,7 @@ class _BottomSheetRoute<T> extends PopupRoute<T> {
   }
 
   Future<void> dismiss() async {
-    if (!isCurrent || _closing) return;
+    if (!_canDrag || !isCurrent || _closing) return;
     _closing = true;
     await navigator!.maybePop();
     if (!isActive) return;
@@ -195,7 +159,7 @@ class _BottomSheetRoute<T> extends PopupRoute<T> {
   );
 
   Widget _buildHandle(BuildContext context) {
-    final handle = Semantics(
+    return Semantics(
       button: true,
       label: labels.close,
       onTap: dismiss,
@@ -214,7 +178,6 @@ class _BottomSheetRoute<T> extends PopupRoute<T> {
         ),
       ),
     );
-    return enableDrag ? handle : _draggable(handle);
   }
 
   Widget _buildPanel(BuildContext context) {
@@ -247,7 +210,7 @@ class _BottomSheetRoute<T> extends PopupRoute<T> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (showHandle)
+                if (showHandle && _canDrag)
                   _buildHandle(context)
                 else
                   const SizedBox(height: _topGapWithoutHandle),
@@ -260,7 +223,7 @@ class _BottomSheetRoute<T> extends PopupRoute<T> {
         ),
       ),
     );
-    if (!enableDrag) return panel;
+    if (!_canDrag) return panel;
     return _draggable(
       _SheetScrollHandoff(
         move: move,

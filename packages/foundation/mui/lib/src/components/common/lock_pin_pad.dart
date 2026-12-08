@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
+@visibleForTesting
 const int kPinLength = 4;
 @visibleForTesting
 const Duration kLockPinVerifyDelay = Duration(milliseconds: 120);
@@ -37,7 +38,7 @@ class LockPinPad extends StatefulWidget {
   final ValueChanged<String> onCompleted;
 
   final bool enabled;
-  final bool? autofocus;
+  final bool autofocus;
 
   final LockPinPadController? controller;
 
@@ -50,7 +51,7 @@ class LockPinPad extends StatefulWidget {
     this.onBiometric,
     this.biometricIcon = LucideIcons.fingerprintPattern,
     this.enabled = true,
-    this.autofocus,
+    this.autofocus = false,
     this.controller,
   });
 
@@ -139,9 +140,7 @@ class _LockPinPadState extends State<LockPinPad>
     final displayLarge = context.theme.typography.displayLarge.text;
     final dotSize = displayLarge.fontSize! * displayLarge.height!;
     return Focus(
-      autofocus:
-          widget.autofocus ??
-          context.theme.density.mode == MuiInputMode.pointer,
+      autofocus: widget.autofocus,
       onKeyEvent: (_, event) {
         final keyboard = HardwareKeyboard.instance;
         if (!widget.enabled ||

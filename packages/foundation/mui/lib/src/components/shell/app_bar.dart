@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/basic/m_button.dart' show MIconButtonScope;
@@ -39,16 +38,13 @@ class MAppBar extends StatelessWidget implements PreferredSizeWidget {
     final close = route is PageRoute && route.fullscreenDialog;
     final strings = MuiLocalizations.of(context, allowFallback: true);
     final label = close ? strings.close : strings.back;
-    return MTooltip(
-      message: label,
-      excludeFromSemantics: true,
-      child: MIconButton(
-        icon: Icon(
-          close ? LucideIcons.x : LucideIcons.arrowLeft,
-          semanticLabel: label,
-        ),
-        onPressed: () => Navigator.maybePop(context),
+    return MIconButton(
+      tooltip: label,
+      icon: Icon(
+        close ? LucideIcons.x : LucideIcons.arrowLeft,
+        semanticLabel: label,
       ),
+      onPressed: () => Navigator.maybePop(context),
     );
   }
 
@@ -67,7 +63,7 @@ class MAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final leadingWidget = _resolveLeading(context);
-    final namesRoute = switch (defaultTargetPlatform) {
+    final namesRoute = switch (theme.platform) {
       TargetPlatform.iOS || TargetPlatform.macOS => null,
       _ => true,
     };

@@ -1,11 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart'
-    show LogicalKeyboardKey, MethodCall, SystemChannels;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/routes/page_transitions.dart';
 import 'package:mui/testing.dart';
+
+import 'support/back_gesture.dart';
 
 final _theme = buildMuiTheme(brightness: Brightness.light);
 const _radii = MuiRadii();
@@ -44,25 +45,6 @@ void main() {
       ),
     ),
   );
-
-  Future<void> backGesture(
-    WidgetTester tester,
-    String method, {
-    double progress = 0,
-  }) async {
-    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      SystemChannels.backGesture.name,
-      SystemChannels.backGesture.codec.encodeMethodCall(
-        MethodCall(method, {
-          'touchOffset': const [0.0, 300.0],
-          'progress': progress,
-          'swipeEdge': 0,
-        }),
-      ),
-      (_) {},
-    );
-    await tester.pump();
-  }
 
   Iterable<T> above<T extends Widget>(WidgetTester tester, String page) =>
       tester.widgetList<T>(
@@ -195,7 +177,7 @@ void main() {
   });
 
   group('Android 非手势', () {
-    testWidgets('按钮推入走官方 FadeForwards：只横移四分之一屏并淡入', (tester) async {
+    testWidgets('按钮推入只横移四分之一屏并淡入', (tester) async {
       await tester.pumpWidget(host(TargetPlatform.android));
       final width = tester.getSize(find.byKey(const Key('home'))).width;
 
@@ -227,10 +209,10 @@ void main() {
       await tester.pumpWidget(host(TargetPlatform.android, canPop: false));
       await tester.tap(find.text('push'));
       await tester.pumpAndSettle();
-      await backGesture(tester, 'startBackGesture');
-      await backGesture(tester, 'updateBackGestureProgress', progress: .6);
+      await sendBackGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'updateBackGestureProgress', progress: .6);
       expect(dxOf(tester, 'detail'), 0);
-      await backGesture(tester, 'commitBackGesture');
+      await sendBackGesture(tester, 'commitBackGesture');
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('detail')), findsOneWidget);
     });
@@ -240,8 +222,8 @@ void main() {
       await tester.tap(find.text('push'));
       await tester.pumpAndSettle();
 
-      await backGesture(tester, 'startBackGesture');
-      await backGesture(tester, 'updateBackGestureProgress', progress: 0.4);
+      await sendBackGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'updateBackGestureProgress', progress: 0.4);
 
       expect(dxOf(tester, 'detail'), closeTo(width * 0.4, 0.5));
       expect(dxOf(tester, 'home'), closeTo(-width * 0.6 / 3, 0.5));
@@ -263,9 +245,9 @@ void main() {
       await tester.tap(find.text('push'));
       await tester.pumpAndSettle();
 
-      await backGesture(tester, 'startBackGesture');
-      await backGesture(tester, 'updateBackGestureProgress', progress: 0.4);
-      await backGesture(tester, 'commitBackGesture');
+      await sendBackGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'updateBackGestureProgress', progress: 0.4);
+      await sendBackGesture(tester, 'commitBackGesture');
 
       expect(dxOf(tester, 'detail'), greaterThanOrEqualTo(width * 0.4 - 0.5));
 
@@ -278,9 +260,9 @@ void main() {
       await tester.tap(find.text('push'));
       await tester.pumpAndSettle();
 
-      await backGesture(tester, 'startBackGesture');
-      await backGesture(tester, 'updateBackGestureProgress', progress: 0.3);
-      await backGesture(tester, 'commitBackGesture');
+      await sendBackGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'updateBackGestureProgress', progress: 0.3);
+      await sendBackGesture(tester, 'commitBackGesture');
       await tester.pump(const Duration(milliseconds: 16));
 
       final detail = find.byKey(const Key('detail'));
@@ -309,9 +291,9 @@ void main() {
       await tester.tap(find.text('push'));
       await tester.pumpAndSettle();
 
-      await backGesture(tester, 'startBackGesture');
-      await backGesture(tester, 'updateBackGestureProgress', progress: 0.4);
-      await backGesture(tester, 'cancelBackGesture');
+      await sendBackGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'updateBackGestureProgress', progress: 0.4);
+      await sendBackGesture(tester, 'cancelBackGesture');
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('detail')), findsOneWidget);
@@ -323,8 +305,8 @@ void main() {
       await tester.tap(find.text('push'));
       await tester.pumpAndSettle();
 
-      await backGesture(tester, 'startBackGesture');
-      await backGesture(tester, 'commitBackGesture');
+      await sendBackGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'commitBackGesture');
       await tester.pump(const Duration(milliseconds: 16));
 
       final width = tester.getSize(find.byType(MuiTestApp)).width;
@@ -344,10 +326,10 @@ void main() {
       final at = dxOf(tester, 'detail');
       expect(at, greaterThan(0));
 
-      await backGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'startBackGesture');
       expect(dxOf(tester, 'detail'), closeTo(at, 0.5));
 
-      await backGesture(tester, 'commitBackGesture');
+      await sendBackGesture(tester, 'commitBackGesture');
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('detail')), findsNothing);
     });
@@ -368,8 +350,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await backGesture(tester, 'startBackGesture');
-      await backGesture(tester, 'commitBackGesture');
+      await sendBackGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'commitBackGesture');
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('top')), findsNothing);

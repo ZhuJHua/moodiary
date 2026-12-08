@@ -6,31 +6,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
-Future<void> _pump(WidgetTester tester, {bool scoped = true}) =>
-    tester.pumpWidget(
-      MuiTestApp(
-        density: const MuiDensity.pointer(),
-        builder: (context, child) =>
-            scoped ? MInputScope(child: child!) : child!,
-        home: Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              MTooltip(
-                message: 'Search',
-                shortcut: MKeys.primary(LogicalKeyboardKey.keyK),
-                child: const Text('A'),
-              ),
-              MTooltip(
-                message: 'Next',
-                shortcut: MKeys.primary(LogicalKeyboardKey.keyK),
-                child: const Text('B'),
-              ),
-            ],
+Future<void> _pump(WidgetTester tester) => tester.pumpWidget(
+  MuiTestApp(
+    density: const MuiDensity.pointer(),
+    home: Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          MTooltip(
+            message: 'Search',
+            shortcut: MKeys.primary(LogicalKeyboardKey.keyK),
+            child: const Text('A'),
           ),
-        ),
+          MTooltip(
+            message: 'Next',
+            shortcut: MKeys.primary(LogicalKeyboardKey.keyK),
+            child: const Text('B'),
+          ),
+        ],
       ),
-    );
+    ),
+  ),
+);
 
 void main() {
   testWidgets('a named control can omit its duplicate tooltip semantics', (
@@ -69,24 +66,22 @@ void main() {
     addTearDown(next.dispose);
     await tester.pumpWidget(
       MuiTestApp(
-        home: MInputScope(
-          child: MScaffold(
-            body: Row(
-              children: [
-                MTooltip(
-                  message: 'Search',
-                  child: MIconButton(
-                    onPressed: () {},
-                    icon: const Icon(LucideIcons.search),
-                  ),
+        home: MScaffold(
+          body: Row(
+            children: [
+              MTooltip(
+                message: 'Search',
+                child: MIconButton(
+                  onPressed: () {},
+                  icon: const Icon(LucideIcons.search),
                 ),
-                MInkWell(
-                  focusNode: next,
-                  onTap: () {},
-                  child: const Text('Next'),
-                ),
-              ],
-            ),
+              ),
+              MInkWell(
+                focusNode: next,
+                onTap: () {},
+                child: const Text('Next'),
+              ),
+            ],
           ),
         ),
       ),
@@ -244,30 +239,170 @@ void main() {
     );
   }
 
-  testWidgets('touch long press shows only the message', (tester) async {
-    await _pump(tester);
-    expect(
-      find.descendant(
-        of: find.byType(MTooltip),
-        matching: find.byType(FocusableActionDetector),
-      ),
-      findsNothing,
-    );
-    await tester.longPress(find.text('A'));
-    await tester.pumpAndSettle();
-    final message = find.text('Search', findRichText: true);
-    expect(message, findsOneWidget);
-    expect(find.textContaining('Ctrl+K', findRichText: true), findsNothing);
-  });
-
   testWidgets(
-    'no input scope uses the touch tooltip even with pointer density',
+    'no input scope hides shortcut hints while keeping pointer density sizing',
     (tester) async {
-      await _pump(tester, scoped: false);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xFFFFFFFF),
+          builder: (_, child) => MuiTheme(
+            data: buildMuiTheme(
+              brightness: Brightness.light,
+              density: const MuiDensity.pointer(),
+            ),
+            child: child!,
+          ),
+          pageRouteBuilder: <T>(settings, builder) =>
+              MPageRoute<T>(settings: settings, builder: builder),
+          home: Center(
+            child: MTooltip(
+              message: 'Search',
+              shortcut: MKeys.primary(LogicalKeyboardKey.keyK),
+              child: const Text('A'),
+            ),
+          ),
+        ),
+      );
+      expect(MInputScope.isScoped(tester.element(find.text('A'))), isFalse);
       await tester.longPress(find.text('A'));
       await tester.pumpAndSettle();
-      expect(find.text('Search', findRichText: true), findsOneWidget);
+      final message = find.text('Search', findRichText: true);
+      expect(message, findsOneWidget);
       expect(find.textContaining('Ctrl+K', findRichText: true), findsNothing);
+      final container = tester.widget<Container>(
+        find.ancestor(of: message, matching: find.byType(Container)).first,
+      );
+      expect(container.constraints, const BoxConstraints(minHeight: 24));
+      expect(
+        container.padding,
+        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      );
+      expect(
+        (container.decoration! as BoxDecoration).boxShadow,
+        tester.element(message).theme.elevations.high,
+      );
     },
   );
+
+  testWidgets(
+    'tooltip chrome follows density while shortcut visibility follows live input',
+    (tester) async {
+      // Touch density + mouse hover: touch sizing/no shadow, but shows shortcut.
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: const MuiDensity.touch(),
+          platform: TargetPlatform.windows,
+          home: Center(
+            child: MTooltip(
+              message: 'Search',
+              shortcut: MKeys.primary(
+                LogicalKeyboardKey.keyK,
+                platform: TargetPlatform.windows,
+              ),
+              child: const Text('A'),
+            ),
+          ),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.text('A')));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      final hoverText = find.text('Search  Ctrl+K', findRichText: true);
+      expect(hoverText, findsOneWidget);
+      final touchContainer = tester.widget<Container>(
+        find.ancestor(of: hoverText, matching: find.byType(Container)).first,
+      );
+      expect(touchContainer.constraints, const BoxConstraints(minHeight: 32));
+      expect(
+        touchContainer.padding,
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      );
+      expect((touchContainer.decoration! as BoxDecoration).boxShadow, isNull);
+      await mouse.moveTo(Offset.zero);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      // Pointer density + touch long press: pointer sizing/shadow/font, no shortcut.
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: const MuiDensity.pointer(),
+          platform: TargetPlatform.windows,
+          home: Center(
+            child: MTooltip(
+              message: 'Search',
+              shortcut: MKeys.primary(
+                LogicalKeyboardKey.keyK,
+                platform: TargetPlatform.windows,
+              ),
+              child: const Text('A'),
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.descendant(
+          of: find.byType(MTooltip),
+          matching: find.byType(FocusableActionDetector),
+        ),
+        findsNothing,
+      );
+      await tester.longPress(find.text('A'));
+      await tester.pumpAndSettle();
+      final longPressText = find.text('Search', findRichText: true);
+      expect(longPressText, findsOneWidget);
+      expect(find.textContaining('Ctrl+K', findRichText: true), findsNothing);
+      final pointerContainer = tester.widget<Container>(
+        find
+            .ancestor(of: longPressText, matching: find.byType(Container))
+            .first,
+      );
+      expect(pointerContainer.constraints, const BoxConstraints(minHeight: 24));
+      expect(
+        pointerContainer.padding,
+        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      );
+      expect(
+        (pointerContainer.decoration! as BoxDecoration).boxShadow,
+        tester.element(longPressText).theme.elevations.high,
+      );
+      final rich = tester.widget<RichText>(longPressText);
+      expect(rich.text.style?.fontSize, 12);
+      expect(rich.text.style?.height, 16 / 12);
+    },
+  );
+
+  for (final density in const [MuiDensity.touch(), MuiDensity.pointer()]) {
+    testWidgets(
+      '${density.mode.name} icon button tooltip opens on long press without tapping',
+      (tester) async {
+        var presses = 0;
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: density,
+            home: MScaffold(
+              body: Center(
+                child: MIconButton(
+                  tooltip: 'Star',
+                  icon: const Icon(LucideIcons.star),
+                  onPressed: () => presses++,
+                ),
+              ),
+            ),
+          ),
+        );
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byType(MIconButton)),
+        );
+        await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+        expect(find.text('Star'), findsOneWidget);
+        await gesture.up();
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(presses, 0);
+      },
+    );
+  }
 }

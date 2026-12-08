@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:fast_crypto/src/rust/frb_generated.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -446,6 +446,63 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'resolveDecryptedRemote without local keyfile focuses cancel rather than turn-off',
+    (tester) async {
+      KVStore.installForTesting(MemoryKVStorage());
+      SecureKVStore.installForTesting(MemorySecureKVStorage());
+      SyncKeyManager.resetForTest();
+      final guard = SyncOperationGuard();
+      final logger = SyncLogger.memory();
+      addTearDown(KVStore.resetForTesting);
+      addTearDown(SecureKVStore.resetForTesting);
+      addTearDown(SyncKeyManager.resetForTest);
+      addTearDown(guard.dispose);
+      addTearDown(logger.dispose);
+      final backend = _ClaimBackend();
+      late WidgetRef ref;
+      late BuildContext context;
+      final navigatorKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [syncLoggerProvider.overrideWithValue(logger)],
+          child: MuiTestApp(
+            navigatorKey: navigatorKey,
+            builder: (_, child) =>
+                MToastHost(navigatorKey: navigatorKey, child: child!),
+            home: Consumer(
+              builder: (ctx, widgetRef, _) {
+                context = ctx;
+                ref = widgetRef;
+                return const SizedBox.expand();
+              },
+            ),
+          ),
+        ),
+      );
+      final repair = guard.tryWithOperation(
+        (operation) => resolveDecryptedRemote(
+          context: context,
+          ref: ref,
+          operation: operation,
+          backend: backend,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.sync.keyRemoteDecryptedEncrypt), findsNothing);
+      expect(find.text(l10n.sync.keyRemoteDecryptedTurnOff), findsOneWidget);
+      expect(
+        Focus.of(tester.element(find.text(l10n.sync.keyNotNow)))
+            .hasPrimaryFocus,
+        isTrue,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(await repair, isFalse);
     },
   );
 

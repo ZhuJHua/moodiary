@@ -112,20 +112,19 @@ class MoodiaryPickerViewerDelegate extends _Delegate {
               return const SizedBox.shrink();
             }
             void toggle() => onChangingSelected(context, asset, selected);
-            return Semantics(
-              button: true,
-              selected: selected,
-              label: selected
-                  ? context.l10n.picker.a11yUnselect
-                  : context.l10n.picker.a11ySelect,
-              onTap: toggle,
-              excludeSemantics: true,
-              child: Align(
-                alignment: .centerEnd,
-                child: MHitTarget(
+            return Align(
+              alignment: .centerEnd,
+              child: Semantics(
+                selected: selected,
+                label: selected
+                    ? context.l10n.picker.a11yUnselect
+                    : context.l10n.picker.a11ySelect,
+                child: MInkWell(
                   onTap: toggle,
-                  tapPadding: const .all(12),
-                  child: MSelectMark(selected: selected, size: 24),
+                  child: Padding(
+                    padding: const .all(12),
+                    child: MSelectMark(selected: selected, size: 24),
+                  ),
                 ),
               ),
             );

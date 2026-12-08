@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 import 'package:mui_example/kit.dart';
 
@@ -19,6 +20,7 @@ class _SelectionState extends State<Selection> {
   var _count = 8.0;
   var _seek = .3;
   var _seeking = false;
+  var _showSeekFocus = false;
   final _removable = ['散步', '读书', '雨天'];
 
   Future<void> _slowToggle(bool next) async {
@@ -135,31 +137,7 @@ class _SelectionState extends State<Selection> {
           MSlider.compact(value: _slider),
         ],
       ),
-      Section(
-        'MSeekLine',
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              void seek(Offset position, {bool seeking = true}) => setState(() {
-                _seeking = seeking;
-                _seek = (position.dx / constraints.maxWidth).clamp(0, 1);
-              });
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (d) => seek(d.localPosition, seeking: false),
-                onHorizontalDragStart: (d) => seek(d.localPosition),
-                onHorizontalDragUpdate: (d) => seek(d.localPosition),
-                onHorizontalDragEnd: (_) => setState(() => _seeking = false),
-                child: MSeekLine(
-                  value: _seek,
-                  pressed: _seeking,
-                  label: '${(_seek * 100).round()}%',
-                ),
-              );
-            },
-          ),
-        ],
-      ),
+      Section('MSeekLine', children: [_seekDemo()]),
       Section(
         'MSelectMark',
         children: [
@@ -172,4 +150,69 @@ class _SelectionState extends State<Selection> {
       ),
     ],
   );
+
+  void _updateSeek(double value, {bool pressed = false}) => setState(() {
+    _seek = value.clamp(0, 1);
+    _seeking = pressed;
+  });
+
+  String _percent(double value) => '${(value * 100).round()}%';
+
+  Widget _seekDemo() {
+    final higher = (_seek + .05).clamp(0.0, 1.0);
+    final lower = (_seek - .05).clamp(0.0, 1.0);
+    void increase() => _updateSeek(higher);
+    void decrease() => _updateSeek(lower);
+    void finish() => setState(() => _seeking = false);
+
+    return Semantics(
+      slider: true,
+      label: '播放进度',
+      value: _percent(_seek),
+      increasedValue: _percent(higher),
+      decreasedValue: _percent(lower),
+      onIncrease: increase,
+      onDecrease: decrease,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.arrowRight): increase,
+          const SingleActivator(LogicalKeyboardKey.arrowUp): increase,
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): decrease,
+          const SingleActivator(LogicalKeyboardKey.arrowDown): decrease,
+        },
+        child: FocusableActionDetector(
+          onShowFocusHighlight: (value) =>
+              setState(() => _showSeekFocus = value),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              double fraction(Offset position) =>
+                  position.dx / constraints.maxWidth;
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onTapUp: (d) {
+                  Focus.of(context).requestFocus();
+                  _updateSeek(fraction(d.localPosition));
+                },
+                onHorizontalDragStart: (d) {
+                  Focus.of(context).requestFocus();
+                  _updateSeek(fraction(d.localPosition), pressed: true);
+                },
+                onHorizontalDragUpdate: (d) =>
+                    _updateSeek(fraction(d.localPosition), pressed: true),
+                onHorizontalDragEnd: (_) => finish(),
+                onHorizontalDragCancel: finish,
+                child: MSeekLine(
+                  value: _seek,
+                  pressed: _seeking,
+                  label: _percent(_seek),
+                  outline: _showSeekFocus ? context.theme.colors.focus : null,
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
 }

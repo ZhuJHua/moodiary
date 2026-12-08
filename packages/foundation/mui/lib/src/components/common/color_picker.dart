@@ -15,18 +15,6 @@ const List<Color> kColorSwatches = [
   Color(0xFF45465E),
 ];
 
-/// Radix step 9 swatches. Gray has its own neutral accent.
-const List<Color> kAccentSwatches = [
-  Color(0xFFE5484D),
-  Color(0xFFF76B15),
-  Color(0xFFFFC53D),
-  Color(0xFF30A46C),
-  Color(0xFF12A594),
-  Color(0xFF0090FF),
-  Color(0xFF3E63DD),
-  Color(0xFF6E56CF),
-];
-
 abstract final class MColorPicker {
   static Future<Color?> show(
     BuildContext context, {
@@ -38,8 +26,17 @@ abstract final class MColorPicker {
       title: context.muiL10n.colorPickerTitle,
       content: _ColorPickerContent(draft: draft),
       actions: [
-        MAction(label: context.muiL10n.cancel, value: false),
-        MAction(label: context.muiL10n.ok, value: true, isPrimary: true),
+        MAction(
+          label: context.muiL10n.cancel,
+          value: false,
+          role: MActionRole.cancel,
+        ),
+        MAction(
+          label: context.muiL10n.ok,
+          value: true,
+          role: MActionRole.confirm,
+          isPrimary: true,
+        ),
       ],
     );
     return confirmed == true ? draft.color : null;
@@ -158,7 +155,7 @@ class _ColorPickerContentState extends State<_ColorPickerContent> {
         ),
         const SizedBox(height: 14),
         _buildFields(),
-        if (context.theme.density.mode == MuiInputMode.pointer) ...[
+        if (context.theme.density.mode == MuiDensityMode.pointer) ...[
           const SizedBox(height: 12),
           MSwatchRow(selected: widget.draft.color, onSelected: _commitColor),
         ],
@@ -190,7 +187,7 @@ class _ColorPickerContentState extends State<_ColorPickerContent> {
               ],
               maxLength: 6,
               onChanged: (text) {
-                final parsed = parseHexColor(text);
+                final parsed = _parseHexColor(text);
                 if (parsed != null) _commitColor(parsed);
               },
             ),
@@ -417,7 +414,7 @@ class _PickerField extends StatelessWidget {
       focusNode: focusNode,
       label: label,
       maxLength: maxLength,
-      minHeight: context.theme.density.mode == MuiInputMode.pointer
+      minHeight: context.theme.density.mode == MuiDensityMode.pointer
           ? context.theme.density.fieldMin
           : 42,
       keyboardType: label == 'HEX' ? null : .number,
@@ -440,7 +437,7 @@ class _ModeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
     final density = context.theme.density;
-    final height = density.mode == MuiInputMode.pointer
+    final height = density.mode == MuiDensityMode.pointer
         ? density.fieldMin
         : 42.0;
     final radius = BorderRadius.circular(MuiRadius.forHeight(height));
@@ -520,7 +517,7 @@ class _MSwatchRowState extends State<MSwatchRow> {
     final swatches = widget.swatches;
     final selected = widget.selected;
     final density = context.theme.density;
-    final pointer = density.mode == MuiInputMode.pointer;
+    final pointer = density.mode == MuiDensityMode.pointer;
     final maxSize = pointer ? density.controlMd : density.hitTarget;
     while (_nodes.length < swatches.length) {
       _nodes.add(FocusNode());
@@ -563,7 +560,6 @@ class _MSwatchRowState extends State<MSwatchRow> {
           ),
       ],
     );
-    if (!pointer) return row;
     void move(int direction) {
       final current = _nodes.indexWhere((node) => node.hasPrimaryFocus);
       if (current >= 0) {
@@ -590,7 +586,7 @@ class _MSwatchRowState extends State<MSwatchRow> {
   }
 }
 
-Color? parseHexColor(String raw) {
+Color? _parseHexColor(String raw) {
   var text = raw.trim().replaceAll(RegExp(r'[\s#＃]'), '');
   if (text.length > 1 && text[0] == '0' && (text[1] == 'x' || text[1] == 'X')) {
     text = text.substring(2);

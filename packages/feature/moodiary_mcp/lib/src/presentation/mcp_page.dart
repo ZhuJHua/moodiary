@@ -425,7 +425,12 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
         icon: LucideIcons.key,
         actions: [
           MAction(label: l10n.mcpTokenRegenerate, value: .regenerate),
-          MAction(label: l10n.mcpCopy, value: .copy, isPrimary: true),
+          MAction(
+            label: l10n.mcpCopy,
+            role: .confirm,
+            value: .copy,
+            isPrimary: true,
+          ),
         ],
         child: Container(
           padding: const .all(12),

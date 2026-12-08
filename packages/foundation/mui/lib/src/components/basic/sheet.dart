@@ -1,61 +1,46 @@
 import 'package:flutter/gestures.dart' show Drag, Velocity, VelocityTracker;
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/action_bar.dart' show MActionBar;
+import 'package:mui/src/components/basic/dialog_presentation.dart';
 import 'package:mui/src/components/basic/icon_disc.dart';
 import 'package:mui/src/foundation/back_gesture.dart';
 
 part 'sheet_routes.dart';
 part 'sheet_scroll.dart';
 
+const double _kSheetDefaultWidth = 560;
+const double _kSheetOptionsWidth = 400;
 const double _kSheetActionHeight = 52;
 const double _kSheetActionGap = 12;
 const double _kSheetPadding = 20;
 const double _kPanelTopPadding = 16;
 
 abstract final class MSheet {
+  /// Shows a modal sheet (bottom sheet in touch density, centered dialog in
+  /// pointer density).
+  ///
+  /// Desktop dialog top spacing is supplied by [MSheetScaffold]; custom
+  /// non-scaffold builders own their own top padding.
   static Future<T?> show<T>(
     BuildContext context, {
     required WidgetBuilder builder,
-    Object? anchor,
     bool showHandle = true,
-    double width = 560,
+    double width = _kSheetDefaultWidth,
     AnimationStyle? animationStyle,
     bool barrierDismissible = true,
     bool enableDrag = true,
   }) {
-    final windowClass = MWindowClass.of(context);
+    final pointer = context.theme.density.mode == MuiDensityMode.pointer;
     final style = MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
         : animationStyle;
-    if (windowClass.isAtLeast(.expanded) && anchor != null) {
-      return MPopover.show<T>(
-        context,
-        anchor: anchor,
-        rootNavigator: true,
-        animationStyle: style,
-        barrierDismissible: barrierDismissible,
-        builder: (context) => MPredictiveBack(
-          child: Semantics(
-            namesRoute: true,
-            explicitChildNodes: true,
-            label: MuiLocalizations.of(
-              context,
-              allowFallback: true,
-            ).dialogLabel,
-            child: Padding(
-              padding: const EdgeInsets.only(top: _kPanelTopPadding),
-              child: SizedBox(width: width, child: builder(context)),
-            ),
-          ),
-        ),
-      );
-    }
     final navigator = Navigator.of(context, rootNavigator: true);
     final themes = InheritedTheme.capture(from: context, to: navigator.context);
     final labels = MuiLocalizations.of(context, allowFallback: true);
     final scrim = context.theme.colors.scrim.withValues(
       alpha: context.theme.states.barrierOpacity,
     );
-    if (windowClass.isAtLeast(.medium)) {
+    if (pointer) {
       return navigator.push(
         _CenteredSheetRoute<T>(
           themes: themes,
@@ -84,7 +69,6 @@ abstract final class MSheet {
 
   static Future<T?> notice<T>(
     BuildContext context, {
-    Object? anchor,
     required String title,
     String? subtitle,
     IconData? icon,
@@ -95,7 +79,6 @@ abstract final class MSheet {
   }) {
     return MSheet.show<T>(
       context,
-      anchor: anchor,
       builder: (sheetContext) => MSheetScaffold<T>(
         title: title,
         subtitle: subtitle,
@@ -126,7 +109,6 @@ abstract final class MSheet {
   /// A choice list: every row carries a select mark and [selected] is marked.
   static Future<T?> picker<T>(
     BuildContext context, {
-    Object? anchor,
     required String title,
     String? subtitle,
     IconData? icon,
@@ -136,7 +118,6 @@ abstract final class MSheet {
     Widget? footer,
   }) => _options<T>(
     context,
-    anchor: anchor,
     title: title,
     subtitle: subtitle,
     icon: icon,
@@ -149,7 +130,6 @@ abstract final class MSheet {
   /// An action list (share as, open with): plain rows, no select marks.
   static Future<T?> actions<T>(
     BuildContext context, {
-    Object? anchor,
     required String title,
     String? subtitle,
     IconData? icon,
@@ -158,7 +138,6 @@ abstract final class MSheet {
     Widget? footer,
   }) => _options<T>(
     context,
-    anchor: anchor,
     title: title,
     subtitle: subtitle,
     icon: icon,
@@ -170,7 +149,6 @@ abstract final class MSheet {
 
   static Future<T?> _options<T>(
     BuildContext context, {
-    required Object? anchor,
     required String title,
     required String? subtitle,
     required IconData? icon,
@@ -181,12 +159,17 @@ abstract final class MSheet {
   }) {
     return MSheet.show<T>(
       context,
-      anchor: anchor,
+      width: _kSheetOptionsWidth,
       builder: (sheetContext) => MSheetScaffold<T>(
         title: title,
         subtitle: subtitle,
         icon: icon,
-        actions: [MAction(label: cancelLabel ?? sheetContext.muiL10n.cancel)],
+        actions: [
+          MAction(
+            label: cancelLabel ?? sheetContext.muiL10n.cancel,
+            role: .cancel,
+          ),
+        ],
         child: Column(
           crossAxisAlignment: .stretch,
           mainAxisSize: .min,
@@ -316,11 +299,18 @@ class MSheetScaffold<T> extends StatelessWidget {
     final scheme = context.theme.colors;
     final typography = context.theme.typography;
     final hasHeader = title != null || subtitle != null || icon != null;
-    final pointer = context.theme.density.mode == MuiInputMode.pointer;
+    final pointer = context.theme.density.mode == MuiDensityMode.pointer;
 
     final header = hasHeader
         ? Padding(
-            padding: .symmetric(horizontal: foldHeader ? 0 : _kSheetPadding),
+            padding: foldHeader
+                ? EdgeInsets.zero
+                : EdgeInsets.fromLTRB(
+                    _kSheetPadding,
+                    pointer ? _kPanelTopPadding : 0,
+                    _kSheetPadding,
+                    0,
+                  ),
             child: Row(
               children: [
                 if (icon != null) ...[
@@ -366,7 +356,11 @@ class MSheetScaffold<T> extends StatelessWidget {
 
     final padding = EdgeInsets.fromLTRB(
       _kSheetPadding,
-      hasHeader && !foldHeader ? 16 : 8,
+      hasHeader && !foldHeader
+          ? 16
+          : pointer
+          ? _kPanelTopPadding
+          : 8,
       _kSheetPadding,
       actions.isEmpty ? 16 : 12,
     );

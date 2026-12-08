@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/glass/glass_nav_bar.dart' as glass;
+import 'package:mui/src/themes/color/oklab.dart';
 import 'package:mui/testing.dart';
 
 const _destinations = [
@@ -81,7 +82,7 @@ void main() {
             ],
             selectedIndex: 0,
             onDestinationSelected: (_) {},
-            action: MGlassNavAction(
+            action: MNavAction(
               icon: const Icon(LucideIcons.plus),
               tooltip: 'Write',
               onPressed: () {},
@@ -105,11 +106,6 @@ void main() {
   });
 
   test('selected glass label clears 4.5:1 on the indicator pill', () {
-    double ratio(Color a, Color b) {
-      final x = a.computeLuminance() + .05, y = b.computeLuminance() + .05;
-      return x > y ? x / y : y / x;
-    }
-
     for (final brightness in Brightness.values) {
       for (final seed in [null, ...kAccentSwatches]) {
         final colors = buildMuiTheme(
@@ -123,7 +119,10 @@ void main() {
           colors.background,
         );
         expect(
-          ratio(glass.selectedLabelColor(colors), pill),
+          contrastRatio(
+            glass.selectedLabelColor(colors).toARGB32(),
+            pill.toARGB32(),
+          ),
           greaterThanOrEqualTo(4.5),
           reason: '$brightness $seed',
         );
@@ -142,7 +141,7 @@ void main() {
               selectedIndex: 0,
               onDestinationSelected: (_) {},
               collapsed: collapsed,
-              newAction: MGlassNavAction(
+              newAction: MNavAction(
                 icon: const Icon(LucideIcons.plus),
                 tooltip: 'Write',
                 onPressed: () {},
@@ -169,9 +168,8 @@ void main() {
       await tester.pumpWidget(
         MuiTestApp(
           density: const MuiDensity.pointer(),
-          builder: (_, child) => MInputScope(
-            child: Directionality(textDirection: direction, child: child!),
-          ),
+          builder: (_, child) =>
+              Directionality(textDirection: direction, child: child!),
           home: Align(
             alignment: AlignmentDirectional.topStart,
             child: MSidebar(
@@ -271,22 +269,20 @@ void main() {
     var selected = -1;
     await tester.pumpWidget(
       MuiTestApp(
-        home: MInputScope(
-          child: Row(
-            children: [
-              MNavRail(
-                destinations: _destinations,
-                selectedIndex: 0,
-                onDestinationSelected: (index) => selected = index,
-                newAction: MGlassNavAction(
-                  icon: const Text('+'),
-                  tooltip: 'New',
-                  onPressed: () {},
-                ),
+        home: Row(
+          children: [
+            MNavRail(
+              destinations: _destinations,
+              selectedIndex: 0,
+              onDestinationSelected: (index) => selected = index,
+              newAction: MNavAction(
+                icon: const Text('+'),
+                tooltip: 'New',
+                onPressed: () {},
               ),
-              MButton(variant: .plain, onPressed: () {}, label: 'After'),
-            ],
-          ),
+            ),
+            MButton(variant: .plain, onPressed: () {}, label: 'After'),
+          ],
         ),
       ),
     );
@@ -333,18 +329,16 @@ void main() {
   ) async {
     Future<void> show(bool collapsed, double scale) => tester.pumpWidget(
       MuiTestApp(
-        home: MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: MSidebar(
-              destinations: _destinations,
-              selectedIndex: 0,
-              onDestinationSelected: (_) {},
-              groupHeadings: const {0: 'Library'},
-              footer: const Text('Settings'),
-              collapsed: collapsed,
-            ),
+        textScaler: TextScaler.linear(scale),
+        home: Align(
+          alignment: Alignment.centerLeft,
+          child: MSidebar(
+            destinations: _destinations,
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+            groupHeadings: const {0: 'Library'},
+            footer: const Text('Settings'),
+            collapsed: collapsed,
           ),
         ),
       ),
@@ -379,7 +373,8 @@ void main() {
         ),
       );
       final splitter = find.byType(MSplitter);
-      expect(tester.getSize(splitter).width, 8);
+      expect(tester.getSize(splitter).width, MSplitter.hitWidth);
+      expect(MSplitter.hitWidth, greaterThanOrEqualTo(16));
       expect(
         tester
             .getSize(
@@ -402,6 +397,89 @@ void main() {
       await tester.tap(splitter);
       await tester.pump(const Duration(milliseconds: 300));
       expect(widths.last, 320);
+    },
+  );
+
+  testWidgets(
+    'widened splitter strip accepts off-center touch drag without intercepting adjacent pane taps',
+    (tester) async {
+      final widths = <double>[];
+      var listTaps = 0;
+      var detailTaps = 0;
+      await tester.pumpWidget(
+        MuiTestApp(
+          home: MListDetail(
+            list: Align(
+              alignment: Alignment.centerRight,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => listTaps++,
+                child: const SizedBox(
+                  key: ValueKey('list-edge'),
+                  width: 32,
+                  height: 60,
+                ),
+              ),
+            ),
+            detail: Align(
+              alignment: Alignment.centerLeft,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => detailTaps++,
+                child: const SizedBox(
+                  key: ValueKey('detail-edge'),
+                  width: 32,
+                  height: 60,
+                ),
+              ),
+            ),
+            onListWidthChanged: widths.add,
+          ),
+        ),
+      );
+
+      final splitter = find.byType(MSplitter);
+      final center = tester.getCenter(splitter);
+      // 7px off-center is inside the widened 20px strip, outside the 8px mouse core.
+      final leftWing = center - const Offset(7, 0);
+      final rightWing = center + const Offset(7, 0);
+
+      // Tapping and clicking adjacent edge controls inside the outer wings still hits them.
+      await tester.tapAt(leftWing);
+      await tester.tapAt(leftWing, kind: PointerDeviceKind.mouse);
+      await tester.tapAt(rightWing);
+      await tester.pump();
+      expect(listTaps, 2);
+      expect(detailTaps, 1);
+
+      // Mouse drag starting in the outer wing (outside the 8px cursor core)
+      // does not steal drags from adjacent pane content.
+      await tester.dragFrom(
+        rightWing,
+        const Offset(40, 0),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      expect(widths, isEmpty);
+
+      // Mouse drag inside the 8px cursor core resizes the splitter.
+      await tester.dragFrom(
+        center,
+        const Offset(20, 0),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      expect(widths, isNotEmpty);
+      final afterMouse = widths.last;
+      expect(afterMouse, greaterThan(320));
+
+      // Touch horizontal drag starting in the outer wing resizes the splitter.
+      await tester.dragFrom(
+        tester.getCenter(splitter) + const Offset(7, 0),
+        const Offset(40, 0),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(widths.last, greaterThan(afterMouse));
     },
   );
 
@@ -500,74 +578,6 @@ void main() {
     },
   );
 
-  testWidgets('density debounces recent input and freezes during gestures', (
-    tester,
-  ) async {
-    final published = <MuiDensity>[];
-    Future<void> show() => tester.pumpWidget(
-      MuiTestApp(
-        builder: (context, child) =>
-            MAdaptiveRoot(onDensityChanged: published.add, child: child!),
-        home: const SizedBox.expand(),
-      ),
-    );
-    const delay = Duration(milliseconds: 300);
-    const touch = MuiDensity.touch();
-    const pointer = MuiDensity.pointer();
-    await show();
-    await tester.pump(delay);
-    expect(published, [touch]);
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    const point = Offset(40, 40);
-    await mouse.addPointer(location: point);
-    await mouse.moveTo(point + const Offset(1, 0));
-    await tester.pump(delay);
-    expect(published, [touch]);
-    final trackpad = await tester.createGesture(
-      kind: PointerDeviceKind.trackpad,
-    );
-    await trackpad.panZoomStart(point);
-    await trackpad.panZoomUpdate(point, pan: const Offset(5, 0), scale: 1.2);
-    await trackpad.panZoomEnd();
-    await tester.pump(delay);
-    expect(published, [touch]);
-    void scroll() => tester.binding.handlePointerEvent(
-      const PointerScrollEvent(position: point, scrollDelta: Offset(0, 10)),
-    );
-    scroll();
-    await tester.pump(delay);
-    expect(published, [touch, pointer]);
-    final pen = await tester.createGesture(kind: PointerDeviceKind.stylus);
-    await pen.addPointer(location: point);
-    await pen.moveTo(point + const Offset(2, 0));
-    await tester.pump(delay);
-    expect(published, [touch, pointer]);
-    await pen.down(point);
-    await pen.up();
-    await pen.removePointer();
-    await tester.pump(delay);
-    expect(published, [touch, pointer]);
-    await tester.tapAt(point);
-    await tester.pump(delay);
-    expect(published, [touch, pointer, touch]);
-    await mouse.down(point);
-    await tester.pump(delay);
-    expect(published, [touch, pointer, touch]);
-    await mouse.up();
-    await tester.pump(delay);
-    expect(published, [touch, pointer, touch, pointer]);
-    await tester.tapAt(point);
-    await tester.pump(const Duration(milliseconds: 100));
-    await mouse.down(point);
-    await mouse.up();
-    await tester.pump(delay);
-    expect(published, [touch, pointer, touch, pointer]);
-    await tester.tapAt(point);
-    await tester.pump(delay);
-    expect(published, [touch, pointer, touch, pointer, touch]);
-    await mouse.removePointer();
-  });
-
   testWidgets(
     'compact request preserves the mounted detail while the host collapses its sidebar',
     (tester) async {
@@ -607,50 +617,9 @@ void main() {
       expect(collapsed, isTrue);
       expect(find.byType(MNavRail), findsOneWidget);
       expect(detailKey.currentContext, same(original));
-      expect(tester.getSize(find.byType(MSplitter)).width, 8);
+      expect(tester.getSize(find.byType(MSplitter)).width, MSplitter.hitWidth);
     },
   );
-
-  test('only density projections skip theme animation', () {
-    final touch = buildMuiTheme(brightness: .light);
-    final pointer = buildMuiTheme(
-      brightness: .light,
-      density: const MuiDensity.pointer(),
-    );
-    expect(
-      MuiThemeAnimation.forDensityChange(touch, pointer),
-      const AnimationStyle(duration: Duration.zero),
-    );
-    expect(MuiThemeAnimation.forDensityChange(touch, touch), isNull);
-    final otherPlatform = touch.platform == TargetPlatform.macOS
-        ? TargetPlatform.iOS
-        : TargetPlatform.macOS;
-    expect(
-      MuiThemeAnimation.forDensityChange(
-        touch,
-        pointer.copyWith(platform: otherPlatform),
-      ),
-      isNull,
-    );
-    expect(
-      MuiThemeAnimation.forDensityChange(
-        touch,
-        buildMuiTheme(brightness: .dark, density: const MuiDensity.pointer()),
-      ),
-      isNull,
-    );
-    expect(
-      MuiThemeAnimation.forDensityChange(
-        touch,
-        buildMuiTheme(
-          brightness: .light,
-          density: const MuiDensity.pointer(),
-          accent: const MuiAccent.seeded(Color(0xFFF44336)),
-        ),
-      ),
-      isNull,
-    );
-  });
 
   testWidgets('navigation paints into the safe area and tints its action', (
     tester,
@@ -669,7 +638,7 @@ void main() {
                 destinations: _destinations,
                 selectedIndex: 0,
                 onDestinationSelected: (_) {},
-                newAction: MGlassNavAction(
+                newAction: MNavAction(
                   icon: const Icon(LucideIcons.plus),
                   onPressed: () {},
                 ),
@@ -695,6 +664,39 @@ void main() {
     expect(IconTheme.of(plus).color, plus.theme.colors.onAccent);
     expect(tester.getSize(find.byIcon(LucideIcons.plus)), const Size(20, 20));
     expect(tester.getSize(find.byIcon(LucideIcons.search)).height, 20);
+    await tester.pumpWidget(
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        home: Row(
+          children: [
+            MSidebar(
+              destinations: _destinations,
+              selectedIndex: 0,
+              onDestinationSelected: (_) {},
+              newAction: const MNavAction(
+                icon: Icon(LucideIcons.plus),
+                tooltip: 'New',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    final disabledPlus = tester.element(find.byIcon(LucideIcons.plus));
+    expect(
+      IconTheme.of(disabledPlus).color,
+      disabledPlus.theme.disabledForeground,
+    );
+    final disabledBox = tester.widget<Container>(
+      find.ancestor(
+        of: find.byIcon(LucideIcons.plus),
+        matching: find.byType(Container),
+      ),
+    );
+    expect(
+      (disabledBox.decoration! as BoxDecoration).color,
+      disabledPlus.theme.disabledFill,
+    );
   });
 
   testWidgets('an expanded sidebar only hints destinations with a shortcut', (
@@ -703,12 +705,10 @@ void main() {
     await tester.pumpWidget(
       MuiTestApp(
         density: const MuiDensity.pointer(),
-        home: MInputScope(
-          child: MSidebar(
-            destinations: _destinations,
-            selectedIndex: 0,
-            onDestinationSelected: (_) {},
-          ),
+        home: MSidebar(
+          destinations: _destinations,
+          selectedIndex: 0,
+          onDestinationSelected: (_) {},
         ),
       ),
     );

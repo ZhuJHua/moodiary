@@ -10,12 +10,10 @@ export 'src/route_observer.dart';
 
 GoRoute moodiaryRoute({
   required String path,
-  String? name,
   required GoRouterWidgetBuilder builder,
   bool allowSnapshotting = true,
 }) => GoRoute(
   path: path,
-  name: name,
   pageBuilder: (_, state) => moodiaryPage(
     state,
     builder: builder,
@@ -30,10 +28,6 @@ MPage<Object?> moodiaryPage(
 }) => MPage<Object?>(
   key: state.pageKey,
   name: state.name ?? state.path,
-  arguments: <String, String>{
-    ...state.pathParameters,
-    ...state.uri.queryParameters,
-  },
   restorationId: state.pageKey.value,
   allowSnapshotting: allowSnapshotting,
   child: Builder(builder: (context) => builder(context, state)),

@@ -41,13 +41,13 @@ class MuiFontConfig with MuiValue {
   List<Object?> get props => [family, wghtAxis];
 }
 
-enum MuiWeight {
+enum _MuiWeight {
   regular(FontWeight.w400),
   medium(FontWeight.w500),
   semiBold(FontWeight.w600),
   bold(FontWeight.w700);
 
-  const MuiWeight(this.value);
+  const _MuiWeight(this.value);
 
   final FontWeight value;
 
@@ -89,7 +89,7 @@ class MuiTextRole {
   TextStyle get onMedia => withColor(_colors.onMedia);
 }
 
-const Map<String, MuiWeight> _weights = {
+const Map<String, _MuiWeight> _weights = {
   'displayLarge': .regular,
   'displayMedium': .regular,
   'displaySmall': .regular,
@@ -125,8 +125,8 @@ const Map<String, (double, double, double)> _geometry = {
   'labelSmall': (11, 1.45, 0.5),
 };
 
-MuiWeight _emphasisOf(double baseSize) =>
-    baseSize >= 22 ? MuiWeight.bold : MuiWeight.semiBold;
+_MuiWeight _emphasisOf(double baseSize) =>
+    baseSize >= 22 ? _MuiWeight.bold : _MuiWeight.semiBold;
 
 String _platformFamily(double baseSize, TargetPlatform platform) =>
     switch (platform) {
@@ -141,7 +141,7 @@ String _platformFamily(double baseSize, TargetPlatform platform) =>
 
 TextStyle _styleOf(
   String name,
-  MuiWeight weight,
+  _MuiWeight weight,
   MuiFontConfig font,
   TargetPlatform platform,
 ) {
@@ -290,7 +290,11 @@ class MuiTypography with MuiValue {
     'labelLarge' => labelLarge,
     'labelMedium' => labelMedium,
     'labelSmall' => labelSmall,
-    _ => throw ArgumentError.value(level, 'level', '不是 M3 的排版角色'),
+    _ => throw ArgumentError.value(
+      level,
+      'level',
+      'Unsupported typography level',
+    ),
   };
 
   @override

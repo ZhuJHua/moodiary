@@ -7,7 +7,7 @@ class MenuPanel extends StatelessWidget {
   final List<Widget> children;
   @override
   Widget build(BuildContext context) {
-    final pointer = context.theme.density.mode == MuiInputMode.pointer;
+    final pointer = context.theme.density.mode == MuiDensityMode.pointer;
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 168, maxWidth: 320),
       child: IntrinsicWidth(
@@ -26,7 +26,7 @@ class MenuPanel extends StatelessWidget {
       ),
     );
     return pointer
-        ? MSurface.floating(level: .raised, child: content)
+        ? MSurface.floating(child: content)
         : MSurface.outlined(
             level: .raised,
             elevation: 8,
@@ -47,6 +47,7 @@ class MenuPanelRow<T> extends StatelessWidget {
   final bool autofocus;
   final FocusNode? focusNode;
   final bool showShortcut;
+  final bool showSubmenu;
   final VoidCallback? onTap;
 
   const MenuPanelRow({
@@ -59,13 +60,14 @@ class MenuPanelRow<T> extends StatelessWidget {
     this.autofocus = false,
     this.focusNode,
     this.showShortcut = false,
+    this.showSubmenu = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    final pointer = context.theme.density.mode == MuiInputMode.pointer;
+    final pointer = context.theme.density.mode == MuiDensityMode.pointer;
     final double inset = pointer ? 4 : 6;
     final enabled = entry.enabled && onTap != null;
     final radius = MuiRadius.inside(
@@ -150,7 +152,7 @@ class MenuPanelRow<T> extends StatelessWidget {
                       ),
                     ),
                   ],
-                  if (entry.submenu.isNotEmpty)
+                  if (showSubmenu)
                     Icon(LucideIcons.chevronRight, size: 16, color: fg),
                   if (showTrailingSlot) ...[
                     const SizedBox(width: 12),

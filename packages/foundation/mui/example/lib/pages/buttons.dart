@@ -107,7 +107,7 @@ class Buttons extends StatelessWidget {
         children: [
           Specimens([
             for (final tone in MFabTone.values) ...[
-              for (final size in [MFabSize.regular, MFabSize.small])
+              for (final size in MFabSize.values)
                 MFab(
                   heroTag: null,
                   tone: tone,
@@ -119,7 +119,6 @@ class Buttons extends StatelessWidget {
               MFab(
                 heroTag: null,
                 tone: tone,
-                size: MFabSize.extended,
                 icon: const Icon(LucideIcons.plus),
                 label: const Text('新建'),
                 onPressed: () => say('fab'),

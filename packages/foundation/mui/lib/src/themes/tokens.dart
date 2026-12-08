@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/widgets.dart';
 import 'package:mui/src/themes/value.dart';
@@ -22,14 +21,6 @@ class MuiRadii with MuiValue {
 
   @override
   List<Object?> get props => [sm, md, lg, xl, full];
-
-  static MuiRadii lerp(MuiRadii a, MuiRadii b, double t) => MuiRadii(
-    sm: lerpDouble(a.sm, b.sm, t)!,
-    md: lerpDouble(a.md, b.md, t)!,
-    lg: lerpDouble(a.lg, b.lg, t)!,
-    xl: lerpDouble(a.xl, b.xl, t)!,
-    full: lerpDouble(a.full, b.full, t)!,
-  );
 }
 
 @immutable
@@ -52,15 +43,6 @@ class MuiSpacing with MuiValue {
 
   @override
   List<Object?> get props => [xs, sm, md, lg, xl, pagePadding];
-
-  static MuiSpacing lerp(MuiSpacing a, MuiSpacing b, double t) => MuiSpacing(
-    xs: lerpDouble(a.xs, b.xs, t)!,
-    sm: lerpDouble(a.sm, b.sm, t)!,
-    md: lerpDouble(a.md, b.md, t)!,
-    lg: lerpDouble(a.lg, b.lg, t)!,
-    xl: lerpDouble(a.xl, b.xl, t)!,
-    pagePadding: EdgeInsets.lerp(a.pagePadding, b.pagePadding, t)!,
-  );
 }
 
 @immutable
@@ -122,8 +104,6 @@ class MuiMotion with MuiValue {
     springSnappy.stiffness,
     springSnappy.damping,
   ];
-
-  static MuiMotion lerp(MuiMotion a, MuiMotion b, double t) => t < 0.5 ? a : b;
 }
 
 @immutable
@@ -148,14 +128,6 @@ class MuiBorders with MuiValue {
 
   @override
   List<Object?> get props => [hairline, thin, ring, focusRing, ringOffset];
-
-  static MuiBorders lerp(MuiBorders a, MuiBorders b, double t) => MuiBorders(
-    hairline: lerpDouble(a.hairline, b.hairline, t)!,
-    thin: lerpDouble(a.thin, b.thin, t)!,
-    ring: lerpDouble(a.ring, b.ring, t)!,
-    focusRing: lerpDouble(a.focusRing, b.focusRing, t)!,
-    ringOffset: lerpDouble(a.ringOffset, b.ringOffset, t)!,
-  );
 }
 
 @immutable
@@ -231,44 +203,6 @@ class MuiStateTokens with MuiValue {
     dragOpacity,
     barrierOpacity,
   ];
-
-  MuiStateTokens copyWith({
-    double? disabledOpacity,
-    double? disabledContainerOpacity,
-    double? hoverOpacity,
-    double? pressedOpacity,
-    double? pressedContentOpacity,
-    double? dragOpacity,
-    double? barrierOpacity,
-  }) => MuiStateTokens(
-    disabledOpacity: disabledOpacity ?? this.disabledOpacity,
-    disabledContainerOpacity:
-        disabledContainerOpacity ?? this.disabledContainerOpacity,
-    hoverOpacity: hoverOpacity ?? this.hoverOpacity,
-    pressedOpacity: pressedOpacity ?? this.pressedOpacity,
-    pressedContentOpacity: pressedContentOpacity ?? this.pressedContentOpacity,
-    dragOpacity: dragOpacity ?? this.dragOpacity,
-    barrierOpacity: barrierOpacity ?? this.barrierOpacity,
-  );
-
-  static MuiStateTokens lerp(MuiStateTokens a, MuiStateTokens b, double t) =>
-      MuiStateTokens(
-        disabledOpacity: lerpDouble(a.disabledOpacity, b.disabledOpacity, t)!,
-        disabledContainerOpacity: lerpDouble(
-          a.disabledContainerOpacity,
-          b.disabledContainerOpacity,
-          t,
-        )!,
-        hoverOpacity: lerpDouble(a.hoverOpacity, b.hoverOpacity, t)!,
-        pressedOpacity: lerpDouble(a.pressedOpacity, b.pressedOpacity, t)!,
-        pressedContentOpacity: lerpDouble(
-          a.pressedContentOpacity,
-          b.pressedContentOpacity,
-          t,
-        )!,
-        barrierOpacity: lerpDouble(a.barrierOpacity, b.barrierOpacity, t)!,
-        dragOpacity: lerpDouble(a.dragOpacity, b.dragOpacity, t)!,
-      );
 }
 
 enum MuiContainer {

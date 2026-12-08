@@ -246,9 +246,10 @@ class _GlobalModelPickerBodyState extends State<_GlobalModelPickerBody> {
         title: l10n.assistant.modelProviderPickModel,
         icon: LucideIcons.cpu,
         actions: [
-          MAction(label: l10n.common.cancel),
+          MAction(label: l10n.common.cancel, role: .cancel),
           MAction(
             label: l10n.common.ok,
+            role: .confirm,
             isPrimary: true,
             value: (providerId: _providerId, modelId: _modelId, level: _level),
           ),
@@ -581,7 +582,7 @@ class _ModelPickerBodyState extends State<_ModelPickerBody> {
         title: l10n.assistant.modelProviderPickModel,
         subtitle: widget.providerName,
         icon: LucideIcons.cpu,
-        actions: [MAction(label: l10n.common.cancel)],
+        actions: [MAction(label: l10n.common.cancel, role: .cancel)],
         slivers: [
           if (widget.options.length > 6)
             SliverToBoxAdapter(

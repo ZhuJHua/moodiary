@@ -302,7 +302,6 @@ class _MetaOptions extends StatelessWidget {
       },
       child: MSurface.floating(
         key: ValueKey('meta-$kind'),
-        level: .raised,
         child: SizedBox(
           width: kind == 'mood'
               ? 300

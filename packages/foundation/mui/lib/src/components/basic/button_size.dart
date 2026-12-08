@@ -23,9 +23,7 @@ enum MButtonSize {
     MButtonSize.large => 24,
   };
 
-  double radius(MuiRadii radii) => MuiRadius.forHeight(height);
-
-  double paddingFor(MuiDensity density) => density.mode == MuiInputMode.touch
+  double paddingFor(MuiDensity density) => density.mode == MuiDensityMode.touch
       ? horizontalPadding
       : switch (this) {
           small => 8,

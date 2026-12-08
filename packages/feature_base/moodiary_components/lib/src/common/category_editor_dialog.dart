@@ -19,9 +19,10 @@ Future<CategoryDraft?> showCategoryEditor(
     context,
     content: _CategoryEditorContent(key: contentKey, draft: draft),
     actions: [
-      MAction(label: context.l10n.common.cancel, value: false),
+      MAction(label: context.l10n.common.cancel, role: .cancel, value: false),
       MAction(
         label: context.l10n.common.ok,
+        role: .confirm,
         value: true,
         isPrimary: true,
         onIntercept: () => contentKey.currentState?.validate() ?? false,

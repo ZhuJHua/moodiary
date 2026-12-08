@@ -66,10 +66,12 @@ class MCircleButtonGroup extends StatelessWidget {
                       dimension: size,
                       child: IconTheme.merge(
                         data: IconThemeData(
-                          size: theme.density.mode == MuiInputMode.pointer
+                          size: theme.density.mode == MuiDensityMode.pointer
                               ? theme.density.icon
                               : size * 0.45,
-                          color: scheme.text,
+                          color: item.onPressed != null
+                              ? scheme.text
+                              : theme.disabledForeground,
                         ),
                         child: Center(child: item.icon),
                       ),

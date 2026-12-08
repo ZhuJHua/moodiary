@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/text/selection_controls.dart';
+import 'package:mui/src/components/text/selection_magnifier.dart';
 
 enum MFieldVariant { filled, plain }
 
@@ -55,7 +58,8 @@ class MField extends StatefulWidget {
     this.contentPadding,
   }) : assert(
          !expands || maxLines == null,
-         'expands 与 maxLines 互斥：撑满高度时行数由父级的高度决定',
+         'expands and maxLines are mutually exclusive: when expands is true, '
+         'the parent height determines the line count',
        );
 
   @override
@@ -146,7 +150,7 @@ class _MFieldState extends State<MField>
   Widget _editable(MuiThemeData theme) {
     final platform = theme.platform;
     final apple = platform.isApple;
-    final pointer = theme.density.mode == MuiInputMode.pointer;
+    final pointer = theme.density.mode == MuiDensityMode.pointer;
     final style = theme.typography.bodyLarge.text;
     final selectionColor = theme.colors.selection;
     return Semantics(
@@ -167,10 +171,12 @@ class _MFieldState extends State<MField>
               }
             }
           : null,
-      onDidGainAccessibilityFocus: platform.isDesktop && widget.enabled
+      onDidGainAccessibilityFocus:
+          defaultTargetPlatform.isDesktop && widget.enabled
           ? _focus.requestFocus
           : null,
-      onDidLoseAccessibilityFocus: platform.isDesktop && widget.enabled
+      onDidLoseAccessibilityFocus:
+          defaultTargetPlatform.isDesktop && widget.enabled
           ? _focus.unfocus
           : null,
       child: MComposingScope(
@@ -265,7 +271,7 @@ class _MFieldState extends State<MField>
   Widget _frame(BuildContext context) {
     final theme = context.theme;
     final density = theme.density;
-    final pointer = density.mode == MuiInputMode.pointer;
+    final pointer = density.mode == MuiDensityMode.pointer;
     final plain = widget.variant == MFieldVariant.plain;
     final single = _maxLines == 1;
     final minHeight = single && !plain

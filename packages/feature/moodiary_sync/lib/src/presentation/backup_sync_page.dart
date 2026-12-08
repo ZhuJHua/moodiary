@@ -108,14 +108,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
       mainAxisSize: .min,
       children: [
         if (short != null) ...[
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              shape: .circle,
-              color: status.health.isBad ? scheme.danger.text : scheme.accent,
-            ),
-          ),
+          StatusDot(color: syncHealthColor(scheme, status.health)),
           const SizedBox(width: 6),
         ],
         Flexible(child: Text(text, overflow: .ellipsis)),
@@ -355,9 +348,10 @@ class _AutoSyncSection extends ConsumerWidget {
             subtitle: _fmtInterval(seconds),
             icon: LucideIcons.timer,
             actions: [
-              MAction(label: ctx.l10n.common.cancel),
+              MAction(label: ctx.l10n.common.cancel, role: .cancel),
               MAction(
                 label: ctx.l10n.common.ok,
+                role: .confirm,
                 value: _pollPresets[index],
                 isPrimary: true,
               ),
@@ -426,9 +420,10 @@ class _NetworkSection extends ConsumerWidget {
             subtitle: '${value.round()}',
             icon: LucideIcons.server,
             actions: [
-              MAction(label: ctx.l10n.common.cancel),
+              MAction(label: ctx.l10n.common.cancel, role: .cancel),
               MAction(
                 label: ctx.l10n.common.ok,
+                role: .confirm,
                 value: value.round(),
                 isPrimary: true,
               ),

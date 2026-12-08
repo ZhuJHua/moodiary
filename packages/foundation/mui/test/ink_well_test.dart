@@ -7,27 +7,25 @@ import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
 
-Widget host(Widget child) => MuiTestApp(
+Widget host(Widget child, {bool? disableAnimations}) => MuiTestApp(
   theme: _mui,
+  disableAnimations: disableAnimations,
   home: MScaffold(body: Center(child: child)),
 );
 
-Color? overlayColorOf(WidgetTester tester, Finder inkWell) {
+Color overlayColorOf(WidgetTester tester, Finder inkWell) {
   final box = tester.widget<ColoredBox>(
     find.descendant(of: inkWell, matching: find.byType(ColoredBox)).last,
   );
   return box.color;
 }
 
-double level(WidgetTester tester, Finder inkWell) => tester
-    .widget<FadeTransition>(
-      find.descendant(of: inkWell, matching: find.byType(FadeTransition)).last,
-    )
-    .opacity
-    .value;
+double level(WidgetTester tester, Finder inkWell) =>
+    overlayColorOf(tester, inkWell).a;
 
 bool isPressed(WidgetTester tester, Finder inkWell) =>
-    level(tester, inkWell) == 1;
+    level(tester, inkWell) ==
+    tester.element(inkWell).theme.states.pressedOpacity;
 
 Future<void> frames(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 16));
@@ -77,22 +75,20 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(
       host(
-        MInputScope(
-          child: SizedBox(
-            width: 120,
-            height: 100,
-            child: SingleChildScrollView(
-              controller: controller,
-              child: Column(
-                children: [
-                  const SizedBox(height: 20),
-                  MInkWell(
-                    onTap: () {},
-                    child: const SizedBox(width: 80, height: 40),
-                  ),
-                  const SizedBox(height: 200),
-                ],
-              ),
+        SizedBox(
+          width: 120,
+          height: 100,
+          child: SingleChildScrollView(
+            controller: controller,
+            child: Column(
+              children: [
+                const SizedBox(height: 20),
+                MInkWell(
+                  onTap: () {},
+                  child: const SizedBox(width: 80, height: 40),
+                ),
+                const SizedBox(height: 200),
+              ],
             ),
           ),
         ),
@@ -169,35 +165,38 @@ void main() {
   );
 
   testWidgets(
-    'filled circle button uses its foreground for mouse hover and touch press',
+    'filled circle button uses accentHover for mouse hover and touch press',
     (tester) async {
       await tester.pumpWidget(
         host(MCircleButton(icon: const SizedBox(), onPressed: () {})),
       );
       final ink = find.byType(MInkWell);
       final theme = tester.element(ink).theme;
+      Color? fill() =>
+          (tester
+                      .widget<AnimatedContainer>(
+                        find.descendant(
+                          of: ink,
+                          matching: find.byType(AnimatedContainer),
+                        ),
+                      )
+                      .decoration!
+                  as ShapeDecoration)
+              .color;
+      expect(fill(), theme.colors.accent);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: tester.getCenter(ink));
       await tester.pumpAndSettle();
-      expect(
-        overlayColorOf(tester, ink),
-        theme.colors.onAccent.withValues(alpha: theme.states.hoverOpacity),
-      );
-      final touch = await tester.startGesture(tester.getCenter(ink));
-      await tester.pump();
-      expect(
-        find.descendant(of: ink, matching: find.byType(ColoredBox)),
-        findsOneWidget,
-      );
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(
-        overlayColorOf(tester, ink),
-        theme.colors.onAccent.withValues(alpha: theme.states.pressedOpacity),
-      );
-      expect(isPressed(tester, ink), isTrue);
-      await touch.up();
+      expect(fill(), theme.colors.accentHover);
       await mouse.removePointer();
       await tester.pumpAndSettle();
+      expect(fill(), theme.colors.accent);
+      final touch = await tester.startGesture(tester.getCenter(ink));
+      await tester.pumpAndSettle();
+      expect(fill(), theme.colors.accentHover);
+      await touch.up();
+      await tester.pumpAndSettle();
+      expect(fill(), theme.colors.accent);
     },
   );
   testWidgets('macOS control-click invokes only the secondary callback', (
@@ -207,12 +206,16 @@ void main() {
     var taps = 0;
     var longPresses = 0;
     await tester.pumpWidget(
-      host(
-        MInkWell(
-          onTap: () => taps++,
-          onLongPress: () => longPresses++,
-          onSecondaryTapAt: (value) => position = value,
-          child: const SizedBox(width: 100, height: 40),
+      MuiTestApp(
+        theme: _mui,
+        platform: TargetPlatform.macOS,
+        home: Center(
+          child: MInkWell(
+            onTap: () => taps++,
+            onLongPress: () => longPresses++,
+            onSecondaryTapAt: (value) => position = value,
+            child: const SizedBox(width: 100, height: 40),
+          ),
         ),
       ),
     );
@@ -229,7 +232,44 @@ void main() {
     expect(taps, 0);
     expect(position, point);
     await tester.pumpAndSettle();
-  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  });
+  for (final pressed in [0.0, 0.1]) {
+    testWidgets('mouse press overrides hover when pressedOpacity is $pressed', (
+      tester,
+    ) async {
+      const hover = 0.4;
+      final states = MuiStateTokens(
+        hoverOpacity: hover,
+        pressedOpacity: pressed,
+      );
+      await tester.pumpWidget(
+        MuiTestApp(
+          theme: _mui.copyWith(tokens: _mui.tokens.copyWith(states: states)),
+          home: Center(
+            child: MInkWell(
+              onTap: () {},
+              child: const SizedBox.square(dimension: 48),
+            ),
+          ),
+        ),
+      );
+      final ink = find.byType(MInkWell);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      final center = tester.getCenter(ink);
+      await mouse.addPointer(location: center);
+      await tester.pumpAndSettle();
+      expect(level(tester, ink), hover);
+      await mouse.down(center);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(level(tester, ink), pressed);
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(level(tester, ink), hover);
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+      expect(level(tester, ink), 0);
+    });
+  }
   testWidgets('mouse hover animates the overlay and selects the cursor', (
     tester,
   ) async {
@@ -244,19 +284,12 @@ void main() {
     );
     await mount(true);
     final ink = find.byType(MInkWell);
-    final overlay = find.descendant(
-      of: find.descendant(
-        of: ink,
-        matching: find.byType(TweenAnimationBuilder<double>),
-      ),
-      matching: find.byType(ColoredBox),
-    );
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(tester.getCenter(ink));
     await tester.pumpAndSettle();
     expect(
-      tester.widget<ColoredBox>(overlay).color.a,
+      level(tester, ink),
       closeTo(tester.element(ink).theme.states.hoverOpacity, 0.002),
     );
     MouseCursor? cursor() =>
@@ -264,12 +297,12 @@ void main() {
     expect(cursor(), SystemMouseCursors.click);
     await mouse.moveTo(Offset.zero);
     await tester.pumpAndSettle();
-    expect(overlay, findsNothing);
+    expect(level(tester, ink), 0);
     await mount(false);
     await mouse.moveTo(tester.getCenter(ink));
     await tester.pumpAndSettle();
     expect(cursor(), SystemMouseCursors.basic);
-    expect(overlay, findsNothing);
+    expect(level(tester, ink), 0);
     await mouse.removePointer();
   });
 
@@ -283,20 +316,18 @@ void main() {
       var taps = 0;
       await tester.pumpWidget(
         host(
-          MInputScope(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                MInkWell(focusNode: empty, child: const SizedBox(height: 20)),
-                ClipRRect(
-                  child: MInkWell(
-                    onTap: () => taps++,
-                    focusNode: node,
-                    child: const SizedBox(width: 80, height: 40),
-                  ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MInkWell(focusNode: empty, child: const SizedBox(height: 20)),
+              ClipRRect(
+                child: MInkWell(
+                  onTap: () => taps++,
+                  focusNode: node,
+                  child: const SizedBox(width: 80, height: 40),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       );
@@ -398,12 +429,10 @@ void main() {
   ) async {
     Future<void> mount(MFocusIndicator indicator) => tester.pumpWidget(
       host(
-        MInputScope(
-          child: MInkWell(
-            onTap: () {},
-            focusIndicator: indicator,
-            child: const SizedBox(width: 100, height: 40),
-          ),
+        MInkWell(
+          onTap: () {},
+          focusIndicator: indicator,
+          child: const SizedBox(width: 100, height: 40),
         ),
       ),
     );
@@ -479,7 +508,11 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 20));
     await frames(tester);
-    expect(level(tester, finder), inExclusiveRange(0, 1), reason: '要淡出，不是硬切');
+    expect(
+      level(tester, finder),
+      inExclusiveRange(0, _mui.states.pressedOpacity),
+      reason: '要淡出，不是硬切',
+    );
     await tester.pumpAndSettle();
     expect(level(tester, finder), 0);
   });
@@ -489,10 +522,8 @@ void main() {
   ) async {
     await tester.pumpWidget(
       host(
-        MediaQuery(
-          data: const MediaQueryData(disableAnimations: true),
-          child: MInkWell(onTap: () {}, child: const Text('Press')),
-        ),
+        MInkWell(onTap: () {}, child: const Text('Press')),
+        disableAnimations: true,
       ),
     );
     final ink = find.byType(MInkWell);
@@ -516,7 +547,10 @@ void main() {
     expect(isPressed(tester, finder), isTrue);
     await gesture.up();
     await frames(tester);
-    expect(level(tester, finder), inExclusiveRange(0, 1));
+    expect(
+      level(tester, finder),
+      inExclusiveRange(0, _mui.states.pressedOpacity),
+    );
     await tester.pumpAndSettle();
     expect(level(tester, finder), 0);
   });
@@ -551,25 +585,31 @@ void main() {
       ),
     );
     final finder = find.byType(MInkWell);
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find.descendant(of: finder, matching: find.byType(FadeTransition)),
+        )
+        .opacity
+        .value;
     final pressed = _mui.states.pressedContentOpacity;
     expect(
       find.descendant(of: finder, matching: find.byType(ColoredBox)),
       findsNothing,
     );
-    expect(level(tester, finder), 1);
+    expect(opacity(), 1);
 
     final gesture = await tester.startGesture(tester.getCenter(finder));
     await tester.pump();
-    expect(level(tester, finder), pressed, reason: '按下立刻压暗，不渐变');
+    expect(opacity(), pressed, reason: '按下立刻压暗，不渐变');
 
     await gesture.up();
     await tester.pump(const Duration(milliseconds: 90));
-    expect(level(tester, finder), pressed, reason: '快速点按也至少压暗 100ms');
+    expect(opacity(), pressed, reason: '快速点按也至少压暗 100ms');
     await tester.pump(const Duration(milliseconds: 20));
     await frames(tester);
-    expect(level(tester, finder), inExclusiveRange(pressed, 1));
+    expect(opacity(), inExclusiveRange(pressed, 1));
     await tester.pumpAndSettle();
-    expect(level(tester, finder), 1);
+    expect(opacity(), 1);
   });
 
   testWidgets('嵌套时内层赢，外层抑制自己的高亮', (tester) async {
@@ -647,7 +687,10 @@ void main() {
     await tester.tapAt(tester.getTopLeft(outer) + const Offset(10, 30));
     await tester.pump(const Duration(milliseconds: 110));
     await frames(tester);
-    expect(level(tester, outer), inExclusiveRange(0, 1));
+    expect(
+      level(tester, outer),
+      inExclusiveRange(0, _mui.states.pressedOpacity),
+    );
 
     final gesture = await tester.startGesture(tester.getCenter(inner));
     await tester.pump(const Duration(milliseconds: 110));
@@ -846,7 +889,7 @@ void main() {
       if (level(tester, outer) > peak) peak = level(tester, outer);
     }
     expect(taps, 1);
-    expect(peak, 1, reason: '真正触发 onTap 的那一层得有按压反馈');
+    expect(peak, _mui.states.pressedOpacity, reason: '真正触发 onTap 的那一层得有按压反馈');
     await tester.pumpAndSettle();
   });
 

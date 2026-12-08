@@ -2,15 +2,23 @@ import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart'
-    show MethodChannel, PlatformException, SystemUiOverlayStyle;
+    show
+        LogicalKeyboardKey,
+        MethodChannel,
+        PlatformException,
+        SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_components/moodiary_components.dart' show MoodPalette;
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/di/overrides.dart';
 import 'package:moodiary_mobile/app/router/router.dart';
 import 'package:moodiary_mobile/app/settings/presentation/accent_page.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/accent_sheet.dart';
+import 'package:moodiary_mobile/app/settings/presentation/widget/mood_palette_sheet.dart';
+import 'package:moodiary_mobile/app/settings/presentation/widget/theme_mode_dialog.dart';
 import 'package:moodiary_mobile/app/settings/setting_routes.dart';
 import 'package:moodiary_mobile/main.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -39,6 +47,7 @@ void main() {
     WidgetTester tester,
     Widget page, {
     int? mode,
+    List<Override> overrides = const [],
   }) async {
     KVStore.installForTesting(MemoryKVStorage());
     addTearDown(KVStore.resetForTesting);
@@ -56,6 +65,7 @@ void main() {
         ...buildMobilePortOverrides(),
         fontRepositoryProvider.overrideWithValue(_Fonts()),
         appRouterProvider.overrideWithValue(router),
+        ...overrides,
       ],
     );
     await tester.pumpWidget(
@@ -130,6 +140,33 @@ void main() {
   }
 
   testWidgets(
+    'mode and palette choices update the app using the existing themes',
+    (tester) async {
+      final container = await pumpApp(tester, const Text('page'), mode: 1);
+      final page = tester.element(find.text('page'));
+      final initial = container.read(appSettingsControllerProvider);
+      final mode = ThemeModeDialog.show(page);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.app.themeModeDark));
+      await tester.pumpAndSettle();
+      await mode;
+      final dark = container.read(appSettingsControllerProvider);
+      expect(page.theme.brightness, Brightness.dark);
+      expect(dark.darkTheme, same(initial.darkTheme));
+      expect(dark.lightTheme, same(initial.lightTheme));
+      expect(dark.highContrastDarkTheme, same(initial.highContrastDarkTheme));
+      expect(dark.highContrastLightTheme, same(initial.highContrastLightTheme));
+      final palette = MoodPaletteSheet.show(page);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.app.moodPaletteBlueOrange));
+      await tester.pumpAndSettle();
+      await palette;
+      expect(MoodPalette.of(page), MoodPalette.blueOrange);
+      expect(container.read(appSettingsControllerProvider), same(dark));
+    },
+  );
+
+  testWidgets(
     'custom accent opens the editor and returns directly to the caller',
     (tester) async {
       await pumpApp(
@@ -162,9 +199,18 @@ void main() {
     await pumpApp(tester, const AccentPage());
     final row = tester.widget<MSwatchRow>(find.byType(MSwatchRow));
     expect(row.swatches, kAccentSwatches);
-    final seed = kAccentSwatches.last;
-    row.onSelected(seed);
+    final swatches = find.descendant(
+      of: find.byType(MSwatchRow),
+      matching: find.byType(MInkWell),
+    );
+    tester.widget<MInkWell>(swatches.first).focusNode!.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
+    final seed = kAccentSwatches.last;
+    expect(tester.widget<MSwatchRow>(find.byType(MSwatchRow)).selected, seed);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     for (final high in [false, true, false]) {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -356,6 +402,78 @@ void main() {
     final root = tester.element(find.byType(MToastHost));
     expect(root.theme.density, const MuiDensity.touch());
   });
+
+  testWidgets(
+    'overriding themeBuilderProvider injects pointer density across initial, '
+    'rebuilt, and high-contrast themes while exportTheme stays touch',
+    (tester) async {
+      const channel = MethodChannel('io.material.plugins/dynamic_color');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      final container = await pumpApp(
+        tester,
+        const Text('page'),
+        mode: 1,
+        overrides: [
+          themeBuilderProvider.overrideWithValue(
+            ThemeBuilder(density: const MuiDensity.pointer()),
+          ),
+        ],
+      );
+
+      void expectPointerSettings(AppSettings settings) {
+        expect(settings.lightTheme.density, const MuiDensity.pointer());
+        expect(settings.darkTheme.density, const MuiDensity.pointer());
+        expect(
+          settings.highContrastLightTheme.density,
+          const MuiDensity.pointer(),
+        );
+        expect(
+          settings.highContrastDarkTheme.density,
+          const MuiDensity.pointer(),
+        );
+        expect(
+          settings.exportTheme(Brightness.light).density,
+          const MuiDensity.touch(),
+        );
+        expect(
+          settings.exportTheme(Brightness.dark).density,
+          const MuiDensity.touch(),
+        );
+      }
+
+      // Initial fallback state from AppSettingsController.build().
+      expectPointerSettings(container.read(appSettingsControllerProvider));
+      expect(
+        tester.element(find.text('page')).theme.density,
+        const MuiDensity.pointer(),
+      );
+
+      // High-contrast variant also carries pointer density.
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(highContrast: true);
+      await tester.pumpAndSettle();
+      expect(
+        tester.element(find.text('page')).theme.density,
+        const MuiDensity.pointer(),
+      );
+
+      // Rebuilt themes after accent change keep pointer density.
+      MoodiaryKVs.themeAccentMode.set(AccentMode.custom.index);
+      await container.read(appSettingsControllerProvider.notifier).bumpTheme();
+      await tester.pumpAndSettle();
+      expectPointerSettings(container.read(appSettingsControllerProvider));
+      expect(
+        tester.element(find.text('page')).theme.density,
+        const MuiDensity.pointer(),
+      );
+    },
+  );
 
   testWidgets('system bars follow the theme through a brightness change', (
     tester,

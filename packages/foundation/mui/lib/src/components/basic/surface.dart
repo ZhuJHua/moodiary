@@ -1,6 +1,6 @@
 import 'package:mui/mui.dart';
 
-enum MSurfaceLevel { lowest, low, container, high, highest, raised }
+enum MSurfaceLevel { low, raised }
 
 class MSurface extends StatelessWidget {
   const MSurface({
@@ -40,7 +40,7 @@ class MSurface extends StatelessWidget {
   const MSurface.floating({
     super.key,
     required this.child,
-    this.level = .low,
+    this.level = .raised,
     this.color,
     this.radius,
     this.margin = EdgeInsets.zero,
@@ -79,11 +79,7 @@ class MSurface extends StatelessWidget {
     final fill =
         color ??
         switch (level) {
-          .lowest => colors.background,
           .low => colors.fillSubtle,
-          .container => colors.fill,
-          .high => colors.fillStrong,
-          .highest => colors.fillStronger,
           .raised => colors.raised,
         };
     final duration = context.motion(theme.motion.themeSwitch);
@@ -124,7 +120,7 @@ class MSurface extends StatelessWidget {
           final outline = decoration as BoxDecoration;
           final radius = outline.borderRadius! as BorderRadius;
           Widget content = child!;
-          if (outline.border != null || elevation > 0) {
+          if (outline.border != null) {
             content = DecoratedBox(
               position: DecorationPosition.foreground,
               decoration: outline,
@@ -138,7 +134,7 @@ class MSurface extends StatelessWidget {
               elevation: elevation,
               borderRadius: radius,
               clipBehavior: clipBehavior,
-              child: content,
+              child: Listener(behavior: HitTestBehavior.opaque, child: content),
             );
           }
           return DecoratedBox(

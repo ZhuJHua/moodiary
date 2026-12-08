@@ -69,20 +69,20 @@ class _MobileRootShellState extends ConsumerState<MobileRootShell> {
     await NewDiaryRoute(categoryId: categoryId).push(context);
   }
 
-  MGlassNavAction _navAction(BuildContext context) {
+  MNavAction _navAction(BuildContext context) {
     final l10n = context.l10n;
     return switch (_tab) {
-      .diary => MGlassNavAction(
+      .diary => MNavAction(
         icon: const Icon(LucideIcons.pencilLine),
         tooltip: l10n.app.homePageAddDiaryButton,
         onPressed: _newDiary,
       ),
-      .assistant => MGlassNavAction(
+      .assistant => MNavAction(
         icon: const Icon(LucideIcons.messageCirclePlus),
         tooltip: l10n.assistant.newChat,
         onPressed: () => const AssistantConversationRoute().push(context),
       ),
-      .me => MGlassNavAction(
+      .me => MNavAction(
         icon: const Icon(LucideIcons.settings),
         tooltip: l10n.app.settingsTitle,
         onPressed: () => const SettingRoute().push(context),

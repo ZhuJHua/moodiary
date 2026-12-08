@@ -151,6 +151,7 @@ class _SetPasswordSheetState extends ConsumerState<_SetPasswordSheet> {
   final _pad = LockPinPadController();
   String? _first;
   String? _error;
+  bool _saving = false;
 
   Future<bool> _save(String pin) async {
     try {
@@ -164,6 +165,7 @@ class _SetPasswordSheetState extends ConsumerState<_SetPasswordSheet> {
   }
 
   Future<void> _onCompleted(String pin) async {
+    if (_saving) return;
     if (_first == null) {
       setState(() {
         _first = pin;
@@ -173,17 +175,27 @@ class _SetPasswordSheetState extends ConsumerState<_SetPasswordSheet> {
       return;
     }
     if (pin == _first) {
-      if (!await _save(pin)) {
-        if (!mounted) return;
+      final route = ModalRoute.of(context);
+      setState(() => _saving = true);
+      final saved = await _save(pin);
+      if (!mounted) return;
+      if (!saved) {
         setState(() {
+          _saving = false;
           _first = null;
           _error = context.l10n.lock.saveFailed;
         });
         _pad.reject();
         return;
       }
-      if (!mounted) return;
-      Navigator.of(context).pop();
+      if (route != null && route.isActive) {
+        final navigator = Navigator.of(context);
+        if (route.isCurrent) {
+          navigator.pop();
+        } else {
+          navigator.removeRoute(route);
+        }
+      }
       toast.success(
         message: widget.change
             ? context.l10n.lock.passwordChanged
@@ -207,6 +219,8 @@ class _SetPasswordSheetState extends ConsumerState<_SetPasswordSheet> {
         padding: const .symmetric(vertical: 8),
         child: LockPinPad(
           controller: _pad,
+          autofocus: true,
+          enabled: !_saving,
           title: switch ((_first == null, widget.change)) {
             (true, false) => context.l10n.lock.setPassword,
             (true, true) => context.l10n.lock.enterNew,

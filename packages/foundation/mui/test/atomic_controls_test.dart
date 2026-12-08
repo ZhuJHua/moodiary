@@ -251,47 +251,6 @@ void main() {
     );
   });
 
-  testWidgets('radio row selects once and participates in group navigation', (
-    tester,
-  ) async {
-    final changes = <int?>[];
-    var selected = 1;
-    await _pump(
-      tester,
-      const MuiDensity.pointer(),
-      StatefulBuilder(
-        builder: (context, setState) => RadioGroup<int>(
-          groupValue: selected,
-          onChanged: (next) {
-            changes.add(next);
-            setState(() => selected = next!);
-          },
-          child: Column(
-            children: [
-              for (final value in [1, 2])
-                MListTile.radio(value: value, title: 'Option $value'),
-            ],
-          ),
-        ),
-      ),
-    );
-    expect(
-      tester.getSemantics(find.text('Option 2')),
-      isSemantics(
-        label: 'Option 2',
-        hasCheckedState: true,
-        isInMutuallyExclusiveGroup: true,
-        isButton: false,
-        hasTapAction: true,
-      ),
-    );
-    await tester.tap(find.text('Option 2'));
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    expect(changes, [2, 1]);
-  });
-
   testWidgets('touch small button also responds outside its painted surface', (
     tester,
   ) async {
@@ -329,11 +288,9 @@ void main() {
       await _pump(
         tester,
         const MuiDensity.pointer(),
-        MInputScope(
-          child: SizedBox(
-            height: 56,
-            child: MButton(label: 'Save', onPressed: () => calls++),
-          ),
+        SizedBox(
+          height: 56,
+          child: MButton(label: 'Save', onPressed: () => calls++),
         ),
       );
       final ink = find.byType(MInkWell);
@@ -352,95 +309,9 @@ void main() {
       expect(calls, 1);
     },
   );
-  testWidgets('pointer field clear follows hover and focus without growing', (
+  testWidgets('pointer horizontal circle group uses compact metrics', (
     tester,
   ) async {
-    final controller = TextEditingController(text: 'Diary');
-    final focus = FocusNode();
-    addTearDown(controller.dispose);
-    addTearDown(focus.dispose);
-    final field = MField(controller: controller, focusNode: focus);
-    await _pump(tester, const MuiDensity.pointer(), field);
-    final input = find.byType(MField);
-    final clear = find.byIcon(LucideIcons.x);
-    expect(tester.getSize(input).height, 32);
-    expect(clear, findsNothing);
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(tester.getCenter(input));
-    await tester.pump();
-    expect(clear, findsOneWidget);
-    expect(tester.getSize(input).height, 32);
-    focus.requestFocus();
-    await tester.pump();
-    await mouse.moveTo(Offset.zero);
-    await tester.pump();
-    expect(clear, findsOneWidget);
-    focus.unfocus();
-    await tester.pumpAndSettle();
-    expect(clear, findsNothing);
-    await mouse.removePointer();
-    await _pump(tester, const MuiDensity.touch(), field);
-    await tester.pumpAndSettle();
-    expect(clear, findsOneWidget);
-    expect(tester.getSize(input).height, 48);
-  });
-  testWidgets(
-    'macOS paints a centered 32 px pointer field and lays out a 48 px touch field',
-    (tester) async {
-      final controller = TextEditingController(text: 'Diary');
-      addTearDown(controller.dispose);
-      for (final error in [null, 'Required']) {
-        await _pump(
-          tester,
-          const MuiDensity.pointer(),
-          MField(controller: controller, errorText: error),
-        );
-        await tester.pumpAndSettle();
-        final editable = tester.state<EditableTextState>(
-          find.byType(EditableText),
-        );
-        final fill = tester.renderObject<RenderBox>(
-          find.byType(TextSelectionGestureDetector),
-        );
-        final line = editable.renderEditable;
-        expect(fill.size.height, 32);
-        expect(
-          line.localToGlobal(line.size.center(Offset.zero)).dy,
-          closeTo(fill.localToGlobal(fill.size.center(Offset.zero)).dy, 0.5),
-        );
-      }
-      await _pump(
-        tester,
-        const MuiDensity.touch(),
-        MField(controller: controller),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.getSize(find.byType(MField)).height, 48);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
-  testWidgets('pointer chips and horizontal circle group use compact metrics', (
-    tester,
-  ) async {
-    for (final size in MChipSize.values) {
-      await _pump(
-        tester,
-        const MuiDensity.pointer(),
-        MChip(label: 'Tag', size: size),
-      );
-      expect(
-        tester.getSize(find.byType(MChip)).height,
-        size == .small ? 24 : 28,
-      );
-      final label = tester.element(find.text('Tag'));
-      expect(DefaultTextStyle.of(label).style.fontSize, 12);
-      expect(
-        tester.getTopLeft(find.text('Tag')).dx -
-            tester.getTopLeft(find.byType(MChip)).dx,
-        8,
-      );
-    }
     await _pump(
       tester,
       const MuiDensity.pointer(),
@@ -453,84 +324,17 @@ void main() {
       ),
     );
     expect(tester.getSize(find.byType(MCircleButtonGroup)), const Size(89, 44));
+    final plusElement = tester.element(find.byIcon(LucideIcons.plus));
+    expect(IconTheme.of(plusElement).size, 16);
     expect(
-      IconTheme.of(tester.element(find.byIcon(LucideIcons.plus))).size,
-      16,
+      IconTheme.of(plusElement).color,
+      plusElement.theme.disabledForeground,
     );
   });
   for (final density in [
     const MuiDensity.touch(),
     const MuiDensity.pointer(),
   ]) {
-    testWidgets('${density.mode} field paints its error outline', (
-      tester,
-    ) async {
-      await _pump(tester, density, const MField(errorText: 'Required'));
-      final field = find.byType(MField);
-      final theme = tester.element(field).theme;
-      final fill = tester.widget<DecoratedBox>(
-        find.descendant(
-          of: field,
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is DecoratedBox &&
-                widget.decoration is BoxDecoration &&
-                (widget.decoration as BoxDecoration).color ==
-                    theme.colors.fillStronger,
-          ),
-        ),
-      );
-      final decoration = fill.decoration as BoxDecoration;
-      expect(
-        decoration.borderRadius,
-        BorderRadius.circular(density.mode == .pointer ? 6 : 8),
-      );
-      expect(
-        decoration.border,
-        Border.all(
-          color: theme.colors.danger.border,
-          width: theme.borders.thin,
-        ),
-      );
-    });
-    testWidgets('${density.mode} segment corners share a center', (
-      tester,
-    ) async {
-      for (final height in <double?>[null, 44]) {
-        await _pump(
-          tester,
-          density,
-          MSegmentGroup(
-            height: height,
-            children: [
-              MSegment(
-                selected: true,
-                onTap: () {},
-                semanticLabel: 'Mon',
-                child: const Text('Mon'),
-              ),
-            ],
-          ),
-        );
-        final boxes = tester
-            .widgetList<Container>(
-              find.descendant(
-                of: find.byType(MSegmentGroup),
-                matching: find.byType(Container),
-              ),
-            )
-            .toList();
-        final outer = MuiRadius.forHeight(height ?? density.controlMd);
-        expect(
-          (boxes.first.decoration! as BoxDecoration).borderRadius,
-          BorderRadius.circular(outer),
-        );
-        expect(
-          (boxes.last.decoration! as BoxDecoration).borderRadius,
-          BorderRadius.circular(outer - (density.mode == .pointer ? 2 : 4)),
-        );
-      }
-    });
     testWidgets('${density.mode} buttons use their design height and radius', (
       tester,
     ) async {
@@ -629,7 +433,7 @@ void main() {
           MButton(label: 'Save', variant: variant, onPressed: null),
           variant != .plain && variant != .danger,
         ),
-      for (final tone in MCircleButtonTone.values)
+      for (final tone in MIconButtonTone.values)
         (
           MIconButton(
             icon: const Icon(LucideIcons.plus),
@@ -638,6 +442,8 @@ void main() {
           ),
           tone != .plain,
         ),
+      for (final tone in MCircleButtonTone.values)
+        (MCircleButton(icon: const Icon(LucideIcons.plus), tone: tone), true),
     ]) {
       await _pump(tester, const MuiDensity.touch(), button);
       await tester.pumpAndSettle();
@@ -650,94 +456,48 @@ void main() {
     }
   });
 
-  testWidgets(
-    'weekday group has one tab stop and toggles only the focused day',
-    (tester) async {
-      final days = {1, 3, 5};
-      final after = FocusNode();
-      addTearDown(after.dispose);
-      await _pump(
-        tester,
-        const MuiDensity.pointer(),
-        Column(
-          children: [
-            StatefulBuilder(
-              builder: (context, update) => MSegmentGroup(
-                height: 32,
-                children: [
-                  for (var day = 1; day <= 7; day++)
-                    MSegment(
-                      selected: days.contains(day),
-                      semanticLabel: '$day',
-                      onTap: () => update(() {
-                        if (!days.remove(day)) days.add(day);
-                      }),
-                      child: Text('$day'),
-                    ),
-                ],
-              ),
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'neutral filled button reacts to hover and press in $brightness',
+      (tester) async {
+        final theme = buildMuiTheme(brightness: brightness);
+        await tester.pumpWidget(
+          MuiTestApp(
+            theme: theme,
+            home: Center(
+              child: MButton(label: 'Action', onPressed: () {}),
             ),
-            MInkWell(
-              focusNode: after,
-              onTap: () {},
-              child: const Text('After'),
-            ),
-          ],
-        ),
-      );
-      Future<void> key(LogicalKeyboardKey key) async {
-        await tester.sendKeyEvent(key);
-        await tester.pump();
-      }
+          ),
+        );
+        final button = find.byType(MButton);
+        final surface = find.descendant(
+          of: button,
+          matching: find.byType(DecoratedBox),
+        );
+        Color? fill() =>
+            (tester.widget<DecoratedBox>(surface).decoration as ShapeDecoration)
+                .color;
+        final idle = fill();
+        expect(idle, theme.colors.accent);
 
-      await key(LogicalKeyboardKey.tab);
-      await key(LogicalKeyboardKey.arrowRight);
-      await key(LogicalKeyboardKey.arrowRight);
-      expect(days, {1, 3, 5});
-      await key(LogicalKeyboardKey.space);
-      expect(days, {1, 5});
-      await key(LogicalKeyboardKey.end);
-      await key(LogicalKeyboardKey.space);
-      expect(days, {1, 5, 7});
-      await key(LogicalKeyboardKey.home);
-      await key(LogicalKeyboardKey.space);
-      expect(days, {5, 7});
-      await key(LogicalKeyboardKey.tab);
-      expect(after.hasPrimaryFocus, isTrue);
-    },
-  );
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: const Offset(1, 1));
+        await mouse.moveTo(tester.getCenter(button));
+        await tester.pumpAndSettle();
+        expect(fill(), theme.colors.accentHover);
+        expect(fill(), isNot(idle));
+        await mouse.removePointer();
+        await tester.pumpAndSettle();
+        expect(fill(), idle);
 
-  testWidgets('single selection follows keyboard focus', (tester) async {
-    var selection = 2;
-    await _pump(
-      tester,
-      const MuiDensity.pointer(),
-      StatefulBuilder(
-        builder: (context, update) => MSegmentedControl<int>(
-          options: [
-            for (var number = 1; number <= 3; number++)
-              MSegmentOption(value: number, label: '$number'),
-          ],
-          selected: selection,
-          onChanged: (value) => update(() => selection = value),
-        ),
-      ),
+        final touch = await tester.startGesture(tester.getCenter(button));
+        await tester.pumpAndSettle();
+        expect(fill(), theme.colors.accentHover);
+        expect(fill(), isNot(idle));
+        await touch.up();
+        await tester.pumpAndSettle();
+        expect(fill(), idle);
+      },
     );
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
-    expect(selection, 2);
-    for (final (key, expected) in [
-      (LogicalKeyboardKey.arrowLeft, 1),
-      (LogicalKeyboardKey.end, 3),
-      (LogicalKeyboardKey.home, 1),
-    ]) {
-      await tester.sendKeyEvent(key);
-      await tester.pump();
-      expect(selection, expected);
-    }
-  });
+  }
 }

@@ -10,6 +10,11 @@ import 'package:mui/testing.dart';
 import '../sync_test_harness.dart';
 
 void main() {
+  late AppLocale previousLocale;
+  setUpAll(() {
+    previousLocale = LocaleSettings.currentLocale;
+  });
+  tearDownAll(() => LocaleSettings.setLocale(previousLocale));
   setUp(() => LocaleSettings.setLocale(AppLocale.en));
   testWidgets('poll interval and concurrency write only confirmed drafts', (
     tester,

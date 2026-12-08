@@ -56,6 +56,12 @@ void main() {
         return null;
       },
     );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
     const start = 'First paragraph\n\nSecond paragraph\n\n```dart\n';
     final code = 'final value = 1; // ${'a' * 150}';
     final complete = '$start$code\n```\n\n- apple\n- pear';

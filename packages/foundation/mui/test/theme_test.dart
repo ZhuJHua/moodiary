@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
@@ -66,4 +67,23 @@ void main() {
       overlay.dispose();
     },
   );
+
+  testWidgets('glass follows the local mui brightness on iOS', (tester) async {
+    final probe = GlobalKey();
+    await tester.pumpWidget(
+      MuiTestApp(
+        theme: buildMuiTheme(brightness: .light),
+        home: MGlassApp(
+          child: MuiTheme(
+            data: buildMuiTheme(brightness: .dark),
+            child: SizedBox(key: probe),
+          ),
+        ),
+      ),
+    );
+    final context = probe.currentContext!;
+    expect(MediaQuery.platformBrightnessOf(context), Brightness.light);
+    expect(liquid.GlassTheme.brightnessOf(context), Brightness.dark);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }

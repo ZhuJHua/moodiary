@@ -2,7 +2,7 @@ import 'package:mui/mui.dart';
 
 final rootNavigator = GlobalKey<NavigatorState>();
 
-/// The last thing a specimen reported, shown in the window bar.
+/// The last thing a specimen reported, shown above the current page.
 final lastEvent = ValueNotifier('');
 void say(Object? event) => lastEvent.value = '$event';
 
@@ -34,22 +34,38 @@ class DemoPage extends StatelessWidget {
     final inset = MWindowClass.of(context) == MWindowClass.compact
         ? 16.0
         : 32.0;
-    return ListView.separated(
-      padding: EdgeInsets.fromLTRB(
-        inset,
-        16,
-        inset,
-        48 + MediaQuery.paddingOf(context).bottom,
-      ),
-      itemCount: sections.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 32),
-      itemBuilder: (_, index) => Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 816),
-          child: sections[index],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ValueListenableBuilder(
+          valueListenable: lastEvent,
+          builder: (context, event, _) => event.isEmpty
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: EdgeInsets.symmetric(horizontal: inset, vertical: 4),
+                  child: Semantics(liveRegion: true, child: Text(event)),
+                ),
         ),
-      ),
+        Expanded(
+          child: ListView.separated(
+            padding: EdgeInsets.fromLTRB(
+              inset,
+              16,
+              inset,
+              48 + MediaQuery.paddingOf(context).bottom,
+            ),
+            itemCount: sections.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 32),
+            itemBuilder: (_, index) => Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 816),
+                child: sections[index],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -313,12 +313,17 @@ Future<bool> resolveDecryptedRemote({
       if (keyfile != null && dek != null)
         MAction(
           label: l10n.sync.keyRemoteDecryptedEncrypt,
+          role: .confirm,
           value: .encrypt,
           isPrimary: true,
         ),
       if (!remoteClaimed)
-        MAction(label: l10n.sync.keyRemoteDecryptedTurnOff, value: .turnOff),
-      MAction(label: l10n.sync.keyNotNow),
+        MAction(
+          label: l10n.sync.keyRemoteDecryptedTurnOff,
+          value: .turnOff,
+          isDestructive: true,
+        ),
+      MAction(label: l10n.sync.keyNotNow, role: .cancel),
     ],
   );
   SyncKeyManager.markKeyConflict(id);

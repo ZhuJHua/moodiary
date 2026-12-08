@@ -16,6 +16,12 @@ class _ListsState extends State<Lists> {
 
   List<MMenuEntry<Object?>> _menu(int index) => [
     MMenuEntry(
+      value: 'star',
+      label: '收藏',
+      icon: LucideIcons.star,
+      onSelected: () => say('收藏 $index'),
+    ),
+    MMenuEntry(
       value: 'rename',
       label: '重命名',
       icon: LucideIcons.squarePen,
@@ -101,12 +107,16 @@ class _ListsState extends State<Lists> {
                     trailing: const Text('默认'),
                     onTap: () => say('强调色'),
                   ),
-                  SettingInputTile(
+                  MListTile(
                     leading: const Icon(LucideIcons.key),
                     title: 'API Key',
-                    value: '',
                     subtitle: '未配置',
-                    onValue: (value) => say('API Key'),
+                    trailing: MIconButton(
+                      tone: .filled,
+                      tooltip: '编辑',
+                      icon: const Icon(LucideIcons.squarePen),
+                      onPressed: () => say('API Key'),
+                    ),
                   ),
                 ],
               ),

@@ -13,17 +13,13 @@ Widget _host(
   MuiDensity density = const MuiDensity.touch(),
 }) => MuiTestApp(
   density: density,
-  home: MediaQuery(
-    data: MediaQueryData(
-      disableAnimations: reduced,
-      textScaler: const TextScaler.linear(2),
-    ),
-    child: TickerMode(
-      enabled: enabled,
-      child: IconTheme(
-        data: const IconThemeData(color: _iconColor),
-        child: Center(child: spinner),
-      ),
+  disableAnimations: reduced,
+  textScaler: const TextScaler.linear(2),
+  home: TickerMode(
+    enabled: enabled,
+    child: IconTheme(
+      data: const IconThemeData(color: _iconColor),
+      child: Center(child: spinner),
     ),
   ),
 );

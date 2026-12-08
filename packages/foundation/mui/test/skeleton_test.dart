@@ -148,13 +148,11 @@ void main() {
       await tester.pumpWidget(
         MuiTestApp(
           theme: theme,
-          home: MediaQuery(
-            data: const MediaQueryData(disableAnimations: true),
-            child: Center(
-              child: RepaintBoundary(
-                key: const ValueKey('image'),
-                child: MSkeleton(enabled: enabled, child: child),
-              ),
+          disableAnimations: true,
+          home: Center(
+            child: RepaintBoundary(
+              key: const ValueKey('image'),
+              child: MSkeleton(enabled: enabled, child: child),
             ),
           ),
         ),

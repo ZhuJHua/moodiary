@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/foundation/back_gesture.dart';
 
 typedef MDateRange = ({DateTime start, DateTime end});
 
@@ -16,7 +17,7 @@ abstract final class MDatePicker {
     required DateTime initial,
     required DateTime first,
     required DateTime last,
-    Object? anchor,
+    MOverlayAnchor? anchor,
   }) async {
     final result = await _showCalendar(
       context,
@@ -36,7 +37,7 @@ abstract final class MDateRangePicker {
     MDateRange? initial,
     required DateTime first,
     required DateTime last,
-    Object? anchor,
+    MOverlayAnchor? anchor,
   }) => _showCalendar(context, first, last, initial, true, anchor);
 }
 
@@ -44,21 +45,37 @@ DateTime _day(DateTime value) => DateTime(value.year, value.month, value.day);
 
 Future<T?> _showPicker<T>(
   BuildContext context, {
-  Object? anchor,
+  MOverlayAnchor? anchor,
   required WidgetBuilder builder,
 }) {
   final motion = context.theme.motion;
-  return MSheet.show(
+  final animationStyle = AnimationStyle(
+    duration: motion.enter,
+    reverseDuration: motion.exit,
+    curve: motion.enterCurve,
+    reverseCurve: motion.exitCurve,
+  );
+  if (context.theme.density.mode == MuiDensityMode.pointer && anchor != null) {
+    return MPopover.show<T>(
+      context,
+      anchor: anchor,
+      rootNavigator: true,
+      animationStyle: animationStyle,
+      builder: (context) => MPredictiveBack(
+        child: Semantics(
+          namesRoute: true,
+          explicitChildNodes: true,
+          label: MuiLocalizations.of(context, allowFallback: true).dialogLabel,
+          child: SizedBox(width: 344, child: builder(context)),
+        ),
+      ),
+    );
+  }
+  return MSheet.show<T>(
     context,
-    anchor: anchor,
     builder: builder,
     width: 344,
-    animationStyle: AnimationStyle(
-      duration: motion.enter,
-      reverseDuration: motion.exit,
-      curve: motion.enterCurve,
-      reverseCurve: motion.exitCurve,
-    ),
+    animationStyle: animationStyle,
   );
 }
 
@@ -68,7 +85,7 @@ Future<MDateRangeResult?> _showCalendar(
   DateTime last,
   MDateRange? initial,
   bool range,
-  Object? anchor,
+  MOverlayAnchor? anchor,
 ) => _showPicker(
   context,
   anchor: anchor,
@@ -85,7 +102,7 @@ abstract final class MTimePicker {
     BuildContext context, {
     required int hour,
     required int minute,
-    Object? anchor,
+    MOverlayAnchor? anchor,
   }) {
     var valid = true;
     return _showPicker(
@@ -94,9 +111,10 @@ abstract final class MTimePicker {
       builder: (context) => StatefulBuilder(
         builder: (context, update) => MSheetScaffold<({int hour, int minute})>(
           actions: [
-            MAction(label: context.muiL10n.cancel),
+            MAction(label: context.muiL10n.cancel, role: .cancel),
             MAction(
               label: context.muiL10n.ok,
+              role: .confirm,
               isPrimary: true,
               enabled: valid,
               value: (hour: hour, minute: minute),
@@ -316,10 +334,8 @@ class _CalendarState extends State<_Calendar> {
       if (widget.range && date == end) strings.endDate,
       if (inside && !active) strings.inRange,
     ].join(', ');
-    final focused =
-        date == cursor &&
-        focus.hasFocus &&
-        FocusManager.instance.highlightMode == .traditional;
+    final focused = date == cursor && focus.hasFocus;
+    final showFocusRing = focused && MInputScope.focusVisibleOf(context);
     final band = colors.selected;
     return Semantics(
       label: label,
@@ -360,7 +376,7 @@ class _CalendarState extends State<_Calendar> {
                         alpha: context.theme.states.hoverOpacity,
                       )
                     : null,
-                border: focused
+                border: showFocusRing
                     ? Border.all(
                         color: active ? colors.onAccent : colors.focus,
                         width: context.theme.borders.focusRing,
@@ -474,9 +490,10 @@ class _CalendarState extends State<_Calendar> {
     final monthLabel = _monthFormat.format(cursor);
     return MSheetScaffold<MDateRangeResult>(
       actions: [
-        MAction(label: strings.cancel),
+        MAction(label: strings.cancel, role: .cancel),
         MAction(
           label: strings.ok,
+          role: .confirm,
           isPrimary: true,
           enabled: valid,
           value: valid ? MDateRangeResult((start: start!, end: end!)) : null,

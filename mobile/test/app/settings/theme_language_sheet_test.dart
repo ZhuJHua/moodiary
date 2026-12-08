@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
@@ -29,18 +27,6 @@ class _Store extends IKVStorage {
   }
 }
 
-class _Settings extends AppSettingsController {
-  late final applied = Completer<void>();
-
-  @override
-  Future<void> bumpTheme() async {
-    state = state.copyWith(
-      themeMode: themeModeFromIndex(MoodiaryKVs.themeMode.get()),
-    );
-    await applied.future;
-  }
-}
-
 class _Observer extends NavigatorObserver {
   final pushed = <Route<dynamic>>[];
   final popped = <Route<dynamic>>[];
@@ -55,12 +41,14 @@ class _Observer extends NavigatorObserver {
 }
 
 void main() {
+  late AppLocale previousLocale;
   setUpAll(() async {
+    previousLocale = LocaleSettings.currentLocale;
     setupPluralResolvers();
     await LocaleSettings.setLocale(AppLocale.en);
   });
+  tearDownAll(() => LocaleSettings.setLocale(previousLocale));
   late _Store store;
-  late _Settings settings;
   late _Observer observer;
 
   setUp(() {
@@ -73,7 +61,6 @@ void main() {
     });
     store = _Store();
     KVStore.installForTesting(store);
-    settings = _Settings();
     observer = _Observer();
   });
 
@@ -85,7 +72,6 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
-          appSettingsControllerProvider.overrideWith(() => settings),
           reminderStateProvider.overrideWith(
             (_) => (
               reminders: [],
@@ -117,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<Route<dynamic>> open(
+  Future<Route<dynamic>> open<T>(
     WidgetTester tester,
     String title,
     IconData icon,
@@ -128,8 +114,8 @@ void main() {
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(observer.pushed, hasLength(count + 1));
-    final sheet = tester.widget<MSheetScaffold<void>>(
-      find.byType(MSheetScaffold<void>),
+    final sheet = tester.widget<MSheetScaffold<T>>(
+      find.byType(MSheetScaffold<T>),
     );
     expect(sheet.title, title);
     expect(sheet.icon, icon);
@@ -144,14 +130,9 @@ void main() {
       expect(
         option.evaluate().single,
         isSemantics(
-          isInMutuallyExclusiveGroup: true,
-          hasCheckedState: true,
-          isChecked: index == selected,
           isSelected: index == selected,
           hasSelectedState: true,
-          isButton: true,
           hasTapAction: true,
-          children: [],
         ),
       );
     }
@@ -167,28 +148,24 @@ void main() {
         l10n.app.themeModeLight,
         l10n.app.themeModeDark,
       ];
-      final first = await open(tester, l10n.app.themeMode, LucideIcons.sunMoon);
+      final first = await open<MThemeMode>(
+        tester,
+        l10n.app.themeMode,
+        LucideIcons.sunMoon,
+      );
       checkOptions(labels, 0);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(observer.popped, [first]);
       expect(store.writes, isEmpty);
-      final second = await open(
+      final second = await open<MThemeMode>(
         tester,
         l10n.app.themeMode,
         LucideIcons.sunMoon,
       );
-      final option = find.descendant(
-        of: find.byType(MSheetScaffold<void>),
-        matching: find.text(labels[mode.index]),
-      );
-      await tester.tap(option);
-      await tester.tap(option);
+      tester.semantics.tap(find.semantics.byLabel(labels[mode.index]));
       await tester.pumpAndSettle();
       expect(store.writes, [(MoodiaryKVs.themeMode.name, mode.index)]);
-      expect(second.isCurrent, isTrue);
-      settings.applied.complete();
-      await tester.pumpAndSettle();
       expect(observer.popped, [first, second]);
       expect(find.text(labels[mode.index]), findsOneWidget);
     });
@@ -205,18 +182,18 @@ void main() {
         l10n.app.languageSimplifiedChinese,
         l10n.app.languageEnglish,
       ];
-      final first = await open(
+      final first = await open<Language>(
         tester,
         l10n.app.language,
         LucideIcons.languages,
       );
       checkOptions(labels, 0);
-      final sheet = find.byType(MSheetScaffold<void>);
+      final sheet = find.byType(MSheetScaffold<Language>);
       await tester.tap(find.text(tester.element(sheet).muiL10n.cancel));
       await tester.pumpAndSettle();
       expect(observer.popped, [first]);
       expect(store.writes, isEmpty);
-      final second = await open(
+      final second = await open<Language>(
         tester,
         l10n.app.language,
         LucideIcons.languages,

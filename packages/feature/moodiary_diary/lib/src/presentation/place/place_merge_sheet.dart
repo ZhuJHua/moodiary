@@ -94,9 +94,10 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
               count: widget.candidates.length - 1,
             ),
             actions: [
-              MAction(label: context.l10n.common.cancel),
+              MAction(label: context.l10n.common.cancel, role: .cancel),
               MAction(
                 label: context.l10n.diary.placeMerge,
+                role: .confirm,
                 isPrimary: true,
                 value: (keptId: _keptId, name: _finalName),
                 onSubmit: _confirm,

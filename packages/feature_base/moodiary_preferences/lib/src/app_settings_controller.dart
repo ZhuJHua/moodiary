@@ -24,18 +24,10 @@ class AppSettingsController extends _$AppSettingsController {
   AppSettings build() {
     final listener = AppLifecycleListener(onResume: _refreshSystemAccent);
     ref.onDispose(listener.dispose);
-    return AppSettings(
-      lightTheme: buildMuiTheme(brightness: Brightness.light),
-      darkTheme: buildMuiTheme(brightness: Brightness.dark),
-      highContrastLightTheme: buildMuiTheme(
-        brightness: .light,
-        contrastLevel: 1,
-      ),
-      highContrastDarkTheme: buildMuiTheme(brightness: .dark, contrastLevel: 1),
+    final built = ref.watch(themeBuilderProvider).buildFallbackTheme();
+    return _settingsFromBuilt(
+      built,
       themeMode: themeModeFromIndex(MoodiaryKVs.themeMode.get()),
-      systemAccentSeed: null,
-      fontConfig: const MuiFontConfig(),
-      editorFont: null,
     );
   }
 
@@ -57,18 +49,28 @@ class AppSettingsController extends _$AppSettingsController {
     }
   }
 
+  AppSettings _settingsFromBuilt(
+    BuiltTheme built, {
+    required MThemeMode themeMode,
+  }) => AppSettings(
+    lightTheme: built.lightTheme,
+    darkTheme: built.darkTheme,
+    highContrastLightTheme: built.highContrastLightTheme,
+    highContrastDarkTheme: built.highContrastDarkTheme,
+    themeMode: themeMode,
+    systemAccentSeed: built.systemAccentSeed,
+    fontConfig: built.fontConfig,
+    editorFont: built.editorFont,
+  );
+
   void initFromBuilt(BuiltTheme built, {required MThemeMode themeMode}) {
     _revision++;
-    state = AppSettings(
-      lightTheme: built.lightTheme,
-      darkTheme: built.darkTheme,
-      highContrastLightTheme: built.highContrastLightTheme,
-      highContrastDarkTheme: built.highContrastDarkTheme,
-      themeMode: themeMode,
-      systemAccentSeed: built.systemAccentSeed,
-      fontConfig: built.fontConfig,
-      editorFont: built.editorFont,
-    );
+    state = _settingsFromBuilt(built, themeMode: themeMode);
+  }
+
+  void setThemeMode(MThemeMode mode) {
+    MoodiaryKVs.themeMode.set(mode.index);
+    state = state.copyWith(themeMode: mode);
   }
 
   Future<void> bumpTheme() async {
@@ -91,8 +93,11 @@ abstract class AppSettings with _$AppSettings {
   const AppSettings._();
 
   bool get supportDynamic => systemAccentSeed != null;
-  MuiThemeData exportTheme(Brightness brightness) =>
-      buildMuiTheme(brightness: brightness, font: fontConfig);
+  MuiThemeData exportTheme(Brightness brightness) => buildMuiTheme(
+    brightness: brightness,
+    font: fontConfig,
+    density: const MuiDensity.touch(),
+  );
 
   const factory AppSettings({
     required MuiThemeData lightTheme,

@@ -9,7 +9,7 @@ class LanguageDialog extends StatelessWidget {
   const LanguageDialog({super.key});
 
   static Future<void> show(BuildContext context) =>
-      MSheet.show<void>(context, builder: (_) => const LanguageDialog());
+      MSheet.show<Language>(context, builder: (_) => const LanguageDialog());
 
   @override
   Widget build(BuildContext context) {

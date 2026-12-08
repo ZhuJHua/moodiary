@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
-import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
 class MoodPaletteSheet extends ConsumerWidget {
@@ -45,13 +44,10 @@ class MoodPaletteSheet extends ConsumerWidget {
                     ),
                   ),
                   selected: palette == selected,
-                  onTap: () async {
+                  onTap: () {
                     HapticFeedback.selectionClick();
                     MoodiaryKVs.moodPalette.set(palette.name);
-                    await ref
-                        .read(appSettingsControllerProvider.notifier)
-                        .bumpTheme();
-                    if (context.mounted) Navigator.of(context).pop();
+                    Navigator.of(context).pop();
                   },
                 ),
             ],

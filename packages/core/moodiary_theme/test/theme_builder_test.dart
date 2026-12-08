@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
+import 'package:flutter/services.dart' show MethodCall;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
@@ -11,6 +12,24 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const seed = Color(0xff336699);
   final palette = Int64List(5 * 13)..[5] = seed.toARGB32();
+
+  void expectAllDensities(BuiltTheme built, MuiDensity expected) {
+    expect(built.lightTheme.density, expected);
+    expect(built.darkTheme.density, expected);
+    expect(built.highContrastLightTheme.density, expected);
+    expect(built.highContrastDarkTheme.density, expected);
+  }
+
+  void mockDynamicColor(Future<Object?> Function(MethodCall call) handler) {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(DynamicColorPlugin.channel, handler);
+    addTearDown(
+      () =>
+          messenger.setMockMethodCallHandler(DynamicColorPlugin.channel, null),
+    );
+  }
+
   test(
     'legacy mode indices and arbitrary custom seeds remain compatible',
     () async {
@@ -19,18 +38,9 @@ void main() {
       const custom = Color(0xff76549a);
       expect(kAccentSwatches, isNot(contains(custom)));
       MoodiaryKVs.themeAccentColor.set(custom.toARGB32());
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(
-        DynamicColorPlugin.channel,
+      mockDynamicColor(
         (call) async =>
             call.method == DynamicColorPlugin.methodName ? palette : null,
-      );
-      addTearDown(
-        () => messenger.setMockMethodCallHandler(
-          DynamicColorPlugin.channel,
-          null,
-        ),
       );
       final builder = ThemeBuilder();
       for (final (index, mode, accent) in [
@@ -49,6 +59,7 @@ void main() {
       }
     },
   );
+
   for (final (name, core, desktopAccent) in [
     ('Android primary tone 50', palette, 0xff123456),
     ('desktop accent', null, seed.toARGB32()),
@@ -58,12 +69,8 @@ void main() {
       KVStore.installForTesting(MemoryKVStorage());
       addTearDown(KVStore.resetForTesting);
       MoodiaryKVs.themeAccentMode.set(AccentMode.system.index);
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final calls = <String>[];
-      messenger.setMockMethodCallHandler(DynamicColorPlugin.channel, (
-        call,
-      ) async {
+      mockDynamicColor((call) async {
         calls.add(call.method);
         return switch (call.method) {
           DynamicColorPlugin.methodName => core,
@@ -71,12 +78,6 @@ void main() {
           _ => throw UnsupportedError(call.method),
         };
       });
-      addTearDown(
-        () => messenger.setMockMethodCallHandler(
-          DynamicColorPlugin.channel,
-          null,
-        ),
-      );
       final builder = ThemeBuilder();
       final built = await builder.buildTheme();
       await builder.buildTheme();
@@ -93,4 +94,62 @@ void main() {
       expect(built.darkTheme.colors, resolveColorScheme(.dark, accent));
     });
   }
+
+  test(
+    'default ThemeBuilder uses touch density across all variants and fallback',
+    () async {
+      KVStore.installForTesting(MemoryKVStorage());
+      addTearDown(KVStore.resetForTesting);
+      mockDynamicColor((_) async => null);
+
+      for (final builder in [ThemeBuilder(), ThemeBuilder(density: null)]) {
+        expect(builder.density, const MuiDensity.touch());
+        expectAllDensities(
+          builder.buildFallbackTheme(),
+          const MuiDensity.touch(),
+        );
+        final built = await builder.buildTheme();
+        expectAllDensities(built, const MuiDensity.touch());
+      }
+    },
+  );
+
+  test('pointer ThemeBuilder propagates pointer density across all 4 variants '
+      'while keeping exportTheme on touch density', () async {
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    mockDynamicColor((_) async => null);
+
+    final builder = ThemeBuilder(density: const MuiDensity.pointer());
+    expect(builder.density, const MuiDensity.pointer());
+
+    final fallback = builder.buildFallbackTheme();
+    expectAllDensities(fallback, const MuiDensity.pointer());
+    expect(
+      fallback.exportTheme(Brightness.light).density,
+      const MuiDensity.touch(),
+    );
+    expect(
+      fallback.exportTheme(Brightness.dark).density,
+      const MuiDensity.touch(),
+    );
+
+    for (final mode in AccentMode.values) {
+      MoodiaryKVs.themeAccentMode.set(mode.index);
+      final built = await builder.buildTheme();
+      expectAllDensities(built, const MuiDensity.pointer());
+      expect(
+        built.lightTheme.density.controlMd,
+        const MuiDensity.pointer().controlMd,
+      );
+      expect(
+        built.exportTheme(Brightness.light).density,
+        const MuiDensity.touch(),
+      );
+      expect(
+        built.exportTheme(Brightness.dark).density,
+        const MuiDensity.touch(),
+      );
+    }
+  });
 }

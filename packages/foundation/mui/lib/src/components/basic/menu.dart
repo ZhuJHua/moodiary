@@ -6,8 +6,53 @@ import 'package:mui/mui.dart';
 
 import '../../foundation/visible_focus_node.dart';
 import 'menu_panel.dart';
+import 'popover.dart' show showPopoverRoute;
 
 enum _MenuPurpose { context, dropdown }
+
+bool _hasMenuModifier() {
+  final keyboard = HardwareKeyboard.instance;
+  return keyboard.isMetaPressed ||
+      keyboard.isControlPressed ||
+      keyboard.isAltPressed;
+}
+
+int? _nextMenuNavigationIndex<T>(
+  List<MMenuEntry<T>> entries, {
+  required LogicalKeyboardKey key,
+  required int current,
+  int? initialWhenUnfocused,
+}) {
+  final enabled = [
+    for (var index = 0; index < entries.length; index++)
+      if (entries[index].enabled) index,
+  ];
+  if (enabled.isEmpty) return null;
+  if (key == LogicalKeyboardKey.home) return enabled.first;
+  if (key == LogicalKeyboardKey.end) return enabled.last;
+  if (key != LogicalKeyboardKey.arrowDown &&
+      key != LogicalKeyboardKey.arrowUp) {
+    return null;
+  }
+  final down = key == LogicalKeyboardKey.arrowDown;
+  if (current < 0) {
+    return initialWhenUnfocused ?? (down ? enabled.first : enabled.last);
+  }
+  final position = enabled.indexOf(current);
+  if (position < 0) {
+    if (down) {
+      return enabled.firstWhere(
+        (index) => index > current,
+        orElse: () => enabled.first,
+      );
+    }
+    return enabled.lastWhere(
+      (index) => index < current,
+      orElse: () => enabled.last,
+    );
+  }
+  return enabled[(position + (down ? 1 : -1)) % enabled.length];
+}
 
 sealed class MMenuEntry<T> {
   const factory MMenuEntry({
@@ -83,19 +128,25 @@ abstract final class MMenu {
     required List<MMenuEntry<T>> entries,
     required T selected,
     required MMenuPanelController controller,
-  }) => _AnchoredPanel(
-    entries: entries,
-    selected: selected,
-    controller: controller,
-  );
+  }) {
+    assert(
+      entries.every((entry) => entry.submenu.isEmpty),
+      'MMenu.panel supports leaf entries and dividers only.',
+    );
+    return _AnchoredPanel(
+      entries: entries,
+      selected: selected,
+      controller: controller,
+    );
+  }
 
-  static Future<T?> show<T>({
-    required BuildContext anchorContext,
+  static Future<T?> show<T>(
+    BuildContext context, {
     required List<MMenuEntry<T>> entries,
     T? selected,
   }) => _show(
-    anchorContext,
-    anchorContext,
+    context,
+    .widget(context),
     entries,
     selected,
     _MenuPurpose.dropdown,
@@ -107,7 +158,7 @@ abstract final class MMenu {
     T? selected,
   }) => _show(
     context,
-    globalPosition & Size.zero,
+    .rect(globalPosition & Size.zero),
     entries,
     selected,
     _MenuPurpose.context,
@@ -144,7 +195,7 @@ abstract final class MMenu {
 
   static Future<MMenuEntry<T>?> _show<T>(
     BuildContext context,
-    Object anchor,
+    MOverlayAnchor anchor,
     List<MMenuEntry<T>> entries,
     T? selected,
     _MenuPurpose purpose, {
@@ -154,16 +205,15 @@ abstract final class MMenu {
     final nested = submenu != null;
     final visible = _visible(entries, purpose, nested);
     if (visible.isEmpty) return Future.value();
-    return MPopover.show<MMenuEntry<T>>(
+    return showPopoverRoute<MMenuEntry<T>>(
       context,
       anchor: anchor,
       side: nested,
       onBarrierTap: onBarrierTap,
       touchMenuAnchor:
           !nested &&
-          anchor is BuildContext &&
-          context.theme.density.mode == MuiInputMode.touch,
-      wrapSurface: false,
+          purpose == _MenuPurpose.dropdown &&
+          context.theme.density.mode == MuiDensityMode.touch,
       builder: (_) => _MenuBody(
         entries: visible,
         selected: selected,
@@ -231,12 +281,7 @@ class _AnchoredPanelState<T> extends State<_AnchoredPanel<T>> {
   }
 
   KeyEventResult _handleKey(KeyEvent event) {
-    final keyboard = HardwareKeyboard.instance;
-    if (keyboard.isMetaPressed ||
-        keyboard.isControlPressed ||
-        keyboard.isAltPressed) {
-      return .ignored;
-    }
+    if (_hasMenuModifier()) return .ignored;
     if (event is KeyUpEvent) return .handled;
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.tab) {
@@ -251,19 +296,11 @@ class _AnchoredPanelState<T> extends State<_AnchoredPanel<T>> {
         _choose(widget.entries[_index]);
       }
     } else {
-      final enabled = [
-        for (var index = 0; index < widget.entries.length; index++)
-          if (widget.entries[index].enabled) index,
-      ];
-      if (enabled.isEmpty) return .handled;
-      final current = enabled.indexOf(_index);
-      final next = switch (key) {
-        LogicalKeyboardKey.home => enabled.first,
-        LogicalKeyboardKey.end => enabled.last,
-        LogicalKeyboardKey.arrowDown => enabled[(current + 1) % enabled.length],
-        LogicalKeyboardKey.arrowUp => enabled[(current - 1) % enabled.length],
-        _ => null,
-      };
+      final next = _nextMenuNavigationIndex(
+        widget.entries,
+        key: key,
+        current: _index,
+      );
       if (next != null) {
         setState(() => _index = next);
         _reveal();
@@ -312,7 +349,7 @@ class MMenuButton<T> extends StatelessWidget {
 
   Future<void> _open(BuildContext context) async {
     final result = await MMenu.show<T>(
-      anchorContext: context,
+      context,
       entries: entries,
       selected: selected,
     );
@@ -366,6 +403,7 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
   /// A menu opened with the mouse starts with no active row, so Enter does
   /// nothing and the first arrow key lands on the first row.
   late final bool byMouse;
+  late final bool showShortcut;
   bool ready = false;
   final submenu = GlobalKey();
   Timer? hover;
@@ -383,8 +421,13 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
     final input = MInputScope.maybeOf(context);
     byMouse =
         input != null &&
-        input.pointerKind == MuiInputMode.pointer &&
+        input.pointerKind == MPointerKind.mouse &&
         !input.focusVisible;
+    showShortcut =
+        input != null &&
+        (input.pointerKind == MPointerKind.mouse || input.focusVisible) &&
+        (widget.purpose != _MenuPurpose.context ||
+            context.theme.platform != TargetPlatform.macOS);
     if (byMouse && first >= 0 && first == selected) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -420,7 +463,7 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
     GestureBinding.instance.pointerRouter.addGlobalRoute(_trackPointer);
     final result = await MMenu._show(
       context,
-      nodes[index].context!,
+      .widget(nodes[index].context!),
       entry.submenu,
       widget.selected,
       widget.purpose,
@@ -497,7 +540,7 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
   }
 
   KeyEventResult key(FocusNode _, KeyEvent event) {
-    if (event is KeyUpEvent) return .ignored;
+    if (event is KeyUpEvent || _hasMenuModifier()) return .ignored;
     final current = nodes.indexWhere((node) => node.hasFocus);
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.arrowLeft && widget.submenu != null) {
@@ -510,20 +553,22 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
       _activateEntry(current);
       return .handled;
     }
-    final letter = event.character?.toLowerCase();
-    final up = key == LogicalKeyboardKey.arrowUp;
-    final arrow = up || key == LogicalKeyboardKey.arrowDown;
-    if (!arrow && (letter == null || letter.trim().isEmpty)) return .ignored;
-    if (arrow && current < 0 && first == selected && first >= 0) {
-      nodes[first].requestFocus();
+    final next = _nextMenuNavigationIndex(
+      widget.entries,
+      key: key,
+      current: current,
+      initialWhenUnfocused: first == selected && first >= 0 ? first : null,
+    );
+    if (next != null) {
+      nodes[next].requestFocus();
       return .handled;
     }
-    final from = up && current < 0 ? nodes.length : current;
+    final letter = event.character?.toLowerCase();
+    if (letter == null || letter.trim().isEmpty) return .ignored;
     for (var step = 1; step <= nodes.length; step++) {
-      final index = (from + (up ? -step : step)) % nodes.length;
+      final index = (current + step) % nodes.length;
       final entry = widget.entries[index];
-      if (entry.enabled &&
-          (arrow || entry.label.toLowerCase().startsWith(letter!))) {
+      if (entry.enabled && entry.label.toLowerCase().startsWith(letter)) {
         nodes[index].requestFocus();
         return .handled;
       }
@@ -569,12 +614,11 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
                   selected: index == selected,
                   highlighted: index == open ? true : null,
                   showLeadingSlot: icons,
+                  showSubmenu: entry.submenu.isNotEmpty,
                   showTrailingSlot: selected >= 0,
                   autofocus: !byMouse && index == first,
                   focusNode: nodes[index],
-                  showShortcut:
-                      widget.purpose != _MenuPurpose.context ||
-                      context.theme.platform != TargetPlatform.macOS,
+                  showShortcut: showShortcut,
                   onTap: () => _activateEntry(index),
                 ),
               ),

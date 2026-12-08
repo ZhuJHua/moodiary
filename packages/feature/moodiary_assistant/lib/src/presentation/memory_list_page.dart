@@ -321,9 +321,10 @@ class _MemoryEditSheetState extends ConsumerState<_MemoryEditSheet> {
       title: l10n.assistant.memoryEditTitle,
       icon: LucideIcons.squarePen,
       actions: [
-        MAction(label: l10n.common.cancel),
+        MAction(label: l10n.common.cancel, role: .cancel),
         MAction(
           label: l10n.common.save,
+          role: .confirm,
           isPrimary: true,
           enabled: text.isNotEmpty,
           onPressed: () =>

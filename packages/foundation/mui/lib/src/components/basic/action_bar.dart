@@ -1,4 +1,8 @@
+import 'package:flutter/foundation.dart' show internal, visibleForTesting;
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/ink_well.dart' show ButtonSurface;
+
+const _actionPadding = EdgeInsets.symmetric(horizontal: 12);
 
 enum MActionRole { none, cancel, confirm }
 
@@ -34,6 +38,7 @@ class MAction<T> {
 
 enum MActionsLayout { auto, horizontal, vertical }
 
+@internal
 class MActionBar<T> extends StatefulWidget {
   final List<MAction<T>> actions;
   final MActionsLayout layout;
@@ -65,22 +70,15 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
   @override
   void initState() {
     super.initState();
-    _queueInitialFocus();
-  }
-
-  @override
-  void didUpdateWidget(MActionBar<T> oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.autofocusIndex == null) _queueInitialFocus();
-  }
-
-  void _queueInitialFocus() {
-    if (widget.autofocusIndex == null) return;
-    // EditableText requests its autofocus in a post-frame callback of its own,
-    // so a field in the same scope is queued first and keeps the focus.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) FocusScope.of(context).autofocus(_initialFocus);
-    });
+    if (widget.autofocusIndex != null) {
+      // EditableText requests its autofocus in a post-frame callback of its own,
+      // so a field in the same scope is queued first and keeps the focus.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _initialFocus.context != null) {
+          FocusScope.of(context).autofocus(_initialFocus);
+        }
+      });
+    }
   }
 
   @override
@@ -96,13 +94,14 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
     final direction = Directionality.of(context);
     var total = gap * (actions.length - 1);
     for (final action in actions) {
-      final painter = TextPainter(
-        text: TextSpan(text: action.label, style: style),
-        textDirection: direction,
-        textScaler: scaler,
-        maxLines: 1,
-      )..layout();
-      total += painter.width + 32;
+      total +=
+          TextPainter.computeWidth(
+            text: TextSpan(text: action.label, style: style),
+            textDirection: direction,
+            textScaler: scaler,
+            maxLines: 1,
+          ) +
+          _actionPadding.horizontal;
     }
     return total <= maxWidth;
   }
@@ -116,6 +115,7 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
       return;
     }
     if (action.onIntercept?.call() == false) return;
+    final route = ModalRoute.of(context);
     final submit = action.onSubmit;
     if (submit != null) {
       setState(() => _busyIndex = index);
@@ -128,20 +128,36 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
       if (!ok || !mounted) return;
     }
     if (!mounted) return;
-    Navigator.of(context).pop(action.value);
+    if (route == null) {
+      Navigator.of(context).pop(action.value);
+      return;
+    }
+    if (!route.isActive) return;
+    final navigator = route.navigator ?? Navigator.of(context);
+    if (route.isCurrent) {
+      navigator.pop(action.value);
+    } else {
+      navigator.removeRoute(route, action.value);
+    }
   }
 
-  Widget _button(int index, TextStyle style) {
+  Widget _button(
+    int index,
+    TextStyle style, {
+    required int traversalOrder,
+    required bool expand,
+  }) {
     final action = widget.actions[index];
     final busyIndex = _busyIndex;
     return FocusTraversalOrder(
       key: ValueKey(index),
-      order: NumericFocusOrder(index.toDouble()),
+      order: NumericFocusOrder(traversalOrder.toDouble()),
       child: MActionButton<T>(
         focusNode: widget.autofocusIndex == index ? _initialFocus : null,
         action: action,
         textStyle: style,
         height: widget.height,
+        expand: expand,
         busy: action.busy || busyIndex == index,
         enabled: action.enabled && busyIndex == null,
         onTap: () => _tap(index),
@@ -184,26 +200,46 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
               });
             return FocusTraversalGroup(
               policy: OrderedTraversalPolicy(),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: horizontal
-                    ? Wrap(
+              child: horizontal
+                  ? Align(
+                      alignment: Alignment.centerRight,
+                      child: Wrap(
                         alignment: WrapAlignment.end,
                         spacing: gap,
                         runSpacing: gap,
                         children: [
-                          for (final index in order) _button(index, style),
-                        ],
-                      )
-                    : Column(
-                        mainAxisSize: .min,
-                        crossAxisAlignment: .end,
-                        spacing: gap,
-                        children: [
-                          for (final index in order) _button(index, style),
+                          for (
+                            var position = 0;
+                            position < order.length;
+                            position++
+                          )
+                            _button(
+                              order[position],
+                              style,
+                              traversalOrder: position,
+                              expand: false,
+                            ),
                         ],
                       ),
-              ),
+                    )
+                  : Column(
+                      mainAxisSize: .min,
+                      crossAxisAlignment: .stretch,
+                      spacing: gap,
+                      children: [
+                        for (
+                          var position = 0;
+                          position < order.length;
+                          position++
+                        )
+                          _button(
+                            order[position],
+                            style,
+                            traversalOrder: position,
+                            expand: true,
+                          ),
+                      ],
+                    ),
             );
           }
           if (horizontal) {
@@ -211,7 +247,14 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
               children: [
                 for (var index = 0; index < actions.length; index++) ...[
                   if (index > 0) SizedBox(width: gap),
-                  Expanded(child: _button(index, style)),
+                  Expanded(
+                    child: _button(
+                      index,
+                      style,
+                      traversalOrder: index,
+                      expand: true,
+                    ),
+                  ),
                 ],
               ],
             );
@@ -222,7 +265,12 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
             children: [
               for (var index = actions.length - 1; index >= 0; index--) ...[
                 if (index < actions.length - 1) SizedBox(height: gap),
-                _button(index, style),
+                _button(
+                  index,
+                  style,
+                  traversalOrder: actions.length - 1 - index,
+                  expand: true,
+                ),
               ],
             ],
           );
@@ -232,10 +280,12 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
   }
 }
 
-class MActionButton<T> extends StatefulWidget {
+@visibleForTesting
+class MActionButton<T> extends StatelessWidget {
   final MAction<T> action;
   final TextStyle? textStyle;
   final double height;
+  final bool expand;
   final bool busy;
   final bool enabled;
   final VoidCallback onTap;
@@ -246,6 +296,7 @@ class MActionButton<T> extends StatefulWidget {
     required this.action,
     required this.textStyle,
     required this.height,
+    this.expand = false,
     required this.busy,
     required this.enabled,
     required this.onTap,
@@ -253,28 +304,7 @@ class MActionButton<T> extends StatefulWidget {
   });
 
   @override
-  State<MActionButton<T>> createState() => _MActionButtonState<T>();
-}
-
-class _MActionButtonState<T> extends State<MActionButton<T>> {
-  bool _hovered = false;
-  bool _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed != value) setState(() => _pressed = value);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final MActionButton(
-      :action,
-      :textStyle,
-      :height,
-      :busy,
-      :enabled,
-      :onTap,
-      :focusNode,
-    ) = widget;
     final scheme = context.theme.colors;
     final accentFilled = action.isPrimary && !action.isDestructive;
     final Color background;
@@ -283,34 +313,28 @@ class _MActionButtonState<T> extends State<MActionButton<T>> {
       background = scheme.danger.solid;
       foreground = scheme.danger.onSolid;
     } else if (accentFilled) {
-      background = _hovered || _pressed ? scheme.accentHover : scheme.accent;
+      background = scheme.accent;
       foreground = scheme.onAccent;
     } else {
       background = scheme.fillStronger;
       foreground = scheme.text;
     }
 
-    final pointer = context.theme.density.mode == MuiInputMode.pointer;
     final radius = BorderRadius.circular(MuiRadius.forHeight(height));
     final ink = enabled ? foreground : context.theme.disabledForeground;
-    Widget button = MInkWell(
-      semanticButton: false,
+    final button = ButtonSurface(
       focusNode: focusNode,
-      enabled: enabled,
       onTap: enabled ? onTap : null,
+      fill: background,
+      activeFill: accentFilled ? scheme.accentHover : null,
       borderRadius: radius,
-      overlayColor: accentFilled ? MColors.transparent : null,
-      child: AnimatedContainer(
-        duration: context.motion(context.theme.motion.themeSwitch),
+      duration: context.motion(context.theme.motion.themeSwitch),
+      child: Container(
         constraints: BoxConstraints(
-          minWidth: pointer ? 0 : double.infinity,
+          minWidth: expand ? double.infinity : 0,
           minHeight: height,
         ),
-        padding: const .symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: enabled ? background : context.theme.disabledFill,
-          borderRadius: radius,
-        ),
+        padding: _actionPadding,
         child: Align(
           widthFactor: 1,
           heightFactor: 1,
@@ -326,18 +350,6 @@ class _MActionButtonState<T> extends State<MActionButton<T>> {
         ),
       ),
     );
-    if (accentFilled) {
-      button = MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: Listener(
-          onPointerDown: enabled ? (_) => _setPressed(true) : null,
-          onPointerUp: (_) => _setPressed(false),
-          onPointerCancel: (_) => _setPressed(false),
-          child: button,
-        ),
-      );
-    }
     return Semantics(button: true, enabled: enabled, child: button);
   }
 }

@@ -28,11 +28,18 @@ class BuiltTheme {
   final ({String family, String path})? editorFont;
 
   bool get supportDynamic => systemAccentSeed != null;
-  MuiThemeData exportTheme(Brightness brightness) =>
-      buildMuiTheme(brightness: brightness, font: fontConfig);
+  MuiThemeData exportTheme(Brightness brightness) => buildMuiTheme(
+    brightness: brightness,
+    font: fontConfig,
+    density: const MuiDensity.touch(),
+  );
 }
 
 class ThemeBuilder {
+  ThemeBuilder({MuiDensity? density})
+    : density = density ?? const MuiDensity.touch();
+
+  final MuiDensity density;
   Future<Color?>? _systemSeed;
   Color? _lastSystemSeed;
 
@@ -121,11 +128,28 @@ class ThemeBuilder {
       seed = await query;
     }
     final accent = _resolveAccent(seed);
+    return _buildThemes(
+      accent: accent,
+      font: font,
+      systemAccentSeed: seed,
+      editorFont: editorFont,
+    );
+  }
+
+  BuiltTheme buildFallbackTheme() => _buildThemes();
+
+  BuiltTheme _buildThemes({
+    MuiAccent accent = const MuiAccent.neutral(),
+    MuiFontConfig font = const MuiFontConfig(),
+    Color? systemAccentSeed,
+    ({String family, String path})? editorFont,
+  }) {
     MuiThemeData theme(Brightness brightness, {double contrast = 0}) =>
         buildMuiTheme(
           brightness: brightness,
           accent: accent,
           font: font,
+          density: density,
           contrastLevel: contrast,
         );
     return BuiltTheme(
@@ -133,7 +157,7 @@ class ThemeBuilder {
       darkTheme: theme(.dark),
       highContrastLightTheme: theme(.light, contrast: 1),
       highContrastDarkTheme: theme(.dark, contrast: 1),
-      systemAccentSeed: seed,
+      systemAccentSeed: systemAccentSeed,
       fontConfig: font,
       editorFont: editorFont,
     );
@@ -179,17 +203,5 @@ class ThemeBuilder {
     if (corePaletteFailed) return null;
     logger.d('dynamic_color: Dynamic color not detected on this device.');
     return (seed: null);
-  }
-}
-
-extension ColorExt on Color {
-  Brightness get brightness {
-    final double relativeLuminance = computeLuminance();
-
-    const double kThreshold = 0.15;
-    if ((relativeLuminance + 0.05) * (relativeLuminance + 0.05) > kThreshold) {
-      return .light;
-    }
-    return .dark;
   }
 }

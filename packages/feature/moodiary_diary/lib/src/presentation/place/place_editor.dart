@@ -303,9 +303,10 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
           ? l10n.diary.placeCreateTitle
           : l10n.diary.placeEditTitle,
       actions: [
-        MAction(label: l10n.common.cancel, value: false),
+        MAction(label: l10n.common.cancel, role: .cancel, value: false),
         MAction(
           label: l10n.common.ok,
+          role: .confirm,
           value: true,
           isPrimary: true,
           busy: _locating,
