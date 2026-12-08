@@ -78,6 +78,7 @@ void main() {
     WidgetTester tester,
     ft.TiptapController controller, {
     bool autofocus = true,
+    VoidCallback? onEditingTap,
   }) async {
     final key = GlobalKey<ft.TiptapEditorState>();
     addTearDown(controller.dispose);
@@ -87,6 +88,7 @@ void main() {
           key: key,
           controller: controller,
           autofocus: autofocus,
+          onEditingTap: onEditingTap,
         ),
       ),
     );
@@ -1210,6 +1212,56 @@ void main() {
     },
     variant: const TargetPlatformVariant({TargetPlatform.iOS}),
   );
+
+  testWidgets(
+    'a tap that ends Pinyin marked text commits it without syllable separators',
+    (tester) async {
+      final ime = FakeIme(tester), c = document('');
+      final key = await mount(tester, c);
+      await ime.edit(
+        text: 'ni\u2006hao\u2006ma',
+        composing: const TextRange(start: 1, end: 10),
+      );
+      expect(c.composing, const TextRange(start: 1, end: 10));
+      await tester.tapAt(
+        tester.getTopLeft(find.byType(ft.TiptapEditor)) +
+            key.currentState!.geometry!.caretRect(10).center,
+      );
+      await tester.pump();
+      expect(c.state.doc.blocks.first.textContent, 'nihaoma');
+      expect(c.state.selection.head, 8);
+      expect(c.composing, TextRange.empty);
+      expect(ime.value.text, '\u200bnihaoma');
+      expect(ime.value.composing, TextRange.empty);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+  );
+
+  testWidgets('a tap past Pinyin marked text lands on the tapped character', (
+    tester,
+  ) async {
+    final ime = FakeIme(tester), c = document('xyz');
+    // The host may end the composition itself when told about the tap.
+    late final GlobalKey<ft.TiptapEditorState> key;
+    key = await mount(
+      tester,
+      c,
+      onEditingTap: () => key.currentState!.finishComposition(),
+    );
+    await ime.edit(
+      text: 'ni\u2006hao\u2006ma',
+      composing: const TextRange(start: 1, end: 10),
+    );
+    expect(c.state.doc.blocks.first.textContent, 'ni\u2006hao\u2006maxyz');
+    await tester.tapAt(
+      tester.getTopLeft(find.byType(ft.TiptapEditor)) +
+          key.currentState!.geometry!.caretRect(12).center +
+          const Offset(5, 0),
+    );
+    await tester.pump();
+    expect(c.state.doc.blocks.first.textContent, 'nihaomaxyz');
+    expect(c.state.selection.head, 10);
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
   testWidgets(
     'range handles hang their knobs above the start and below the end',

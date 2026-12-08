@@ -353,6 +353,24 @@ extension _InputRulesDispatch on EditorCommands {
   ) {
     tr.setMeta('composition', args['composition']);
     final mapFrom = tr.mapping.maps.length;
+    // Marked text the editor ends is still the IME's display form; like
+    // UIKit text fields, keep its letters without iOS Pinyin's U+2006
+    // separators.
+    if (args['marked'] case (from: final int from, to: final int to)) {
+      final separators = <int>[];
+      tr.doc.nodesBetween(from, to, (node, position, _, _) {
+        if (!node.isText) return true;
+        final text = node.text!;
+        final end = math.min(text.length, to - position);
+        for (var i = math.max(0, from - position); i < end; i++) {
+          if (text.codeUnitAt(i) == 0x2006) separators.add(position + i);
+        }
+        return false;
+      });
+      for (final position in separators.reversed) {
+        tr.replace(position, position + 1);
+      }
+    }
     _inputRules(tr);
     final mapping = Mapping(tr.mapping.maps.skip(mapFrom));
     final ranges =
