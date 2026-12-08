@@ -13,16 +13,10 @@ Widget _host(
   MuiDensity density = const MuiDensity.touch(),
 }) => MuiTestApp(
   density: density,
+  disableAnimations: reduceMotion,
+  textScaler: TextScaler.linear(scale),
   home: MScaffold(
-    body: Builder(
-      builder: (context) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          disableAnimations: reduceMotion,
-          textScaler: TextScaler.linear(scale),
-        ),
-        child: Center(child: SizedBox(width: 180, child: field)),
-      ),
-    ),
+    body: Center(child: SizedBox(width: 180, child: field)),
   ),
 );
 
@@ -218,6 +212,12 @@ void main() {
           MField(controller: controller, focusNode: focus, obscureText: true),
         ),
       );
+      expect(find.byIcon(LucideIcons.x), findsNothing);
+      expect(find.byIcon(LucideIcons.eyeOff), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byType(EditableText)),
+        isSemantics(isObscured: true, value: '••••••••'),
+      );
       await tester.showKeyboard(find.byType(MField));
       final state = tester.state<EditableTextState>(find.byType(EditableText));
       final labels = WidgetsLocalizations.of(state.context);
@@ -239,7 +239,10 @@ void main() {
       await tester.pump();
       expect(focus.hasPrimaryFocus, isTrue);
       expect(tester.testTextInput.isVisible, isTrue);
-      expect(tester.getSemantics(find.byType(EditableText)).value, 'password');
+      expect(
+        tester.getSemantics(find.byType(EditableText)),
+        isSemantics(isObscured: false, value: 'password'),
+      );
     },
   );
 
@@ -579,6 +582,11 @@ void main() {
       expect(scroll.pixels, greaterThan(0));
       await pump(300, true);
       await tester.pumpAndSettle();
+      final render = tester.state<EditableTextState>(input).renderEditable;
+      expect(
+        render.getLocalRectForCaret(const TextPosition(offset: 0)).center.dy,
+        lessThan(render.preferredLineHeight),
+      );
       expect(tester.getSize(input).height, 300);
       expect(scroll.pixels, 0);
       expect(focus.hasPrimaryFocus, isTrue);
@@ -746,4 +754,302 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.selection.textInside(controller.text), 'def');
   }, variant: TargetPlatformVariant.mobile());
+
+  testWidgets(
+    'accessibility focus callbacks follow defaultTargetPlatform rather than theme.platform',
+    (tester) async {
+      final isDesktopEngine =
+          defaultTargetPlatform == TargetPlatform.macOS ||
+          defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.linux;
+      await tester.pumpWidget(
+        MuiTestApp(
+          platform: isDesktopEngine ? TargetPlatform.iOS : TargetPlatform.macOS,
+          home: const MScaffold(
+            body: Center(child: MField(label: 'Title')),
+          ),
+        ),
+      );
+      final node = find.semantics.byLabel('Title').evaluate().single;
+      final data = node.getSemanticsData();
+      expect(
+        data.hasAction(SemanticsAction.didGainAccessibilityFocus),
+        isDesktopEngine,
+      );
+      expect(
+        data.hasAction(SemanticsAction.didLoseAccessibilityFocus),
+        isDesktopEngine,
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.android,
+    }),
+  );
+
+  testWidgets('有内容才出清除键，点了清空', (tester) async {
+    final controller = TextEditingController();
+    final focus = FocusNode();
+    final changes = <String>[];
+    addTearDown(controller.dispose);
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      _host(
+        MField(
+          controller: controller,
+          focusNode: focus,
+          label: '服务器地址',
+          onChanged: (value) {
+            expect(controller.text, value);
+            changes.add(value);
+          },
+        ),
+      ),
+    );
+
+    expect(find.text('服务器地址'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.x), findsNothing);
+
+    await tester.enterText(
+      find.byType(EditableText),
+      'https://dav.example.com',
+    );
+    await tester.pump();
+    expect(find.byIcon(LucideIcons.x), findsOneWidget);
+    controller.text = 'https://other.example.com';
+    await tester.pump();
+
+    await tester.tap(find.byIcon(LucideIcons.x));
+    await tester.pump();
+    expect(controller.text, isEmpty);
+    expect(changes, ['https://dav.example.com', '']);
+    expect(focus.hasPrimaryFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(find.byIcon(LucideIcons.x), findsNothing);
+  });
+
+  for (final density in const [MuiDensity.touch(), MuiDensity.pointer()]) {
+    for (final variant in MFieldVariant.values) {
+      testWidgets(
+        '${density.mode} $variant paints fill, density radius and focus/error borders without moving text',
+        (tester) async {
+          final focus = FocusNode();
+          addTearDown(focus.dispose);
+          for (final error in [null, 'Required']) {
+            await tester.pumpWidget(
+              _host(
+                MField(variant: variant, focusNode: focus, errorText: error),
+                density: density,
+              ),
+            );
+            for (final focused in [false, true]) {
+              if (focused) {
+                focus.requestFocus();
+              } else {
+                focus.unfocus();
+              }
+              await tester.pumpAndSettle();
+              final frame = find.byType(TextSelectionGestureDetector);
+              final theme = tester.element(frame).theme;
+              final editor = tester.getRect(find.byType(EditableText));
+              if (variant == MFieldVariant.plain) {
+                expect(tester.getRect(frame), editor);
+                expect(
+                  frame,
+                  isNot(paints..rrect(color: theme.colors.fillStronger)),
+                );
+                expect(frame, isNot(paints..drrect()));
+              } else {
+                expect(editor.left, greaterThan(tester.getRect(frame).left));
+                expect(frame, paints..rrect(color: theme.colors.fillStronger));
+                final fill = tester.widget<DecoratedBox>(
+                  find.descendant(
+                    of: find.byType(MField),
+                    matching: find.byWidgetPredicate(
+                      (widget) =>
+                          widget is DecoratedBox &&
+                          widget.decoration is BoxDecoration &&
+                          (widget.decoration as BoxDecoration).color ==
+                              theme.colors.fillStronger,
+                    ),
+                  ),
+                );
+                final decoration = fill.decoration as BoxDecoration;
+                expect(
+                  decoration.borderRadius,
+                  BorderRadius.circular(density.mode == .pointer ? 6 : 8),
+                );
+                if (error != null || focused) {
+                  expect(
+                    frame,
+                    paints..drrect(
+                      color: error == null
+                          ? theme.colors.focus
+                          : theme.colors.danger.border,
+                    ),
+                  );
+                  if (error != null && !focused) {
+                    expect(
+                      decoration.border,
+                      Border.all(
+                        color: theme.colors.danger.border,
+                        width: theme.borders.thin,
+                      ),
+                    );
+                  }
+                } else {
+                  expect(frame, isNot(paints..drrect()));
+                }
+              }
+            }
+          }
+        },
+      );
+    }
+  }
+
+  testWidgets('showClear: false 收起清除键但留下密码眼睛', (tester) async {
+    final controller = TextEditingController(text: '255');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _host(MField(controller: controller, showClear: false)),
+    );
+    expect(find.byIcon(LucideIcons.x), findsNothing);
+
+    await tester.pumpWidget(
+      _host(
+        MField(controller: controller, showClear: false, obscureText: true),
+      ),
+    );
+    expect(find.byIcon(LucideIcons.eyeOff), findsOneWidget);
+  });
+
+  testWidgets('maxLines: null 不限行数但不撑满', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _host(MField(controller: controller, maxLines: null)),
+    );
+    final input = find.byType(EditableText);
+    final lineHeight = tester
+        .state<EditableTextState>(input)
+        .renderEditable
+        .preferredLineHeight;
+    expect(tester.getSize(input).height, closeTo(lineHeight, 1));
+    await tester.enterText(input, List.filled(8, '日记').join('\n'));
+    await tester.pump();
+    expect(tester.getSize(input).height, closeTo(lineHeight * 8, 1));
+  });
+
+  testWidgets('密码框即使开了 expands 也不多行', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _host(
+        SizedBox(
+          height: 200,
+          child: MField(
+            controller: controller,
+            maxLines: null,
+            expands: true,
+            obscureText: true,
+          ),
+        ),
+      ),
+    );
+    final input = find.byType(EditableText);
+    await tester.enterText(input, 'a' * 200);
+    await tester.pumpAndSettle();
+    final render = tester.state<EditableTextState>(input).renderEditable;
+    expect(
+      tester.getSize(input).height,
+      closeTo(render.preferredLineHeight, 1),
+    );
+    expect(render.offset.pixels, greaterThan(0));
+    expect(
+      tester.getSemantics(input),
+      isSemantics(isMultiline: false, isObscured: true),
+    );
+  });
+
+  testWidgets('禁用时尾部槽位一并消失', (tester) async {
+    final controller = TextEditingController(text: 'moodiary');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _host(MField(controller: controller, label: '用户名', enabled: false)),
+    );
+    expect(find.byIcon(LucideIcons.x), findsNothing);
+  });
+
+  testWidgets('pointer field clear follows hover and focus without growing', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: 'Diary');
+    final focus = FocusNode();
+    addTearDown(controller.dispose);
+    addTearDown(focus.dispose);
+    final field = MField(controller: controller, focusNode: focus);
+    await tester.pumpWidget(_host(field, density: const MuiDensity.pointer()));
+    final input = find.byType(MField);
+    final clear = find.byIcon(LucideIcons.x);
+    expect(tester.getSize(input).height, 32);
+    expect(clear, findsNothing);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(input));
+    await tester.pump();
+    expect(clear, findsOneWidget);
+    expect(tester.getSize(input).height, 32);
+    focus.requestFocus();
+    await tester.pump();
+    await mouse.moveTo(Offset.zero);
+    await tester.pump();
+    expect(clear, findsOneWidget);
+    focus.unfocus();
+    await tester.pumpAndSettle();
+    expect(clear, findsNothing);
+    await mouse.removePointer();
+    await tester.pumpWidget(_host(field, density: const MuiDensity.touch()));
+    await tester.pumpAndSettle();
+    expect(clear, findsOneWidget);
+    expect(tester.getSize(input).height, 48);
+  });
+
+  testWidgets(
+    'macOS paints a centered 32 px pointer field and lays out a 48 px touch field',
+    (tester) async {
+      final controller = TextEditingController(text: 'Diary');
+      addTearDown(controller.dispose);
+      for (final error in [null, 'Required']) {
+        await tester.pumpWidget(
+          _host(
+            MField(controller: controller, errorText: error),
+            density: const MuiDensity.pointer(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final editable = tester.state<EditableTextState>(
+          find.byType(EditableText),
+        );
+        final fill = tester.renderObject<RenderBox>(
+          find.byType(TextSelectionGestureDetector),
+        );
+        final line = editable.renderEditable;
+        expect(fill.size.height, 32);
+        expect(
+          line.localToGlobal(line.size.center(Offset.zero)).dy,
+          closeTo(fill.localToGlobal(fill.size.center(Offset.zero)).dy, 0.5),
+        );
+      }
+      await tester.pumpWidget(
+        _host(
+          MField(controller: controller),
+          density: const MuiDensity.touch(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(MField)).height, 48);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 }

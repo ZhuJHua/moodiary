@@ -3,6 +3,14 @@ import 'package:mui/mui.dart';
 
 import '../../foundation/visible_focus_node.dart';
 
+class MNavAction {
+  final Widget icon;
+  final String? tooltip;
+  final VoidCallback? onPressed;
+
+  const MNavAction({required this.icon, this.tooltip, this.onPressed});
+}
+
 class MNavDestination {
   const MNavDestination({
     required this.icon,
@@ -40,7 +48,7 @@ class MNavRail extends StatelessWidget {
   final List<MNavDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
-  final MGlassNavAction? newAction;
+  final MNavAction? newAction;
   final Widget? footer;
 
   @override
@@ -71,7 +79,7 @@ class MSidebar extends StatelessWidget {
   final List<MNavDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
-  final MGlassNavAction? newAction;
+  final MNavAction? newAction;
   final bool collapsed;
   final Map<int, String> groupHeadings;
   final Widget? footer;
@@ -112,7 +120,7 @@ class _NavigationColumn extends StatefulWidget {
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final Map<int, String> groupHeadings;
-  final MGlassNavAction? newAction;
+  final MNavAction? newAction;
   final Widget? footer;
 
   @override
@@ -238,8 +246,14 @@ class _NavigationColumnState extends State<_NavigationColumn> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
+    final theme = context.theme;
+    final colors = theme.colors;
     final action = widget.newAction;
+    final actionEnabled = action?.onPressed != null;
+    final actionFill = actionEnabled ? colors.accent : theme.disabledFill;
+    final actionInk = actionEnabled
+        ? colors.onAccent
+        : theme.disabledForeground;
     final label = widget.rail ? null : action?.tooltip;
     final radius = BorderRadius.circular(MuiRadius.forHeight(40));
     final padding = MediaQuery.paddingOf(context);
@@ -270,7 +284,7 @@ class _NavigationColumnState extends State<_NavigationColumn> {
                     message: label == null ? action.tooltip ?? '' : '',
                     beside: true,
                     child: MInkWell(
-                      enabled: action.onPressed != null,
+                      enabled: actionEnabled,
                       borderRadius: radius,
                       onTap: action.onPressed,
                       child: Container(
@@ -281,13 +295,13 @@ class _NavigationColumnState extends State<_NavigationColumn> {
                             ? null
                             : const EdgeInsets.symmetric(horizontal: 8),
                         decoration: BoxDecoration(
-                          color: colors.accent,
+                          color: actionFill,
                           borderRadius: radius,
                         ),
                         child: IconTheme.merge(
                           data: IconThemeData(
-                            color: colors.onAccent,
-                            size: context.theme.density.iconLg,
+                            color: actionInk,
+                            size: theme.density.iconLg,
                           ),
                           child: label == null
                               ? action.icon
@@ -300,11 +314,8 @@ class _NavigationColumnState extends State<_NavigationColumn> {
                                         label,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: context
-                                            .theme
-                                            .typography
-                                            .labelLarge
-                                            .onAccent,
+                                        style: theme.typography.labelLarge
+                                            .withColor(actionInk),
                                       ),
                                     ),
                                   ],

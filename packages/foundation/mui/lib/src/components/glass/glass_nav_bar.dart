@@ -43,14 +43,6 @@ class MGlassNavDestination {
   const MGlassNavDestination({required this.icon, required this.label});
 }
 
-class MGlassNavAction {
-  final Widget icon;
-  final String? tooltip;
-  final VoidCallback? onPressed;
-
-  const MGlassNavAction({required this.icon, this.tooltip, this.onPressed});
-}
-
 class MGlassNavBar extends StatelessWidget {
   /// Height the bar occupies above the bottom safe area: top padding plus the
   /// bar itself. Overlays such as snackbars add this to clear the bar.
@@ -59,7 +51,7 @@ class MGlassNavBar extends StatelessWidget {
   final List<MGlassNavDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
-  final MGlassNavAction? action;
+  final MNavAction? action;
 
   const MGlassNavBar({
     super.key,
@@ -98,7 +90,11 @@ class MGlassNavBar extends StatelessWidget {
                           excludeFromSemantics: true,
                           child: action.icon,
                         ),
-                  iconColor: colors.accentText,
+                  // GlassButton already wraps disabled actions in Opacity,
+                  // so keep the disabled tint opaque to avoid double-dimming.
+                  iconColor: action.onPressed == null
+                      ? colors.text
+                      : colors.accentText,
                   label: tooltip ?? '',
                   onTap: action.onPressed ?? () {},
                   enabled: action.onPressed != null,
@@ -120,7 +116,7 @@ class _MGlassNavBarCommon extends StatefulWidget {
   final List<MGlassNavDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
-  final MGlassNavAction? action;
+  final MNavAction? action;
 
   const _MGlassNavBarCommon({
     required this.destinations,
@@ -387,7 +383,7 @@ class _Tab extends StatelessWidget {
 }
 
 class _ActionButton extends StatefulWidget {
-  final MGlassNavAction action;
+  final MNavAction action;
 
   const _ActionButton({required this.action});
 

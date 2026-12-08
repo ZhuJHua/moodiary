@@ -1,4 +1,5 @@
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/switch.dart' show MSwitchState;
 
 class MFormSection extends StatelessWidget {
   final String label;

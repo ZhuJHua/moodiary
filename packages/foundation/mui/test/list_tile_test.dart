@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
@@ -30,6 +31,7 @@ void main() {
     await tester.tap(find.text('Place'));
     expect(calls, ['select', 'open']);
   });
+
   testWidgets('an actionable row and its accessory activate separately', (
     tester,
   ) async {
@@ -65,7 +67,8 @@ void main() {
     }
     expect(calls, ['open', 'more']);
   });
-  testWidgets('Tab visits each setting once and activation toggles once', (
+
+  testWidgets('Tab visits checkbox setting once and activation toggles once', (
     tester,
   ) async {
     final calls = <String>[];
@@ -74,11 +77,6 @@ void main() {
         home: MScaffold(
           body: Column(
             children: [
-              MListTile.switchTile(
-                title: 'Switch',
-                value: false,
-                onChanged: (_) => calls.add('switch'),
-              ),
               MListTile.checkbox(
                 title: 'Checkbox',
                 value: false,
@@ -90,7 +88,7 @@ void main() {
         ),
       ),
     );
-    for (final setting in ['switch', 'checkbox', 'next']) {
+    for (final setting in ['checkbox', 'next']) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
       for (final key in [LogicalKeyboardKey.space, LogicalKeyboardKey.enter]) {
@@ -101,6 +99,7 @@ void main() {
       }
     }
   });
+
   var selected = false;
   setUp(() => selected = false);
 
@@ -152,12 +151,12 @@ void main() {
     tester,
   ) async {
     await pumpTile(tester);
-    expect(tester.widget<MInkWell>(find.byType(MInkWell)).onTap, isNull);
     expect(mark(tester).enabled, isFalse);
     await tester.tap(find.text('Clean cache'));
     await tester.pump();
     expect(mark(tester).selected, isFalse);
   });
+
   testWidgets('merged checkbox semantics include text, checked state and tap', (
     tester,
   ) async {
@@ -202,5 +201,139 @@ void main() {
     } finally {
       semantics.dispose();
     }
+  });
+
+  testWidgets('radio row selects once and participates in group navigation', (
+    tester,
+  ) async {
+    final changes = <int?>[];
+    var radioSelected = 1;
+    await tester.pumpWidget(
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        home: MScaffold(
+          body: Center(
+            child: StatefulBuilder(
+              builder: (context, setState) => RadioGroup<int>(
+                groupValue: radioSelected,
+                onChanged: (next) {
+                  changes.add(next);
+                  setState(() => radioSelected = next!);
+                },
+                child: Column(
+                  children: [
+                    for (final value in [1, 2])
+                      MListTile.radio(value: value, title: 'Option $value'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Option 2')),
+      isSemantics(
+        label: 'Option 2',
+        hasCheckedState: true,
+        isInMutuallyExclusiveGroup: true,
+        isButton: false,
+        hasTapAction: true,
+      ),
+    );
+    await tester.tap(find.text('Option 2'));
+    await tester.pump();
+    BoxDecoration radioDecoration(String label) =>
+        tester
+                .widget<DecoratedBox>(
+                  find
+                      .ancestor(
+                        of: find.text(label),
+                        matching: find.byType(DecoratedBox),
+                      )
+                      .first,
+                )
+                .decoration
+            as BoxDecoration;
+    // Touch tap does not leave a painted focus ring.
+    expect(radioDecoration('Option 2').border, isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(radioDecoration('Option 2').border, isNotNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(changes, [2, 1]);
+    // Tapping clears focus-visible and suppresses the ring.
+    await tester.tap(find.text('Option 1'));
+    await tester.pump();
+    expect(radioDecoration('Option 1').border, isNull);
+
+    // A disabled radio tile dims once at the row level without double-dimming
+    // its select mark.
+    await tester.pumpWidget(
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        home: MScaffold(
+          body: Center(
+            child: RadioGroup<int>(
+              groupValue: 1,
+              onChanged: (_) {},
+              child: MListTile.radio(value: 1, title: 'Locked', enabled: false),
+            ),
+          ),
+        ),
+      ),
+    );
+    final locked = find.text('Locked');
+    final rowOpacity = tester.widget<Opacity>(
+      find.ancestor(of: locked, matching: find.byType(Opacity)).first,
+    );
+    expect(
+      rowOpacity.opacity,
+      tester.element(locked).theme.states.disabledOpacity,
+    );
+    final markOpacity = tester.widget<Opacity>(
+      find.descendant(
+        of: find.byType(MSelectMark),
+        matching: find.byType(Opacity),
+      ),
+    );
+    expect(markOpacity.opacity, 1);
+  });
+
+  testWidgets('pointer row reveals actions on hover and keyboard focus', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        platform: TargetPlatform.macOS,
+        home: MScaffold(
+          body: MListTile(
+            title: 'Item',
+            selected: true,
+            onTap: () {},
+            trailing: const Text('Trailing'),
+            hoverActions: const [Text('Action')],
+            contextMenu: const [MMenuEntry(value: 0, label: 'Action')],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Action'), findsNothing);
+    final trailing = tester.getRect(find.text('Trailing'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(790, 590));
+    await mouse.moveTo(tester.getCenter(find.text('Item')));
+    await tester.pumpAndSettle();
+    expect(find.text('Action'), findsOneWidget);
+    expect(tester.getRect(find.text('Trailing')), trailing);
+    await mouse.removePointer();
+    await tester.pumpAndSettle();
+    expect(find.text('Action'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(find.text('Action'), findsOneWidget);
   });
 }

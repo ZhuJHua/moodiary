@@ -238,4 +238,32 @@ void main() {
       expect(moves.single.$2, greaterThan(3));
     },
   );
+
+  testWidgets('focus ring shows on keyboard focus and hides on tap', (
+    tester,
+  ) async {
+    await pumpList(tester, pointer: true);
+    BoxBorder? ringBorder() =>
+        (tester
+                    .widget<DecoratedBox>(
+                      find
+                          .ancestor(
+                            of: find.text('Row 0'),
+                            matching: find.byType(DecoratedBox),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration)
+            .border;
+
+    expect(ringBorder(), isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(ringBorder(), isNotNull);
+
+    await tester.tap(find.text('Row 0'));
+    await tester.pump();
+    expect(ringBorder(), isNull);
+  });
 }

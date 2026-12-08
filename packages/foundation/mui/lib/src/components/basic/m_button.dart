@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show internal;
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/ink_well.dart' show ButtonSurface;
 
 enum MButtonVariant { filled, tonal, outlined, plain, danger, dangerFilled }
 
@@ -38,7 +39,7 @@ class MButton extends StatelessWidget {
       .dangerFilled => (colors.danger.solid, colors.danger.onSolid),
       .outlined || .plain => (MColors.transparent, colors.text),
     };
-    return _ButtonSurface(
+    return _ButtonTarget(
       onPressed: busy ? null : onPressed,
       fill: fill,
       activeFill: variant == .filled ? theme.colors.accentHover : null,
@@ -77,6 +78,8 @@ enum MIconButtonShape { circle, square }
 
 enum MIconButtonSize { sm, md }
 
+enum MIconButtonTone { plain, filled, tonal, overlay }
+
 class MIconButton extends StatelessWidget {
   const MIconButton({
     super.key,
@@ -96,7 +99,7 @@ class MIconButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final MIconButtonSize size;
   final MIconButtonShape? shape;
-  final MCircleButtonTone tone;
+  final MIconButtonTone tone;
   final String? tooltip;
   final ShortcutActivator? shortcut;
   final VoidCallback? onLongPress;
@@ -122,7 +125,7 @@ class MIconButton extends StatelessWidget {
       .plain => (MColors.transparent, scope?.color ?? colors.textMuted),
       .overlay => (colors.scrim.withValues(alpha: 0.54), theme.colors.onMedia),
     };
-    final button = _ButtonSurface(
+    final button = _ButtonTarget(
       onPressed: onPressed,
       onLongPress: onLongPress,
       minimumHitSize: diameter == null ? 0 : 44,
@@ -142,14 +145,20 @@ class MIconButton extends StatelessWidget {
       ),
     );
     final message = tooltip;
-    return message == null
-        ? button
-        : MTooltip(message: message, shortcut: shortcut, child: button);
+    final iconWidget = icon;
+    if (message == null) return button;
+    return MTooltip(
+      message: message,
+      shortcut: shortcut,
+      excludeFromSemantics:
+          iconWidget is Icon && iconWidget.semanticLabel == message,
+      child: button,
+    );
   }
 }
 
-class _ButtonSurface extends StatefulWidget {
-  const _ButtonSurface({
+class _ButtonTarget extends StatelessWidget {
+  const _ButtonTarget({
     required this.onPressed,
     this.onLongPress,
     this.minimumHitSize = 0,
@@ -167,74 +176,38 @@ class _ButtonSurface extends StatefulWidget {
   final Color fill, ink;
   final double? iconSize;
 
-  /// A solid fill for hover and press (a *Dim role) in place of the overlay.
   final Color? activeFill;
   final bool fillWhenDisabled;
   final ShapeBorder shape;
   final Widget child;
 
   @override
-  State<_ButtonSurface> createState() => _ButtonSurfaceState();
-}
-
-class _ButtonSurfaceState extends State<_ButtonSurface> {
-  bool _pressed = false;
-  bool _hovered = false;
-
-  void _setPressed(bool value) {
-    if (_pressed != value) setState(() => _pressed = value);
-  }
-
-  @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final onPressed = widget.onPressed;
     final enabled = onPressed != null;
-    final activeFill = widget.activeFill;
-    final foreground = enabled ? widget.ink : theme.disabledForeground;
-    final fill = !enabled && widget.fillWhenDisabled
-        ? theme.disabledFill
-        : enabled && activeFill != null && (_pressed || _hovered)
-        ? activeFill
-        : widget.fill;
-    Widget button = AnimatedContainer(
+    final foreground = enabled ? ink : theme.disabledForeground;
+    final button = ButtonSurface(
+      shape: shape,
+      onTap: onPressed,
+      onLongPress: onLongPress,
+      overlayColor: foreground.withValues(alpha: theme.states.pressedOpacity),
+      fill: fill,
+      fillWhenDisabled: fillWhenDisabled,
+      activeFill: activeFill,
       duration: context.motion(theme.motion.fast),
-      decoration: ShapeDecoration(shape: widget.shape, color: fill),
-      child: MInkWell(
-        semanticButton: false,
-        shape: widget.shape,
-        enabled: enabled,
-        onTap: onPressed,
-        onLongPress: enabled ? widget.onLongPress : null,
-        overlayColor: activeFill != null
-            ? MColors.transparent
-            : foreground.withValues(alpha: theme.states.pressedOpacity),
-        child: IconTheme.merge(
-          data: IconThemeData(
-            color: foreground,
-            size: widget.iconSize ?? theme.density.icon,
-          ),
-          child: DefaultTextStyle(
-            style: theme.typography.labelLarge.withColor(foreground),
-            child: widget.child,
-          ),
+      child: IconTheme.merge(
+        data: IconThemeData(
+          color: foreground,
+          size: iconSize ?? theme.density.icon,
+        ),
+        child: DefaultTextStyle(
+          style: theme.typography.labelLarge.withColor(foreground),
+          child: child,
         ),
       ),
     );
-    if (activeFill != null && enabled) {
-      button = MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: Listener(
-          onPointerDown: (_) => _setPressed(true),
-          onPointerUp: (_) => _setPressed(false),
-          onPointerCancel: (_) => _setPressed(false),
-          child: button,
-        ),
-      );
-    }
     final target = theme.density.mode == .pointer
-        ? widget.minimumHitSize
+        ? minimumHitSize
         : theme.density.hitTarget;
     return Semantics(
       button: true,
@@ -245,7 +218,7 @@ class _ButtonSurfaceState extends State<_ButtonSurface> {
               excludeFromSemantics: true,
               behavior: HitTestBehavior.opaque,
               onTap: onPressed,
-              onLongPress: enabled ? widget.onLongPress : null,
+              onLongPress: enabled ? onLongPress : null,
               child: Stack(
                 alignment: Alignment.center,
                 fit: StackFit.passthrough,

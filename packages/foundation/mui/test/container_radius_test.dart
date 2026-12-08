@@ -25,7 +25,11 @@ void main() {
   ]) {
     final groupCorners = BorderRadius.circular(group);
     final modalCorners = BorderRadius.circular(modal);
-    final sheetCorners = BorderRadius.vertical(top: Radius.circular(modal));
+    // Touch opens MSheet as a bottom sheet (top corners only), pointer as a
+    // centered dialog.
+    final sheetCorners = theme.density.mode == MuiDensityMode.touch
+        ? BorderRadius.vertical(top: Radius.circular(modal))
+        : modalCorners;
     testWidgets('Surface and overlay shapes with group radius $group', (
       tester,
     ) async {
@@ -44,11 +48,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<PhysicalModel>(
+            .widget<ClipRRect>(
               find
                   .ancestor(
                     of: find.text('alert'),
-                    matching: find.byType(PhysicalModel),
+                    matching: find.byType(ClipRRect),
                   )
                   .first,
             )
@@ -58,12 +62,6 @@ void main() {
       Navigator.of(page).pop();
       await tester.pumpAndSettle();
 
-      // The bottom-sheet form (top corners only) is the compact layout; wider
-      // windows open MSheet as a centered dialog.
-      tester.view.physicalSize = const Size(400, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpAndSettle();
       unawaited(MSheet.show<void>(page, builder: (_) => const Text('sheet')));
       await tester.pumpAndSettle();
       expect(
@@ -112,13 +110,13 @@ void main() {
       await tester.pumpWidget(
         _host(
           theme,
-          const CustomScrollView(
+          CustomScrollView(
             slivers: [
               MSliverSettingGroup(
                 children: [
-                  MListTile(title: 'first', isFirst: true),
-                  MListTile(title: 'middle'),
-                  MListTile(title: 'last', isLast: true),
+                  MListTile(title: 'first', isFirst: true, onTap: () {}),
+                  MListTile(title: 'middle', onTap: () {}),
+                  MListTile(title: 'last', isLast: true, onTap: () {}),
                 ],
               ),
             ],
@@ -140,7 +138,7 @@ void main() {
       ]) {
         final tile = find.widgetWithText(MListTile, title);
         final ink = find.descendant(of: tile, matching: find.byType(MInkWell));
-        final pointer = theme.density.mode == MuiInputMode.pointer;
+        final pointer = theme.density.mode == MuiDensityMode.pointer;
         // Pointer rows are inset 4 px on every side, so all four inner corners shrink by 4.
         final inkCorners = pointer ? BorderRadius.circular(group - 4) : corners;
         expect(tester.widget<MInkWell>(ink).borderRadius, inkCorners);

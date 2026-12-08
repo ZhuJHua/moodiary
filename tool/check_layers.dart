@@ -570,10 +570,8 @@ const Map<String, String> _themeAllowlist = {
   'mobile/lib/app/build_badge.dart': 'Alpha 环境角标，固定绿色，不随主题变化',
   'packages/foundation/fast_image/lib/src/tile_debug.dart':
       '看图页 tile 调试叠层：颜色是 tile 状态编码，画在照片上，不跟主题',
-  'packages/foundation/mui/lib/src/components/common/video/':
-      '播放器暗房：控件叠在任意画面上，白色前景是对的',
   'packages/feature_base/moodiary_components/lib/src/common/video/':
-      '播放器暗房，同上（页面本体够不着 mui）',
+      '播放器暗房：控件叠在任意画面上，白色前景是对的',
   'packages/feature_base/moodiary_components/lib/src/common/image_browser.dart':
       '图片浏览暗房，同上',
   'packages/feature_base/moodiary_components/lib/src/mood_palette.dart':
@@ -584,8 +582,6 @@ const Map<String, String> _themeAllowlist = {
       '取色器本体展示的就是任意颜色',
   'packages/foundation/mui/lib/src/components/common/file_type_icon.dart':
       'Dosis 角标：字号由轮廓几何反算并钉死 noScaling，不走排版档',
-  'packages/foundation/mui/lib/src/components/basic/expand_tap_area.dart':
-      'debugPaint 的辅助色',
   'mobile/lib/app/settings/presentation/widget/accent_sheet.dart':
       '配色档预览：白→黑的色块本身就是要展示的内容',
 };
@@ -604,7 +600,7 @@ final List<(RegExp, String)> _themeBans = [
   ),
   (
     RegExp(r'fontWeight\s*:'),
-    'fontWeight: → 排版角色的 .medium/.semiBold/.bold（可变字体下 fontWeight 会被 fontVariations 吃掉）',
+    'fontWeight: → 排版角色的 .emphasized（可变字体下 fontWeight 会被 fontVariations 吃掉）',
   ),
   (
     RegExp(r'(^|[^A-Za-z0-9_])Color\(0x(?!00)'),
@@ -742,6 +738,35 @@ bool _hasNumericLiteral(Expression expression) {
   return false;
 }
 
+// parseString leaves implicit constructor calls as method invocations.
+// Match both AST forms against the same layout constructor names.
+const _layoutHeightConstructors = {
+  'AnimatedContainer',
+  'AnimatedPositioned',
+  'AnimatedPositionedDirectional',
+  'BoxConstraints.tightFor',
+  'BoxConstraints.tightForFinite',
+  'Container',
+  'Positioned',
+  'Positioned.directional',
+  'PositionedDirectional',
+  'SizedBox',
+};
+
+String? _layoutHeightConstructor(AstNode? call) {
+  if (call is InstanceCreationExpression) {
+    final constructor = call.constructorName;
+    final type = constructor.type.name.lexeme;
+    return constructor.name == null ? type : '$type.${constructor.name}';
+  }
+  if (call is MethodInvocation) {
+    final name = call.methodName.name;
+    if (_layoutHeightConstructors.contains(name)) return name;
+    return '${call.target?.endToken.lexeme}.$name';
+  }
+  return null;
+}
+
 class _HeightLiteralVisitor extends RecursiveAstVisitor<void> {
   final counts = <String, int>{};
 
@@ -749,9 +774,11 @@ class _HeightLiteralVisitor extends RecursiveAstVisitor<void> {
   void visitNamedArgument(NamedArgument node) {
     if (node.name.lexeme == 'height' &&
         _hasNumericLiteral(node.argumentExpression)) {
-      final caller = node.parent!.beginToken.previous!.lexeme;
-      final key = '$caller(height: ${node.argumentExpression.toSource()})';
-      counts.update(key, (count) => count + 1, ifAbsent: () => 1);
+      final caller = _layoutHeightConstructor(node.parent?.parent);
+      if (_layoutHeightConstructors.contains(caller)) {
+        final key = '$caller(height: ${node.argumentExpression.toSource()})';
+        counts.update(key, (count) => count + 1, ifAbsent: () => 1);
+      }
     }
     super.visitNamedArgument(node);
   }

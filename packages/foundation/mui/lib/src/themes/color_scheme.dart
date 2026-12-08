@@ -6,6 +6,21 @@ import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/src/themes/colors.dart';
 import 'package:mui/src/themes/value.dart';
 
+/// Radix step 9 swatches. Gray has its own neutral accent.
+final kAccentSwatches = List<Color>.unmodifiable([
+  for (final scale in const [
+    radixRed,
+    radixOrange,
+    radixAmber,
+    radixGreen,
+    radixTeal,
+    radixBlue,
+    radixIndigo,
+    radixViolet,
+  ])
+    scale.light[8],
+]);
+
 @immutable
 class MuiAccent with MuiValue {
   const MuiAccent.neutral() : seed = null;

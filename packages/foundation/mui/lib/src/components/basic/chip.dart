@@ -43,7 +43,7 @@ class MChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
     final density = context.theme.density;
-    final pointer = density.mode == MuiInputMode.pointer;
+    final pointer = density.mode == MuiDensityMode.pointer;
     final height = pointer
         ? density.controlSm + (size == MChipSize.small ? 0 : 4)
         : size.height;

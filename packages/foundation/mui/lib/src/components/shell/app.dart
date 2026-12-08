@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:mui/src/components/shell/content_defaults.dart';
+import 'package:mui/src/foundation/input_mode.dart';
+import 'package:mui/src/foundation/window_class.dart';
 import 'package:mui/src/i18n/localizations.dart';
 import 'package:mui/src/routes/page_route.dart';
 import 'package:mui/src/themes/build.dart';
@@ -74,11 +76,15 @@ class _MuiAppState extends State<MuiApp> {
     data: widget.theme,
     duration: widget.themeAnimationStyle?.duration,
     curve: widget.themeAnimationStyle?.curve ?? Curves.linear,
-    child: ContentDefaults(
-      child: Builder(
-        builder: (context) => AnnotatedRegion(
-          value: systemOverlayStyleOf(context.theme.brightness),
-          child: widget.builder?.call(context, child) ?? child!,
+    child: MInputScope(
+      child: MWindowClassScope(
+        child: ContentDefaults(
+          child: Builder(
+            builder: (context) => AnnotatedRegion(
+              value: systemOverlayStyleOf(context.theme.brightness),
+              child: widget.builder?.call(context, child) ?? child!,
+            ),
+          ),
         ),
       ),
     ),

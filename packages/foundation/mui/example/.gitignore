@@ -1,4 +1,6 @@
-# Recreate with: fvm flutter create --platforms=android,ios,macos --project-name mui_example .
+# Recreate with: fvm flutter create --empty --platforms=android,ios,macos --project-name mui_example .
+# If you previously ran the command without --empty, run from this directory:
+# rm -f test/widget_test.dart
 /android/
 /ios/
 /macos/

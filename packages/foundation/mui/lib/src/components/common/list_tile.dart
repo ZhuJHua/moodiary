@@ -1,4 +1,5 @@
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/switch.dart' show MSwitchState;
 
 const double _kHorizontalPadding = 16;
 
@@ -23,7 +24,7 @@ class MListHeader extends StatelessWidget {
           Text(
             title,
             style:
-                (theme.density.mode == MuiInputMode.pointer
+                (theme.density.mode == MuiDensityMode.pointer
                         ? theme.typography.titleMedium
                         : theme.typography.titleLarge)
                     .text,
@@ -144,6 +145,9 @@ class MListTile extends StatelessWidget {
        semanticButton = false;
   final String title;
   final Widget? titleWidget;
+
+  /// Trailing actions revealed on hover or keyboard focus in pointer density.
+  /// Touch has no hover, so every one of them must also be in [contextMenu].
   final List<Widget> hoverActions;
   final List<MMenuEntry<Object?>> contextMenu;
   final bool? value;
@@ -177,8 +181,13 @@ class MListTile extends StatelessWidget {
       _switch ? _SwitchTile(this) : _build(context);
 
   Widget _build(BuildContext context, [GlobalKey<MSwitchState>? switchKey]) {
+    assert(
+      hoverActions.isEmpty || contextMenu.isNotEmpty,
+      'hoverActions show only under a mouse; repeat them in contextMenu '
+      'so a touch screen reaches them by long press.',
+    );
     if (hoverActions.isNotEmpty &&
-        context.theme.density.mode == MuiInputMode.pointer) {
+        context.theme.density.mode == MuiDensityMode.pointer) {
       return _HoverActions(
         focusable: canRequestFocus && onTap == null && value == null,
         child: Builder(builder: (context) => _buildRow(context, switchKey)),
@@ -187,14 +196,10 @@ class MListTile extends StatelessWidget {
     return _buildRow(context, switchKey);
   }
 
-  Widget _buildRow(
-    BuildContext context,
-    GlobalKey<MSwitchState>? switchKey, {
-    bool visualOnly = false,
-  }) {
+  Widget _buildRow(BuildContext context, GlobalKey<MSwitchState>? switchKey) {
     final theme = context.theme;
     final density = theme.density;
-    final pointer = density.mode == MuiInputMode.pointer;
+    final pointer = density.mode == MuiDensityMode.pointer;
     final rowValue = value;
     final callback = onChanged;
     final accessory = rowValue == null
@@ -291,7 +296,7 @@ class MListTile extends StatelessWidget {
           )
         : _groupRadius(context);
 
-    if (!visualOnly) {
+    if (tap != null || onLongPress != null || contextMenu.isNotEmpty) {
       row = MInkWell(
         semanticButton: semanticButton,
         enabled: !busy,
@@ -306,6 +311,8 @@ class MListTile extends StatelessWidget {
         borderRadius: radius,
         child: row,
       );
+    } else if (radius != null) {
+      row = ClipRRect(borderRadius: radius, child: row);
     }
     if (_switch) {
       row = MergeSemantics(child: row);
@@ -378,7 +385,9 @@ class _RadioTileState<T> extends State<_RadioTile<T>> {
         builder: (context, state) => DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: MuiRadius.sm,
-            border: state.states.contains(WidgetState.focused)
+            border:
+                state.states.contains(WidgetState.focused) &&
+                    MInputScope.focusVisibleOf(context)
                 ? Border.all(
                     color: theme.colors.focus,
                     width: theme.borders.focusRing,
@@ -393,8 +402,9 @@ class _RadioTileState<T> extends State<_RadioTile<T>> {
             child: MListTile(
               title: widget.title,
               subtitleWidget: widget.subtitle,
+              // The enclosing Opacity already dims the disabled row once.
               leading: MSelectMark(selected: state.value == true),
-            )._buildRow(context, null, visualOnly: true),
+            ),
           ),
         ),
       ),
@@ -445,12 +455,7 @@ class _HoverActionsState extends State<_HoverActions> {
       canRequestFocus: widget.focusable,
       onFocusChange: (value) => setState(() => focused = value),
       child: _HoverValue(
-        visible:
-            hovered ||
-            (focused &&
-                (MInputScope.maybeOf(context)?.focusVisible ??
-                    FocusManager.instance.highlightMode ==
-                        FocusHighlightMode.traditional)),
+        visible: hovered || (focused && MInputScope.focusVisibleOf(context)),
         child: widget.child,
       ),
     ),

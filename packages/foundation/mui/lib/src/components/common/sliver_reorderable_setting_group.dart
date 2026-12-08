@@ -20,7 +20,7 @@ class MSliverReorderableSettingGroup<T extends Object> extends StatelessWidget {
 
   final MReorderableItemBuilder<T> itemBuilder;
 
-  // to 是移除 from 之后的插入下标
+  /// Insertion index [to] is computed after removing [from].
   final void Function(int from, int to) onReorder;
 
   final Color? color;
@@ -131,7 +131,8 @@ class _Drag {
     return y;
   }
 
-  // 取离拖动行顶边最近的槽位，行高不等时也对称
+  // Pick the slot closest to the dragged row's top edge, staying symmetric for
+  // uneven row heights.
   int targetFor(double top) {
     var y = 0.0;
     var slot = 0;
@@ -232,7 +233,8 @@ class _ReorderableGroupState<T extends Object>
     index,
   );
 
-  // 滚动视图用设备 touch slop，这里不跟上就永远抢不过它
+  // Match the scrollable's device touch slop so the drag recognizer can compete
+  // fairly.
   void _track(
     MultiDragGestureRecognizer recognizer,
     PointerDownEvent event,
@@ -333,7 +335,7 @@ class _ReorderableGroupState<T extends Object>
     final drag = _drag;
     final last = items.length - 1;
 
-    final pointer = theme.density.mode == MuiInputMode.pointer;
+    final pointer = theme.density.mode == MuiDensityMode.pointer;
     Widget handle(int index) => Listener(
       onPointerDown: (e) => _pointerDownOnHandle(e, index),
       child: SizedBox.square(
@@ -373,9 +375,10 @@ class _ReorderableGroupState<T extends Object>
           ),
         ),
       );
-      if (!pointer || !widget.reorderable) return buildRow(context, handle(i));
+      if (!widget.reorderable) return buildRow(context, handle(i));
       return _ReorderRow(
         handle: handle(i),
+        hoverHandle: pointer,
         onMove: (delta) => _moveBy(i, delta),
         builder: buildRow,
       );
@@ -490,10 +493,12 @@ class _DragSession extends Drag {
 class _ReorderRow extends StatefulWidget {
   const _ReorderRow({
     required this.handle,
+    required this.hoverHandle,
     required this.onMove,
     required this.builder,
   });
   final Widget handle;
+  final bool hoverHandle;
   final ValueChanged<int> onMove;
   final Widget Function(BuildContext, Widget) builder;
   @override
@@ -503,6 +508,7 @@ class _ReorderRow extends StatefulWidget {
 class _ReorderRowState extends State<_ReorderRow> {
   final rowFocus = _RowFocusNode();
   bool hovered = false;
+
   @override
   void dispose() {
     rowFocus.dispose();
@@ -510,31 +516,55 @@ class _ReorderRowState extends State<_ReorderRow> {
   }
 
   @override
-  Widget build(BuildContext context) => CallbackShortcuts(
-    bindings: {
-      const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () =>
-          widget.onMove(-1),
-      const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): () =>
-          widget.onMove(1),
-    },
-    child: MouseRegion(
-      onEnter: (_) => setState(() => hovered = true),
-      onExit: (_) => setState(() => hovered = false),
-      child: Focus.withExternalFocusNode(
-        focusNode: rowFocus,
-        child: widget.builder(
-          context,
-          Visibility(
+  Widget build(BuildContext context) {
+    final grip = widget.hoverHandle
+        ? Visibility(
             visible: hovered,
             maintainSize: true,
             maintainAnimation: true,
             maintainState: true,
             child: widget.handle,
+          )
+        : widget.handle;
+    Widget child = Focus.withExternalFocusNode(
+      focusNode: rowFocus,
+      child: Builder(
+        builder: (context) => DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(
+              context.theme.containerRadius(.group),
+            ),
+            border:
+                Focus.of(context).hasPrimaryFocus &&
+                    MInputScope.focusVisibleOf(context)
+                ? Border.all(
+                    color: context.theme.colors.focus,
+                    width: context.theme.borders.focusRing,
+                  )
+                : null,
           ),
+          child: widget.builder(context, grip),
         ),
       ),
-    ),
-  );
+    );
+    if (widget.hoverHandle) {
+      child = MouseRegion(
+        onEnter: (_) => setState(() => hovered = true),
+        onExit: (_) => setState(() => hovered = false),
+        child: child,
+      );
+    }
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () =>
+            widget.onMove(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): () =>
+            widget.onMove(1),
+      },
+      child: child,
+    );
+  }
 }
 
 class _RowFocusNode extends FocusNode {

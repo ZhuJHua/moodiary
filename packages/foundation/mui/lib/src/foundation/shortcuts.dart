@@ -7,8 +7,9 @@ abstract final class MKeys {
     LogicalKeyboardKey key, {
     bool shift = false,
     bool alt = false,
+    TargetPlatform? platform,
   }) {
-    final apple = defaultTargetPlatform.isApple;
+    final apple = (platform ?? defaultTargetPlatform).isApple;
     return SingleActivator(
       key,
       control: !apple,

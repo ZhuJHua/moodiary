@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, visibleForTesting;
+    show defaultTargetPlatform, internal, visibleForTesting;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:mui/mui.dart';
@@ -51,9 +51,10 @@ class MSwitch extends StatefulWidget {
   final String? semanticLabel;
 
   @override
-  MSwitchState createState() => MSwitchState();
+  State<MSwitch> createState() => MSwitchState();
 }
 
+@internal
 class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
   static const _fade = Duration(milliseconds: 150);
   late final _position = AnimationController.unbounded(
@@ -65,8 +66,9 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
   double? _inkTarget;
   bool? _pending;
   int _requestGeneration = 0;
-  late final _internalFocusNode = FocusNode();
-  FocusNode get _focusNode => widget.focusNode ?? _internalFocusNode;
+  FocusNode? _internalFocusNode;
+  FocusNode get _focusNode =>
+      widget.focusNode ?? (_internalFocusNode ??= FocusNode());
   bool _dragging = false, _pressed = false, _hovered = false;
 
   bool get _enabled => !widget.busy && widget.onChanged != null;
@@ -74,7 +76,7 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
   bool get _preview => widget.busy && _pending != null;
   bool get _target => _preview ? _pending! : widget.value;
   _SwitchMetrics get _metrics =>
-      context.theme.density.mode == MuiInputMode.touch
+      context.theme.density.mode == MuiDensityMode.touch
       ? _SwitchMetrics.touch
       : _SwitchMetrics.pointer;
   double get _direction =>
@@ -167,7 +169,7 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    _internalFocusNode.dispose();
+    _internalFocusNode?.dispose();
     _position.dispose();
     _ink.dispose();
     super.dispose();
@@ -295,7 +297,7 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
       width: _pressed ? metrics.pressedThumb : metrics.thumb,
       height: metrics.thumb,
       child: AnimatedContainer(
-        duration: _fade,
+        duration: reduced ? Duration.zero : _fade,
         decoration: BoxDecoration(
           color: thumbColor,
           borderRadius: radius,

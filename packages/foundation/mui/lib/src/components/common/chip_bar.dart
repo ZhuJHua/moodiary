@@ -61,7 +61,8 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
     if (event is! PointerScrollEvent ||
         event.kind != PointerDeviceKind.mouse ||
         event.scrollDelta.dx != 0 ||
-        event.scrollDelta.dy == 0) {
+        event.scrollDelta.dy == 0 ||
+        !_scroll.hasClients) {
       return;
     }
     final position = _scroll.position;
@@ -151,7 +152,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
     final values = {for (final it in widget.items) it.value};
     _chipKeys.removeWhere((k, _) => !values.contains(k));
 
-    final pointer = context.theme.density.mode == MuiInputMode.pointer;
+    final pointer = context.theme.density.mode == MuiDensityMode.pointer;
     final height = pointer ? context.theme.density.controlSm : widget.height;
     Widget list = ListView(
       controller: _scroll,
@@ -203,9 +204,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
         if (pointer && _after) _arrow(true, fade),
       ],
     );
-    final scroller = pointer
-        ? Listener(onPointerSignal: _wheel, child: stack)
-        : stack;
+    final scroller = Listener(onPointerSignal: _wheel, child: stack);
 
     return SizedBox(
       height: height,
@@ -264,7 +263,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
                 if (item.icon != null) ...[
                   Icon(
                     item.icon,
-                    size: context.theme.density.mode == MuiInputMode.pointer
+                    size: context.theme.density.mode == MuiDensityMode.pointer
                         ? 14
                         : 16,
                     color: fg,

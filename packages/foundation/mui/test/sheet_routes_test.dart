@@ -3,14 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
+import 'support/back_gesture.dart';
+
 const _panel = Key('sheet content');
-const _anchor = Rect.fromLTWH(80, 64, 40, 32);
 const _content = SizedBox(key: _panel, height: 240);
 
 Future<List<int?>> _open(
   WidgetTester tester, {
   double width = 390,
-  Object? anchor,
+  MuiDensity density = const MuiDensity.touch(),
   bool enableDrag = true,
   bool barrierDismissible = true,
   bool showHandle = true,
@@ -29,10 +30,11 @@ Future<List<int?>> _open(
   await tester.pumpWidget(
     MuiTestApp(
       locale: const Locale('en'),
+      density: density,
       home: Navigator(
         onGenerateRoute: (_) => PageRouteBuilder<void>(
           pageBuilder: (context, _, _) => MuiTheme(
-            data: buildMuiTheme(brightness: .dark),
+            data: buildMuiTheme(brightness: .dark, density: density),
             child: MediaQuery(
               data: MediaQuery.of(context)
                   .copyWith(disableAnimations: disableAnimations),
@@ -45,7 +47,6 @@ Future<List<int?>> _open(
                       results.add(
                         await MSheet.show<int>(
                           context,
-                          anchor: anchor,
                           width: 320,
                           enableDrag: enableDrag,
                           barrierDismissible: barrierDismissible,
@@ -73,25 +74,6 @@ Future<List<int?>> _open(
   return results;
 }
 
-Future<void> _back(
-  WidgetTester tester,
-  String method, [
-  double progress = 0,
-]) async {
-  await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-    SystemChannels.backGesture.name,
-    SystemChannels.backGesture.codec.encodeMethodCall(
-      MethodCall(method, {
-        'touchOffset': const [0.0, 320.0],
-        'progress': progress,
-        'swipeEdge': 0,
-      }),
-    ),
-    (_) {},
-  );
-  await tester.pump();
-}
-
 void main() {
   final panel = find.byKey(_panel);
 
@@ -106,11 +88,11 @@ void main() {
     expect(tester.getCenter(panel).dx, 800);
   });
 
-  for (final (name, width, anchor) in [
-    ('compact', 599.0, _anchor),
-    ('centered', 600.0, _anchor),
-    ('expanded without anchor', 840.0, null),
-    ('anchored', 840.0, _anchor),
+  const touch = MuiDensity.touch(), pointer = MuiDensity.pointer();
+  for (final (name, width, density) in [
+    ('bottom', 840.0, touch),
+    ('centered in a narrow window', 400.0, pointer),
+    ('centered', 840.0, pointer),
   ]) {
     testWidgets(
       '$name uses root navigator, captured theme and returns the action',
@@ -118,14 +100,19 @@ void main() {
         final results = await _open(
           tester,
           width: width,
-          anchor: anchor,
+          density: density,
           builder: (context) => SizedBox(
             key: _panel,
             height: 100,
-            child: MButton(
-              variant: .plain,
-              label: 'choose',
-              onPressed: () => Navigator.pop(context, 42),
+            child: Column(
+              children: [
+                const Text('unstyled body'),
+                MButton(
+                  variant: .plain,
+                  label: 'choose',
+                  onPressed: () => Navigator.pop(context, 42),
+                ),
+              ],
             ),
           ),
         );
@@ -136,27 +123,28 @@ void main() {
           same(Navigator.of(context, rootNavigator: true)),
         );
         final rect = tester.getRect(panel);
-        if (name == 'compact') {
+        if (name == 'bottom') {
           final fill = tester.widget<ColoredBox>(
             find.ancestor(of: panel, matching: find.byType(ColoredBox)).first,
           );
           expect(fill.color, context.theme.colors.raised);
-          expect(rect, Rect.fromLTWH(0, 700, width, 100));
-        } else if (name == 'anchored') {
-          expect(
-            MSurface.backgroundColorOf(context),
-            context.theme.colors.raised,
-          );
-          expect(
-            rect,
-            Rect.fromLTWH(_anchor.left, _anchor.bottom + 6 + 16, 320, 100),
-          );
+          expect(rect, const Rect.fromLTWH(100, 700, 640, 100));
         } else {
+          final textFinder = find.text('unstyled body');
+          final textContext = tester.element(textFinder);
+          expect(
+            DefaultTextStyle.of(textContext).style,
+            context.theme.typography.bodyMedium.text,
+          );
+          final richText = tester.widget<RichText>(
+            find.descendant(of: textFinder, matching: find.byType(RichText)),
+          );
+          expect(richText.text.style?.color, context.theme.colors.text);
           expect(
             MSurface.backgroundColorOf(context),
             context.theme.colors.raised,
           );
-          expect(rect.center, Offset(width / 2, 400 + 8));
+          expect(rect.center, Offset(width / 2, 400));
           expect(rect.width, 320);
         }
         await tester.tap(find.text('choose'));
@@ -166,10 +154,9 @@ void main() {
     );
   }
 
-  for (final (name, width, anchor) in [
-    ('bottom', 390.0, null),
-    ('centered', 720.0, null),
-    ('anchored', 960.0, _anchor),
+  for (final (name, width, density) in [
+    ('bottom', 390.0, touch),
+    ('centered', 720.0, pointer),
   ]) {
     testWidgets(
       '$name reduced motion overrides caller animation durations on push and pop',
@@ -177,7 +164,7 @@ void main() {
         final results = await _open(
           tester,
           width: width,
-          anchor: anchor,
+          density: density,
           disableAnimations: true,
           settle: false,
           animationStyle: const AnimationStyle(
@@ -213,7 +200,7 @@ void main() {
         final results = await _open(
           tester,
           width: width,
-          anchor: anchor,
+          density: density,
           barrierDismissible: false,
           builder: (_) => ValueListenableBuilder(
             valueListenable: canPop,
@@ -222,30 +209,45 @@ void main() {
         );
         final route = ModalRoute.of(tester.element(panel))!;
         final resting = tester.getRect(panel);
-        await _back(tester, 'startBackGesture');
-        await _back(tester, 'updateBackGestureProgress', .6);
-        await _back(tester, 'commitBackGesture');
+        await sendBackGesture(tester, 'startBackGesture', touchY: 320);
+        await sendBackGesture(
+          tester,
+          'updateBackGestureProgress',
+          progress: .6,
+          touchY: 320,
+        );
+        await sendBackGesture(tester, 'commitBackGesture', touchY: 320);
         await tester.pumpAndSettle();
         expect(route.animation!.value, 1);
         expect(results, isEmpty);
         canPop.value = true;
         await tester.pump();
-        await _back(tester, 'startBackGesture');
-        await _back(tester, 'updateBackGestureProgress', .4);
+        await sendBackGesture(tester, 'startBackGesture', touchY: 320);
+        await sendBackGesture(
+          tester,
+          'updateBackGestureProgress',
+          progress: .4,
+          touchY: 320,
+        );
         expect(route.animation!.value, closeTo(.6, .001));
         if (name == 'bottom') {
           expect(
             tester.getTopLeft(panel).dy,
-            closeTo(resting.top + (resting.height + 48) * .4, .01),
+            closeTo(resting.top + (resting.height + 12) * .4, .01),
           );
         }
-        await _back(tester, 'cancelBackGesture');
+        await sendBackGesture(tester, 'cancelBackGesture', touchY: 320);
         await tester.pumpAndSettle();
         expect(tester.getRect(panel), resting);
         expect(results, isEmpty);
-        await _back(tester, 'startBackGesture');
-        await _back(tester, 'updateBackGestureProgress', .4);
-        await _back(tester, 'commitBackGesture');
+        await sendBackGesture(tester, 'startBackGesture', touchY: 320);
+        await sendBackGesture(
+          tester,
+          'updateBackGestureProgress',
+          progress: .4,
+          touchY: 320,
+        );
+        await sendBackGesture(tester, 'commitBackGesture', touchY: 320);
         await tester.pumpAndSettle();
         expect(results, [null]);
         expect(panel, findsNothing);
@@ -262,6 +264,7 @@ void main() {
     await _open(
       tester,
       width: 720,
+      density: pointer,
       padding: const FakeViewPadding(top: 64, bottom: 16),
       builder: (context) => SizedBox(
         key: _panel,
@@ -278,7 +281,7 @@ void main() {
         ),
       ),
     );
-    expect(tester.getRect(panel), const Rect.fromLTRB(200, 104, 520, 760));
+    expect(tester.getRect(panel), const Rect.fromLTRB(200, 88, 520, 760));
     expect(MediaQuery.paddingOf(tester.element(panel)), EdgeInsets.zero);
     expect(first.hasPrimaryFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -329,14 +332,7 @@ void main() {
     testWidgets('compact drag at $speed px/s below half height', (
       tester,
     ) async {
-      final results = await _open(
-        tester,
-        showHandle: false,
-        barrierDismissible: false,
-      );
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
-      expect(results, isEmpty);
+      final results = await _open(tester, showHandle: false);
       expect(find.bySemanticsLabel('Close'), findsNothing);
       final before = tester.getRect(panel);
       await tester.flingFrom(
@@ -395,43 +391,60 @@ void main() {
     }
   });
 
-  testWidgets('disabling body drag leaves a dismissible barrier', (
-    tester,
-  ) async {
-    final results = await _open(tester, enableDrag: false, showHandle: false);
-    final before = tester.getRect(panel);
-    await tester.dragFrom(before.topCenter, const Offset(0, 180));
-    await tester.pumpAndSettle();
-    expect(tester.getRect(panel), before);
-    await tester.tapAt(const Offset(8, 8));
-    await tester.pumpAndSettle();
-    expect(results, [null]);
-  });
-
   testWidgets(
-    'a visible handle stays draggable when body drag and scrim dismissal are disabled',
+    'disabling drag blocks body drag and handle dismissal while leaving scrim dismissible',
     (tester) async {
-      final results = await _open(
-        tester,
-        enableDrag: false,
-        barrierDismissible: false,
-      );
+      final results = await _open(tester, enableDrag: false);
+      expect(find.bySemanticsLabel('Close'), findsNothing);
       final before = tester.getRect(panel);
-      await tester.dragFrom(
-        before.topCenter + const Offset(0, 8),
-        const Offset(0, 190),
-      );
+      await tester.dragFrom(before.topCenter, const Offset(0, 180));
       await tester.pumpAndSettle();
       expect(tester.getRect(panel), before);
       expect(results, isEmpty);
       await tester.dragFrom(
-        before.topCenter - const Offset(0, 24),
-        const Offset(0, 190),
+        before.topCenter - const Offset(0, 6),
+        const Offset(0, 180),
       );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(panel), before);
+      expect(results, isEmpty);
+      await tester.tapAt(const Offset(8, 8));
       await tester.pumpAndSettle();
       expect(results, [null]);
     },
   );
+
+  for (final enableDrag in [true, false]) {
+    testWidgets(
+      'barrierDismissible=false blocks scrim, body drag and handle dismissal (enableDrag=$enableDrag)',
+      (tester) async {
+        final results = await _open(
+          tester,
+          enableDrag: enableDrag,
+          barrierDismissible: false,
+        );
+        expect(find.bySemanticsLabel('Close'), findsNothing);
+        final before = tester.getRect(panel);
+        await tester.tapAt(const Offset(8, 8));
+        await tester.pumpAndSettle();
+        expect(results, isEmpty);
+        await tester.dragFrom(
+          before.topCenter + const Offset(0, 8),
+          const Offset(0, 190),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.getRect(panel), before);
+        expect(results, isEmpty);
+        await tester.dragFrom(
+          before.topCenter - const Offset(0, 6),
+          const Offset(0, 190),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.getRect(panel), before);
+        expect(results, isEmpty);
+      },
+    );
+  }
 
   testWidgets(
     'an inner list scrolls and overscrolls independently of the outer sheet',

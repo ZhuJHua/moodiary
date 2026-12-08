@@ -41,6 +41,13 @@ void main() {
         return null;
       },
     );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    addTearDown(PlatformService.resetForTesting);
     Future<void> copy() async {
       await tester.pumpWidget(
         ProviderScope(

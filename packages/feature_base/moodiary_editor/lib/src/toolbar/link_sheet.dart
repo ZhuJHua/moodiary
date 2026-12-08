@@ -60,9 +60,10 @@ class _LinkSheetState extends State<_LinkSheet> {
       icon: LucideIcons.link,
       title: widget.href.isEmpty ? t.addLinkTitle : t.editLinkTitle,
       actions: [
-        MAction(label: context.l10n.common.cancel),
+        MAction(label: context.l10n.common.cancel, role: .cancel),
         MAction(
           label: context.l10n.common.ok,
+          role: .confirm,
           isPrimary: true,
           onPressed: _submit,
         ),
@@ -122,9 +123,10 @@ class _DividerLabelSheetState extends State<_DividerLabelSheet> {
       icon: LucideIcons.minus,
       title: t.dividerText,
       actions: [
-        MAction(label: context.l10n.common.cancel),
+        MAction(label: context.l10n.common.cancel, role: .cancel),
         MAction(
           label: context.l10n.common.ok,
+          role: .confirm,
           isPrimary: true,
           onPressed: _submit,
         ),
@@ -191,9 +193,10 @@ class _MediaNameSheetState extends State<_MediaNameSheet> {
       icon: LucideIcons.pencilLine,
       title: context.l10n.editor.toolbar.rename,
       actions: [
-        MAction(label: context.l10n.common.cancel),
+        MAction(label: context.l10n.common.cancel, role: .cancel),
         MAction(
           label: context.l10n.common.ok,
+          role: .confirm,
           isPrimary: true,
           enabled: _valid,
           onPressed: _submit,

@@ -1,12 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/action_bar.dart' show MActionBar;
+import 'package:mui/src/components/basic/dialog_presentation.dart';
 import 'package:mui/src/components/basic/icon_disc.dart';
 
 const double _kAlertMaxWidth = 340;
-const double _kAlertScreenPadding = 28;
+const double _kAlertPointerMaxWidth = 400;
 const double _kActionHeight = 44;
 const double _kActionGap = 8;
-const double _kFieldHeight = 46;
 
 abstract final class MAlert {
   static MProgressHandle<T> progress<T>(
@@ -22,36 +23,30 @@ abstract final class MAlert {
       navigator,
       barrierDismissible: false,
       blockBack: true,
-      builder: (_) {
-        final start = onShown;
-        onShown = null;
-        start?.call();
-        return PopScope<T>(
-          canPop: false,
-          child: _AlertShell(
-            title: title,
-            isDestructive: false,
-            content: ValueListenableBuilder<(double?, String?)>(
-              valueListenable: state,
-              builder: (context, progress, _) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                spacing: context.theme.spacing.md,
-                children: [
-                  MProgressBar(value: progress.$1),
-                  if (progress.$2 case final text?)
-                    Text(
-                      text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.theme.typography.bodySmall.textMuted,
-                    ),
-                ],
-              ),
-            ),
+      onShown: onShown,
+      onDispose: state.dispose,
+      builder: (_) => _AlertShell(
+        title: title,
+        isDestructive: false,
+        content: ValueListenableBuilder<(double?, String?)>(
+          valueListenable: state,
+          builder: (context, progress, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            spacing: context.theme.spacing.md,
+            children: [
+              MProgressBar(value: progress.$1),
+              if (progress.$2 case final text?)
+                Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.theme.typography.bodySmall.textMuted,
+                ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
     return MProgressHandle._(route, state, navigator.push(route));
   }
@@ -137,7 +132,11 @@ abstract final class MAlert {
       content: content,
       icon: icon,
       actions: [
-        MAction(label: closeLabel ?? context.muiL10n.ok, isPrimary: true),
+        MAction(
+          label: closeLabel ?? context.muiL10n.ok,
+          role: .confirm,
+          isPrimary: true,
+        ),
       ],
     );
   }
@@ -227,12 +226,17 @@ _MAlertRoute<T> _alertRoute<T>(
   required WidgetBuilder builder,
   required bool barrierDismissible,
   bool blockBack = false,
+  VoidCallback? onShown,
+  VoidCallback? onDispose,
 }) {
   final localizations = MuiLocalizations.of(context, allowFallback: true);
   return _MAlertRoute<T>(
     blockBack: blockBack,
+    onShown: onShown,
+    onDispose: onDispose,
     builder: builder,
     barrierDismissible: barrierDismissible,
+    disableAnimations: MediaQuery.disableAnimationsOf(context),
     barrierColorValue: context.theme.colors.scrim.withValues(
       alpha: context.theme.states.barrierOpacity,
     ),
@@ -254,7 +258,10 @@ class _MAlertRoute<T> extends PopupRoute<T> {
   final CapturedThemes capturedThemes;
 
   bool _barrierDismissible;
+  final bool disableAnimations;
   final bool blockBack;
+  final VoidCallback? onShown;
+  final VoidCallback? onDispose;
 
   @override
   RoutePopDisposition get popDisposition =>
@@ -263,7 +270,10 @@ class _MAlertRoute<T> extends PopupRoute<T> {
   _MAlertRoute({
     required this.builder,
     required this.blockBack,
+    this.onShown,
+    this.onDispose,
     required this._barrierDismissible,
+    required this.disableAnimations,
     required this.barrierColorValue,
     required this.barrierLabelText,
     required this.routeLabelText,
@@ -271,10 +281,29 @@ class _MAlertRoute<T> extends PopupRoute<T> {
   }) : super(traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop);
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 200);
+  TickerFuture didPush() {
+    final future = super.didPush();
+    if (onShown case final start?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (isActive) start();
+      });
+    }
+    return future;
+  }
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 130);
+  void dispose() {
+    onDispose?.call();
+    super.dispose();
+  }
+
+  @override
+  Duration get transitionDuration =>
+      disableAnimations ? Duration.zero : const Duration(milliseconds: 200);
+
+  @override
+  Duration get reverseTransitionDuration =>
+      disableAnimations ? Duration.zero : const Duration(milliseconds: 130);
 
   @override
   bool get barrierDismissible => _barrierDismissible;
@@ -297,31 +326,17 @@ class _MAlertRoute<T> extends PopupRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    final viewPadding = MediaQuery.viewPaddingOf(context);
-    return Semantics(
-      scopesRoute: true,
-      explicitChildNodes: true,
-      namesRoute: true,
-      label: routeLabelText,
-      child: capturedThemes.wrap(
-        _AlertScaffold(
-          viewPadding: viewPadding,
-          child: Builder(
-            builder: (context) {
-              final content = Builder(builder: builder);
-              if (context.theme.platform != TargetPlatform.macOS) {
-                return content;
-              }
-              return Shortcuts(
-                shortcuts: const {
-                  SingleActivator(LogicalKeyboardKey.period, meta: true):
-                      DismissIntent(),
-                },
-                // Keep the local shortcut reachable before a control takes focus.
-                child: FocusScope(autofocus: true, child: content),
-              );
-            },
+    return capturedThemes.wrap(
+      Builder(
+        builder: (context) => ModalDialogShell(
+          constraints: BoxConstraints(
+            maxWidth: context.theme.density.mode == MuiDensityMode.pointer
+                ? _kAlertPointerMaxWidth
+                : _kAlertMaxWidth,
           ),
+          semanticLabel: routeLabelText,
+          disableAnimations: disableAnimations,
+          child: Builder(builder: builder),
         ),
       ),
     );
@@ -334,6 +349,9 @@ class _MAlertRoute<T> extends PopupRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (disableAnimations || MediaQuery.disableAnimationsOf(context)) {
+      return child;
+    }
     final curve = animation.status == AnimationStatus.reverse
         ? Curves.easeInCubic
         : Curves.easeOutCubic;
@@ -347,48 +365,6 @@ class _MAlertRoute<T> extends PopupRoute<T> {
         );
       },
       child: child,
-    );
-  }
-}
-
-class _AlertScaffold extends StatelessWidget {
-  final EdgeInsets viewPadding;
-  final Widget child;
-
-  const _AlertScaffold({required this.viewPadding, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 120),
-      curve: Curves.easeOut,
-      padding: .only(bottom: bottomInset),
-      child: Padding(
-        padding: .fromLTRB(
-          _kAlertScreenPadding + viewPadding.left,
-          24 + viewPadding.top,
-          _kAlertScreenPadding + viewPadding.right,
-          24 + (bottomInset > 0 ? 0 : viewPadding.bottom),
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: context.theme.density.mode == MuiInputMode.pointer
-                  ? 400
-                  : _kAlertMaxWidth,
-            ),
-            child: MSurface.outlined(
-              level: .raised,
-              borderWidth: context.theme.borders.hairline,
-              elevation: 8,
-              shadowColor: context.theme.colors.shadow.withValues(alpha: 0.24),
-              radius: context.theme.containerRadius(.modal),
-              child: child,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -417,7 +393,7 @@ class _AlertShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
     final typography = context.theme.typography;
-    final pointer = context.theme.density.mode == MuiInputMode.pointer;
+    final pointer = context.theme.density.mode == MuiDensityMode.pointer;
     final effectiveIcon =
         icon ?? (isDestructive ? LucideIcons.triangleAlert : null);
 
@@ -490,8 +466,8 @@ class _AlertShell extends StatelessWidget {
   }
 }
 
-/// [acknowledgeLabel] 非空时在内容下方加一行 [MSelectMark] 勾选，
-/// 未勾选前主操作与破坏性操作保持禁用。
+/// When [acknowledgeLabel] is non-null, adds an [MSelectMark] row below the
+/// content and keeps primary and destructive actions disabled until checked.
 class _AlertBody<T> extends StatefulWidget {
   final String? title;
   final String? message;
@@ -520,7 +496,7 @@ class _AlertBody<T> extends StatefulWidget {
 class _AlertBodyState<T> extends State<_AlertBody<T>> {
   bool _acknowledged = false;
 
-  int _initialFocus(List<MAction<T>> actions) {
+  int? _initialFocus(List<MAction<T>> actions) {
     final destructive =
         widget.isDestructive || actions.any((action) => action.isDestructive);
     final index = actions.indexWhere(
@@ -531,7 +507,7 @@ class _AlertBodyState<T> extends State<_AlertBody<T>> {
               : action.role == MActionRole.confirm || action.isPrimary),
     );
     if (index >= 0) return index;
-    return actions.indexWhere(
+    final fallback = actions.indexWhere(
       (action) =>
           action.enabled &&
           (!destructive ||
@@ -539,6 +515,7 @@ class _AlertBodyState<T> extends State<_AlertBody<T>> {
                   !action.isPrimary &&
                   action.role != MActionRole.confirm),
     );
+    return fallback >= 0 ? fallback : null;
   }
 
   List<MAction<T>> _gatedActions() {
@@ -590,12 +567,10 @@ class _AlertBodyState<T> extends State<_AlertBody<T>> {
       icon: widget.icon,
       isDestructive: widget.isDestructive,
       actions: MActionBar<T>(
-        autofocusIndex: context.theme.density.mode == MuiInputMode.pointer
-            ? _initialFocus(actions)
-            : null,
-        trailing: context.theme.density.mode == MuiInputMode.pointer,
+        autofocusIndex: _initialFocus(actions),
+        trailing: context.theme.density.mode == MuiDensityMode.pointer,
         layout: widget.actionsLayout,
-        height: context.theme.density.mode == MuiInputMode.pointer
+        height: context.theme.density.mode == MuiDensityMode.pointer
             ? context.theme.density.controlMd
             : _kActionHeight,
         gap: _kActionGap,
@@ -618,7 +593,10 @@ class _AcknowledgeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    final density = context.theme.density;
+    final pointer = density.mode == MuiDensityMode.pointer;
+    return Align(
+      alignment: pointer ? AlignmentDirectional.centerStart : Alignment.center,
       child: MergeSemantics(
         child: Semantics(
           checked: value,
@@ -627,9 +605,11 @@ class _AcknowledgeRow extends StatelessWidget {
             borderRadius: MuiRadius.sm,
             onTap: () => onChanged(!value),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
+              constraints: BoxConstraints(
+                minHeight: pointer ? density.controlMd : density.hitTarget,
+              ),
               child: Padding(
-                padding: const .symmetric(horizontal: 8),
+                padding: EdgeInsets.symmetric(horizontal: pointer ? 4 : 8),
                 child: Row(
                   mainAxisSize: .min,
                   children: [
@@ -724,6 +704,7 @@ class _PromptBodyState extends State<_PromptBody> {
       return;
     }
 
+    final route = _route;
     final onSubmit = widget.onSubmit;
     if (onSubmit == null) {
       if (mounted) Navigator.of(context).pop(value);
@@ -734,20 +715,29 @@ class _PromptBodyState extends State<_PromptBody> {
       _busy = true;
       _error = null;
     });
-    final dismissible = _route?.barrierDismissible ?? true;
-    _route?.setBarrierDismissible(false);
+    final dismissible = route?.barrierDismissible ?? true;
+    route?.setBarrierDismissible(false);
     String? failure;
     try {
       failure = await onSubmit(value);
     } finally {
       if (mounted) {
         setState(() => _busy = false);
-        _route?.setBarrierDismissible(dismissible);
+        route?.setBarrierDismissible(dismissible);
       }
     }
     if (!mounted) return;
     if (failure == null) {
-      Navigator.of(context).pop(value);
+      if (route == null) {
+        Navigator.of(context).pop(value);
+      } else if (route.isActive) {
+        final navigator = route.navigator ?? Navigator.of(context);
+        if (route.isCurrent) {
+          navigator.pop(value);
+        } else {
+          navigator.removeRoute(route, value);
+        }
+      }
     } else {
       setState(() => _error = failure);
     }
@@ -788,7 +778,6 @@ class _PromptBodyState extends State<_PromptBody> {
           MField(
             controller: _controller,
             autofocus: true,
-            minHeight: _kFieldHeight,
             hintText: widget.hintText,
             errorText: _error,
             enabled: !_busy,
@@ -801,9 +790,9 @@ class _PromptBodyState extends State<_PromptBody> {
           ),
         ),
         actions: MActionBar<String>(
-          trailing: context.theme.density.mode == MuiInputMode.pointer,
+          trailing: context.theme.density.mode == MuiDensityMode.pointer,
           layout: .auto,
-          height: context.theme.density.mode == MuiInputMode.pointer
+          height: context.theme.density.mode == MuiDensityMode.pointer
               ? context.theme.density.controlMd
               : _kActionHeight,
           gap: _kActionGap,

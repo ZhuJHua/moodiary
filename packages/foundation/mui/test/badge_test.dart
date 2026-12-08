@@ -19,20 +19,18 @@ void main() {
     }) => tester.pumpWidget(
       MuiTestApp(
         theme: theme,
-        home: MediaQuery(
-          data: MediaQueryData(disableAnimations: reduced),
-          child: Directionality(
-            textDirection: direction,
-            child: Center(
-              child: MSurface(
-                radius: 0,
-                color: const Color(0xFFFFC107),
-                child: MBadge(
-                  count: 100,
-                  tone: .neutral,
-                  isVisible: visible,
-                  child: child,
-                ),
+        disableAnimations: reduced,
+        home: Directionality(
+          textDirection: direction,
+          child: Center(
+            child: MSurface(
+              radius: 0,
+              color: const Color(0xFFFFC107),
+              child: MBadge(
+                count: 100,
+                tone: .neutral,
+                isVisible: visible,
+                child: child,
               ),
             ),
           ),

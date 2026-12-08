@@ -9,7 +9,7 @@ class ThemeModeDialog extends ConsumerWidget {
   const ThemeModeDialog({super.key});
 
   static Future<void> show(BuildContext context) =>
-      MSheet.show<void>(context, builder: (_) => const ThemeModeDialog());
+      MSheet.show<MThemeMode>(context, builder: (_) => const ThemeModeDialog());
 
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
@@ -36,9 +36,8 @@ class ThemeModeDialog extends ConsumerWidget {
             icon: LucideIcons.moon,
           ),
         ],
-        onSelected: (value) {
-          MoodiaryKVs.themeMode.set(value.index);
-          return ref.read(appSettingsControllerProvider.notifier).bumpTheme();
-        },
+        onSelected: ref
+            .read(appSettingsControllerProvider.notifier)
+            .setThemeMode,
       );
 }

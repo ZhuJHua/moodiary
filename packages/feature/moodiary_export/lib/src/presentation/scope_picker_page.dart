@@ -235,7 +235,7 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
         : _diaries.last.time.toLocal();
     final picked = await MDateRangePicker.show(
       context,
-      anchor: anchor,
+      anchor: .widget(anchor),
       first: DateTime(earliest.year, earliest.month, earliest.day),
       last: now,
       initial: _range,

@@ -1623,9 +1623,10 @@ class _CompactionNoticeChip extends StatelessWidget {
           title: l10n.assistant.compactionSheetTitle,
           icon: LucideIcons.chevronsUpDown,
           actions: [
-            MAction(label: l10n.common.cancel),
+            MAction(label: l10n.common.cancel, role: .cancel),
             MAction(
               label: l10n.assistant.compactionRestore,
+              role: .confirm,
               isPrimary: true,
               onPressed: () {
                 Navigator.of(sheetContext).pop();

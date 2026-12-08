@@ -24,6 +24,37 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets(
+    'touch RTL marquee keeps AxisDirection.left without double-reversal',
+    (tester) async {
+      await tester.pumpWidget(
+        const MuiTestApp(
+          density: MuiDensity.touch(),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: MScaffold(
+              body: Center(
+                child: SizedBox(width: 80, child: AdaptiveText(_long)),
+              ),
+            ),
+          ),
+        ),
+      );
+      final marquee = tester.widget<Marquee>(find.byType(Marquee));
+      expect(marquee.textDirection, TextDirection.rtl);
+      final scrollable = tester.widget<Scrollable>(
+        find.descendant(
+          of: find.byType(Marquee),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(scrollable.axisDirection, AxisDirection.left);
+      // Marquee schedules its next round; unmount and drain it.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    },
+  );
+
   testWidgets('pointer truncates overflowing text and offers a tooltip', (
     tester,
   ) async {

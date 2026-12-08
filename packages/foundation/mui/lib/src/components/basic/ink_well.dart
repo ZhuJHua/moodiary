@@ -15,16 +15,21 @@ abstract class _MInkWellPressedHost {
 }
 
 class _MInkWellScope extends InheritedWidget {
-  const _MInkWellScope({required this.host, required super.child});
+  const _MInkWellScope({
+    required this.host,
+    required this.active,
+    required super.child,
+  });
 
   final _MInkWellPressedHost host;
+  final bool active;
 
   static _MInkWellPressedHost? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_MInkWellScope>()?.host;
 
   @override
   bool updateShouldNotify(_MInkWellScope oldWidget) =>
-      !identical(host, oldWidget.host);
+      !identical(host, oldWidget.host) || active != oldWidget.active;
 }
 
 enum MFocusIndicator { ring, inset, none }
@@ -105,7 +110,7 @@ class MInkWell extends StatefulWidget {
   }) : _fade = false,
        assert(
          borderRadius == null || shape == null,
-         'borderRadius 与 shape 只能给一个。',
+         'Specify at most one of borderRadius or shape.',
        );
 
   const MInkWell.fade({
@@ -199,7 +204,10 @@ class _MInkWellState extends State<MInkWell>
     if (!mounted) return;
     final was = _isPressedAnywhere;
     _pressedDescendants += pressed ? 1 : -1;
-    assert(_pressedDescendants >= 0, 'MInkWell 的子树按压计数被减穿了');
+    assert(
+      _pressedDescendants >= 0,
+      'MInkWell pressed descendant count underflowed',
+    );
     if (_shouldRenderPressed) {
       scheduleMicrotask(() {
         if (mounted) _syncFeedback();
@@ -215,7 +223,7 @@ class _MInkWellState extends State<MInkWell>
   void _setPressed(bool value) {
     if (!mounted || _selfPressed == value) return;
     final was = _isPressedAnywhere;
-    _selfPressed = value;
+    setState(() => _selfPressed = value);
     _syncFeedback();
     if (was != _isPressedAnywhere) {
       _parent?.onDescendantPressedChanged(_isPressedAnywhere);
@@ -285,46 +293,12 @@ class _MInkWellState extends State<MInkWell>
     _release();
   }
 
-  Widget _withFeedback(Widget child) {
-    final states = context.theme.states;
-    if (widget._fade) {
-      return FadeTransition(
-        opacity: _feedback.drive(
-          Tween(begin: 1, end: states.pressedContentOpacity),
-        ),
-        child: child,
-      );
-    }
-    final scheme = context.theme.colors;
-    final color =
-        widget.overlayColor ??
-        scheme.text.withValues(alpha: states.pressedOpacity);
-    // Hover keeps painting under a mouse press, so the two add up to one press.
-    final pressed = _hovered && !_touchFeedback
-        ? 1 - states.hoverOpacity / states.pressedOpacity
-        : 1.0;
-    return Stack(
-      fit: .passthrough,
-      children: [
-        child,
-        Positioned.fill(
-          child: IgnorePointer(
-            child: FadeTransition(
-              opacity: _feedback.drive(Tween(begin: 0, end: pressed)),
-              child: ColoredBox(color: color),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildSurface(BuildContext context) {
     final behavior = widget.behavior ?? HitTestBehavior.opaque;
     final active = widget.enabled && _isInteractive;
     final secondary = widget.onSecondaryTapAt;
-    final controlTap =
-        secondary != null && defaultTargetPlatform == TargetPlatform.macOS;
+    final macOS = context.theme.platform == TargetPlatform.macOS;
+    final controlTap = secondary != null && macOS;
     final focused =
         _focusable &&
         Focus.of(context).hasPrimaryFocus &&
@@ -334,10 +308,27 @@ class _MInkWellState extends State<MInkWell>
     final alpha = active && _hovered && widget.overlayColor?.a != 0
         ? states.hoverOpacity
         : 0.0;
+    final pressedColor = widget._fade
+        ? MColors.transparent
+        : widget.overlayColor ??
+              theme.colors.text.withValues(alpha: states.pressedOpacity);
+    final hoverColor =
+        widget.overlayColor ??
+        IconTheme.of(context).color ??
+        DefaultTextStyle.of(context).style.color ??
+        theme.colors.text;
     Widget result = Stack(
       fit: StackFit.passthrough,
       children: [
-        _withFeedback(widget.child),
+        if (widget._fade)
+          FadeTransition(
+            opacity: _feedback.drive(
+              Tween(begin: 1, end: states.pressedContentOpacity),
+            ),
+            child: widget.child,
+          )
+        else
+          widget.child,
         Positioned.fill(
           child: IgnorePointer(
             child: TweenAnimationBuilder<double>(
@@ -345,17 +336,20 @@ class _MInkWellState extends State<MInkWell>
               duration: !_reduceMotion && active && !_touchFeedback
                   ? _kReleaseFade
                   : Duration.zero,
-              builder: (context, opacity, _) =>
-                  !active || _touchFeedback || opacity == 0
-                  ? const SizedBox.shrink()
-                  : ColoredBox(
-                      color:
-                          (widget.overlayColor ??
-                                  IconTheme.of(context).color ??
-                                  DefaultTextStyle.of(context).style.color ??
-                                  theme.colors.text)
-                              .withValues(alpha: opacity),
-                    ),
+              builder: (context, hoverOpacity, _) {
+                final hover = hoverColor.withValues(
+                  alpha: active && !_touchFeedback ? hoverOpacity : 0,
+                );
+                if (widget._fade && hover.a == 0) {
+                  return const SizedBox.shrink();
+                }
+                return AnimatedBuilder(
+                  animation: _feedback,
+                  builder: (_, _) => ColoredBox(
+                    color: Color.lerp(hover, pressedColor, _feedback.value)!,
+                  ),
+                );
+              },
             ),
           ),
         ),
@@ -367,7 +361,7 @@ class _MInkWellState extends State<MInkWell>
         widget.onLongPress != null ||
         widget.onLongPressStart != null ||
         widget.onLongPressUp != null;
-    if (defaultTargetPlatform == TargetPlatform.macOS) {
+    if (macOS) {
       result = RawGestureDetector(
         excludeFromSemantics: true,
         behavior: controlTap ? behavior : HitTestBehavior.deferToChild,
@@ -478,6 +472,7 @@ class _MInkWellState extends State<MInkWell>
     final focusable = _focusable;
     return _MInkWellScope(
       host: this,
+      active: widget.enabled && (_selfPressed || _hovered),
       child: MouseRegion(
         hitTestBehavior: _isInteractive
             ? HitTestBehavior.translucent
@@ -539,6 +534,67 @@ class _MInkWellState extends State<MInkWell>
       });
     }
   }
+}
+
+@internal
+class ButtonSurface extends StatelessWidget {
+  const ButtonSurface({
+    super.key,
+    required this.onTap,
+    this.onLongPress,
+    this.focusNode,
+    required this.fill,
+    this.activeFill,
+    this.overlayColor,
+    this.fillWhenDisabled = true,
+    required this.duration,
+    this.shape,
+    this.borderRadius,
+    required this.child,
+  });
+
+  final VoidCallback? onTap, onLongPress;
+  final FocusNode? focusNode;
+  final Color fill;
+  final Color? activeFill, overlayColor;
+  final bool fillWhenDisabled;
+  final Duration duration;
+  final ShapeBorder? shape;
+  final BorderRadius? borderRadius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MInkWell(
+    semanticButton: false,
+    enabled: onTap != null,
+    onTap: onTap,
+    onLongPress: onTap != null ? onLongPress : null,
+    focusNode: focusNode,
+    shape: shape,
+    borderRadius: borderRadius,
+    overlayColor: activeFill == null ? overlayColor : MColors.transparent,
+    child: Builder(
+      builder: (context) {
+        final active =
+            activeFill != null &&
+            context
+                .dependOnInheritedWidgetOfExactType<_MInkWellScope>()!
+                .active;
+        final color = onTap == null && fillWhenDisabled
+            ? context.theme.disabledFill
+            : active
+            ? activeFill
+            : fill;
+        return AnimatedContainer(
+          duration: duration,
+          decoration: shape != null
+              ? ShapeDecoration(shape: shape!, color: color)
+              : BoxDecoration(borderRadius: borderRadius, color: color),
+          child: child,
+        );
+      },
+    ),
+  );
 }
 
 class _FocusRing extends StatefulWidget {

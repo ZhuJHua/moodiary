@@ -69,11 +69,19 @@ void main() {
     return tester.getSize(find.byType(Column)).height;
   }
 
+  Size measureOnce(Widget widget, {required Size viewSize}) {
+    final measurer = OffscreenMeasurer(hostContext, viewSize: viewSize);
+    try {
+      return measurer.measure(widget);
+    } finally {
+      measurer.dispose();
+    }
+  }
+
   testWidgets('量出固定尺寸，不占帧也不进真实树', (tester) async {
     await pumpHost(tester);
-    final size = getWidgetSizeOffScreen(
-      context: hostContext,
-      widget: const SizedBox(width: 120, height: 48),
+    final size = measureOnce(
+      const SizedBox(width: 120, height: 48),
       viewSize: const Size(400, double.infinity),
     );
     expect(size, const Size(120, 48));
@@ -84,16 +92,11 @@ void main() {
     await pumpHost(tester);
     const text = Text('这是一段会换行的长文本，用来验证高度是量出来的而不是估出来的。');
 
-    final narrow = getWidgetSizeOffScreen(
-      context: hostContext,
-      widget: text,
+    final narrow = measureOnce(
+      text,
       viewSize: const Size(120, double.infinity),
     );
-    final wide = getWidgetSizeOffScreen(
-      context: hostContext,
-      widget: text,
-      viewSize: const Size(600, double.infinity),
-    );
+    final wide = measureOnce(text, viewSize: const Size(600, double.infinity));
 
     expect(narrow.width, lessThanOrEqualTo(120));
     expect(narrow.height, greaterThan(wide.height), reason: '窄的那次要换更多行');
@@ -101,9 +104,8 @@ void main() {
 
   testWidgets('主题随上下文带进离屏树', (tester) async {
     await pumpHost(tester, radii: const MuiRadii(lg: 37));
-    final size = getWidgetSizeOffScreen(
-      context: hostContext,
-      widget: Builder(
+    final size = measureOnce(
+      Builder(
         builder: (context) =>
             SizedBox(height: 10, width: context.theme.radii.lg),
       ),
@@ -154,9 +156,8 @@ void main() {
       ),
     );
 
-    getWidgetSizeOffScreen(
-      context: hostContext,
-      widget: SizedBox(key: shared, width: 50, height: 50),
+    measureOnce(
+      SizedBox(key: shared, width: 50, height: 50),
       viewSize: const Size(400, double.infinity),
     );
     await tester.pump();
@@ -173,11 +174,15 @@ void main() {
     final realDelta = realExpanded - realCollapsed;
     expect(realDelta, greaterThan(0));
 
-    double measure(bool expanded) => getWidgetSizeOffScreen(
-      context: hostContext,
+    final measurer = OffscreenMeasurer(
+      hostContext,
       viewSize: const Size(screenWidth, double.infinity),
-      widget: _block(expanded: expanded, screenWidth: screenWidth),
-    ).height;
+    );
+    addTearDown(measurer.dispose);
+
+    double measure(bool expanded) => measurer
+        .measure(_block(expanded: expanded, screenWidth: screenWidth))
+        .height;
 
     expect(
       measure(true) - measure(false),

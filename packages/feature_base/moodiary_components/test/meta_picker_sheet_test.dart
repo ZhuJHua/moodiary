@@ -153,10 +153,18 @@ void main() {
     await tester.enterText(field, 'Beta');
     await tester.pump();
     final editable = tester.widget<EditableText>(field);
+    final clearTooltip = tester.element(field).muiL10n.clearText;
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(editable.focusNode.hasFocus, isFalse);
     expect(editable.controller.text, 'Beta');
+    expect(find.text(clearTooltip, findRichText: true), findsOneWidget);
+    // First Escape dismisses the focused clear button's tooltip; second
+    // Escape dismisses the sheet.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text(clearTooltip, findRichText: true), findsNothing);
+    expect(field, findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(field, findsNothing);

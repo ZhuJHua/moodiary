@@ -28,11 +28,7 @@ void main() {
     MuiDensity density = const MuiDensity.touch(),
   }) => tester.pumpWidget(app(home: home, density: density));
 
-  Finder ring() => find.byWidgetPredicate(
-    (widget) =>
-        widget is CustomPaint &&
-        widget.painter.runtimeType.toString() == '_CountdownRing',
-  );
+  final ring = find.byKey(const Key('snackbar countdown ring'));
 
   const action = MSnackbarAction(label: 'Undo', onPressed: _noop);
 
@@ -109,7 +105,11 @@ void main() {
         action: action,
       );
       MSnackbar.show(context, message: 'First', duration: null);
-      final cancel = MSnackbar.show(context, message: 'Cancelled');
+      final cancel = MSnackbar.show(
+        context,
+        message: 'Cancelled',
+        duration: null,
+      );
       MSnackbar.show(context, message: 'Second', duration: null);
       MSnackbar.show(
         context,
@@ -164,9 +164,7 @@ void main() {
   ) async {
     await pump(
       tester,
-      home: const MInputScope(
-        child: MSnackbarHost(child: MScaffold(body: SizedBox.expand())),
-      ),
+      home: const MSnackbarHost(child: MScaffold(body: SizedBox.expand())),
       density: const MuiDensity.pointer(),
     );
     MSnackbar.show(
@@ -192,12 +190,12 @@ void main() {
     await pump(tester);
     MSnackbar.show(page, message: 'timed', action: action);
     await tester.pump();
-    expect(ring(), findsOneWidget);
+    expect(ring, findsOneWidget);
 
     MSnackbar.show(page, message: 'plain');
     await tester.pump();
     expect(find.text('timed'), findsNothing);
-    expect(ring(), findsNothing);
+    expect(ring, findsNothing);
 
     final dismiss = MSnackbar.show(
       page,
@@ -206,7 +204,7 @@ void main() {
       duration: null,
     );
     await tester.pump();
-    expect(ring(), findsNothing);
+    expect(ring, findsNothing);
     dismiss();
     await tester.pumpAndSettle();
     expect(find.text('sticky'), findsNothing);
@@ -495,9 +493,7 @@ void main() {
   ) async {
     await pump(
       tester,
-      home: const MInputScope(
-        child: MSnackbarHost(child: MScaffold(body: SizedBox.expand())),
-      ),
+      home: const MSnackbarHost(child: MScaffold(body: SizedBox.expand())),
       density: const MuiDensity.pointer(),
     );
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -505,10 +501,15 @@ void main() {
     MSnackbar.show(
       tester.element(find.byType(MScaffold)),
       message: 'hover',
+      bottom: 40,
       duration: const Duration(seconds: 2),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1200));
+    final bar = find
+        .ancestor(of: find.text('hover'), matching: find.byType(DecoratedBox))
+        .first;
+    expect(tester.getBottomLeft(bar), const Offset(24, 560));
     expect(find.byIcon(LucideIcons.x), findsNothing);
     await mouse.moveTo(tester.getCenter(find.text('hover')));
     await tester.pump(const Duration(seconds: 3));

@@ -10,8 +10,6 @@ common/color_picker.dart: Container(height: 13) #1
 common/color_picker.dart: SizedBox(height: 12) #1
 common/color_picker.dart: SizedBox(height: 13) #1
 common/color_picker.dart: SizedBox(height: 14) #1
-common/file_type_icon.dart: TextStyle(height: 1) #1
-common/file_type_icon.dart: TextStyle(height: 1) #2
 common/heatmap.dart: Container(height: 10) #1
 common/line_chart.dart: Positioned(height: 20) #1
 common/line_chart.dart: Positioned(height: 22) #1
@@ -20,6 +18,5 @@ common/lock_pin_pad.dart: SizedBox(height: 16) #1
 common/lock_pin_pad.dart: SizedBox(height: 24) #1
 common/lock_pin_pad.dart: SizedBox(height: 32) #1
 common/snackbar.dart: Container(height: 40) #1
-common/video/video_playback_port.dart: VideoPortSnapshot(height: 0) #1
 shell/navigation.dart: Container(height: 40) #1
 shell/navigation.dart: Container(height: rail ? 36 : null) #1

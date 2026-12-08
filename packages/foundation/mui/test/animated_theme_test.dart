@@ -122,4 +122,115 @@ void main() {
       expect(visible(), light);
     },
   );
+
+  testWidgets('a density-only switch resizes a row on the first frame', (
+    tester,
+  ) async {
+    const touch = MuiDensity.touch();
+    const pointer = MuiDensity.pointer();
+    final row = find.byType(MListTile);
+    for (final (density, tileHeight) in [
+      (touch, 56),
+      (pointer, 48),
+      (touch, 56),
+    ]) {
+      final data = buildMuiTheme(brightness: .light, density: density);
+      await tester.pumpWidget(
+        MuiTestApp(
+          home: AnimatedMuiTheme(
+            data: data,
+            duration: const Duration(seconds: 1),
+            child: const Column(children: [MListTile(title: 'Row')]),
+          ),
+        ),
+      );
+      expect(tester.element(row).theme.tokens.density, density);
+      expect(tester.getSize(row).height, tileHeight);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tester.getSize(row).height, tileHeight);
+    }
+  });
+
+  testWidgets('density switch applies mui button geometry on the same frame', (
+    tester,
+  ) async {
+    final touch = buildMuiTheme(brightness: .light);
+    final pointer = buildMuiTheme(
+      brightness: .light,
+      density: const MuiDensity.pointer(),
+    );
+    Future<void> show(MuiThemeData data) => tester.pumpWidget(
+      MuiTestApp(
+        theme: data,
+        home: Center(
+          child: MButton(onPressed: () {}, label: 'Action'),
+        ),
+      ),
+    );
+    void verify(double height) {
+      final ink = find.descendant(
+        of: find.byType(MButton),
+        matching: find.byType(MInkWell),
+      );
+      expect(tester.getSize(ink).height, height);
+    }
+
+    await show(touch);
+    verify(40);
+    await show(pointer);
+    verify(32);
+    await tester.pump(const Duration(milliseconds: 100));
+    verify(32);
+  });
+
+  testWidgets('only density-only changes skip theme animation', (tester) async {
+    final touch = buildMuiTheme(brightness: .light);
+    final pointer = buildMuiTheme(
+      brightness: .light,
+      density: const MuiDensity.pointer(),
+    );
+    Future<void> pump(MuiThemeData data) => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: AnimatedMuiTheme(data: data, child: const SizedBox()),
+      ),
+    );
+    MuiThemeData current() => tester.element(find.byType(SizedBox)).theme;
+
+    await pump(touch);
+    await pump(pointer);
+    expect(current(), pointer);
+
+    await pump(touch);
+    final otherPlatform = touch.platform == TargetPlatform.macOS
+        ? TargetPlatform.iOS
+        : TargetPlatform.macOS;
+    await pump(pointer.copyWith(platform: otherPlatform));
+    expect(current().platform, touch.platform);
+    await tester.pumpAndSettle();
+    expect(current().platform, otherPlatform);
+
+    await pump(touch);
+    await tester.pumpAndSettle();
+    final darkPointer = buildMuiTheme(
+      brightness: .dark,
+      density: const MuiDensity.pointer(),
+    );
+    await pump(darkPointer);
+    expect(current().colors.background, touch.colors.background);
+    await tester.pumpAndSettle();
+    expect(current().colors.background, darkPointer.colors.background);
+
+    await pump(touch);
+    await tester.pumpAndSettle();
+    final redPointer = buildMuiTheme(
+      brightness: .light,
+      density: const MuiDensity.pointer(),
+      accent: const MuiAccent.seeded(Color(0xFFF44336)),
+    );
+    await pump(redPointer);
+    expect(current().colors.accent, touch.colors.accent);
+    await tester.pumpAndSettle();
+    expect(current().colors.accent, redPointer.colors.accent);
+  });
 }

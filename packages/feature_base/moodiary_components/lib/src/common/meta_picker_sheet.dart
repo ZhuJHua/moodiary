@@ -177,10 +177,11 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
           widget.subtitle,
       icon: widget.icon,
       actions: [
-        MAction(label: context.l10n.common.cancel),
+        MAction(label: context.l10n.common.cancel, role: .cancel),
         if (multi)
           MAction(
             label: context.l10n.picker.done,
+            role: .confirm,
             isPrimary: true,
             enabled:
                 _created.isNotEmpty || !setEquals(_selected, widget.initial),

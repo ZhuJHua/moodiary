@@ -133,7 +133,8 @@ abstract final class MSnackbar {
         icon: icon,
         duration: duration,
         bottom: bottom,
-        bottomInset: bottom != null ? null : bottomInset,
+        hosted: true,
+        bottomInset: bottomInset,
         onClosed: () => remove(),
       ),
     );
@@ -174,7 +175,8 @@ class _Snackbar extends StatefulWidget {
     required this.icon,
     required this.duration,
     required this.bottom,
-    this.bottomInset,
+    this.hosted = false,
+    this.bottomInset = 0,
     required this.onClosed,
   });
 
@@ -183,7 +185,8 @@ class _Snackbar extends StatefulWidget {
   final IconData? icon;
   final Duration? duration;
   final double? bottom;
-  final double? bottomInset;
+  final bool hosted;
+  final double bottomInset;
   final VoidCallback onClosed;
 
   @override
@@ -257,19 +260,21 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
     final radius = BorderRadius.circular(theme.containerRadius(.group));
     final media = MediaQuery.of(context);
     final action = widget.action;
-    final hosted = widget.bottomInset != null;
+    final hosted = widget.hosted;
     final compact = !hosted || MWindowClass.of(context) == MWindowClass.compact;
     final margin = compact ? theme.spacing.md : theme.spacing.xl;
     final clearance = math.max(
       media.viewInsets.bottom,
       media.viewPadding.bottom,
     );
-    final bottom = switch (widget.bottomInset) {
-      null => widget.bottom ?? clearance + 12,
-      final inset when compact =>
-        media.padding.bottom + media.viewInsets.bottom + inset + 12,
-      _ => clearance + margin,
-    };
+    final bottom =
+        widget.bottom ??
+        (hosted && compact
+            ? media.padding.bottom +
+                  media.viewInsets.bottom +
+                  widget.bottomInset +
+                  12
+            : clearance + (hosted ? margin : 12));
     return Positioned(
       left: hosted ? media.viewPadding.left + margin : 12,
       right: hosted ? media.viewPadding.right + margin : 12,
@@ -374,8 +379,8 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
   Widget _closeButton(BuildContext context) {
     final colors = context.theme.colors;
     final visible =
-        widget.bottomInset == null ||
-        MInputScope.pointerKindOf(context) == MuiInputMode.touch ||
+        !widget.hosted ||
+        MInputScope.pointerKindOf(context) == MPointerKind.touch ||
         _hoveringMice > 0;
     final indicator = SizedBox.square(
       dimension: 40,
@@ -384,6 +389,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
         children: [
           if (widget.action != null && widget.duration != null)
             CustomPaint(
+              key: const Key('snackbar countdown ring'),
               size: const Size.square(32),
               painter: _CountdownRing(
                 progress: _countdown,

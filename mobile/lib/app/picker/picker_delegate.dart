@@ -21,12 +21,12 @@ class MoodiaryPickerDelegate
   }) : super(
          themeColor: mui.colors.accent,
          pathNameBuilder: _pathName(recentLabel),
-         viewerPageRouteBuilder: (viewer) => AssetPickerViewerPageRoute(
-           builder: (_) => PickerScope(
-             theme: mui,
-             child: MoodiaryPickerViewerDelegate.wrap(viewer),
-           ),
-         ),
+         viewerPageRouteBuilder: (viewer) {
+           final preview = MoodiaryPickerViewerDelegate.wrap(viewer);
+           return AssetPickerViewerPageRoute(
+             builder: (_) => PickerScope(theme: mui, child: preview),
+           );
+         },
          limitedPermissionOverlayPredicate: (_) => false,
        );
 

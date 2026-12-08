@@ -56,9 +56,10 @@ class _ReminderEditSheetState extends ConsumerState<ReminderEditSheet> {
           : l10n.reminder.edit,
       subtitle: '${reminderDaysLabel(l10n, _days)} $time'.trim(),
       actions: [
-        MAction(label: l10n.common.cancel),
+        MAction(label: l10n.common.cancel, role: .cancel),
         MAction(
           label: l10n.common.save,
+          role: .confirm,
           isPrimary: true,
           enabled: _days.isNotEmpty && _validTime,
           onPressed: () => Navigator.of(context).pop(

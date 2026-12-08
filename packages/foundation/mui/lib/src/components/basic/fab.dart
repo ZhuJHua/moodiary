@@ -1,10 +1,11 @@
 import 'package:flutter/physics.dart';
 import 'package:mui/mui.dart';
 
-enum MFabSize { regular, small, extended }
+enum MFabSize { regular, small }
 
 enum MFabTone { primary, surface }
 
+@visibleForTesting
 abstract final class MFabMetrics {
   static const regular = 56.0;
   static const small = 40.0;
@@ -31,7 +32,11 @@ class MFab extends StatefulWidget {
   });
 
   final VoidCallback? onPressed;
-  final Widget? icon, label;
+  final Widget? icon;
+
+  /// Expands the button when present. With an icon, [collapseOn] can hide
+  /// the label as its scroll position moves away from the start.
+  final Widget? label;
   final MFabSize size;
   final MFabTone tone;
   final Object? heroTag;
@@ -129,12 +134,16 @@ class _MFabState extends State<MFab> with SingleTickerProviderStateMixin {
     final small = widget.size == MFabSize.small && !extended;
     final size = small ? MFabMetrics.small : MFabMetrics.regular;
     final primary = widget.tone == MFabTone.primary;
-    final foreground = primary ? colors.onAccent : colors.text;
+    final enabled = widget.onPressed != null;
+    final foreground = !enabled
+        ? theme.disabledForeground
+        : primary
+        ? colors.onAccent
+        : colors.text;
     const elevation = 6.0;
     final radius = BorderRadius.circular(
       small ? MFabMetrics.smallRadius : MFabMetrics.regularRadius,
     );
-    final enabled = widget.onPressed != null;
     final content = extended
         ? Row(
             mainAxisSize: MainAxisSize.min,
@@ -168,7 +177,11 @@ class _MFabState extends State<MFab> with SingleTickerProviderStateMixin {
       curve: Curves.fastOutSlowIn,
       shape: BoxShape.rectangle,
       borderRadius: radius,
-      color: primary ? colors.accent : colors.fillStrong,
+      color: !enabled
+          ? theme.disabledFill
+          : primary
+          ? colors.accent
+          : colors.fillStrong,
       animateColor: false,
       elevation: !enabled
           ? 0

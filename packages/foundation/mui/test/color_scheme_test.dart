@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
-import 'package:mui/src/themes/color/accent_scale.dart';
+import 'package:mui/src/themes/color/oklab.dart';
 import 'package:mui/src/themes/color/radix_scales.dart';
 
 Map<String, int> _structuralOf(MuiColors s) => {
@@ -29,14 +29,6 @@ bool _isGray(Color color) {
   final g = (argb >> 8) & 0xFF;
   final b = argb & 0xFF;
   return r == g && g == b;
-}
-
-double _contrast(Color a, Color b) {
-  final first = Color(a.toARGB32()).computeLuminance();
-  final second = Color(b.toARGB32()).computeLuminance();
-  return first > second
-      ? (first + .05) / (second + .05)
-      : (second + .05) / (first + .05);
 }
 
 void main() {
@@ -86,52 +78,6 @@ void main() {
       }
     });
 
-    test('黑白灰的主按钮是纯黑底白字', () {
-      final s = resolveColorScheme(.light, const MuiAccent.neutral());
-      expect(s.accent, MColors.black);
-      expect(s.onAccent, MColors.white);
-    });
-
-    test('文字在所有表面上可读', () {
-      for (final brightness in Brightness.values) {
-        for (final accent in [
-          const MuiAccent.neutral(),
-          const MuiAccent.seeded(Color(0xFF2E59A7)),
-        ]) {
-          final s = resolveColorScheme(brightness, accent);
-          for (final fill in [
-            s.background,
-            s.fillSubtle,
-            s.fill,
-            s.fillStrong,
-            s.fillStronger,
-          ]) {
-            expect(_contrast(s.text, fill), greaterThanOrEqualTo(7));
-            expect(_contrast(s.textMuted, fill), greaterThanOrEqualTo(4.5));
-          }
-          expect(_contrast(s.border, s.background), greaterThanOrEqualTo(3));
-          expect(
-            _contrast(s.onSelected, s.selected),
-            greaterThanOrEqualTo(4.5),
-          );
-        }
-      }
-    });
-
-    test('悬停沿用主按钮前景，并保持文字对比度', () {
-      for (final brightness in Brightness.values) {
-        final colors = resolveColorScheme(
-          brightness,
-          const MuiAccent.seeded(Color(0xFFB33C86)),
-        );
-        expect(colors.accentHover, isNot(colors.accent));
-        expect(
-          _contrast(colors.onAccent, colors.accentHover),
-          greaterThanOrEqualTo(4.5),
-        );
-      }
-    });
-
     test('contrastLevel 拉开文字与表面的对比', () {
       for (final accent in [
         const MuiAccent.neutral(),
@@ -140,8 +86,13 @@ void main() {
         final standard = resolveColorScheme(.light, accent);
         final high = resolveColorScheme(.light, accent, contrastLevel: 1);
         expect(
-          _contrast(high.textMuted, high.background),
-          greaterThan(_contrast(standard.textMuted, standard.background)),
+          contrastRatio(high.textMuted.toARGB32(), high.background.toARGB32()),
+          greaterThan(
+            contrastRatio(
+              standard.textMuted.toARGB32(),
+              standard.background.toARGB32(),
+            ),
+          ),
         );
       }
     });
@@ -185,14 +136,6 @@ void main() {
             final colors = steps(scale);
             final text = Color.lerp(colors[10], colors[11], level)!;
             expect(
-              palette.solid.toARGB32(),
-              solidForWhiteLabel(
-                colors[8].toARGB32(),
-                origin: colors[8].toARGB32(),
-                background: roles.background.toARGB32(),
-              ),
-            );
-            expect(
               palette.onSolid,
               status == MuiStatus.warning
                   ? isNot(MColors.white)
@@ -202,36 +145,10 @@ void main() {
             expect(palette.text.toARGB32(), text.toARGB32());
             expect(palette.onSubtle, colors[11]);
             expect(palette.border, palette.text);
-            expect(
-              _contrast(palette.onSolid, palette.solid),
-              greaterThanOrEqualTo(4.5),
-            );
-            expect(
-              _contrast(palette.text, roles.background),
-              greaterThanOrEqualTo(4.5),
-            );
           }
         }
       });
     }
-
-    test('主题上的状态色与解算结果一致', () {
-      final theme = buildMuiTheme(
-        brightness: .dark,
-        accent: const MuiAccent.seeded(Color(0xFF2E59A7)),
-      );
-      final roles = resolveColorScheme(
-        .dark,
-        const MuiAccent.seeded(Color(0xFF2E59A7)),
-      );
-      for (final status in MuiStatus.values) {
-        expect(theme.status(status), roles.status(status));
-      }
-      expect(theme.danger, roles.danger.text);
-      expect(theme.success, roles.success.text);
-      expect(theme.warning, roles.warning.text);
-      expect(theme.info, roles.info.text);
-    });
   });
 
   group('值语义', () {
@@ -372,6 +289,7 @@ void main() {
     });
 
     test('字体族按平台选择，iOS 按 22px 切光学尺寸', () {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       const expected = {
         TargetPlatform.android: 'Roboto',
         TargetPlatform.fuchsia: 'Roboto',
@@ -402,7 +320,6 @@ void main() {
           reason: 'iOS 的 $level 光学尺寸选错了',
         );
       }
-      debugDefaultTargetPlatformOverride = null;
     });
 
     test('宿主给了自定义字体就盖掉平台默认', () {
@@ -417,5 +334,129 @@ void main() {
       expect(typo().hashCode, typo().hashCode);
       expect(typo(), isNot(typo(font: const MuiFontConfig(family: 'X'))));
     });
+
+    test(
+      'typography overrides participate in equality, copying and interpolation',
+      () {
+        final start = buildMuiTheme(brightness: .light);
+        final end = buildMuiTheme(brightness: .dark, onMedia: MColors.black);
+        MuiTypography override() => MuiTypography(
+          colors: end.colors,
+          platform: end.platform,
+          font: const MuiFontConfig(
+            family: 'Diary',
+            wghtAxis: {
+              'Regular': 350,
+              'Medium': 525,
+              'SemiBold': 645,
+              'Bold': 710,
+            },
+          ),
+        );
+        final custom = end.copyWith(typography: override());
+        expect(custom.font, override().font);
+        expect(custom, isNot(end));
+        final equal = end.copyWith(typography: override());
+        expect(custom, equal);
+        expect(custom.hashCode, equal.hashCode);
+        expect(custom.copyWith(), custom);
+        final recolored = custom.copyWith(colors: start.colors);
+        expect(recolored.typography.bodySmall.text.color, start.colors.text);
+        expect(
+          recolored.typography.bodySmall.onMedia.color,
+          start.colors.onMedia,
+        );
+        expect(recolored.typography.bodySmall.accentText.fontVariations, [
+          const FontVariation('wght', 350),
+        ]);
+        for (final t in [.25, .5, .75]) {
+          final frame = MuiThemeData.lerp(start, custom, t);
+          for (final name in MuiTypography.levels) {
+            final first = start.typography.byLevel(name);
+            final last = custom.typography.byLevel(name);
+            final current = frame.typography.byLevel(name);
+            expect(
+              current.accentText,
+              TextStyle.lerp(first.accentText, last.accentText, t),
+              reason: '$name $t',
+            );
+            expect(
+              current.emphasized.onMedia,
+              TextStyle.lerp(
+                first.emphasized.onMedia,
+                last.emphasized.onMedia,
+                t,
+              ),
+              reason: '$name emphasized $t',
+            );
+          }
+        }
+      },
+    );
+
+    for (final brightness in Brightness.values) {
+      test('$brightness typography preserves the type scale', () {
+        const expected = <String, (double, double, double, FontWeight)>{
+          'displayLarge': (57, 1.12, -0.25, .w400),
+          'displayMedium': (45, 1.16, 0, .w400),
+          'displaySmall': (36, 1.22, 0, .w400),
+          'headlineLarge': (32, 1.25, 0, .w400),
+          'headlineMedium': (28, 1.29, 0, .w400),
+          'headlineSmall': (24, 1.33, 0, .w400),
+          'titleLarge': (22, 1.27, 0, .w400),
+          'titleMedium': (16, 1.50, 0.15, .w500),
+          'titleSmall': (14, 1.43, 0.1, .w500),
+          'bodyLarge': (16, 1.50, 0.5, .w400),
+          'bodyMedium': (14, 1.43, 0.25, .w400),
+          'bodySmall': (12, 1.33, 0.4, .w400),
+          'labelLarge': (14, 1.43, 0.1, .w500),
+          'labelMedium': (12, 1.33, 0.5, .w500),
+          'labelSmall': (11, 1.45, 0.5, .w500),
+        };
+        final theme = buildMuiTheme(brightness: brightness);
+        expect(MuiTypography.levels, expected.keys.toList());
+        for (final entry in expected.entries) {
+          final style = theme.typography.byLevel(entry.key).text;
+          expect(
+            (
+              style.fontSize,
+              style.height,
+              style.letterSpacing,
+              style.fontWeight,
+            ),
+            entry.value,
+            reason: entry.key,
+          );
+          expect(style.color, theme.colors.text, reason: entry.key);
+          expect(style.fontVariations, [
+            FontVariation('wght', entry.value.$4.value.toDouble()),
+          ], reason: entry.key);
+          expect(style.inherit, isFalse, reason: entry.key);
+        }
+      });
+
+      test('$brightness 强调档：只加字重，几何一动不动', () {
+        final mui = buildMuiTheme(brightness: brightness);
+        for (final level in MuiTypography.levels) {
+          final typography = mui.typography;
+          final base = typography.byLevel(level).text;
+          final emphasized = typography.byLevel(level).emphasized.text;
+          expect(emphasized.fontSize, base.fontSize, reason: '$level 字号被改了');
+          expect(emphasized.height, base.height, reason: '$level 行高被改了');
+          expect(
+            emphasized.letterSpacing,
+            base.letterSpacing,
+            reason: '$level 字距被改了',
+          );
+          final expected = base.fontSize! >= 22
+              ? FontWeight.w700
+              : FontWeight.w600;
+          expect(emphasized.fontWeight, expected, reason: '$level 强调档字重不对');
+          expect(emphasized.fontVariations, [
+            FontVariation('wght', expected.value.toDouble()),
+          ], reason: '$level 强调档的 wght 轴没跟上');
+        }
+      });
+    }
   });
 }

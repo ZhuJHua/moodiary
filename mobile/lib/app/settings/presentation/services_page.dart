@@ -11,7 +11,6 @@ import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_ml/moodiary_ml.dart';
 import 'package:moodiary_semantic/moodiary_semantic.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
-import 'package:mui/mui.dart';
 
 class ServicesPage extends ConsumerWidget {
   const ServicesPage({super.key});

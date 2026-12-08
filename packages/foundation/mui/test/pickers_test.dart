@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/action_bar.dart' show MActionBar;
 import 'package:mui/testing.dart';
 
 Future<void> _host(
@@ -83,7 +84,7 @@ void main() {
       await _host(tester, (context) async {
         result = await MDatePicker.show(
           context,
-          anchor: context,
+          anchor: .widget(context),
           initial: DateTime(2024, 1, 31, 18),
           first: DateTime(2023, 2, 28),
           last: DateTime(2024, 3, 1),
@@ -238,7 +239,7 @@ void main() {
           (context) async {
             result = await MDatePicker.show(
               context,
-              anchor: context,
+              anchor: .widget(context),
               first: DateTime(1949, 10, 1),
               initial: DateTime(2024, 2, 29),
               last: DateTime(2024, 3, 1),
@@ -300,4 +301,206 @@ void main() {
       expect(result, (hour: 23, minute: 59));
     },
   );
+
+  testWidgets(
+    'calendar splits semantic focus from the keyboard-only painted focus ring',
+    (tester) async {
+      await _host(tester, (context) {
+        MDatePicker.show(
+          context,
+          anchor: .widget(context),
+          initial: DateTime(2024, 2, 15),
+          first: DateTime(2024),
+          last: DateTime(2025),
+        );
+      });
+
+      BoxBorder? borderOf(String day) {
+        final box = tester.widget<DecoratedBox>(
+          find
+              .ancestor(of: find.text(day), matching: find.byType(DecoratedBox))
+              .first,
+        );
+        return (box.decoration as BoxDecoration).border;
+      }
+
+      // Opened via tap: cursor day has logical/semantic focus, but no painted focus ring.
+      expect(
+        tester.getSemantics(find.text('15')).flagsCollection.isFocused ==
+            .isTrue,
+        isTrue,
+      );
+      expect(borderOf('15'), isNull);
+
+      // Keyboard navigation reveals the focus ring on the moved cursor day.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(
+        tester.getSemantics(find.text('16')).flagsCollection.isFocused ==
+            .isTrue,
+        isTrue,
+      );
+      expect(borderOf('16'), isNotNull);
+
+      // Selecting with a pointer hides the painted focus ring while keeping semantic focus.
+      await _tap(tester, '17');
+      expect(
+        tester.getSemantics(find.text('17')).flagsCollection.isFocused ==
+            .isTrue,
+        isTrue,
+      );
+      expect(borderOf('17'), isNull);
+    },
+  );
+
+  testWidgets(
+    'anchored pointer picker uses root popover without double top padding and orders Windows actions',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1024, 768);
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MuiTestApp(
+          locale: const Locale('en', 'US'),
+          density: const MuiDensity.pointer(),
+          platform: TargetPlatform.windows,
+          disableAnimations: true,
+          home: MScaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => MButton(
+                  label: 'Open',
+                  onPressed: () => MTimePicker.show(
+                    context,
+                    anchor: .widget(context),
+                    hour: 10,
+                    minute: 30,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pump();
+
+      final popover = find.byType(MPopover);
+      expect(popover, findsOneWidget);
+      final route = ModalRoute.of(tester.element(popover))!;
+      expect(route.transitionDuration, Duration.zero);
+      expect(
+        route.navigator,
+        same(Navigator.of(tester.element(popover), rootNavigator: true)),
+      );
+      expect(tester.getSize(popover).width, 344);
+      expect(
+        tester.getTopLeft(find.byType(MTimeWheel)).dy -
+            tester.getTopLeft(popover).dy,
+        16,
+      );
+      expect(
+        tester.getCenter(find.text('OK')).dx,
+        lessThan(tester.getCenter(find.text('Cancel')).dx),
+      );
+    },
+  );
+
+  for (final density in const [MuiDensity.touch(), MuiDensity.pointer()]) {
+    testWidgets(
+      '${density.mode.name} swatch arrows move focus and Enter selects',
+      (tester) async {
+        final choices = <Color>[];
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: density,
+            home: MScaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: MSwatchRow(
+                  selected: kColorSwatches.first,
+                  onSelected: choices.add,
+                ),
+              ),
+            ),
+          ),
+        );
+        if (density.mode == MuiDensityMode.pointer) {
+          expect(
+            tester.getSize(find.byType(MInkWell).first),
+            const Size.square(32),
+          );
+        }
+        final inks = tester
+            .widgetList<MInkWell>(find.byType(MInkWell))
+            .toList();
+        inks.first.focusNode!.requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump();
+        expect(inks[1].focusNode!.hasPrimaryFocus, isTrue);
+        expect(choices, isEmpty);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(choices, [kColorSwatches[1]]);
+      },
+    );
+  }
+
+  testWidgets('color picker dialog assigns cancel and confirm roles', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MuiTestApp(
+        density: MuiDensity.pointer(),
+        home: MScaffold(body: SizedBox()),
+      ),
+    );
+    final result = MColorPicker.show(
+      tester.element(find.byType(MScaffold)),
+      initialColor: kColorSwatches.first,
+    );
+    await tester.pumpAndSettle();
+    final bar = tester.widget<MActionBar<bool>>(find.byType(MActionBar<bool>));
+    expect(bar.actions.map((a) => a.role).toList(), [
+      MActionRole.cancel,
+      MActionRole.confirm,
+    ]);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(await result, isNull);
+  });
+
+  testWidgets('picker commits a keyboard-selected swatch on confirmation', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MuiTestApp(
+        density: MuiDensity.pointer(),
+        home: MScaffold(body: SizedBox()),
+      ),
+    );
+    final result = MColorPicker.show(
+      tester.element(find.byType(MScaffold)),
+      initialColor: kColorSwatches.first,
+    );
+    await tester.pumpAndSettle();
+    final swatches = find.descendant(
+      of: find.byType(MSwatchRow),
+      matching: find.byType(MInkWell),
+    );
+    tester.widget<MInkWell>(swatches.first).focusNode!.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      '525252',
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect((await result)?.toARGB32(), kColorSwatches[1].toARGB32());
+  });
 }

@@ -216,15 +216,13 @@ void main() {
     await tester.pumpWidget(
       MuiTestApp(
         platform: TargetPlatform.iOS,
-        home: MediaQuery(
-          data: const MediaQueryData(padding: _padding),
-          child: PrimaryScrollController(
-            controller: primary,
-            child: MScaffold(
-              body: ListView(
-                primary: true,
-                children: const [SizedBox(height: 2000)],
-              ),
+        padding: _padding,
+        home: PrimaryScrollController(
+          controller: primary,
+          child: MScaffold(
+            body: ListView(
+              primary: true,
+              children: const [SizedBox(height: 2000)],
             ),
           ),
         ),

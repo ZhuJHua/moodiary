@@ -1,4 +1,5 @@
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/ink_well.dart' show ButtonSurface;
 
 enum MCircleButtonTone { filled, tonal, plain, overlay }
 
@@ -36,42 +37,42 @@ class MCircleButton extends StatelessWidget {
       MCircleButtonTone.filled => (scheme.accent, scheme.onAccent),
       MCircleButtonTone.tonal => (scheme.selected, scheme.onSelected),
       MCircleButtonTone.plain => (scheme.fillStrong, scheme.textMuted),
-      MCircleButtonTone.overlay => (theme.colors.overlay, scheme.text),
+      MCircleButtonTone.overlay => (scheme.overlay, scheme.text),
     };
 
-    final fill = enabled ? background : theme.disabledFill;
     final ink = enabled ? foreground : theme.disabledForeground;
 
-    Widget button = DecoratedBox(
-      decoration: ShapeDecoration(
-        color: fill,
-        shape: const CircleBorder(),
-        shadows: elevated && enabled ? theme.elevations.high : null,
-      ),
-      child: MInkWell(
-        enabled: enabled,
-        semanticButton: false,
-        shape: const CircleBorder(),
-        onTap: onPressed,
-        overlayColor: tone == MCircleButtonTone.filled
-            ? foreground.withValues(alpha: states.pressedOpacity)
-            : null,
-        child: SizedBox.square(
-          dimension: size,
-          child: IconTheme.merge(
-            data: IconThemeData(
-              size:
-                  iconSize ??
-                  (theme.density.mode == MuiInputMode.pointer
-                      ? theme.density.icon
-                      : size * 0.45),
-              color: ink,
-            ),
-            child: Center(child: icon),
+    Widget button = ButtonSurface(
+      shape: const CircleBorder(),
+      onTap: onPressed,
+      fill: background,
+      activeFill: tone == MCircleButtonTone.filled ? scheme.accentHover : null,
+      overlayColor: ink.withValues(alpha: states.pressedOpacity),
+      duration: context.motion(theme.motion.fast),
+      child: SizedBox.square(
+        dimension: size,
+        child: IconTheme.merge(
+          data: IconThemeData(
+            size:
+                iconSize ??
+                (theme.density.mode == MuiDensityMode.pointer
+                    ? theme.density.icon
+                    : size * 0.45),
+            color: ink,
           ),
+          child: Center(child: icon),
         ),
       ),
     );
+    if (elevated && enabled) {
+      button = DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: const CircleBorder(),
+          shadows: theme.elevations.high,
+        ),
+        child: button,
+      );
+    }
 
     final message = tooltip;
     if (message != null) {

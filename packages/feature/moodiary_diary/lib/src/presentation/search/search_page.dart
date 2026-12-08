@@ -175,7 +175,7 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
           final now = DateTime.now();
           final range = await MDateRangePicker.show(
             context,
-            anchor: context,
+            anchor: .widget(context),
             first: DateTime(2015),
             last: now,
             initial: (state.customStart != null && state.customEnd != null)
@@ -476,7 +476,7 @@ Widget _menuChip<T>({
     active: active,
     onTap: () async {
       final result = await MMenu.show<T>(
-        anchorContext: context,
+        context,
         entries: entries,
         selected: selected,
       );

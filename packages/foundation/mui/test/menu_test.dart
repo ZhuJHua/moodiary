@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
@@ -18,7 +19,7 @@ void main() {
       ),
     );
     final result = MMenu.show<int>(
-      anchorContext: tester.element(find.text('Anchor')),
+      tester.element(find.text('Anchor')),
       entries: const [MMenuEntry(value: 1, label: 'Choose')],
     );
     await tester.pumpAndSettle();
@@ -74,7 +75,7 @@ void main() {
     await tester.pumpWidget(const MuiTestApp(home: Text('Anchor')));
     var disabledCalls = 0;
     final result = MMenu.show<int>(
-      anchorContext: tester.element(find.text('Anchor')),
+      tester.element(find.text('Anchor')),
       selected: 2,
       entries: [
         const MMenuEntry(value: 1, label: 'First'),
@@ -181,7 +182,6 @@ void main() {
       final results = <int?>[];
       await tester.pumpWidget(
         MuiTestApp(
-          builder: (_, child) => MInputScope(child: child!),
           home: Align(
             alignment: Alignment.topLeft,
             child: MMenuButton<int?>(
@@ -365,7 +365,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MuiTestApp(home: Text('Anchor')));
     final result = MMenu.show<int>(
-      anchorContext: tester.element(find.text('Anchor')),
+      tester.element(find.text('Anchor')),
       entries: [
         for (var index = 0; index < 40; index++)
           MMenuEntry(value: index, label: 'Row $index'),
@@ -392,7 +392,7 @@ void main() {
 
   for (final (left, top, expected) in [
     (264.0, 180.0, const Rect.fromLTWH(220, 226, 168, 56)),
-    (32.0, 760.0, const Rect.fromLTWH(32, 698, 168, 56)),
+    (32.0, 760.0, const Rect.fromLTWH(32, 632, 168, 56)),
   ]) {
     testWidgets('touch menu placement for anchor at ($left, $top)', (
       tester,
@@ -457,7 +457,7 @@ void main() {
             ),
           ),
         );
-        await tester.tap(find.text('Menu'));
+        await tester.tap(find.text('Menu'), kind: PointerDeviceKind.mouse);
         await tester.pumpAndSettle();
         final shortcut = find.text(
           defaultTargetPlatform == TargetPlatform.macOS ? '⌘K' : 'Ctrl+K',
@@ -491,4 +491,392 @@ void main() {
       }),
     );
   }
+
+  group('keyboard navigation and modifier filtering', () {
+    testWidgets('Home and End jump to first and last enabled items', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const MuiTestApp(home: Text('Anchor')));
+      final result = MMenu.show<int>(
+        tester.element(find.text('Anchor')),
+        selected: 2,
+        entries: const [
+          MMenuEntry(value: 0, label: 'Disabled Top', enabled: false),
+          MMenuEntry(value: 1, label: 'First'),
+          MMenuDivider(),
+          MMenuEntry(value: 2, label: 'Middle'),
+          MMenuEntry(value: 3, label: 'Last'),
+          MMenuEntry(value: 4, label: 'Disabled Bottom', enabled: false),
+        ],
+      );
+      await tester.pumpAndSettle();
+      bool focused(String label) =>
+          Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
+
+      expect(focused('Middle'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pump();
+      expect(focused('Last'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.pump();
+      expect(focused('First'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(await result, 1);
+    });
+
+    testWidgets('modifier combinations are ignored by type-ahead and arrows', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const MuiTestApp(home: Text('Anchor')));
+      final result = MMenu.show<int>(
+        tester.element(find.text('Anchor')),
+        selected: 2,
+        entries: const [
+          MMenuEntry(value: 1, label: 'Alpha'),
+          MMenuEntry(value: 2, label: 'Beta'),
+          MMenuEntry(value: 3, label: 'Gamma'),
+        ],
+      );
+      await tester.pumpAndSettle();
+      bool focused(String label) =>
+          Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
+      expect(focused('Beta'), isTrue);
+
+      for (final modifier in [
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.metaLeft,
+        LogicalKeyboardKey.altLeft,
+      ]) {
+        await tester.sendKeyDownEvent(modifier);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyA, character: 'a');
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.sendKeyUpEvent(modifier);
+        await tester.pump();
+        expect(focused('Beta'), isTrue, reason: modifier.keyLabel);
+      }
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyG, character: 'G');
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+      expect(focused('Gamma'), isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(await result, isNull);
+    });
+
+    testWidgets(
+      'editor panel closes on Tab, navigates Home/End, and ignores modifiers',
+      (tester) async {
+        final controller = MMenuPanelController();
+        int? chosen;
+        await tester.pumpWidget(
+          MuiTestApp(
+            home: RawMenuAnchor(
+              controller: controller,
+              overlayBuilder: (_, _) => Align(
+                alignment: Alignment.topLeft,
+                child: MMenu.panel<int>(
+                  controller: controller,
+                  selected: 2,
+                  entries: [
+                    const MMenuEntry(
+                      value: 0,
+                      label: 'Disabled',
+                      enabled: false,
+                    ),
+                    MMenuEntry(
+                      value: 1,
+                      label: 'First',
+                      onSelected: () => chosen = 1,
+                    ),
+                    MMenuEntry(
+                      value: 2,
+                      label: 'Middle',
+                      onSelected: () => chosen = 2,
+                    ),
+                    MMenuEntry(
+                      value: 3,
+                      label: 'Last',
+                      onSelected: () => chosen = 3,
+                    ),
+                  ],
+                ),
+              ),
+              child: Focus(
+                autofocus: true,
+                onKeyEvent: (_, event) => controller.handleKey(event),
+                child: const Text('Editor'),
+              ),
+            ),
+          ),
+        );
+        controller.open();
+        await tester.pump();
+        expect(controller.isOpen, isTrue);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+        expect(controller.isOpen, isTrue);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.home);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(chosen, 1);
+        expect(controller.isOpen, isFalse);
+
+        controller.open();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(controller.isOpen, isFalse);
+      },
+    );
+  });
+
+  group('open-time shortcut visibility', () {
+    List<MMenuEntry<int>> shortcutEntries() => [
+      MMenuEntry(
+        value: 1,
+        label: 'Search',
+        shortcut: MKeys.primary(LogicalKeyboardKey.keyK),
+      ),
+      const MMenuEntry(value: 2, label: 'Settings'),
+    ];
+
+    testWidgets(
+      'pure touch hides shortcuts and mid-open mouse/keyboard does not jump width',
+      (tester) async {
+        for (final density in const [
+          MuiDensity.touch(),
+          MuiDensity.pointer(),
+        ]) {
+          await tester.pumpWidget(
+            MuiTestApp(
+              density: density,
+              platform: TargetPlatform.windows,
+              home: Center(
+                child: MMenuButton<int>(
+                  entries: shortcutEntries(),
+                  onSelected: (_) {},
+                  child: const Text('Menu'),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('Menu'));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Ctrl+K'), findsNothing);
+          final panel = find.byType(MenuPanel);
+          final initialWidth = tester.getSize(panel).width;
+
+          final mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await mouse.addPointer(
+            location: tester.getCenter(find.text('Search')),
+          );
+          await mouse.moveBy(const Offset(2, 0));
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+
+          expect(find.text('Ctrl+K'), findsNothing);
+          expect(tester.getSize(panel).width, initialWidth);
+
+          await mouse.removePointer();
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+        }
+      },
+    );
+
+    testWidgets(
+      'keyboard open shows shortcuts and mid-open touch does not jump width',
+      (tester) async {
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.touch(),
+            platform: TargetPlatform.windows,
+            home: Center(
+              child: MMenuButton<int>(
+                entries: shortcutEntries(),
+                onSelected: (_) {},
+                child: const Text('Menu'),
+              ),
+            ),
+          ),
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ctrl+K'), findsOneWidget);
+        final panel = find.byType(MenuPanel);
+        final initialWidth = tester.getSize(panel).width;
+
+        final touch = await tester.startGesture(
+          tester.getCenter(find.text('Search')),
+          kind: PointerDeviceKind.touch,
+        );
+        await tester.pump();
+        expect(find.text('Ctrl+K'), findsOneWidget);
+        expect(tester.getSize(panel).width, initialWidth);
+        await touch.cancel();
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets('context menu obeys live input and hides shortcuts on macOS', (
+      tester,
+    ) async {
+      for (final (platform, expectedWithMouse) in const [
+        (TargetPlatform.macOS, false),
+        (TargetPlatform.windows, true),
+      ]) {
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.pointer(),
+            platform: platform,
+            home: const Center(child: Text('Anchor')),
+          ),
+        );
+        final anchor = tester.element(find.text('Anchor'));
+        final shortcutText = platform == TargetPlatform.macOS ? '⌘K' : 'Ctrl+K';
+
+        // Pure touch context menu hides shortcuts on every platform.
+        await tester.tap(find.text('Anchor'));
+        final touchMenu = MMenu.showAt<int>(
+          anchor,
+          const Offset(100, 100),
+          entries: shortcutEntries(),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(shortcutText), findsNothing);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        await touchMenu;
+
+        // Mouse context menu shows shortcuts on Windows, hides on macOS.
+        await tester.tap(find.text('Anchor'), kind: PointerDeviceKind.mouse);
+        final mouseMenu = MMenu.showAt<int>(
+          anchor,
+          const Offset(100, 100),
+          entries: shortcutEntries(),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(shortcutText),
+          expectedWithMouse ? findsOneWidget : findsNothing,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        await mouseMenu;
+      }
+    });
+  });
+
+  testWidgets(
+    'context menu removes disabled groups and clamps to the overlay',
+    (tester) async {
+      await tester.pumpWidget(
+        const MuiTestApp(
+          density: MuiDensity.pointer(),
+          platform: TargetPlatform.macOS,
+          home: MScaffold(body: Text('anchor')),
+        ),
+      );
+      final anchor = tester.element(find.text('anchor'));
+      const disabled = MMenuEntry(value: 0, label: 'Disabled', enabled: false);
+      expect(
+        await MMenu.showAt(
+          anchor,
+          Offset.zero,
+          entries: [disabled, const MMenuDivider()],
+        ),
+        isNull,
+      );
+      final result = MMenu.showAt(
+        anchor,
+        const Offset(799, 599),
+        entries: [
+          disabled,
+          const MMenuDivider(),
+          const MMenuEntry(
+            value: 1,
+            label: 'Open',
+            shortcut: SingleActivator(LogicalKeyboardKey.keyO, meta: true),
+          ),
+          const MMenuDivider(),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Disabled'), findsNothing);
+      expect(find.byType(MDivider), findsNothing);
+      expect(find.text('⌘O'), findsNothing);
+      final item = tester.getRect(find.text('Open'));
+      expect(item.right, lessThan(799));
+      expect(item.bottom, lessThan(599));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(await result, 1);
+    },
+  );
+
+  testWidgets(
+    'dropdown focuses selection and supports typeahead and submenu navigation',
+    (tester) async {
+      await tester.pumpWidget(
+        const MuiTestApp(
+          density: MuiDensity.pointer(),
+          platform: TargetPlatform.macOS,
+          home: MScaffold(body: Text('anchor')),
+        ),
+      );
+      final result = MMenu.show(
+        tester.element(find.text('anchor')),
+        selected: 2,
+        entries: const [
+          MMenuEntry(value: 1, label: 'Alpha'),
+          MMenuEntry(value: 2, label: 'Beta'),
+          MMenuEntry(
+            value: 3,
+            label: 'More',
+            submenu: [MMenuEntry(value: 4, label: 'Child')],
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+      bool focused(String label) =>
+          Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
+      expect(focused('Beta'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA, character: 'a');
+      await tester.pump();
+      expect(focused('Alpha'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(focused('More'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(focused('Child'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(focused('More'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(await result, 4);
+    },
+  );
 }

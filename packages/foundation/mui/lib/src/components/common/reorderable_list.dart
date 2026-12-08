@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:mui/src/foundation/input_mode.dart';
 import 'package:mui/src/themes/density.dart';
 import 'package:mui/src/themes/theme.dart';
 
@@ -90,7 +91,7 @@ class _MReorderableListState extends State<MReorderableList> {
       final id = widget.itemIds[index];
       Widget child = widget.itemBuilder(context, index);
       if (widget.longPressToDrag &&
-          context.theme.density.mode == MuiInputMode.touch) {
+          context.theme.density.mode == MuiDensityMode.touch) {
         child = ReorderableDelayedDragStartListener(index: index, child: child);
       }
       return CallbackShortcuts(
@@ -152,7 +153,9 @@ class _ReorderRowState extends State<_ReorderRow> {
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          border: Focus.of(context).hasPrimaryFocus
+          border:
+              Focus.of(context).hasPrimaryFocus &&
+                  MInputScope.focusVisibleOf(context)
               ? Border.all(
                   color: context.theme.colors.focus,
                   width: context.theme.borders.focusRing,

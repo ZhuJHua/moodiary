@@ -57,7 +57,7 @@ class Demo extends StatefulWidget {
 }
 
 class _DemoState extends State<Demo> {
-  var _density = switch (defaultTargetPlatform) {
+  static final _density = switch (defaultTargetPlatform) {
     TargetPlatform.macOS ||
     TargetPlatform.windows ||
     TargetPlatform.linux => const MuiDensity.pointer(),
@@ -81,10 +81,7 @@ class _DemoState extends State<Demo> {
       builder: (context, child) => MediaQuery.withClampedTextScaling(
         minScaleFactor: value.textScale,
         maxScaleFactor: value.textScale,
-        child: MAdaptiveRoot(
-          onDensityChanged: (density) => setState(() => _density = density),
-          child: MToastHost(navigatorKey: rootNavigator, child: child!),
-        ),
+        child: MToastHost(navigatorKey: rootNavigator, child: child!),
       ),
       home: const Home(),
     ),
@@ -223,14 +220,7 @@ class _WideHomeState extends State<_WideHome> {
               icon: const Icon(LucideIcons.panelLeft),
               onPressed: _toggle,
             ),
-            title: ValueListenableBuilder(
-              valueListenable: lastEvent,
-              builder: (_, event, _) => Text(
-                event.isEmpty ? entries[_page].title : event,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            title: Text(entries[_page].title),
             actions: [
               MIconButton(
                 tooltip: '外观',

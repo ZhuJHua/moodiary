@@ -20,30 +20,25 @@ class MTimeWheel extends StatefulWidget {
 }
 
 class _MTimeWheelState extends State<MTimeWheel> {
-  late final _hours = FixedExtentScrollController(
-    initialItem: 2400 + widget.hour,
-  );
-  late final _minutes = FixedExtentScrollController(
-    initialItem: 6000 + widget.minute,
-  );
+  FixedExtentScrollController? _hours;
+  FixedExtentScrollController? _minutes;
   int? _pendingHour;
   int? _pendingMinute;
   bool _syncScheduled = false;
   bool _hourValid = true;
   bool _minuteValid = true;
 
+  FixedExtentScrollController _ensureHours() =>
+      _hours ??= FixedExtentScrollController(initialItem: 2400 + widget.hour);
+
+  FixedExtentScrollController _ensureMinutes() => _minutes ??=
+      FixedExtentScrollController(initialItem: 6000 + widget.minute);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (context.theme.density.mode == .touch &&
-        (!_hourValid || !_minuteValid)) {
-      _hourValid = _minuteValid = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.onValidityChanged?.call(_hourValid && _minuteValid);
-      });
-    }
-    if (context.theme.density.mode == MuiInputMode.touch &&
-        !_hours.hasClients) {
+    if (context.theme.density.mode == MuiDensityMode.touch &&
+        !(_hours?.hasClients ?? false)) {
       _pendingHour = widget.hour;
       _pendingMinute = widget.minute;
       _scheduleSync();
@@ -53,11 +48,19 @@ class _MTimeWheelState extends State<MTimeWheel> {
   @override
   void didUpdateWidget(covariant MTimeWheel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _pendingHour = _hours.hasClients && _hours.selectedItem % 24 == widget.hour
+    final hours = _hours;
+    final minutes = _minutes;
+    if (hours == null && minutes == null) return;
+    _pendingHour =
+        hours != null &&
+            hours.hasClients &&
+            hours.selectedItem % 24 == widget.hour
         ? null
         : widget.hour;
     _pendingMinute =
-        _minutes.hasClients && _minutes.selectedItem % 60 == widget.minute
+        minutes != null &&
+            minutes.hasClients &&
+            minutes.selectedItem % 60 == widget.minute
         ? null
         : widget.minute;
     _scheduleSync();
@@ -77,8 +80,8 @@ class _MTimeWheelState extends State<MTimeWheel> {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  int? _sync(FixedExtentScrollController controller, int count, int? value) {
-    if (value == null) return null;
+  int? _sync(FixedExtentScrollController? controller, int count, int? value) {
+    if (value == null || controller == null) return null;
     if (!controller.hasClients ||
         controller.position.isScrollingNotifier.value) {
       return value;
@@ -90,15 +93,15 @@ class _MTimeWheelState extends State<MTimeWheel> {
 
   @override
   void dispose() {
-    _hours.dispose();
-    _minutes.dispose();
+    _hours?.dispose();
+    _minutes?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    if (theme.density.mode == MuiInputMode.pointer) {
+    if (theme.density.mode == MuiDensityMode.pointer) {
       final labels = context.muiL10n;
       Widget field(bool hours) => Expanded(
         child: _TimeField(
@@ -122,11 +125,9 @@ class _MTimeWheelState extends State<MTimeWheel> {
           onStep: (value, direction, accelerated) {
             final hour = hours ? value : widget.hour;
             final minute = hours ? widget.minute : value;
-            final step = accelerated
-                ? 10
-                : hours
-                ? 60
-                : 1;
+            final step = hours
+                ? (accelerated ? 180 : 60)
+                : (accelerated ? 10 : 1);
             final total = (hour * 60 + minute + direction * step) % (24 * 60);
             widget.onChanged(total ~/ 60, total % 60);
           },
@@ -203,12 +204,12 @@ class _MTimeWheelState extends State<MTimeWheel> {
               ).createShader(bounds),
               child: Row(
                 children: [
-                  column(24, _hours, (hour) {
+                  column(24, _ensureHours(), (hour) {
                     if (_pendingHour == null && hour != widget.hour) {
                       widget.onChanged(hour, widget.minute);
                     }
                   }, alignment: .centerRight),
-                  column(60, _minutes, (minute) {
+                  column(60, _ensureMinutes(), (minute) {
                     if (_pendingMinute == null && minute != widget.minute) {
                       widget.onChanged(widget.hour, minute);
                     }

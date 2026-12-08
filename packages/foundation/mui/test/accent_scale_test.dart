@@ -244,6 +244,13 @@ void main() {
             }
             pair('accent subtle', c.onAccentSubtle, c.accentSubtle, 4.5);
             final overlay = Color.alphaBlend(c.overlay, c.background);
+            final fills = [
+              c.background,
+              c.fillSubtle,
+              c.fill,
+              c.fillStrong,
+              c.fillStronger,
+            ];
             final surfaces = [
               c.background,
               c.fillSubtle,
@@ -253,12 +260,22 @@ void main() {
               overlay,
             ];
             final minimum = contrast == 1 ? 7.0 : 4.5;
-            for (final surface in [...surfaces, c.fillStronger, c.selected]) {
+            for (final surface in fills) {
+              pair('text', c.text, surface, 7);
+            }
+            for (final surface in [c.raised, overlay, c.selected]) {
               pair('text', c.text, surface, minimum);
             }
             for (final surface in surfaces) {
               pair('muted text', c.textMuted, surface, minimum);
             }
+            pair(
+              'muted text on fillStronger',
+              c.textMuted,
+              c.fillStronger,
+              minimum,
+            );
+            pair('border', c.border, c.background, 3);
             pair('selected', c.onSelected, c.selected, minimum);
             for (final status in MuiStatus.values) {
               final colors = c.status(status);

@@ -1,12 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:mui/src/themes/value.dart';
 
-enum MuiInputMode { touch, pointer }
+enum MuiDensityMode { touch, pointer }
 
 @immutable
 class MuiDensity with MuiValue {
   const MuiDensity.touch()
-    : mode = MuiInputMode.touch,
+    : mode = MuiDensityMode.touch,
       controlSm = 32,
       controlMd = 40,
       controlLg = 56,
@@ -21,7 +21,7 @@ class MuiDensity with MuiValue {
       scrollbarThickness = 4;
 
   const MuiDensity.pointer()
-    : mode = MuiInputMode.pointer,
+    : mode = MuiDensityMode.pointer,
       controlSm = 24,
       controlMd = 32,
       controlLg = 40,
@@ -35,7 +35,7 @@ class MuiDensity with MuiValue {
       containerScale = 0.5,
       scrollbarThickness = 8;
 
-  final MuiInputMode mode;
+  final MuiDensityMode mode;
   final double controlSm;
   final double controlMd;
   final double controlLg;

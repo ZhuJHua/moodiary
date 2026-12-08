@@ -1,4 +1,6 @@
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/text/selection_controls.dart';
+import 'package:mui/src/components/text/selection_magnifier.dart';
 
 class MSelectionArea extends StatelessWidget {
   const MSelectionArea({super.key, required this.child});

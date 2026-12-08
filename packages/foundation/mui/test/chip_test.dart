@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
@@ -5,10 +6,8 @@ import 'package:mui/testing.dart';
 Future<void> _pump(WidgetTester tester, MChip chip, {double scale = 1}) =>
     tester.pumpWidget(
       MuiTestApp(
-        home: MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-          child: Center(child: chip),
-        ),
+        textScaler: TextScaler.linear(scale),
+        home: Center(child: chip),
       ),
     );
 
@@ -166,4 +165,147 @@ void main() {
     await tester.pumpAndSettle();
     semantics.dispose();
   });
+
+  testWidgets('pointer chips use compact metrics', (tester) async {
+    for (final size in MChipSize.values) {
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: const MuiDensity.pointer(),
+          home: MScaffold(
+            body: Center(
+              child: MChip(label: 'Tag', size: size),
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getSize(find.byType(MChip)).height,
+        size == .small ? 24 : 28,
+      );
+      final label = tester.element(find.text('Tag'));
+      expect(DefaultTextStyle.of(label).style.fontSize, 12);
+      expect(
+        tester.getTopLeft(find.text('Tag')).dx -
+            tester.getTopLeft(find.byType(MChip)).dx,
+        8,
+      );
+    }
+  });
+
+  testWidgets('chip wheel and paging follow actual scroll extents', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        home: MScaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 180,
+              child: MChipBar<int>(
+                items: List.generate(
+                  10,
+                  (index) => MChipData(value: index, label: 'Item $index'),
+                ),
+                selected: 0,
+                onSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final left = find.byIcon(LucideIcons.chevronLeft);
+    final right = find.byIcon(LucideIcons.chevronRight);
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position;
+    expect(left, findsNothing);
+    expect(right, findsOneWidget);
+    final center = tester.getCenter(find.byType(ListView));
+    await tester.sendEventToBinding(
+      PointerScrollEvent(position: center, scrollDelta: const Offset(0, 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(position.pixels, 50);
+    expect(left, findsOneWidget);
+    await tester.tap(right);
+    await tester.pumpAndSettle();
+    expect(position.pixels, closeTo(50 + 180 * .8, .1));
+    await tester.sendEventToBinding(
+      PointerScrollEvent(position: center, scrollDelta: const Offset(30, 0)),
+    );
+    await tester.pumpAndSettle();
+    expect(position.pixels, closeTo(80 + 180 * .8, .1));
+    for (var page = 0; page < 12 && right.evaluate().isNotEmpty; page++) {
+      await tester.tap(right);
+      await tester.pumpAndSettle();
+    }
+    expect(right, findsNothing);
+  });
+
+  testWidgets(
+    'touch chip bar supports mouse wheel horizontal scroll and hands off at edges',
+    (tester) async {
+      final vertical = ScrollController();
+      addTearDown(vertical.dispose);
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: const MuiDensity.touch(),
+          home: MScaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 180,
+                height: 200,
+                child: ListView(
+                  controller: vertical,
+                  children: [
+                    MChipBar<int>(
+                      items: List.generate(
+                        10,
+                        (index) =>
+                            MChipData(value: index, label: 'Item $index'),
+                      ),
+                      selected: 0,
+                      onSelected: (_) {},
+                    ),
+                    const SizedBox(height: 800),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final chipScroll = tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byType(MChipBar<int>),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position;
+      final center = tester.getCenter(find.byType(MChipBar<int>));
+      // At start edge, scrolling up (negative dy) hands off to outer vertical list (stays 0).
+      await tester.sendEventToBinding(
+        PointerScrollEvent(position: center, scrollDelta: const Offset(0, 60)),
+      );
+      await tester.pumpAndSettle();
+      expect(chipScroll.pixels, 60);
+      expect(vertical.offset, 0);
+      // Scroll to the end of the chip bar.
+      chipScroll.jumpTo(chipScroll.maxScrollExtent);
+      await tester.pump();
+      // At end edge, further downward mouse wheel hands off to the parent vertical list.
+      await tester.sendEventToBinding(
+        PointerScrollEvent(position: center, scrollDelta: const Offset(0, 60)),
+      );
+      await tester.pumpAndSettle();
+      expect(vertical.offset, greaterThan(0));
+    },
+  );
 }

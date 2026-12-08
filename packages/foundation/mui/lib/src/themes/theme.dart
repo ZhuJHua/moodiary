@@ -37,19 +37,12 @@ class MuiTheme extends InheritedTheme {
       MuiTheme(data: data, child: child);
 }
 
-abstract final class MuiThemeAnimation {
-  static AnimationStyle? forDensityChange(
-    MuiThemeData previous,
-    MuiThemeData next,
-  ) {
-    if (previous.density == next.density) return null;
-    final normalized = previous.copyWith(
-      tokens: previous.tokens.copyWith(density: next.density),
-    );
-    return normalized == next
-        ? const AnimationStyle(duration: Duration.zero)
-        : null;
-  }
+bool _isDensityOnlyChange(MuiThemeData previous, MuiThemeData next) {
+  if (previous.density == next.density) return false;
+  final normalized = previous.copyWith(
+    tokens: previous.tokens.copyWith(density: next.density),
+  );
+  return normalized == next;
 }
 
 class AnimatedMuiTheme extends StatefulWidget {
@@ -92,13 +85,9 @@ class _AnimatedMuiThemeState extends State<AnimatedMuiTheme>
   void didUpdateWidget(AnimatedMuiTheme oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.data == widget.data) return;
-    final duration =
-        MuiThemeAnimation.forDensityChange(
-          oldWidget.data,
-          widget.data,
-        )?.duration ??
-        widget.duration ??
-        widget.data.motion.themeSwitch;
+    final duration = _isDensityOnlyChange(oldWidget.data, widget.data)
+        ? Duration.zero
+        : widget.duration ?? widget.data.motion.themeSwitch;
     if (_reduceMotion || duration == Duration.zero) {
       _controller.value = 1;
       return;

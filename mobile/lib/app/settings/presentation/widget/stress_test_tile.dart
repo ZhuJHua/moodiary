@@ -55,9 +55,14 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
         prefix: _prefix,
       ),
       actions: [
-        MAction(label: l10n.common.cancel),
+        MAction(label: l10n.common.cancel, role: .cancel),
         MAction(label: l10n.app.stressClear, value: 'clear'),
-        MAction(label: l10n.app.stressGenerate, value: 'gen', isPrimary: true),
+        MAction(
+          label: l10n.app.stressGenerate,
+          role: .confirm,
+          value: 'gen',
+          isPrimary: true,
+        ),
       ],
     );
     if (!mounted) return;

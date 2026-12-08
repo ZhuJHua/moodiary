@@ -2,11 +2,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:mui/mui.dart';
 
-Color debugPaintExpandAreaColor = const Color(0xFFFF0000)
-    .withValues(alpha: 0.03);
-
-Color debugPaintClipAreaColor = const Color(0xFF0000FF).withValues(alpha: 0.02);
-
 class MHitTarget extends SingleChildRenderObjectWidget {
   const MHitTarget({
     super.key,
@@ -74,7 +69,6 @@ class _ExpandTapRenderBox extends RenderBox
   set tapPadding(EdgeInsets value) {
     if (_tapPadding == value) return;
     _tapPadding = value;
-    markNeedsPaint();
   }
 
   EdgeInsets get tapPadding => _tapPadding;
@@ -96,47 +90,6 @@ class _ExpandTapRenderBox extends RenderBox
       final BoxParentData childParentData = child!.parentData! as BoxParentData;
       context.paintChild(child!, childParentData.offset + offset);
     }
-    assert(() {
-      debugPaintExpandArea(context, offset);
-      return true;
-    }());
-  }
-
-  void debugPaintExpandArea(PaintingContext context, Offset offset) {
-    if (size.isEmpty) return;
-
-    final RenderBox parentBox = parent as RenderBox;
-
-    Offset parentPosition = .zero;
-    parentPosition = offset - localToGlobal(.zero, ancestor: parentBox);
-
-    final Size parentSize = parentBox.size;
-    final Rect parentRect = .fromLTWH(
-      parentPosition.dx,
-      parentPosition.dy,
-      parentSize.width,
-      parentSize.height,
-    );
-    final BoxParentData childParentData = child!.parentData! as BoxParentData;
-    final Offset paintOffset =
-        childParentData.offset + offset - tapPadding.topLeft;
-    final Rect paintRect = .fromLTWH(
-      paintOffset.dx,
-      paintOffset.dy,
-      size.width + tapPadding.horizontal,
-      size.height + tapPadding.vertical,
-    );
-    final Paint paint = Paint()
-      ..style = .fill
-      ..strokeWidth = 1.0
-      ..color = debugPaintExpandAreaColor;
-
-    final Paint paint2 = Paint()
-      ..style = .fill
-      ..strokeWidth = 1.0
-      ..color = debugPaintClipAreaColor;
-    context.canvas.drawRect(paintRect, paint);
-    context.canvas.drawRect(paintRect.intersect(parentRect), paint2);
   }
 
   @override

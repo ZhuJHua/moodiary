@@ -263,13 +263,18 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
       icon: _locked ? LucideIcons.lockKeyhole : LucideIcons.key,
       isDestructive: _locked,
       actions: _locked
-          ? [MAction(label: context.l10n.common.close)]
+          ? [MAction(label: context.l10n.common.close, role: .cancel)]
           : [
               widget.forReset
-                  ? MAction(label: l10n.keySkipEncryption, value: '')
-                  : MAction(label: context.l10n.common.cancel),
+                  ? MAction(
+                      label: l10n.keySkipEncryption,
+                      role: .cancel,
+                      value: '',
+                    )
+                  : MAction(label: context.l10n.common.cancel, role: .cancel),
               MAction(
                 label: on ? l10n.keyChangeAction : l10n.keyEnableAction,
+                role: .confirm,
                 isPrimary: true,
                 onPressed: _submit,
               ),

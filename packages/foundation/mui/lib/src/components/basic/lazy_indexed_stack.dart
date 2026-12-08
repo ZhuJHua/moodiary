@@ -39,12 +39,15 @@ class _MLazyIndexedStackState extends State<MLazyIndexedStack> {
   @override
   void initState() {
     super.initState();
-    assert(() {
-      final both = widget.preloadIndexes.toSet().intersection(
-        widget.disposeWhenHidden.toSet(),
-      );
-      return both.isEmpty;
-    }(), '同一个下标不能既 preloadIndexes 又 disposeWhenHidden：它会在第一帧建好、第一次切走时立刻销毁。');
+    assert(
+      () {
+        final both = widget.preloadIndexes.toSet().intersection(
+          widget.disposeWhenHidden.toSet(),
+        );
+        return both.isEmpty;
+      }(),
+      'An index cannot be in both preloadIndexes and disposeWhenHidden: it would be built on the first frame and disposed on the first switch.',
+    );
     _sync();
   }
 
