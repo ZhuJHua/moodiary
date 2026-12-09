@@ -794,6 +794,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     final render = owner._render, rect = owner._caret.floatingRect;
     final scroll = owner._scroll;
     if (!_floatingDragging ||
+        _activeComposition != null ||
         !owner.mounted ||
         !scroll.hasClients ||
         !scroll.position.hasContentDimensions ||
@@ -866,6 +867,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
           return;
         }
         _clearFloatingCursor();
+        if (_activeComposition == null) finishComposition();
         owner._hideContextMenu();
         owner._tapMenuTimer?.cancel();
         owner._tapMenuTimer = null;
@@ -978,10 +980,12 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         );
         if (selection != controller.state.selection) {
           owner._selectSelection(selection, composition: composition);
+        } else if (selection != target.selection) {
+          owner._scheduleGeometry(reveal: true);
         }
         synchronize();
         if (_floatingDrainTimer != null) {
-          final animate = target.selection is m.TextSelection;
+          final animate = selection is m.TextSelection;
           owner._caret.clearFloating(animate: animate);
           if (!animate) owner._snapCaret = true;
           owner._updateCaret(render);

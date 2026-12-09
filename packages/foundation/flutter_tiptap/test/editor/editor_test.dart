@@ -1706,6 +1706,59 @@ void main() {
     variant: ios,
   );
 
+  testWidgets(
+    'iOS floating cursor composition blocks auto-scroll, reveals clamped drop, and clears stale undo id',
+    (tester) async {
+      final ime = FakeIme(tester);
+      final c = controller([
+        paragraph('abcd'),
+        for (var i = 1; i < 40; i++) paragraph('line $i'),
+      ], position: 3);
+      final ed = (await mount(tester, c)).currentState!;
+      final g = ed.geometry!, sc = ed.scrollController;
+      const marked = TextRange(start: 3, end: 5);
+      await ime.edit(text: 'ㄅㄆ', composing: marked);
+      await tester.pump();
+
+      // Active composition suppresses vertical edge auto-scroll.
+      await fc(ime, 'start');
+      await fc(ime, 'update', Offset(0, g.viewportSize.height));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(ms(16));
+      }
+      expect(sc.offset, 0);
+      await fc(ime, 'end');
+      expect((c.state.selection, c.composing), (ts(5), marked));
+
+      // Clamping back to an off-screen marked caret still reveals it.
+      sc.jumpTo(400);
+      await tester.pump();
+      await fc(ime, 'start');
+      await fc(ime, 'update', const Offset(0, 200));
+      await fc(ime, 'end');
+      await tester.pump();
+      await tester.pump(ms(250));
+      expect(sc.offset, lessThan(1));
+      expect(g.caretRect(5).top, greaterThanOrEqualTo(0));
+      expect((c.state.selection, c.composing), (ts(5), marked));
+
+      // Host setSelection clears composing; a subsequent unmarked drag clears
+      // the stale _composition id so later typing does not merge undo.
+      c.setSelection(ts(1));
+      await tester.pump();
+      expect(c.composing, TextRange.empty);
+      final p1 = c.state.doc.blocks.positionAt(1) + 1;
+      await drag(ime, at(g, p1) - at(g, 1));
+      await ime.edit(text: '!');
+      expect(c.lastTransaction!.metadata['composition'], isNull);
+      expect(c.state.doc.child(1).textContent, '!line 1');
+      c.exec('undo');
+      expect(c.state.doc.child(1).textContent, 'line 1');
+      expect(c.state.doc.child(0).textContent, 'abㄅㄆcd');
+    },
+    variant: ios,
+  );
+
   testWidgets('iOS floating cursor bounds, reversal, and H1 height', (
     tester,
   ) async {
