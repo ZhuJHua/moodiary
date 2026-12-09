@@ -746,6 +746,29 @@ class _RenderEditorViewport extends RenderBox
 
   _CaretGeometry? _lastCaretGeometry;
 
+  Rect _gapCaretRect(int position) {
+    if (_doc.rowCount == 0 || _heights == null) {
+      return Rect.fromLTWH(
+        _style.padding.left,
+        _contentTop,
+        _style.caretWidth,
+        24,
+      );
+    }
+    final pos = _doc.resolve(position);
+    final after = pos.nodeAfter, before = pos.nodeBefore;
+    final nodePosition = after != null
+        ? position
+        : position - (before?.nodeSize ?? 0);
+    final rect = rowRect(nodePosition);
+    return Rect.fromLTWH(
+      rect.left,
+      after != null ? rect.top + 1 : rect.bottom - 2,
+      20,
+      2,
+    );
+  }
+
   @override
   Rect caretRect(int position) {
     if (_doc.rowCount == 0 || _heights == null) {
@@ -756,22 +779,11 @@ class _RenderEditorViewport extends RenderBox
         24,
       );
     }
+    if (_controller.state.selection is m.GapSelection) {
+      return _gapCaretRect(position);
+    }
     final i = _indexForPosition(position), start = _row(i).position;
     final layout = _layoutBlock(i), origin = _origin(i);
-    if (_controller.state.selection is m.GapSelection) {
-      final pos = _doc.resolve(position);
-      final after = pos.nodeAfter, before = pos.nodeBefore;
-      final nodePosition = after != null
-          ? position
-          : position - (before?.nodeSize ?? 0);
-      final rect = rowRect(nodePosition);
-      return Rect.fromLTWH(
-        rect.left,
-        after != null ? rect.top + 1 : rect.bottom - 2,
-        20,
-        2,
-      );
-    }
     if (!layout.hasText && layout is! _TableRowLayout) {
       return Rect.fromLTWH(
         origin.dx,

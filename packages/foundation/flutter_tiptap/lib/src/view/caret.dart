@@ -9,9 +9,42 @@ class _CaretMotion extends ChangeNotifier {
   int _lastElapsed = 0;
   bool enabled = false, reduced = false;
   Rect? rect, _from, _target;
+  Rect? _floatingRect;
   double opacity = 0;
   int _idle = 0, _movement = 100;
   bool get running => _ticker.isActive;
+
+  Rect? get floatingRect => _floatingRect;
+  bool get floating => _floatingRect != null;
+
+  void _startTicker() {
+    if (_ticker.isActive) return;
+    _lastElapsed = 0;
+    _ticker.start();
+  }
+
+  void setFloating(Rect rect) {
+    _ticker.stop();
+    if (_floatingRect == rect) return;
+    _floatingRect = rect;
+    notifyListeners();
+  }
+
+  void clearFloating({bool animate = false}) {
+    if (_floatingRect == null) return;
+    if (animate) {
+      rect = _floatingRect;
+      _target = null;
+    }
+    _floatingRect = null;
+    if (enabled) {
+      _startTicker();
+      activity();
+    } else {
+      _ticker.stop();
+      notifyListeners();
+    }
+  }
 
   void _tick(Duration elapsed) {
     final oldOpacity = opacity, oldRect = rect;
@@ -43,10 +76,7 @@ class _CaretMotion extends ChangeNotifier {
     enabled = value;
     _ticker.stop();
     opacity = value ? 1 : 0;
-    if (value) {
-      _lastElapsed = 0;
-      _ticker.start();
-    }
+    if (value && !floating) _startTicker();
     notifyListeners();
   }
 
@@ -57,6 +87,12 @@ class _CaretMotion extends ChangeNotifier {
   }
 
   void move(Rect target, Size viewport, {required bool snap}) {
+    if (floating) {
+      _target = target;
+      rect = target;
+      _movement = 100;
+      return;
+    }
     if (_target == target) {
       if (snap && rect != target) {
         rect = target;
@@ -97,22 +133,42 @@ class _CaretPainter extends CustomPainter {
   final double dpr;
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = motion.rect;
-    if (!motion.enabled || rect == null || motion.opacity == 0) return;
+    final floating = motion.floatingRect;
+    final rect = floating ?? motion.rect;
+    final opacity = floating == null ? motion.opacity : 0.75;
+    if ((floating == null && !motion.enabled) || rect == null || opacity == 0) {
+      return;
+    }
     double pixel(double n) => (n * dpr).roundToDouble() / dpr;
-    final snapped = Rect.fromLTRB(
-      pixel(rect.left),
-      pixel(rect.top),
-      pixel(rect.right),
-      pixel(rect.bottom),
-    );
+    final paintedRect =
+        floating ??
+        Rect.fromLTRB(
+          pixel(rect.left),
+          pixel(rect.top),
+          pixel(rect.right),
+          pixel(rect.bottom),
+        );
+    if (floating != null) {
+      canvas.save();
+      canvas.clipRect(Offset.zero & size);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          floating.shift(const Offset(0, 1)),
+          Radius.circular(style.caretRadius),
+        ),
+        Paint()
+          ..color = const Color(0x38000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+      );
+    }
     canvas.drawRRect(
-      RRect.fromRectAndRadius(snapped, Radius.circular(style.caretRadius)),
+      RRect.fromRectAndRadius(paintedRect, Radius.circular(style.caretRadius)),
       Paint()
         ..color = style.caretColor.withValues(
-          alpha: style.caretColor.a * motion.opacity,
+          alpha: style.caretColor.a * opacity,
         ),
     );
+    if (floating != null) canvas.restore();
   }
 
   @override

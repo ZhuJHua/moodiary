@@ -9,6 +9,12 @@ class _InputWindow {
 class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   _TiptapTextInput(this.owner);
   static const _sentinel = '\u200b';
+  static const _floatingDrainDuration = Duration(milliseconds: 150);
+  static const _floatingScrollZone = 28.0;
+  static const _floatingCursorPadding = EdgeInsets.symmetric(
+    horizontal: 0.75,
+    vertical: 1.5,
+  );
   final TiptapEditorState owner;
   TextInputConnection? _connection;
   (String?, double, FontWeight?, TextDirection, TextAlign)? _lastStyle;
@@ -21,7 +27,20 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   int? _batchDocumentOffset;
   int? _selectedToInBatch;
   m.Selection? _selectionAtBatchStart;
-  Offset? _floatingOrigin;
+  Offset? _floatingOrigin, _floatingPreviousOffset;
+  ({m.Selection selection, m.Node document})? _floatingTarget;
+  Timer? _floatingDrainTimer, _floatingAutoScroll;
+  double? _floatingScrollOffset;
+  m.Selection? _floatingSelection;
+  m.Node? _floatingDoc;
+  bool get _floatingDragging => _floatingPreviousOffset != null;
+  bool get _hasFloatingState =>
+      _floatingDragging || _floatingDrainTimer != null;
+  int? get _activeComposition {
+    final marked = controller.composing;
+    return marked.isValid && !marked.isCollapsed ? _composition : null;
+  }
+
   TiptapController get controller => owner.widget.controller;
   bool get attached => _connection?.attached == true;
   @override
@@ -70,6 +89,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   }
 
   void close({bool commit = true}) {
+    _clearFloatingCursor();
     if (commit) finishComposition();
     _connection?.close();
     _connection = null;
@@ -198,7 +218,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         to += m.graphemeAfter(_value.text, to).length;
       }
     }
-    if (from == to) {
+    if (from == to || controller.state.selection is m.GapSelection) {
       // Forward Delete at the window edge can join the following block.
       finishComposition();
       controller.exec(backward ? 'deleteBackward' : 'deleteForward');
@@ -231,6 +251,19 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     ], fromPlatform: false);
   }
 
+  bool _isPureSelectionDeltaBatch(List<TextEditingDelta> deltas) {
+    final composing = _value.composing;
+    final hasMarkedText = composing.isValid && !composing.isCollapsed;
+    return deltas.isNotEmpty &&
+        deltas.every(
+          (d) =>
+              d is TextEditingDeltaNonTextUpdate &&
+              (hasMarkedText
+                  ? d.oldText == _value.text && d.composing == composing
+                  : !d.composing.isValid || d.composing.isCollapsed),
+        );
+  }
+
   void _applyDeltas(
     List<TextEditingDelta> textEditingDeltas, {
     required bool fromPlatform,
@@ -239,6 +272,26 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         !owner.widget.keyboardEnabled ||
         !owner._focusNode.hasPrimaryFocus) {
       return;
+    }
+    if (defaultTargetPlatform == TargetPlatform.iOS &&
+        fromPlatform &&
+        _hasFloatingState) {
+      if (_isPureSelectionDeltaBatch(textEditingDeltas)) {
+        final last = textEditingDeltas.last as TextEditingDeltaNonTextUpdate;
+        final nativeNext = last.apply(TextEditingValue(text: last.oldText));
+        if (_floatingDragging) {
+          // Record drifted native state so a no-move End still resyncs UIKit.
+          _platformValue = nativeNext;
+        } else if (last.oldText == _value.text && last.selection.isValid) {
+          // Same-text post-End drift (collapsed or expanded): push committed
+          // caret back. Cross-paragraph stale packets are dropped without
+          // overwriting _platformValue.
+          _platformValue = nativeNext;
+          synchronize();
+        }
+        return;
+      }
+      _clearFloatingCursor();
     }
     // Keep application synchronous so desktop commands see every earlier delta.
     _applying = true;
@@ -353,7 +406,8 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     if (from == null &&
         !backspace &&
         next.selection.baseOffset == 0 &&
-        next.selection.extentOffset == next.text.length) {
+        next.selection.extentOffset == next.text.length &&
+        (defaultTargetPlatform != TargetPlatform.iOS || next.text.length > 1)) {
       finishComposition();
       controller.exec('selectAll');
       _value = next;
@@ -410,6 +464,12 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         controller.exec('undoInputRule');
         structural = true;
       } else if (from == 0 && to == 1 && text.isEmpty && !window.placeholder) {
+        controller.exec('deleteBackward');
+        structural = true;
+      } else if (text.isEmpty &&
+          from < to &&
+          window.placeholder &&
+          controller.state.selection is m.GapSelection) {
         controller.exec('deleteBackward');
         structural = true;
       } else {
@@ -631,25 +691,309 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
 
   @override
   void performPrivateCommand(String action, Map<String, dynamic> data) {}
+
+  void _stopFloatingAutoScroll() {
+    _floatingAutoScroll?.cancel();
+    _floatingAutoScroll = null;
+  }
+
+  void _clearFloatingDrain() {
+    _floatingDrainTimer = null;
+    _floatingSelection = null;
+    _floatingDoc = null;
+  }
+
+  void _clearFloatingCursor() {
+    _floatingDrainTimer?.cancel();
+    _floatingDrainTimer = null;
+    _stopFloatingAutoScroll();
+    _floatingOrigin = null;
+    _floatingPreviousOffset = null;
+    _floatingTarget = null;
+    _floatingSelection = null;
+    _floatingDoc = null;
+    _floatingScrollOffset = null;
+    owner._caret.clearFloating();
+  }
+
+  Rect _boundFloatingRect(Rect rect, Rect bounds) => Rect.fromLTWH(
+    rect.left.clamp(
+      bounds.left,
+      math.max(bounds.left, bounds.right - rect.width),
+    ),
+    rect.top.clamp(
+      bounds.top,
+      math.max(bounds.top, bounds.bottom - rect.height),
+    ),
+    rect.width,
+    rect.height,
+  );
+
+  m.Selection _resolveFloatingSelection(
+    _RenderEditorViewport render,
+    Offset hitPoint,
+  ) {
+    final doc = controller.state.doc;
+    final position = render.positionForOffset(hitPoint);
+    final resolved = doc.resolve(position);
+    if (!resolved.parent.isTextblock) {
+      final atom = resolved.nodeAfter;
+      if (atom != null && atom.isLeaf) {
+        final rect = render.rowRect(position);
+        final before = hitPoint.dy < rect.center.dy;
+        return m.Selection.beside(
+          doc,
+          before ? position : position + atom.nodeSize,
+          bias: before ? -1 : 1,
+        );
+      }
+    }
+    return m.Selection.near(doc, position);
+  }
+
+  void _updateFloatingAt(_RenderEditorViewport render, Rect rect, Rect bounds) {
+    // Discard movement beyond the edges so reversing moves inward at once.
+    final bounded = _boundFloatingRect(rect, bounds);
+    final hitPoint = bounded.center;
+    final targetSelection = _resolveFloatingSelection(render, hitPoint);
+    var floating = bounded;
+    if (targetSelection is m.TextSelection) {
+      final targetRect = render._targetCaretRect(targetSelection);
+      floating = _boundFloatingRect(
+        Rect.fromCenter(
+          center: hitPoint,
+          width: targetRect.width + _floatingCursorPadding.horizontal,
+          height: targetRect.height + _floatingCursorPadding.vertical,
+        ),
+        bounds,
+      );
+    }
+    _floatingScrollOffset = render.scrollOffset;
+    _floatingTarget = (
+      selection: targetSelection,
+      document: controller.state.doc,
+    );
+    owner._caret.setFloating(floating);
+  }
+
+  double _floatingScrollSpeed(Rect rect, Rect bounds) {
+    final zone = math.min(_floatingScrollZone, bounds.height / 3);
+    if (zone <= 0 || rect.height >= bounds.height) return 0;
+    final topGap = rect.top - bounds.top,
+        bottomGap = bounds.bottom - rect.bottom;
+    if (topGap < zone && topGap <= bottomGap) {
+      return -(zone - topGap) / 2;
+    }
+    if (bottomGap < zone) {
+      return (zone - bottomGap) / 2;
+    }
+    return 0;
+  }
+
+  double? _nextFloatingScrollOffset() {
+    final render = owner._render, rect = owner._caret.floatingRect;
+    final scroll = owner._scroll;
+    if (!_floatingDragging ||
+        _activeComposition != null ||
+        !owner.mounted ||
+        !scroll.hasClients ||
+        !scroll.position.hasContentDimensions ||
+        render == null ||
+        !render.attached ||
+        !render.hasSize ||
+        rect == null) {
+      return null;
+    }
+    final speed = _floatingScrollSpeed(rect, owner._floatingBounds(render));
+    if (speed == 0) return null;
+    final position = scroll.position;
+    if (speed < 0
+        ? scroll.offset <= position.minScrollExtent
+        : scroll.offset >= position.maxScrollExtent) {
+      return null;
+    }
+    return (scroll.offset + speed).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+  }
+
+  void _syncFloatingAutoScroll(double dy) {
+    final next = _nextFloatingScrollOffset();
+    if (next == null) {
+      _stopFloatingAutoScroll();
+      return;
+    }
+    if (_floatingAutoScroll == null &&
+        (next - owner._scroll.offset) * dy <= 0) {
+      return;
+    }
+    _floatingAutoScroll ??= Timer.periodic(const Duration(milliseconds: 16), (
+      _,
+    ) {
+      final target = _nextFloatingScrollOffset();
+      if (target == null) {
+        _stopFloatingAutoScroll();
+        return;
+      }
+      owner._scroll.jumpTo(target);
+    });
+  }
+
+  void _syncFloatingAfterScroll(_RenderEditorViewport render) {
+    if (!_floatingDragging || render.scrollOffset == _floatingScrollOffset) {
+      return;
+    }
+    final rect = owner._caret.floatingRect;
+    if (rect == null) return;
+    _updateFloatingAt(render, rect, owner._floatingBounds(render));
+  }
+
   @override
   void updateFloatingCursor(RawFloatingCursorPoint point) {
-    final geometry = owner.geometry;
-    if (geometry == null || owner.widget.readOnly) return;
+    final isiOS = defaultTargetPlatform == TargetPlatform.iOS;
+    final render = owner._render, geometry = owner.geometry;
+    if (geometry == null ||
+        render == null ||
+        !render.attached ||
+        owner.widget.readOnly) {
+      if (isiOS) _clearFloatingCursor();
+      return;
+    }
     if (point.state == FloatingCursorDragState.Start) {
-      finishComposition();
-      _floatingOrigin = geometry
-          .caretRect(controller.state.selection.head)
-          .center;
+      if (isiOS) {
+        if (!owner._foreground || !owner._tickerEnabled) {
+          _clearFloatingCursor();
+          return;
+        }
+        _clearFloatingCursor();
+        if (_activeComposition == null) finishComposition();
+        owner._hideContextMenu();
+        owner._tapMenuTimer?.cancel();
+        owner._tapMenuTimer = null;
+        owner._hideCaretHandle();
+        var selection = controller.state.selection;
+        final doc = controller.state.doc;
+        var normalized = selection;
+        if (normalized is m.TextSelection && !normalized.empty) {
+          normalized = m.TextSelection(normalized.head);
+        } else if (normalized is m.AllSelection) {
+          normalized = m.Selection.near(doc, normalized.to, bias: -1);
+        }
+        if (normalized is m.NodeSelection) {
+          normalized = m.Selection.beside(doc, normalized.to);
+        }
+        if (normalized != selection && _activeComposition == null) {
+          owner._selectSelection(normalized);
+        }
+        owner._reveal = false;
+        owner._revealSnaps = false;
+        if (owner._revealTarget != null && owner._scroll.hasClients) {
+          owner._revealTarget = null;
+          owner._scroll.jumpTo(owner._scroll.offset);
+        }
+        selection = controller.state.selection;
+        final currentDoc = controller.state.doc;
+        final Rect startCaret;
+        if (selection is m.GapSelection) {
+          final style = owner.widget.style;
+          final height =
+              (style.paragraph.fontSize ?? 17) *
+              (style.paragraph.height ?? 1.5) *
+              style.caretHeightFactor;
+          startCaret = Rect.fromCenter(
+            center: render._gapCaretRect(selection.head).center,
+            width: style.caretWidth,
+            height: height,
+          );
+        } else {
+          startCaret = render._targetCaretRect(selection);
+        }
+        final bounds = owner._floatingBounds(render);
+        _floatingOrigin = startCaret.center;
+        _floatingPreviousOffset = point.offset ?? Offset.zero;
+        _floatingSelection = selection;
+        _floatingDoc = currentDoc;
+        _floatingScrollOffset = render.scrollOffset;
+        _floatingTarget = (selection: selection, document: currentDoc);
+        owner._caret.setFloating(
+          _boundFloatingRect(
+            _floatingCursorPadding.inflateRect(startCaret),
+            bounds,
+          ),
+        );
+      } else {
+        finishComposition();
+        _floatingOrigin = geometry
+            .caretRect(controller.state.selection.head)
+            .center;
+      }
+      return;
     }
     if (_floatingOrigin != null &&
         point.state == FloatingCursorDragState.Update) {
-      owner._selectPosition(
-        geometry.positionForOffset(
-          _floatingOrigin! + (point.offset ?? Offset.zero),
-        ),
-      );
+      final offset = point.offset ?? Offset.zero;
+      if (isiOS) {
+        final previousOffset = _floatingPreviousOffset;
+        final rect = owner._caret.floatingRect;
+        if (previousOffset == null || rect == null) return;
+        final delta = offset - previousOffset;
+        _floatingPreviousOffset = offset;
+        _updateFloatingAt(
+          render,
+          rect.shift(delta),
+          owner._floatingBounds(render),
+        );
+        _syncFloatingAutoScroll(delta.dy);
+      } else {
+        owner._selectPosition(
+          geometry.positionForOffset(_floatingOrigin! + offset),
+        );
+      }
+      return;
     }
-    if (point.state == FloatingCursorDragState.End) _floatingOrigin = null;
+    if (point.state == FloatingCursorDragState.End) {
+      if (!isiOS) {
+        _floatingOrigin = null;
+        return;
+      }
+      final target = _floatingTarget;
+      _stopFloatingAutoScroll();
+      _floatingOrigin = null;
+      _floatingPreviousOffset = null;
+      _floatingTarget = null;
+      _floatingScrollOffset = null;
+      if (target != null && identical(target.document, controller.state.doc)) {
+        final composition = _activeComposition;
+        final marked = controller.composing;
+        final selection = composition == null
+            ? target.selection
+            : m.TextSelection(
+                target.selection.head.clamp(marked.start, marked.end),
+              );
+        _floatingSelection = selection;
+        _floatingDoc = target.document;
+        _floatingDrainTimer?.cancel();
+        _floatingDrainTimer = Timer(
+          _floatingDrainDuration,
+          _clearFloatingDrain,
+        );
+        if (selection != controller.state.selection) {
+          owner._selectSelection(selection, composition: composition);
+        } else if (selection != target.selection) {
+          owner._scheduleGeometry(reveal: true);
+        }
+        synchronize();
+        if (_floatingDrainTimer != null) {
+          final animate = selection is m.TextSelection;
+          owner._caret.clearFloating(animate: animate);
+          if (!animate) owner._snapCaret = true;
+          owner._updateCaret(render);
+        }
+      } else {
+        _clearFloatingCursor();
+      }
+    }
   }
 
   @override
@@ -663,6 +1007,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
 
   @override
   void connectionClosed() {
+    _clearFloatingCursor();
     _connection = null;
     finishComposition();
   }

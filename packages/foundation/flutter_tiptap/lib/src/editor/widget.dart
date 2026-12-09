@@ -292,13 +292,13 @@ class TiptapEditorState extends State<TiptapEditor>
     widget.controller.removeListener(_changed);
     _focusNode.removeListener(_focusChanged);
     _scroll.removeListener(_scrolled);
-    _caret.dispose();
     _autoScroll?.cancel();
     _caretHandleTimer?.cancel();
     _tapMenuTimer?.cancel();
     _hideContextMenu();
     _systemMenu?.dispose();
     _input.close(commit: false);
+    _caret.dispose();
     if (widget.focusNode == null) _focusNode.dispose();
     if (widget.scrollController == null) _scroll.dispose();
     super.dispose();
@@ -398,6 +398,7 @@ class TiptapEditorState extends State<TiptapEditor>
       )..addListener(_overflowScrolled);
     }
     _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    if (!_tickerEnabled) _input._clearFloatingCursor();
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
     _resetBlink();
     _scheduleGeometry();
@@ -406,6 +407,7 @@ class TiptapEditorState extends State<TiptapEditor>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) _input._clearFloatingCursor();
     _snapCaret = true;
     _resetBlink();
     _scheduleGeometry();
@@ -418,8 +420,8 @@ class TiptapEditorState extends State<TiptapEditor>
           _tickerEnabled &&
           _focusNode.hasPrimaryFocus &&
           !widget.readOnly &&
-          selection is m.TextSelection &&
-          selection.empty,
+          (selection is m.GapSelection ||
+              selection is m.TextSelection && selection.empty),
       reduced: _reduceMotion,
     );
     _caret.activity();
@@ -453,8 +455,30 @@ class TiptapEditorState extends State<TiptapEditor>
   }
 
   @visibleForTesting
-  ({Rect? rect, double opacity, bool timer}) get debugCaret =>
-      (rect: _caret.rect, opacity: _caret.opacity, timer: _caret.running);
+  ({Rect? rect, double opacity, bool timer}) get debugCaret => (
+    rect: _caret.rect,
+    opacity: _caret.floatingRect == null ? _caret.opacity : 0,
+    timer: _caret.running,
+  );
+
+  @visibleForTesting
+  Rect? get debugFloatingCaret => _caret.floatingRect;
+
+  Rect _floatingBounds(_RenderEditorViewport render) {
+    final view = View.of(context);
+    final available =
+        view.physicalSize.height / view.devicePixelRatio -
+        MediaQuery.viewInsetsOf(context).bottom -
+        render.localToGlobal(Offset.zero).dy;
+    final bottom = math.min(render.size.height, math.max(0.0, available));
+    final top = render._headerHeight > 0
+        ? (render._style.padding.top +
+                  render._headerHeight -
+                  render.scrollOffset)
+              .clamp(0.0, bottom)
+        : 0.0;
+    return Rect.fromLTRB(0, top, render.size.width, bottom);
+  }
 
   bool _revealAllowed({bool geometry = false}) =>
       widget.controller.state.selection is! m.NodeSelection &&
@@ -471,6 +495,11 @@ class TiptapEditorState extends State<TiptapEditor>
       _hideCaretHandle();
       _hideContextMenu();
     }
+    if (_input._hasFloatingState &&
+        (!identical(widget.controller.state.doc, _input._floatingDoc) ||
+            widget.controller.state.selection != _input._floatingSelection)) {
+      _input._clearFloatingCursor();
+    }
     _resetBlink();
     if (widget.controller.state.selection is! m.NodeSelection && _nodeFocused) {
       _nodeFocused = false;
@@ -478,7 +507,9 @@ class TiptapEditorState extends State<TiptapEditor>
     }
     _input.synchronize();
     if (!_revealAllowed()) _reveal = false;
-    _scheduleGeometry(reveal: _revealAllowed() && !_dragging);
+    _scheduleGeometry(
+      reveal: _revealAllowed() && !_dragging && !_input._floatingDragging,
+    );
     if (mounted) setState(() {});
   }
 
@@ -519,7 +550,11 @@ class TiptapEditorState extends State<TiptapEditor>
       _scheduleGeometry(reveal: true);
     }
     _viewportHeight = height;
-    if (!_revealAllowed(geometry: true)) _reveal = false;
+    if (!_revealAllowed(geometry: true) || _input._floatingDragging) {
+      _reveal = false;
+      _revealSnaps = false;
+    }
+    if (_input._floatingDragging) _input._syncFloatingAfterScroll(render);
     if (_reveal && !_dragging && _lastRevealLayout != render.layoutGeneration) {
       _lastRevealLayout = render.layoutGeneration;
       _reveal = _revealCaret();
