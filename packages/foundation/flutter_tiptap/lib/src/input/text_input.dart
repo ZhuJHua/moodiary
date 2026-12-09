@@ -10,9 +10,10 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   _TiptapTextInput(this.owner);
   static const _sentinel = '\u200b';
   static const _floatingDrainDuration = Duration(milliseconds: 150);
+  static const _floatingScrollZone = 28.0;
   static const _floatingCursorPadding = EdgeInsets.symmetric(
-    horizontal: 0.5,
-    vertical: 1,
+    horizontal: 0.75,
+    vertical: 1.5,
   );
   final TiptapEditorState owner;
   TextInputConnection? _connection;
@@ -28,7 +29,8 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   m.Selection? _selectionAtBatchStart;
   Offset? _floatingOrigin, _floatingPreviousOffset;
   ({m.Selection selection, m.Node document})? _floatingTarget;
-  Timer? _floatingDrainTimer;
+  Timer? _floatingDrainTimer, _floatingAutoScroll;
+  double? _floatingScrollOffset;
   m.Selection? _floatingSelection;
   m.Node? _floatingDoc;
   bool get _floatingDragging => _floatingPreviousOffset != null;
@@ -680,6 +682,11 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   @override
   void performPrivateCommand(String action, Map<String, dynamic> data) {}
 
+  void _stopFloatingAutoScroll() {
+    _floatingAutoScroll?.cancel();
+    _floatingAutoScroll = null;
+  }
+
   void _clearFloatingDrain() {
     _floatingDrainTimer = null;
     _floatingSelection = null;
@@ -689,11 +696,13 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   void _clearFloatingCursor() {
     _floatingDrainTimer?.cancel();
     _floatingDrainTimer = null;
+    _stopFloatingAutoScroll();
     _floatingOrigin = null;
     _floatingPreviousOffset = null;
     _floatingTarget = null;
     _floatingSelection = null;
     _floatingDoc = null;
+    _floatingScrollOffset = null;
     owner._caret.clearFloating();
   }
 
@@ -730,6 +739,103 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
       }
     }
     return m.Selection.near(doc, position);
+  }
+
+  void _updateFloatingAt(_RenderEditorViewport render, Rect rect, Rect bounds) {
+    // Discard movement beyond the edges so reversing moves inward at once.
+    final bounded = _boundFloatingRect(rect, bounds);
+    final hitPoint = bounded.center;
+    final targetSelection = _resolveFloatingSelection(render, hitPoint);
+    var floating = bounded;
+    if (targetSelection is m.TextSelection) {
+      final targetRect = render._targetCaretRect(targetSelection);
+      floating = _boundFloatingRect(
+        Rect.fromCenter(
+          center: hitPoint,
+          width: targetRect.width + _floatingCursorPadding.horizontal,
+          height: targetRect.height + _floatingCursorPadding.vertical,
+        ),
+        bounds,
+      );
+    }
+    _floatingScrollOffset = render.scrollOffset;
+    _floatingTarget = (
+      selection: targetSelection,
+      document: controller.state.doc,
+    );
+    owner._caret.setFloating(floating);
+  }
+
+  double _floatingScrollSpeed(Rect rect, Rect bounds) {
+    final zone = math.min(_floatingScrollZone, bounds.height / 3);
+    if (zone <= 0 || rect.height >= bounds.height) return 0;
+    final topGap = rect.top - bounds.top,
+        bottomGap = bounds.bottom - rect.bottom;
+    if (topGap < zone && topGap <= bottomGap) {
+      return -(zone - topGap) / 2;
+    }
+    if (bottomGap < zone) {
+      return (zone - bottomGap) / 2;
+    }
+    return 0;
+  }
+
+  double? _nextFloatingScrollOffset() {
+    final render = owner._render, rect = owner._caret.floatingRect;
+    final scroll = owner._scroll;
+    if (!_floatingDragging ||
+        !owner.mounted ||
+        !scroll.hasClients ||
+        !scroll.position.hasContentDimensions ||
+        render == null ||
+        !render.attached ||
+        !render.hasSize ||
+        rect == null) {
+      return null;
+    }
+    final speed = _floatingScrollSpeed(rect, owner._floatingBounds(render));
+    if (speed == 0) return null;
+    final position = scroll.position;
+    if (speed < 0
+        ? scroll.offset <= position.minScrollExtent
+        : scroll.offset >= position.maxScrollExtent) {
+      return null;
+    }
+    return (scroll.offset + speed).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+  }
+
+  void _syncFloatingAutoScroll(double dy) {
+    final next = _nextFloatingScrollOffset();
+    if (next == null) {
+      _stopFloatingAutoScroll();
+      return;
+    }
+    if (_floatingAutoScroll == null &&
+        (next - owner._scroll.offset) * dy <= 0) {
+      return;
+    }
+    _floatingAutoScroll ??= Timer.periodic(const Duration(milliseconds: 16), (
+      _,
+    ) {
+      final target = _nextFloatingScrollOffset();
+      if (target == null) {
+        _stopFloatingAutoScroll();
+        return;
+      }
+      owner._scroll.jumpTo(target);
+    });
+  }
+
+  void _syncFloatingAfterScroll(_RenderEditorViewport render) {
+    if (!_floatingDragging || render.scrollOffset == _floatingScrollOffset) {
+      return;
+    }
+    final rect = owner._caret.floatingRect;
+    if (rect == null) return;
+    _updateFloatingAt(render, rect, owner._floatingBounds(render));
   }
 
   @override
@@ -797,6 +903,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         _floatingPreviousOffset = point.offset ?? Offset.zero;
         _floatingSelection = selection;
         _floatingDoc = currentDoc;
+        _floatingScrollOffset = render.scrollOffset;
         _floatingTarget = (selection: selection, document: currentDoc);
         owner._caret.setFloating(
           _boundFloatingRect(
@@ -819,32 +926,14 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         final previousOffset = _floatingPreviousOffset;
         final rect = owner._caret.floatingRect;
         if (previousOffset == null || rect == null) return;
-        final bounds = owner._floatingBounds(render);
-        // Discard movement beyond the edges so reversing moves inward at once.
-        final bounded = _boundFloatingRect(
-          rect.shift(offset - previousOffset),
-          bounds,
-        );
-        final hitPoint = bounded.center;
-        final targetSelection = _resolveFloatingSelection(render, hitPoint);
-        var floating = bounded;
-        if (targetSelection is m.TextSelection) {
-          final targetRect = render._targetCaretRect(targetSelection);
-          floating = _boundFloatingRect(
-            Rect.fromCenter(
-              center: hitPoint,
-              width: targetRect.width + _floatingCursorPadding.horizontal,
-              height: targetRect.height + _floatingCursorPadding.vertical,
-            ),
-            bounds,
-          );
-        }
+        final delta = offset - previousOffset;
         _floatingPreviousOffset = offset;
-        _floatingTarget = (
-          selection: targetSelection,
-          document: controller.state.doc,
+        _updateFloatingAt(
+          render,
+          rect.shift(delta),
+          owner._floatingBounds(render),
         );
-        owner._caret.setFloating(floating);
+        _syncFloatingAutoScroll(delta.dy);
       } else {
         owner._selectPosition(
           geometry.positionForOffset(_floatingOrigin! + offset),
@@ -858,9 +947,11 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         return;
       }
       final target = _floatingTarget;
+      _stopFloatingAutoScroll();
       _floatingOrigin = null;
       _floatingPreviousOffset = null;
       _floatingTarget = null;
+      _floatingScrollOffset = null;
       if (target != null && identical(target.document, controller.state.doc)) {
         _floatingSelection = target.selection;
         _floatingDoc = target.document;

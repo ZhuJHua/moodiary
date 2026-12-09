@@ -554,6 +554,7 @@ class TiptapEditorState extends State<TiptapEditor>
       _reveal = false;
       _revealSnaps = false;
     }
+    if (_input._floatingDragging) _input._syncFloatingAfterScroll(render);
     if (_reveal && !_dragging && _lastRevealLayout != render.layoutGeneration) {
       _lastRevealLayout = render.layoutGeneration;
       _reveal = _revealCaret();

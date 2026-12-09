@@ -151,6 +151,15 @@ class _CaretPainter extends CustomPainter {
     if (floating != null) {
       canvas.save();
       canvas.clipRect(Offset.zero & size);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          floating.shift(const Offset(0, 1)),
+          Radius.circular(style.caretRadius),
+        ),
+        Paint()
+          ..color = const Color(0x38000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+      );
     }
     canvas.drawRRect(
       RRect.fromRectAndRadius(paintedRect, Radius.circular(style.caretRadius)),

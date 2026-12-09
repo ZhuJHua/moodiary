@@ -1600,7 +1600,7 @@ void main() {
     ed.scrollController.jumpTo(400);
     await tester.pump();
     await fc(ime, 'start');
-    await fc(ime, 'update', const Offset(10, 10));
+    await fc(ime, 'update', const Offset(10, 200));
     await ime.edit(selectionOnly: true, caret: 2);
     await tester.pump(ms(250));
     expect(ed.scrollController.offset, 400);
@@ -1660,6 +1660,77 @@ void main() {
     await fc(ime, 'start');
     await fc(ime, 'update', const Offset(0, -500));
     expect(ed.debugFloatingCaret!.top, closeTo(0, 0.001));
+    await fc(ime, 'end');
+  }, variant: ios);
+
+  testWidgets('iOS floating cursor edge auto-scroll and header clamp', (
+    tester,
+  ) async {
+    const style = ft.TiptapEditorStyle(
+      headings: [TextStyle(fontSize: 60, height: 1.4)],
+    );
+    const hdr = SizedBox(height: 80);
+    final ime = FakeIme(tester);
+    ft.Node h1(String text) => schema.node(
+      'heading',
+      attrs: {'level': 1},
+      content: [schema.node('text', text: text)],
+    );
+    final c = controller([for (var i = 0; i < 40; i++) h1('Heading $i')]);
+    final key = await mount(tester, c, style: style, header: hdr);
+    final ed = key.currentState!, g = ed.geometry!, sc = ed.scrollController;
+    final h = g.viewportSize.height;
+    Future<void> ticks(int n) async {
+      for (var i = 0; i < n; i++) {
+        await tester.pump(ms(16));
+      }
+    }
+
+    sc.jumpTo(180);
+    await tester.pump();
+    c.setSelection(ts(g.positionForOffset(const Offset(20, 12))));
+    await tester.pump();
+    sc.jumpTo(sc.offset + 15);
+    await tester.pump();
+    final startScroll = sc.offset;
+    await fc(ime, 'start');
+    expect(ed.debugFloatingCaret!.top, lessThan(28));
+    expect(ed.debugFloatingCaret!.height, greaterThan(56));
+    await ticks(6);
+    expect(sc.offset, startScroll);
+    // Horizontal and inward adjustments inside the edge zone do not scroll.
+    await fc(ime, 'update', const Offset(12, 0));
+    await ticks(6);
+    expect(sc.offset, startScroll);
+    await fc(ime, 'update', const Offset(12, 4));
+    expect(ed.debugFloatingCaret!.top, lessThan(28));
+    await ticks(6);
+    expect(sc.offset, startScroll);
+
+    final beforeBottom = g.positionForOffset(Offset(20, h - 4));
+    await fc(ime, 'update', Offset(12, h));
+    await ticks(16);
+    expect(sc.offset, greaterThan(startScroll + 100));
+    await fc(ime, 'end');
+    expect(c.state.selection.head, greaterThan(beforeBottom));
+    await tester.pump();
+    await tester.pump(ms(250));
+    final settled = sc.offset;
+    await ticks(6);
+    expect(sc.offset, settled);
+
+    await fc(ime, 'start');
+    await fc(ime, 'update', const Offset(0, -600));
+    await ticks(4);
+    expect(sc.offset, lessThan(settled));
+    await fc(ime, 'update', const Offset(0, -400));
+    final stopped = sc.offset;
+    await ticks(6);
+    expect(sc.offset, stopped);
+    await fc(ime, 'update', const Offset(0, -800));
+    await ticks(40);
+    expect(sc.offset, 0);
+    expect(ed.debugFloatingCaret!.top, closeTo(style.padding.top + 80, 0.001));
     await fc(ime, 'end');
   }, variant: ios);
 
