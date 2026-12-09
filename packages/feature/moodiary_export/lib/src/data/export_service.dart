@@ -421,11 +421,8 @@ class ExportService {
     final layout = settings.pdf;
     final style = press.PdfStyle(
       fontPath: AppFiles.getRealPath('font', layout.eastAsiaFont),
-      // 留空让 typst 用字体文件自报的家族名
-      fontFamily: '',
       fontSizePt: layout.fontSizePt,
-      // typst 默认 leading 是 0.65em，行距倍数按此映射
-      lineSpacingEm: 0.65 * layout.lineSpacing,
+      lineSpacing: layout.lineSpacing,
       firstLineIndent: layout.firstLineIndent,
       pageWidthMm: layout.paper.widthMm,
       pageHeightMm: layout.paper.heightMm,

@@ -740,6 +740,7 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
         return IrBlock_Code(
           language: dco_decode_opt_String(raw[1]),
           text: dco_decode_String(raw[2]),
+          tokens: dco_decode_list_ir_code_token(raw[3]),
         );
       case 5:
         return IrBlock_Divider(
@@ -789,6 +790,20 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
       rowspan: dco_decode_u_32(arr[2]),
       align: dco_decode_opt_String(arr[3]),
       header: dco_decode_bool(arr[4]),
+    );
+  }
+
+  @protected
+  IrCodeToken dco_decode_ir_code_token(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return IrCodeToken(
+      text: dco_decode_String(arr[0]),
+      color: dco_decode_opt_box_autoadd_u_32(arr[1]),
+      bold: dco_decode_bool(arr[2]),
+      italic: dco_decode_bool(arr[3]),
     );
   }
 
@@ -874,6 +889,12 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
   }
 
   @protected
+  List<IrCodeToken> dco_decode_list_ir_code_token(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_ir_code_token).toList();
+  }
+
+  @protected
   List<IrDoc> dco_decode_list_ir_doc(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_ir_doc).toList();
@@ -931,21 +952,20 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
   PdfStyle dco_decode_pdf_style(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 12)
-      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return PdfStyle(
       fontPath: dco_decode_String(arr[0]),
-      fontFamily: dco_decode_String(arr[1]),
-      fontSizePt: dco_decode_f_64(arr[2]),
-      lineSpacingEm: dco_decode_f_64(arr[3]),
-      firstLineIndent: dco_decode_bool(arr[4]),
-      pageWidthMm: dco_decode_f_64(arr[5]),
-      pageHeightMm: dco_decode_f_64(arr[6]),
-      pageMarginMm: dco_decode_f_64(arr[7]),
-      includeMeta: dco_decode_bool(arr[8]),
-      videoLabel: dco_decode_String(arr[9]),
-      audioLabel: dco_decode_String(arr[10]),
-      attachmentLabel: dco_decode_String(arr[11]),
+      fontSizePt: dco_decode_f_64(arr[1]),
+      lineSpacing: dco_decode_f_64(arr[2]),
+      firstLineIndent: dco_decode_bool(arr[3]),
+      pageWidthMm: dco_decode_f_64(arr[4]),
+      pageHeightMm: dco_decode_f_64(arr[5]),
+      pageMarginMm: dco_decode_f_64(arr[6]),
+      includeMeta: dco_decode_bool(arr[7]),
+      videoLabel: dco_decode_String(arr[8]),
+      audioLabel: dco_decode_String(arr[9]),
+      attachmentLabel: dco_decode_String(arr[10]),
     );
   }
 
@@ -1216,7 +1236,12 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
       case 4:
         var var_language = sse_decode_opt_String(deserializer);
         var var_text = sse_decode_String(deserializer);
-        return IrBlock_Code(language: var_language, text: var_text);
+        var var_tokens = sse_decode_list_ir_code_token(deserializer);
+        return IrBlock_Code(
+          language: var_language,
+          text: var_text,
+          tokens: var_tokens,
+        );
       case 5:
         var var_variant = sse_decode_ir_divider_variant(deserializer);
         var var_label = sse_decode_opt_String(deserializer);
@@ -1282,6 +1307,21 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
       rowspan: var_rowspan,
       align: var_align,
       header: var_header,
+    );
+  }
+
+  @protected
+  IrCodeToken sse_decode_ir_code_token(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_text = sse_decode_String(deserializer);
+    var var_color = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_bold = sse_decode_bool(deserializer);
+    var var_italic = sse_decode_bool(deserializer);
+    return IrCodeToken(
+      text: var_text,
+      color: var_color,
+      bold: var_bold,
+      italic: var_italic,
     );
   }
 
@@ -1390,6 +1430,20 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
   }
 
   @protected
+  List<IrCodeToken> sse_decode_list_ir_code_token(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <IrCodeToken>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_ir_code_token(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<IrDoc> sse_decode_list_ir_doc(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -1492,9 +1546,8 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
   PdfStyle sse_decode_pdf_style(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_fontPath = sse_decode_String(deserializer);
-    var var_fontFamily = sse_decode_String(deserializer);
     var var_fontSizePt = sse_decode_f_64(deserializer);
-    var var_lineSpacingEm = sse_decode_f_64(deserializer);
+    var var_lineSpacing = sse_decode_f_64(deserializer);
     var var_firstLineIndent = sse_decode_bool(deserializer);
     var var_pageWidthMm = sse_decode_f_64(deserializer);
     var var_pageHeightMm = sse_decode_f_64(deserializer);
@@ -1505,9 +1558,8 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
     var var_attachmentLabel = sse_decode_String(deserializer);
     return PdfStyle(
       fontPath: var_fontPath,
-      fontFamily: var_fontFamily,
       fontSizePt: var_fontSizePt,
-      lineSpacingEm: var_lineSpacingEm,
+      lineSpacing: var_lineSpacing,
       firstLineIndent: var_firstLineIndent,
       pageWidthMm: var_pageWidthMm,
       pageHeightMm: var_pageHeightMm,
@@ -1916,10 +1968,15 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
       case IrBlock_Quote(children: final children):
         sse_encode_i_32(3, serializer);
         sse_encode_list_ir_block(children, serializer);
-      case IrBlock_Code(language: final language, text: final text):
+      case IrBlock_Code(
+        language: final language,
+        text: final text,
+        tokens: final tokens,
+      ):
         sse_encode_i_32(4, serializer);
         sse_encode_opt_String(language, serializer);
         sse_encode_String(text, serializer);
+        sse_encode_list_ir_code_token(tokens, serializer);
       case IrBlock_Divider(variant: final variant, label: final label):
         sse_encode_i_32(5, serializer);
         sse_encode_ir_divider_variant(variant, serializer);
@@ -1977,6 +2034,15 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
     sse_encode_u_32(self.rowspan, serializer);
     sse_encode_opt_String(self.align, serializer);
     sse_encode_bool(self.header, serializer);
+  }
+
+  @protected
+  void sse_encode_ir_code_token(IrCodeToken self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.text, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.color, serializer);
+    sse_encode_bool(self.bold, serializer);
+    sse_encode_bool(self.italic, serializer);
   }
 
   @protected
@@ -2051,6 +2117,18 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_ir_cell(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_ir_code_token(
+    List<IrCodeToken> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_ir_code_token(item, serializer);
     }
   }
 
@@ -2150,9 +2228,8 @@ class FastPressLibApiImpl extends FastPressLibApiImplPlatform
   void sse_encode_pdf_style(PdfStyle self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.fontPath, serializer);
-    sse_encode_String(self.fontFamily, serializer);
     sse_encode_f_64(self.fontSizePt, serializer);
-    sse_encode_f_64(self.lineSpacingEm, serializer);
+    sse_encode_f_64(self.lineSpacing, serializer);
     sse_encode_bool(self.firstLineIndent, serializer);
     sse_encode_f_64(self.pageWidthMm, serializer);
     sse_encode_f_64(self.pageHeightMm, serializer);

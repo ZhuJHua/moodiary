@@ -73,7 +73,7 @@ Future<void> _exportSingle(
   final palette = MoodPalette.of(context);
   var settings = ExportSettings.decode(MoodiaryKVs.exportSettings.get() ?? '');
 
-  // PDF 必须先有字体：typst 拿不到字体文件会在写文件那一步才失败。
+  // PDF 必须先有字体：缺少字体文件会在写文件那一步失败。
   if (format == ExportFormat.pdf && settings.pdf.eastAsiaFont.isEmpty) {
     final picked = await Navigator.of(context).push<String>(
       MaterialPageRoute(builder: (_) => const PdfFontPage(selected: '')),

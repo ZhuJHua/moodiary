@@ -34,9 +34,8 @@ abstract class PdfBuilder implements RustOpaqueInterface {
 
 class PdfStyle {
   final String fontPath;
-  final String fontFamily;
   final double fontSizePt;
-  final double lineSpacingEm;
+  final double lineSpacing;
   final bool firstLineIndent;
   final double pageWidthMm;
   final double pageHeightMm;
@@ -48,9 +47,8 @@ class PdfStyle {
 
   const PdfStyle({
     required this.fontPath,
-    required this.fontFamily,
     required this.fontSizePt,
-    required this.lineSpacingEm,
+    required this.lineSpacing,
     required this.firstLineIndent,
     required this.pageWidthMm,
     required this.pageHeightMm,
@@ -64,9 +62,8 @@ class PdfStyle {
   @override
   int get hashCode =>
       fontPath.hashCode ^
-      fontFamily.hashCode ^
       fontSizePt.hashCode ^
-      lineSpacingEm.hashCode ^
+      lineSpacing.hashCode ^
       firstLineIndent.hashCode ^
       pageWidthMm.hashCode ^
       pageHeightMm.hashCode ^
@@ -82,9 +79,8 @@ class PdfStyle {
       other is PdfStyle &&
           runtimeType == other.runtimeType &&
           fontPath == other.fontPath &&
-          fontFamily == other.fontFamily &&
           fontSizePt == other.fontSizePt &&
-          lineSpacingEm == other.lineSpacingEm &&
+          lineSpacing == other.lineSpacing &&
           firstLineIndent == other.firstLineIndent &&
           pageWidthMm == other.pageWidthMm &&
           pageHeightMm == other.pageHeightMm &&

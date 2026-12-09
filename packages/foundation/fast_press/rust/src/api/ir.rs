@@ -1,6 +1,8 @@
 use flutter_rust_bridge::frb;
 
-pub use crate::ir::{IrBlock, IrCell, IrDividerVariant, IrDoc, IrListItem, IrRow, IrSpan};
+pub use crate::ir::{
+    IrBlock, IrCell, IrCodeToken, IrDividerVariant, IrDoc, IrListItem, IrRow, IrSpan,
+};
 
 #[frb(mirror(IrDoc))]
 pub struct _IrDoc {
@@ -56,6 +58,14 @@ pub enum _IrDividerVariant {
     Text,
 }
 
+#[frb(mirror(IrCodeToken))]
+pub struct _IrCodeToken {
+    pub text: String,
+    pub color: Option<u32>,
+    pub bold: bool,
+    pub italic: bool,
+}
+
 #[frb(mirror(IrBlock))]
 pub enum _IrBlock {
     Paragraph {
@@ -76,6 +86,7 @@ pub enum _IrBlock {
     Code {
         language: Option<String>,
         text: String,
+        tokens: Vec<IrCodeToken>,
     },
     Divider {
         variant: IrDividerVariant,

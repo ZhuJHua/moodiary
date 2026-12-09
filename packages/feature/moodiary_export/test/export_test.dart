@@ -869,4 +869,80 @@ void main() {
       expect(highlighted?.style?.backgroundColor, style.highlight);
     });
   });
+
+  group('highlightCodeTokens', () {
+    test('提取颜色与粗斜体样式、合并相邻同样式并保留原文与换行', () {
+      const code = 'fn main() {\n    let s = "hi"; // note\n}';
+      final tokens = highlightCodeTokens('rust', code);
+
+      expect(tokens.map((t) => t.text).join(), code);
+      expect(
+        tokens.any((t) => t.text.trim() == 'fn' && t.color == 0xD73A49),
+        isTrue,
+      );
+      expect(
+        tokens.any((t) => t.text == '"hi"' && t.color == 0x032F62),
+        isTrue,
+      );
+      expect(
+        tokens.any((t) => t.text.contains('// note') && t.color == 0x6A737D),
+        isTrue,
+      );
+      for (var i = 1; i < tokens.length; i++) {
+        final same =
+            tokens[i].color == tokens[i - 1].color &&
+            tokens[i].bold == tokens[i - 1].bold &&
+            tokens[i].italic == tokens[i - 1].italic;
+        expect(same, isFalse);
+      }
+
+      final md = highlightCodeTokens('markdown', '# Title\n*em* **strong**');
+      expect(md.map((t) => t.text).join(), '# Title\n*em* **strong**');
+      expect(md.any((t) => t.bold), isTrue);
+      expect(md.any((t) => t.italic), isTrue);
+    });
+
+    test('未知语言、空语言或空文本返回空 token 列表', () {
+      expect(highlightCodeTokens(null, 'x = 1'), isEmpty);
+      expect(highlightCodeTokens('', 'x = 1'), isEmpty);
+      expect(highlightCodeTokens('unknown-lang', 'x = 1'), isEmpty);
+      expect(highlightCodeTokens('rust', ''), isEmpty);
+    });
+
+    test('ExportDoc.toIr 递归填充顶层与嵌套代码块 token', () {
+      final doc = _convert(
+        _doc([
+          {
+            'type': 'codeBlock',
+            'attrs': {'language': 'python'},
+            'content': [_text('def f():\n    return 42')],
+          },
+          {
+            'type': 'blockquote',
+            'content': [
+              {
+                'type': 'codeBlock',
+                'attrs': {'language': 'json'},
+                'content': [_text('{"k": 1}')],
+              },
+            ],
+          },
+        ]),
+      );
+
+      expect((doc.blocks[0] as IrBlock_Code).tokens, isEmpty);
+
+      final ir = doc.toIr('2026-08-04 09:30');
+      final topCode = ir.blocks[0] as IrBlock_Code;
+      expect(topCode.tokens, isNotEmpty);
+      expect(topCode.tokens.map((t) => t.text).join(), 'def f():\n    return 42');
+      expect(topCode.tokens.any((t) => t.color != null), isTrue);
+
+      final nestedCode =
+          (ir.blocks[1] as IrBlock_Quote).children.single as IrBlock_Code;
+      expect(nestedCode.tokens, isNotEmpty);
+      expect(nestedCode.tokens.map((t) => t.text).join(), '{"k": 1}');
+      expect(nestedCode.tokens.any((t) => t.color != null), isTrue);
+    });
+  });
 }

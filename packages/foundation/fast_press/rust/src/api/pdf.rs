@@ -9,9 +9,8 @@ pub use crate::pdf::PdfStyle;
 #[frb(mirror(PdfStyle))]
 pub struct _PdfStyle {
     pub font_path: String,
-    pub font_family: String,
     pub font_size_pt: f64,
-    pub line_spacing_em: f64,
+    pub line_spacing: f64,
     pub first_line_indent: bool,
     pub page_width_mm: f64,
     pub page_height_mm: f64,

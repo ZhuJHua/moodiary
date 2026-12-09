@@ -349,11 +349,18 @@ as List<IrBlock>,
 
 
 class IrBlock_Code extends IrBlock {
-  const IrBlock_Code({this.language, required this.text}): super._();
+  const IrBlock_Code({this.language, required this.text, required  List<IrCodeToken> tokens}): _tokens = tokens,super._();
   
 
  final  String? language;
  final  String text;
+ final  List<IrCodeToken> _tokens;
+ List<IrCodeToken> get tokens {
+  if (_tokens is EqualUnmodifiableListView) return _tokens;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_tokens);
+}
+
 
 /// Create a copy of IrBlock
 /// with the given fields replaced by the non-null parameter values.
@@ -365,18 +372,18 @@ $IrBlock_CodeCopyWith<IrBlock_Code> get copyWith => _$IrBlock_CodeCopyWithImpl<I
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is IrBlock_Code&&(identical(other.language, language) || other.language == language)&&(identical(other.text, text) || other.text == text));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is IrBlock_Code&&(identical(other.language, language) || other.language == language)&&(identical(other.text, text) || other.text == text)&&const DeepCollectionEquality().equals(other.tokens, _tokens));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,language,text);
+    return Object.hash(runtimeType,language,text,const DeepCollectionEquality().hash(_tokens));
 }
 
 @override
 String toString() {
-    return 'IrBlock.code(language: $language, text: $text)';
+    return 'IrBlock.code(language: $language, text: $text, tokens: $tokens)';
 }
 
 
@@ -387,7 +394,7 @@ abstract mixin class $IrBlock_CodeCopyWith<$Res> implements $IrBlockCopyWith<$Re
   factory $IrBlock_CodeCopyWith(IrBlock_Code value, $Res Function(IrBlock_Code) _then) = _$IrBlock_CodeCopyWithImpl;
 @useResult
 $Res call({
- String? language, String text
+ String? language, String text, List<IrCodeToken> tokens
 });
 
 
@@ -404,11 +411,12 @@ class _$IrBlock_CodeCopyWithImpl<$Res>
 
 /// Create a copy of IrBlock
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? language = freezed,Object? text = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? language = freezed,Object? text = null,Object? tokens = null,}) {
   return _then(IrBlock_Code(
 language: freezed == language ? _self.language : language // ignore: cast_nullable_to_non_nullable
 as String?,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
-as String,
+as String,tokens: null == tokens ? _self._tokens : tokens // ignore: cast_nullable_to_non_nullable
+as List<IrCodeToken>,
   ));
 }
 

@@ -48,6 +48,14 @@ pub enum IrDividerVariant {
     Text,
 }
 
+#[derive(Default, Clone, Debug, PartialEq, Eq)]
+pub struct IrCodeToken {
+    pub text: String,
+    pub color: Option<u32>,
+    pub bold: bool,
+    pub italic: bool,
+}
+
 pub enum IrBlock {
     Paragraph {
         spans: Vec<IrSpan>,
@@ -67,6 +75,7 @@ pub enum IrBlock {
     Code {
         language: Option<String>,
         text: String,
+        tokens: Vec<IrCodeToken>,
     },
     Divider {
         variant: IrDividerVariant,
@@ -147,6 +156,51 @@ fn human_size(bytes: i64) -> String {
     }
 }
 
+pub const DEFAULT_CODE_COLOR: u32 = 0x24292E;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CodePiece {
+    pub text: String,
+    pub color: u32,
+    pub bold: bool,
+    pub italic: bool,
+}
+
+pub fn code_lines(text: &str, tokens: &[IrCodeToken]) -> Vec<Vec<CodePiece>> {
+    if tokens.is_empty() {
+        return text
+            .split('\n')
+            .map(|line| {
+                vec![CodePiece {
+                    text: line.replace('\t', "    "),
+                    color: DEFAULT_CODE_COLOR,
+                    bold: false,
+                    italic: false,
+                }]
+            })
+            .collect();
+    }
+
+    let mut lines: Vec<Vec<CodePiece>> = vec![Vec::new()];
+    for token in tokens {
+        let color = token.color.unwrap_or(DEFAULT_CODE_COLOR) & 0x00FF_FFFF;
+        for (i, part) in token.text.split('\n').enumerate() {
+            if i > 0 {
+                lines.push(Vec::new());
+            }
+            if !part.is_empty() {
+                lines.last_mut().unwrap().push(CodePiece {
+                    text: part.replace('\t', "    "),
+                    color,
+                    bold: token.bold,
+                    italic: token.italic,
+                });
+            }
+        }
+    }
+    lines
+}
+
 pub fn attachment_line(label: &str, name: &str, size: Option<i64>) -> String {
     match size {
         Some(size) => format!("[{label}] {name} · {}", human_size(size)),
@@ -187,5 +241,40 @@ mod tests {
             "[附件] a.pdf · 2.0 KB"
         );
         assert_eq!(attachment_line("附件", "a.pdf", None), "[附件] a.pdf");
+    }
+
+    #[test]
+    fn code_lines_splits_tokens_and_falls_back_to_plain_text() {
+        let plain = code_lines("a\n\n\tb", &[]);
+        assert_eq!(plain.len(), 3);
+        assert_eq!(plain[0][0].text, "a");
+        assert_eq!(plain[0][0].color, DEFAULT_CODE_COLOR);
+        assert_eq!(plain[1][0].text, "");
+        assert_eq!(plain[2][0].text, "    b");
+
+        let tokens = vec![
+            IrCodeToken {
+                text: "// comment\n\tvoid ".into(),
+                color: Some(0x6A737D),
+                bold: false,
+                italic: true,
+            },
+            IrCodeToken {
+                text: "main()".into(),
+                color: Some(0xD73A49),
+                bold: true,
+                italic: false,
+            },
+        ];
+        let lines = code_lines("", &tokens);
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].len(), 1);
+        assert_eq!(lines[0][0].text, "// comment");
+        assert!(lines[0][0].italic);
+        assert_eq!(lines[1].len(), 2);
+        assert_eq!(lines[1][0].text, "    void ");
+        assert_eq!(lines[1][1].text, "main()");
+        assert!(lines[1][1].bold);
+        assert_eq!(lines[1][1].color, 0xD73A49);
     }
 }

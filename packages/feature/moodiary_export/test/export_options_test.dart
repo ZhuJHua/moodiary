@@ -77,7 +77,7 @@ void main() {
   });
 
   group('纸张单位换算', () {
-    test('twip → mm（typst 按毫米取尺寸）', () {
+    test('twip → mm（PDF 按毫米取尺寸）', () {
       expect(ExportPaper.a4.widthMm, closeTo(210, 0.5));
       expect(ExportPaper.a4.heightMm, closeTo(297, 0.5));
       expect(ExportPaper.letter.widthMm, closeTo(215.9, 0.5));

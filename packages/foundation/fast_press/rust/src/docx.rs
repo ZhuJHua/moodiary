@@ -5,8 +5,8 @@ use std::fs::File;
 use std::path::Path;
 
 use crate::ir::{
-    IrBlock, IrDividerVariant, IrDoc, IrListItem, IrRow, IrSpan, attachment_line, divider_label,
-    media_width_percent,
+    IrBlock, IrDividerVariant, IrDoc, IrListItem, IrRow, IrSpan, attachment_line, code_lines,
+    divider_label, media_width_percent,
 };
 
 pub struct DocxStyle {
@@ -32,48 +32,6 @@ const MAX_LEVEL: usize = 5;
 const EMU_PER_TWIP: u32 = 635;
 
 const CODE_BG: &str = "F2F3F5";
-
-struct CodePiece {
-    text: String,
-    color: String,
-    bold: bool,
-    italic: bool,
-}
-
-fn highlight(language: Option<&str>, text: &str) -> Vec<Vec<CodePiece>> {
-    let syntax = language
-        .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .and_then(|l| typst::text::RAW_SYNTAXES.find_syntax_by_token(l))
-        .unwrap_or_else(|| typst::text::RAW_SYNTAXES.find_syntax_plain_text());
-
-    let mut highlighter = syntect::easy::HighlightLines::new(syntax, &typst::text::RAW_THEME);
-    text.split('\n')
-        .map(
-            |line| match highlighter.highlight_line(line, &typst::text::RAW_SYNTAXES) {
-                Ok(ranges) => ranges
-                    .into_iter()
-                    .map(|(style, piece)| {
-                        let fg = style.foreground;
-                        let weight = style.font_style;
-                        CodePiece {
-                            text: piece.to_string(),
-                            color: format!("{:02X}{:02X}{:02X}", fg.r, fg.g, fg.b),
-                            bold: weight.contains(syntect::highlighting::FontStyle::BOLD),
-                            italic: weight.contains(syntect::highlighting::FontStyle::ITALIC),
-                        }
-                    })
-                    .collect(),
-                Err(_) => vec![CodePiece {
-                    text: line.to_string(),
-                    color: "000000".to_string(),
-                    bold: false,
-                    italic: false,
-                }],
-            },
-        )
-        .collect()
-}
 const QUOTE_COLOR: &str = "6B7686";
 const RULE_COLOR: &str = "B4B4B4";
 const HIGHLIGHT_FILL: &str = "FFF0A0";
@@ -268,17 +226,17 @@ fn block(docx: Docx, block: &IrBlock, ctx: &Ctx, depth: usize) -> Docx {
 
         IrBlock::List { ordered, items, .. } => list(docx, *ordered, items, ctx, depth),
 
-        IrBlock::Code { language, text } => {
+        IrBlock::Code { text, tokens, .. } => {
             let mut docx = docx;
-            for line in highlight(language.as_deref(), text) {
+            for line in code_lines(text, tokens) {
                 let mut para = indented(Paragraph::new(), depth + 1);
                 for piece in line {
                     let mut run = Run::new()
                         .fonts(RunFonts::new().ascii("Consolas").east_asia("Consolas"))
                         .size(half_pt(ctx.style.font_size_pt * 0.9))
                         .highlight(CODE_BG)
+                        .color(format!("{:06X}", piece.color))
                         .add_text(piece.text);
-                    run = run.color(piece.color);
                     if piece.bold {
                         run = run.bold();
                     }
@@ -601,11 +559,11 @@ fn image_run(path: &str, width_percent: Option<u32>, ctx: &Ctx) -> Option<Run> {
     }
     let bytes = std::fs::read(path).ok()?;
 
-    let (px_w, px_h) = image::ImageReader::new(std::io::Cursor::new(&bytes))
-        .with_guessed_format()
-        .ok()?
-        .into_dimensions()
-        .ok()?;
+    let dim = imagesize::blob_size(&bytes).ok()?;
+    let (px_w, px_h) = (
+        u32::try_from(dim.width).ok()?,
+        u32::try_from(dim.height).ok()?,
+    );
     if px_w == 0 || px_h == 0 {
         return None;
     }
@@ -658,12 +616,8 @@ mod tests {
     }
 
     fn write_jpeg(dir: &std::path::Path, name: &str) -> String {
-        let img = image::RgbImage::from_fn(160, 120, |x, y| {
-            image::Rgb([(x * 255 / 160) as u8, (y * 255 / 120) as u8, 128])
-        });
         let path = dir.join(name);
-        img.save_with_format(&path, image::ImageFormat::Jpeg)
-            .unwrap();
+        std::fs::write(&path, fixture::TINY_JPEG).unwrap();
         path.to_string_lossy().into_owned()
     }
 
@@ -692,14 +646,46 @@ mod tests {
         let docs = vec![fixture::doc(vec![IrBlock::Code {
             language: Some("dart".into()),
             text: "// 注释\nvoid main() { print(\"x\"); }".into(),
+            tokens: vec![
+                crate::ir::IrCodeToken {
+                    text: "// 注释\n".into(),
+                    color: Some(0x6A737D),
+                    bold: false,
+                    italic: true,
+                },
+                crate::ir::IrCodeToken {
+                    text: "void".into(),
+                    color: Some(0xD73A49),
+                    bold: true,
+                    italic: false,
+                },
+                crate::ir::IrCodeToken {
+                    text: " main() { print(".into(),
+                    color: None,
+                    bold: false,
+                    italic: false,
+                },
+                crate::ir::IrCodeToken {
+                    text: "\"x\"".into(),
+                    color: Some(0x032F62),
+                    bold: false,
+                    italic: false,
+                },
+                crate::ir::IrCodeToken {
+                    text: "); }".into(),
+                    color: None,
+                    bold: false,
+                    italic: false,
+                },
+            ],
         }])];
         write_docx(docs, &test_style(), out.clone(), &|| false).expect("导出应当成功");
 
         let xml = doc_xml(&unzip(&out));
         for (scope, hex) in [
-            ("关键字", "D73948"),
-            ("注释", "74747C"),
-            ("字符串", "198810"),
+            ("关键字", "D73A49"),
+            ("注释", "6A737D"),
+            ("字符串", "032F62"),
         ] {
             assert!(
                 xml.contains(&format!("w:val=\"{hex}\"")),
@@ -715,6 +701,7 @@ mod tests {
         let docs = vec![fixture::doc(vec![IrBlock::Code {
             language: Some("没有这种语言".into()),
             text: "hello".into(),
+            tokens: vec![],
         }])];
         write_docx(docs, &test_style(), out.clone(), &|| false).expect("未知语言也要能导出");
         assert!(doc_xml(&unzip(&out)).contains("hello"));
@@ -774,6 +761,7 @@ mod tests {
                 IrBlock::Code {
                     language: None,
                     text: "fn main() {\n    println!(\"你好\");\n}".into(),
+                    tokens: vec![],
                 },
             ],
         }];

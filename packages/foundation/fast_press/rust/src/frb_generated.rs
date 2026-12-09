@@ -525,9 +525,14 @@ const _: fn() = || {
         crate::api::ir::IrBlock::Quote { children } => {
             let _: Vec<crate::api::ir::IrBlock> = children;
         }
-        crate::api::ir::IrBlock::Code { language, text } => {
+        crate::api::ir::IrBlock::Code {
+            language,
+            text,
+            tokens,
+        } => {
             let _: Option<String> = language;
             let _: String = text;
+            let _: Vec<crate::api::ir::IrCodeToken> = tokens;
         }
         crate::api::ir::IrBlock::Divider { variant, label } => {
             let _: crate::api::ir::IrDividerVariant = variant;
@@ -585,6 +590,13 @@ const _: fn() = || {
         let _: bool = IrCell.header;
     }
     {
+        let IrCodeToken = None::<crate::api::ir::IrCodeToken>.unwrap();
+        let _: String = IrCodeToken.text;
+        let _: Option<u32> = IrCodeToken.color;
+        let _: bool = IrCodeToken.bold;
+        let _: bool = IrCodeToken.italic;
+    }
+    {
         let IrDoc = None::<crate::api::ir::IrDoc>.unwrap();
         let _: String = IrDoc.id;
         let _: String = IrDoc.time;
@@ -618,9 +630,8 @@ const _: fn() = || {
     {
         let PdfStyle = None::<crate::api::pdf::PdfStyle>.unwrap();
         let _: String = PdfStyle.font_path;
-        let _: String = PdfStyle.font_family;
         let _: f64 = PdfStyle.font_size_pt;
-        let _: f64 = PdfStyle.line_spacing_em;
+        let _: f64 = PdfStyle.line_spacing;
         let _: bool = PdfStyle.first_line_indent;
         let _: f64 = PdfStyle.page_width_mm;
         let _: f64 = PdfStyle.page_height_mm;
@@ -864,9 +875,11 @@ impl SseDecode for crate::api::ir::IrBlock {
             4 => {
                 let mut var_language = <Option<String>>::sse_decode(deserializer);
                 let mut var_text = <String>::sse_decode(deserializer);
+                let mut var_tokens = <Vec<crate::api::ir::IrCodeToken>>::sse_decode(deserializer);
                 return crate::api::ir::IrBlock::Code {
                     language: var_language,
                     text: var_text,
+                    tokens: var_tokens,
                 };
             }
             5 => {
@@ -944,6 +957,22 @@ impl SseDecode for crate::api::ir::IrCell {
             rowspan: var_rowspan,
             align: var_align,
             header: var_header,
+        };
+    }
+}
+
+impl SseDecode for crate::api::ir::IrCodeToken {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_text = <String>::sse_decode(deserializer);
+        let mut var_color = <Option<u32>>::sse_decode(deserializer);
+        let mut var_bold = <bool>::sse_decode(deserializer);
+        let mut var_italic = <bool>::sse_decode(deserializer);
+        return crate::api::ir::IrCodeToken {
+            text: var_text,
+            color: var_color,
+            bold: var_bold,
+            italic: var_italic,
         };
     }
 }
@@ -1068,6 +1097,18 @@ impl SseDecode for Vec<crate::api::ir::IrCell> {
     }
 }
 
+impl SseDecode for Vec<crate::api::ir::IrCodeToken> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::ir::IrCodeToken>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::ir::IrDoc> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1176,9 +1217,8 @@ impl SseDecode for crate::api::pdf::PdfStyle {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_fontPath = <String>::sse_decode(deserializer);
-        let mut var_fontFamily = <String>::sse_decode(deserializer);
         let mut var_fontSizePt = <f64>::sse_decode(deserializer);
-        let mut var_lineSpacingEm = <f64>::sse_decode(deserializer);
+        let mut var_lineSpacing = <f64>::sse_decode(deserializer);
         let mut var_firstLineIndent = <bool>::sse_decode(deserializer);
         let mut var_pageWidthMm = <f64>::sse_decode(deserializer);
         let mut var_pageHeightMm = <f64>::sse_decode(deserializer);
@@ -1189,9 +1229,8 @@ impl SseDecode for crate::api::pdf::PdfStyle {
         let mut var_attachmentLabel = <String>::sse_decode(deserializer);
         return crate::api::pdf::PdfStyle {
             font_path: var_fontPath,
-            font_family: var_fontFamily,
             font_size_pt: var_fontSizePt,
-            line_spacing_em: var_lineSpacingEm,
+            line_spacing: var_lineSpacing,
             first_line_indent: var_firstLineIndent,
             page_width_mm: var_pageWidthMm,
             page_height_mm: var_pageHeightMm,
@@ -1361,10 +1400,15 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::ir::IrBlock> {
             crate::api::ir::IrBlock::Quote { children } => {
                 [3.into_dart(), children.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::ir::IrBlock::Code { language, text } => [
+            crate::api::ir::IrBlock::Code {
+                language,
+                text,
+                tokens,
+            } => [
                 4.into_dart(),
                 language.into_into_dart().into_dart(),
                 text.into_into_dart().into_dart(),
+                tokens.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::ir::IrBlock::Divider { variant, label } => [
@@ -1459,6 +1503,29 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::ir::IrCell>>
     for crate::api::ir::IrCell
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::ir::IrCell> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::ir::IrCodeToken> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.text.into_into_dart().into_dart(),
+            self.0.color.into_into_dart().into_dart(),
+            self.0.bold.into_into_dart().into_dart(),
+            self.0.italic.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::ir::IrCodeToken>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::ir::IrCodeToken>>
+    for crate::api::ir::IrCodeToken
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::ir::IrCodeToken> {
         self.into()
     }
 }
@@ -1584,9 +1651,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::pdf::PdfStyle> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.0.font_path.into_into_dart().into_dart(),
-            self.0.font_family.into_into_dart().into_dart(),
             self.0.font_size_pt.into_into_dart().into_dart(),
-            self.0.line_spacing_em.into_into_dart().into_dart(),
+            self.0.line_spacing.into_into_dart().into_dart(),
             self.0.first_line_indent.into_into_dart().into_dart(),
             self.0.page_width_mm.into_into_dart().into_dart(),
             self.0.page_height_mm.into_into_dart().into_dart(),
@@ -1753,10 +1819,15 @@ impl SseEncode for crate::api::ir::IrBlock {
                 <i32>::sse_encode(3, serializer);
                 <Vec<crate::api::ir::IrBlock>>::sse_encode(children, serializer);
             }
-            crate::api::ir::IrBlock::Code { language, text } => {
+            crate::api::ir::IrBlock::Code {
+                language,
+                text,
+                tokens,
+            } => {
                 <i32>::sse_encode(4, serializer);
                 <Option<String>>::sse_encode(language, serializer);
                 <String>::sse_encode(text, serializer);
+                <Vec<crate::api::ir::IrCodeToken>>::sse_encode(tokens, serializer);
             }
             crate::api::ir::IrBlock::Divider { variant, label } => {
                 <i32>::sse_encode(5, serializer);
@@ -1824,6 +1895,16 @@ impl SseEncode for crate::api::ir::IrCell {
         <u32>::sse_encode(self.rowspan, serializer);
         <Option<String>>::sse_encode(self.align, serializer);
         <bool>::sse_encode(self.header, serializer);
+    }
+}
+
+impl SseEncode for crate::api::ir::IrCodeToken {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.text, serializer);
+        <Option<u32>>::sse_encode(self.color, serializer);
+        <bool>::sse_encode(self.bold, serializer);
+        <bool>::sse_encode(self.italic, serializer);
     }
 }
 
@@ -1916,6 +1997,16 @@ impl SseEncode for Vec<crate::api::ir::IrCell> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::ir::IrCell>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::ir::IrCodeToken> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::ir::IrCodeToken>::sse_encode(item, serializer);
         }
     }
 }
@@ -2014,9 +2105,8 @@ impl SseEncode for crate::api::pdf::PdfStyle {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.font_path, serializer);
-        <String>::sse_encode(self.font_family, serializer);
         <f64>::sse_encode(self.font_size_pt, serializer);
-        <f64>::sse_encode(self.line_spacing_em, serializer);
+        <f64>::sse_encode(self.line_spacing, serializer);
         <bool>::sse_encode(self.first_line_indent, serializer);
         <f64>::sse_encode(self.page_width_mm, serializer);
         <f64>::sse_encode(self.page_height_mm, serializer);
@@ -2259,6 +2349,7 @@ mod io {
                     crate::api::ir::IrBlock::Code {
                         language: ans.language.cst_decode(),
                         text: ans.text.cst_decode(),
+                        tokens: ans.tokens.cst_decode(),
                     }
                 }
                 5 => {
@@ -2317,6 +2408,17 @@ mod io {
                 rowspan: self.rowspan.cst_decode(),
                 align: self.align.cst_decode(),
                 header: self.header.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::ir::IrCodeToken> for wire_cst_ir_code_token {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::ir::IrCodeToken {
+            crate::api::ir::IrCodeToken {
+                text: self.text.cst_decode(),
+                color: self.color.cst_decode(),
+                bold: self.bold.cst_decode(),
+                italic: self.italic.cst_decode(),
             }
         }
     }
@@ -2397,6 +2499,16 @@ mod io {
             vec.into_iter().map(CstDecode::cst_decode).collect()
         }
     }
+    impl CstDecode<Vec<crate::api::ir::IrCodeToken>> for *mut wire_cst_list_ir_code_token {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::ir::IrCodeToken> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
     impl CstDecode<Vec<crate::api::ir::IrDoc>> for *mut wire_cst_list_ir_doc {
         // Codec=Cst (C-struct based), see doc to use other codecs
         fn cst_decode(self) -> Vec<crate::api::ir::IrDoc> {
@@ -2451,9 +2563,8 @@ mod io {
         fn cst_decode(self) -> crate::api::pdf::PdfStyle {
             crate::api::pdf::PdfStyle {
                 font_path: self.font_path.cst_decode(),
-                font_family: self.font_family.cst_decode(),
                 font_size_pt: self.font_size_pt.cst_decode(),
-                line_spacing_em: self.line_spacing_em.cst_decode(),
+                line_spacing: self.line_spacing.cst_decode(),
                 first_line_indent: self.first_line_indent.cst_decode(),
                 page_width_mm: self.page_width_mm.cst_decode(),
                 page_height_mm: self.page_height_mm.cst_decode(),
@@ -2514,6 +2625,21 @@ mod io {
         }
     }
     impl Default for wire_cst_ir_cell {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_ir_code_token {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                text: core::ptr::null_mut(),
+                color: core::ptr::null_mut(),
+                bold: Default::default(),
+                italic: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_ir_code_token {
         fn default() -> Self {
             Self::new_with_null_ptr()
         }
@@ -2585,9 +2711,8 @@ mod io {
         fn new_with_null_ptr() -> Self {
             Self {
                 font_path: core::ptr::null_mut(),
-                font_family: core::ptr::null_mut(),
                 font_size_pt: Default::default(),
-                line_spacing_em: Default::default(),
+                line_spacing: Default::default(),
                 first_line_indent: Default::default(),
                 page_width_mm: Default::default(),
                 page_height_mm: Default::default(),
@@ -2829,6 +2954,20 @@ mod io {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_fast_press_cst_new_list_ir_code_token(
+        len: i32,
+    ) -> *mut wire_cst_list_ir_code_token {
+        let wrap = wire_cst_list_ir_code_token {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_ir_code_token>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_fast_press_cst_new_list_ir_doc(len: i32) -> *mut wire_cst_list_ir_doc {
         let wrap = wire_cst_list_ir_doc {
             ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
@@ -2957,6 +3096,7 @@ mod io {
     pub struct wire_cst_IrBlock_Code {
         language: *mut wire_cst_list_prim_u_8_strict,
         text: *mut wire_cst_list_prim_u_8_strict,
+        tokens: *mut wire_cst_list_ir_code_token,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -3004,6 +3144,14 @@ mod io {
         rowspan: u32,
         align: *mut wire_cst_list_prim_u_8_strict,
         header: bool,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_ir_code_token {
+        text: *mut wire_cst_list_prim_u_8_strict,
+        color: *mut u32,
+        bold: bool,
+        italic: bool,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -3060,6 +3208,12 @@ mod io {
     }
     #[repr(C)]
     #[derive(Clone, Copy)]
+    pub struct wire_cst_list_ir_code_token {
+        ptr: *mut wire_cst_ir_code_token,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
     pub struct wire_cst_list_ir_doc {
         ptr: *mut wire_cst_ir_doc,
         len: i32,
@@ -3092,9 +3246,8 @@ mod io {
     #[derive(Clone, Copy)]
     pub struct wire_cst_pdf_style {
         font_path: *mut wire_cst_list_prim_u_8_strict,
-        font_family: *mut wire_cst_list_prim_u_8_strict,
         font_size_pt: f64,
-        line_spacing_em: f64,
+        line_spacing: f64,
         first_line_indent: bool,
         page_width_mm: f64,
         page_height_mm: f64,
