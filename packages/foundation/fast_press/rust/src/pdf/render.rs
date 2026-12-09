@@ -167,12 +167,31 @@ pub(crate) fn render_pdf(
                         }
                     }
 
-                    DrawOp::Image { x, y, w, h, image } => {
-                        if let Some(size) = Size::from_wh(w, h) {
-                            surface.push_transform(&Transform::from_translate(x, y));
-                            surface.draw_image(image, size);
-                            surface.pop();
-                        }
+                    DrawOp::Image {
+                        x,
+                        y,
+                        w,
+                        h,
+                        orientation,
+                        image,
+                    } => {
+                        let (raw_w, raw_h) = if orientation >= 5 { (h, w) } else { (w, h) };
+                        let Some(size) = Size::from_wh(raw_w, raw_h) else {
+                            continue;
+                        };
+                        let transform = match orientation {
+                            2 => Transform::from_row(-1.0, 0.0, 0.0, 1.0, x + w, y),
+                            3 => Transform::from_row(-1.0, 0.0, 0.0, -1.0, x + w, y + h),
+                            4 => Transform::from_row(1.0, 0.0, 0.0, -1.0, x, y + h),
+                            5 => Transform::from_row(0.0, 1.0, 1.0, 0.0, x, y),
+                            6 => Transform::from_row(0.0, 1.0, -1.0, 0.0, x + w, y),
+                            7 => Transform::from_row(0.0, -1.0, -1.0, 0.0, x + w, y + h),
+                            8 => Transform::from_row(0.0, -1.0, 1.0, 0.0, x, y + h),
+                            _ => Transform::from_translate(x, y),
+                        };
+                        surface.push_transform(&transform);
+                        surface.draw_image(image, size);
+                        surface.pop();
                     }
                 }
             }

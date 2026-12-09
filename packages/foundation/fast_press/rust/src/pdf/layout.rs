@@ -101,6 +101,7 @@ pub(crate) enum DrawOp {
         y: f32,
         w: f32,
         h: f32,
+        orientation: u8,
         image: KrillaImage,
     },
 }
@@ -909,13 +910,19 @@ impl<'a> Paginator<'a> {
         let Ok(bytes) = std::fs::read(path) else {
             return Ok(());
         };
+        let orientation = exif_orientation(&bytes);
         let Some(image) = decode_krilla_image(bytes) else {
             return Ok(());
         };
-        let (px_w, px_h) = image.size();
-        if px_w == 0 || px_h == 0 {
+        let (raw_w, raw_h) = image.size();
+        if raw_w == 0 || raw_h == 0 {
             return Ok(());
         }
+        let (px_w, px_h) = if orientation >= 5 {
+            (raw_h, raw_w)
+        } else {
+            (raw_w, raw_h)
+        };
 
         let pct = media_width_percent(width_percent) as f32 / 100.0;
         let aspect = px_h as f32 / px_w as f32;
@@ -933,6 +940,7 @@ impl<'a> Paginator<'a> {
             y,
             w: disp_w,
             h: disp_h,
+            orientation,
             image,
         });
         self.y += disp_h + self.font_size * 0.4;
@@ -1711,6 +1719,112 @@ fn collect_line_ops(
             &mut links,
         );
     }
+}
+
+pub(super) fn exif_orientation(bytes: &[u8]) -> u8 {
+    if bytes.starts_with(&[0xFF, 0xD8]) {
+        let mut pos = 2;
+        while pos + 2 <= bytes.len() {
+            while pos < bytes.len() && bytes[pos] == 0xFF {
+                pos += 1;
+            }
+            if pos >= bytes.len() {
+                break;
+            }
+            let marker = bytes[pos];
+            pos += 1;
+            if marker == 0xD9 || marker == 0xDA {
+                break;
+            }
+            if marker == 0x01 || (0xD0..=0xD8).contains(&marker) {
+                continue;
+            }
+            if pos + 2 > bytes.len() {
+                break;
+            }
+            let len = u16::from_be_bytes([bytes[pos], bytes[pos + 1]]) as usize;
+            if len < 2 || pos + len > bytes.len() {
+                break;
+            }
+            let payload = &bytes[pos + 2..pos + len];
+            if marker == 0xE1
+                && let Some(tiff) = payload.strip_prefix(b"Exif\0\0")
+                && let Some(ori) = parse_tiff_orientation(tiff)
+            {
+                return ori;
+            }
+            pos += len;
+        }
+    } else if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
+        let mut pos = 8;
+        while pos + 12 <= bytes.len() {
+            let len =
+                u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]])
+                    as usize;
+            let kind = &bytes[pos + 4..pos + 8];
+            let Some(data_end) = (pos + 8).checked_add(len) else {
+                break;
+            };
+            if data_end + 4 > bytes.len() {
+                break;
+            }
+            if kind == b"eXIf"
+                && let Some(ori) = parse_tiff_orientation(&bytes[pos + 8..data_end])
+            {
+                return ori;
+            }
+            if kind == b"IEND" {
+                break;
+            }
+            pos = data_end + 4;
+        }
+    }
+    1
+}
+
+fn parse_tiff_orientation(tiff: &[u8]) -> Option<u8> {
+    if tiff.len() < 8 {
+        return None;
+    }
+    let le = match &tiff[..2] {
+        b"II" => true,
+        b"MM" => false,
+        _ => return None,
+    };
+    let u16_at = |off: usize| -> Option<u16> {
+        let s: [u8; 2] = tiff.get(off..off + 2)?.try_into().ok()?;
+        Some(if le {
+            u16::from_le_bytes(s)
+        } else {
+            u16::from_be_bytes(s)
+        })
+    };
+    let u32_at = |off: usize| -> Option<u32> {
+        let s: [u8; 4] = tiff.get(off..off + 4)?.try_into().ok()?;
+        Some(if le {
+            u32::from_le_bytes(s)
+        } else {
+            u32::from_be_bytes(s)
+        })
+    };
+    if u16_at(2)? != 42 {
+        return None;
+    }
+    let ifd0 = u32_at(4)? as usize;
+    let count = u16_at(ifd0)? as usize;
+    for i in 0..count {
+        let entry = ifd0.checked_add(2)?.checked_add(i.checked_mul(12)?)?;
+        if entry + 12 > tiff.len() {
+            break;
+        }
+        if u16_at(entry)? == 0x0112 && u16_at(entry + 2)? == 3 && u32_at(entry + 4)? >= 1 {
+            let val = u16_at(entry + 8)?;
+            if (1..=8).contains(&val) {
+                return Some(val as u8);
+            }
+        }
+    }
+    None
 }
 
 fn decode_krilla_image(bytes: Vec<u8>) -> Option<KrillaImage> {

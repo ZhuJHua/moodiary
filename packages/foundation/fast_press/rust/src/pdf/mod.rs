@@ -1142,4 +1142,76 @@ mod tests {
             "PDF 应当写入 /Outlines 书签目录"
         );
     }
+
+    #[test]
+    fn exif_orientation_parses_both_endiannesses_and_swaps_portrait_dimensions() {
+        let with_exif = |ori: u16, little_endian: bool| {
+            let mut tiff = Vec::new();
+            let push16 = |buf: &mut Vec<u8>, v: u16| {
+                buf.extend_from_slice(&if little_endian {
+                    v.to_le_bytes()
+                } else {
+                    v.to_be_bytes()
+                });
+            };
+            let push32 = |buf: &mut Vec<u8>, v: u32| {
+                buf.extend_from_slice(&if little_endian {
+                    v.to_le_bytes()
+                } else {
+                    v.to_be_bytes()
+                });
+            };
+            tiff.extend_from_slice(if little_endian { b"II" } else { b"MM" });
+            push16(&mut tiff, 42);
+            push32(&mut tiff, 8);
+            push16(&mut tiff, 1);
+            push16(&mut tiff, 0x0112);
+            push16(&mut tiff, 3);
+            push32(&mut tiff, 1);
+            push16(&mut tiff, ori);
+            push16(&mut tiff, 0);
+            push32(&mut tiff, 0);
+
+            let seg_len = (2 + 6 + tiff.len()) as u16;
+            let mut jpg = Vec::with_capacity(fixture::TINY_JPEG.len() + seg_len as usize + 2);
+            jpg.extend_from_slice(&[0xFF, 0xD8, 0xFF, 0xE1]);
+            jpg.extend_from_slice(&seg_len.to_be_bytes());
+            jpg.extend_from_slice(b"Exif\0\0");
+            jpg.extend_from_slice(&tiff);
+            jpg.extend_from_slice(&fixture::TINY_JPEG[2..]);
+            jpg
+        };
+
+        let jpg_le6 = with_exif(6, true);
+        let jpg_be8 = with_exif(8, false);
+        assert_eq!(layout::exif_orientation(&jpg_le6), 6);
+        assert_eq!(layout::exif_orientation(&jpg_be8), 8);
+        assert_eq!(layout::exif_orientation(fixture::TINY_PNG), 1);
+
+        let dir = temp_dir("exif");
+        let path = dir.join("portrait6.jpg");
+        std::fs::write(&path, &jpg_le6).unwrap();
+
+        let plan = rendered_blocks(vec![IrBlock::Image {
+            path: path.to_string_lossy().into_owned(),
+            alt: None,
+            width_percent: Some(50),
+            is_external: false,
+        }]);
+        let (w, h, ori) = plan.pages[0]
+            .ops
+            .iter()
+            .find_map(|op| match op {
+                DrawOp::Image {
+                    w, h, orientation, ..
+                } => Some((*w, *h, *orientation)),
+                _ => None,
+            })
+            .expect("应当渲染带 EXIF 的图片");
+        assert_eq!(ori, 6);
+        assert!(
+            h > w,
+            "4x3 横像素在 EXIF=6 时应当按 3x4 竖屏排版：w={w}, h={h}"
+        );
+    }
 }
