@@ -138,7 +138,7 @@ class _Tile extends StatelessWidget {
               height: 48,
               alignment: .center,
               decoration: BoxDecoration(
-                color: panelGroupColor(context),
+                color: colors.fillTrack,
                 borderRadius: .circular(14),
               ),
               child: Icon(item.icon, size: 21, color: colors.text),

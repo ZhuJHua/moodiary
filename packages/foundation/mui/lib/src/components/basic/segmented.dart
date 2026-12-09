@@ -5,14 +5,27 @@ import 'package:mui/mui.dart';
 // independent segments fill with selected.
 class MSegmentGroup extends StatefulWidget {
   final double? height;
+
+  /// Track fill; defaults to [trackColor].
+  final Color? color;
+
+  /// Fill of selected segments; defaults to [MSegment.selectedColor].
+  final Color? selectedColor;
   final List<Widget> children;
 
   final bool _selectOnMove;
 
-  const MSegmentGroup({super.key, this.height, required this.children})
-    : _selectOnMove = false;
+  const MSegmentGroup({
+    super.key,
+    this.height,
+    this.color,
+    this.selectedColor,
+    required this.children,
+  }) : _selectOnMove = false;
   const MSegmentGroup._single({this.height, required this.children})
-    : _selectOnMove = true;
+    : color = null,
+      selectedColor = null,
+      _selectOnMove = true;
 
   static Color trackColor(BuildContext context) =>
       context.theme.colors.fillRaised;
@@ -132,6 +145,7 @@ class _MSegmentGroupState extends State<MSegmentGroup> {
                 node: _nodes[index],
                 radius: slotRadius,
                 single: single,
+                selectedColor: widget.selectedColor,
                 child: child,
               ),
             ),
@@ -147,7 +161,7 @@ class _MSegmentGroupState extends State<MSegmentGroup> {
         height: height,
         padding: EdgeInsets.all(padding),
         decoration: BoxDecoration(
-          color: MSegmentGroup.trackColor(context),
+          color: widget.color ?? MSegmentGroup.trackColor(context),
           borderRadius: radius,
         ),
         child: !single || chosen < 0
@@ -208,16 +222,19 @@ class _SegmentSlot extends InheritedWidget {
     required this.node,
     required this.radius,
     required this.single,
+    required this.selectedColor,
     required super.child,
   });
   final FocusNode node;
   final BorderRadius radius;
   final bool single;
+  final Color? selectedColor;
   @override
   bool updateShouldNotify(_SegmentSlot oldWidget) =>
       node != oldWidget.node ||
       radius != oldWidget.radius ||
-      single != oldWidget.single;
+      single != oldWidget.single ||
+      selectedColor != oldWidget.selectedColor;
 }
 
 class MSegment extends StatelessWidget {
@@ -271,7 +288,9 @@ class MSegment extends StatelessWidget {
         child: Container(
           alignment: .center,
           decoration: BoxDecoration(
-            color: selected && !single ? selectedColor(context) : null,
+            color: selected && !single
+                ? slot?.selectedColor ?? selectedColor(context)
+                : null,
             borderRadius: radius,
           ),
           child: IconTheme.merge(

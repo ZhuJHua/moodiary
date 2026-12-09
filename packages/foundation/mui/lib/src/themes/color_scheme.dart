@@ -87,6 +87,7 @@ MuiColors resolveColorScheme(
     fillStrong: fillStrong,
     fillStronger: stronger,
     fillRaised: gray(dark ? 4 : 2),
+    fillTrack: gray(4),
     raised: dark ? fill : background,
     overlay: (dark ? fillStrong : background).withValues(alpha: .9),
     onMedia: onMedia,

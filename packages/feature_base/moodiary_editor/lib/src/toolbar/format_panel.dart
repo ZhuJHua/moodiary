@@ -13,6 +13,7 @@ class FormatPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.theme.colors;
     final t = context.l10n.editor.toolbar;
     final typo = context.theme.typography;
     final marksEnabled = !state.inCodeBlock;
@@ -52,6 +53,8 @@ class FormatPanel extends StatelessWidget {
       gap: 12,
       children: [
         MSegmentGroup(
+          color: colors.fillTrack,
+          selectedColor: colors.thumb,
           height: 48,
           children: [
             MSegment(
@@ -73,6 +76,8 @@ class FormatPanel extends StatelessWidget {
               Expanded(
                 flex: 4,
                 child: MSegmentGroup(
+                  color: colors.fillTrack,
+                  selectedColor: colors.thumb,
                   children: [
                     mark(.bold, LucideIcons.bold, t.bold, .toggleBold),
                     mark(.italic, LucideIcons.italic, t.italic, .toggleItalic),
@@ -94,6 +99,8 @@ class FormatPanel extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: MSegmentGroup(
+                  color: colors.fillTrack,
+                  selectedColor: colors.thumb,
                   children: [
                     mark(
                       .highlight,
@@ -116,6 +123,8 @@ class FormatPanel extends StatelessWidget {
               Expanded(
                 flex: 3,
                 child: MSegmentGroup(
+                  color: colors.fillTrack,
+                  selectedColor: colors.thumb,
                   children: [
                     list(
                       .bullet,
@@ -141,6 +150,8 @@ class FormatPanel extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: MSegmentGroup(
+                  color: colors.fillTrack,
+                  selectedColor: colors.thumb,
                   children: [
                     MSegment(
                       onTap: state.canOutdent ? () => exec(.outdent) : null,
@@ -174,6 +185,8 @@ class FormatPanel extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: MSegmentGroup(
+                  color: colors.fillTrack,
+                  selectedColor: colors.thumb,
                   children: [
                     MSegment(
                       selected: state.block == .blockquote,
@@ -228,7 +241,7 @@ class _PanelButton extends StatelessWidget {
       child: Container(
         alignment: .center,
         decoration: BoxDecoration(
-          color: panelGroupColor(context),
+          color: colors.fillTrack,
           borderRadius: .circular(context.theme.radii.md),
         ),
         child: IconTheme.merge(

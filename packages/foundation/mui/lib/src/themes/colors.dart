@@ -73,6 +73,7 @@ class MuiColors with MuiValue {
     required this.fillStrong,
     required this.fillStronger,
     required this.fillRaised,
+    required this.fillTrack,
     required this.raised,
     required this.overlay,
     required this.onMedia,
@@ -113,6 +114,10 @@ class MuiColors with MuiValue {
   /// Group and track fill on raised surfaces (sheets, menus, popovers): the
   /// page groups' gray in light, one step above the raised surface in dark.
   final Color fillRaised;
+
+  /// Tracks and wells on a [fillSubtle] panel whose selection is a [thumb]
+  /// (the editor's format and insert panels).
+  final Color fillTrack;
   final Color raised;
   final Color overlay;
   final Color onMedia;
@@ -159,6 +164,7 @@ class MuiColors with MuiValue {
     Color? fillStrong,
     Color? fillStronger,
     Color? fillRaised,
+    Color? fillTrack,
     Color? raised,
     Color? overlay,
     Color? onMedia,
@@ -195,6 +201,7 @@ class MuiColors with MuiValue {
     fillStrong: fillStrong ?? this.fillStrong,
     fillStronger: fillStronger ?? this.fillStronger,
     fillRaised: fillRaised ?? this.fillRaised,
+    fillTrack: fillTrack ?? this.fillTrack,
     raised: raised ?? this.raised,
     overlay: overlay ?? this.overlay,
     onMedia: onMedia ?? this.onMedia,
@@ -233,6 +240,7 @@ class MuiColors with MuiValue {
     fillStrong: Color.lerp(a.fillStrong, b.fillStrong, t)!,
     fillStronger: Color.lerp(a.fillStronger, b.fillStronger, t)!,
     fillRaised: Color.lerp(a.fillRaised, b.fillRaised, t)!,
+    fillTrack: Color.lerp(a.fillTrack, b.fillTrack, t)!,
     raised: Color.lerp(a.raised, b.raised, t)!,
     overlay: Color.lerp(a.overlay, b.overlay, t)!,
     onMedia: Color.lerp(a.onMedia, b.onMedia, t)!,
@@ -272,6 +280,7 @@ class MuiColors with MuiValue {
     fillStrong,
     fillStronger,
     fillRaised,
+    fillTrack,
     raised,
     overlay,
     onMedia,
