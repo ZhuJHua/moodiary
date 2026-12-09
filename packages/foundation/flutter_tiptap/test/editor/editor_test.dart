@@ -1607,6 +1607,105 @@ void main() {
     await fc(ime, 'end');
   }, variant: ios);
 
+  testWidgets('iOS floating cursor preserves and lands within marked text', (
+    tester,
+  ) async {
+    final ime = FakeIme(tester);
+    final c = controller([paragraph('abcd'), paragraph('second')], position: 3);
+    final ed = (await mount(tester, c)).currentState!;
+    const marked = TextRange(start: 3, end: 5);
+    await ime.edit(text: 'ㄅㄆ', composing: marked);
+    await tester.pump();
+    final doc = c.state.doc, geometry = ed.geometry!;
+    final composition = c.lastTransaction!.metadata['composition'];
+    expect(composition, isNotNull);
+    expect((c.state.selection, c.composing), (ts(5), marked));
+
+    final sent = ime.sent.length;
+    await fc(ime, 'start');
+    await fc(ime, 'end');
+    expect(ime.sent, hasLength(sent));
+    expect((c.state.selection, c.composing), (ts(5), marked));
+
+    await tester.pump(ms(150));
+    const expanded = TextSelection(baseOffset: 3, extentOffset: 5);
+    ime.value = ime.value.copyWith(selection: expanded);
+    ed.debugApplyDeltas([
+      TextEditingDeltaNonTextUpdate(
+        oldText: ime.value.text,
+        selection: expanded,
+        composing: marked,
+      ),
+    ]);
+    expect(c.state.selection, ts(3, 5));
+
+    for (final (destination, landing) in [(2, 3), (4, 4), (11, 5)]) {
+      final start = c.state.selection;
+      await fc(ime, 'start');
+      await ime.edit(selectionOnly: true, caret: 2, composing: marked);
+      final origin = ed.debugFloatingCaret!.center;
+      final hit = at(geometry, destination);
+      await fc(ime, 'update', hit - at(geometry, start.head));
+      final floating = ed.debugFloatingCaret!.center;
+      expect((floating - origin).distance, greaterThan(1));
+      if (destination < marked.start) {
+        expect(floating.dx, lessThan(at(geometry, marked.start).dx));
+      }
+      if (destination > marked.end) {
+        expect(floating.dy, greaterThan(at(geometry, marked.end).dy));
+      }
+      expect((c.state.selection, c.composing), (start, marked));
+
+      await fc(ime, 'end');
+      expect((c.state.selection, c.composing), (ts(landing), marked));
+      expect(c.lastTransaction!.metadata['composition'], composition);
+      expect(c.state.doc, same(doc));
+      expect(
+        (ime.value.selection.extentOffset, ime.value.composing),
+        (landing, marked),
+      );
+
+      await ime.edit(selectionOnly: true, caret: 6, composing: marked);
+      expect((c.state.selection, c.composing), (ts(landing), marked));
+      expect(
+        (ime.value.selection.extentOffset, ime.value.composing),
+        (landing, marked),
+      );
+    }
+
+    await ime.edit(from: 3, to: 5, text: 'ㄇㄆ', composing: marked);
+    expect(c.state.doc.child(0).textContent, 'abㄇㄆcd');
+    expect(c.composing, marked);
+    expect(c.lastTransaction!.metadata['composition'], composition);
+  }, variant: ios);
+
+  testWidgets(
+    'iOS floating cursor forwards composing range changes and unmark',
+    (tester) async {
+      final ime = FakeIme(tester);
+      final c = controller([paragraph('abcd')], position: 3);
+      final ed = (await mount(tester, c)).currentState!;
+      const marked = TextRange(start: 3, end: 5);
+      const changed = TextRange(start: 4, end: 5);
+      await ime.edit(text: 'ㄅㄆ', composing: marked);
+      await tester.pump();
+
+      await fc(ime, 'start');
+      await ime.edit(selectionOnly: true, composing: changed);
+      expect(ed.debugFloatingCaret, isNull);
+      expect(c.composing, changed);
+      await fc(ime, 'end');
+
+      await fc(ime, 'start');
+      await ime.edit(selectionOnly: true);
+      expect(ed.debugFloatingCaret, isNull);
+      expect(c.composing, TextRange.empty);
+      expect(c.state.doc.child(0).textContent, 'abㄅㄆcd');
+      await fc(ime, 'end');
+    },
+    variant: ios,
+  );
+
   testWidgets('iOS floating cursor bounds, reversal, and H1 height', (
     tester,
   ) async {

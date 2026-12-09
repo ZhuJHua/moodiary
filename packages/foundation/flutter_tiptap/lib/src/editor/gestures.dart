@@ -20,9 +20,17 @@ extension _Gestures on TiptapEditorState {
     }
   }
 
-  void _selectSelection(m.Selection selection) {
+  void _selectSelection(m.Selection selection, {int? composition}) {
     _goalX = null;
-    widget.controller.setSelection(selection);
+    final controller = widget.controller;
+    if (composition == null) {
+      controller.setSelection(selection);
+    } else {
+      controller.apply(
+        controller.state.tr.setSelection(selection)
+          ..setMeta('composition', composition),
+      );
+    }
   }
 
   void _selectPosition(int position, {bool extend = false}) {

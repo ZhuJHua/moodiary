@@ -36,6 +36,11 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   bool get _floatingDragging => _floatingPreviousOffset != null;
   bool get _hasFloatingState =>
       _floatingDragging || _floatingDrainTimer != null;
+  int? get _activeComposition {
+    final marked = controller.composing;
+    return marked.isValid && !marked.isCollapsed ? _composition : null;
+  }
+
   TiptapController get controller => owner.widget.controller;
   bool get attached => _connection?.attached == true;
   @override
@@ -246,13 +251,18 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     ], fromPlatform: false);
   }
 
-  bool _isPureSelectionDeltaBatch(List<TextEditingDelta> deltas) =>
-      deltas.isNotEmpty &&
-      deltas.every(
-        (d) =>
-            d is TextEditingDeltaNonTextUpdate &&
-            (!d.composing.isValid || d.composing.isCollapsed),
-      );
+  bool _isPureSelectionDeltaBatch(List<TextEditingDelta> deltas) {
+    final composing = _value.composing;
+    final hasMarkedText = composing.isValid && !composing.isCollapsed;
+    return deltas.isNotEmpty &&
+        deltas.every(
+          (d) =>
+              d is TextEditingDeltaNonTextUpdate &&
+              (hasMarkedText
+                  ? d.oldText == _value.text && d.composing == composing
+                  : !d.composing.isValid || d.composing.isCollapsed),
+        );
+  }
 
   void _applyDeltas(
     List<TextEditingDelta> textEditingDeltas, {
@@ -856,7 +866,6 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
           return;
         }
         _clearFloatingCursor();
-        finishComposition();
         owner._hideContextMenu();
         owner._tapMenuTimer?.cancel();
         owner._tapMenuTimer = null;
@@ -872,7 +881,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         if (normalized is m.NodeSelection) {
           normalized = m.Selection.beside(doc, normalized.to);
         }
-        if (normalized != selection) {
+        if (normalized != selection && _activeComposition == null) {
           owner._selectSelection(normalized);
         }
         owner._reveal = false;
@@ -953,15 +962,22 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
       _floatingTarget = null;
       _floatingScrollOffset = null;
       if (target != null && identical(target.document, controller.state.doc)) {
-        _floatingSelection = target.selection;
+        final composition = _activeComposition;
+        final marked = controller.composing;
+        final selection = composition == null
+            ? target.selection
+            : m.TextSelection(
+                target.selection.head.clamp(marked.start, marked.end),
+              );
+        _floatingSelection = selection;
         _floatingDoc = target.document;
         _floatingDrainTimer?.cancel();
         _floatingDrainTimer = Timer(
           _floatingDrainDuration,
           _clearFloatingDrain,
         );
-        if (target.selection != controller.state.selection) {
-          owner._selectSelection(target.selection);
+        if (selection != controller.state.selection) {
+          owner._selectSelection(selection, composition: composition);
         }
         synchronize();
         if (_floatingDrainTimer != null) {
