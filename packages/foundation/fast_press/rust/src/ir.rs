@@ -172,7 +172,7 @@ pub fn code_lines(text: &str, tokens: &[IrCodeToken]) -> Vec<Vec<CodePiece>> {
             .split('\n')
             .map(|line| {
                 vec![CodePiece {
-                    text: line.to_string(),
+                    text: line.replace('\t', "    "),
                     color: DEFAULT_CODE_COLOR,
                     bold: false,
                     italic: false,
@@ -190,7 +190,7 @@ pub fn code_lines(text: &str, tokens: &[IrCodeToken]) -> Vec<Vec<CodePiece>> {
             }
             if !part.is_empty() {
                 lines.last_mut().unwrap().push(CodePiece {
-                    text: part.to_string(),
+                    text: part.replace('\t', "    "),
                     color,
                     bold: token.bold,
                     italic: token.italic,
@@ -245,16 +245,16 @@ mod tests {
 
     #[test]
     fn code_lines_splits_tokens_and_falls_back_to_plain_text() {
-        let plain = code_lines("a\n\nb", &[]);
+        let plain = code_lines("a\n\n\tb", &[]);
         assert_eq!(plain.len(), 3);
         assert_eq!(plain[0][0].text, "a");
         assert_eq!(plain[0][0].color, DEFAULT_CODE_COLOR);
         assert_eq!(plain[1][0].text, "");
-        assert_eq!(plain[2][0].text, "b");
+        assert_eq!(plain[2][0].text, "    b");
 
         let tokens = vec![
             IrCodeToken {
-                text: "// comment\nvoid ".into(),
+                text: "// comment\n\tvoid ".into(),
                 color: Some(0x6A737D),
                 bold: false,
                 italic: true,
@@ -272,7 +272,7 @@ mod tests {
         assert_eq!(lines[0][0].text, "// comment");
         assert!(lines[0][0].italic);
         assert_eq!(lines[1].len(), 2);
-        assert_eq!(lines[1][0].text, "void ");
+        assert_eq!(lines[1][0].text, "    void ");
         assert_eq!(lines[1][1].text, "main()");
         assert!(lines[1][1].bold);
         assert_eq!(lines[1][1].color, 0xD73A49);

@@ -890,9 +890,17 @@ mod tests {
     fn oversized_table_row_splits_across_pages_with_links() {
         let mut st = style();
         st.include_meta = false;
-        let mut cell_blocks: Vec<IrBlock> = (0..70)
+        let mut cell_blocks: Vec<IrBlock> = (0..45)
             .map(|i| fixture::text_para(&format!("tall cell paragraph {i}")))
             .collect();
+        cell_blocks.push(IrBlock::Code {
+            language: None,
+            text: (0..35)
+                .map(|i| format!("let line_{i} = {i};"))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            tokens: vec![],
+        });
         cell_blocks.push(fixture::para(vec![IrSpan {
             text: "tail-link".into(),
             href: Some("https://example.com/tail".into()),
@@ -932,16 +940,24 @@ mod tests {
                 "第 {p_idx} 页缺少续画的表格边框"
             );
             for op in &page.ops {
-                if let DrawOp::TextRun { baseline, text, .. } = op
-                    && !text.contains(" / ")
-                {
-                    assert!(
-                        *baseline <= content_bottom + 2.0,
-                        "第 {p_idx} 页文字不该越出页底：baseline={baseline}, bottom={content_bottom}"
-                    );
-                    if text.contains("tail-link") {
-                        tail_text_page = Some(p_idx);
+                match op {
+                    DrawOp::TextRun { baseline, text, .. } if !text.contains(" / ") => {
+                        assert!(
+                            *baseline <= content_bottom + 2.0,
+                            "第 {p_idx} 页文字不该越出页底：baseline={baseline}, bottom={content_bottom}"
+                        );
+                        if text.contains("tail-link") {
+                            tail_text_page = Some(p_idx);
+                        }
                     }
+                    DrawOp::Rect { y, h, .. } => {
+                        assert!(
+                            y + h <= content_bottom + 2.0,
+                            "第 {p_idx} 页矩形不该越出页底：bottom={}, content_bottom={content_bottom}",
+                            y + h
+                        );
+                    }
+                    _ => {}
                 }
             }
             for link in &page.links {
@@ -1038,5 +1054,92 @@ mod tests {
             .flat_map(|c| c.iter().map(|s| s.text.as_str()))
             .collect();
         assert_eq!(joined, text);
+    }
+
+    #[test]
+    fn layout_wraps_long_urls_sizes_wide_list_markers_and_builds_outline() {
+        let mut st = style();
+        st.page_width_mm = 90.0;
+        st.page_margin_mm = 10.0;
+        st.first_line_indent = false;
+        st.include_meta = false;
+
+        let long_url = format!("https://example.com/{}", "segment".repeat(14));
+        let docs = vec![fixture::doc(vec![
+            IrBlock::Heading {
+                level: 1,
+                spans: vec![fixture::sp("Chapter One")],
+            },
+            IrBlock::Heading {
+                level: 2,
+                spans: vec![fixture::sp("Section 1.1")],
+            },
+            fixture::para(vec![IrSpan {
+                text: long_url.clone(),
+                href: Some(long_url),
+                ..Default::default()
+            }]),
+            IrBlock::List {
+                ordered: true,
+                start: 99,
+                items: vec![
+                    fixture::item(vec![fixture::text_para("ninety-nine")], None),
+                    fixture::item(vec![fixture::text_para("one-hundred")], None),
+                    fixture::item(vec![fixture::text_para("item-101")], None),
+                ],
+            },
+        ])];
+
+        let (plan, pdf) = plan_for(&docs, &st);
+
+        let url_runs = plan.pages[0]
+            .ops
+            .iter()
+            .filter(|op| {
+                matches!(
+                    op,
+                    DrawOp::TextRun {
+                        color: [0x2B, 0x5C, 0xB8],
+                        ..
+                    }
+                )
+            })
+            .count();
+        assert!(
+            url_runs >= 2,
+            "超长 URL 应当自动换行，实际只有 {url_runs} 段"
+        );
+
+        let margin_pt = (st.page_margin_mm as f32) * (72.0 / 25.4);
+        let item_x = plan.pages[0]
+            .ops
+            .iter()
+            .find_map(|op| match op {
+                DrawOp::TextRun { x, text, .. } if text == "item-101" => Some(*x),
+                _ => None,
+            })
+            .unwrap();
+        let marker_x = plan.pages[0]
+            .ops
+            .iter()
+            .find_map(|op| match op {
+                DrawOp::TextRun { x, text, .. } if text == "101." => Some(*x),
+                _ => None,
+            })
+            .unwrap();
+        assert!(
+            item_x > margin_pt + st.font_size_pt as f32 * 1.6 && marker_x >= margin_pt - 0.5,
+            "三位序号列表应当自动扩宽缩进：margin={margin_pt}, marker_x={marker_x}, item_x={item_x}"
+        );
+
+        assert_eq!(plan.outline.len(), 2);
+        assert_eq!(plan.outline[0].level, 1);
+        assert_eq!(plan.outline[0].title, "Chapter One");
+        assert_eq!(plan.outline[1].level, 2);
+        assert_eq!(plan.outline[1].title, "Section 1.1");
+        assert!(
+            pdf.windows(b"/Outlines".len()).any(|w| w == b"/Outlines"),
+            "PDF 应当写入 /Outlines 书签目录"
+        );
     }
 }

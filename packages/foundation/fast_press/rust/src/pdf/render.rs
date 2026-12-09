@@ -6,11 +6,12 @@ use krilla::color::rgb;
 use krilla::destination::{Destination, XyzDestination};
 use krilla::geom::{PathBuilder, Point, Rect, Size, Transform};
 use krilla::num::NormalizedF32;
+use krilla::outline::{Outline, OutlineNode};
 use krilla::page::PageSettings;
 use krilla::paint::{Fill, FillRule, LineCap, LineJoin, Stroke, StrokeDash};
 
 use crate::pdf::FontPack;
-use crate::pdf::layout::{DrawOp, LinkTarget, RenderedPlan};
+use crate::pdf::layout::{DrawOp, LinkTarget, OutlineEntry, RenderedPlan};
 
 pub(crate) fn render_pdf(
     plan: RenderedPlan,
@@ -197,10 +198,42 @@ pub(crate) fn render_pdf(
         page.finish();
     }
 
+    if !plan.outline.is_empty() {
+        doc.set_outline(build_outline(plan.outline));
+    }
+
     if cancelled() {
         anyhow::bail!("cancelled");
     }
 
     doc.finish()
         .map_err(|err| anyhow!("生成 PDF 失败：{err:?}"))
+}
+
+fn build_outline(entries: Vec<OutlineEntry>) -> Outline {
+    let mut root = Outline::new();
+    let mut stack: Vec<(u8, OutlineNode)> = Vec::new();
+    for entry in entries {
+        while stack.last().is_some_and(|(lvl, _)| *lvl >= entry.level) {
+            let (_, node) = stack.pop().unwrap();
+            if let Some((_, parent)) = stack.last_mut() {
+                parent.push_child(node);
+            } else {
+                root.push_child(node);
+            }
+        }
+        let dest = XyzDestination::new(entry.page, Point::from_xy(0.0, entry.y));
+        stack.push((
+            entry.level,
+            OutlineNode::new(entry.title, dest).with_open(true),
+        ));
+    }
+    while let Some((_, node)) = stack.pop() {
+        if let Some((_, parent)) = stack.last_mut() {
+            parent.push_child(node);
+        } else {
+            root.push_child(node);
+        }
+    }
+    root
 }

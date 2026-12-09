@@ -7,7 +7,7 @@ use krilla::image::Image as KrillaImage;
 use krilla::text::{GlyphId, KrillaGlyph};
 use parley::{
     Alignment, AlignmentOptions, FontFamily, FontFamilyName, FontStyle, FontWeight, IndentOptions,
-    Layout, LayoutContext, LineHeight, StyleProperty, WhiteSpaceCollapse,
+    Layout, LayoutContext, LineHeight, OverflowWrap, StyleProperty, WhiteSpaceCollapse,
 };
 
 use crate::ir::{
@@ -36,11 +36,20 @@ const COLOR_HEADER_BG: [u8; 3] = [0xF6, 0xF8, 0xFA];
 const HEADING_SCALES: [f32; 6] = [1.8, 1.5, 1.3, 1.15, 1.05, 1.0];
 
 #[derive(Clone)]
+pub(crate) struct OutlineEntry {
+    pub(crate) level: u8,
+    pub(crate) title: String,
+    pub(crate) page: usize,
+    pub(crate) y: f32,
+}
+
+#[derive(Clone)]
 pub(crate) struct RenderedPlan {
     pub(crate) page_w: f32,
     pub(crate) page_h: f32,
     pub(crate) pages: Vec<PagePlan>,
     pub(crate) doc_start_pages: HashMap<String, usize>,
+    pub(crate) outline: Vec<OutlineEntry>,
 }
 
 #[derive(Clone, Default)]
@@ -219,6 +228,7 @@ struct Paginator<'a> {
     content_bottom: f32,
     paginated: bool,
     pages: Vec<PagePlan>,
+    outline: Vec<OutlineEntry>,
     y: f32,
 }
 
@@ -252,6 +262,7 @@ pub(crate) fn layout_document(
         content_bottom: content_y + content_h,
         paginated: true,
         pages: vec![PagePlan::default()],
+        outline: Vec::new(),
         y: content_y,
     };
 
@@ -290,6 +301,7 @@ pub(crate) fn layout_document(
         page_h,
         pages: paginator.pages,
         doc_start_pages,
+        outline: paginator.outline,
     })
 }
 
@@ -447,6 +459,17 @@ impl<'a> Paginator<'a> {
             .next()
             .map_or(heading_size * 1.3, |l| l.metrics().line_height);
         self.ensure_space(first_h + self.font_size * self.line_spacing);
+        if self.paginated {
+            let title = full.trim();
+            if !title.is_empty() {
+                self.outline.push(OutlineEntry {
+                    level: level.clamp(1, 6) as u8,
+                    title: title.to_string(),
+                    page: self.current_page_idx(),
+                    y: self.y,
+                });
+            }
+        }
         self.emit_layout_lines(&layout, &full, ctx.x)?;
         self.y += self.font_size * 0.35;
         Ok(())
@@ -459,7 +482,20 @@ impl<'a> Paginator<'a> {
         items: &[IrListItem],
         ctx: FlowCtx,
     ) -> Result<()> {
-        let indent = self.font_size * 1.6;
+        let indent = if ordered && !items.is_empty() {
+            let max_label = format!("{}.", start.saturating_add(items.len() as u32 - 1));
+            let (_, layout) = self.shape_plain(
+                &max_label,
+                self.font_size,
+                self.line_spacing,
+                f32::MAX,
+                ctx.default_color,
+                Alignment::Start,
+            );
+            (layout.width() + self.font_size * 0.45).max(self.font_size * 1.6)
+        } else {
+            self.font_size * 1.6
+        };
         let child_ctx = FlowCtx {
             x: ctx.x + indent,
             width: (ctx.width - indent).max(self.font_size * 2.0),
@@ -703,6 +739,7 @@ impl<'a> Paginator<'a> {
             builder.push_default(StyleProperty::WhiteSpaceCollapse(
                 WhiteSpaceCollapse::Preserve,
             ));
+            builder.push_default(StyleProperty::OverflowWrap(OverflowWrap::Anywhere));
             for (range, brush) in ranges {
                 if brush.bold {
                     builder.push(StyleProperty::FontWeight(FontWeight::BOLD), range.clone());
@@ -940,6 +977,7 @@ impl<'a> Paginator<'a> {
                 content_bottom: f32::MAX,
                 paginated: false,
                 pages: vec![PagePlan::default()],
+                outline: Vec::new(),
                 y: 0.0,
             };
 
@@ -1083,8 +1121,12 @@ impl<'a> Paginator<'a> {
             if slice_end < band_h {
                 let mut snapped = slice_end;
                 for bc in &band_cells {
-                    for &(ot, ob, _) in &bc.ops {
-                        if ot > slice_start + 1.0 && ot < snapped && ob > snapped {
+                    for &(ot, ob, ref op) in &bc.ops {
+                        if !matches!(op, DrawOp::Rect { .. })
+                            && ot > slice_start + 1.0
+                            && ot < snapped
+                            && ob > snapped
+                        {
                             snapped = ot;
                         }
                     }
@@ -1120,12 +1162,50 @@ impl<'a> Paginator<'a> {
                 let dy = page_y + bc.top + pad_y - slice_start;
                 let mut rem_ops = Vec::new();
                 for (ot, ob, mut op) in std::mem::take(&mut bc.ops) {
-                    if ot < slice_end {
-                        op.translate(bc.cx + pad_x, dy);
-                        page.ops.push(op);
-                    } else {
+                    if ot >= slice_end {
                         rem_ops.push((ot, ob, op));
+                        continue;
                     }
+                    if let DrawOp::Rect {
+                        x,
+                        y,
+                        w,
+                        h,
+                        fill,
+                        stroke,
+                    } = op
+                        && ob > slice_end
+                    {
+                        let clip_h = (slice_end - ot).max(0.0);
+                        if clip_h > 0.0 {
+                            page.ops.push(DrawOp::Rect {
+                                x: x + bc.cx + pad_x,
+                                y: y + dy,
+                                w,
+                                h: clip_h,
+                                fill,
+                                stroke,
+                            });
+                        }
+                        let rem_h = h - clip_h;
+                        if rem_h > 0.0 {
+                            rem_ops.push((
+                                slice_end,
+                                ob,
+                                DrawOp::Rect {
+                                    x,
+                                    y: y + clip_h,
+                                    w,
+                                    h: rem_h,
+                                    fill,
+                                    stroke,
+                                },
+                            ));
+                        }
+                        continue;
+                    }
+                    op.translate(bc.cx + pad_x, dy);
+                    page.ops.push(op);
                 }
                 bc.ops = rem_ops;
 
@@ -1241,6 +1321,7 @@ impl<'a> Paginator<'a> {
         builder.push_default(StyleProperty::WhiteSpaceCollapse(
             WhiteSpaceCollapse::Preserve,
         ));
+        builder.push_default(StyleProperty::OverflowWrap(OverflowWrap::Anywhere));
         if force_bold {
             builder.push_default(StyleProperty::FontWeight(FontWeight::BOLD));
         }
