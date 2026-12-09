@@ -1,4 +1,5 @@
 import 'package:fast_press/fast_press.dart';
+import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
 export 'package:fast_press/fast_press.dart'
@@ -15,6 +16,7 @@ export 'package:fast_press/fast_press.dart'
         IrBlock_Quote,
         IrBlock_Table,
         IrCell,
+        IrCodeToken,
         IrDividerVariant,
         IrRow,
         IrDoc,
@@ -59,10 +61,119 @@ class ExportDoc {
           : [p.latitude.toString(), p.longitude.toString(), p.name],
       tags: tags,
       categoryName: categoryName,
-      blocks: blocks,
+      blocks: _highlightBlocks(blocks),
     );
   }
 }
+
+List<IrCodeToken> highlightCodeTokens(String? language, String text) {
+  final resolved = resolveCodeLanguage(language);
+  if (resolved == null || text.isEmpty) return const [];
+
+  final renderer = _CodeTokenRenderer();
+  codeHighlighter.highlight(code: text, language: resolved).render(renderer);
+  return renderer.finish();
+}
+
+class _CodeTokenRenderer implements HighlightRenderer {
+  final List<TextStyle?> _styles = [];
+  final List<IrCodeToken> _tokens = [];
+  final StringBuffer _buf = StringBuffer();
+  int? _color;
+  bool _bold = false;
+  bool _italic = false;
+
+  @override
+  void openNode(DataNode node) {
+    final inherited = _styles.isEmpty ? null : _styles.last;
+    _styles.add(lightCodeTheme[node.scope] ?? inherited);
+  }
+
+  @override
+  void closeNode(DataNode node) {
+    _styles.removeLast();
+  }
+
+  @override
+  void addText(String text) {
+    final style = _styles.last;
+    final color = style?.color;
+    final rgb = color == null ? null : color.toARGB32() & 0xFFFFFF;
+    final bold = style?.fontWeight == FontWeight.bold;
+    final italic = style?.fontStyle == FontStyle.italic;
+    if (_buf.isNotEmpty &&
+        (rgb != _color || bold != _bold || italic != _italic)) {
+      _flush();
+    }
+    _color = rgb;
+    _bold = bold;
+    _italic = italic;
+    _buf.write(text);
+  }
+
+  List<IrCodeToken> finish() {
+    if (_buf.isNotEmpty) _flush();
+    return _tokens;
+  }
+
+  void _flush() {
+    _tokens.add(
+      IrCodeToken(
+        text: _buf.toString(),
+        color: _color,
+        bold: _bold,
+        italic: _italic,
+      ),
+    );
+    _buf.clear();
+  }
+}
+
+List<IrBlock> _highlightBlocks(List<IrBlock> blocks) => [
+  for (final block in blocks) _highlightBlock(block),
+];
+
+IrBlock _highlightBlock(IrBlock block) => switch (block) {
+  IrBlock_Code(:final language, :final text, :final tokens)
+      when tokens.isEmpty =>
+    IrBlock.code(
+      language: language,
+      text: text,
+      tokens: highlightCodeTokens(language, text),
+    ),
+  IrBlock_Quote(:final children) => IrBlock.quote(
+    children: _highlightBlocks(children),
+  ),
+  IrBlock_List(:final ordered, :final start, :final items) => IrBlock.list(
+    ordered: ordered,
+    start: start,
+    items: [
+      for (final item in items)
+        IrListItem(
+          children: _highlightBlocks(item.children),
+          checked: item.checked,
+        ),
+    ],
+  ),
+  IrBlock_Table(:final rows) => IrBlock.table(
+    rows: [
+      for (final row in rows)
+        IrRow(
+          cells: [
+            for (final cell in row.cells)
+              IrCell(
+                children: _highlightBlocks(cell.children),
+                colspan: cell.colspan,
+                rowspan: cell.rowspan,
+                align: cell.align,
+                header: cell.header,
+              ),
+          ],
+        ),
+    ],
+  ),
+  _ => block,
+};
 
 IrSpan irSpan(
   String text, {

@@ -137,6 +137,9 @@ abstract class FastPressLibApiImplPlatform
   IrCell dco_decode_ir_cell(dynamic raw);
 
   @protected
+  IrCodeToken dco_decode_ir_code_token(dynamic raw);
+
+  @protected
   IrDividerVariant dco_decode_ir_divider_variant(dynamic raw);
 
   @protected
@@ -159,6 +162,9 @@ abstract class FastPressLibApiImplPlatform
 
   @protected
   List<IrCell> dco_decode_list_ir_cell(dynamic raw);
+
+  @protected
+  List<IrCodeToken> dco_decode_list_ir_code_token(dynamic raw);
 
   @protected
   List<IrDoc> dco_decode_list_ir_doc(dynamic raw);
@@ -302,6 +308,9 @@ abstract class FastPressLibApiImplPlatform
   IrCell sse_decode_ir_cell(SseDeserializer deserializer);
 
   @protected
+  IrCodeToken sse_decode_ir_code_token(SseDeserializer deserializer);
+
+  @protected
   IrDividerVariant sse_decode_ir_divider_variant(SseDeserializer deserializer);
 
   @protected
@@ -324,6 +333,9 @@ abstract class FastPressLibApiImplPlatform
 
   @protected
   List<IrCell> sse_decode_list_ir_cell(SseDeserializer deserializer);
+
+  @protected
+  List<IrCodeToken> sse_decode_list_ir_code_token(SseDeserializer deserializer);
 
   @protected
   List<IrDoc> sse_decode_list_ir_doc(SseDeserializer deserializer);
@@ -461,6 +473,18 @@ abstract class FastPressLibApiImplPlatform
     final ans = wire.cst_new_list_ir_cell(raw.length);
     for (var i = 0; i < raw.length; ++i) {
       cst_api_fill_to_wire_ir_cell(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_ir_code_token> cst_encode_list_ir_code_token(
+    List<IrCodeToken> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_ir_code_token(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_ir_code_token(raw[i], ans.ref.ptr[i]);
     }
     return ans;
   }
@@ -631,9 +655,11 @@ abstract class FastPressLibApiImplPlatform
     if (apiObj is IrBlock_Code) {
       var pre_language = cst_encode_opt_String(apiObj.language);
       var pre_text = cst_encode_String(apiObj.text);
+      var pre_tokens = cst_encode_list_ir_code_token(apiObj.tokens);
       wireObj.tag = 4;
       wireObj.kind.Code.language = pre_language;
       wireObj.kind.Code.text = pre_text;
+      wireObj.kind.Code.tokens = pre_tokens;
       return;
     }
     if (apiObj is IrBlock_Divider) {
@@ -708,6 +734,17 @@ abstract class FastPressLibApiImplPlatform
   }
 
   @protected
+  void cst_api_fill_to_wire_ir_code_token(
+    IrCodeToken apiObj,
+    wire_cst_ir_code_token wireObj,
+  ) {
+    wireObj.text = cst_encode_String(apiObj.text);
+    wireObj.color = cst_encode_opt_box_autoadd_u_32(apiObj.color);
+    wireObj.bold = cst_encode_bool(apiObj.bold);
+    wireObj.italic = cst_encode_bool(apiObj.italic);
+  }
+
+  @protected
   void cst_api_fill_to_wire_ir_doc(IrDoc apiObj, wire_cst_ir_doc wireObj) {
     wireObj.id = cst_encode_String(apiObj.id);
     wireObj.time = cst_encode_String(apiObj.time);
@@ -751,9 +788,8 @@ abstract class FastPressLibApiImplPlatform
     wire_cst_pdf_style wireObj,
   ) {
     wireObj.font_path = cst_encode_String(apiObj.fontPath);
-    wireObj.font_family = cst_encode_String(apiObj.fontFamily);
     wireObj.font_size_pt = cst_encode_f_64(apiObj.fontSizePt);
-    wireObj.line_spacing_em = cst_encode_f_64(apiObj.lineSpacingEm);
+    wireObj.line_spacing = cst_encode_f_64(apiObj.lineSpacing);
     wireObj.first_line_indent = cst_encode_bool(apiObj.firstLineIndent);
     wireObj.page_width_mm = cst_encode_f_64(apiObj.pageWidthMm);
     wireObj.page_height_mm = cst_encode_f_64(apiObj.pageHeightMm);
@@ -960,6 +996,9 @@ abstract class FastPressLibApiImplPlatform
   void sse_encode_ir_cell(IrCell self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ir_code_token(IrCodeToken self, SseSerializer serializer);
+
+  @protected
   void sse_encode_ir_divider_variant(
     IrDividerVariant self,
     SseSerializer serializer,
@@ -985,6 +1024,12 @@ abstract class FastPressLibApiImplPlatform
 
   @protected
   void sse_encode_list_ir_cell(List<IrCell> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ir_code_token(
+    List<IrCodeToken> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_ir_doc(List<IrDoc> self, SseSerializer serializer);
@@ -1169,6 +1214,19 @@ class FastPressLibWire implements BaseWire {
       >('frbgen_fast_press_cst_new_list_ir_cell');
   late final _cst_new_list_ir_cell = _cst_new_list_ir_cellPtr
       .asFunction<ffi.Pointer<wire_cst_list_ir_cell> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_ir_code_token> cst_new_list_ir_code_token(int len) {
+    return _cst_new_list_ir_code_token(len);
+  }
+
+  late final _cst_new_list_ir_code_tokenPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_ir_code_token> Function(ffi.Int32)
+        >
+      >('frbgen_fast_press_cst_new_list_ir_code_token');
+  late final _cst_new_list_ir_code_token = _cst_new_list_ir_code_tokenPtr
+      .asFunction<ffi.Pointer<wire_cst_list_ir_code_token> Function(int)>();
 
   ffi.Pointer<wire_cst_list_ir_doc> cst_new_list_ir_doc(int len) {
     return _cst_new_list_ir_doc(len);
@@ -1630,6 +1688,8 @@ class FastPressLibWire implements BaseWire {
           >();
 }
 
+const int DEFAULT_CODE_COLOR = 2369838;
+
 typedef DartPort = ffi.Int64;
 typedef DartDartPort = int;
 typedef DartPostCObjectFnType =
@@ -1696,13 +1756,17 @@ final class wire_cst_IrBlock_Code extends ffi.Struct {
 
   external ffi.Pointer<wire_cst_list_prim_u_8_strict> text;
 
+  external ffi.Pointer<wire_cst_list_ir_code_token> tokens;
+
   static ffi.Pointer<wire_cst_IrBlock_Code> $allocate(
     ffi.Allocator $allocator, {
     required ffi.Pointer<wire_cst_list_prim_u_8_strict> language,
     required ffi.Pointer<wire_cst_list_prim_u_8_strict> text,
+    required ffi.Pointer<wire_cst_list_ir_code_token> tokens,
   }) => $allocator<wire_cst_IrBlock_Code>()
     ..ref.language = language
-    ..ref.text = text;
+    ..ref.text = text
+    ..ref.tokens = tokens;
 }
 
 final class wire_cst_IrBlock_Divider extends ffi.Struct {
@@ -1937,6 +2001,30 @@ final class wire_cst_ir_cell extends ffi.Struct {
     ..ref.header = header;
 }
 
+final class wire_cst_ir_code_token extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> text;
+
+  external ffi.Pointer<ffi.Uint32> color;
+
+  @ffi.Bool()
+  external bool bold;
+
+  @ffi.Bool()
+  external bool italic;
+
+  static ffi.Pointer<wire_cst_ir_code_token> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> text,
+    required ffi.Pointer<ffi.Uint32> color,
+    required bool bold,
+    required bool italic,
+  }) => $allocator<wire_cst_ir_code_token>()
+    ..ref.text = text
+    ..ref.color = color
+    ..ref.bold = bold
+    ..ref.italic = italic;
+}
+
 final class wire_cst_ir_doc extends ffi.Struct {
   external ffi.Pointer<wire_cst_list_prim_u_8_strict> id;
 
@@ -2087,6 +2175,21 @@ final class wire_cst_list_ir_cell extends ffi.Struct {
     ..ref.len = len;
 }
 
+final class wire_cst_list_ir_code_token extends ffi.Struct {
+  external ffi.Pointer<wire_cst_ir_code_token> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_ir_code_token> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_ir_code_token> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_ir_code_token>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
 final class wire_cst_list_ir_doc extends ffi.Struct {
   external ffi.Pointer<wire_cst_ir_doc> ptr;
 
@@ -2165,13 +2268,11 @@ final class wire_cst_list_prim_u_8_strict extends ffi.Struct {
 final class wire_cst_pdf_style extends ffi.Struct {
   external ffi.Pointer<wire_cst_list_prim_u_8_strict> font_path;
 
-  external ffi.Pointer<wire_cst_list_prim_u_8_strict> font_family;
-
   @ffi.Double()
   external double font_size_pt;
 
   @ffi.Double()
-  external double line_spacing_em;
+  external double line_spacing;
 
   @ffi.Bool()
   external bool first_line_indent;
@@ -2197,9 +2298,8 @@ final class wire_cst_pdf_style extends ffi.Struct {
   static ffi.Pointer<wire_cst_pdf_style> $allocate(
     ffi.Allocator $allocator, {
     required ffi.Pointer<wire_cst_list_prim_u_8_strict> font_path,
-    required ffi.Pointer<wire_cst_list_prim_u_8_strict> font_family,
     required double font_size_pt,
-    required double line_spacing_em,
+    required double line_spacing,
     required bool first_line_indent,
     required double page_width_mm,
     required double page_height_mm,
@@ -2210,9 +2310,8 @@ final class wire_cst_pdf_style extends ffi.Struct {
     required ffi.Pointer<wire_cst_list_prim_u_8_strict> attachment_label,
   }) => $allocator<wire_cst_pdf_style>()
     ..ref.font_path = font_path
-    ..ref.font_family = font_family
     ..ref.font_size_pt = font_size_pt
-    ..ref.line_spacing_em = line_spacing_em
+    ..ref.line_spacing = line_spacing
     ..ref.first_line_indent = first_line_indent
     ..ref.page_width_mm = page_width_mm
     ..ref.page_height_mm = page_height_mm

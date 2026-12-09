@@ -135,6 +135,7 @@ class TiptapToIr {
           .code(
             language: lang is String && lang.isNotEmpty ? lang : null,
             text: _plainText(node['content']),
+            tokens: const [],
           ),
         );
 

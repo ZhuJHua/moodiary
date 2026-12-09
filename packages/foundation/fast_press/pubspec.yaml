@@ -1,5 +1,5 @@
 name: fast_press
-description: "Renders the export IR to PDF via typst and to DOCX, in Rust (libfastpress)."
+description: "Renders the export IR to PDF (krilla + parley) and DOCX, in Rust (libfastpress)."
 version: 0.0.1
 publish_to: none
 

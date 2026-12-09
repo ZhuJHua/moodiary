@@ -26,8 +26,11 @@ sealed class IrBlock with _$IrBlock {
   }) = IrBlock_List;
   const factory IrBlock.quote({required List<IrBlock> children}) =
       IrBlock_Quote;
-  const factory IrBlock.code({String? language, required String text}) =
-      IrBlock_Code;
+  const factory IrBlock.code({
+    String? language,
+    required String text,
+    required List<IrCodeToken> tokens,
+  }) = IrBlock_Code;
   const factory IrBlock.divider({
     required IrDividerVariant variant,
     String? label,
@@ -89,6 +92,34 @@ class IrCell {
           rowspan == other.rowspan &&
           align == other.align &&
           header == other.header;
+}
+
+class IrCodeToken {
+  final String text;
+  final int? color;
+  final bool bold;
+  final bool italic;
+
+  const IrCodeToken({
+    required this.text,
+    this.color,
+    required this.bold,
+    required this.italic,
+  });
+
+  @override
+  int get hashCode =>
+      text.hashCode ^ color.hashCode ^ bold.hashCode ^ italic.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IrCodeToken &&
+          runtimeType == other.runtimeType &&
+          text == other.text &&
+          color == other.color &&
+          bold == other.bold &&
+          italic == other.italic;
 }
 
 enum IrDividerVariant { solid, dashed, dotted, double, wavy, text }
