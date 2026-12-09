@@ -11,20 +11,27 @@ import '../support/settle.dart';
 
 void main() {
   final schema = ft.Schema.standard();
-  final paragraph = TestNodes(schema).p;
-  ft.TiptapController controller(List<ft.Node> blocks, {int position = 1}) =>
-      ft.TiptapController(
-        state: ft.EditorState(
-          doc: schema.node('doc', content: blocks),
-          selection: ft.TextSelection(position),
-        ),
-      );
+  final nodes = TestNodes(schema);
+  final paragraph = nodes.p;
+  ft.TiptapController controller(
+    List<ft.Node> blocks, {
+    int position = 1,
+    ft.Selection? selection,
+  }) => ft.TiptapController(
+    state: ft.EditorState(
+      doc: schema.node('doc', content: blocks),
+      selection: selection ?? ft.TextSelection(position),
+    ),
+  );
+
   Future<GlobalKey<ft.TiptapEditorState>> mount(
     WidgetTester tester,
     ft.TiptapController controller, {
     bool readOnly = false,
     bool autofocus = true,
     ft.TiptapEditorStyle style = const ft.TiptapEditorStyle(),
+    Widget? header,
+    Map<String, ft.TiptapNodeViewBuilder> nodeViews = const {},
     ft.TiptapContextMenuBuilder? menu,
     bool systemMenu = false,
     ft.TiptapPasteText? onPasteText,
@@ -43,6 +50,8 @@ void main() {
           readOnly: readOnly,
           autofocus: autofocus,
           style: style,
+          header: header,
+          nodeViews: nodeViews,
           onPasteText: onPasteText,
           placeholder: 'Write…',
           contextMenuBuilder: menu,
@@ -1464,239 +1473,380 @@ void main() {
     );
   }
 
-  Future<void> floatingCursor(
-    FakeIme ime,
-    String state, [
-    Offset offset = Offset.zero,
-  ]) async {
-    final messenger = ime.tester.binding.defaultBinaryMessenger;
-    await messenger.handlePlatformMessage(
-      SystemChannels.textInput.name,
-      SystemChannels.textInput.codec.encodeMethodCall(
-        MethodCall('TextInputClient.updateFloatingCursor', [
-          ime.client!,
-          'FloatingCursorDragState.$state',
-          {'X': offset.dx, 'Y': offset.dy},
-        ]),
-      ),
+  const ios = TargetPlatformVariant({TargetPlatform.iOS});
+  Duration ms(int n) => Duration(milliseconds: n);
+  ft.Node hr() => schema.node('horizontalRule');
+  ft.TextSelection ts(int a, [int? b]) => ft.TextSelection(a, b);
+  Offset at(ft.TiptapGeometry g, int p) => g.caretRect(p).center;
+  Future<void> fc(FakeIme i, String s, [Offset o = Offset.zero]) async {
+    const ch = SystemChannels.textInput;
+    final call = MethodCall('TextInputClient.updateFloatingCursor', [
+      i.client!,
+      'FloatingCursorDragState.$s',
+      {'X': o.dx, 'Y': o.dy},
+    ]);
+    await i.tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      ch.name,
+      ch.codec.encodeMethodCall(call),
       (_) {},
     );
-    await ime.tester.pump();
+    await i.tester.pump();
   }
 
-  testWidgets(
-    'iOS floating cursor animates for 125 ms and applies native deltas',
-    (tester) async {
-      final ime = FakeIme(tester);
-      final c = controller([paragraph('abcdefghijk'), paragraph('second')]);
-      final key = await mount(tester, c);
-      final editor = key.currentState!;
-      final geometry = editor.geometry!;
-      final initialCaret = editor.debugCaret.rect!;
-      const target = 17;
-      final origin = geometry.caretRect(1).center;
-      expect(ime.value.text, '\u200babcdefghijk');
+  Future<void> drag(FakeIme i, Offset d, [int wait = 0]) async {
+    await fc(i, 'start');
+    await fc(i, 'update', d);
+    await fc(i, 'end');
+    if (wait > 0) await i.tester.pump(ms(wait));
+  }
 
-      await floatingCursor(ime, 'start');
-      expect(editor.debugFloatingCaret!.center, initialCaret.center);
-      expect(editor.debugCaret.opacity, 0);
-      const firstOffset = Offset(42.25, 0);
-      await floatingCursor(ime, 'update', firstOffset);
-      expect(
-        editor.debugFloatingCaret!.center,
-        initialCaret.center + firstOffset,
-      );
-      await floatingCursor(
-        ime,
-        'update',
-        geometry.caretRect(target).center - origin + const Offset(4, 2),
-      );
-      expect(c.state.selection, const ft.TextSelection(1));
-      final draggedCaret = editor.debugFloatingCaret!;
-      await floatingCursor(ime, 'end');
-      expect(editor.debugFloatingCaret, draggedCaret);
-      await tester.pump(const Duration(milliseconds: 80));
-      final returningCaret = editor.debugFloatingCaret!;
-      expect(returningCaret.width, lessThan(draggedCaret.width));
-      expect(returningCaret.center.dx, lessThan(draggedCaret.center.dx));
-      await ime.edit(selectionOnly: true, caret: 3);
-      await tester.pump(const Duration(milliseconds: 44));
-      expect(c.state.selection, const ft.TextSelection(3));
-      expect(editor.debugFloatingCaret, isNotNull);
-      expect(editor.debugCaret.opacity, 0);
-      expect(ime.value.text, '\u200babcdefghijk');
+  Future<void> tapAt(WidgetTester t, Offset local) async {
+    await t.tapAt(t.getTopLeft(find.byType(ft.TiptapEditor)) + local);
+    await t.pump();
+  }
 
-      // Flutter reports completion on the first frame past the duration.
-      await tester.pump(const Duration(milliseconds: 2));
-      expect(c.state.selection, const ft.TextSelection(target));
-      expect(editor.debugFloatingCaret, isNull);
-      expect(editor.debugCaret.opacity, 1);
-      expect(editor.debugCaret.rect!.left, geometry.caretRect(target).left);
-      expect(ime.value.text, '\u200bsecond');
-      expect(ime.value.selection.extentOffset, 4);
-      await ime.edit(text: '!');
-      expect(c.state.doc.child(1).textContent, 'sec!ond');
-      expect(c.state.selection, const ft.TextSelection(target + 1));
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
-  );
-
-  testWidgets(
-    'iOS floating cursor reverses at the viewport edge and commits its hit',
-    (tester) async {
-      final ime = FakeIme(tester);
-      final c = controller(List.generate(40, (_) => paragraph('abcdefghijk')));
-      final key = await mount(tester, c);
-      final editor = key.currentState!;
-      final geometry = editor.geometry!;
-      final viewport = geometry.viewportSize;
-      final outside = Offset(viewport.width + 140, viewport.height + 140);
-      await floatingCursor(ime, 'start');
-      await floatingCursor(ime, 'update', outside);
-      final pinned = editor.debugFloatingCaret!;
-      expect(pinned.right, closeTo(viewport.width, 0.001));
-      expect(pinned.bottom, closeTo(viewport.height, 0.001));
-
-      await floatingCursor(ime, 'update', outside + const Offset(20, 20));
-      expect(editor.debugFloatingCaret, pinned);
-      await floatingCursor(ime, 'update', outside + const Offset(16, 20));
-      expect(editor.debugFloatingCaret, pinned.shift(const Offset(-4, 0)));
-
-      final rawOffset = outside + const Offset(16, -20);
-      await floatingCursor(ime, 'update', rawOffset);
-      final visible = editor.debugFloatingCaret!;
-      expect(visible, pinned.shift(const Offset(-4, -40)));
-      final target = geometry.positionForOffset(visible.center);
-      expect(
-        geometry.positionForOffset(geometry.caretRect(1).center + rawOffset),
-        isNot(target),
-      );
-      await floatingCursor(ime, 'end');
-      expect(c.state.selection, const ft.TextSelection(1));
-      await tester.pump(const Duration(milliseconds: 126));
-      expect(c.state.selection, ft.TextSelection(target));
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
-  );
-
-  testWidgets(
-    'iOS floating cursor reduce motion skips interpolation but waits to commit',
-    (tester) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(disableAnimations: true);
-      addTearDown(
-        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
-      );
-      final ime = FakeIme(tester);
-      final c = controller([paragraph('abcdefghijk'), paragraph('second')]);
-      final key = await mount(tester, c);
-      final editor = key.currentState!;
-      expect(MediaQuery.disableAnimationsOf(editor.context), isTrue);
-      final geometry = editor.geometry!;
-      const target = 17;
-      final offset =
-          geometry.caretRect(target).center -
-          geometry.caretRect(1).center +
-          const Offset(4, 2);
-      await floatingCursor(ime, 'start');
-      await floatingCursor(ime, 'update', offset);
-      final released = editor.debugFloatingCaret!;
-      await floatingCursor(ime, 'end');
-      await tester.pump(const Duration(milliseconds: 124));
-      expect(editor.debugFloatingCaret, released);
-      expect(c.state.selection, const ft.TextSelection(1));
-
-      await tester.pump(const Duration(milliseconds: 2));
-      expect(editor.debugFloatingCaret, isNull);
-      expect(c.state.selection, const ft.TextSelection(target));
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
-  );
-
-  testWidgets(
-    'non-iOS floating cursor updates document selection immediately',
-    (tester) async {
-      final ime = FakeIme(tester);
-      final c = controller([paragraph('abcdefghijk')]);
-      final key = await mount(tester, c);
-      final editor = key.currentState!;
-      final geometry = editor.geometry!;
-      final offset =
-          geometry.caretRect(7).center - geometry.caretRect(1).center;
-      await floatingCursor(ime, 'start');
-      await floatingCursor(ime, 'update', offset);
-      expect(c.state.selection, const ft.TextSelection(7));
-      expect(editor.debugFloatingCaret, isNull);
-      await floatingCursor(ime, 'end');
-    },
-    variant: const TargetPlatformVariant({
-      TargetPlatform.android,
-      TargetPlatform.macOS,
-    }),
-  );
-
-  for (final interruption in [
-    'native text delta',
-    'document edit',
-    'new floating cursor',
-    'new pointer gesture',
-    'focus loss',
-    'dispose',
-  ]) {
-    testWidgets(
-      'iOS floating cursor cancels a pending commit on $interruption',
-      (tester) async {
-        final ime = FakeIme(tester);
-        final c = controller([paragraph('abcdefghijk')]);
-        final key = await mount(tester, c);
-        final geometry = key.currentState!.geometry!;
-        final offset =
-            geometry.caretRect(7).center - geometry.caretRect(1).center;
-        await floatingCursor(ime, 'start');
-        await floatingCursor(ime, 'update', offset);
-        await floatingCursor(ime, 'end');
-        await tester.pump(const Duration(milliseconds: 50));
-        expect(key.currentState!.debugFloatingCaret, isNotNull);
-        switch (interruption) {
-          case 'native text delta':
-            await ime.edit(text: '!');
-            expect(c.state.doc.child(0).textContent, '!abcdefghijk');
-          case 'document edit':
-            c.exec('insertText', {'text': '!'});
-            expect(c.state.doc.child(0).textContent, '!abcdefghijk');
-          case 'new floating cursor':
-            await floatingCursor(ime, 'start');
-          case 'new pointer gesture':
-            final position = geometry.caretRect(2).center;
-            await tester.tapAt(
-              tester.getTopLeft(find.byType(ft.TiptapEditor)) + position,
-            );
-          case 'focus loss':
-            FocusManager.instance.primaryFocus!.unfocus();
-          case 'dispose':
-            await tester.pumpWidget(const SizedBox.shrink());
-        }
-        await tester.pump();
-        if (interruption != 'new floating cursor') {
-          expect(key.currentState?.debugFloatingCaret, isNull);
-        }
-        final selection = c.state.selection;
-        expect(selection.head, isNot(7));
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(c.state.selection, selection);
-        if (interruption == 'new floating cursor') {
-          final nextOffset =
-              geometry.caretRect(4).center - geometry.caretRect(1).center;
-          await floatingCursor(ime, 'update', nextOffset);
-          await floatingCursor(ime, 'end');
-          await tester.pump(const Duration(milliseconds: 126));
-          expect(c.state.selection, const ft.TextSelection(4));
-          expect(key.currentState!.debugFloatingCaret, isNull);
-        }
-      },
-      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+  void selDelta(ft.TiptapEditorState ed, FakeIme i, String t, int a, int b) {
+    final s = TextSelection(baseOffset: a, extentOffset: b);
+    i.value = TextEditingValue(text: t, selection: s);
+    final d = TextEditingDeltaNonTextUpdate(
+      oldText: t,
+      selection: s,
+      composing: TextRange.empty,
     );
+    ed.debugApplyDeltas([d]);
   }
+
+  testWidgets('iOS floating cursor End commit, glide, fast edits, re-drag', (
+    tester,
+  ) async {
+    final ime = FakeIme(tester);
+    final c = controller([paragraph('abcdefghijk'), paragraph('second')]);
+    final ed = (await mount(tester, c)).currentState!, g = ed.geometry!;
+    await tester.pump(ms(1200));
+    expect(ed.debugCaret.timer, isTrue);
+    await fc(ime, 'start');
+    expect((ed.debugCaret.opacity, ed.debugCaret.timer), (0, false));
+    await fc(ime, 'update', at(g, 17) - at(g, 1) + const Offset(4, 2));
+    expect(c.state.selection, ts(1));
+    final dragged = ed.debugFloatingCaret!;
+    await fc(ime, 'end');
+    expect((c.state.selection, ime.value.text), (ts(17), '\u200bsecond'));
+    expect((ed.debugFloatingCaret, ed.debugCaret.timer), (null, true));
+    expect(ed.debugCaret.rect, dragged);
+    await tester.pump(ms(50));
+    expect(ed.debugCaret.rect!.width, lessThan(dragged.width));
+    await tester.pump(ms(55));
+    expect(ed.debugCaret.rect!.left, g.caretRect(17).left);
+
+    await drag(ime, at(g, 15) - at(g, 17), 50);
+    await ime.edit(text: '!');
+    expect(c.state.doc.child(1).textContent, 's!econd');
+    expect(c.state.selection, ts(16));
+    await drag(ime, at(g, 18) - at(g, 16), 50);
+    await iosBackspace(tester, ed);
+    expect(c.state.doc.child(1).textContent, 's!eond');
+    expect(c.state.selection, ts(17));
+    await drag(ime, at(g, 4) - at(g, 17), 50);
+    await fc(ime, 'start');
+    expect(ed.debugFloatingCaret!.center.dx, at(g, 4).dx);
+    expect(ed.debugFloatingCaret!.center.dy, lessThan(g.caretRect(17).top));
+    await fc(ime, 'update', at(g, 6) - at(g, 4));
+    await fc(ime, 'end');
+    expect(c.state.selection, ts(6));
+  }, variant: ios);
+
+  testWidgets('iOS floating cursor Reduce Motion and stale deltas', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final ime = FakeIme(tester);
+    final rest = [for (var i = 2; i < 40; i++) paragraph('l$i')];
+    final c = controller([
+      paragraph('abcdefghijk'),
+      paragraph('second'),
+      ...rest,
+    ]);
+    final ed = (await mount(tester, c)).currentState!, g = ed.geometry!;
+    await fc(ime, 'start');
+    await ime.edit(selectionOnly: true, caret: 4, queue: true);
+    await fc(ime, 'update', at(g, 17) - at(g, 1) + const Offset(4, 2));
+    await fc(ime, 'end');
+    expect((c.state.selection, ed.debugFloatingCaret), (ts(17), null));
+    expect(ed.debugCaret.rect!.left, g.caretRect(17).left);
+    await tester.pump(ms(50));
+    await ime.flush();
+    expect((c.state.selection, ime.value.text), (ts(17), '\u200bsecond'));
+    await ime.edit(selectionOnly: true, caret: 2);
+    expect(ime.value.selection.extentOffset, 4);
+    selDelta(ed, ime, '\u200bsecond', 1, 6);
+    expect(ime.value.selection, const TextSelection.collapsed(offset: 4));
+    await tapAt(tester, at(g, 4));
+    expect((c.state.selection, ime.value.text), (ts(4), '\u200babcdefghijk'));
+    expect(ime.value.selection.extentOffset, 4);
+
+    c.exec('toggleMark', {'type': 'bold'});
+    await fc(ime, 'start');
+    await ime.edit(selectionOnly: true, caret: 8);
+    await fc(ime, 'end');
+    expect((c.state.selection, ime.value.selection.extentOffset), (ts(4), 4));
+    expect(c.state.storedMarks?.any((m) => m.type == 'bold'), isTrue);
+    await tester.pump(ms(150));
+    await ime.edit(text: 'X');
+    await tester.pump();
+    expect(c.state.doc.resolve(5).nodeBefore!.marks.first.type, 'bold');
+
+    ed.scrollController.jumpTo(400);
+    await tester.pump();
+    await fc(ime, 'start');
+    await fc(ime, 'update', const Offset(10, 10));
+    await ime.edit(selectionOnly: true, caret: 2);
+    await tester.pump(ms(250));
+    expect(ed.scrollController.offset, 400);
+    await fc(ime, 'end');
+  }, variant: ios);
+
+  testWidgets('iOS floating cursor bounds, reversal, and H1 height', (
+    tester,
+  ) async {
+    const style = ft.TiptapEditorStyle();
+    const hdr = SizedBox(height: 80);
+    final ime = FakeIme(tester);
+    final h1 = schema.node(
+      'heading',
+      attrs: {'level': 1},
+      content: [schema.node('text', text: 'Big')],
+    );
+    final c = controller([h1, for (var i = 0; i < 40; i++) paragraph('l$i')]);
+    final key = await mount(tester, c, style: style, header: hdr);
+    final ed = key.currentState!, g = ed.geometry!, vp = g.viewportSize;
+    final dpr = tester.view.devicePixelRatio;
+    tester.view.viewInsets = FakeViewPadding(bottom: 250 * dpr);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+    final bottom = tester.view.physicalSize.height / dpr - 250;
+    final p1 = c.state.doc.blocks.positionAt(1);
+
+    await fc(ime, 'start');
+    final h1H = ed.debugFloatingCaret!.height;
+    final h1C = ed.debugFloatingCaret!.center;
+    await fc(ime, 'update', at(g, p1 + 2) - h1C + const Offset(20, 0));
+    expect(ed.debugFloatingCaret!.height, lessThan(h1H));
+    await fc(ime, 'update', Offset.zero);
+    expect(ed.debugFloatingCaret!.height, closeTo(h1H, 0.001));
+    await fc(ime, 'update', const Offset(0, -500));
+    expect(ed.debugFloatingCaret!.top, closeTo(style.padding.top + 80, 0.001));
+    await fc(ime, 'end');
+
+    c.setSelection(ts(p1 + 1));
+    await tester.pump();
+    final out = Offset(vp.width + 140, 1000);
+    await fc(ime, 'start');
+    await fc(ime, 'update', out);
+    final pinned = ed.debugFloatingCaret!;
+    expect(pinned.right, closeTo(vp.width, 0.001));
+    expect(pinned.bottom, closeTo(bottom, 0.001));
+    await fc(ime, 'update', out + const Offset(20, 20));
+    expect(ed.debugFloatingCaret, pinned);
+    await fc(ime, 'update', out + const Offset(16, -20));
+    final vis = ed.debugFloatingCaret!;
+    expect(vis, pinned.shift(const Offset(-4, -40)));
+    await fc(ime, 'end');
+    expect(c.state.selection, ts(g.positionForOffset(vis.center)));
+
+    ed.scrollController.jumpTo(style.padding.top + 150);
+    await tester.pump();
+    await fc(ime, 'start');
+    await fc(ime, 'update', const Offset(0, -500));
+    expect(ed.debugFloatingCaret!.top, closeTo(0, 0.001));
+    await fc(ime, 'end');
+  }, variant: ios);
+
+  testWidgets('iOS floating cursor Start normalization and UI cleanup', (
+    tester,
+  ) async {
+    final ime = FakeIme(tester);
+    final c = controller([paragraph('hello world')]);
+    Widget menu(BuildContext _, ft.TiptapContextMenuDetails _) =>
+        const Positioned(left: 10, top: 10, child: Text('Menu'));
+    final ed = (await mount(tester, c, menu: menu)).currentState!;
+    final pt = at(ed.geometry!, 3);
+    final hKey = find.byKey(const ValueKey('tiptap-handle-caret'));
+    final hFind = find.ancestor(
+      of: hKey,
+      matching: find.byType(AnimatedOpacity),
+    );
+    Future<void> dbl(int wait) async {
+      await tapAt(tester, pt);
+      await tester.pump(ms(100));
+      await tapAt(tester, pt);
+      await tester.pump(ms(wait));
+    }
+
+    await tapAt(tester, pt);
+    expect(tester.widget<AnimatedOpacity>(hFind).opacity, 1);
+    await fc(ime, 'start');
+    expect(tester.widget<AnimatedOpacity>(hFind).opacity, 0);
+    await fc(ime, 'end');
+    await dbl(450);
+    expect(find.text('Menu'), findsOneWidget);
+    final head = c.state.selection.head;
+    await fc(ime, 'start');
+    expect(find.text('Menu'), findsNothing);
+    expect(c.state.selection, ts(head));
+    await fc(ime, 'end');
+    await dbl(100);
+    await fc(ime, 'start');
+    await tester.pump(ms(400));
+    expect(find.text('Menu'), findsNothing);
+    await fc(ime, 'end');
+
+    c.replaceDocument(nodes.doc([paragraph('hello'), hr()]));
+    await tester.pump();
+    final doc = c.state.doc, p3 = at(ed.geometry!, 3);
+    for (final s in [ft.AllSelection(doc), ft.GapSelection(doc.content.size)]) {
+      c.setSelection(s);
+      await tester.pump();
+      await fc(ime, 'start');
+      expect(c.state.selection, ft.GapSelection(doc.content.size));
+      expect(ed.debugFloatingCaret!.height, inInclusiveRange(10, 50));
+      await fc(ime, 'update', p3 - ed.debugFloatingCaret!.center);
+      await fc(ime, 'end');
+      expect(c.state.selection, ts(3));
+    }
+  }, variant: ios);
+
+  testWidgets('iOS floating cursor atom drops, gap caret, Backspace', (
+    tester,
+  ) async {
+    final ime = FakeIme(tester);
+    final cells = [
+      nodes.cell([paragraph('top'), nodes.image('cell')]),
+      nodes.cell([hr()]),
+    ];
+    final tbl = nodes.table([schema.node('tableRow', content: cells)]);
+    final c = controller([
+      paragraph('before'),
+      nodes.image('tall'),
+      paragraph('mid'),
+      tbl,
+      nodes.image('end'),
+    ]);
+    Widget img(BuildContext _, ft.TiptapNodeView v) => SizedBox(
+      width: v.width,
+      height: v.node.attrs['src'] == 'tall' ? 300 : 40,
+    );
+    final nv = {'image': img};
+    final ed = (await mount(tester, c, nodeViews: nv)).currentState!;
+    final g = ed.geometry!;
+    final tall = c.state.doc.blocks.positionAt(1);
+    final end = c.state.doc.blocks.positionAt(4);
+    final tR = g.rowRect(tall), cR = g.rowRect(22);
+    final hR = g.rowRect(25), eR = g.rowRect(end);
+    const gap = ft.GapSelection.new;
+    final endGap = gap(c.state.doc.content.size);
+    for (final (pt, expected) in [
+      (Offset(tR.center.dx, tR.top + 8), ts(tall - 1)),
+      (Offset(tR.center.dx, tR.bottom - 8), ts(tall + 2)),
+      (Offset(cR.center.dx, cR.top + 4), ts(21)),
+      (Offset(cR.center.dx, cR.bottom - 4), gap(23)),
+      (Offset(hR.center.dx, hR.bottom - 2), gap(26)),
+      (Offset(eR.center.dx, eR.bottom - 4), endGap),
+    ]) {
+      c.setSelection(ts(1));
+      await tester.pump();
+      await fc(ime, 'start');
+      await fc(ime, 'update', pt - ed.debugFloatingCaret!.center);
+      expect(ed.debugFloatingCaret!.height, lessThan(50));
+      await fc(ime, 'end');
+      expect(c.state.selection, expected);
+    }
+    expect((ed.debugCaret.opacity, ed.debugCaret.timer), (1, true));
+    expect(ed.debugCaret.rect!.size, const Size(20, 2));
+    await tester.pump(ms(750));
+    expect(ed.debugCaret.opacity, lessThan(1));
+    await ime.edit(from: 1, to: 2, text: '');
+    expect(c.state.selection, ft.NodeSelection(c.state.doc, end));
+  }, variant: ios);
+
+  testWidgets('iOS empty-paragraph guard and external interruptions', (
+    tester,
+  ) async {
+    final ime = FakeIme(tester);
+    final c = controller([paragraph('first'), paragraph('')], position: 8);
+    final ed = (await mount(tester, c)).currentState!;
+    selDelta(ed, ime, '\u200b', 0, 1);
+    expect(c.state.selection, ts(8));
+    c.setSelection(ts(1));
+    await tester.pump();
+    selDelta(ed, ime, '\u200bfirst', 0, 6);
+    expect(c.state.selection, isA<ft.AllSelection>());
+
+    for (final k in ['tap', 'edit', 'replace', 'unfocus', 'dispose']) {
+      c.replaceDocument(nodes.doc([paragraph('abcdefghijk')]));
+      ed.requestKeyboard();
+      await tester.pump();
+      final g = ed.geometry!;
+      await fc(ime, 'start');
+      await fc(ime, 'update', at(g, 7) - at(g, 1));
+      switch (k) {
+        case 'tap':
+          await tapAt(tester, at(g, 2));
+        case 'edit':
+          c.exec('insertText', {'text': '!'});
+        case 'replace':
+          c.replaceDocument(nodes.doc([paragraph('new')]));
+        case 'unfocus':
+          FocusManager.instance.primaryFocus!.unfocus();
+        case 'dispose':
+          await tester.pumpWidget(const SizedBox.shrink());
+      }
+      await tester.pump();
+      if (k != 'dispose') expect(ed.debugFloatingCaret, isNull);
+      final sel = c.state.selection;
+      expect(sel.head, isNot(7));
+      if (k != 'unfocus' && k != 'dispose') {
+        await fc(ime, 'end');
+        expect(c.state.selection, sel);
+      }
+    }
+    final dIme = FakeIme(tester);
+    await mount(tester, controller([paragraph('a')]));
+    await drag(dIme, Offset.zero);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: ios);
+
+  const nonIos = TargetPlatformVariant({
+    TargetPlatform.android,
+    TargetPlatform.macOS,
+  });
+  testWidgets('non-iOS floating cursor and GapSelection Forward Delete', (
+    tester,
+  ) async {
+    final ime = FakeIme(tester);
+    final c = controller([paragraph('abcdefghijk')]);
+    final ed = (await mount(tester, c)).currentState!, g = ed.geometry!;
+    await fc(ime, 'start');
+    await fc(ime, 'update', at(g, 7) - at(g, 1));
+    expect((c.state.selection, ed.debugFloatingCaret), (ts(7), null));
+    await fc(ime, 'update', at(g, 4) - at(g, 1));
+    expect(c.state.selection, ts(4));
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pump();
+    ed.requestKeyboard();
+    await tester.pump();
+    await fc(ime, 'update', at(g, 9) - at(g, 1));
+    expect(c.state.selection, ts(4));
+
+    c.replaceDocument(nodes.doc([hr(), nodes.image('a')]));
+    c.setSelection(const ft.GapSelection(1));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pump();
+    expect(c.state.doc.childCount, 2);
+    expect(c.state.selection, ft.NodeSelection(c.state.doc, 1));
+  }, variant: nonIos);
 
   testWidgets('composition owns arrows and deletion until the IME commits', (
     tester,

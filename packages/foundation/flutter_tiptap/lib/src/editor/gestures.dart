@@ -2,6 +2,7 @@ part of '../editor.dart';
 
 extension _Gestures on TiptapEditorState {
   void _stopScrollOnDown(PointerDownEvent event) {
+    _input._clearFloatingCursor();
     // Touch drags are normally held by Scrollable before this listener runs.
     // Mouse/other presses may not be in its drag-device set: stop those here.
     if (!_scrollInputBlocked) return;
@@ -17,6 +18,11 @@ extension _Gestures on TiptapEditorState {
     for (final hold in holds) {
       hold.cancel();
     }
+  }
+
+  void _selectSelection(m.Selection selection) {
+    _goalX = null;
+    widget.controller.setSelection(selection);
   }
 
   void _selectPosition(int position, {bool extend = false}) {
@@ -145,7 +151,7 @@ extension _Gestures on TiptapEditorState {
   }
 
   void _pointerStarted(PointerDownEvent event) {
-    _input._cancelFloatingCommit();
+    _input._clearFloatingCursor();
     if (_render?._inChrome(_local(event.position)) == true) {
       _pointerDown = null;
       _pointerHit = null;

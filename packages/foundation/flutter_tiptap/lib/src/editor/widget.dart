@@ -420,8 +420,8 @@ class TiptapEditorState extends State<TiptapEditor>
           _tickerEnabled &&
           _focusNode.hasPrimaryFocus &&
           !widget.readOnly &&
-          selection is m.TextSelection &&
-          selection.empty,
+          (selection is m.GapSelection ||
+              selection is m.TextSelection && selection.empty),
       reduced: _reduceMotion,
     );
     _caret.activity();
@@ -462,7 +462,23 @@ class TiptapEditorState extends State<TiptapEditor>
   );
 
   @visibleForTesting
-  Rect? get debugFloatingCaret => _caret.enabled ? _caret.floatingRect : null;
+  Rect? get debugFloatingCaret => _caret.floatingRect;
+
+  Rect _floatingBounds(_RenderEditorViewport render) {
+    final view = View.of(context);
+    final available =
+        view.physicalSize.height / view.devicePixelRatio -
+        MediaQuery.viewInsetsOf(context).bottom -
+        render.localToGlobal(Offset.zero).dy;
+    final bottom = math.min(render.size.height, math.max(0.0, available));
+    final top = render._headerHeight > 0
+        ? (render._style.padding.top +
+                  render._headerHeight -
+                  render.scrollOffset)
+              .clamp(0.0, bottom)
+        : 0.0;
+    return Rect.fromLTRB(0, top, render.size.width, bottom);
+  }
 
   bool _revealAllowed({bool geometry = false}) =>
       widget.controller.state.selection is! m.NodeSelection &&
@@ -479,6 +495,11 @@ class TiptapEditorState extends State<TiptapEditor>
       _hideCaretHandle();
       _hideContextMenu();
     }
+    if (_input._hasFloatingState &&
+        (!identical(widget.controller.state.doc, _input._floatingDoc) ||
+            widget.controller.state.selection != _input._floatingSelection)) {
+      _input._clearFloatingCursor();
+    }
     _resetBlink();
     if (widget.controller.state.selection is! m.NodeSelection && _nodeFocused) {
       _nodeFocused = false;
@@ -486,7 +507,9 @@ class TiptapEditorState extends State<TiptapEditor>
     }
     _input.synchronize();
     if (!_revealAllowed()) _reveal = false;
-    _scheduleGeometry(reveal: _revealAllowed() && !_dragging);
+    _scheduleGeometry(
+      reveal: _revealAllowed() && !_dragging && !_input._floatingDragging,
+    );
     if (mounted) setState(() {});
   }
 
@@ -527,7 +550,10 @@ class TiptapEditorState extends State<TiptapEditor>
       _scheduleGeometry(reveal: true);
     }
     _viewportHeight = height;
-    if (!_revealAllowed(geometry: true)) _reveal = false;
+    if (!_revealAllowed(geometry: true) || _input._floatingDragging) {
+      _reveal = false;
+      _revealSnaps = false;
+    }
     if (_reveal && !_dragging && _lastRevealLayout != render.layoutGeneration) {
       _lastRevealLayout = render.layoutGeneration;
       _reveal = _revealCaret();

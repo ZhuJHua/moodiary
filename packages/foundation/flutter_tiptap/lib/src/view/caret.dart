@@ -15,13 +15,33 @@ class _CaretMotion extends ChangeNotifier {
   bool get running => _ticker.isActive;
 
   Rect? get floatingRect => _floatingRect;
+  bool get floating => _floatingRect != null;
 
-  set floatingRect(Rect? value) {
-    if (_floatingRect == value) return;
-    _floatingRect = value;
-    if (value == null) {
+  void _startTicker() {
+    if (_ticker.isActive) return;
+    _lastElapsed = 0;
+    _ticker.start();
+  }
+
+  void setFloating(Rect rect) {
+    _ticker.stop();
+    if (_floatingRect == rect) return;
+    _floatingRect = rect;
+    notifyListeners();
+  }
+
+  void clearFloating({bool animate = false}) {
+    if (_floatingRect == null) return;
+    if (animate) {
+      rect = _floatingRect;
+      _target = null;
+    }
+    _floatingRect = null;
+    if (enabled) {
+      _startTicker();
       activity();
     } else {
+      _ticker.stop();
       notifyListeners();
     }
   }
@@ -56,10 +76,7 @@ class _CaretMotion extends ChangeNotifier {
     enabled = value;
     _ticker.stop();
     opacity = value ? 1 : 0;
-    if (value) {
-      _lastElapsed = 0;
-      _ticker.start();
-    }
+    if (value && !floating) _startTicker();
     notifyListeners();
   }
 
@@ -70,6 +87,12 @@ class _CaretMotion extends ChangeNotifier {
   }
 
   void move(Rect target, Size viewport, {required bool snap}) {
+    if (floating) {
+      _target = target;
+      rect = target;
+      _movement = 100;
+      return;
+    }
     if (_target == target) {
       if (snap && rect != target) {
         rect = target;
@@ -113,7 +136,9 @@ class _CaretPainter extends CustomPainter {
     final floating = motion.floatingRect;
     final rect = floating ?? motion.rect;
     final opacity = floating == null ? motion.opacity : 0.75;
-    if (!motion.enabled || rect == null || opacity == 0) return;
+    if ((floating == null && !motion.enabled) || rect == null || opacity == 0) {
+      return;
+    }
     double pixel(double n) => (n * dpr).roundToDouble() / dpr;
     final paintedRect =
         floating ??

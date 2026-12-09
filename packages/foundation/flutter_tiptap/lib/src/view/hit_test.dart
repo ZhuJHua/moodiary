@@ -67,6 +67,10 @@ extension _ViewportHitTest on _RenderEditorViewport {
     return _lastCaretGeometry?.rect ?? caretRect(position);
   }
 
+  Rect _targetCaretRect(m.Selection selection) => selection is m.GapSelection
+      ? _gapCaretRect(selection.head)
+      : _textCaretGeometry(selection.head)?.rect ?? caretRect(selection.head);
+
   _CaretGeometry? _textCaretGeometry(int position) {
     if (_doc.rowCount == 0 || _heights == null) return null;
     final i = _indexForPosition(position), row = _row(i);
