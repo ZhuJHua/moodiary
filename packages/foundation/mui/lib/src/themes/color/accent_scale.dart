@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:mui/src/themes/color/oklab.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 
 const _black = 0xFF000000;
 const _white = 0xFFFFFFFF;
@@ -259,33 +260,9 @@ class AccentGenerator {
 
 List<int> grayScale(bool dark) => dark ? _darkGrays : _lightGrays;
 
-/// The Radix `gray` scale: 1-2 backgrounds, 3-5 component fills, 6-8 borders,
-/// 9-10 solid fills, 11-12 text.
-const _lightGrays = [
-  0xFFFCFCFC,
-  0xFFF9F9F9,
-  0xFFF0F0F0,
-  0xFFE8E8E8,
-  0xFFE0E0E0,
-  0xFFD9D9D9,
-  0xFFCECECE,
-  0xFFBBBBBB,
-  0xFF8D8D8D,
-  0xFF838383,
-  0xFF646464,
-  0xFF202020,
-];
-const _darkGrays = [
-  0xFF111111,
-  0xFF191919,
-  0xFF222222,
-  0xFF2A2A2A,
-  0xFF313131,
-  0xFF3A3A3A,
-  0xFF484848,
-  0xFF606060,
-  0xFF6E6E6E,
-  0xFF7B7B7B,
-  0xFFB4B4B4,
-  0xFFEEEEEE,
-];
+final _lightGrays = List<int>.unmodifiable(
+  radixGray.light.solid.map((c) => c.toARGB32()),
+);
+final _darkGrays = List<int>.unmodifiable(
+  radixGray.dark.solid.map((c) => c.toARGB32()),
+);

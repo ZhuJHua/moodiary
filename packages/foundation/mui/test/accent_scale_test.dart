@@ -22,7 +22,7 @@ final _seeds = <int>{
     radixIndigo,
     radixViolet,
   ])
-    template.light[8].toARGB32(),
+    template.light.solid[8].toARGB32(),
   for (final swatch in kAccentSwatches) swatch.toARGB32(),
   0xFFA72126,
   0xFFC2703A,

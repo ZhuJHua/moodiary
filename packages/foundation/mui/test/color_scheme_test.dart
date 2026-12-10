@@ -116,8 +116,9 @@ void main() {
             expect(seeded.status(status), neutral.status(status));
           }
         }
-        List<Color> steps(RadixScale scale) =>
-            brightness == Brightness.light ? scale.light : scale.dark;
+        List<Color> steps(RadixColor scale) => brightness == Brightness.light
+            ? scale.light.solid
+            : scale.dark.solid;
         expect(neutral.chartIncoming, steps(radixTeal)[8]);
         expect(neutral.chartOutgoing, steps(radixViolet)[8]);
         for (final level in [0.0, 0.5, 1.0]) {

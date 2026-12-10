@@ -18,7 +18,7 @@ final kAccentSwatches = List<Color>.unmodifiable([
     radixIndigo,
     radixViolet,
   ])
-    scale.light[8],
+    scale.light.solid[8],
 ]);
 
 @immutable
@@ -58,8 +58,9 @@ MuiColors resolveColorScheme(
   Color step(int n) => Color(scale.steps[n - 1]);
   final ink = text(step(11), step(12));
   final solid = scale.steps[8];
-  List<Color> mode(RadixScale scale) => dark ? scale.dark : scale.light;
-  MuiStatusColors status(RadixScale scale) {
+  List<Color> mode(RadixColor scale) =>
+      dark ? scale.dark.solid : scale.light.solid;
+  MuiStatusColors status(RadixColor scale) {
     final steps = mode(scale);
     final radixSolid = steps[8].toARGB32();
     final solid = solidForWhiteLabel(
