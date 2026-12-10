@@ -311,9 +311,7 @@ List<_ZipEntry> _readZipEntries(Uint8List bytes) {
   final endian = elf[5] == 1 ? Endian.little : Endian.big;
   final bd = ByteData.sublistView(elf);
 
-  final shoff = is64
-      ? bd.getUint64(0x28, endian)
-      : bd.getUint32(0x20, endian);
+  final shoff = is64 ? bd.getUint64(0x28, endian) : bd.getUint32(0x20, endian);
   final shentsize = bd.getUint16(is64 ? 0x3A : 0x2E, endian);
   final shnum = bd.getUint16(is64 ? 0x3C : 0x30, endian);
   final shstrndx = bd.getUint16(is64 ? 0x3E : 0x32, endian);

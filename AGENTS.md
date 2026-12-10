@@ -34,10 +34,10 @@ fvm dart tool/task.dart migrations     # drift schema snapshot + step-by-step mi
 fvm dart tool/task.dart gen            # gen-rust + i18n + pigeon
 
 # Lint & Test
-fvm dart tool/task.dart analyze        # generated-binding checks + layer checks + flutter analyze
-fvm dart tool/task.dart test           # affected packages only: changed vs --diff=<ref> (default: the merge-base with origin/develop, so the whole branch, plus uncommitted and untracked) plus transitive dependents; root pubspec change or --all runs everything (CI)
+fvm dart tool/task.dart analyze        # generated-binding checks + layer checks + dart format check (tracked files) + flutter analyze (whole repo; --diff=<ref> limits format and analyze to affected packages, as test does)
+fvm dart tool/task.dart test           # affected packages only: changed vs --diff=<ref> (default: the merge-base with origin/develop, plus uncommitted/untracked; commit ranges like HEAD^1..HEAD inspect committed diffs only) plus transitive dependents; files under a package's rust/ crate don't count; root config/tool/i18n changes or --all run everything
 fvm dart tool/task.dart test-mobile    # mobile/ only
-for d in packages/foundation/*/rust; do (cd "$d" && cargo clippy --all-targets -- -D warnings && cargo test); done
+for d in packages/foundation/*/rust; do (cd "$d" && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test); done
 
 # Release (run on develop, clean tree, in sync with origin)
 fvm dart tool/release.dart --bump patch     # prepare release/X.Y.Z PR (or explicit X.Y.Z)
@@ -46,7 +46,7 @@ fvm dart tool/release.dart ios-beta         # optional iOS-only TestFlight rebui
 fvm dart tool/release.dart ios-submit <N>   # submit TestFlight build N to App Store (--ref ios-fix/X.Y.Z)
 ```
 
-For full verification, use `test --all` alongside the analysis and Rust commands above. CI (`quality.yml`) groups these into Dart and Rust jobs; its `changes` job skips jobs unaffected by the PR paths.
+For full verification, use `test --all` alongside the analysis and Rust commands above. CI (`quality.yml`) skips draft PRs and runs once they are marked ready for review. On PRs the `Dart` job runs `analyze` and `test` with `--diff=HEAD^1..HEAD` (the merge commit's own changes; `--all` on `workflow_dispatch`), and the `Rust` job runs fmt, clippy and test over the changed crates one after another with a shared `CARGO_TARGET_DIR` (all six on `workflow_dispatch` or workflow edits).
 
 **Tests are one process**: one `flutter test` at the repo root over the affected packages' `test/` dirs, so hooks and the frontend compiler run once, not once per package.
 

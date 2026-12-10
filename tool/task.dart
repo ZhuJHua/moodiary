@@ -9,9 +9,15 @@ final bool _hasFvm = () {
   }
 }();
 
-Future<void> _run(String cmd, List<String> args, {String? cwd}) async {
+Future<int> _exec(
+  String cmd,
+  List<String> args, {
+  String? cwd,
+  String? echo,
+}) async {
   stdout.writeln(
-    '\$ ${[cmd, ...args].join(' ')}${cwd != null ? '  (cwd: $cwd)' : ''}',
+    '\$ ${echo ?? [cmd, ...args].join(' ')}'
+    '${cwd != null ? '  (cwd: $cwd)' : ''}',
   );
   final proc = await Process.start(
     cmd,
@@ -20,13 +26,71 @@ Future<void> _run(String cmd, List<String> args, {String? cwd}) async {
     mode: .inheritStdio,
     runInShell: Platform.isWindows,
   );
-  final code = await proc.exitCode;
+  return proc.exitCode;
+}
+
+Future<void> _run(
+  String cmd,
+  List<String> args, {
+  String? cwd,
+  String? echo,
+}) async {
+  final code = await _exec(cmd, args, cwd: cwd, echo: echo);
   if (code != 0) exit(code);
 }
 
 Future<void> _flutter(List<String> args, {String? cwd = 'mobile'}) => _hasFvm
     ? _run('fvm', ['flutter', ...args], cwd: cwd)
     : _run('flutter', args, cwd: cwd);
+
+Future<void> _dart(List<String> args, {String? echo}) => _hasFvm
+    ? _run('fvm', ['dart', ...args], echo: echo)
+    : _run('dart', args, echo: echo);
+
+/// Files git doesn't ignore: `dart format <dir>` would also walk
+/// `mobile/build/`.
+Future<void> _checkFormat(List<String>? dirs) async {
+  final files = (await _captureNul('git', [
+    'ls-files',
+    '--cached',
+    '--others',
+    '--exclude-standard',
+    '-z',
+    '--',
+    if (dirs == null) '*.dart' else ...[for (final dir in dirs) '$dir/*.dart'],
+  ])).toSet().where((f) => File(f).existsSync()).toList();
+  var failed = false;
+  for (final batch in _commandLineBatches(files)) {
+    final args = ['format', '--output=none', '--set-exit-if-changed', ...batch];
+    final echo = 'dart format --set-exit-if-changed（${batch.length} 个文件）';
+    final code = _hasFvm
+        ? await _exec('fvm', ['dart', ...args], echo: echo)
+        : await _exec('dart', args, echo: echo);
+    failed |= code != 0;
+  }
+  if (failed) exit(1);
+}
+
+/// cmd.exe (`runInShell` on Windows) caps a command line at 8191 characters.
+Iterable<List<String>> _commandLineBatches(List<String> args) sync* {
+  if (!Platform.isWindows) {
+    if (args.isNotEmpty) yield args;
+    return;
+  }
+  const budget = 6000;
+  var batch = <String>[];
+  var length = 0;
+  for (final arg in args) {
+    if (batch.isNotEmpty && length + arg.length + 3 > budget) {
+      yield batch;
+      batch = [];
+      length = 0;
+    }
+    batch.add(arg);
+    length += arg.length + 3;
+  }
+  if (batch.isNotEmpty) yield batch;
+}
 
 Future<List<String>> _capture(String cmd, List<String> args) async {
   final r = await Process.run(cmd, args, runInShell: Platform.isWindows);
@@ -35,6 +99,15 @@ Future<List<String>> _capture(String cmd, List<String> args) async {
     exit(r.exitCode);
   }
   return const LineSplitter().convert(r.stdout as String);
+}
+
+Future<List<String>> _captureNul(String cmd, List<String> args) async {
+  final r = await Process.run(cmd, args, runInShell: Platform.isWindows);
+  if (r.exitCode != 0) {
+    stderr.write(r.stderr);
+    exit(r.exitCode);
+  }
+  return (r.stdout as String).split('\x00').where((f) => f.isNotEmpty).toList();
 }
 
 Future<String> _branchBase() async {
@@ -54,17 +127,43 @@ Future<Map<String, String>> _packageDirs() async {
   };
 }
 
-Future<List<String>?> _affectedPackages(String ref) async {
+bool _triggersFullTest(String path) =>
+    path == 'pubspec.yaml' ||
+    path == 'pubspec.lock' ||
+    path == '.fvmrc' ||
+    path == '.github/workflows/quality.yml' ||
+    path.startsWith('third_party/') ||
+    path.startsWith('tool/') ||
+    path.startsWith('i18n/');
+
+Future<List<String>?> _affectedPackages(
+  String ref,
+  Map<String, String> dirs,
+) async {
+  // A range ignores the working tree, e.g. CI's edits to pubspec.yaml.
+  final isRange = ref.contains('..');
   final changed = {
-    ...await _capture('git', ['diff', '--name-only', ref]),
-    ...await _capture('git', ['ls-files', '--others', '--exclude-standard']),
-  }.where((f) => f.isNotEmpty).toList();
-  if (changed.any((f) => f == 'pubspec.yaml' || f == 'pubspec.lock')) {
-    stdout.writeln('根 pubspec 有改动，测试全仓。');
+    ...await _captureNul('git', [
+      'diff',
+      '--name-only',
+      '--no-renames',
+      '-z',
+      ref,
+    ]),
+    if (!isRange)
+      ...await _captureNul('git', [
+        'ls-files',
+        '--others',
+        '--exclude-standard',
+        '-z',
+      ]),
+  }.toList();
+  final fullTriggers = changed.where(_triggersFullTest).toList()..sort();
+  if (fullTriggers.isNotEmpty) {
+    stdout.writeln('公共配置或工具文件有改动（${fullTriggers.join(', ')}），检查全仓。');
     return null;
   }
 
-  final dirs = await _packageDirs();
   final graph =
       (jsonDecode((await _capture('melos', ['list', '--graph'])).join())
               as Map<String, dynamic>)
@@ -73,6 +172,8 @@ Future<List<String>?> _affectedPackages(String ref) async {
   final direct = <String>{};
   for (final f in changed) {
     for (final e in dirs.entries) {
+      // Covered by cargo; Dart tests never load the native library.
+      if (f.startsWith('${e.value}/rust/')) continue;
       if (f.startsWith('${e.value}/')) direct.add(e.key);
     }
   }
@@ -94,6 +195,39 @@ Future<List<String>?> _affectedPackages(String ref) async {
     '受影响的包（含依赖方）：${result.isEmpty ? '无' : result.join(', ')}',
   );
   return result;
+}
+
+/// `packages` is null for the whole repo, otherwise the packages changed
+/// since `--diff=<ref>` (default: merge-base with origin/develop) plus their
+/// dependents.
+Future<
+  ({
+    Map<String, String> dirs,
+    List<String>? packages,
+    String? ref,
+    List<String> rest,
+  })
+>
+_scope(List<String> args, {required bool wholeRepoByDefault}) async {
+  var all = false;
+  String? diff;
+  final rest = <String>[];
+  for (final a in args) {
+    if (a == '--all') {
+      all = true;
+    } else if (a.startsWith('--diff=')) {
+      diff = a.substring('--diff='.length);
+    } else {
+      rest.add(a);
+    }
+  }
+  final dirs = await _packageDirs();
+  if (all || (diff == null && wholeRepoByDefault)) {
+    return (dirs: dirs, packages: null, ref: null, rest: rest);
+  }
+  final ref = diff ?? await _branchBase();
+  final packages = await _affectedPackages(ref, dirs);
+  return (dirs: dirs, packages: packages, ref: ref, rest: rest);
 }
 
 const _frbPkgDirs = [
@@ -155,7 +289,7 @@ Future<void> _genRust() async {
   }
 }
 
-Future<void> _checkLayers() => _run('fvm', ['dart', 'tool/check_layers.dart']);
+Future<void> _checkLayers() => _dart(['tool/check_layers.dart']);
 
 const _slangPkgDirs = [
   'packages/core/moodiary_i18n',
@@ -204,42 +338,40 @@ final Map<String, Future<void> Function(List<String> rest)> _tasks = {
   'build-ios': (rest) async {
     await _flutter(['build', 'ios', ...rest]);
   },
-  'analyze': (_) async {
-    await _run('dart', ['tool/check_generated.dart']);
+  'analyze': (rest) async {
+    await _dart(['tool/check_generated.dart']);
     await _checkLayers();
-    await _run('fvm', ['flutter', 'analyze']);
+    final scope = await _scope(rest, wholeRepoByDefault: true);
+    final packages = scope.packages;
+    if (packages != null && packages.isEmpty) {
+      stdout.writeln('相对 ${scope.ref} 没有受影响的包，跳过格式检查和 flutter analyze。');
+      return;
+    }
+    final dirs = packages == null
+        ? null
+        : [for (final name in packages) scope.dirs[name]!];
+    await _checkFormat(dirs);
+    await _flutter(['analyze', ...?dirs, ...scope.rest], cwd: null);
   },
   'check-layers': (_) => _checkLayers(),
   'deps': (rest) => _run('fvm', ['dart', 'tool/dep_graph.dart', ...rest]),
   'test': (rest) async {
-    var all = false;
-    String? diff;
-    final flutterArgs = <String>[];
-    for (final a in rest) {
-      if (a == '--all') {
-        all = true;
-      } else if (a.startsWith('--diff=')) {
-        diff = a.substring('--diff='.length);
-      } else {
-        flutterArgs.add(a);
-      }
-    }
-    diff ??= await _branchBase();
-    final scopes = all ? null : await _affectedPackages(diff);
-    if (scopes != null && scopes.isEmpty) {
-      stdout.writeln('相对 $diff 没有受影响的包，跳过测试。');
+    final scope = await _scope(rest, wholeRepoByDefault: false);
+    final packages = scope.packages;
+    if (packages != null && packages.isEmpty) {
+      stdout.writeln('相对 ${scope.ref} 没有受影响的包，跳过测试。');
       return;
     }
-    final dirs = await _packageDirs();
+    final dirs = scope.dirs;
     final testDirs = [
-      for (final name in (scopes ?? dirs.keys.toList())..sort())
+      for (final name in (packages ?? dirs.keys.toList())..sort())
         if (Directory('${dirs[name]}/test').existsSync()) '${dirs[name]}/test',
     ];
     if (testDirs.isEmpty) {
       stdout.writeln('受影响的包里没有测试，跳过。');
       return;
     }
-    await _flutter(['test', ...testDirs, ...flutterArgs], cwd: null);
+    await _flutter(['test', ...testDirs, ...scope.rest], cwd: null);
   },
   'test-mobile': (rest) => _flutter(['test', ...rest]),
   'build-runner': (_) async {

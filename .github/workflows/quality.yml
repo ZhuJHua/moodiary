@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [ develop ]
+    # Jobs skip drafts; ready_for_review runs them once the PR is ready.
+    types: [ opened, synchronize, reopened, ready_for_review ]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -15,44 +17,80 @@ permissions:
 jobs:
   changes:
     name: Changes
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    permissions:
-      pull-requests: read
+    timeout-minutes: 5
     outputs:
       dart: ${{ steps.scope.outputs.dart }}
       rust: ${{ steps.scope.outputs.rust }}
+      crates: ${{ steps.scope.outputs.crates }}
+      scope: ${{ steps.scope.outputs.scope }}
     steps:
-      - name: Scope
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      - name: Detect changes
         id: scope
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          if [ -z "$PR_NUMBER" ]; then
-            printf '%s\n' dart=true rust=true | tee -a "$GITHUB_OUTPUT"
+          all_crates() {
+            for d in packages/foundation/*/rust/; do
+              d=${d#packages/foundation/}
+              printf '%s\n' "${d%%/*}"
+            done
+          }
+          # $1: dart, $2: task.dart scope; crate names on stdin.
+          emit() {
+            crates=$(sort -u | jq -Rsc 'split("\n") | map(select(length > 0))')
+            rust=true
+            [ "$crates" = "[]" ] && rust=false
+            printf '%s\n' "dart=$1" "rust=$rust" "crates=$crates" "scope=$2" \
+              | tee -a "$GITHUB_OUTPUT"
+          }
+          # The checkout is the merge commit, so HEAD^1 is the base.
+          if [ "${{ github.event_name }}" != "pull_request" ] \
+            || ! git rev-parse --verify --quiet HEAD^2 >/dev/null; then
+            all_crates | emit true --all
             exit 0
           fi
-          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
-            --jq '.[] | .filename, (.previous_filename // empty)')
-          dart=false rust=false
-          while IFS= read -r f; do
+          files=$(mktemp)
+          crates=$(mktemp)
+          trap 'rm -f "$files" "$crates"' EXIT
+          git diff --name-only --no-renames -z HEAD^1..HEAD >"$files"
+          dart=false
+          while IFS= read -r -d '' f; do
+            [ -z "$f" ] && continue
             case $f in
-              .github/workflows/quality.yml) dart=true rust=true ;;
-              packages/foundation/*/rust/*) dart=true rust=true ;;
+              .github/workflows/quality.yml) dart=true; all_crates >>"$crates" ;;
+              # Dart still runs check_generated (FRB / toolchain pins).
+              packages/foundation/*/rust/*)
+                dart=true
+                c=${f#packages/foundation/}
+                c=${c%%/*}
+                # Skip crates the PR deletes.
+                [ -f "packages/foundation/$c/rust/Cargo.toml" ] && printf '%s\n' "$c" >>"$crates"
+                ;;
               *.md | docs/* | res/* | .github/* | .vscode/* | LICENSE | .mcp.json) ;;
               *) dart=true ;;
             esac
-          done <<<"$files"
-          printf '%s\n' "dart=$dart" "rust=$rust" | tee -a "$GITHUB_OUTPUT"
+          done <"$files"
+          emit "$dart" --diff=HEAD^1..HEAD <"$crates"
 
   dart:
     name: Dart
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.dart == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.dart == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Empty when `changes` failed: check everything.
+      SCOPE: ${{ needs.changes.outputs.scope || '--all' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
 
       - name: Read Flutter version
         id: fv
@@ -63,19 +101,13 @@ jobs:
         with:
           flutter-version: ${{ steps.fv.outputs.version }}
 
-      - name: Set up Melos (bootstrap)
+      - name: Bootstrap Melos
         uses: bluefireteam/melos-action@v3
         with:
           melos-version: 8.10.1
 
-      - name: Check generated bindings
-        run: dart tool/check_generated.dart
-
       - name: Analyze
-        run: flutter analyze
-
-      - name: Check layer dependencies
-        run: dart tool/check_layers.dart
+        run: dart tool/task.dart analyze "$SCOPE"
 
       - name: Skip Rust build hooks
         run: |
@@ -84,26 +116,68 @@ jobs:
           done
 
       - name: Test
-        run: dart tool/task.dart test --all
+        # package:test defaults to half the cores.
+        run: dart tool/task.dart test "$SCOPE" --concurrency="$(nproc)"
 
   rust:
     name: Rust
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.rust == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.rust == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Empty when `changes` failed: check every crate.
+      CRATES: ${{ needs.changes.outputs.crates }}
+      # Shared so dependencies common to several crates build once.
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-
-      - name: Clippy + Test (all six native packages)
-        working-directory: packages/foundation
+      - name: Install Rust
+        id: toolchain
         run: |
-          for d in */rust; do
-            echo "== $d"
-            (cd "$d" && cargo clippy --all-targets -- -D warnings && cargo test)
-          done
+          channels=$(sed -n 's/^channel = "\(.*\)"/\1/p' packages/foundation/*/rust/rust-toolchain.toml | sort -u)
+          if [ "$(printf '%s\n' "$channels" | grep -c .)" != 1 ]; then
+            echo "The crates' rust-toolchain.toml must pin one channel, found: $channels" >&2
+            exit 1
+          fi
+          rustup toolchain install "$channels" --profile minimal \
+            --component clippy --component rustfmt
+          # Overrides rust-toolchain.toml, so rustup skips its mobile/desktop targets.
+          echo "RUSTUP_TOOLCHAIN=$channels" >> "$GITHUB_ENV"
+
+      # Every step checks all crates, so one failure doesn't hide others.
+      - name: Format
+        run: &each-crate |
+          if [ -n "$CRATES" ]; then
+            crates=$(jq -r '.[]' <<<"$CRATES")
+          else
+            crates=$(cd packages/foundation && for d in */rust/; do echo "${d%%/*}"; done)
+          fi
+          failed=()
+          while IFS= read -r c; do
+            echo "::group::$c"
+            (cd "packages/foundation/$c/rust" && eval "$CMD") || failed+=("$c")
+            echo "::endgroup::"
+          done <<<"$crates"
+          if [ ${#failed[@]} -gt 0 ]; then
+            for c in "${failed[@]}"; do echo "::error title=$c::$CMD failed in $c"; done
+            exit 1
+          fi
+        env:
+          CMD: cargo fmt --check
+
+      - name: Clippy
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: *each-crate
+        env:
+          CMD: cargo clippy --all-targets -- -D warnings
+
+      - name: Test
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: *each-crate
+        env:
+          CMD: cargo test
