@@ -138,7 +138,7 @@ class _MFabState extends State<MFab> with SingleTickerProviderStateMixin {
     final foreground = !enabled
         ? theme.disabledForeground
         : primary
-        ? colors.onAccent
+        ? colors.onPrimary
         : colors.text;
     const elevation = 6.0;
     final radius = BorderRadius.circular(
@@ -191,13 +191,13 @@ class _MFabState extends State<MFab> with SingleTickerProviderStateMixin {
         backgroundColor: !enabled
             ? theme.disabledFill
             : primary
-            ? colors.accent
+            ? colors.primary
             : Color.alphaBlend(colors.fill, colors.raised),
         hoverColor: primary
-            ? colors.accentHover
+            ? colors.primaryHover
             : Color.alphaBlend(colors.fillHover, colors.raised),
         pressedColor: primary
-            ? colors.accentHover
+            ? colors.primaryHover
             : Color.alphaBlend(colors.fillPressed, colors.raised),
         onTap: widget.onPressed,
         borderRadius: radius,

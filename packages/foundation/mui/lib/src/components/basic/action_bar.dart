@@ -315,10 +315,10 @@ class MActionButton<T> extends StatelessWidget {
           )
         : action.isPrimary
         ? (
-            scheme.accent,
-            scheme.accentHover,
-            scheme.accentHover,
-            scheme.onAccent,
+            scheme.primary,
+            scheme.primaryHover,
+            scheme.primaryHover,
+            scheme.onPrimary,
           )
         : (
             scheme.accentSoft,

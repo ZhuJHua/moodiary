@@ -109,6 +109,9 @@ class MuiColors with MuiValue {
     required this.border,
     required this.borderHover,
     required this.divider,
+    required this.primary,
+    required this.onPrimary,
+    required this.primaryHover,
     required this.accent,
     required this.onAccent,
     required this.accentHover,
@@ -154,6 +157,11 @@ class MuiColors with MuiValue {
   final Color border;
   final Color borderHover;
   final Color divider;
+
+  /// Solid fill for primary actions.
+  final Color primary;
+  final Color onPrimary;
+  final Color primaryHover;
   final Color accent;
   final Color onAccent;
   final Color accentHover;
@@ -210,6 +218,9 @@ class MuiColors with MuiValue {
     Color? border,
     Color? borderHover,
     Color? divider,
+    Color? primary,
+    Color? onPrimary,
+    Color? primaryHover,
     Color? accent,
     Color? onAccent,
     Color? accentHover,
@@ -254,6 +265,9 @@ class MuiColors with MuiValue {
     border: border ?? this.border,
     borderHover: borderHover ?? this.borderHover,
     divider: divider ?? this.divider,
+    primary: primary ?? this.primary,
+    onPrimary: onPrimary ?? this.onPrimary,
+    primaryHover: primaryHover ?? this.primaryHover,
     accent: accent ?? this.accent,
     onAccent: onAccent ?? this.onAccent,
     accentHover: accentHover ?? this.accentHover,
@@ -300,6 +314,9 @@ class MuiColors with MuiValue {
     border: Color.lerp(a.border, b.border, t)!,
     borderHover: Color.lerp(a.borderHover, b.borderHover, t)!,
     divider: Color.lerp(a.divider, b.divider, t)!,
+    primary: Color.lerp(a.primary, b.primary, t)!,
+    onPrimary: Color.lerp(a.onPrimary, b.onPrimary, t)!,
+    primaryHover: Color.lerp(a.primaryHover, b.primaryHover, t)!,
     accent: Color.lerp(a.accent, b.accent, t)!,
     onAccent: Color.lerp(a.onAccent, b.onAccent, t)!,
     accentHover: Color.lerp(a.accentHover, b.accentHover, t)!,
@@ -347,6 +364,9 @@ class MuiColors with MuiValue {
     border,
     borderHover,
     divider,
+    primary,
+    onPrimary,
+    primaryHover,
     accent,
     onAccent,
     accentHover,

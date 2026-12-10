@@ -573,7 +573,7 @@ void main() {
     testWidgets(
       '$brightness buttons paint the variant fill on hover and press',
       (tester) async {
-        final theme = buildMuiTheme(brightness: brightness, accent: .blue);
+        final theme = buildMuiTheme(brightness: brightness);
         final c = theme.colors;
         final d = c.danger;
         const clear = MColors.transparent;
@@ -623,10 +623,10 @@ void main() {
         for (final (variant, rest, hover, pressed, fg) in [
           (
             MButtonVariant.filled,
-            c.accent,
-            c.accentHover,
-            c.accentHover,
-            c.onAccent,
+            c.primary,
+            c.primaryHover,
+            c.primaryHover,
+            c.onPrimary,
           ),
           (
             MButtonVariant.tonal,
@@ -680,15 +680,21 @@ void main() {
             );
           }
         }
+        await check(
+          MIconButton(tone: .filled, icon: icon, onPressed: () {}),
+          c.primary,
+          c.primaryHover,
+          c.primaryHover,
+          c.onPrimary,
+        );
+        await check(
+          MCircleButton(tone: .filled, icon: icon, onPressed: () {}),
+          c.primary,
+          c.primaryHover,
+          c.primaryHover,
+          c.onPrimary,
+        );
         for (final (tone, circleTone, rest, hover, pressed, fg) in [
-          (
-            MIconButtonTone.filled,
-            MCircleButtonTone.filled,
-            c.accent,
-            c.accentHover,
-            c.accentHover,
-            c.onAccent,
-          ),
           (
             MIconButtonTone.tonal,
             MCircleButtonTone.tonal,

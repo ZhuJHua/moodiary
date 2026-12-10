@@ -68,6 +68,15 @@ void main() {
               expect(c.accent, mix(a.solid[8], a.solid[11]));
               expect(c.onAccent, mix(scale.contrast, g.solid[0]));
               expect(c.accentHover, mix(a.solid[9], high.accentHover));
+              if (accent == MuiAccent.gray) {
+                expect(c.primary, g.solid[11]);
+                expect(c.onPrimary, g.solid[0]);
+                expect(c.primaryHover, high.accentHover);
+              } else {
+                expect(c.primary, c.accent);
+                expect(c.onPrimary, c.onAccent);
+                expect(c.primaryHover, c.accentHover);
+              }
               expect(c.accentSoftSubtle, a.alpha[1]);
               expect(c.accentSoft, a.alpha[2]);
               expect(c.accentSoftHover, a.alpha[3]);

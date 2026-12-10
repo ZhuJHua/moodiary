@@ -63,6 +63,10 @@ MuiColors resolveColorScheme(
   );
   Color onSolid(RadixColor scale) => contrast(scale.contrast, gray.solid[0]);
 
+  final accentSolid = solid(accentPalette);
+  final onAccent = onSolid(scale);
+  final accentHover = solidHover(accentPalette);
+  final grayPrimary = accent == MuiAccent.gray;
   final background = dark ? gray.solid[0] : MColors.white;
   final raised = dark ? gray.solid[1] : MColors.white;
 
@@ -100,9 +104,14 @@ MuiColors resolveColorScheme(
     border: border(gray),
     borderHover: gray.alpha[7],
     divider: contrast(gray.alpha[5], gray.alpha[6]),
-    accent: solid(accentPalette),
-    onAccent: onSolid(scale),
-    accentHover: solidHover(accentPalette),
+    primary: grayPrimary ? gray.solid[11] : accentSolid,
+    onPrimary: grayPrimary ? gray.solid[0] : onAccent,
+    primaryHover: grayPrimary
+        ? _highContrastSolidHover(gray.solid[11], dark: dark)
+        : accentHover,
+    accent: accentSolid,
+    onAccent: onAccent,
+    accentHover: accentHover,
     accentText: ink(accentPalette),
     accentSoftSubtle: accentPalette.alpha[1],
     accentSoft: accentPalette.alpha[2],

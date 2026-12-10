@@ -6,7 +6,7 @@ Rules for working inside `packages/foundation/mui`. What business UI uses is in 
 
 - Mount `MuiApp` or `MuiApp.router` (which also mount `MInputScope` and `MWindowClassScope`). `buildMuiTheme()` creates `MuiThemeData` with `MuiColors` and typography. Use `MuiTheme` for a local override and `AnimatedMuiTheme` for an animated change.
 - Surfaces, text and borders use the Radix gray scale paired with the accent (`gray`, `mauve`, `slate`, `sage`, `olive` or `sand`), with white light pages. Raw Radix steps stay inside the theme engine.
-- `MuiAccent` selects a Radix Themes preset and defaults to `gray`. Accent and status solid fills use official step 9 and the preset contrast foreground. Regenerate `lib/src/themes/color/radix_scales.dart` from the official tables with `tool/gen_radix_colors.dart` and treat the generated file as read-only.
+- `MuiAccent` selects a Radix Themes preset and defaults to `gray`. Accent and status solid fills use official step 9 and the preset contrast foreground. Solid primary actions use `primary`/`onPrimary`/`primaryHover`. The `gray` preset uses Radix highContrast at every contrast level, with step 12 for the fill and step 1 for the foreground. Other presets use the corresponding accent values at the current contrast level. Regenerate `lib/src/themes/color/radix_scales.dart` from the official tables with `tool/gen_radix_colors.dart` and treat the generated file as read-only.
 
 ## Components
 

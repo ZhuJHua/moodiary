@@ -69,7 +69,7 @@ class MGlassNavBar extends StatelessWidget {
                   // so keep the disabled tint opaque to avoid double-dimming.
                   iconColor: action.onPressed == null
                       ? colors.text
-                      : colors.accentText,
+                      : colors.primary,
                   label: tooltip ?? '',
                   onTap: action.onPressed ?? () {},
                   enabled: action.onPressed != null,
@@ -432,7 +432,7 @@ class _ActionButtonState extends State<_ActionButton>
               size: 24,
               color: onPressed == null
                   ? theme.disabledForeground
-                  : theme.colors.accentText,
+                  : theme.colors.primary,
             ),
             child: Center(child: action.icon),
           ),

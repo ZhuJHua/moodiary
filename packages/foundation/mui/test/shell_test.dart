@@ -62,12 +62,9 @@ void main() {
     expect(order, ['Home', 'a', 'b', 'c', 'd']);
   });
 
-  testWidgets('glass bar tints its action icon with the accent', (
-    tester,
-  ) async {
+  testWidgets('glass bar tints its action icon with primary', (tester) async {
     await tester.pumpWidget(
       MuiTestApp(
-        accent: MuiAccent.indigo,
         home: Align(
           alignment: Alignment.bottomCenter,
           child: MGlassNavBar(
@@ -91,7 +88,7 @@ void main() {
     );
     final action = find.byIcon(LucideIcons.plus);
     final colors = tester.element(action).theme.colors;
-    expect(IconTheme.of(tester.element(action)).color, colors.accentText);
+    expect(IconTheme.of(tester.element(action)).color, colors.primary);
     expect(
       find.ancestor(of: action, matching: find.byType(MGlassContainer)),
       findsOneWidget,
@@ -125,8 +122,9 @@ void main() {
       final ink = tester.widget<MInkWell>(
         find.ancestor(of: action, matching: find.byType(MInkWell)).first,
       );
-      expect(ink.backgroundColor, context.theme.colors.accent);
-      expect(ink.hoverColor, context.theme.colors.accentHover);
+      expect(ink.backgroundColor, context.theme.colors.primary);
+      expect(ink.hoverColor, context.theme.colors.primaryHover);
+      expect(ink.pressedColor, context.theme.colors.primaryHover);
       final destination = tester.widget<MInkWell>(
         find
             .ancestor(
@@ -136,7 +134,7 @@ void main() {
             .first,
       );
       expect(destination.backgroundColor, context.theme.colors.selected);
-      expect(IconTheme.of(context).color, context.theme.colors.onAccent);
+      expect(IconTheme.of(context).color, context.theme.colors.onPrimary);
       expect(find.text('Write'), collapsed ? findsNothing : findsOneWidget);
     }
   });
@@ -639,7 +637,7 @@ void main() {
       const Offset(48, 32),
     );
     final plus = tester.element(find.byIcon(LucideIcons.plus));
-    expect(IconTheme.of(plus).color, plus.theme.colors.onAccent);
+    expect(IconTheme.of(plus).color, plus.theme.colors.onPrimary);
     expect(tester.getSize(find.byIcon(LucideIcons.plus)), const Size(20, 20));
     expect(tester.getSize(find.byIcon(LucideIcons.search)).height, 20);
     await tester.pumpWidget(

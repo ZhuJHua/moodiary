@@ -143,17 +143,17 @@ void main() {
       tester.getCenter(text).dx,
       lessThan(tester.getCenter(find.byIcon(LucideIcons.plus)).dx),
     );
-    expect(
-      tester
-          .widget<MInkWell>(
-            find.descendant(
-              of: find.byType(MFab).first,
-              matching: find.byType(MInkWell),
-            ),
-          )
-          .backgroundColor,
-      theme.colors.accent,
+    final ink = tester.widget<MInkWell>(
+      find.descendant(
+        of: find.byType(MFab).first,
+        matching: find.byType(MInkWell),
+      ),
     );
+    expect(ink.backgroundColor, theme.colors.primary);
+    expect(ink.hoverColor, theme.colors.primaryHover);
+    expect(ink.pressedColor, theme.colors.primaryHover);
+    final icon = tester.element(find.byIcon(LucideIcons.plus));
+    expect(IconTheme.of(icon).color, theme.colors.onPrimary);
     expect(tester.getSize(find.byType(MFab).last), const Size.square(56));
     final disabledSurface = tester.widget<PhysicalModel>(
       find.descendant(

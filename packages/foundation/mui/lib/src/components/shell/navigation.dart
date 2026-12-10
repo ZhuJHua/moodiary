@@ -250,9 +250,9 @@ class _NavigationColumnState extends State<_NavigationColumn> {
     final colors = theme.colors;
     final action = widget.newAction;
     final actionEnabled = action?.onPressed != null;
-    final actionFill = actionEnabled ? colors.accent : theme.disabledFill;
+    final actionFill = actionEnabled ? colors.primary : theme.disabledFill;
     final actionInk = actionEnabled
-        ? colors.onAccent
+        ? colors.onPrimary
         : theme.disabledForeground;
     final label = widget.rail ? null : action?.tooltip;
     final radius = BorderRadius.circular(MuiRadius.forHeight(40));
@@ -288,8 +288,8 @@ class _NavigationColumnState extends State<_NavigationColumn> {
                       borderRadius: radius,
                       onTap: action.onPressed,
                       backgroundColor: actionFill,
-                      hoverColor: colors.accentHover,
-                      pressedColor: colors.accentHover,
+                      hoverColor: colors.primaryHover,
+                      pressedColor: colors.primaryHover,
                       child: Container(
                         width: label == null ? 40 : double.infinity,
                         height: 40,

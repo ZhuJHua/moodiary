@@ -166,7 +166,7 @@ void main() {
   );
 
   testWidgets(
-    'filled circle button uses accentHover for mouse hover and touch press',
+    'filled circle button uses primaryHover for mouse hover and touch press',
     (tester) async {
       await tester.pumpWidget(
         host(MCircleButton(icon: const SizedBox(), onPressed: () {})),
@@ -174,20 +174,20 @@ void main() {
       final ink = find.byType(MInkWell);
       final theme = tester.element(ink).theme;
       Color fill() => overlayColorOf(tester, ink);
-      expect(fill(), theme.colors.accent);
+      expect(fill(), theme.colors.primary);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: tester.getCenter(ink));
       await tester.pumpAndSettle();
-      expect(fill(), theme.colors.accentHover);
+      expect(fill(), theme.colors.primaryHover);
       await mouse.removePointer();
       await tester.pumpAndSettle();
-      expect(fill(), theme.colors.accent);
+      expect(fill(), theme.colors.primary);
       final touch = await tester.startGesture(tester.getCenter(ink));
       await tester.pumpAndSettle();
-      expect(fill(), theme.colors.accentHover);
+      expect(fill(), theme.colors.primaryHover);
       await touch.up();
       await tester.pumpAndSettle();
-      expect(fill(), theme.colors.accent);
+      expect(fill(), theme.colors.primary);
     },
   );
   testWidgets('macOS control-click invokes only the secondary callback', (

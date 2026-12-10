@@ -213,7 +213,7 @@ void main() {
       expect(backgroundOf(tester, '取消'), _mui.colors.accentSoft);
     });
 
-    testWidgets('非破坏性确认用 accent 色且不加图标', (tester) async {
+    testWidgets('非破坏性确认用 primary 色且不加图标', (tester) async {
       await tester.pumpWidget(
         host(
           (context) =>
@@ -223,7 +223,7 @@ void main() {
       await open(tester);
 
       expect(find.byIcon(LucideIcons.triangleAlert), findsNothing);
-      expect(backgroundOf(tester, '开始修复'), _mui.colors.accent);
+      expect(backgroundOf(tester, '开始修复'), _mui.colors.primary);
     });
 
     testWidgets('barrierDismissible: false 时点遮罩不关闭', (tester) async {
@@ -1170,7 +1170,7 @@ void main() {
     },
   );
 
-  testWidgets('primary action uses the accent hover fill when pressed', (
+  testWidgets('primary action uses the primary hover fill when pressed', (
     tester,
   ) async {
     final theme = buildMuiTheme(brightness: .light, accent: MuiAccent.red);
@@ -1207,8 +1207,8 @@ void main() {
         )
         .overlayColor;
     expect(overlay, isNull);
-    expect(background, theme.colors.accentHover);
-    expect(foreground, theme.colors.onAccent);
+    expect(background, theme.colors.primaryHover);
+    expect(foreground, theme.colors.onPrimary);
     await touch.up();
     await tester.pumpAndSettle();
   });

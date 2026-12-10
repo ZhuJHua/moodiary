@@ -35,10 +35,10 @@ class MButton extends StatelessWidget {
     final danger = colors.danger;
     final (fill, hover, pressed, ink) = switch (variant) {
       .filled => (
-        colors.accent,
-        colors.accentHover,
-        colors.accentHover,
-        colors.onAccent,
+        colors.primary,
+        colors.primaryHover,
+        colors.primaryHover,
+        colors.onPrimary,
       ),
       .tonal => (
         colors.accentSoft,
@@ -156,10 +156,10 @@ class MIconButton extends StatelessWidget {
             : MIconButtonShape.circle);
     final (fill, hover, pressed, ink) = switch (tone) {
       .filled => (
-        colors.accent,
-        colors.accentHover,
-        colors.accentHover,
-        colors.onAccent,
+        colors.primary,
+        colors.primaryHover,
+        colors.primaryHover,
+        colors.onPrimary,
       ),
       .tonal => (
         colors.fill,
