@@ -2054,8 +2054,8 @@ packages:
     dependency: transitive
     description:
       path: "."
-      ref: e63079e8cc3be8fd47e84ae6360b17e949f0a5c9
-      resolved-ref: e63079e8cc3be8fd47e84ae6360b17e949f0a5c9
+      ref: "2d4c9d602cf19e3b0e91af96a348af4af5b2879d"
+      resolved-ref: "2d4c9d602cf19e3b0e91af96a348af4af5b2879d"
       url: "https://github.com/ZhuJHua/sqlite3_simple.git"
     source: git
     version: "3.0.0"

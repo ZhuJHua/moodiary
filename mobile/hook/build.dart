@@ -29,7 +29,7 @@ void main(List<String> args) async {
       return;
     }
     final repoRoot = input.packageRoot.resolve('../');
-    final rustDirs = [for (final dir in _rustDirs) repoRoot.resolve(dir)];
+    final rustDirs = [for (final dir in _rustDirs) repoRoot.resolve('$dir/')];
     final externalManifests = _externalLicenseManifests(repoRoot);
     final lockFile = File.fromUri(
       input.packageRoot.resolve('.dart_tool/licenses_build.lock'),
