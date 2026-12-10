@@ -9,9 +9,15 @@ final bool _hasFvm = () {
   }
 }();
 
-Future<void> _run(String cmd, List<String> args, {String? cwd}) async {
+Future<void> _run(
+  String cmd,
+  List<String> args, {
+  String? cwd,
+  String? echo,
+}) async {
   stdout.writeln(
-    '\$ ${[cmd, ...args].join(' ')}${cwd != null ? '  (cwd: $cwd)' : ''}',
+    '\$ ${echo ?? [cmd, ...args].join(' ')}'
+    '${cwd != null ? '  (cwd: $cwd)' : ''}',
   );
   final proc = await Process.start(
     cmd,
@@ -28,8 +34,28 @@ Future<void> _flutter(List<String> args, {String? cwd = 'mobile'}) => _hasFvm
     ? _run('fvm', ['flutter', ...args], cwd: cwd)
     : _run('flutter', args, cwd: cwd);
 
-Future<void> _dart(List<String> args) =>
-    _hasFvm ? _run('fvm', ['dart', ...args]) : _run('dart', args);
+Future<void> _dart(List<String> args, {String? echo}) => _hasFvm
+    ? _run('fvm', ['dart', ...args], echo: echo)
+    : _run('dart', args, echo: echo);
+
+/// Fails when a tracked Dart file under [dirs] (the whole repo when null) is
+/// not formatted. Tracked files only: `dart format <dir>` would also walk
+/// ignored build output such as `mobile/build/`.
+Future<void> _checkFormat(List<String>? dirs) async {
+  final files = await _captureNul('git', [
+    'ls-files',
+    '-z',
+    '--',
+    if (dirs == null) '*.dart' else ...[for (final dir in dirs) '$dir/*.dart'],
+  ]);
+  if (files.isEmpty) return;
+  await _dart([
+    'format',
+    '--output=none',
+    '--set-exit-if-changed',
+    ...files,
+  ], echo: 'dart format --set-exit-if-changed（${files.length} 个文件）');
+}
 
 Future<List<String>> _capture(String cmd, List<String> args) async {
   final r = await Process.run(cmd, args, runInShell: Platform.isWindows);
@@ -286,14 +312,14 @@ final Map<String, Future<void> Function(List<String> rest)> _tasks = {
     final scope = await _scope(rest, wholeRepoByDefault: true);
     final packages = scope.packages;
     if (packages != null && packages.isEmpty) {
-      stdout.writeln('相对 ${scope.ref} 没有受影响的包，跳过 flutter analyze。');
+      stdout.writeln('相对 ${scope.ref} 没有受影响的包，跳过格式检查和 flutter analyze。');
       return;
     }
-    await _flutter([
-      'analyze',
-      if (packages != null) ...[for (final name in packages) scope.dirs[name]!],
-      ...scope.rest,
-    ], cwd: null);
+    final dirs = packages == null
+        ? null
+        : [for (final name in packages) scope.dirs[name]!];
+    await _checkFormat(dirs);
+    await _flutter(['analyze', ...?dirs, ...scope.rest], cwd: null);
   },
   'check-layers': (_) => _checkLayers(),
   'deps': (rest) => _run('fvm', ['dart', 'tool/dep_graph.dart', ...rest]),

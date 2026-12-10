@@ -34,7 +34,7 @@ fvm dart tool/task.dart migrations     # drift schema snapshot + step-by-step mi
 fvm dart tool/task.dart gen            # gen-rust + i18n + pigeon
 
 # Lint & Test
-fvm dart tool/task.dart analyze        # generated-binding checks + layer checks + flutter analyze (whole repo; --diff=<ref> limits flutter analyze to affected packages, as test does)
+fvm dart tool/task.dart analyze        # generated-binding checks + layer checks + dart format check (tracked files) + flutter analyze (whole repo; --diff=<ref> limits format and analyze to affected packages, as test does)
 fvm dart tool/task.dart test           # affected packages only: changed vs --diff=<ref> (default: the merge-base with origin/develop, plus uncommitted/untracked; commit ranges like HEAD^1..HEAD inspect committed diffs only) plus transitive dependents; files under a package's rust/ crate don't count; root config/tool/i18n changes or --all run everything
 fvm dart tool/task.dart test-mobile    # mobile/ only
 for d in packages/foundation/*/rust; do (cd "$d" && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test); done
