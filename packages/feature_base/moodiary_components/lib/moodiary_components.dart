@@ -2,7 +2,12 @@ library;
 
 export 'package:mui/mui.dart';
 export 'package:re_highlight/re_highlight.dart'
-    show DataNode, Highlight, HighlightRenderer, HighlightResult, TextSpanRenderer;
+    show
+        DataNode,
+        Highlight,
+        HighlightRenderer,
+        HighlightResult,
+        TextSpanRenderer;
 
 export 'src/common/app_auth.dart';
 export 'src/common/async_value.dart';

@@ -301,9 +301,7 @@ DraftReleaseInfo validateDraftRelease({
     final state = asset['state'] as String?;
     final size = asset['size'] as int? ?? 0;
     if (state != 'uploaded' || size <= 0) {
-      throw FormatException(
-        '附件 $name 未完整上传（state=$state, size=$size）',
-      );
+      throw FormatException('附件 $name 未完整上传（state=$state, size=$size）');
     }
     return size;
   }
@@ -435,7 +433,11 @@ Future<void> _runPrepare(PrepareCommand cmd) async {
   final pubspecFile = File(_pubspecPath);
   final source = pubspecFile.readAsStringSync();
   final parsed = parsePubspecVersion(source);
-  if ((await _capture('git', ['tag', '--list', 'v${parsed.version}'])).isEmpty) {
+  if ((await _capture('git', [
+    'tag',
+    '--list',
+    'v${parsed.version}',
+  ])).isEmpty) {
     _fail(
       '当前 $_base 上的版本 ${parsed.version} 尚未发布（缺少 tag v${parsed.version}），请先完成发布后再准备新版本',
     );

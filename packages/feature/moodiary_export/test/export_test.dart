@@ -935,7 +935,10 @@ void main() {
       final ir = doc.toIr('2026-08-04 09:30');
       final topCode = ir.blocks[0] as IrBlock_Code;
       expect(topCode.tokens, isNotEmpty);
-      expect(topCode.tokens.map((t) => t.text).join(), 'def f():\n    return 42');
+      expect(
+        topCode.tokens.map((t) => t.text).join(),
+        'def f():\n    return 42',
+      );
       expect(topCode.tokens.any((t) => t.color != null), isTrue);
 
       final nestedCode =

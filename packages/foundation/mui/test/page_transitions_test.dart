@@ -78,10 +78,7 @@ void main() {
         builders[TargetPlatform.android],
         isA<MuiPageTransitionsBuilder>(),
       );
-      expect(
-        builders[TargetPlatform.iOS],
-        isA<SwiftPageTransitionsBuilder>(),
-      );
+      expect(builders[TargetPlatform.iOS], isA<SwiftPageTransitionsBuilder>());
       expect(
         builders[TargetPlatform.macOS],
         isA<CupertinoPageTransitionsBuilder>(),
