@@ -297,10 +297,6 @@ class Overlays extends StatelessWidget {
                 minute: 18,
               ),
             ),
-            Opener(
-              '颜色',
-              (c) => MColorPicker.show(c, initialColor: kColorSwatches[7]),
-            ),
           ]),
         ],
       ),

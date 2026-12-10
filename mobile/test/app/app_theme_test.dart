@@ -1,12 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart'
-    show
-        LogicalKeyboardKey,
-        MethodChannel,
-        PlatformException,
-        SystemUiOverlayStyle;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -15,8 +8,6 @@ import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/di/overrides.dart';
 import 'package:moodiary_mobile/app/router/router.dart';
-import 'package:moodiary_mobile/app/settings/presentation/accent_page.dart';
-import 'package:moodiary_mobile/app/settings/presentation/widget/accent_sheet.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/mood_palette_sheet.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/theme_mode_dialog.dart';
 import 'package:moodiary_mobile/app/settings/setting_routes.dart';
@@ -167,192 +158,12 @@ void main() {
   );
 
   testWidgets(
-    'custom accent opens the editor and returns directly to the caller',
-    (tester) async {
-      await pumpApp(
-        tester,
-        Builder(
-          builder: (context) => MButton(
-            label: 'open',
-            onPressed: () => AccentSheet.show(context),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      final sheet = ModalRoute.of(tester.element(find.byType(AccentSheet)))!;
-      await tester.tap(find.text(l10n.app.accentCustomTitle));
-      await tester.pumpAndSettle();
-      expect(find.byType(AccentPage), findsOneWidget);
-      expect(sheet.isActive, isFalse);
-      expect(find.byType(AccentSheet, skipOffstage: false), findsNothing);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.text('open').hitTestable(), findsOneWidget);
-      expect(find.byType(AccentPage, skipOffstage: false), findsNothing);
-    },
-  );
-
-  testWidgets('custom preview uses the selected seed and system contrast', (
-    tester,
-  ) async {
-    await pumpApp(tester, const AccentPage());
-    final row = tester.widget<MSwatchRow>(find.byType(MSwatchRow));
-    expect(row.swatches, kAccentSwatches);
-    final swatches = find.descendant(
-      of: find.byType(MSwatchRow),
-      matching: find.byType(MInkWell),
-    );
-    tester.widget<MInkWell>(swatches.first).focusNode!.requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    final seed = kAccentSwatches.last;
-    expect(tester.widget<MSwatchRow>(find.byType(MSwatchRow)).selected, seed);
-    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    for (final high in [false, true, false]) {
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          FakeAccessibilityFeatures(highContrast: high);
-      await tester.pumpAndSettle();
-      final token = find.text('accentText');
-      await tester.ensureVisible(token);
-      final card = find
-          .ancestor(of: token, matching: find.byType(Container))
-          .first;
-      final decoration =
-          tester.widget<Container>(card).decoration as BoxDecoration;
-      final expected = resolveColorScheme(
-        .light,
-        MuiAccent.seeded(seed),
-        contrastLevel: high ? 1 : 0,
-      );
-      expect(decoration.color, expected.accentText);
-    }
-  });
-
-  testWidgets('resume queries once and only publishes a changed system color', (
-    tester,
-  ) async {
-    const channel = MethodChannel('io.material.plugins/dynamic_color');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    var argb = 0xff336699;
-    var queries = 0;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      expect(call.method, 'getCorePalette');
-      queries++;
-      return Int64List(5 * 13)..[5] = argb;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final container = await pumpApp(tester, const Text('page'));
-    MoodiaryKVs.themeAccentMode.set(1);
-    await container.read(appSettingsControllerProvider.notifier).bumpTheme();
-    await tester.pumpAndSettle();
-    final initial = container.read(appSettingsControllerProvider);
-    expect(initial.systemAccentSeed, Color(argb));
-    expect(queries, 1);
-    Future<void> resume() async {
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pumpAndSettle();
-    }
-
-    await resume();
-    expect(queries, 2);
-    expect(container.read(appSettingsControllerProvider), same(initial));
-    argb = 0xff983256;
-    await resume();
-    expect(queries, 3);
-    final updated = container.read(appSettingsControllerProvider);
-    expect(updated.systemAccentSeed, Color(argb));
-    expect(
-      updated.lightTheme.colors.accent,
-      isNot(initial.lightTheme.colors.accent),
-    );
-    expect(tester.element(find.text('page')).theme, updated.lightTheme);
-  });
-
-  testWidgets(
-    'a failed system color query keeps the theme and setting on resume',
-    (tester) async {
-      const channel = MethodChannel('io.material.plugins/dynamic_color');
-      final messenger = tester.binding.defaultBinaryMessenger;
-      var failed = true;
-      int? argb;
-      var queries = 0;
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        if (call.method == 'getAccentColor') return null;
-        expect(call.method, 'getCorePalette');
-        queries++;
-        if (failed) throw PlatformException(code: 'unavailable');
-        final seed = argb;
-        return seed == null ? null : (Int64List(5 * 13)..[5] = seed);
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      final container = await pumpApp(tester, const AccentSheet(), mode: 1);
-      MoodiaryKVs.themeAccentMode.set(AccentMode.system.index);
-      await container.read(appSettingsControllerProvider.notifier).bumpTheme();
-      await tester.pumpAndSettle();
-
-      final systemOption = find.text(l10n.app.accentSystem);
-      AppSettings settings() => container.read(appSettingsControllerProvider);
-      void expectSeed(Color? seed) {
-        expect(settings().systemAccentSeed, seed);
-        final accent = seed == null
-            ? const MuiAccent.neutral()
-            : MuiAccent.seeded(seed);
-        final rendered = tester.element(find.byType(AccentSheet)).theme;
-        expect(rendered.colors, resolveColorScheme(.light, accent));
-        expect(systemOption, seed == null ? findsNothing : findsOneWidget);
-      }
-
-      Future<void> resume() async {
-        tester.binding.handleAppLifecycleStateChanged(
-          AppLifecycleState.inactive,
-        );
-        tester.binding.handleAppLifecycleStateChanged(
-          AppLifecycleState.resumed,
-        );
-        await tester.pumpAndSettle();
-      }
-
-      expect(queries, 1);
-      expectSeed(null);
-
-      failed = false;
-      argb = 0xff336699;
-      await resume();
-      expect(queries, 2);
-      expectSeed(const Color(0xff336699));
-      final known = settings();
-
-      failed = true;
-      await resume();
-      expect(queries, 3);
-      expect(settings(), same(known));
-      expectSeed(const Color(0xff336699));
-
-      failed = false;
-      argb = 0xff983256;
-      await resume();
-      expect(queries, 4);
-      expectSeed(const Color(0xff983256));
-
-      argb = null;
-      await resume();
-      expect(queries, 5);
-      expectSeed(null);
-    },
-  );
-
-  testWidgets(
     'a root alert captures the local dark theme in the production app',
     (tester) async {
       final dark = buildMuiTheme(
         brightness: .dark,
         platform: .windows,
-        accent: const MuiAccent.seeded(Color(0xff336699)),
+        accent: MuiAccent.blue,
       );
       await pumpApp(
         tester,
@@ -407,11 +218,6 @@ void main() {
     'overriding themeBuilderProvider injects pointer density across initial, '
     'rebuilt, and high-contrast themes while exportTheme stays touch',
     (tester) async {
-      const channel = MethodChannel('io.material.plugins/dynamic_color');
-      final messenger = tester.binding.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(channel, (_) async => null);
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-
       final container = await pumpApp(
         tester,
         const Text('page'),
@@ -464,7 +270,7 @@ void main() {
       );
 
       // Rebuilt themes after accent change keep pointer density.
-      MoodiaryKVs.themeAccentMode.set(AccentMode.custom.index);
+      MoodiaryKVs.themeAccent.set(MuiAccent.blue.name);
       await container.read(appSettingsControllerProvider.notifier).bumpTheme();
       await tester.pumpAndSettle();
       expectPointerSettings(container.read(appSettingsControllerProvider));

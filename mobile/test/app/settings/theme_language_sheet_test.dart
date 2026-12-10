@@ -1,13 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/settings/presentation/setting_page.dart';
+import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
+
+class _Fonts extends Fake implements FontRepository {
+  @override
+  Future<Font?> getActiveFont() async => null;
+}
 
 class _Store extends IKVStorage {
   final data = <String, Object>{};
@@ -72,6 +79,7 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
+          fontRepositoryProvider.overrideWithValue(_Fonts()),
           reminderStateProvider.overrideWith(
             (_) => (
               reminders: [],
@@ -137,6 +145,43 @@ void main() {
       );
     }
   }
+
+  testWidgets(
+    'accent picker persists the preset and displays its localized name',
+    (tester) async {
+      store.data[MoodiaryKVs.themeAccent.name] = 'unknown';
+      await showSettings(tester, 400);
+      expect(find.text(l10n.app.accentGray), findsOneWidget);
+      Future<Route<dynamic>> openAccents() =>
+          open<MuiAccent>(tester, l10n.app.accentTitle, LucideIcons.palette);
+      final first = await openAccents();
+      final rows = tester.widgetList<MSwatchRow>(find.byType(MSwatchRow));
+      expect(
+        rows.expand((row) => row.swatches),
+        MuiAccent.values.map((accent) => accent.swatch),
+      );
+      expect(
+        rows.every((row) => row.selected == MuiAccent.gray.swatch),
+        isTrue,
+      );
+      tester.semantics.tap(find.semantics.byLabel(l10n.app.accentJade));
+      await tester.pumpAndSettle();
+      expect(observer.popped, [first]);
+      expect(store.writes, [(MoodiaryKVs.themeAccent.name, 'jade')]);
+      expect(find.text(l10n.app.accentJade), findsOneWidget);
+      expect(
+        tester.element(find.byType(SettingPage)).theme.colors.accent,
+        MuiAccent.jade.swatch,
+      );
+      await openAccents();
+      expect(
+        tester
+            .widgetList<MSwatchRow>(find.byType(MSwatchRow))
+            .every((row) => row.selected == MuiAccent.jade.swatch),
+        isTrue,
+      );
+    },
+  );
 
   for (final mode in MThemeMode.values) {
     testWidgets('theme ${mode.name} cancels cleanly and applies once', (

@@ -54,7 +54,7 @@ void main() {
     testWidgets(
       '$brightness settings previews keep each palette’s colors across accent changes',
       (tester) async {
-        final accent = ValueNotifier(const MuiAccent.seeded(Color(0xFF2E59A7)));
+        final accent = ValueNotifier(MuiAccent.blue);
         addTearDown(accent.dispose);
         MoodiaryKVs.moodPalette.set(MoodPalette.blueOrange.name);
         await tester.pumpWidget(
@@ -73,11 +73,7 @@ void main() {
             ),
           ),
         );
-        for (final value in [
-          const MuiAccent.seeded(Color(0xFF2E59A7)),
-          const MuiAccent.seeded(Color(0xFF00897B)),
-          const MuiAccent.neutral(),
-        ]) {
+        for (final value in [MuiAccent.blue, MuiAccent.teal, MuiAccent.gray]) {
           accent.value = value;
           await tester.pumpAndSettle();
           expect(find.byType(MoodGlyph), findsNWidgets(10));

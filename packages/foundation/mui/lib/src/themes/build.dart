@@ -26,7 +26,7 @@ SystemUiOverlayStyle systemOverlayStyleOf(Brightness brightness) {
 
 MuiThemeData buildMuiTheme({
   required Brightness brightness,
-  MuiAccent accent = const MuiAccent.neutral(),
+  MuiAccent accent = MuiAccent.gray,
   MuiFontConfig font = const MuiFontConfig(),
   MuiRadii radii = const MuiRadii(),
   MuiDensity density = const MuiDensity.touch(),

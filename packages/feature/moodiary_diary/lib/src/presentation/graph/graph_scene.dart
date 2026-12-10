@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_diary/src/presentation/graph/graph_style.dart';
 import 'package:moodiary_models/moodiary_models.dart';
-import 'package:moodiary_theme/moodiary_theme.dart';
 
 class GraphBatch {
   final int start;
@@ -216,10 +215,7 @@ class GraphScene {
       case .category:
         final byId = <String, Color>{
           for (final c in categories)
-            c.id: categoryColorOf(
-              colorValue: c.color,
-              id: c.id,
-            ).harmonizeWith(palette.fallbackNode),
+            c.id: categoryColorOf(colorValue: c.color, id: c.id),
         };
         return [
           for (final node in data.nodes)

@@ -22,31 +22,11 @@ class AppSettingsController extends _$AppSettingsController {
 
   @override
   AppSettings build() {
-    final listener = AppLifecycleListener(onResume: _refreshSystemAccent);
-    ref.onDispose(listener.dispose);
     final built = ref.watch(themeBuilderProvider).buildFallbackTheme();
     return _settingsFromBuilt(
       built,
       themeMode: themeModeFromIndex(MoodiaryKVs.themeMode.get()),
     );
-  }
-
-  int _refreshRevision = 0;
-
-  Future<void> _refreshSystemAccent() async {
-    final operationRef = ref;
-    final revision = ++_refreshRevision;
-    final seed = await ref.read(themeBuilderProvider).refreshSystemSeed();
-    if (!operationRef.mounted ||
-        revision != _refreshRevision ||
-        seed == state.systemAccentSeed) {
-      return;
-    }
-    if (AccentMode.fromIndex(MoodiaryKVs.themeAccentMode.get()!) == .system) {
-      await bumpTheme();
-    } else {
-      state = state.copyWith(systemAccentSeed: seed);
-    }
   }
 
   AppSettings _settingsFromBuilt(
@@ -58,7 +38,6 @@ class AppSettingsController extends _$AppSettingsController {
     highContrastLightTheme: built.highContrastLightTheme,
     highContrastDarkTheme: built.highContrastDarkTheme,
     themeMode: themeMode,
-    systemAccentSeed: built.systemAccentSeed,
     fontConfig: built.fontConfig,
     editorFont: built.editorFont,
   );
@@ -92,7 +71,6 @@ class AppSettingsController extends _$AppSettingsController {
 abstract class AppSettings with _$AppSettings {
   const AppSettings._();
 
-  bool get supportDynamic => systemAccentSeed != null;
   MuiThemeData exportTheme(Brightness brightness) => buildMuiTheme(
     brightness: brightness,
     font: fontConfig,
@@ -105,7 +83,6 @@ abstract class AppSettings with _$AppSettings {
     required MuiThemeData highContrastLightTheme,
     required MuiThemeData highContrastDarkTheme,
     required MThemeMode themeMode,
-    required Color? systemAccentSeed,
     required MuiFontConfig fontConfig,
     required ({String family, String path})? editorFont,
   }) = _AppSettings;

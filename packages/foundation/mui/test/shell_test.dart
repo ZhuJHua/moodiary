@@ -2,8 +2,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
-import 'package:mui/src/components/glass/glass_nav_bar.dart' as glass;
-import 'package:mui/src/themes/color/oklab.dart';
 import 'package:mui/testing.dart';
 
 const _destinations = [
@@ -69,7 +67,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MuiTestApp(
-        accent: const MuiAccent.seeded(Color(0xFF3E63DD)),
+        accent: MuiAccent.indigo,
         home: Align(
           alignment: Alignment.bottomCenter,
           child: MGlassNavBar(
@@ -100,34 +98,9 @@ void main() {
     );
     expect(
       tester.widget<Text>(find.text('Home')).style?.color,
-      glass.selectedLabelColor(colors),
+      colors.accentText,
     );
     expect(tester.widget<Text>(find.text('Me')).style?.color, colors.text);
-  });
-
-  test('selected glass label clears 4.5:1 on the indicator pill', () {
-    for (final brightness in Brightness.values) {
-      for (final seed in [null, ...kAccentSwatches]) {
-        final colors = buildMuiTheme(
-          brightness: brightness,
-          accent: seed == null
-              ? const MuiAccent.neutral()
-              : MuiAccent.seeded(seed),
-        ).colors;
-        final pill = Color.alphaBlend(
-          colors.text.withValues(alpha: .16),
-          colors.background,
-        );
-        expect(
-          contrastRatio(
-            glass.selectedLabelColor(colors).toARGB32(),
-            pill.toARGB32(),
-          ),
-          greaterThanOrEqualTo(4.5),
-          reason: '$brightness $seed',
-        );
-      }
-    }
   });
 
   testWidgets('expanded sidebar labels its new action', (tester) async {

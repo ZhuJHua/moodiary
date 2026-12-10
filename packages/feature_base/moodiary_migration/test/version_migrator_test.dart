@@ -139,6 +139,53 @@ void main() {
     }
   });
 
+  group('强调色预设迁移', () {
+    late MemoryKVStorage storage;
+    const preset = 'themeAccent';
+
+    setUp(() => storage = MemoryKVStorage());
+
+    for (final (mode, color, expected) in <(int?, int?, String)>[
+      (0, 0xFFFF0000, 'gray'),
+      (1, 0xFFFF0000, 'gray'),
+      // RGB distance would pick gray for this seed. OKLab picks gold.
+      (2, 0xFF777777, 'gold'),
+      (2, 0xFF8D8D8D, 'gray'),
+      (2, null, 'indigo'),
+      (null, 0xFFFF0000, 'gray'),
+    ]) {
+      test('mode=$mode color=$color → $expected', () {
+        if (mode != null) storage.set('themeAccentMode', mode);
+        if (color != null) storage.set('themeAccentColor', color);
+        VersionMigrator.migrateThemeAccent(storage);
+        expect(storage.data, {preset: expected});
+        VersionMigrator.migrateThemeAccent(storage);
+        expect(storage.data, {preset: expected});
+      });
+    }
+
+    test('缺少旧键时使用默认预设，无需写入', () {
+      VersionMigrator.migrateThemeAccent(storage);
+      expect(storage.data, isEmpty);
+      expect(MoodiaryKVs.themeAccent.defaultValue, 'gray');
+    });
+
+    test('迁移中断后保留已写入的预设，并清理残余旧键', () {
+      storage.set(preset, 'indigo');
+      storage.set('themeAccentColor', 0xFF777777);
+      VersionMigrator.migrateThemeAccent(storage);
+      expect(storage.data, {preset: 'indigo'});
+    });
+
+    test('当前版本没有变化时 apply 仍迁移旧键', () async {
+      storage.set(MoodiaryKVs.appVersion.name, '2.10.0');
+      storage.set('themeAccentMode', 1);
+      await VersionMigrator.apply(currentVersion: '2.10.0', storage: storage);
+      expect(storage.get<String>(preset), 'gray');
+      expect(storage.data.containsKey('themeAccentMode'), isFalse);
+    });
+  });
+
   group('内容 schema v2 闸门', () {
     setUp(() {
       KVStore.installForTesting(MemoryKVStorage());

@@ -43,6 +43,9 @@ Future<void> appStartup(Ref ref) async {
       secureKv: secureKv,
     );
     KVStore.install(kv);
+    if (!MmkvKVStorage.legacyMigrationPending) {
+      VersionMigrator.migrateThemeAccent(kv);
+    }
     await AppLockPin.load();
     await _initLocaleSafely();
 

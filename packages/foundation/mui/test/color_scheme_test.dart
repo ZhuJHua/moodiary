@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
-import 'package:mui/src/themes/color/oklab.dart';
+import 'package:mui/src/themes/color/contrast.dart';
 import 'package:mui/src/themes/color/radix_scales.dart';
 
 Map<String, int> _structuralOf(MuiColors s) => {
@@ -11,6 +11,7 @@ Map<String, int> _structuralOf(MuiColors s) => {
   'overlay': s.overlay.toARGB32(),
   'fillSubtle': s.fillSubtle.toARGB32(),
   'fill': s.fill.toARGB32(),
+  'fillRaised': s.fillRaised.toARGB32(),
   'fillStrong': s.fillStrong.toARGB32(),
   'fillStronger': s.fillStronger.toARGB32(),
   'text': s.text.toARGB32(),
@@ -34,15 +35,12 @@ bool _isGray(Color color) {
 void main() {
   group('resolveColorScheme', () {
     for (final brightness in Brightness.values) {
-      final neutral = resolveColorScheme(brightness, const MuiAccent.neutral());
+      final neutral = resolveColorScheme(brightness, MuiAccent.gray);
 
       test('$brightness 表面与文字在任何强调色下都是同一套灰阶', () {
-        for (final seed in [0xFF2E59A7, 0xFFB33C86]) {
-          final seeded = resolveColorScheme(
-            brightness,
-            MuiAccent.seeded(Color(seed)),
-          );
-          expect(_structuralOf(seeded), _structuralOf(neutral));
+        for (final accent in MuiAccent.values) {
+          final colors = resolveColorScheme(brightness, accent);
+          expect(_structuralOf(colors), _structuralOf(neutral));
         }
         for (final entry in _structuralOf(neutral).entries) {
           expect(
@@ -54,35 +52,95 @@ void main() {
         expect(_isGray(neutral.accent), isTrue);
       });
 
-      test('$brightness 强调色确实改变了 accent', () {
-        final accented = resolveColorScheme(
-          brightness,
-          const MuiAccent.seeded(Color(0xFF2E59A7)),
+      test('$brightness structural and status text retain contrast', () {
+        for (final level in [0.0, 1.0]) {
+          final c = resolveColorScheme(
+            brightness,
+            MuiAccent.gray,
+            contrastLevel: level,
+          );
+          void pair(String name, Color a, Color b, double minimum) {
+            expect(
+              contrastRatio(a.toARGB32(), b.toARGB32()),
+              greaterThanOrEqualTo(minimum),
+              reason: '$name, contrast $level',
+            );
+          }
+
+          final overlay = Color.alphaBlend(c.overlay, c.background);
+          final fills = [
+            c.background,
+            c.fillSubtle,
+            c.fill,
+            c.fillStrong,
+            c.fillStronger,
+          ];
+          final surfaces = [
+            c.background,
+            c.fillSubtle,
+            c.fill,
+            c.fillStrong,
+            c.raised,
+            overlay,
+          ];
+          final minimum = level == 1 ? 7.0 : 4.5;
+          for (final surface in fills) {
+            pair('text', c.text, surface, 7);
+          }
+          for (final surface in [c.raised, overlay, c.selected]) {
+            pair('text', c.text, surface, minimum);
+          }
+          for (final surface in surfaces) {
+            pair('muted text', c.textMuted, surface, minimum);
+          }
+          pair(
+            'muted text on fillStronger',
+            c.textMuted,
+            c.fillStronger,
+            minimum,
+          );
+          pair('border', c.border, c.background, 3);
+          pair('selected', c.onSelected, c.selected, minimum);
+          for (final status in MuiStatus.values) {
+            final colors = c.status(status);
+            pair('$status text', colors.text, c.background, 4.5);
+            pair('$status subtle', colors.onSubtle, colors.subtle, 4.5);
+          }
+        }
+      });
+
+      test('$brightness uses official accent roles for every preset', () {
+        expect(
+          MuiAccent.values.map((a) => a.name),
+          radixAccents.map((s) => s.name),
         );
-        expect(accented.accent.toARGB32(), isNot(neutral.accent.toARGB32()));
-        expect(_isGray(accented.accent), isFalse);
+        expect(buildMuiTheme(brightness: brightness).colors, neutral);
+        for (final accent in MuiAccent.values) {
+          final scale = radixAccents[accent.index];
+          final steps =
+              (brightness == Brightness.light ? scale.light : scale.dark).solid;
+          expect(accent.swatch, scale.light.solid[8]);
+          for (final level in [0.0, 0.5, 1.0]) {
+            final colors = resolveColorScheme(
+              brightness,
+              accent,
+              contrastLevel: level,
+            );
+            expect(colors.accent, steps[8]);
+            expect(colors.onAccent, scale.contrast);
+            expect(colors.accentHover, steps[9]);
+            expect(colors.accentText, Color.lerp(steps[10], steps[11], level));
+            expect(colors.focus, steps[7]);
+            expect(colors.accentSubtle, steps[2]);
+            expect(colors.onAccentSubtle, steps[11]);
+            expect(colors.selection, steps[4]);
+          }
+        }
       });
     }
 
-    test('灰色种子按黑白灰解算', () {
-      for (final brightness in Brightness.values) {
-        for (final seed in [0xFF0A0A0A, 0xFF525252, 0xFFA3A3A3]) {
-          expect(
-            resolveColorScheme(brightness, MuiAccent.seeded(Color(seed))),
-            resolveColorScheme(brightness, const MuiAccent.neutral()),
-          );
-        }
-      }
-      for (final swatch in kAccentSwatches) {
-        expect(MuiAccent.seeded(swatch).isNeutral, isFalse);
-      }
-    });
-
     test('contrastLevel 拉开文字与表面的对比', () {
-      for (final accent in [
-        const MuiAccent.neutral(),
-        const MuiAccent.seeded(Color(0xFF2E59A7)),
-      ]) {
+      for (final accent in [MuiAccent.gray, MuiAccent.blue]) {
         final standard = resolveColorScheme(.light, accent);
         final high = resolveColorScheme(.light, accent, contrastLevel: 1);
         expect(
@@ -101,19 +159,13 @@ void main() {
   group('状态色', () {
     for (final brightness in Brightness.values) {
       test('$brightness 状态色与图表使用固定 Radix 色阶', () {
-        final neutral = resolveColorScheme(
-          brightness,
-          const MuiAccent.neutral(),
-        );
-        for (final seed in [0xFF2E59A7, 0xFFB33C86]) {
-          final seeded = resolveColorScheme(
-            brightness,
-            MuiAccent.seeded(Color(seed)),
-          );
-          expect(seeded.chartIncoming, neutral.chartIncoming);
-          expect(seeded.chartOutgoing, neutral.chartOutgoing);
+        final neutral = resolveColorScheme(brightness, MuiAccent.gray);
+        for (final accent in MuiAccent.values) {
+          final colors = resolveColorScheme(brightness, accent);
+          expect(colors.chartIncoming, neutral.chartIncoming);
+          expect(colors.chartOutgoing, neutral.chartOutgoing);
           for (final status in MuiStatus.values) {
-            expect(seeded.status(status), neutral.status(status));
+            expect(colors.status(status), neutral.status(status));
           }
         }
         List<Color> steps(RadixColor scale) => brightness == Brightness.light
@@ -124,7 +176,7 @@ void main() {
         for (final level in [0.0, 0.5, 1.0]) {
           final roles = resolveColorScheme(
             brightness,
-            const MuiAccent.neutral(),
+            MuiAccent.gray,
             contrastLevel: level,
           );
           for (final (status, scale) in [
@@ -136,12 +188,8 @@ void main() {
             final palette = roles.status(status);
             final colors = steps(scale);
             final text = Color.lerp(colors[10], colors[11], level)!;
-            expect(
-              palette.onSolid,
-              status == MuiStatus.warning
-                  ? isNot(MColors.white)
-                  : MColors.white,
-            );
+            expect(palette.solid, colors[8]);
+            expect(palette.onSolid, scale.contrast);
             expect(palette.subtle, colors[2]);
             expect(palette.text.toARGB32(), text.toARGB32());
             expect(palette.onSubtle, colors[11]);
@@ -276,7 +324,7 @@ void main() {
     });
 
     test('链式取色只换颜色', () {
-      final colors = resolveColorScheme(.light, const MuiAccent.neutral());
+      final colors = resolveColorScheme(.light, MuiAccent.gray);
       final role = typo().titleLarge;
       expect(role.text.color, colors.text);
       expect(role.textMuted.color, colors.textMuted);

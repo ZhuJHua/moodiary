@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
-import 'package:mui/src/components/basic/action_bar.dart' show MActionBar;
 import 'package:mui/testing.dart';
 
 Future<void> _host(
@@ -446,61 +445,4 @@ void main() {
       },
     );
   }
-
-  testWidgets('color picker dialog assigns cancel and confirm roles', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MuiTestApp(
-        density: MuiDensity.pointer(),
-        home: MScaffold(body: SizedBox()),
-      ),
-    );
-    final result = MColorPicker.show(
-      tester.element(find.byType(MScaffold)),
-      initialColor: kColorSwatches.first,
-    );
-    await tester.pumpAndSettle();
-    final bar = tester.widget<MActionBar<bool>>(find.byType(MActionBar<bool>));
-    expect(bar.actions.map((a) => a.role).toList(), [
-      MActionRole.cancel,
-      MActionRole.confirm,
-    ]);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(await result, isNull);
-  });
-
-  testWidgets('picker commits a keyboard-selected swatch on confirmation', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MuiTestApp(
-        density: MuiDensity.pointer(),
-        home: MScaffold(body: SizedBox()),
-      ),
-    );
-    final result = MColorPicker.show(
-      tester.element(find.byType(MScaffold)),
-      initialColor: kColorSwatches.first,
-    );
-    await tester.pumpAndSettle();
-    final swatches = find.descendant(
-      of: find.byType(MSwatchRow),
-      matching: find.byType(MInkWell),
-    );
-    tester.widget<MInkWell>(swatches.first).focusNode!.requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
-      '525252',
-    );
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-    expect((await result)?.toARGB32(), kColorSwatches[1].toARGB32());
-  });
 }

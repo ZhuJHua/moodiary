@@ -578,12 +578,10 @@ const Map<String, String> _themeAllowlist = {
       '心情色板：固定设计色及其对比前景，按主题明暗切换',
   'packages/foundation/mui/lib/src/components/common/category_color.dart':
       '分类哈希色板 + 由它派生前景色的唯一算处',
-  'packages/foundation/mui/lib/src/components/common/color_picker.dart':
-      '取色器本体展示的就是任意颜色',
+  'packages/foundation/mui/lib/src/components/common/swatch_row.dart':
+      '通用色板展示默认的分类色',
   'packages/foundation/mui/lib/src/components/common/file_type_icon.dart':
       'Dosis 角标：字号由轮廓几何反算并钉死 noScaling，不走排版档',
-  'mobile/lib/app/settings/presentation/widget/accent_sheet.dart':
-      '配色档预览：白→黑的色块本身就是要展示的内容',
 };
 final List<(RegExp, String)> _themeBans = [
   (

@@ -9,7 +9,7 @@ void say(Object? event) => lastEvent.value = '$event';
 class DemoSettings {
   const DemoSettings({
     this.brightness,
-    this.accent = const MuiAccent.neutral(),
+    this.accent = MuiAccent.gray,
     this.density,
     this.textScale = 1,
   });

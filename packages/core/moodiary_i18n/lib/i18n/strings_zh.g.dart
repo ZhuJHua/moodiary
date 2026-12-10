@@ -79,26 +79,83 @@ class Translations$app$zh {
 	/// zh: '强调色'
 	String get accentTitle => '强调色';
 
-	/// zh: '默认'
-	String get accentNeutral => '默认';
+	/// zh: '番茄红'
+	String get accentTomato => '番茄红';
 
-	/// zh: '跟随系统'
-	String get accentSystem => '跟随系统';
+	/// zh: '红色'
+	String get accentRed => '红色';
 
-	/// zh: '自定义强调色'
-	String get accentCustomTitle => '自定义强调色';
+	/// zh: '宝石红'
+	String get accentRuby => '宝石红';
 
-	/// zh: '强调色'
-	String get accentGroupAccent => '强调色';
+	/// zh: '绯红'
+	String get accentCrimson => '绯红';
 
-	/// zh: '灰阶'
-	String get accentGroupSurface => '灰阶';
+	/// zh: '粉色'
+	String get accentPink => '粉色';
 
-	/// zh: '状态色'
-	String get accentGroupSemantic => '状态色';
+	/// zh: '李紫'
+	String get accentPlum => '李紫';
 
-	/// zh: '选取的颜色'
-	String get accentSeed => '选取的颜色';
+	/// zh: '紫色'
+	String get accentPurple => '紫色';
+
+	/// zh: '紫罗兰'
+	String get accentViolet => '紫罗兰';
+
+	/// zh: '鸢尾紫'
+	String get accentIris => '鸢尾紫';
+
+	/// zh: '靛蓝'
+	String get accentIndigo => '靛蓝';
+
+	/// zh: '蓝色'
+	String get accentBlue => '蓝色';
+
+	/// zh: '青色'
+	String get accentCyan => '青色';
+
+	/// zh: '蓝绿'
+	String get accentTeal => '蓝绿';
+
+	/// zh: '翡翠绿'
+	String get accentJade => '翡翠绿';
+
+	/// zh: '绿色'
+	String get accentGreen => '绿色';
+
+	/// zh: '草绿'
+	String get accentGrass => '草绿';
+
+	/// zh: '棕色'
+	String get accentBrown => '棕色';
+
+	/// zh: '橙色'
+	String get accentOrange => '橙色';
+
+	/// zh: '天蓝'
+	String get accentSky => '天蓝';
+
+	/// zh: '薄荷绿'
+	String get accentMint => '薄荷绿';
+
+	/// zh: '青柠绿'
+	String get accentLime => '青柠绿';
+
+	/// zh: '黄色'
+	String get accentYellow => '黄色';
+
+	/// zh: '琥珀色'
+	String get accentAmber => '琥珀色';
+
+	/// zh: '金色'
+	String get accentGold => '金色';
+
+	/// zh: '古铜色'
+	String get accentBronze => '古铜色';
+
+	/// zh: '灰色'
+	String get accentGray => '灰色';
 
 	/// zh: '语言'
 	String get language => '语言';

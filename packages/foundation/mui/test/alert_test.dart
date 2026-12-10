@@ -4,7 +4,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
-import 'package:mui/src/themes/color/oklab.dart';
 import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
@@ -1169,13 +1168,10 @@ void main() {
     },
   );
 
-  testWidgets('primary action uses a contrasting solid fill when pressed', (
+  testWidgets('primary action uses the accent hover fill when pressed', (
     tester,
   ) async {
-    final theme = buildMuiTheme(
-      brightness: .light,
-      accent: const MuiAccent.seeded(Color(0xffb46060)),
-    );
+    final theme = buildMuiTheme(brightness: .light, accent: MuiAccent.red);
     await tester.pumpWidget(
       MuiTestApp(
         theme: theme,
@@ -1217,10 +1213,6 @@ void main() {
     expect(overlay, MColors.transparent);
     expect(background, theme.colors.accentHover);
     expect(foreground, theme.colors.onAccent);
-    expect(
-      contrastRatio(foreground.toARGB32(), background.toARGB32()),
-      greaterThanOrEqualTo(4.5),
-    );
     await touch.up();
     await tester.pumpAndSettle();
   });

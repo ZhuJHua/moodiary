@@ -36,10 +36,10 @@ Future<List<Color>> _rampOf(
 
 void main() {
   const accents = [
-    ('灰度', MuiAccent.neutral()),
-    ('蓝', MuiAccent.seeded(Color(0xFF2E59A7))),
-    ('橄榄', MuiAccent.seeded(Color(0xFF6B7A3A))),
-    ('洋红', MuiAccent.seeded(Color(0xFFB33C86))),
+    ('灰度', MuiAccent.gray),
+    ('蓝', MuiAccent.blue),
+    ('草绿', MuiAccent.grass),
+    ('洋红', MuiAccent.crimson),
   ];
 
   for (final brightness in Brightness.values) {

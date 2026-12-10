@@ -132,7 +132,7 @@ void main() {
           ];
           final theme = buildMuiTheme(
             brightness: brightness,
-            accent: const MuiAccent.seeded(Color(0xFF6750A4)),
+            accent: MuiAccent.purple,
           );
           await tester.pumpWidget(
             muiTestApp(
@@ -413,7 +413,7 @@ void main() {
         final recorded = DateTime(year, 2, 28);
         final colors = buildMuiTheme(
           brightness: .dark,
-          accent: const MuiAccent.seeded(Color(0xFF6750A4)),
+          accent: MuiAccent.purple,
         );
         DateTime? selected;
         await tester.pumpWidget(

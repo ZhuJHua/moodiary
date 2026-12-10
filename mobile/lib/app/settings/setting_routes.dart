@@ -1,5 +1,4 @@
 import 'package:moodiary_mobile/app/settings/presentation/about_page.dart';
-import 'package:moodiary_mobile/app/settings/presentation/accent_page.dart';
 import 'package:moodiary_mobile/app/settings/presentation/diary_setting_page.dart';
 import 'package:moodiary_mobile/app/settings/presentation/font_page.dart';
 import 'package:moodiary_mobile/app/settings/presentation/license_list_page.dart';
@@ -17,12 +16,6 @@ class FontRoute extends MoodiaryRouteBase {
   static const String path = '/setting/font';
 
   const FontRoute() : super(path);
-}
-
-class AccentRoute extends MoodiaryRouteBase {
-  static const String path = '/setting/accent';
-
-  const AccentRoute() : super(path);
 }
 
 class ServicesRoute extends MoodiaryRouteBase {
@@ -57,7 +50,6 @@ List<RouteBase> settingRoutes() => [
     builder: (_, _) => const DiarySettingPage(),
   ),
   moodiaryRoute(path: FontRoute.path, builder: (_, _) => const FontPage()),
-  moodiaryRoute(path: AccentRoute.path, builder: (_, _) => const AccentPage()),
   moodiaryRoute(
     path: ServicesRoute.path,
     builder: (_, _) => const ServicesPage(),

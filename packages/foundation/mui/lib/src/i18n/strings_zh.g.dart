@@ -55,9 +55,6 @@ class MuiLocalizationsData with BaseTranslations<MuiLocale, MuiLocalizationsData
 	/// zh: '返回'
 	String get back => '返回';
 
-	/// zh: '选择颜色'
-	String get colorPickerTitle => '选择颜色';
-
 	/// zh: '加载中'
 	String get toastLoading => '加载中';
 

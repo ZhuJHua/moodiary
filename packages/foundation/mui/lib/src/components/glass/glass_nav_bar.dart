@@ -4,35 +4,10 @@ import 'package:flutter/physics.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 import 'package:mui/mui.dart';
 
-import 'package:mui/src/themes/color/accent_scale.dart';
-
 import 'glass_platform.dart';
 
 const double _kBarTopPadding = 20;
 const double _kBarHeight = 64;
-
-final _selectedLabelColors = Expando<Color>();
-
-/// The selected label sits on the indicator pill, darker than the page, so the
-/// accent text is guarded against that blend rather than the plain surfaces.
-@visibleForTesting
-Color selectedLabelColor(MuiColors colors) =>
-    _selectedLabelColors[colors] ??= _resolveSelectedLabelColor(colors);
-
-Color _resolveSelectedLabelColor(MuiColors colors) {
-  final pill = Color.alphaBlend(
-    colors.text.withValues(alpha: _kIndicatorAlpha),
-    colors.background,
-  );
-  return Color(
-    guardContrast(
-      colors.accentText.toARGB32(),
-      [pill.toARGB32()],
-      4.5,
-      dark: colors.brightness == Brightness.dark,
-    ),
-  );
-}
 
 const double _kIndicatorAlpha = .16;
 
@@ -73,7 +48,7 @@ class MGlassNavBar extends StatelessWidget {
           iconSize: 25,
           iconLabelSpacing: 2,
           selectedIconColor: colors.accentText,
-          selectedLabelColor: selectedLabelColor(colors),
+          selectedLabelColor: colors.accentText,
           tabs: [
             for (final destination in destinations)
               liquid.GlassTab(icon: destination.icon, label: destination.label),
@@ -337,7 +312,7 @@ class _Tab extends StatelessWidget {
     final label = theme.typography.labelSmall;
     final inheritedStyle = DefaultTextStyle.of(context).style;
     final labelStyle = (selected ? label.emphasized : label).text.copyWith(
-      color: selected ? selectedLabelColor(theme.colors) : null,
+      color: selected ? theme.colors.accentText : null,
       height: inheritedStyle.height,
       letterSpacing: inheritedStyle.letterSpacing,
     );

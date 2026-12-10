@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:mui/mui.dart';
-import 'package:mui/src/themes/color/oklab.dart';
+import 'package:mui/src/themes/color/contrast.dart';
 
 final _onThumbColors = Expando<Color>();
 

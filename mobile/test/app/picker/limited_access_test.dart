@@ -111,7 +111,7 @@ void main() {
     ) async {
       final skin = buildMuiTheme(
         brightness: .dark,
-        accent: const MuiAccent.seeded(Color(0xff336699)),
+        accent: MuiAccent.blue,
         platform: .android,
       );
       await tester.pumpWidget(

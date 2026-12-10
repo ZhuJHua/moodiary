@@ -42,7 +42,6 @@ class MuiLocalizationsDataEn extends MuiLocalizationsData with BaseTranslations<
 	@override String get showPassword => 'Show password';
 	@override String get hidePassword => 'Hide password';
 	@override String get back => 'Back';
-	@override String get colorPickerTitle => 'Pick a color';
 	@override String get toastLoading => 'Loading';
 	@override String get completed => 'Completed';
 	@override String get toastSuccess => 'Success';

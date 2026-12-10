@@ -6,7 +6,7 @@ class MuiTestApp extends StatelessWidget {
     required this.home,
     this.brightness = Brightness.light,
     this.density = const MuiDensity.touch(),
-    this.accent = const MuiAccent.neutral(),
+    this.accent = MuiAccent.gray,
     this.radii = const MuiRadii(),
     this.platform,
     this.theme,

@@ -36,10 +36,7 @@ void main() {
     (tester) async {
       final navigator = GlobalKey<NavigatorState>();
       const probe = SizedBox(key: ValueKey('local'));
-      final dark = buildMuiTheme(
-        brightness: .dark,
-        accent: const MuiAccent.seeded(Color(0xFF176865)),
-      );
+      final dark = buildMuiTheme(brightness: .dark, accent: MuiAccent.teal);
       await tester.pumpWidget(
         MuiTestApp(
           navigatorKey: navigator,

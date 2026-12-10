@@ -6,7 +6,7 @@ Rules for working inside `packages/foundation/mui`. What business UI uses is in 
 
 - Mount `MuiApp` or `MuiApp.router` (which also mount `MInputScope` and `MWindowClassScope`). `buildMuiTheme()` creates `MuiThemeData` with `MuiColors` and typography. Use `MuiTheme` for a local override and `AnimatedMuiTheme` for an animated change.
 - Surfaces, text and borders use Radix `gray`, with white light pages. Raw Radix steps stay inside the theme engine.
-- The accent scale is generated in OKLCH: the seed sits at step 9, adjusted for at least 3:1 against the page and 4.5:1 for its foreground. Solids prefer white labels: a step 9 (accent or status) that misses 4.5:1 with white darkens by up to 0.12 OKLCH lightness to reach it, and only seeds that need more (amber, other light colors) keep their color with a dark label. Seeds with chroma below 0.03 use a neutral accent (light mode black, dark mode white).
+- `MuiAccent` selects a Radix Themes preset and defaults to `gray`. Accent and status fills use official step 9 with the preset contrast foreground.
 
 ## Components
 

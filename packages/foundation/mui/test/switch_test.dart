@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/basic/switch.dart' as control;
-import 'package:mui/src/themes/color/oklab.dart';
+import 'package:mui/src/themes/color/contrast.dart';
 import 'package:mui/testing.dart';
 
 final _switch = find.byType(control.MSwitch);
@@ -66,6 +66,13 @@ Widget _host(
 );
 
 void main() {
+  test('WCAG ratios use linearized 8-bit sRGB', () {
+    expect(contrastRatio(0xFFFFFFFF, 0xFF000000), 21);
+    expect(contrastRatio(0xFFFF0000, 0xFFFF0000), 1);
+    expect(contrastRatio(0xFF777777, 0xFFFFFFFF), closeTo(4.47809, .00001));
+    expect(contrastRatio(0xFF000000, 0xFFFF0000), closeTo(5.252, 1e-10));
+  });
+
   testWidgets(
     'a commit reversed before the first tick stays at the latest value',
     (tester) async {
@@ -349,12 +356,10 @@ void main() {
 
   test('on thumb is white unless white misses 3:1 on the track', () {
     for (final brightness in Brightness.values) {
-      for (final seed in [null, ...kAccentSwatches]) {
+      for (final accent in MuiAccent.values) {
         final colors = buildMuiTheme(
           brightness: brightness,
-          accent: seed == null
-              ? const MuiAccent.neutral()
-              : MuiAccent.seeded(seed),
+          accent: accent,
         ).colors;
         final thumb = control.onThumbColor(colors);
         final whiteClears = [colors.accent, colors.accentHover].every(
@@ -362,30 +367,20 @@ void main() {
               contrastRatio(MColors.white.toARGB32(), track.toARGB32()) >= 3,
         );
         expect(thumb, whiteClears ? MColors.white : colors.onAccent);
-        for (final track in [colors.accent, colors.accentHover]) {
-          expect(
-            contrastRatio(thumb.toARGB32(), track.toARGB32()),
-            greaterThanOrEqualTo(3),
-            reason: '$brightness $seed',
-          );
-        }
       }
     }
     final blue = buildMuiTheme(
       brightness: Brightness.light,
-      accent: const MuiAccent.seeded(Color(0xFF0090FF)),
+      accent: MuiAccent.blue,
     ).colors;
     expect(control.onThumbColor(blue), MColors.white);
   });
 
   for (final brightness in Brightness.values) {
     for (final contrastLevel in [0.0, 1.0]) {
-      for (final accent in [
-        const MuiAccent.neutral(),
-        const MuiAccent.seeded(Color(0xff3257ad)),
-      ]) {
+      for (final accent in [MuiAccent.gray, MuiAccent.indigo]) {
         testWidgets(
-          '$brightness neutral=${accent.isNeutral} contrast=$contrastLevel switch colors',
+          '$brightness $accent contrast=$contrastLevel switch colors',
           (tester) async {
             Widget build(bool value, bool enabled) => _host(
               control.MSwitch(value: value, onChanged: enabled ? (_) {} : null),

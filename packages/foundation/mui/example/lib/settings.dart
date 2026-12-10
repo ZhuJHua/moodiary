@@ -28,7 +28,6 @@ class _Settings extends StatelessWidget {
         density: density == null ? value.density : density(),
         textScale: textScale ?? value.textScale,
       );
-      final seed = value.accent.seed;
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -45,20 +44,19 @@ class _Settings extends StatelessWidget {
             onChanged: (next) => set(brightness: () => next),
           ),
           const MFormSection('强调色'),
-          MSwitchField(
-            label: '黑白灰',
-            value: seed == null,
-            onChanged: (neutral) => set(
-              accent: neutral
-                  ? const MuiAccent.neutral()
-                  : MuiAccent.seeded(kAccentSwatches[3]),
+          for (var start = 0; start < MuiAccent.values.length; start += 7)
+            MSwatchRow(
+              swatches: [
+                for (final preset in MuiAccent.values.skip(start).take(7))
+                  preset.swatch,
+              ],
+              selected: value.accent.swatch,
+              onSelected: (color) => set(
+                accent: MuiAccent.values.firstWhere(
+                  (preset) => preset.swatch == color,
+                ),
+              ),
             ),
-          ),
-          MSwatchRow(
-            swatches: kAccentSwatches,
-            selected: seed ?? const Color(0x00000000),
-            onSelected: (color) => set(accent: MuiAccent.seeded(color)),
-          ),
           const MFormSection('密度'),
           MSegmentedControl<MuiDensityMode?>(
             options: const [

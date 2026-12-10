@@ -220,7 +220,7 @@ void main() {
       final focus = controller.focusTarget as ValueNotifier<EditorFocusTarget>;
       final theme = buildMuiTheme(
         brightness: brightness,
-        accent: const MuiAccent.seeded(Color(0xFF4F794A)),
+        accent: MuiAccent.grass,
       );
       await tester.pumpWidget(
         ProviderScope(

@@ -60,8 +60,7 @@ ft.TiptapEditorStyle buildEditorStyle({
           defaultTargetPlatform == TargetPlatform.macOS
       ? '.AppleSystemUIFontMonospaced'
       : 'monospace';
-  final palette =
-      colors ?? resolveColorScheme(brightness, const MuiAccent.neutral());
+  final palette = colors ?? resolveColorScheme(brightness, MuiAccent.gray);
   final textColor = palette.text,
       variant = palette.textMuted,
       accent = palette.accent,

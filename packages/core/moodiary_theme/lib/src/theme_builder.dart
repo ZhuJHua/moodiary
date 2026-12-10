@@ -1,11 +1,7 @@
-import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
-import 'package:flutter/services.dart';
 import 'package:moodiary_files/moodiary_files.dart';
-import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 
-import 'app_color_scheme.dart';
 import 'font_manager.dart';
 
 class BuiltTheme {
@@ -14,7 +10,6 @@ class BuiltTheme {
     required this.darkTheme,
     required this.highContrastLightTheme,
     required this.highContrastDarkTheme,
-    required this.systemAccentSeed,
     required this.fontConfig,
     required this.editorFont,
   });
@@ -23,11 +18,9 @@ class BuiltTheme {
   final MuiThemeData darkTheme;
   final MuiThemeData highContrastLightTheme;
   final MuiThemeData highContrastDarkTheme;
-  final Color? systemAccentSeed;
   final MuiFontConfig fontConfig;
   final ({String family, String path})? editorFont;
 
-  bool get supportDynamic => systemAccentSeed != null;
   MuiThemeData exportTheme(Brightness brightness) => buildMuiTheme(
     brightness: brightness,
     font: fontConfig,
@@ -40,20 +33,6 @@ class ThemeBuilder {
     : density = density ?? const MuiDensity.touch();
 
   final MuiDensity density;
-  Future<Color?>? _systemSeed;
-  Color? _lastSystemSeed;
-
-  Future<Color?> refreshSystemSeed() {
-    late final Future<Color?> query;
-    query = _findDynamicColor().then((result) {
-      if (query == _systemSeed && result != null) {
-        _lastSystemSeed = result.seed;
-      }
-      return _lastSystemSeed;
-    });
-    return _systemSeed = query;
-  }
-
   Map<String, double> _unifyFontWeights(Map<String, double> fontWeights) {
     final regular = fontWeights['default'] ?? 400;
     const Map<String, String> nameMapping = {
@@ -120,18 +99,9 @@ class ThemeBuilder {
               _unifyFontWeights(customFont.wghtAxis.cast<String, double>()),
             ),
     );
-    // A resume can replace an in-flight platform query while fonts are loading.
-    var query = _systemSeed ?? refreshSystemSeed();
-    var seed = await query;
-    while (query != _systemSeed) {
-      query = _systemSeed!;
-      seed = await query;
-    }
-    final accent = _resolveAccent(seed);
     return _buildThemes(
-      accent: accent,
+      accent: _resolveAccent(),
       font: font,
-      systemAccentSeed: seed,
       editorFont: editorFont,
     );
   }
@@ -139,9 +109,8 @@ class ThemeBuilder {
   BuiltTheme buildFallbackTheme() => _buildThemes();
 
   BuiltTheme _buildThemes({
-    MuiAccent accent = const MuiAccent.neutral(),
+    MuiAccent accent = MuiAccent.gray,
     MuiFontConfig font = const MuiFontConfig(),
-    Color? systemAccentSeed,
     ({String family, String path})? editorFont,
   }) {
     MuiThemeData theme(Brightness brightness, {double contrast = 0}) =>
@@ -157,51 +126,11 @@ class ThemeBuilder {
       darkTheme: theme(.dark),
       highContrastLightTheme: theme(.light, contrast: 1),
       highContrastDarkTheme: theme(.dark, contrast: 1),
-      systemAccentSeed: systemAccentSeed,
       fontConfig: font,
       editorFont: editorFont,
     );
   }
 
-  MuiAccent _resolveAccent(Color? seed) {
-    final index = MoodiaryKVs.themeAccentMode.get()!;
-    final mode = AccentMode.fromIndex(index);
-    const neutral = MuiAccent.neutral();
-    return switch (mode) {
-      .neutral => neutral,
-      .system => switch (seed) {
-        final seed? => MuiAccent.seeded(seed),
-        _ => neutral,
-      },
-      .custom => MuiAccent.seeded(Color(MoodiaryKVs.themeAccentColor.get()!)),
-    };
-  }
-
-  // A null result represents a failed query. A successful query may have no seed.
-  Future<({Color? seed})?> _findDynamicColor() async {
-    var corePaletteFailed = false;
-    try {
-      final corePalette = await DynamicColorPlugin.getCorePalette();
-      if (corePalette != null) {
-        return (seed: Color(corePalette.primary.get(50)));
-      }
-    } on PlatformException {
-      corePaletteFailed = true;
-      logger.d('dynamic_color: Failed to obtain core palette.');
-    }
-
-    try {
-      final accentColor = await DynamicColorPlugin.getAccentColor();
-      if (accentColor != null) {
-        return (seed: accentColor);
-      }
-    } on PlatformException {
-      logger.d('dynamic_color: Failed to obtain accent color.');
-      return null;
-    }
-
-    if (corePaletteFailed) return null;
-    logger.d('dynamic_color: Dynamic color not detected on this device.');
-    return (seed: null);
-  }
+  MuiAccent _resolveAccent() =>
+      MuiAccent.fromName(MoodiaryKVs.themeAccent.get());
 }

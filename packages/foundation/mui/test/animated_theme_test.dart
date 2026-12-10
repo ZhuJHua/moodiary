@@ -77,10 +77,7 @@ void main() {
   ) async {
     final light = buildMuiTheme(brightness: .light);
     final dark = buildMuiTheme(brightness: .dark);
-    final seeded = buildMuiTheme(
-      brightness: .light,
-      accent: const MuiAccent.seeded(Color(0xff0066ff)),
-    );
+    final blue = buildMuiTheme(brightness: .light, accent: MuiAccent.blue);
     Color accent() => tester.element(find.byWidget(_probe)).theme.colors.accent;
 
     await _show(tester, light);
@@ -88,12 +85,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     final visible = accent();
     expect(visible, Color.lerp(light.colors.accent, dark.colors.accent, .25));
-    await _show(tester, seeded);
+    await _show(tester, blue);
     expect(accent(), visible);
     await tester.pump(const Duration(milliseconds: 500));
-    expect(accent(), Color.lerp(visible, seeded.colors.accent, .5));
+    expect(accent(), Color.lerp(visible, blue.colors.accent, .5));
     await tester.pumpAndSettle();
-    expect(accent(), seeded.colors.accent);
+    expect(accent(), blue.colors.accent);
   });
 
   testWidgets(
@@ -226,7 +223,7 @@ void main() {
     final redPointer = buildMuiTheme(
       brightness: .light,
       density: const MuiDensity.pointer(),
-      accent: const MuiAccent.seeded(Color(0xFFF44336)),
+      accent: MuiAccent.red,
     );
     await pump(redPointer);
     expect(current().colors.accent, touch.colors.accent);

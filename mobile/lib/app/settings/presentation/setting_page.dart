@@ -17,7 +17,6 @@ import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
-import 'package:moodiary_theme/moodiary_theme.dart';
 
 void _openSetting(BuildContext context, MoodiaryRouteBase route) {
   route.push(context);
@@ -131,8 +130,7 @@ class _DisplaySection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(appSettingsControllerProvider).themeMode;
-    final index = ref.watch(kvValueProvider(MoodiaryKVs.themeAccentMode));
-    final accent = AccentMode.fromIndex(index);
+    final accent = watchAccent(ref);
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
     return MSliverSettingGroup(
       title: context.l10n.app.sectionDisplay,
@@ -150,11 +148,7 @@ class _DisplaySection extends ConsumerWidget {
         MListTile(
           title: context.l10n.app.accentTitle,
           leading: _lead(context, LucideIcons.palette),
-          trailing: _value(context, switch (accent) {
-            .neutral => context.l10n.app.accentNeutral,
-            .system => context.l10n.app.accentSystem,
-            .custom => context.l10n.common.custom,
-          }),
+          subtitle: accent.label(context),
           onTap: () => AccentSheet.show(context),
         ),
         MListTile(

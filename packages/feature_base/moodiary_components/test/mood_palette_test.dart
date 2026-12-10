@@ -78,16 +78,16 @@ void main() {
         }
       });
       test('$palette $brightness keeps its colors across accents', () {
-        for (final swatch in kAccentSwatches) {
-          final seeded = buildMuiTheme(
+        for (final accent in MuiAccent.values) {
+          final accented = buildMuiTheme(
             brightness: brightness,
-            accent: MuiAccent.seeded(swatch),
+            accent: accent,
           ).colors;
           for (final mood in DiaryMood.values) {
             expect(
-              palette.color(mood, seeded),
+              palette.color(mood, accented),
               palette.color(mood, colors),
-              reason: '$mood $swatch',
+              reason: '$mood $accent',
             );
           }
         }
