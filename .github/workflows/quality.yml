@@ -121,22 +121,18 @@ jobs:
         # package:test defaults to half the cores.
         run: dart tool/task.dart test "$SCOPE" --concurrency="$(nproc)"
 
-  rust-crate:
-    name: Rust (${{ matrix.crate }})
+  rust:
+    name: Rust
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.rust == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        # The crates share no path dependencies, so each builds in its own job.
-        # Falls back to all of them when `changes` failed and left no output.
-        crate: ${{ fromJSON(needs.changes.outputs.crates || '["fast_core","fast_crypto","fast_image","fast_press","fast_tokenizer","fast_zip"]') }}
-    defaults:
-      run:
-        working-directory: packages/foundation/${{ matrix.crate }}/rust
+    timeout-minutes: 30
     env:
+      # Falls back to every crate when `changes` failed and left no output.
+      CRATES: ${{ needs.changes.outputs.crates || '["fast_core","fast_crypto","fast_image","fast_press","fast_tokenizer","fast_zip"]' }}
+      # One target dir for every crate: the dependencies they share (about
+      # half of each Cargo.lock) build once instead of once per crate.
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
       # One-off CI builds gain nothing from incremental state or debug info.
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -145,33 +141,43 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Install Rust
+        id: toolchain
         run: |
-          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
-          if [ -z "$channel" ]; then
-            echo "Could not read the Rust channel from rust-toolchain.toml" >&2
+          channels=$(sed -n 's/^channel = "\(.*\)"/\1/p' packages/foundation/*/rust/rust-toolchain.toml | sort -u)
+          if [ "$(printf '%s\n' "$channels" | grep -c .)" != 1 ]; then
+            echo "The crates' rust-toolchain.toml must pin one channel, found: $channels" >&2
             exit 1
           fi
-          rustup toolchain install "$channel" --profile minimal \
+          rustup toolchain install "$channels" --profile minimal \
             --component clippy --component rustfmt
           # Overrides rust-toolchain.toml, so rustup skips its mobile/desktop targets.
-          echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
+          echo "RUSTUP_TOOLCHAIN=$channels" >> "$GITHUB_ENV"
 
+      # Each step runs every crate and fails at the end if any crate failed,
+      # and later steps still run, so one failure doesn't hide the others.
       - name: Format
-        run: cargo fmt --check
+        run: &each-crate |
+          failed=()
+          for c in $(jq -r '.[]' <<<"$CRATES"); do
+            echo "::group::$c"
+            (cd "packages/foundation/$c/rust" && eval "$CMD") || failed+=("$c")
+            echo "::endgroup::"
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            for c in "${failed[@]}"; do echo "::error title=$c::$CMD failed in $c"; done
+            exit 1
+          fi
+        env:
+          CMD: cargo fmt --check
 
       - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: *each-crate
+        env:
+          CMD: cargo clippy --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test
-
-  # The required status check: passes only when every crate job passed.
-  rust:
-    name: Rust
-    needs: [ changes, rust-crate ]
-    if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.rust == 'true') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Require every crate job to pass
-        run: test "${{ needs.rust-crate.result }}" = success
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: *each-crate
+        env:
+          CMD: cargo test
