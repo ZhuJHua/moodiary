@@ -4,7 +4,9 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [ develop ]
-    types: [ opened, synchronize, reopened, ready_for_review ]
+    # converted_to_draft starts a run that skips every job, so `concurrency`
+    # cancels the run already in progress.
+    types: [ opened, synchronize, reopened, ready_for_review, converted_to_draft ]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -18,46 +20,67 @@ jobs:
     name: Changes
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       dart: ${{ steps.scope.outputs.dart }}
       rust: ${{ steps.scope.outputs.rust }}
+      crates: ${{ steps.scope.outputs.crates }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 2
 
       - name: Detect changes
         id: scope
         run: |
+          all_crates() {
+            for d in packages/foundation/*/rust/; do
+              d=${d#packages/foundation/}
+              printf '%s\n' "${d%%/*}"
+            done
+          }
+          # Reads crate names on stdin; rust is true when any crate is listed.
+          emit() {
+            crates=$(sort -u | jq -Rsc 'split("\n") | map(select(length > 0))')
+            rust=true
+            [ "$crates" = "[]" ] && rust=false
+            printf '%s\n' "dart=$1" "rust=$rust" "crates=$crates" | tee -a "$GITHUB_OUTPUT"
+          }
           if [ "${{ github.event_name }}" != "pull_request" ] \
             || ! git rev-parse --verify --quiet HEAD^2 >/dev/null; then
-            printf '%s\n' dart=true rust=true | tee -a "$GITHUB_OUTPUT"
+            all_crates | emit true
             exit 0
           fi
-          tmp=$(mktemp)
-          trap 'rm -f "$tmp"' EXIT
-          git diff --name-only --no-renames -z HEAD^1..HEAD >"$tmp"
-          dart=false rust=false
+          files=$(mktemp)
+          crates=$(mktemp)
+          trap 'rm -f "$files" "$crates"' EXIT
+          git diff --name-only --no-renames -z HEAD^1..HEAD >"$files"
+          dart=false
           while IFS= read -r -d '' f; do
             [ -z "$f" ] && continue
             case $f in
-              .github/workflows/quality.yml) dart=true rust=true ;;
-              packages/foundation/*/rust/*) dart=true rust=true ;;
+              .github/workflows/quality.yml) dart=true; all_crates >>"$crates" ;;
+              packages/foundation/*/rust/*)
+                dart=true
+                c=${f#packages/foundation/}
+                printf '%s\n' "${c%%/*}" >>"$crates"
+                ;;
               *.md | docs/* | res/* | .github/* | .vscode/* | LICENSE | .mcp.json) ;;
               *) dart=true ;;
             esac
-          done <"$tmp"
-          printf '%s\n' "dart=$dart" "rust=$rust" | tee -a "$GITHUB_OUTPUT"
+          done <"$files"
+          emit "$dart" <"$crates"
 
   dart:
     name: Dart
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.dart == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 2
 
@@ -92,27 +115,43 @@ jobs:
 
       - name: Test
         run: |
+          # package:test defaults to half the cores; use all of them.
+          jobs="--concurrency=$(nproc)"
           if [ "${{ github.event_name }}" = "pull_request" ] \
             && [ "${{ needs.changes.result }}" = "success" ] \
             && git rev-parse --verify --quiet HEAD^2 >/dev/null; then
-            dart tool/task.dart test --diff=HEAD^1..HEAD
+            dart tool/task.dart test --diff=HEAD^1..HEAD "$jobs"
           else
-            dart tool/task.dart test --all
+            dart tool/task.dart test --all "$jobs"
           fi
 
-  rust:
-    name: Rust
+  rust-crate:
+    name: Rust (${{ matrix.crate }})
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.rust == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The crates share no path dependencies, so each builds in its own job.
+        # Falls back to all of them when `changes` failed and left no output.
+        crate: ${{ fromJSON(needs.changes.outputs.crates || '["fast_core","fast_crypto","fast_image","fast_press","fast_tokenizer","fast_zip"]') }}
+    defaults:
+      run:
+        working-directory: packages/foundation/${{ matrix.crate }}/rust
+    env:
+      # One-off CI builds gain nothing from incremental state or debug info.
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Read Rust version
         id: rv
         run: |
-          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' packages/foundation/fast_core/rust/rust-toolchain.toml)
+          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
           if [ -z "$channel" ]; then
             echo "Could not read Rust channel from rust-toolchain.toml" >&2
             exit 1
@@ -125,13 +164,24 @@ jobs:
           toolchain: ${{ steps.rv.outputs.channel }}
           components: clippy
 
-      - name: Clippy and test
-        working-directory: packages/foundation
+      - name: Clippy
         env:
           # Override rust-toolchain.toml so Linux CI skips downloading unused mobile/desktop cross-targets.
           RUSTUP_TOOLCHAIN: ${{ steps.rv.outputs.channel }}
-        run: |
-          for d in */rust; do
-            echo "== $d"
-            (cd "$d" && cargo clippy --all-targets -- -D warnings && cargo test)
-          done
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Test
+        env:
+          RUSTUP_TOOLCHAIN: ${{ steps.rv.outputs.channel }}
+        run: cargo test
+
+  # The required status check: passes only when every crate job passed.
+  rust:
+    name: Rust
+    needs: [ changes, rust-crate ]
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.rust == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every crate job to pass
+        run: test "${{ needs.rust-crate.result }}" = success
