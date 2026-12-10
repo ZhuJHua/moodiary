@@ -28,6 +28,9 @@ Future<void> _flutter(List<String> args, {String? cwd = 'mobile'}) => _hasFvm
     ? _run('fvm', ['flutter', ...args], cwd: cwd)
     : _run('flutter', args, cwd: cwd);
 
+Future<void> _dart(List<String> args) =>
+    _hasFvm ? _run('fvm', ['dart', ...args]) : _run('dart', args);
+
 Future<List<String>> _capture(String cmd, List<String> args) async {
   final r = await Process.run(cmd, args, runInShell: Platform.isWindows);
   if (r.exitCode != 0) {
@@ -97,7 +100,7 @@ Future<List<String>?> _affectedPackages(
   }.toList();
   final fullTriggers = changed.where(_triggersFullTest).toList()..sort();
   if (fullTriggers.isNotEmpty) {
-    stdout.writeln('公共配置或工具文件有改动（${fullTriggers.join(', ')}），测试全仓。');
+    stdout.writeln('公共配置或工具文件有改动（${fullTriggers.join(', ')}），检查全仓。');
     return null;
   }
 
@@ -109,6 +112,8 @@ Future<List<String>?> _affectedPackages(
   final direct = <String>{};
   for (final f in changed) {
     for (final e in dirs.entries) {
+      // Crates are covered by cargo; Dart tests never load the native library.
+      if (f.startsWith('${e.value}/rust/')) continue;
       if (f.startsWith('${e.value}/')) direct.add(e.key);
     }
   }
@@ -130,6 +135,41 @@ Future<List<String>?> _affectedPackages(
     '受影响的包（含依赖方）：${result.isEmpty ? '无' : result.join(', ')}',
   );
   return result;
+}
+
+/// Splits `--all` / `--diff=<ref>` off [args].
+///
+/// `packages` is null for the whole repo, otherwise the packages affected by
+/// the diff (default ref: the merge-base with origin/develop) plus their
+/// transitive dependents.
+Future<
+  ({
+    Map<String, String> dirs,
+    List<String>? packages,
+    String? ref,
+    List<String> rest,
+  })
+>
+_scope(List<String> args, {required bool wholeRepoByDefault}) async {
+  var all = false;
+  String? diff;
+  final rest = <String>[];
+  for (final a in args) {
+    if (a == '--all') {
+      all = true;
+    } else if (a.startsWith('--diff=')) {
+      diff = a.substring('--diff='.length);
+    } else {
+      rest.add(a);
+    }
+  }
+  final dirs = await _packageDirs();
+  if (all || (diff == null && wholeRepoByDefault)) {
+    return (dirs: dirs, packages: null, ref: null, rest: rest);
+  }
+  final ref = diff ?? await _branchBase();
+  final packages = await _affectedPackages(ref, dirs);
+  return (dirs: dirs, packages: packages, ref: ref, rest: rest);
 }
 
 const _frbPkgDirs = [
@@ -191,7 +231,7 @@ Future<void> _genRust() async {
   }
 }
 
-Future<void> _checkLayers() => _run('fvm', ['dart', 'tool/check_layers.dart']);
+Future<void> _checkLayers() => _dart(['tool/check_layers.dart']);
 
 const _slangPkgDirs = [
   'packages/core/moodiary_i18n',
@@ -240,42 +280,40 @@ final Map<String, Future<void> Function(List<String> rest)> _tasks = {
   'build-ios': (rest) async {
     await _flutter(['build', 'ios', ...rest]);
   },
-  'analyze': (_) async {
-    await _run('dart', ['tool/check_generated.dart']);
+  'analyze': (rest) async {
+    await _dart(['tool/check_generated.dart']);
     await _checkLayers();
-    await _run('fvm', ['flutter', 'analyze']);
+    final scope = await _scope(rest, wholeRepoByDefault: true);
+    final packages = scope.packages;
+    if (packages != null && packages.isEmpty) {
+      stdout.writeln('相对 ${scope.ref} 没有受影响的包，跳过 flutter analyze。');
+      return;
+    }
+    await _flutter([
+      'analyze',
+      if (packages != null) ...[for (final name in packages) scope.dirs[name]!],
+      ...scope.rest,
+    ], cwd: null);
   },
   'check-layers': (_) => _checkLayers(),
   'deps': (rest) => _run('fvm', ['dart', 'tool/dep_graph.dart', ...rest]),
   'test': (rest) async {
-    var all = false;
-    String? diff;
-    final flutterArgs = <String>[];
-    for (final a in rest) {
-      if (a == '--all') {
-        all = true;
-      } else if (a.startsWith('--diff=')) {
-        diff = a.substring('--diff='.length);
-      } else {
-        flutterArgs.add(a);
-      }
-    }
-    diff ??= await _branchBase();
-    final dirs = await _packageDirs();
-    final scopes = all ? null : await _affectedPackages(diff, dirs);
-    if (scopes != null && scopes.isEmpty) {
-      stdout.writeln('相对 $diff 没有受影响的包，跳过测试。');
+    final scope = await _scope(rest, wholeRepoByDefault: false);
+    final packages = scope.packages;
+    if (packages != null && packages.isEmpty) {
+      stdout.writeln('相对 ${scope.ref} 没有受影响的包，跳过测试。');
       return;
     }
+    final dirs = scope.dirs;
     final testDirs = [
-      for (final name in (scopes ?? dirs.keys.toList())..sort())
+      for (final name in (packages ?? dirs.keys.toList())..sort())
         if (Directory('${dirs[name]}/test').existsSync()) '${dirs[name]}/test',
     ];
     if (testDirs.isEmpty) {
       stdout.writeln('受影响的包里没有测试，跳过。');
       return;
     }
-    await _flutter(['test', ...testDirs, ...flutterArgs], cwd: null);
+    await _flutter(['test', ...testDirs, ...scope.rest], cwd: null);
   },
   'test-mobile': (rest) => _flutter(['test', ...rest]),
   'build-runner': (_) async {

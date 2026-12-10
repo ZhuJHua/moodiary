@@ -4,8 +4,9 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [ develop ]
-    # converted_to_draft starts a run that skips every job, so `concurrency`
-    # cancels the run already in progress.
+    # Draft PRs run nothing: every job is skipped while the PR is a draft.
+    # converted_to_draft starts such a run, so `concurrency` cancels the run
+    # already in progress; ready_for_review starts the real one.
     types: [ opened, synchronize, reopened, ready_for_review, converted_to_draft ]
 
 concurrency:
@@ -25,6 +26,7 @@ jobs:
       dart: ${{ steps.scope.outputs.dart }}
       rust: ${{ steps.scope.outputs.rust }}
       crates: ${{ steps.scope.outputs.crates }}
+      scope: ${{ steps.scope.outputs.scope }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -40,16 +42,19 @@ jobs:
               printf '%s\n' "${d%%/*}"
             done
           }
-          # Reads crate names on stdin; rust is true when any crate is listed.
+          # $1: dart, $2: task.dart scope; crate names on stdin.
           emit() {
             crates=$(sort -u | jq -Rsc 'split("\n") | map(select(length > 0))')
             rust=true
             [ "$crates" = "[]" ] && rust=false
-            printf '%s\n' "dart=$1" "rust=$rust" "crates=$crates" | tee -a "$GITHUB_OUTPUT"
+            printf '%s\n' "dart=$1" "rust=$rust" "crates=$crates" "scope=$2" \
+              | tee -a "$GITHUB_OUTPUT"
           }
+          # The checkout is the PR's merge commit: HEAD^1 is the base, so
+          # HEAD^1..HEAD is exactly what merging the PR changes.
           if [ "${{ github.event_name }}" != "pull_request" ] \
             || ! git rev-parse --verify --quiet HEAD^2 >/dev/null; then
-            all_crates | emit true
+            all_crates | emit true --all
             exit 0
           fi
           files=$(mktemp)
@@ -61,6 +66,8 @@ jobs:
             [ -z "$f" ] && continue
             case $f in
               .github/workflows/quality.yml) dart=true; all_crates >>"$crates" ;;
+              # Crate changes still run the Dart job for check_generated
+              # (FRB / toolchain pins); task.dart then analyzes and tests nothing.
               packages/foundation/*/rust/*)
                 dart=true
                 c=${f#packages/foundation/}
@@ -70,7 +77,7 @@ jobs:
               *) dart=true ;;
             esac
           done <"$files"
-          emit "$dart" <"$crates"
+          emit "$dart" --diff=HEAD^1..HEAD <"$crates"
 
   dart:
     name: Dart
@@ -78,6 +85,9 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.dart == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Affected packages and their dependents on PRs; the whole repo otherwise.
+      SCOPE: ${{ needs.changes.outputs.scope || '--all' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -98,14 +108,8 @@ jobs:
         with:
           melos-version: 8.10.1
 
-      - name: Check generated bindings
-        run: dart tool/check_generated.dart
-
-      - name: Check layer dependencies
-        run: dart tool/check_layers.dart
-
       - name: Analyze
-        run: flutter analyze
+        run: dart tool/task.dart analyze "$SCOPE"
 
       - name: Skip Rust build hooks
         run: |
@@ -114,16 +118,8 @@ jobs:
           done
 
       - name: Test
-        run: |
-          # package:test defaults to half the cores; use all of them.
-          jobs="--concurrency=$(nproc)"
-          if [ "${{ github.event_name }}" = "pull_request" ] \
-            && [ "${{ needs.changes.result }}" = "success" ] \
-            && git rev-parse --verify --quiet HEAD^2 >/dev/null; then
-            dart tool/task.dart test --diff=HEAD^1..HEAD "$jobs"
-          else
-            dart tool/task.dart test --all "$jobs"
-          fi
+        # package:test defaults to half the cores.
+        run: dart tool/task.dart test "$SCOPE" --concurrency="$(nproc)"
 
   rust-crate:
     name: Rust (${{ matrix.crate }})
@@ -148,31 +144,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Read Rust version
-        id: rv
+      - name: Install Rust
         run: |
           channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
           if [ -z "$channel" ]; then
-            echo "Could not read Rust channel from rust-toolchain.toml" >&2
+            echo "Could not read the Rust channel from rust-toolchain.toml" >&2
             exit 1
           fi
-          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          rustup toolchain install "$channel" --profile minimal \
+            --component clippy --component rustfmt
+          # Overrides rust-toolchain.toml, so rustup skips its mobile/desktop targets.
+          echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
 
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ steps.rv.outputs.channel }}
-          components: clippy
+      - name: Format
+        run: cargo fmt --check
 
       - name: Clippy
-        env:
-          # Override rust-toolchain.toml so Linux CI skips downloading unused mobile/desktop cross-targets.
-          RUSTUP_TOOLCHAIN: ${{ steps.rv.outputs.channel }}
         run: cargo clippy --all-targets -- -D warnings
 
       - name: Test
-        env:
-          RUSTUP_TOOLCHAIN: ${{ steps.rv.outputs.channel }}
         run: cargo test
 
   # The required status check: passes only when every crate job passed.
