@@ -35,7 +35,7 @@ fvm dart tool/task.dart gen            # gen-rust + i18n + pigeon
 
 # Lint & Test
 fvm dart tool/task.dart analyze        # generated-binding checks + layer checks + flutter analyze
-fvm dart tool/task.dart test           # affected packages only: changed vs --diff=<ref> (default: the merge-base with origin/develop, so the whole branch, plus uncommitted and untracked) plus transitive dependents; root pubspec change or --all runs everything (CI)
+fvm dart tool/task.dart test           # affected packages only: changed vs --diff=<ref> (default: the merge-base with origin/develop, plus uncommitted/untracked; commit ranges like HEAD^1..HEAD inspect committed diffs only) plus transitive dependents; root config/tool/i18n changes or --all run everything
 fvm dart tool/task.dart test-mobile    # mobile/ only
 for d in packages/foundation/*/rust; do (cd "$d" && cargo clippy --all-targets -- -D warnings && cargo test); done
 
@@ -46,7 +46,7 @@ fvm dart tool/release.dart ios-beta         # optional iOS-only TestFlight rebui
 fvm dart tool/release.dart ios-submit <N>   # submit TestFlight build N to App Store (--ref ios-fix/X.Y.Z)
 ```
 
-For full verification, use `test --all` alongside the analysis and Rust commands above. CI (`quality.yml`) groups these into Dart and Rust jobs; its `changes` job skips jobs unaffected by the PR paths.
+For full verification, use `test --all` alongside the analysis and Rust commands above. CI (`quality.yml`) skips draft PRs (running automatically on `ready_for_review` or via `workflow_dispatch`), splits work into Dart and Rust jobs, runs affected Dart packages on PRs (falling back to `--all` on `workflow_dispatch` or shared config changes), and runs all six Rust crates whenever Rust-affecting paths change.
 
 **Tests are one process**: one `flutter test` at the repo root over the affected packages' `test/` dirs, so hooks and the frontend compiler run once, not once per package.
 

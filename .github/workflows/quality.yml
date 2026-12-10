@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [ develop ]
+    types: [ opened, synchronize, reopened, ready_for_review ]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -15,44 +16,50 @@ permissions:
 jobs:
   changes:
     name: Changes
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    permissions:
-      pull-requests: read
     outputs:
       dart: ${{ steps.scope.outputs.dart }}
       rust: ${{ steps.scope.outputs.rust }}
     steps:
-      - name: Scope
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detect changes
         id: scope
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          if [ -z "$PR_NUMBER" ]; then
+          if [ "${{ github.event_name }}" != "pull_request" ] \
+            || ! git rev-parse --verify --quiet HEAD^2 >/dev/null; then
             printf '%s\n' dart=true rust=true | tee -a "$GITHUB_OUTPUT"
             exit 0
           fi
-          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
-            --jq '.[] | .filename, (.previous_filename // empty)')
+          tmp=$(mktemp)
+          trap 'rm -f "$tmp"' EXIT
+          git diff --name-only --no-renames -z HEAD^1..HEAD >"$tmp"
           dart=false rust=false
-          while IFS= read -r f; do
+          while IFS= read -r -d '' f; do
+            [ -z "$f" ] && continue
             case $f in
               .github/workflows/quality.yml) dart=true rust=true ;;
               packages/foundation/*/rust/*) dart=true rust=true ;;
               *.md | docs/* | res/* | .github/* | .vscode/* | LICENSE | .mcp.json) ;;
               *) dart=true ;;
             esac
-          done <<<"$files"
+          done <"$tmp"
           printf '%s\n' "dart=$dart" "rust=$rust" | tee -a "$GITHUB_OUTPUT"
 
   dart:
     name: Dart
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.dart == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.dart == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Read Flutter version
         id: fv
@@ -63,7 +70,7 @@ jobs:
         with:
           flutter-version: ${{ steps.fv.outputs.version }}
 
-      - name: Set up Melos (bootstrap)
+      - name: Bootstrap Melos
         uses: bluefireteam/melos-action@v3
         with:
           melos-version: 8.10.1
@@ -71,11 +78,11 @@ jobs:
       - name: Check generated bindings
         run: dart tool/check_generated.dart
 
-      - name: Analyze
-        run: flutter analyze
-
       - name: Check layer dependencies
         run: dart tool/check_layers.dart
+
+      - name: Analyze
+        run: flutter analyze
 
       - name: Skip Rust build hooks
         run: |
@@ -84,24 +91,45 @@ jobs:
           done
 
       - name: Test
-        run: dart tool/task.dart test --all
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] \
+            && [ "${{ needs.changes.result }}" = "success" ] \
+            && git rev-parse --verify --quiet HEAD^2 >/dev/null; then
+            dart tool/task.dart test --diff=HEAD^1..HEAD
+          else
+            dart tool/task.dart test --all
+          fi
 
   rust:
     name: Rust
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.rust == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.rust == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Read Rust version
+        id: rv
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' packages/foundation/fast_core/rust/rust-toolchain.toml)
+          if [ -z "$channel" ]; then
+            echo "Could not read Rust channel from rust-toolchain.toml" >&2
+            exit 1
+          fi
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ steps.rv.outputs.channel }}
           components: clippy
 
-      - name: Clippy + Test (all six native packages)
+      - name: Clippy and test
         working-directory: packages/foundation
+        env:
+          # Override rust-toolchain.toml so Linux CI skips downloading unused mobile/desktop cross-targets.
+          RUSTUP_TOOLCHAIN: ${{ steps.rv.outputs.channel }}
         run: |
           for d in */rust; do
             echo "== $d"

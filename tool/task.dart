@@ -37,6 +37,15 @@ Future<List<String>> _capture(String cmd, List<String> args) async {
   return const LineSplitter().convert(r.stdout as String);
 }
 
+Future<List<String>> _captureNul(String cmd, List<String> args) async {
+  final r = await Process.run(cmd, args, runInShell: Platform.isWindows);
+  if (r.exitCode != 0) {
+    stderr.write(r.stderr);
+    exit(r.exitCode);
+  }
+  return (r.stdout as String).split('\x00').where((f) => f.isNotEmpty).toList();
+}
+
 Future<String> _branchBase() async {
   final r = await Process.run('git', ['merge-base', 'origin/develop', 'HEAD']);
   if (r.exitCode != 0) return 'HEAD';
@@ -54,17 +63,44 @@ Future<Map<String, String>> _packageDirs() async {
   };
 }
 
-Future<List<String>?> _affectedPackages(String ref) async {
+bool _triggersFullTest(String path) =>
+    path == 'pubspec.yaml' ||
+    path == 'pubspec.lock' ||
+    path == '.fvmrc' ||
+    path == '.github/workflows/quality.yml' ||
+    path.startsWith('third_party/') ||
+    path.startsWith('tool/') ||
+    path.startsWith('i18n/');
+
+Future<List<String>?> _affectedPackages(
+  String ref,
+  Map<String, String> dirs,
+) async {
+  // Commit ranges (e.g. `HEAD^1..HEAD` in CI) inspect only committed changes,
+  // ignoring working-tree mutations such as CI disabling Rust build hooks.
+  final isRange = ref.contains('..');
   final changed = {
-    ...await _capture('git', ['diff', '--name-only', ref]),
-    ...await _capture('git', ['ls-files', '--others', '--exclude-standard']),
-  }.where((f) => f.isNotEmpty).toList();
-  if (changed.any((f) => f == 'pubspec.yaml' || f == 'pubspec.lock')) {
-    stdout.writeln('根 pubspec 有改动，测试全仓。');
+    ...await _captureNul('git', [
+      'diff',
+      '--name-only',
+      '--no-renames',
+      '-z',
+      ref,
+    ]),
+    if (!isRange)
+      ...await _captureNul('git', [
+        'ls-files',
+        '--others',
+        '--exclude-standard',
+        '-z',
+      ]),
+  }.toList();
+  final fullTriggers = changed.where(_triggersFullTest).toList()..sort();
+  if (fullTriggers.isNotEmpty) {
+    stdout.writeln('公共配置或工具文件有改动（${fullTriggers.join(', ')}），测试全仓。');
     return null;
   }
 
-  final dirs = await _packageDirs();
   final graph =
       (jsonDecode((await _capture('melos', ['list', '--graph'])).join())
               as Map<String, dynamic>)
@@ -225,12 +261,12 @@ final Map<String, Future<void> Function(List<String> rest)> _tasks = {
       }
     }
     diff ??= await _branchBase();
-    final scopes = all ? null : await _affectedPackages(diff);
+    final dirs = await _packageDirs();
+    final scopes = all ? null : await _affectedPackages(diff, dirs);
     if (scopes != null && scopes.isEmpty) {
       stdout.writeln('相对 $diff 没有受影响的包，跳过测试。');
       return;
     }
-    final dirs = await _packageDirs();
     final testDirs = [
       for (final name in (scopes ?? dirs.keys.toList())..sort())
         if (Directory('${dirs[name]}/test').existsSync()) '${dirs[name]}/test',
