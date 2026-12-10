@@ -406,8 +406,6 @@ void main() {
             final palette = radixAccents[accent.index];
             final gray = matchingGray(palette);
             final offTrack = (theme.isDark ? gray.dark : gray.light).alpha[2];
-            final accentSteps =
-                (theme.isDark ? palette.dark : palette.light).solid;
             expect(_trackColor(tester), offTrack);
             expect(
               _trackDecoration(tester).border,
@@ -430,11 +428,11 @@ void main() {
             expect(_trackColor(tester), colors.fillHover);
             await tester.pumpWidget(build(true, true));
             await tester.pumpAndSettle();
-            expect(_trackColor(tester), accentSteps[9]);
+            expect(_trackColor(tester), colors.accentHover);
             expect(_thumbDecoration(tester).color, MColors.white);
             await mouse.removePointer();
             await tester.pumpAndSettle();
-            expect(_trackColor(tester), accentSteps[8]);
+            expect(_trackColor(tester), colors.accent);
             expect(_thumbDecoration(tester).color, MColors.white);
             await tester.pumpWidget(build(true, false));
             await tester.pumpAndSettle();

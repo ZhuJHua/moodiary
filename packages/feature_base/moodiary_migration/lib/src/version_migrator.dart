@@ -53,6 +53,7 @@ class VersionMigrator {
           ? _nearestAccent(color ?? 0xFF2E59A7)
           : MuiAccent.gray;
       storage.set(presetKey, accent.name);
+      if (storage.get<String>(presetKey) != accent.name) return;
     }
     storage.remove(modeKey);
     storage.remove(colorKey);

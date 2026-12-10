@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/contrast.dart';
 import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
@@ -56,6 +57,44 @@ void main() {
       },
     );
   }
+
+  testWidgets('unselected media mark contrasts with white and black photos', (
+    tester,
+  ) async {
+    for (final photo in [MColors.white, MColors.black]) {
+      await tester.pumpWidget(
+        MuiTestApp(
+          home: ColoredBox(
+            color: photo,
+            child: const Center(
+              child: MSelectMark(selected: false, onMedia: true),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final mark = tester.widget<AnimatedContainer>(
+        find.descendant(
+          of: find.byType(MSelectMark),
+          matching: find.byType(AnimatedContainer),
+        ),
+      );
+      final decoration = mark.decoration! as BoxDecoration;
+      final fill = Color.alphaBlend(decoration.color!, photo);
+      final ring = Color.alphaBlend(
+        (decoration.border! as Border).top.color,
+        fill,
+      );
+      double ratio(Color a, Color b) =>
+          contrastRatio(a.toARGB32(), b.toARGB32());
+
+      expect(ratio(ring, fill), greaterThanOrEqualTo(3));
+      expect(
+        ratio(photo == MColors.white ? fill : ring, photo),
+        greaterThanOrEqualTo(3),
+      );
+    }
+  });
 
   testWidgets(
     'media button owns short and long presses across its touch target',

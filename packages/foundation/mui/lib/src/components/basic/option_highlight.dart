@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/gestures.dart' show PointerDeviceKind, PointerEvent;
-import 'package:flutter/services.dart' show KeyDownEvent, KeyEvent;
+import 'package:flutter/services.dart'
+    show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:mui/mui.dart';
 
-// Options in one focus scope share a pointer highlight, including radio rows
-// and sheet tiles composed directly by callers. A keyboard event hands the
-// highlight back to focus even if the pointer is still over another row.
+// Options in one focus scope share a pointer highlight. Keyboard navigation
+// hands the highlight back to focus even if the pointer has not moved.
 class _HoveredOption extends ValueNotifier<Object?> {
   _HoveredOption() : super(null);
 
@@ -26,7 +26,13 @@ class _HoveredOption extends ValueNotifier<Object?> {
   }
 
   KeyEventResult _key(KeyEvent event) {
-    if (event is KeyDownEvent && value != null) exit(value!);
+    if (event is KeyDownEvent &&
+        event.logicalKey != LogicalKeyboardKey.enter &&
+        event.logicalKey != LogicalKeyboardKey.numpadEnter &&
+        event.logicalKey != LogicalKeyboardKey.space &&
+        value != null) {
+      exit(value!);
+    }
     return KeyEventResult.ignored;
   }
 }
@@ -51,6 +57,7 @@ class OptionHighlight extends StatefulWidget {
     super.key,
     required this.enabled,
     this.highlighted,
+    this.focusNode,
     required this.child,
   });
 
@@ -60,6 +67,7 @@ class OptionHighlight extends StatefulWidget {
 
   final bool enabled;
   final bool? highlighted;
+  final FocusNode? focusNode;
   final Widget child;
 
   @override
@@ -96,6 +104,8 @@ class _OptionHighlightState extends State<OptionHighlight> {
       if (widget.enabled &&
           widget.highlighted == null &&
           event.kind == PointerDeviceKind.mouse) {
+        final node = widget.focusNode;
+        if (node != null && !node.hasFocus) node.requestFocus();
         _hover.enter(_id);
       }
     }

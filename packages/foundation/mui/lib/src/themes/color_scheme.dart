@@ -55,6 +55,13 @@ MuiColors resolveColorScheme(
       contrast(palette.alpha[10], palette.solid[11]);
   Color border(RadixScale palette) =>
       contrast(palette.alpha[6], palette.alpha[7]);
+  Color solid(RadixScale palette) =>
+      contrast(palette.solid[8], palette.solid[11]);
+  Color solidHover(RadixScale palette) => contrast(
+    palette.solid[9],
+    _highContrastSolidHover(palette.solid[11], dark: dark),
+  );
+  Color onSolid(RadixColor scale) => contrast(scale.contrast, gray.solid[0]);
 
   final background = dark ? gray.solid[0] : MColors.white;
   final raised = dark ? gray.solid[1] : MColors.white;
@@ -62,9 +69,9 @@ MuiColors resolveColorScheme(
   MuiStatusColors status(RadixColor scale) {
     final palette = mode(scale);
     return MuiStatusColors(
-      solid: palette.solid[8],
-      solidHover: palette.solid[9],
-      onSolid: scale.contrast,
+      solid: solid(palette),
+      solidHover: solidHover(palette),
+      onSolid: onSolid(scale),
       subtle: palette.alpha[2],
       subtleHover: palette.alpha[3],
       subtlePressed: palette.alpha[4],
@@ -93,9 +100,9 @@ MuiColors resolveColorScheme(
     border: border(gray),
     borderHover: gray.alpha[7],
     divider: contrast(gray.alpha[5], gray.alpha[6]),
-    accent: accentPalette.solid[8],
-    onAccent: scale.contrast,
-    accentHover: accentPalette.solid[9],
+    accent: solid(accentPalette),
+    onAccent: onSolid(scale),
+    accentHover: solidHover(accentPalette),
     accentText: ink(accentPalette),
     accentSoftSubtle: accentPalette.alpha[1],
     accentSoft: accentPalette.alpha[2],
@@ -118,5 +125,24 @@ MuiColors resolveColorScheme(
     success: status(radixGrass),
     warning: status(radixAmber),
     info: status(radixBlue),
+  );
+}
+
+Color _highContrastSolidHover(Color color, {required bool dark}) {
+  // Radix Themes' high-contrast solid hover filters run in sRGB.
+  double contrast(double channel) => (channel - .5) * .88 + .5;
+  final r = contrast(color.r);
+  final g = contrast(color.g);
+  final b = contrast(color.b);
+  final luma = .213 * r + .715 * g + .072 * b;
+  final saturation = dark ? 1.3 : 1.1;
+  final brightness = dark ? 1.18 : 1.1;
+  double channel(double value) =>
+      ((luma + (value - luma) * saturation) * brightness).clamp(0.0, 1.0);
+  return Color.from(
+    alpha: color.a,
+    red: channel(r),
+    green: channel(g),
+    blue: channel(b),
   );
 }

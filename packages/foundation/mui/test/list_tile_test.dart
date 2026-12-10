@@ -340,18 +340,22 @@ void main() {
       colors.text,
     );
     expect(radioDecoration('Option 2').border, isNull);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
     expect(changes, [2, 1]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(changes, [2, 1, 2]);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
+    expect(changes, [2, 1, 2, 1]);
     expect(
       tester.widget<Text>(find.text('Option 1')).style?.color,
-      colors.text,
+      colors.onAccent,
     );
     expect(
       tester.widget<Text>(find.text('Option 2')).style?.color,
-      colors.onAccent,
+      colors.text,
     );
     // Tapping clears focus-visible and suppresses the ring.
     await tester.tap(find.text('Option 1'));

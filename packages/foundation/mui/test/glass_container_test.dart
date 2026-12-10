@@ -6,7 +6,7 @@ import 'package:mui/testing.dart';
 
 void main() {
   for (final brightness in Brightness.values) {
-    testWidgets('$brightness frosted glass attenuates tint and border alpha', (
+    testWidgets('$brightness frosted glass composites a solid surface tint', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -21,12 +21,19 @@ void main() {
       );
       final dark = brightness == Brightness.dark;
       final gray = dark ? radixSlate.dark : radixSlate.light;
-      final tint = dark ? gray.alpha[2] : MColors.white;
+      final tint = dark ? gray.solid[1] : MColors.white;
       final divider = gray.alpha[5];
       expect(glass.linearGradient.colors, [
-        tint.withValues(alpha: tint.a * .66),
-        tint.withValues(alpha: tint.a * .52),
+        tint.withValues(alpha: .66),
+        tint.withValues(alpha: .52),
       ]);
+      final backdrop = dark ? MColors.white : MColors.black;
+      expect(
+        glass.linearGradient.colors.map(
+          (color) => Color.alphaBlend(color, backdrop).toARGB32(),
+        ),
+        dark ? [0xFF676769, 0xFF878788] : [0xFFA8A8A8, 0xFF858585],
+      );
       expect(glass.borderGradient.colors, [
         divider,
         divider.withValues(alpha: divider.a * .45),

@@ -10,11 +10,15 @@ class MSelectMark extends StatelessWidget {
 
   final double size;
 
+  /// Adds a scrim and a contrasting ring to an unselected mark over media.
+  final bool onMedia;
+
   const MSelectMark({
     super.key,
     required this.selected,
     this.enabled = true,
     this.size = 22,
+    this.onMedia = false,
   });
 
   @override
@@ -30,11 +34,15 @@ class MSelectMark extends StatelessWidget {
             curve: Curves.easeOut,
             decoration: BoxDecoration(
               shape: .circle,
-              color: selected ? colors.accent : null,
+              color: selected
+                  ? colors.accent
+                  : onMedia
+                  ? colors.scrim.withValues(alpha: .54)
+                  : null,
               border: selected
                   ? null
                   : Border.all(
-                      color: colors.border,
+                      color: onMedia ? colors.onMedia : colors.border,
                       width: context.theme.borders.thin,
                     ),
             ),

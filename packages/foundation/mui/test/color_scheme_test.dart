@@ -26,6 +26,11 @@ void main() {
             final a = mode(scale);
             final page = dark ? g.solid[0] : MColors.white;
             final panel = dark ? g.solid[1] : MColors.white;
+            final high = resolveColorScheme(
+              brightness,
+              accent,
+              contrastLevel: 1,
+            );
             expect(accent.swatch, scale.light.solid[8]);
             for (final level in [0.0, 0.5, 1.0]) {
               final c = resolveColorScheme(
@@ -60,9 +65,9 @@ void main() {
               expect(c.onMedia, MColors.white);
               expect(c.scrim, MColors.black);
               expect(c.shadow, MColors.black);
-              expect(c.accent, a.solid[8]);
-              expect(c.onAccent, scale.contrast);
-              expect(c.accentHover, a.solid[9]);
+              expect(c.accent, mix(a.solid[8], a.solid[11]));
+              expect(c.onAccent, mix(scale.contrast, g.solid[0]));
+              expect(c.accentHover, mix(a.solid[9], high.accentHover));
               expect(c.accentSoftSubtle, a.alpha[1]);
               expect(c.accentSoft, a.alpha[2]);
               expect(c.accentSoftHover, a.alpha[3]);
@@ -87,9 +92,12 @@ void main() {
                 expect(
                   c.status(status),
                   MuiStatusColors(
-                    solid: palette.solid[8],
-                    solidHover: palette.solid[9],
-                    onSolid: fixed.contrast,
+                    solid: mix(palette.solid[8], palette.solid[11]),
+                    solidHover: mix(
+                      palette.solid[9],
+                      high.status(status).solidHover,
+                    ),
+                    onSolid: mix(fixed.contrast, g.solid[0]),
                     subtle: palette.alpha[2],
                     subtleHover: palette.alpha[3],
                     subtlePressed: palette.alpha[4],
@@ -103,6 +111,12 @@ void main() {
           }
         },
       );
+
+      test('$brightness high contrast solid hover uses the Radix filter', () {
+        final c = resolveColorScheme(brightness, .blue, contrastLevel: 1);
+        expect(c.accentHover.toARGB32(), dark ? 0xFFD2FFFF : 0xFF1E4277);
+        expect(c.danger.solidHover.toARGB32(), dark ? 0xFFFFE8F3 : 0xFF772532);
+      });
 
       test('$brightness contrast on composited control and panel surfaces', () {
         for (final accent in [

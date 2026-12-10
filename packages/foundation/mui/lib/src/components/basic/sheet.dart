@@ -211,7 +211,7 @@ class MSheetOption<T> {
   });
 }
 
-class MSheetOptionTile<T> extends StatelessWidget {
+class MSheetOptionTile<T> extends StatefulWidget {
   final MSheetOption<T> option;
 
   /// Whether this choice is the current one; null makes a plain action row
@@ -227,13 +227,27 @@ class MSheetOptionTile<T> extends StatelessWidget {
   });
 
   @override
+  State<MSheetOptionTile<T>> createState() => _MSheetOptionTileState<T>();
+}
+
+class _MSheetOptionTileState<T> extends State<MSheetOptionTile<T>> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final enabled = option.enabled && onTap != null;
+    final option = widget.option;
+    final enabled = option.enabled && widget.onTap != null;
     final leading =
         option.leading ??
         (option.icon == null ? null : Icon(option.icon, size: 20));
-    final selected = this.selected;
+    final selected = widget.selected;
     final choice = selected != null;
     return MergeSemantics(
       child: Semantics(
@@ -245,12 +259,14 @@ class MSheetOptionTile<T> extends StatelessWidget {
           opacity: enabled ? 1 : theme.states.disabledOpacity,
           child: OptionHighlight(
             enabled: enabled,
+            focusNode: _focus,
             child: MListTile(
+              focusNode: _focus,
               semanticButton: !choice,
               leading: leading,
               title: option.label,
               subtitle: option.subtitle,
-              onTap: enabled ? onTap : null,
+              onTap: enabled ? widget.onTap : null,
               trailing: choice ? OptionMark(selected: selected) : null,
             ),
           ),

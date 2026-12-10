@@ -70,6 +70,7 @@ class DiaryTileFrame extends StatelessWidget {
 
   /// 勾选圈距右上角的距离：带图卡片要整个落进图片圆角里
   final double markInset;
+  final bool markOnMedia;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -83,6 +84,7 @@ class DiaryTileFrame extends StatelessWidget {
     this.selecting = false,
     this.selected = false,
     this.markInset = 8,
+    this.markOnMedia = false,
     this.onTap,
     this.onLongPress,
   });
@@ -121,7 +123,11 @@ class DiaryTileFrame extends StatelessWidget {
                   Positioned(
                     top: markInset,
                     right: markInset,
-                    child: MSelectMark(selected: selected, size: _kMarkSize),
+                    child: MSelectMark(
+                      selected: selected,
+                      size: _kMarkSize,
+                      onMedia: markOnMedia,
+                    ),
                   ),
               ],
             ),

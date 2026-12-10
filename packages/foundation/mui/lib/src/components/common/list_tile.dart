@@ -86,6 +86,7 @@ class MListTile extends StatelessWidget {
     this.isLast,
     this.contentPadding,
     this.selected = false,
+    this.focusNode,
     this.canRequestFocus = true,
     this.semanticButton = true,
   }) : assert(title != null || titleWidget != null),
@@ -117,6 +118,7 @@ class MListTile extends StatelessWidget {
        onTap = null,
        onLongPress = null,
        contentPadding = null,
+       focusNode = null,
        canRequestFocus = false,
        semanticButton = false;
   const MListTile.checkbox({
@@ -141,6 +143,7 @@ class MListTile extends StatelessWidget {
        onTap = null,
        onLongPress = null,
        contentPadding = null,
+       focusNode = null,
        canRequestFocus = true,
        semanticButton = false;
   final String title;
@@ -172,6 +175,8 @@ class MListTile extends StatelessWidget {
   final EdgeInsets? contentPadding;
 
   final bool selected;
+
+  final FocusNode? focusNode;
 
   final bool canRequestFocus;
   final bool semanticButton;
@@ -328,6 +333,7 @@ class MListTile extends StatelessWidget {
             : (details) => menu(details.globalPosition),
         onTap: tap,
         onLongPress: onLongPress,
+        focusNode: focusNode,
         canRequestFocus: canRequestFocus,
         borderRadius: radius,
         child: row,
@@ -396,6 +402,7 @@ class _RadioTileState<T> extends State<_RadioTile<T>> {
     return MergeSemantics(
       child: OptionHighlight(
         enabled: widget.enabled && registry != null,
+        focusNode: _focus,
         child: RawRadio<T>(
           value: widget.value,
           focusNode: _focus,

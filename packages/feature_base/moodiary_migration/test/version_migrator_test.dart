@@ -177,6 +177,23 @@ void main() {
       expect(storage.data, {preset: 'indigo'});
     });
 
+    test('写入静默失败时保留两个旧键，成功重试后才清理', () {
+      final storage = _UnreliableStorage()
+        ..set('themeAccentMode', 2)
+        ..set('themeAccentColor', 0xFF777777);
+
+      VersionMigrator.migrateThemeAccent(storage);
+      expect(storage.get<String>(preset), isNull);
+      expect(storage.get<int>('themeAccentMode'), 2);
+      expect(storage.get<int>('themeAccentColor'), 0xFF777777);
+
+      storage.failPresetWrites = false;
+      VersionMigrator.migrateThemeAccent(storage);
+      expect(storage.get<String>(preset), 'gold');
+      expect(storage.get<int>('themeAccentMode'), isNull);
+      expect(storage.get<int>('themeAccentColor'), isNull);
+    });
+
     test('当前版本没有变化时 apply 仍迁移旧键', () async {
       storage.set(MoodiaryKVs.appVersion.name, '2.10.0');
       storage.set('themeAccentMode', 1);
@@ -219,4 +236,29 @@ void main() {
       expect(MoodiaryKVs.appVersion.get(), '2.9.0+120');
     });
   });
+}
+
+class _UnreliableStorage extends IKVStorage {
+  final _storage = MemoryKVStorage();
+  bool failPresetWrites = true;
+
+  @override
+  Future<void> init() => _storage.init();
+
+  @override
+  T? get<T extends Object>(String key) => _storage.get<T>(key);
+
+  @override
+  void set<T extends Object>(String key, T value) {
+    if (!failPresetWrites || key != MoodiaryKVs.themeAccent.name) {
+      _storage.set(key, value);
+    }
+    super.set(key, value);
+  }
+
+  @override
+  void remove(String key) {
+    _storage.remove(key);
+    super.remove(key);
+  }
 }

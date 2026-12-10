@@ -639,14 +639,61 @@ void main() {
       expectHighlight(1);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pumpAndSettle();
       expectHighlight(2);
       await mouse.moveBy(const Offset(1, 0));
       await tester.pumpAndSettle();
       expectHighlight(1);
     },
   );
+
+  for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
+    testWidgets('${key.keyLabel} activates the hovered option after Tab', (
+      tester,
+    ) async {
+      final activations = <int>[];
+      await tester.pumpWidget(
+        MuiTestApp(
+          accent: MuiAccent.blue,
+          home: Column(
+            children: [
+              for (final value in [1, 2])
+                MSheetOptionTile<int>(
+                  option: MSheetOption(value: value, label: 'Option $value'),
+                  onTap: () => activations.add(value),
+                ),
+            ],
+          ),
+        ),
+      );
+      final first = find.text('Option 1');
+      final second = find.text('Option 2');
+      final accent = tester.element(first).theme.colors.accent;
+      Color? fill(Finder label) => tester
+          .widget<MInkWell>(
+            find.ancestor(of: label, matching: find.byType(MInkWell)).first,
+          )
+          .backgroundColor;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(fill(first), accent);
+      expect(fill(second), isNull);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(second));
+      await tester.pumpAndSettle();
+      expect(fill(first), isNull);
+      expect(fill(second), accent);
+
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      expect(activations, [2]);
+      expect(fill(first), isNull);
+      expect(fill(second), accent);
+    });
+  }
 
   group('MSheet.picker', () {
     testWidgets('点中选项即返回其值，取消返回 null', (tester) async {
