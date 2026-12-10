@@ -157,6 +157,7 @@ void main() {
       container.read(homeDiaryFilterProvider),
       const DiaryFilter.tag('Frequent'),
     );
+    expect(container.read(homeReadingStateControllerProvider).tagIds, [ids[1]]);
     expect(container.read(diarySelectionProvider), isEmpty);
   });
 
@@ -198,7 +199,17 @@ void main() {
     final ids = await tags.ensureTags(['Source', 'Target']);
     await diary('entry', ids, 1);
     final before = (await diaries.getDiaryByBusinessId('entry'))!;
-    await open(tester);
+    final container = await open(tester);
+    const anchor = HomeReadingAnchor(
+      sort: .timeDesc,
+      viewMode: 3,
+      diaryId: 'entry',
+      stampMicros: 1,
+      leadingOffset: -8,
+    );
+    container.read(homeReadingStateControllerProvider.notifier)
+      ..selectFilter(const .tag('Source'), tagIds: [ids.first])
+      ..recordReadingAnchor(anchor);
     await menu(tester, 'Source', '重命名');
     await submit(tester, 'Target');
     expect(
@@ -209,6 +220,10 @@ void main() {
     await tester.tap(find.text('合并'));
     await settleChanges(tester);
     final after = (await diaries.getDiaryByBusinessId('entry'))!;
+    final reading = container.read(homeReadingStateControllerProvider);
+    expect(reading.filter, const DiaryFilter.tag('Target'));
+    expect(reading.tagIds, unorderedEquals(ids));
+    expect(reading.anchor, same(anchor));
     expect(after.lastModified, before.lastModified);
     expect(after.tagIds, before.tagIds);
     expect(
