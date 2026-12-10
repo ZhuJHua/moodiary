@@ -9,7 +9,7 @@ final bool _hasFvm = () {
   }
 }();
 
-Future<void> _run(
+Future<int> _exec(
   String cmd,
   List<String> args, {
   String? cwd,
@@ -26,7 +26,16 @@ Future<void> _run(
     mode: .inheritStdio,
     runInShell: Platform.isWindows,
   );
-  final code = await proc.exitCode;
+  return proc.exitCode;
+}
+
+Future<void> _run(
+  String cmd,
+  List<String> args, {
+  String? cwd,
+  String? echo,
+}) async {
+  final code = await _exec(cmd, args, cwd: cwd, echo: echo);
   if (code != 0) exit(code);
 }
 
@@ -38,21 +47,49 @@ Future<void> _dart(List<String> args, {String? echo}) => _hasFvm
     ? _run('fvm', ['dart', ...args], echo: echo)
     : _run('dart', args, echo: echo);
 
-/// Tracked files only: `dart format <dir>` would also walk `mobile/build/`.
+/// Files git doesn't ignore: `dart format <dir>` would also walk
+/// `mobile/build/`.
 Future<void> _checkFormat(List<String>? dirs) async {
-  final files = await _captureNul('git', [
+  final files = (await _captureNul('git', [
     'ls-files',
+    '--cached',
+    '--others',
+    '--exclude-standard',
     '-z',
     '--',
     if (dirs == null) '*.dart' else ...[for (final dir in dirs) '$dir/*.dart'],
-  ]);
-  if (files.isEmpty) return;
-  await _dart([
-    'format',
-    '--output=none',
-    '--set-exit-if-changed',
-    ...files,
-  ], echo: 'dart format --set-exit-if-changed（${files.length} 个文件）');
+  ])).toSet().where((f) => File(f).existsSync()).toList();
+  var failed = false;
+  for (final batch in _commandLineBatches(files)) {
+    final args = ['format', '--output=none', '--set-exit-if-changed', ...batch];
+    final echo = 'dart format --set-exit-if-changed（${batch.length} 个文件）';
+    final code = _hasFvm
+        ? await _exec('fvm', ['dart', ...args], echo: echo)
+        : await _exec('dart', args, echo: echo);
+    failed |= code != 0;
+  }
+  if (failed) exit(1);
+}
+
+/// cmd.exe (`runInShell` on Windows) caps a command line at 8191 characters.
+Iterable<List<String>> _commandLineBatches(List<String> args) sync* {
+  if (!Platform.isWindows) {
+    if (args.isNotEmpty) yield args;
+    return;
+  }
+  const budget = 6000;
+  var batch = <String>[];
+  var length = 0;
+  for (final arg in args) {
+    if (batch.isNotEmpty && length + arg.length + 3 > budget) {
+      yield batch;
+      batch = [];
+      length = 0;
+    }
+    batch.add(arg);
+    length += arg.length + 3;
+  }
+  if (batch.isNotEmpty) yield batch;
 }
 
 Future<List<String>> _capture(String cmd, List<String> args) async {

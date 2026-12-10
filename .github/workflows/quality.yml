@@ -67,7 +67,9 @@ jobs:
               packages/foundation/*/rust/*)
                 dart=true
                 c=${f#packages/foundation/}
-                printf '%s\n' "${c%%/*}" >>"$crates"
+                c=${c%%/*}
+                # Skip crates the PR deletes.
+                [ -f "packages/foundation/$c/rust/Cargo.toml" ] && printf '%s\n' "$c" >>"$crates"
                 ;;
               *.md | docs/* | res/* | .github/* | .vscode/* | LICENSE | .mcp.json) ;;
               *) dart=true ;;
@@ -124,7 +126,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      CRATES: ${{ needs.changes.outputs.crates || '["fast_core","fast_crypto","fast_image","fast_press","fast_tokenizer","fast_zip"]' }}
+      # Empty when `changes` failed: check every crate.
+      CRATES: ${{ needs.changes.outputs.crates }}
       # Shared so dependencies common to several crates build once.
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
       CARGO_INCREMENTAL: 0
@@ -149,12 +152,17 @@ jobs:
       # Every step checks all crates, so one failure doesn't hide others.
       - name: Format
         run: &each-crate |
+          if [ -n "$CRATES" ]; then
+            crates=$(jq -r '.[]' <<<"$CRATES")
+          else
+            crates=$(cd packages/foundation && for d in */rust/; do echo "${d%%/*}"; done)
+          fi
           failed=()
-          for c in $(jq -r '.[]' <<<"$CRATES"); do
+          while IFS= read -r c; do
             echo "::group::$c"
             (cd "packages/foundation/$c/rust" && eval "$CMD") || failed+=("$c")
             echo "::endgroup::"
-          done
+          done <<<"$crates"
           if [ ${#failed[@]} -gt 0 ]; then
             for c in "${failed[@]}"; do echo "::error title=$c::$CMD failed in $c"; done
             exit 1
