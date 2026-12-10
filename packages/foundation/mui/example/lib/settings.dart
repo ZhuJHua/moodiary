@@ -17,6 +17,9 @@ class _Settings extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: settings,
     builder: (context, value, _) {
+      final presets = {
+        for (final accent in MuiAccent.values) accent.swatch: accent,
+      };
       void set({
         Brightness? Function()? brightness,
         MuiAccent? accent,
@@ -44,18 +47,12 @@ class _Settings extends StatelessWidget {
             onChanged: (next) => set(brightness: () => next),
           ),
           const MFormSection('强调色'),
-          for (var start = 0; start < MuiAccent.values.length; start += 7)
+          for (var start = 0; start < presets.length; start += 7)
             MSwatchRow(
-              swatches: [
-                for (final preset in MuiAccent.values.skip(start).take(7))
-                  preset.swatch,
-              ],
+              swatches: presets.keys.skip(start).take(7).toList(),
               selected: value.accent.swatch,
-              onSelected: (color) => set(
-                accent: MuiAccent.values.firstWhere(
-                  (preset) => preset.swatch == color,
-                ),
-              ),
+              labelFor: (color) => presets[color]!.name,
+              onSelected: (color) => set(accent: presets[color]!),
             ),
           const MFormSection('密度'),
           MSegmentedControl<MuiDensityMode?>(

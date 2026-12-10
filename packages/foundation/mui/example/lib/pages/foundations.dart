@@ -19,6 +19,7 @@ class Foundations extends StatelessWidget {
               _Swatch('onAccent', c.onAccent),
               _Swatch('accentHover', c.accentHover),
               _Swatch('accentText', c.accentText),
+              _Swatch('accentSoftSubtle', c.accentSoftSubtle),
               _Swatch('accentSoft', c.accentSoft),
               _Swatch('accentSoftHover', c.accentSoftHover),
               _Swatch('accentSoftPressed', c.accentSoftPressed),
@@ -36,6 +37,7 @@ class Foundations extends StatelessWidget {
             _Grid([
               _Swatch('background', c.background),
               _Swatch('fillSubtle', c.fillSubtle),
+              _Swatch('fillTint', c.fillTint),
               _Swatch('fill', c.fill),
               _Swatch('fillHover', c.fillHover),
               _Swatch('fillPressed', c.fillPressed),
@@ -74,8 +76,11 @@ class Foundations extends StatelessWidget {
             children: [
               _Grid([
                 _Swatch('solid', c.status(status).solid),
+                _Swatch('solidHover', c.status(status).solidHover),
                 _Swatch('onSolid', c.status(status).onSolid),
                 _Swatch('subtle', c.status(status).subtle),
+                _Swatch('subtleHover', c.status(status).subtleHover),
+                _Swatch('subtlePressed', c.status(status).subtlePressed),
                 _Swatch('onSubtle', c.status(status).onSubtle),
                 _Swatch('text', c.status(status).text),
                 _Swatch('border', c.status(status).border),
