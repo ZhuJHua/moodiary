@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_components/moodiary_components.dart' show MetaBadge;
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/src/presentation/place/place_editor.dart';
 import 'package:moodiary_diary/src/presentation/place/place_manager_page.dart';
@@ -47,6 +48,29 @@ void main() {
   ];
 
   late StubPlaceController stub;
+
+  testWidgets('a default place badge resolves its tint before choosing ink', (
+    tester,
+  ) async {
+    for (final brightness in Brightness.values) {
+      final theme = buildMuiTheme(brightness: brightness, accent: .blue);
+      await tester.pumpWidget(
+        muiTestApp(
+          MuiTheme(
+            data: theme,
+            child: PlaceBadge(place: places[0]),
+          ),
+        ),
+      );
+      final badge = tester.widget<MetaBadge>(find.byType(MetaBadge));
+      final base = Color.alphaBlend(
+        theme.colors.border,
+        theme.colors.background,
+      );
+      expect(badge.background, base);
+      expect(badge.foreground, onCategoryColor(base));
+    }
+  });
 
   setUp(() {
     KVStore.installForTesting(MemoryKVStorage());

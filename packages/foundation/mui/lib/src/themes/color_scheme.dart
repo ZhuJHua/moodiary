@@ -45,67 +45,70 @@ MuiColors resolveColorScheme(
   Color onMedia = MColors.white,
 }) {
   final dark = brightness == Brightness.dark;
-  List<Color> mode(RadixColor scale) =>
-      dark ? scale.dark.solid : scale.light.solid;
-  final grays = mode(radixGray);
-  Color gray(int step) => grays[step - 1];
-  Color text(Color normal, Color high) =>
-      Color.lerp(normal, high, contrastLevel.clamp(0, 1))!;
-
-  final background = dark ? gray(1) : MColors.white;
-  final fill = gray(3);
-  final fillStrong = gray(dark ? 4 : 3);
-  final stronger = gray(dark ? 5 : 4);
+  RadixScale mode(RadixColor scale) => dark ? scale.dark : scale.light;
   final scale = accent._scale;
-  final steps = mode(scale);
-  Color step(int n) => steps[n - 1];
+  final gray = mode(matchingGray(scale));
+  final accentPalette = mode(scale);
+  final level = contrastLevel.clamp(0.0, 1.0);
+  Color contrast(Color normal, Color high) => Color.lerp(normal, high, level)!;
+  Color ink(RadixScale palette) =>
+      contrast(palette.alpha[10], palette.solid[11]);
+  Color border(RadixScale palette) =>
+      contrast(palette.alpha[6], palette.alpha[7]);
+
+  final background = dark ? gray.solid[0] : MColors.white;
+  final raised = dark ? gray.solid[1] : MColors.white;
 
   MuiStatusColors status(RadixColor scale) {
-    final steps = mode(scale);
-    final ink = text(steps[10], steps[11]);
+    final palette = mode(scale);
     return MuiStatusColors(
-      solid: steps[8],
+      solid: palette.solid[8],
       onSolid: scale.contrast,
-      subtle: steps[2],
-      // Step 11 misses 4.5:1 on step 3 for amber and blue.
-      onSubtle: steps[11],
-      text: ink,
-      border: ink,
+      subtle: palette.alpha[2],
+      onSubtle: ink(palette),
+      text: ink(palette),
+      border: border(palette),
     );
   }
 
   return MuiColors(
     brightness: brightness,
     background: background,
-    fillSubtle: gray(2),
-    fill: fill,
-    fillStrong: fillStrong,
-    fillStronger: stronger,
-    fillRaised: gray(dark ? 4 : 2),
-    raised: dark ? fill : background,
-    overlay: (dark ? fillStrong : background).withValues(alpha: .9),
+    fillSubtle: gray.solid[1],
+    fill: gray.alpha[2],
+    fillHover: gray.alpha[3],
+    fillPressed: gray.alpha[4],
+    raised: raised,
+    overlay: raised.withValues(alpha: .9),
     onMedia: onMedia,
-    selected: gray(dark ? 6 : 5),
-    onSelected: gray(12),
-    thumb: dark ? gray(6) : MColors.white,
-    text: text(gray(12), dark ? MColors.white : MColors.black),
-    textMuted: text(gray(11), gray(12)),
-    border: text(gray(9), gray(11)),
-    divider: text(gray(6), gray(9)),
-    accent: step(9),
+    selected: gray.alpha[4],
+    onSelected: gray.solid[11],
+    thumb: dark ? gray.alpha[2] : background,
+    text: contrast(gray.solid[11], dark ? MColors.white : MColors.black),
+    textMuted: contrast(gray.solid[10], gray.solid[11]),
+    border: border(gray),
+    borderHover: gray.alpha[7],
+    divider: contrast(gray.alpha[5], gray.alpha[6]),
+    accent: accentPalette.solid[8],
     onAccent: scale.contrast,
-    accentHover: step(10),
-    accentText: text(step(11), step(12)),
-    accentSubtle: step(3),
-    onAccentSubtle: step(12),
-    selection: step(5),
-    focus: step(8),
-    inverse: gray(12),
-    onInverse: gray(1),
+    accentHover: accentPalette.solid[9],
+    accentText: ink(accentPalette),
+    accentSoft: accentPalette.alpha[2],
+    accentSoftHover: accentPalette.alpha[3],
+    accentSoftPressed: accentPalette.alpha[4],
+    onAccentSoft: ink(accentPalette),
+    accentBorder: border(accentPalette),
+    accentBorderHover: accentPalette.alpha[7],
+    selection: accentPalette.alpha[4],
+    focus: accentPalette.solid[7],
+    inverse: gray.solid[11],
+    onInverse: gray.solid[0],
     scrim: MColors.black,
     shadow: MColors.black,
-    chartIncoming: mode(radixTeal)[8],
-    chartOutgoing: mode(radixViolet)[8],
+    chartIncoming: mode(radixTeal).solid[8],
+    chartOutgoing: mode(radixViolet).solid[8],
+    chartLow: gray.solid[3],
+    chartHigh: accentPalette.solid[10],
     danger: status(radixRed),
     success: status(radixGrass),
     warning: status(radixAmber),

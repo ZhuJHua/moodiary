@@ -118,7 +118,7 @@ extension on _MediaNodeState {
                               description: time,
                               duration: progress.duration,
                               color: colors.text,
-                              rail: colors.fillStronger,
+                              rail: colors.fill,
                             ),
                           ),
                           const SizedBox(width: 8),

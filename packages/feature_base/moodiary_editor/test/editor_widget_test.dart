@@ -817,6 +817,16 @@ void main() {
       await settleEditor(tester);
       final mood = find.byKey(const ValueKey('meta-mood'));
       expect(mood, findsOneWidget);
+      Color? optionColor(Finder popover, String label) =>
+          MSurface.backgroundColorOf(
+            tester.element(
+              find.descendant(of: popover, matching: find.text(label)),
+            ),
+          );
+      // Radix light gray-a5, on the solid popover panel.
+      const selected = Color(0x1f000000);
+      expect(optionColor(mood, 'Happy'), selected);
+      expect(optionColor(mood, 'Sad'), MColors.transparent);
       final shadows = tester.element(mood).theme.elevations.high;
       expect(
         find.descendant(
@@ -853,6 +863,7 @@ void main() {
       meta.value = {
         ...meta.value,
         'places': [
+          {'id': 'home', 'name': 'Home', 'icon': 'house'},
           {
             'id': 'cafe',
             'name': 'Nearby cafe',
@@ -862,6 +873,9 @@ void main() {
         ],
       };
       await settleEditor(tester);
+      final places = find.byKey(const ValueKey('meta-place'));
+      expect(optionColor(places, 'Home'), selected);
+      expect(optionColor(places, 'Nearby cafe'), MColors.transparent);
       expect(find.text('20m'), findsOneWidget);
       await tester.tap(find.text('Nearby cafe'));
       await settleEditor(tester);

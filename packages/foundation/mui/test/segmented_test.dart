@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 enum _Range { week, month, year }
@@ -8,10 +9,12 @@ enum _Range { week, month, year }
 Future<void> _pump(
   WidgetTester tester, {
   required _Range selected,
+  Brightness brightness = Brightness.light,
   ValueChanged<_Range>? onChanged,
 }) {
   return tester.pumpWidget(
     MuiTestApp(
+      brightness: brightness,
       home: MScaffold(
         body: MSegmentedControl<_Range>(
           selected: selected,
@@ -82,6 +85,40 @@ void main() {
     expect(picked, _Range.year);
     handle.dispose();
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      '$brightness segmented track and indicator use the Radix fills',
+      (tester) async {
+        await _pump(
+          tester,
+          selected: .month,
+          brightness: brightness,
+          onChanged: (_) {},
+        );
+        final gray = brightness == .dark ? radixGray.dark : radixGray.light;
+        final track = tester.widget<Container>(
+          find
+              .descendant(
+                of: find.byType(MSegmentGroup),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        final thumb = tester.widget<DecoratedBox>(
+          find.descendant(
+            of: find.byType(AnimatedAlign),
+            matching: find.byType(DecoratedBox),
+          ),
+        );
+        expect((track.decoration! as BoxDecoration).color, gray.alpha[2]);
+        expect(
+          (thumb.decoration as BoxDecoration).color,
+          brightness == .dark ? gray.alpha[2] : MColors.white,
+        );
+      },
+    );
+  }
 
   testWidgets('the thumb slides to the picked segment', (tester) async {
     await _pump(tester, selected: .week, onChanged: (_) {});

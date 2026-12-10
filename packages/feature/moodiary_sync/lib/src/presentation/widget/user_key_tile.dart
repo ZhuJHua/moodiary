@@ -325,7 +325,7 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
         Container(
           padding: const .symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: scheme.fillStronger,
+            color: scheme.fill,
             borderRadius: MuiRadius.lg,
           ),
           child: Row(

@@ -185,7 +185,7 @@ class _MTimeWheelState extends State<MTimeWheel> {
             Container(
               height: itemHeight,
               decoration: BoxDecoration(
-                color: theme.colors.fillStronger,
+                color: theme.colors.selected,
                 borderRadius: .circular(theme.radii.md),
               ),
             ),

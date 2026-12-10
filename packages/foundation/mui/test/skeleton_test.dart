@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 import 'package:skeletonizer/skeletonizer.dart'
     show SkeletonizerConfig, SolidColorEffect;
@@ -186,7 +187,7 @@ void main() {
         expect(pixels(surface), greaterThan(100));
         expect(pixels(ink), enabled ? 0 : greaterThan(10));
         expect(
-          pixels(theme.colors.fillStronger),
+          pixels(Color.alphaBlend(radixGray.light.alpha[2], surface)),
           enabled ? greaterThan(10) : 0,
         );
         image.dispose();

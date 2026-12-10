@@ -321,7 +321,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                     },
                     child: DecoratedBox(
                       decoration: ShapeDecoration(
-                        color: colors.thumb,
+                        color: colors.raised,
                         shape: RoundedRectangleBorder(borderRadius: radius),
                         shadows: theme.elevations.high,
                       ),

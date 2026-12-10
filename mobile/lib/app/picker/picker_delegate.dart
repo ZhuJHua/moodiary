@@ -41,6 +41,7 @@ class MoodiaryPickerDelegate
   @override
   late final theme = () {
     final colors = mui.colors;
+    final canvas = Color.alphaBlend(colors.fill, colors.background);
     final base = AssetPicker.themeData(
       colors.accent,
       light: mui.brightness == Brightness.light,
@@ -57,12 +58,12 @@ class MoodiaryPickerDelegate
         error: colors.danger.text,
       ),
       primaryColor: colors.background,
-      canvasColor: colors.fill,
+      canvasColor: canvas,
       scaffoldBackgroundColor: colors.background,
       cardColor: colors.background,
       dividerColor: colors.divider,
       unselectedWidgetColor: colors.textMuted,
-      focusColor: colors.fillStrong,
+      focusColor: colors.fillHover,
       splashColor: colors.text.withValues(alpha: 0.12),
       iconTheme: IconThemeData(color: colors.text),
       appBarTheme: base.appBarTheme.copyWith(
@@ -70,7 +71,7 @@ class MoodiaryPickerDelegate
         foregroundColor: colors.text,
         iconTheme: IconThemeData(color: colors.text),
       ),
-      bottomAppBarTheme: base.bottomAppBarTheme.copyWith(color: colors.fill),
+      bottomAppBarTheme: base.bottomAppBarTheme.copyWith(color: canvas),
     );
   }();
 
@@ -135,7 +136,7 @@ class MoodiaryPickerDelegate
       builder: (context, asset) => Stack(
         fit: .expand,
         children: [
-          ColoredBox(color: _t.colors.fillStronger),
+          ColoredBox(color: _t.colors.fill),
           RepaintBoundary(
             child: Image(
               image: AssetThumbImage(
@@ -298,7 +299,7 @@ class MoodiaryPickerDelegate
             padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
             decoration: ShapeDecoration(
               shape: const StadiumBorder(),
-              color: _t.colors.fillStrong,
+              color: _t.colors.fill,
             ),
             child:
                 Selector<
@@ -391,7 +392,7 @@ class MoodiaryPickerDelegate
                     height: 48,
                     child: data != null
                         ? Image.memory(data, fit: .cover)
-                        : ColoredBox(color: _t.colors.fillStronger),
+                        : ColoredBox(color: _t.colors.fill),
                   ),
                   Expanded(
                     child: Text.rich(
@@ -460,7 +461,7 @@ class MoodiaryPickerDelegate
         padding: const EdgeInsets.symmetric(horizontal: 14)
             .add(EdgeInsets.only(bottom: bottomPadding)),
         height: permissionLimitedBarHeight + bottomPadding,
-        color: _t.colors.fillStrong,
+        color: _t.colors.fillSubtle,
         child: Row(
           spacing: 10,
           children: [

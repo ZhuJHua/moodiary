@@ -311,7 +311,7 @@ class _AudioTile extends ConsumerWidget {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: scheme.fillStronger,
+          color: scheme.fill,
           borderRadius: AppBorderRadius.smallBorderRadius,
         ),
         child: Icon(LucideIcons.music, size: 20, color: scheme.textMuted),
@@ -445,7 +445,7 @@ class _Thumb extends StatelessWidget {
       child: Stack(
         fit: .expand,
         children: [
-          ColoredBox(color: context.theme.colors.fillStronger),
+          ColoredBox(color: context.theme.colors.fill),
           Image(
             image: image,
             fit: .cover,

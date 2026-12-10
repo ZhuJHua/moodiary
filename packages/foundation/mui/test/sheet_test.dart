@@ -3,7 +3,9 @@ import 'dart:ui' show SemanticsAction, Tristate;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/action_bar.dart' show MActionBar;
 import 'package:mui/src/components/basic/icon_disc.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
@@ -96,6 +98,18 @@ void main() {
       );
       await open(tester);
 
+      final actionPanel = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.byType(MActionBar<void>),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      final divider =
+          (actionPanel.decoration! as BoxDecoration).border! as Border;
+      final grayA6 = radixGray.light.alpha[5];
+      expect(divider.top.color, grayA6.withValues(alpha: grayA6.a * .45));
       final footer = tester.getRect(find.text('保存'));
       final title = tester.getRect(find.text('长表单'));
       expect(title.top, lessThan(footer.top));
@@ -644,10 +658,7 @@ void main() {
           )
           .first,
     );
-    expect(
-      group.color,
-      tester.element(find.byType(MListGroup)).theme.colors.fillRaised,
-    );
+    expect(group.color, radixGray.light.alpha[2]);
   });
 
   testWidgets('action rows carry no mark and read as buttons', (tester) async {

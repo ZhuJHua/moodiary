@@ -67,8 +67,7 @@ ft.TiptapEditorStyle buildEditorStyle({
       accentText = palette.accentText,
       outline = palette.divider,
       container = palette.fill,
-      surface = palette.background,
-      raised = palette.fillStrong;
+      surface = palette.background;
   final base = _textStyle(
     family: fontFamily,
     size: body,
@@ -124,9 +123,9 @@ ft.TiptapEditorStyle buildEditorStyle({
     quoteBorderColor: outline,
     ruleColor: outline,
     caretColor: accentText,
-    selectionColor: colors?.selection ?? accent.withValues(alpha: .28),
+    selectionColor: palette.selection,
     handleColor: accent,
-    magnifierBorderColor: colors?.thumb ?? surface,
+    magnifierBorderColor: palette.border,
     magnifierShadowColor: (colors?.shadow ?? const Color(0xff000000))
         .withValues(alpha: dark ? .42 : .12),
     composingColor: accentText,
@@ -137,7 +136,7 @@ ft.TiptapEditorStyle buildEditorStyle({
     taskFillColor: textColor,
     taskCheckColor: surface,
     reference: TextStyle(color: textColor, fontWeight: FontWeight.w500),
-    referenceBackground: raised,
+    referenceBackground: container,
     referencePadding: 4,
     referenceRadius: 6,
     inlineCodePadding: const Offset(.35, .1),
@@ -170,7 +169,7 @@ ft.TiptapEditorStyle buildEditorStyle({
         letterSpacing: 0,
         wordSpacing: 0,
         fontFamily: mono,
-        backgroundColor: raised,
+        backgroundColor: container,
       ),
       'highlight': TextStyle(
         backgroundColor: dark

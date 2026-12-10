@@ -36,7 +36,7 @@ class MCircleButton extends StatelessWidget {
     final (Color background, Color foreground) = switch (tone) {
       MCircleButtonTone.filled => (scheme.accent, scheme.onAccent),
       MCircleButtonTone.tonal => (scheme.selected, scheme.onSelected),
-      MCircleButtonTone.plain => (scheme.fillStrong, scheme.textMuted),
+      MCircleButtonTone.plain => (scheme.fill, scheme.textMuted),
       MCircleButtonTone.overlay => (scheme.overlay, scheme.text),
     };
 

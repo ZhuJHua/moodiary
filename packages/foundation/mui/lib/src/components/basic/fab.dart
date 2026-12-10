@@ -181,7 +181,7 @@ class _MFabState extends State<MFab> with SingleTickerProviderStateMixin {
           ? theme.disabledFill
           : primary
           ? colors.accent
-          : colors.fillStrong,
+          : Color.alphaBlend(colors.fill, colors.raised),
       animateColor: false,
       elevation: !enabled
           ? 0

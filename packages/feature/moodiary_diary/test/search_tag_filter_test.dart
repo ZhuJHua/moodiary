@@ -51,6 +51,43 @@ void main() {
     )),
   );
 
+  testWidgets('loading over existing hits uses the page fill at 80%', (
+    tester,
+  ) async {
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    MoodiaryKVs.searchIndexBackfilled.set(true);
+    for (final brightness in Brightness.values) {
+      final theme = buildMuiTheme(brightness: brightness, accent: .violet);
+      await tester.pumpWidget(
+        muiTestApp(
+          MuiTheme(data: theme, child: const DiarySearchPage()),
+          overrides: [
+            catalog,
+            orderedCategoriesProvider.overrideWithValue(const .data([])),
+            diarySearchControllerProvider.overrideWithBuild(
+              (ref, notifier) => DiarySearchState(
+                query: 'Travel',
+                isSearching: true,
+                results: [_hit],
+                totalCount: 1,
+              ),
+            ),
+          ],
+        ),
+      );
+      final overlay = tester.widget<ColoredBox>(
+        find.byWidgetPredicate((w) => w is ColoredBox && w.child is MSpinner),
+      );
+      final colors = theme.colors;
+      expect(colors.fill.a, lessThan(1));
+      expect(
+        overlay.color,
+        Color.alphaBlend(colors.fill, colors.background).withValues(alpha: 0.8),
+      );
+    }
+  });
+
   testWidgets(
     'custom date filter restores its bounds, cancels and clears independently',
     (tester) async {
@@ -276,10 +313,11 @@ void main() {
         overrides: [catalog],
       ),
     );
-    expect(
-      tester.widget<Text>(find.text('#Work')).style!.backgroundColor,
-      isNotNull,
-    );
+    final match = find.text('#Work');
+    final style = tester.widget<Text>(match).style!;
+    final colors = tester.element(match).theme.colors;
+    expect(style.backgroundColor, colors.accentSoft);
+    expect(style.color, colors.onAccentSoft);
     expect(
       tester.widget<Text>(find.text('#Travel')).style!.backgroundColor,
       isNull,

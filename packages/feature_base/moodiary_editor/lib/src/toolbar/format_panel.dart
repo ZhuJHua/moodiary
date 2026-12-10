@@ -228,7 +228,7 @@ class _PanelButton extends StatelessWidget {
       child: Container(
         alignment: .center,
         decoration: BoxDecoration(
-          color: panelGroupColor(context),
+          color: colors.fill,
           borderRadius: .circular(context.theme.radii.md),
         ),
         child: IconTheme.merge(

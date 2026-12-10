@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 Future<void> _pump(WidgetTester tester, MuiDensity density, Widget child) =>
@@ -82,6 +83,36 @@ void main() {
       expect(IconTheme.of(element).color, element.theme.colors.onMedia);
     },
   );
+
+  testWidgets('outlined button attenuates the supplied Radix ink', (
+    tester,
+  ) async {
+    final ink = radixBlue.light.alpha[10];
+    await _pump(
+      tester,
+      const MuiDensity.touch(),
+      MButton(
+        label: 'Edit',
+        variant: .outlined,
+        foregroundColor: ink,
+        onPressed: () {},
+      ),
+    );
+    final target = find.descendant(
+      of: find.byType(MButton),
+      matching: find.byType(MInkWell),
+    );
+    final button = tester.widget<MInkWell>(target);
+    final states = tester.element(target).theme.states;
+    expect(
+      button.overlayColor,
+      ink.withValues(alpha: ink.a * states.pressedOpacity),
+    );
+    expect(
+      (button.shape! as RoundedRectangleBorder).side.color,
+      ink.withValues(alpha: ink.a * .5),
+    );
+  });
 
   testWidgets('slider steps, clamps and announces formatted values', (
     tester,
@@ -203,6 +234,12 @@ void main() {
     await tester.tapAt(tester.getCenter(find.text('8')));
     await tester.pumpAndSettle();
     expect(value, 8);
+    expect(
+      find.byType(MSlider),
+      paints
+        ..rrect(color: radixGray.light.solid[8])
+        ..rrect(color: radixGray.light.alpha[2]),
+    );
   });
 
   testWidgets('seek line shows its time only while pressed', (tester) async {
@@ -222,6 +259,10 @@ void main() {
     }
 
     expect(await opacity(false), 0);
+    expect(
+      find.byType(MSeekLine),
+      paints..rrect(color: radixGray.light.alpha[2]),
+    );
     expect(await opacity(true), 1);
   });
 

@@ -272,6 +272,7 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
       return const MSpinner.page(key: ValueKey('loading'));
     }
     if (state.results.isNotEmpty) {
+      final colors = context.theme.colors;
       return Stack(
         key: const ValueKey('list'),
         children: [
@@ -302,7 +303,10 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
           if (state.isSearching)
             Positioned.fill(
               child: ColoredBox(
-                color: context.theme.colors.fill.withValues(alpha: 0.8),
+                color: Color.alphaBlend(
+                  colors.fill,
+                  colors.background,
+                ).withValues(alpha: 0.8),
                 child: const MSpinner.page(),
               ),
             ),

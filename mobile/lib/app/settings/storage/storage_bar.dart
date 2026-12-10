@@ -89,7 +89,7 @@ class _StorageBarState extends State<StorageBar> with TickerProviderStateMixin {
             values: shown.take(widget.values.length).toList(),
             scale: shown.last,
             colors: widget.colors,
-            track: context.theme.colors.fillStronger,
+            track: context.theme.colors.fill,
             sweep: widget.scanning && !_reduce ? _sweep.value : null,
             light: context.theme.colors.background,
           ),

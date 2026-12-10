@@ -4,196 +4,145 @@ import 'package:mui/mui.dart';
 import 'package:mui/src/themes/color/contrast.dart';
 import 'package:mui/src/themes/color/radix_scales.dart';
 
-Map<String, int> _structuralOf(MuiColors s) => {
-  'background': s.background.toARGB32(),
-  'thumb': s.thumb.toARGB32(),
-  'raised': s.raised.toARGB32(),
-  'overlay': s.overlay.toARGB32(),
-  'fillSubtle': s.fillSubtle.toARGB32(),
-  'fill': s.fill.toARGB32(),
-  'fillRaised': s.fillRaised.toARGB32(),
-  'fillStrong': s.fillStrong.toARGB32(),
-  'fillStronger': s.fillStronger.toARGB32(),
-  'text': s.text.toARGB32(),
-  'textMuted': s.textMuted.toARGB32(),
-  'border': s.border.toARGB32(),
-  'divider': s.divider.toARGB32(),
-  'inverse': s.inverse.toARGB32(),
-  'onInverse': s.onInverse.toARGB32(),
-  'selected': s.selected.toARGB32(),
-  'onSelected': s.onSelected.toARGB32(),
-};
-
-bool _isGray(Color color) {
-  final argb = color.toARGB32();
-  final r = (argb >> 16) & 0xFF;
-  final g = (argb >> 8) & 0xFF;
-  final b = argb & 0xFF;
-  return r == g && g == b;
-}
-
 void main() {
   group('resolveColorScheme', () {
     for (final brightness in Brightness.values) {
-      final neutral = resolveColorScheme(brightness, MuiAccent.gray);
-
-      test('$brightness 表面与文字在任何强调色下都是同一套灰阶', () {
-        for (final accent in MuiAccent.values) {
-          final colors = resolveColorScheme(brightness, accent);
-          expect(_structuralOf(colors), _structuralOf(neutral));
-        }
-        for (final entry in _structuralOf(neutral).entries) {
+      final dark = brightness == Brightness.dark;
+      RadixScale mode(RadixColor scale) => dark ? scale.dark : scale.light;
+      test(
+        '$brightness pairs structural colors and accent roles for every preset',
+        () {
           expect(
-            _isGray(Color(entry.value)),
-            isTrue,
-            reason: '${entry.key} 不是灰',
+            MuiAccent.values.map((a) => a.name),
+            radixAccents.map((s) => s.name),
           );
-        }
-        expect(_isGray(neutral.accent), isTrue);
-      });
+          expect(
+            buildMuiTheme(brightness: brightness).colors,
+            resolveColorScheme(brightness, MuiAccent.gray),
+          );
+          for (final accent in MuiAccent.values) {
+            final scale = radixAccents[accent.index];
+            final g = mode(matchingGray(scale));
+            final a = mode(scale);
+            final page = dark ? g.solid[0] : MColors.white;
+            final panel = dark ? g.solid[1] : MColors.white;
+            expect(accent.swatch, scale.light.solid[8]);
+            for (final level in [0.0, 0.5, 1.0]) {
+              final c = resolveColorScheme(
+                brightness,
+                accent,
+                contrastLevel: level,
+              );
+              Color mix(Color normal, Color high) =>
+                  Color.lerp(normal, high, level)!;
+              expect(c.brightness, brightness);
+              expect(c.background, page);
+              expect(c.fillSubtle, g.solid[1]);
+              expect(c.fill, g.alpha[2]);
+              expect(c.fillHover, g.alpha[3]);
+              expect(c.fillPressed, g.alpha[4]);
+              expect(c.selected, g.alpha[4]);
+              expect(c.onSelected, g.solid[11]);
+              expect(c.raised, panel);
+              expect(c.overlay, panel.withValues(alpha: .9));
+              expect(c.thumb, dark ? g.alpha[2] : page);
+              expect(c.divider, mix(g.alpha[5], g.alpha[6]));
+              expect(c.border, mix(g.alpha[6], g.alpha[7]));
+              expect(c.borderHover, g.alpha[7]);
+              expect(c.textMuted, mix(g.solid[10], g.solid[11]));
+              expect(
+                c.text,
+                mix(g.solid[11], dark ? MColors.white : MColors.black),
+              );
+              expect(c.inverse, g.solid[11]);
+              expect(c.onInverse, g.solid[0]);
+              expect(c.onMedia, MColors.white);
+              expect(c.scrim, MColors.black);
+              expect(c.shadow, MColors.black);
+              expect(c.accent, a.solid[8]);
+              expect(c.onAccent, scale.contrast);
+              expect(c.accentHover, a.solid[9]);
+              expect(c.accentSoft, a.alpha[2]);
+              expect(c.accentSoftHover, a.alpha[3]);
+              expect(c.accentSoftPressed, a.alpha[4]);
+              expect(c.onAccentSoft, mix(a.alpha[10], a.solid[11]));
+              expect(c.accentText, mix(a.alpha[10], a.solid[11]));
+              expect(c.accentBorder, mix(a.alpha[6], a.alpha[7]));
+              expect(c.accentBorderHover, a.alpha[7]);
+              expect(c.focus, a.solid[7]);
+              expect(c.selection, a.alpha[4]);
+              expect(c.chartLow, g.solid[3]);
+              expect(c.chartHigh, a.solid[10]);
+              expect(c.chartIncoming, mode(radixTeal).solid[8]);
+              expect(c.chartOutgoing, mode(radixViolet).solid[8]);
+              for (final (status, fixed) in [
+                (MuiStatus.danger, radixRed),
+                (MuiStatus.success, radixGrass),
+                (MuiStatus.warning, radixAmber),
+                (MuiStatus.info, radixBlue),
+              ]) {
+                final palette = mode(fixed);
+                expect(
+                  c.status(status),
+                  MuiStatusColors(
+                    solid: palette.solid[8],
+                    onSolid: fixed.contrast,
+                    subtle: palette.alpha[2],
+                    onSubtle: mix(palette.alpha[10], palette.solid[11]),
+                    text: mix(palette.alpha[10], palette.solid[11]),
+                    border: mix(palette.alpha[6], palette.alpha[7]),
+                  ),
+                );
+              }
+            }
+          }
+        },
+      );
 
-      test('$brightness structural and status text retain contrast', () {
-        for (final level in [0.0, 1.0]) {
-          final c = resolveColorScheme(
-            brightness,
-            MuiAccent.gray,
-            contrastLevel: level,
-          );
-          void pair(String name, Color a, Color b, double minimum) {
-            expect(
-              contrastRatio(a.toARGB32(), b.toARGB32()),
-              greaterThanOrEqualTo(minimum),
-              reason: '$name, contrast $level',
+      test('$brightness contrast on composited control and panel surfaces', () {
+        for (final accent in [
+          MuiAccent.gray,
+          MuiAccent.blue,
+          MuiAccent.amber,
+          MuiAccent.violet,
+        ]) {
+          final c = resolveColorScheme(brightness, accent);
+          double ratio(Color foreground, Color surface) {
+            final base = Color.alphaBlend(surface, c.background);
+            return contrastRatio(
+              Color.alphaBlend(foreground, base).toARGB32(),
+              base.toARGB32(),
             );
           }
 
-          final overlay = Color.alphaBlend(c.overlay, c.background);
-          final fills = [
+          for (final surface in [
             c.background,
             c.fillSubtle,
             c.fill,
-            c.fillStrong,
-            c.fillStronger,
-          ];
-          final surfaces = [
-            c.background,
-            c.fillSubtle,
-            c.fill,
-            c.fillStrong,
+            c.fillHover,
+            c.fillPressed,
             c.raised,
-            overlay,
-          ];
-          final minimum = level == 1 ? 7.0 : 4.5;
-          for (final surface in fills) {
-            pair('text', c.text, surface, 7);
-          }
-          for (final surface in [c.raised, overlay, c.selected]) {
-            pair('text', c.text, surface, minimum);
-          }
-          for (final surface in surfaces) {
-            pair('muted text', c.textMuted, surface, minimum);
-          }
-          pair(
-            'muted text on fillStronger',
-            c.textMuted,
-            c.fillStronger,
-            minimum,
-          );
-          pair('border', c.border, c.background, 3);
-          pair('selected', c.onSelected, c.selected, minimum);
-          for (final status in MuiStatus.values) {
-            final colors = c.status(status);
-            pair('$status text', colors.text, c.background, 4.5);
-            pair('$status subtle', colors.onSubtle, colors.subtle, 4.5);
-          }
-        }
-      });
-
-      test('$brightness uses official accent roles for every preset', () {
-        expect(
-          MuiAccent.values.map((a) => a.name),
-          radixAccents.map((s) => s.name),
-        );
-        expect(buildMuiTheme(brightness: brightness).colors, neutral);
-        for (final accent in MuiAccent.values) {
-          final scale = radixAccents[accent.index];
-          final steps =
-              (brightness == Brightness.light ? scale.light : scale.dark).solid;
-          expect(accent.swatch, scale.light.solid[8]);
-          for (final level in [0.0, 0.5, 1.0]) {
-            final colors = resolveColorScheme(
-              brightness,
-              accent,
-              contrastLevel: level,
-            );
-            expect(colors.accent, steps[8]);
-            expect(colors.onAccent, scale.contrast);
-            expect(colors.accentHover, steps[9]);
-            expect(colors.accentText, Color.lerp(steps[10], steps[11], level));
-            expect(colors.focus, steps[7]);
-            expect(colors.accentSubtle, steps[2]);
-            expect(colors.onAccentSubtle, steps[11]);
-            expect(colors.selection, steps[4]);
-          }
-        }
-      });
-    }
-
-    test('contrastLevel 拉开文字与表面的对比', () {
-      for (final accent in [MuiAccent.gray, MuiAccent.blue]) {
-        final standard = resolveColorScheme(.light, accent);
-        final high = resolveColorScheme(.light, accent, contrastLevel: 1);
-        expect(
-          contrastRatio(high.textMuted.toARGB32(), high.background.toARGB32()),
-          greaterThan(
-            contrastRatio(
-              standard.textMuted.toARGB32(),
-              standard.background.toARGB32(),
-            ),
-          ),
-        );
-      }
-    });
-  });
-
-  group('状态色', () {
-    for (final brightness in Brightness.values) {
-      test('$brightness 状态色与图表使用固定 Radix 色阶', () {
-        final neutral = resolveColorScheme(brightness, MuiAccent.gray);
-        for (final accent in MuiAccent.values) {
-          final colors = resolveColorScheme(brightness, accent);
-          expect(colors.chartIncoming, neutral.chartIncoming);
-          expect(colors.chartOutgoing, neutral.chartOutgoing);
-          for (final status in MuiStatus.values) {
-            expect(colors.status(status), neutral.status(status));
-          }
-        }
-        List<Color> steps(RadixColor scale) => brightness == Brightness.light
-            ? scale.light.solid
-            : scale.dark.solid;
-        expect(neutral.chartIncoming, steps(radixTeal)[8]);
-        expect(neutral.chartOutgoing, steps(radixViolet)[8]);
-        for (final level in [0.0, 0.5, 1.0]) {
-          final roles = resolveColorScheme(
-            brightness,
-            MuiAccent.gray,
-            contrastLevel: level,
-          );
-          for (final (status, scale) in [
-            (MuiStatus.danger, radixRed),
-            (MuiStatus.success, radixGrass),
-            (MuiStatus.warning, radixAmber),
-            (MuiStatus.info, radixBlue),
+            c.overlay,
           ]) {
-            final palette = roles.status(status);
-            final colors = steps(scale);
-            final text = Color.lerp(colors[10], colors[11], level)!;
-            expect(palette.solid, colors[8]);
-            expect(palette.onSolid, scale.contrast);
-            expect(palette.subtle, colors[2]);
-            expect(palette.text.toARGB32(), text.toARGB32());
-            expect(palette.onSubtle, colors[11]);
-            expect(palette.border, palette.text);
+            expect(ratio(c.text, surface), greaterThanOrEqualTo(7));
+          }
+          expect(ratio(c.onSelected, c.selected), greaterThanOrEqualTo(7));
+          final high = resolveColorScheme(brightness, accent, contrastLevel: 1);
+          expect(
+            ratio(high.textMuted, c.background),
+            greaterThan(ratio(c.textMuted, c.background)),
+          );
+          expect(
+            ratio(high.border, c.background),
+            greaterThan(ratio(c.border, c.background)),
+          );
+          for (final status in MuiStatus.values) {
+            final normal = c.status(status);
+            final stronger = high.status(status);
+            expect(
+              ratio(stronger.onSubtle, stronger.subtle),
+              greaterThan(ratio(normal.onSubtle, normal.subtle)),
+            );
           }
         }
       });

@@ -109,7 +109,7 @@ class _MagnifierState extends State<_Magnifier>
             decoration: MagnifierDecoration(
               opacity: progress,
               shape: StadiumBorder(
-                side: BorderSide(color: theme.colors.thumb, width: 2),
+                side: BorderSide(color: theme.colors.border, width: 2),
               ),
               shadows: [
                 BoxShadow(

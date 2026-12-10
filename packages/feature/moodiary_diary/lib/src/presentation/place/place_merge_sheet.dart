@@ -199,7 +199,7 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
                 ),
                 minZoom: 3,
                 maxZoom: 18,
-                backgroundColor: theme.colors.fillStronger,
+                backgroundColor: theme.colors.fillSubtle,
                 interactionOptions: const InteractionOptions(
                   flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                 ),

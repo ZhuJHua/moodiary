@@ -435,7 +435,7 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
         child: Container(
           padding: const .all(12),
           decoration: BoxDecoration(
-            color: context.theme.colors.fillStrong,
+            color: context.theme.colors.fill,
             borderRadius: .circular(context.theme.radii.md),
           ),
           child: Text(

@@ -46,7 +46,10 @@ Color placeIconColor(BuildContext context, String? icon) => switch (icon) {
   'trees' => kCategoryPalette[6],
   'hospital' => kCategoryPalette[0],
   'plane' => kCategoryPalette[4],
-  _ => context.theme.colors.border,
+  _ => Color.alphaBlend(
+    context.theme.colors.border,
+    context.theme.colors.background,
+  ),
 };
 
 class PlaceBadge extends StatelessWidget {
@@ -389,7 +392,7 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
                 initialZoom: lat != null ? _kEditorZoom : 3,
                 minZoom: 3,
                 maxZoom: 18,
-                backgroundColor: theme.colors.fillStronger,
+                backgroundColor: theme.colors.fillSubtle,
                 interactionOptions: const InteractionOptions(
                   flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                 ),
@@ -512,7 +515,7 @@ class _IconTile extends StatelessWidget {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: selected ? color : colors.fillStronger,
+          color: selected ? color : colors.fill,
           borderRadius: .circular(12),
         ),
         child: Icon(

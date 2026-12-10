@@ -13,7 +13,10 @@ class StatusDot extends StatelessWidget {
         shape: .circle,
         color: color,
         boxShadow: [
-          BoxShadow(color: color.withValues(alpha: 0.6), blurRadius: 8),
+          BoxShadow(
+            color: color.withValues(alpha: color.a * 0.6),
+            blurRadius: 8,
+          ),
         ],
       ),
     ),

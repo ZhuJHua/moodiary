@@ -55,7 +55,7 @@ class MChip extends StatelessWidget {
       ),
       (_, .ghost, _) => (MColors.transparent, colors.textMuted),
       (_, .tonal, true) => (colors.selected, colors.onSelected),
-      (_, .tonal, false) => (colors.fillStrong, colors.textMuted),
+      (_, .tonal, false) => (colors.fill, colors.textMuted),
     };
     const shape = StadiumBorder();
     final picked =

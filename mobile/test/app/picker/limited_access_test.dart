@@ -163,6 +163,10 @@ void main() {
       expect(colors.primary, skin.colors.accent);
       expect(colors.surface, skin.colors.background);
       expect(colors.brightness, skin.brightness);
+      final canvas = Color.alphaBlend(skin.colors.fill, skin.colors.background);
+      expect(delegate.theme.canvasColor, canvas);
+      expect(delegate.theme.bottomAppBarTheme.color, canvas);
+      expect(delegate.theme.focusColor, skin.colors.fillHover);
       expect(delegate.theme.platform, skin.platform);
       await tester.tap(manage);
       await tester.pumpAndSettle();

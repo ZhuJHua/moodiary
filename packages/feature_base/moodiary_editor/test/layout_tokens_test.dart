@@ -12,15 +12,14 @@ void main() {
   test('editor uses supplied code colors and platform highlight metrics', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final fill = resolveColorScheme(Brightness.dark, MuiAccent.blue).fill;
     final style = buildEditorStyle(
-      colors: buildMuiTheme(brightness: .light).colors.copyWith(
-        fill: const Color(0xff112233),
-        fillStrong: const Color(0xff445566),
-      ),
+      colors: buildMuiTheme(brightness: .light).colors.copyWith(fill: fill),
       brightness: Brightness.light,
     );
-    expect(style.codeBackground.toARGB32(), 0xff112233);
-    expect(style.marks['code']!.backgroundColor!.toARGB32(), 0xff445566);
+    expect(style.codeBackground, fill);
+    expect(style.referenceBackground, fill);
+    expect(style.marks['code']!.backgroundColor, fill);
     expect(style.highlightHeight!(16.1865, 4.1006), 22);
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     expect(
@@ -29,6 +28,23 @@ void main() {
     );
     expect(style.marks['code']!.fontFamily, '.AppleSystemUIFontMonospaced');
     expect(style.codeBlock.fontFamily, '.AppleSystemUIFontMonospaced');
+  });
+
+  test('magnifier uses the editor palette border in both appearances', () {
+    for (final brightness in Brightness.values) {
+      final blue = resolveColorScheme(brightness, MuiAccent.blue);
+      expect(
+        buildEditorStyle(
+          colors: blue,
+          brightness: brightness,
+        ).magnifierBorderColor,
+        blue.border,
+      );
+      expect(
+        buildEditorStyle(brightness: brightness).magnifierBorderColor,
+        resolveColorScheme(brightness, MuiAccent.gray).border,
+      );
+    }
   });
 
   test('collapsed margins depend on adjacent document nodes', () {

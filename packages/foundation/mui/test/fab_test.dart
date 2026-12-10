@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 void main() {
@@ -39,7 +40,10 @@ void main() {
       final surface = tester.widget<PhysicalModel>(
         find.descendant(of: fab, matching: find.byType(PhysicalModel)),
       );
-      expect(surface.color, theme.colors.fillStrong);
+      expect(
+        surface.color,
+        Color.alphaBlend(radixGray.light.alpha[2], MColors.white),
+      );
       expect(surface.borderRadius, BorderRadius.circular(12));
       expect(
         find.descendant(of: fab, matching: find.byType(Hero)),

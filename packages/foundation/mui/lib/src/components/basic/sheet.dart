@@ -93,7 +93,7 @@ abstract final class MSheet {
               Container(
                 padding: const .symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
-                  color: sheetContext.theme.colors.fillRaised,
+                  color: sheetContext.theme.colors.fill,
                   borderRadius: .circular(sheetContext.theme.radii.lg),
                 ),
                 child: hero,
@@ -412,7 +412,11 @@ class MSheetScaffold<T> extends StatelessWidget {
             padding: const .fromLTRB(_kSheetPadding, 12, _kSheetPadding, 16),
             decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(color: scheme.divider.withValues(alpha: 0.45)),
+                top: BorderSide(
+                  color: scheme.divider.withValues(
+                    alpha: scheme.divider.a * 0.45,
+                  ),
+                ),
               ),
             ),
             child: MActionBar<T>(

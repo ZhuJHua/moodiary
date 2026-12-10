@@ -26,7 +26,7 @@ class ProviderLogo extends StatelessWidget {
       height: size,
       child: ClipOval(
         child: ColoredBox(
-          color: scheme.fillStronger,
+          color: scheme.fill,
           child: url == null || url.isEmpty
               ? fallback
               : Padding(

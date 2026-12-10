@@ -226,7 +226,7 @@ class _MediaNodeState extends State<_MediaNode> {
                 future: _poster,
                 initialData: widget.host._mediaSources.get((_name, true)),
                 builder: (context, poster) => poster.data == null
-                    ? ColoredBox(color: context.theme.colors.fillStrong)
+                    ? ColoredBox(color: context.theme.colors.fill)
                     : _image(poster.data!.path, fit: BoxFit.cover),
               ),
               if (port != null && video!.state.value.isInitialized)
@@ -281,7 +281,7 @@ class _MediaNodeState extends State<_MediaNode> {
                 height: 40,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: context.theme.colors.fillStrong,
+                  color: context.theme.colors.fill,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(

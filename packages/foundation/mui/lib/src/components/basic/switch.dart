@@ -1,28 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, internal, visibleForTesting;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, internal;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:mui/mui.dart';
-import 'package:mui/src/themes/color/contrast.dart';
-
-final _onThumbColors = Expando<Color>();
-
-/// The on thumb is white, like the platform switches, unless white misses the
-/// 3:1 a control needs against the track or its hover color.
-@visibleForTesting
-Color onThumbColor(MuiColors colors) =>
-    _onThumbColors[colors] ??= _resolveOnThumbColor(colors);
-
-Color _resolveOnThumbColor(MuiColors colors) {
-  const white = 0xFFFFFFFF;
-  final clear = [
-    colors.accent,
-    colors.accentHover,
-  ].every((track) => contrastRatio(white, track.toARGB32()) >= 3);
-  return clear ? MColors.white : colors.onAccent;
-}
 
 enum _SwitchMetrics {
   touch(Size(46, 28), 22, 26),
@@ -267,11 +248,7 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
     final colors = theme.colors;
     final disabled = widget.onChanged == null && !widget.busy;
     final hover = _enabled && _hovered;
-    // A light fill like the platform switches; the thumb's shadow sets it
-    // apart in light mode. High contrast asks for a 3:1 edge instead.
-    final offTrack = !theme.isDark && MediaQuery.highContrastOf(context)
-        ? colors.border
-        : colors.fillStronger;
+    final offTrack = colors.fill;
     final off = disabled
         ? theme.disabledFill
         : hover
@@ -281,13 +258,7 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
           )
         : offTrack;
     final on = hover ? theme.colors.accentHover : colors.accent;
-    final thumbColor = disabled
-        ? theme.disabledForeground
-        : _target
-        ? onThumbColor(colors)
-        : theme.isDark
-        ? colors.textMuted
-        : colors.thumb;
+    final thumbColor = disabled ? theme.disabledForeground : MColors.white;
     final reduced = MediaQuery.disableAnimationsOf(context);
     final size = metrics.track;
     final inset = (size.height - metrics.thumb) / 2;

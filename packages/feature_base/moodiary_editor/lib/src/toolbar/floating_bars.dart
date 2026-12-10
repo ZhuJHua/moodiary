@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
-import 'panel_parts.dart';
 import 'toolbar_button.dart';
 
 const _minPercent = 25;
@@ -23,9 +22,9 @@ class FloatingCard extends StatelessWidget {
       child: Container(
         padding: padding,
         decoration: BoxDecoration(
-          color: panelGroupColor(context),
+          color: theme.colors.raised,
           borderRadius: .circular(theme.radii.lg),
-          border: Border.all(color: theme.colors.fillStronger),
+          border: Border.all(color: theme.colors.border),
           boxShadow: theme.elevations.low,
         ),
         child: child,

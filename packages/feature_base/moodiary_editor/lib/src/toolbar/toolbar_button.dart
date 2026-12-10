@@ -203,7 +203,7 @@ class ToolbarContextGroup extends StatelessWidget {
     return Container(
       padding: const .all(2),
       decoration: BoxDecoration(
-        color: panelGroupColor(context),
+        color: context.theme.colors.fill,
         borderRadius: .circular(context.theme.radii.md),
       ),
       child: Row(mainAxisSize: .min, spacing: 2, children: children),

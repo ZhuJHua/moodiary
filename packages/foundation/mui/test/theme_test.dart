@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 void main() {
@@ -58,7 +59,7 @@ void main() {
         final selection = DefaultSelectionStyle.of(context);
         expect(selection.cursorColor, dark.colors.accentText);
         expect(selection.selectionColor, dark.colors.selection);
-        expect(selection.selectionColor!.a, 1.0);
+        expect(selection.selectionColor, radixTeal.dark.alpha[4]);
       }
       overlay.remove();
       overlay.dispose();

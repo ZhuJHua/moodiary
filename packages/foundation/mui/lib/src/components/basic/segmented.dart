@@ -14,8 +14,7 @@ class MSegmentGroup extends StatefulWidget {
   const MSegmentGroup._single({this.height, required this.children})
     : _selectOnMove = true;
 
-  static Color trackColor(BuildContext context) =>
-      context.theme.colors.fillRaised;
+  static Color trackColor(BuildContext context) => context.theme.colors.fill;
 
   @override
   State<MSegmentGroup> createState() => _MSegmentGroupState();

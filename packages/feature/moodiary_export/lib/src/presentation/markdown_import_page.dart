@@ -126,7 +126,7 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
                   width: double.infinity,
                   padding: const .symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
-                    color: theme.colors.fillStrong,
+                    color: theme.colors.fill,
                     borderRadius: .circular(10),
                   ),
                   child: Text(l10n.export.importSpecExample, style: mono),

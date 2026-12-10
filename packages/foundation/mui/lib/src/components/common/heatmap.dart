@@ -61,7 +61,7 @@ class MHeatmap extends StatefulWidget {
   static Color levelColor(BuildContext context, int level) {
     final colors = context.theme.colors;
     final t = _kLevelStops[level.clamp(0, _kLevelStops.length - 1)];
-    return Color.lerp(colors.fillStronger, colors.accentText, t)!;
+    return Color.lerp(colors.chartLow, colors.chartHigh, t)!;
   }
 
   @override

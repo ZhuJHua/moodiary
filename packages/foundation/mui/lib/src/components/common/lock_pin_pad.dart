@@ -190,7 +190,7 @@ class _LockPinPadState extends State<LockPinPad>
                     height: 14,
                     decoration: BoxDecoration(
                       shape: .circle,
-                      color: filled ? scheme.text : scheme.fillStronger,
+                      color: filled ? scheme.text : scheme.fill,
                     ),
                   ),
                 );
@@ -273,7 +273,7 @@ class _NumButton extends StatelessWidget {
     final scheme = context.theme.colors;
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: scheme.fillStronger,
+        color: scheme.fill,
         shape: const CircleBorder(),
       ),
       child: MInkWell(

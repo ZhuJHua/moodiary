@@ -285,7 +285,7 @@ class _PeerTile extends StatelessWidget {
                 height: 40,
                 decoration: BoxDecoration(
                   shape: .circle,
-                  color: selected ? scheme.accent : scheme.fillStrong,
+                  color: selected ? scheme.accent : scheme.fill,
                 ),
                 child: Icon(
                   LucideIcons.smartphone,

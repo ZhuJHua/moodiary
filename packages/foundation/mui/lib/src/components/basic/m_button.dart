@@ -39,6 +39,7 @@ class MButton extends StatelessWidget {
       .dangerFilled => (colors.danger.solid, colors.danger.onSolid),
       .outlined || .plain => (MColors.transparent, colors.text),
     };
+    final outlineInk = foregroundColor;
     return _ButtonTarget(
       onPressed: busy ? null : onPressed,
       fill: fill,
@@ -49,8 +50,9 @@ class MButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(MuiRadius.forHeight(height)),
         side: variant == .outlined && onPressed != null && !busy
             ? BorderSide(
-                color:
-                    foregroundColor?.withValues(alpha: 0.5) ?? colors.divider,
+                color: outlineInk == null
+                    ? colors.divider
+                    : outlineInk.withValues(alpha: outlineInk.a * 0.5),
                 width: theme.borders.thin,
               )
             : BorderSide.none,
@@ -190,7 +192,9 @@ class _ButtonTarget extends StatelessWidget {
       shape: shape,
       onTap: onPressed,
       onLongPress: onLongPress,
-      overlayColor: foreground.withValues(alpha: theme.states.pressedOpacity),
+      overlayColor: foreground.withValues(
+        alpha: foreground.a * theme.states.pressedOpacity,
+      ),
       fill: fill,
       fillWhenDisabled: fillWhenDisabled,
       activeFill: activeFill,

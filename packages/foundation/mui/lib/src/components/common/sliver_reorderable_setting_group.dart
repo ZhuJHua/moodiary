@@ -413,6 +413,9 @@ class _ReorderableGroupState<T extends Object>
     Widget floating(_Drag drag) {
       final slot = drag.settling ? drag.target : drag.from;
       final landing = drag.slotTop(drag.target);
+      // The dragged row passes over other rows and must cover their content.
+      final base = Color.alphaBlend(fill, theme.colors.background);
+      final pressed = Color.alphaBlend(theme.colors.fillPressed, base);
       return AnimatedBuilder(
         animation: Listenable.merge([_lift, _settle, _top]),
         builder: (_, child) => Positioned(
@@ -426,7 +429,7 @@ class _ReorderableGroupState<T extends Object>
           left: 0,
           right: 0,
           child: ColoredBox(
-            color: Color.lerp(fill, theme.colors.fillStronger, _lift.value)!,
+            color: Color.lerp(base, pressed, _lift.value)!,
             child: child,
           ),
         ),

@@ -299,7 +299,7 @@ class _GlobalModelPickerBodyState extends State<_GlobalModelPickerBody> {
               ),
               if (options.isNotEmpty)
                 MSliverSettingGroup(
-                  color: context.theme.colors.fillRaised,
+                  color: context.theme.colors.fill,
                   children: [
                     for (final option in options)
                       _ModelTile(
@@ -609,7 +609,7 @@ class _ModelPickerBodyState extends State<_ModelPickerBody> {
             )
           else
             MSliverSettingGroup(
-              color: context.theme.colors.fillRaised,
+              color: context.theme.colors.fill,
               children: [
                 for (final option in visible)
                   _ModelTile(

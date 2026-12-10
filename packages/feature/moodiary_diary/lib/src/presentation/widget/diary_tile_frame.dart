@@ -100,7 +100,7 @@ class DiaryTileFrame extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected
               ? Color.alphaBlend(
-                  colors.selected.withValues(alpha: 0.6),
+                  colors.selected.withValues(alpha: colors.selected.a * 0.6),
                   card ? colors.fillSubtle : colors.background,
                 )
               : (card ? colors.fillSubtle : null),

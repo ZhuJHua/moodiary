@@ -50,7 +50,7 @@ class _MSwitchFieldState extends State<MSwitchField> {
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
     return MSurface(
-      color: scheme.fillStronger,
+      color: scheme.fill,
       radius: MuiRadius.md.topLeft.x,
       child: MergeSemantics(
         child: MInkWell(

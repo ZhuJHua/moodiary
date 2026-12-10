@@ -68,9 +68,9 @@ class SearchResultCard extends ConsumerWidget {
               _excerptSpans(
                 excerpt,
                 typography.bodyMedium.textMuted.copyWith(height: 1.4),
-                typography.bodyMedium.onAccentSubtle.copyWith(
+                typography.bodyMedium.onAccentSoft.copyWith(
                   height: 1.4,
-                  backgroundColor: scheme.accentSubtle,
+                  backgroundColor: scheme.accentSoft,
                 ),
               ),
               maxLines: 3,
@@ -89,8 +89,8 @@ class SearchResultCard extends ConsumerWidget {
                           tag.name == tagName ||
                               (keyword.isNotEmpty &&
                                   tag.name.toLowerCase().contains(keyword))
-                          ? typography.labelSmall.onAccentSubtle.copyWith(
-                              backgroundColor: scheme.accentSubtle,
+                          ? typography.labelSmall.onAccentSoft.copyWith(
+                              backgroundColor: scheme.accentSoft,
                             )
                           : typography.labelSmall.textMuted,
                     ),

@@ -70,7 +70,7 @@ class _MetaOptions extends StatelessWidget {
     }) => Semantics(
       selected: active,
       child: MSurface(
-        color: colors.selected.withValues(alpha: active ? 1 : 0),
+        color: active ? colors.selected : MColors.transparent,
         onTap: () => choose(action),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
@@ -135,9 +135,7 @@ class _MetaOptions extends StatelessWidget {
                         selected: active,
                         button: true,
                         child: MSurface(
-                          color: colors.selected.withValues(
-                            alpha: active ? 1 : 0,
-                          ),
+                          color: active ? colors.selected : MColors.transparent,
                           onTap: () => choose(
                             () => mood
                                 ? config.onChangeMood?.call(value)

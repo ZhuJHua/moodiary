@@ -921,7 +921,7 @@ class _CoverCell extends StatelessWidget {
     return Stack(
       fit: .expand,
       children: [
-        ColoredBox(color: colors.fillStrong),
+        ColoredBox(color: colors.fill),
         Image(
           image: FastImage(path, tier: .s, decodeWidth: cacheWidth),
           fit: .cover,
@@ -961,7 +961,7 @@ class _TextCell extends StatelessWidget {
     final categoryId = writing.categoryId;
 
     return ColoredBox(
-      color: colors.fillStrong,
+      color: colors.fillSubtle,
       child: Padding(
         padding: const .fromLTRB(4, 3, 4, 3),
         child: Column(

@@ -2152,7 +2152,7 @@ class _ComposerImagePreview extends StatelessWidget {
                   onTap: onRemove,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: scheme.fillStronger,
+                      color: scheme.fillSubtle,
                       shape: .circle,
                       border: .all(
                         color: context.theme.colors.raised,
@@ -2191,7 +2191,7 @@ Size? _imageBox(String path, BoxConstraints limit) {
 Widget _brokenImage(MuiColors scheme, double size) => Container(
   width: size,
   height: size,
-  color: scheme.fillStronger,
+  color: scheme.fill,
   child: Icon(LucideIcons.imageOff, color: scheme.textMuted),
 );
 
@@ -2233,7 +2233,7 @@ class _UserBubble extends StatelessWidget {
         ClipRRect(
           borderRadius: .circular(14),
           child: ColoredBox(
-            color: scheme.fillStronger,
+            color: scheme.fill,
             child: ConstrainedBox(
               constraints: limit,
               child: Image.file(
@@ -2255,7 +2255,7 @@ class _UserBubble extends StatelessWidget {
           constraints: BoxConstraints(maxWidth: maxWidth),
           padding: const .symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: scheme.fillStrong,
+            color: scheme.fill,
             borderRadius: const .only(
               topLeft: .circular(16),
               topRight: .circular(16),

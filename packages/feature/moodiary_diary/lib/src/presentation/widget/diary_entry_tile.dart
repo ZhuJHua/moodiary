@@ -62,7 +62,7 @@ class DiaryEntryTile extends ConsumerWidget {
                       fit: .cover,
                       errorBuilder: (context, _, _) => SizedBox.square(
                         dimension: 44,
-                        child: ColoredBox(color: colors.fillStrong),
+                        child: ColoredBox(color: colors.fill),
                       ),
                     ),
                   ),

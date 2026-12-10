@@ -71,7 +71,7 @@ class _DiaryCitationsState extends ConsumerState<DiaryCitations> {
       mood: diary?.mood,
       weatherIcon: diary?.weather?.icon,
       width: width,
-      color: widget.raised ? context.theme.colors.fillStronger : null,
+      color: widget.raised ? context.theme.colors.fill : null,
       onRemove: widget.onRemove,
       onTap: () => DiaryRoute(diaryId: id).push(context),
     );

@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 Widget _host(
@@ -856,12 +857,12 @@ void main() {
                 expect(tester.getRect(frame), editor);
                 expect(
                   frame,
-                  isNot(paints..rrect(color: theme.colors.fillStronger)),
+                  isNot(paints..rrect(color: radixGray.light.alpha[2])),
                 );
                 expect(frame, isNot(paints..drrect()));
               } else {
                 expect(editor.left, greaterThan(tester.getRect(frame).left));
-                expect(frame, paints..rrect(color: theme.colors.fillStronger));
+                expect(frame, paints..rrect(color: radixGray.light.alpha[2]));
                 final fill = tester.widget<DecoratedBox>(
                   find.descendant(
                     of: find.byType(MField),
@@ -870,7 +871,7 @@ void main() {
                           widget is DecoratedBox &&
                           widget.decoration is BoxDecoration &&
                           (widget.decoration as BoxDecoration).color ==
-                              theme.colors.fillStronger,
+                              radixGray.light.alpha[2],
                     ),
                   ),
                 );

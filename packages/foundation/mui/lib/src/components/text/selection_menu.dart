@@ -161,7 +161,7 @@ class MTextSelectionMenu extends StatelessWidget {
           child: _region(
             DecoratedBox(
               decoration: ShapeDecoration(
-                color: colors.thumb,
+                color: colors.raised,
                 shape: const RoundedRectangleBorder(borderRadius: MuiRadius.xl),
                 shadows: theme.elevations.high,
               ),

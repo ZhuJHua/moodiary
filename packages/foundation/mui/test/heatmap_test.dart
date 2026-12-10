@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 const int _kMinChannelGap = 25;
@@ -94,6 +95,15 @@ void main() {
       testWidgets('$brightness · $name 档五级色阶两两可分', (tester) async {
         final ramp = await _rampOf(tester, brightness, accent);
 
+        final palette = radixAccents[accent.index];
+        final gray = matchingGray(palette);
+        final low = (brightness == .dark ? gray.dark : gray.light).solid[3];
+        final high =
+            (brightness == .dark ? palette.dark : palette.light).solid[10];
+        expect(ramp, [
+          for (final t in [0.0, .30, .53, .77, 1.0]) Color.lerp(low, high, t),
+        ]);
+        expect(ramp.every((color) => color.a == 1), isTrue);
         expect(ramp.toSet().length, 5, reason: '五级不能有重复色');
         for (var i = 0; i < ramp.length - 1; i++) {
           expect(

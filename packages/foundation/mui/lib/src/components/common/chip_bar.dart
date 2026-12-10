@@ -229,7 +229,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
     final Color bg;
     final Color fg;
     if (!selected) {
-      bg = scheme.fillStrong;
+      bg = scheme.fill;
       fg = scheme.textMuted;
     } else if (color == null) {
       bg = scheme.selected;
@@ -237,7 +237,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
     } else {
       bg = .alphaBlend(
         color.withValues(alpha: dark ? 0.30 : 0.16),
-        scheme.fillStrong,
+        scheme.fill,
       );
       fg = categoryTextColor(color, dark: dark);
     }

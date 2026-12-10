@@ -23,7 +23,7 @@ class MNoticeItem extends StatelessWidget {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: theme.colors.fillStrong,
+            color: theme.colors.fill,
             borderRadius: .circular(theme.radii.md),
           ),
           child: Icon(icon, size: 20, color: theme.colors.textMuted),

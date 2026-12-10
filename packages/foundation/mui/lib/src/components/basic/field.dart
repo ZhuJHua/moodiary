@@ -361,7 +361,7 @@ class _MFieldState extends State<MField>
     );
     final box = DecoratedBox(
       decoration: BoxDecoration(
-        color: filled ? theme.colors.fillStronger : null,
+        color: filled ? theme.colors.fill : null,
         borderRadius: BorderRadius.circular(
           MuiRadius.forHeight(density.fieldMin),
         ),

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/basic/switch.dart' as control;
 import 'package:mui/src/themes/color/contrast.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 final _switch = find.byType(control.MSwitch);
@@ -18,8 +19,8 @@ double _position(WidgetTester tester) =>
     tester.getCenter(_thumb).dx - tester.getCenter(_track).dx;
 double _ink(WidgetTester tester) {
   final colors = tester.element(_switch).theme.colors;
-  final off = colors.fillStronger.r;
-  return (_trackColor(tester).r - off) / (colors.accent.r - off);
+  final off = colors.fill.a;
+  return (_trackColor(tester).a - off) / (colors.accent.a - off);
 }
 
 Color _trackColor(WidgetTester tester) => tester
@@ -354,31 +355,34 @@ void main() {
     });
   }
 
-  test('on thumb is white unless white misses 3:1 on the track', () {
+  testWidgets('enabled thumb stays white for every Radix track', (
+    tester,
+  ) async {
     for (final brightness in Brightness.values) {
       for (final accent in MuiAccent.values) {
-        final colors = buildMuiTheme(
-          brightness: brightness,
-          accent: accent,
-        ).colors;
-        final thumb = control.onThumbColor(colors);
-        final whiteClears = [colors.accent, colors.accentHover].every(
-          (track) =>
-              contrastRatio(MColors.white.toARGB32(), track.toARGB32()) >= 3,
+        await tester.pumpWidget(
+          _host(
+            control.MSwitch(value: true, onChanged: (_) {}),
+            theme: buildMuiTheme(brightness: brightness, accent: accent),
+          ),
         );
-        expect(thumb, whiteClears ? MColors.white : colors.onAccent);
+        await tester.pumpAndSettle();
+        expect(
+          _thumbDecoration(tester).color,
+          MColors.white,
+          reason: '$brightness $accent',
+        );
       }
     }
-    final blue = buildMuiTheme(
-      brightness: Brightness.light,
-      accent: MuiAccent.blue,
-    ).colors;
-    expect(control.onThumbColor(blue), MColors.white);
   });
 
   for (final brightness in Brightness.values) {
     for (final contrastLevel in [0.0, 1.0]) {
-      for (final accent in [MuiAccent.gray, MuiAccent.indigo]) {
+      for (final accent in [
+        MuiAccent.gray,
+        MuiAccent.indigo,
+        MuiAccent.amber,
+      ]) {
         testWidgets(
           '$brightness $accent contrast=$contrastLevel switch colors',
           (tester) async {
@@ -394,29 +398,14 @@ void main() {
             await tester.pumpWidget(build(false, true));
             final theme = tester.element(_switch).theme;
             final colors = theme.colors;
-            final thumb = brightness == Brightness.dark
-                ? colors.textMuted
-                : colors.thumb;
-            final offTrack = !theme.isDark && contrastLevel == 1
-                ? colors.border
-                : colors.fillStronger;
-            // Light mode's pale track relies on the thumb's shadow unless the
-            // system asks for high contrast.
-            final contrasted = theme.isDark || contrastLevel == 1;
-            void expectContrast() {
-              expect(
-                contrastRatio(
-                  _thumbDecoration(tester).color!.toARGB32(),
-                  _trackColor(tester).toARGB32(),
-                ),
-                greaterThanOrEqualTo(3),
-              );
-            }
-
+            final palette = radixAccents[accent.index];
+            final gray = matchingGray(palette);
+            final offTrack = (theme.isDark ? gray.dark : gray.light).alpha[2];
+            final accentSteps =
+                (theme.isDark ? palette.dark : palette.light).solid;
             expect(_trackColor(tester), offTrack);
-            expect(_thumbDecoration(tester).color, thumb);
+            expect(_thumbDecoration(tester).color, MColors.white);
             expect(_thumbDecoration(tester).boxShadow!.single.offset.dy, 1);
-            if (contrasted) expectContrast();
             final mouse = await tester.createGesture(
               kind: PointerDeviceKind.mouse,
             );
@@ -430,19 +419,14 @@ void main() {
                 offTrack,
               ),
             );
-            if (contrasted) expectContrast();
             await tester.pumpWidget(build(true, true));
             await tester.pumpAndSettle();
-            expect(_trackColor(tester), theme.colors.accentHover);
-            expect(
-              _thumbDecoration(tester).color,
-              control.onThumbColor(colors),
-            );
-            expectContrast();
+            expect(_trackColor(tester), accentSteps[9]);
+            expect(_thumbDecoration(tester).color, MColors.white);
             await mouse.removePointer();
             await tester.pumpAndSettle();
-            expect(_trackColor(tester), colors.accent);
-            expectContrast();
+            expect(_trackColor(tester), accentSteps[8]);
+            expect(_thumbDecoration(tester).color, MColors.white);
             await tester.pumpWidget(build(true, false));
             await tester.pumpAndSettle();
             expect(

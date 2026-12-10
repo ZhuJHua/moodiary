@@ -742,7 +742,7 @@ class _Pill extends StatelessWidget {
         height: 28,
         padding: const .symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: selected ? scheme.fillStronger : null,
+          color: selected ? scheme.selected : null,
           border: selected ? null : Border.all(color: scheme.divider),
           borderRadius: .circular(999),
         ),

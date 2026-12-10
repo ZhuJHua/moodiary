@@ -194,7 +194,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
           onTap: enabled ? () => Navigator.of(context).pop(date) : null,
           child: Container(
             decoration: BoxDecoration(
-              color: selected ? colors.selected : colors.fillStrong,
+              color: selected ? colors.selected : colors.fill,
               borderRadius: radius,
               border: selected
                   ? Border.all(color: colors.accentText, width: 1.5)

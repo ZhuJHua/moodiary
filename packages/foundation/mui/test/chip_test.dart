@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 Future<void> _pump(WidgetTester tester, MChip chip, {double scale = 1}) =>
@@ -88,7 +89,7 @@ void main() {
     await _pump(tester, MChip(label: 'Travel', onTap: tap));
     final colors = tester.element(chip).theme.colors;
     final width = tester.getSize(chip).width;
-    expect(fill(), colors.fillStrong);
+    expect(fill(), radixGray.light.alpha[2]);
     expect(outline(), isNull);
     await tester.tap(chip);
     expect(taps, 1);

@@ -97,7 +97,7 @@ class ImageCardStyle {
       accent: scheme.accentText,
       codeSurface: scheme.fill,
       highlight: scheme.accent.withValues(alpha: .16),
-      placeholder: scheme.fillStrong,
+      placeholder: scheme.fill,
       onMedia: theme.colors.onMedia,
       mediaScrim: scheme.scrim.withValues(alpha: 0.45),
       body: body,

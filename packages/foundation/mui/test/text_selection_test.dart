@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/text/selection_controls.dart';
 import 'package:mui/src/components/text/selection_magnifier.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 Widget _host(Widget child, {MuiDensity density = const MuiDensity.touch()}) =>
@@ -244,8 +245,9 @@ void main() {
       var selected = -1;
       Future<void> show(double top) async {
         await tester.pumpWidget(
-          _host(
-            MTextSelectionMenu(
+          MuiTestApp(
+            brightness: Brightness.dark,
+            home: MTextSelectionMenu(
               anchorAbove: Offset(400, top),
               anchorBelow: Offset(400, top + 32),
               onDismiss: () {},
@@ -260,6 +262,18 @@ void main() {
       }
 
       await show(200);
+      final panel = tester.widget<DecoratedBox>(
+        find
+            .ancestor(
+              of: find.byType(SingleChildScrollView),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      expect(
+        (panel.decoration as ShapeDecoration).color,
+        radixGray.dark.solid[1],
+      );
       expect(
         tester.getSemantics(find.text('Item 0')),
         isSemantics(label: 'Item 0', isButton: true, hasTapAction: true),

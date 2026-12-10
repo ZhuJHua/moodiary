@@ -81,7 +81,7 @@ class MuiTextRole {
   TextStyle get textMuted => withColor(_colors.textMuted);
   TextStyle get accentText => withColor(_colors.accentText);
   TextStyle get onAccent => withColor(_colors.onAccent);
-  TextStyle get onAccentSubtle => withColor(_colors.onAccentSubtle);
+  TextStyle get onAccentSoft => withColor(_colors.onAccentSoft);
   TextStyle get onSelected => withColor(_colors.onSelected);
   TextStyle get dangerText => withColor(_colors.danger.text);
   TextStyle get onDangerSubtle => withColor(_colors.danger.onSubtle);

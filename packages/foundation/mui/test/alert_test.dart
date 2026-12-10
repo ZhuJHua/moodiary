@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
@@ -208,7 +209,7 @@ void main() {
 
       expect(find.byIcon(LucideIcons.triangleAlert), findsOneWidget);
       expect(backgroundOf(tester, '删除'), _mui.colors.danger.solid);
-      expect(backgroundOf(tester, '取消'), _mui.colors.fillStronger);
+      expect(backgroundOf(tester, '取消'), radixGray.light.alpha[2]);
     });
 
     testWidgets('非破坏性确认用 accent 色且不加图标', (tester) async {

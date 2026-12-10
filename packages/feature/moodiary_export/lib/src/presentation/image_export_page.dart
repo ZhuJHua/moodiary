@@ -296,7 +296,7 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
     }
 
     return ColoredBox(
-      color: scheme.fillStrong,
+      color: scheme.fillSubtle,
       child: LayoutBuilder(
         builder: (context, constraints) {
           const padding = EdgeInsets.fromLTRB(24, 20, 24, 24);

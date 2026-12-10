@@ -46,7 +46,7 @@ class MSeekLine extends StatelessWidget {
                   fraction: fraction,
                   press: press,
                   color: fill,
-                  rail: rail ?? theme.colors.fillStronger,
+                  rail: rail ?? theme.colors.fill,
                   outline: outline,
                 ),
               ),

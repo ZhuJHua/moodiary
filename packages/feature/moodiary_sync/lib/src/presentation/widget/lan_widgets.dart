@@ -143,7 +143,7 @@ class LanPinBoxes extends StatelessWidget {
               height: 56,
               margin: .only(left: i == 0 || i == 3 ? 0 : 8),
               decoration: BoxDecoration(
-                color: context.theme.colors.fillStrong,
+                color: context.theme.colors.fill,
                 borderRadius: .circular(14),
               ),
               child: Center(
@@ -259,7 +259,7 @@ class _LanPinInputState extends State<LanPinInput> {
                       height: 56,
                       margin: .only(left: i == 0 || i == 3 ? 0 : 8),
                       decoration: BoxDecoration(
-                        color: scheme.fillStrong,
+                        color: scheme.fill,
                         borderRadius: .circular(14),
                         border: .all(
                           width: 2,

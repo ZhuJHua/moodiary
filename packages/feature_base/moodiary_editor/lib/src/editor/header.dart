@@ -420,7 +420,7 @@ class _LinkedDiaries extends StatelessWidget {
                           width: 32,
                           height: 32,
                           decoration: BoxDecoration(
-                            color: colors.fillStrong,
+                            color: colors.fill,
                             shape: BoxShape.circle,
                           ),
                           child: Icon(icon, size: 18, color: colors.textMuted),

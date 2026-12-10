@@ -366,7 +366,7 @@ class _Legend extends StatelessWidget {
       height: 26,
       padding: const .symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: theme.colors.fillStrong.withValues(alpha: 0.85),
+        color: theme.colors.fillSubtle.withValues(alpha: 0.85),
         borderRadius: .circular(13),
       ),
       child: Row(

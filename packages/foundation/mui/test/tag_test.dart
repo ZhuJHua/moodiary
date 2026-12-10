@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 void main() {
@@ -17,7 +18,7 @@ void main() {
       final tag = find.byType(MTag);
       final colors = tester.element(tag).theme.colors;
       final (fill, foreground) = switch (tone) {
-        .neutral => (colors.fillStrong, colors.textMuted),
+        .neutral => (radixGray.light.alpha[2], colors.textMuted),
         .selected => (colors.selected, colors.onSelected),
         .danger => (colors.danger.subtle, colors.danger.onSubtle),
         .inverse => (colors.inverse, colors.onInverse),

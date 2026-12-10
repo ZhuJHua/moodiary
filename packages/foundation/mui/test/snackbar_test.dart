@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
@@ -49,6 +50,18 @@ void main() {
       await tester.pumpAndSettle();
       final notice = tester.element(find.text('notice'));
       expect(notice.theme.brightness, dark.brightness);
+      final panel = tester.widget<DecoratedBox>(
+        find
+            .ancestor(
+              of: find.text('notice'),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      expect(
+        (panel.decoration as ShapeDecoration).color,
+        radixGray.dark.solid[1],
+      );
       expect(
         tester.widget<Text>(find.text('notice')).style!.color,
         dark.colors.textMuted,

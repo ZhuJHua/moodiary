@@ -135,9 +135,6 @@ class DiaryCitationCard extends StatelessWidget {
   Widget _bar(MuiColors scheme, double width) => Container(
     width: width,
     height: 10,
-    decoration: BoxDecoration(
-      color: scheme.fillStronger,
-      borderRadius: MuiRadius.sm,
-    ),
+    decoration: BoxDecoration(color: scheme.fill, borderRadius: MuiRadius.sm),
   );
 }

@@ -175,7 +175,7 @@ class _MSliderState extends State<MSlider> {
                         endDot: !compact && divisions == null,
                         rtl: rtl,
                         color: color,
-                        rail: theme.colors.fillStronger,
+                        rail: theme.colors.fill,
                         activeTick: theme.colors.onAccent,
                         tick: theme.colors.textMuted,
                         ring: focusRing ? color.withValues(alpha: .4) : null,

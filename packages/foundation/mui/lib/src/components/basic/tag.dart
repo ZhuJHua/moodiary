@@ -23,7 +23,7 @@ class MTag extends StatelessWidget {
     final theme = context.theme;
     final colors = theme.colors;
     final (fill, foreground) = switch (tone) {
-      .neutral => (colors.fillStrong, colors.textMuted),
+      .neutral => (colors.fill, colors.textMuted),
       .selected => (colors.selected, colors.onSelected),
       .danger => (colors.danger.subtle, colors.danger.onSubtle),
       .inverse => (colors.inverse, colors.onInverse),

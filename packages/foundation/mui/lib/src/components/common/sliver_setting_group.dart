@@ -39,9 +39,7 @@ class MSliverSettingGroup extends StatelessWidget {
 }
 
 /// The box form of [MSliverSettingGroup] for short lists inside sheets and
-/// forms: rows share one rounded fill, separated by inset dividers. It
-/// defaults to fillRaised, which matches the page groups in light and stays
-/// above a dark sheet, where fillSubtle would sink below it.
+/// forms. Rows share a rounded fill over the panel, with inset dividers.
 class MListGroup extends StatelessWidget {
   final List<Widget> children;
   final Color? color;
@@ -54,7 +52,7 @@ class MListGroup extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(theme.containerRadius(.group)),
       child: ColoredBox(
-        color: color ?? theme.colors.fillRaised,
+        color: color ?? theme.colors.fill,
         child: Column(
           mainAxisSize: .min,
           crossAxisAlignment: .stretch,

@@ -72,6 +72,52 @@ void main() {
     verify(1);
   });
 
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      '$brightness accent switch interpolates matching gray and contrast',
+      (tester) async {
+        final cool = buildMuiTheme(
+          brightness: brightness,
+          accent: MuiAccent.blue,
+        );
+        final warm = buildMuiTheme(
+          brightness: brightness,
+          accent: MuiAccent.amber,
+        );
+        final high = buildMuiTheme(
+          brightness: brightness == Brightness.light
+              ? Brightness.dark
+              : Brightness.light,
+          accent: MuiAccent.amber,
+          contrastLevel: 1,
+        );
+        MuiColors visible() =>
+            tester.element(find.byWidget(_probe)).theme.colors;
+        expect(cool.colors.fillSubtle, isNot(warm.colors.fillSubtle));
+        await _show(tester, cool);
+        for (final (from, to) in [(cool, warm), (warm, high)]) {
+          await _show(tester, to);
+          await tester.pump(const Duration(milliseconds: 500));
+          final mid = visible();
+          expect(
+            mid.fillSubtle,
+            Color.lerp(from.colors.fillSubtle, to.colors.fillSubtle, .5),
+          );
+          expect(
+            mid.border,
+            Color.lerp(from.colors.border, to.colors.border, .5),
+          );
+          expect(
+            mid.onAccentSoft,
+            Color.lerp(from.colors.onAccentSoft, to.colors.onAccentSoft, .5),
+          );
+          await tester.pumpAndSettle();
+          expect(visible(), to.colors);
+        }
+      },
+    );
+  }
+
   testWidgets('a new target starts from the currently visible color', (
     tester,
   ) async {

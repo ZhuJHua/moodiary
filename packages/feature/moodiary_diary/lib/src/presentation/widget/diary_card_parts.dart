@@ -34,7 +34,7 @@ class DiaryMediaCell extends StatelessWidget {
       child: Stack(
         fit: .expand,
         children: [
-          ColoredBox(color: colors.fillStronger),
+          ColoredBox(color: colors.fill),
           Image(
             key: ValueKey('$path#$pending'),
             image: FastImage(

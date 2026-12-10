@@ -313,7 +313,8 @@ void main() {
             .first;
         final color = box.color;
         if (color == null) continue;
-        expect(color.withValues(alpha: 1), isSameColorAs(target));
+        expect(color.a, lessThanOrEqualTo(target.a));
+        expect(color, isSameColorAs(target.withValues(alpha: color.a)));
       }
       await tester.pumpAndSettle();
     });

@@ -14,7 +14,7 @@ class CaptureTile extends StatelessWidget {
     return MInkWell(
       onTap: onTap,
       child: ColoredBox(
-        color: theme.colors.fillStrong,
+        color: theme.colors.fill,
         child: Column(
           mainAxisAlignment: .center,
           spacing: 6,

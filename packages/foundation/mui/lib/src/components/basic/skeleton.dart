@@ -16,8 +16,7 @@ class MSkeleton extends StatelessWidget {
         brightness: theme.brightness,
         // false preserves MSurface/Container paints; content shapes opt into bones.
         ignoreContainers: false,
-        effectResolver: (_) =>
-            SolidColorEffect(color: theme.colors.fillStronger),
+        effectResolver: (_) => SolidColorEffect(color: theme.colors.fill),
       ),
       child: Skeletonizer(enabled: enabled, child: child),
     );

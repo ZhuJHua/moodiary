@@ -316,7 +316,7 @@ class MActionButton<T> extends StatelessWidget {
       background = scheme.accent;
       foreground = scheme.onAccent;
     } else {
-      background = scheme.fillStronger;
+      background = scheme.fill;
       foreground = scheme.text;
     }
 

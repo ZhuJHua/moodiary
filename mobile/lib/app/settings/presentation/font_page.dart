@@ -153,7 +153,7 @@ class _FontCard extends StatelessWidget {
             curve: Curves.easeOut,
             decoration: BoxDecoration(
               borderRadius: AppBorderRadius.mediumBorderRadius,
-              color: selected ? scheme.selected : scheme.fillStrong,
+              color: selected ? scheme.selected : scheme.fill,
               border: .all(
                 color: scheme.accent.withValues(alpha: selected ? 1 : 0),
                 width: 2,
@@ -233,7 +233,7 @@ class _AddFontCard extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: AppBorderRadius.mediumBorderRadius,
-              color: scheme.fillStrong,
+              color: scheme.fill,
             ),
             width: 72,
             height: 72,

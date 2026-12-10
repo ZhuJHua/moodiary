@@ -4,7 +4,6 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
 import 'floating_bars.dart';
-import 'panel_parts.dart';
 
 enum HorizontalRuleVariant { solid, dashed, dotted, double, wavy, text }
 
@@ -86,7 +85,7 @@ class _StyleChoice extends StatelessWidget {
           height: 64,
           padding: const .symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: panelGroupColor(context),
+            color: colors.fill,
             borderRadius: radius,
             border: Border.all(
               color: selected ? colors.border : MColors.transparent,

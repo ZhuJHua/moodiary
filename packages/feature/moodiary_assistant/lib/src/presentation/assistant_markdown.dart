@@ -59,10 +59,10 @@ GptMarkdownThemeData _themeOf(MuiThemeData theme) {
       blockQuote: BlockQuoteStyle(barColor: colors.divider),
       table: TableStyle(
         borderColor: colors.divider,
-        headerBackground: colors.fillStronger,
+        headerBackground: colors.fillSubtle,
       ),
       sourceTag: SourceTagStyle(
-        backgroundColor: colors.fillStronger,
+        backgroundColor: colors.fill,
         textStyle: text.labelSmall.text,
       ),
       highlight: HighlightStyle(

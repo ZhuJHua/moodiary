@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 Widget _host(
@@ -73,7 +74,7 @@ void main() {
         );
         final decoration =
             tester.widget<DecoratedBox>(fill).decoration as BoxDecoration;
-        expect(track.color, colors.fillStronger);
+        expect(track.color, radixGray.light.alpha[2]);
         expect(decoration.color, colors.accent);
         expect(
           decoration.borderRadius,

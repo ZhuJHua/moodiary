@@ -381,7 +381,7 @@ class _MapPageState extends ConsumerState<MapPage>
           initialCameraFit: _initialFit ??= _fitOf(fps, const .all(36)),
           minZoom: 3,
           maxZoom: 18,
-          backgroundColor: theme.colors.fill,
+          backgroundColor: theme.colors.fillSubtle,
           interactionOptions: InteractionOptions(
             flags: interactive
                 ? InteractiveFlag.all & ~InteractiveFlag.rotate
@@ -769,7 +769,7 @@ class _MapCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     return ColoredBox(
-      color: theme.colors.fill,
+      color: theme.colors.fillSubtle,
       child: Column(
         mainAxisAlignment: .center,
         children: [
