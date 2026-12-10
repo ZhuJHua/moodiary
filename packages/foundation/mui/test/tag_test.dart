@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
-import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 void main() {
@@ -10,6 +9,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         MuiTestApp(
+          accent: .blue,
           home: Center(
             child: MTag(label: 'Draft', icon: LucideIcons.bookOpen, tone: tone),
           ),
@@ -18,8 +18,8 @@ void main() {
       final tag = find.byType(MTag);
       final colors = tester.element(tag).theme.colors;
       final (fill, foreground) = switch (tone) {
-        .neutral => (radixGray.light.alpha[2], colors.textMuted),
-        .selected => (colors.selected, colors.onSelected),
+        .neutral => (colors.fill, colors.textMuted),
+        .selected => (colors.accentSoft, colors.onAccentSoft),
         .danger => (colors.danger.subtle, colors.danger.onSubtle),
         .inverse => (colors.inverse, colors.onInverse),
       };

@@ -1,7 +1,7 @@
 import 'package:flutter/physics.dart';
 import 'package:mui/mui.dart';
 
-enum MBadgeTone { error, neutral }
+enum MBadgeTone { error, neutral, accent }
 
 abstract final class _BadgeMetrics {
   static const dot = 8.0;
@@ -18,15 +18,16 @@ class MBadge extends StatefulWidget {
     this.isVisible = true,
     this.count,
     this.label,
-    this.tone = .error,
-  }) : _inline = false;
+    MBadgeTone? tone,
+  }) : tone = tone ?? (count == null && label == null ? .error : .accent),
+       _inline = false;
   const MBadge.inline({
     super.key,
     this.count,
     this.label,
     this.isVisible = true,
+    this.tone = .accent,
   }) : child = null,
-       tone = .neutral,
        _inline = true;
 
   final Widget? child, label;
@@ -95,40 +96,38 @@ class _MBadgeState extends State<MBadge> with SingleTickerProviderStateMixin {
         widget.label ??
         (count == null ? null : Text(count > 99 ? '99+' : '$count'));
     final size = content == null ? _BadgeMetrics.dot : _BadgeMetrics.count;
-    final error = widget.tone == MBadgeTone.error;
-    Widget mark = DefaultTextStyle(
-      style: theme.typography.labelSmall.emphasized.withColor(
-        widget._inline
-            ? colors.textMuted
-            : error
-            ? colors.danger.onSolid
-            : colors.onInverse,
-      ),
-      child: content ?? const SizedBox.shrink(),
-    );
-    if (!widget._inline) {
-      mark = Container(
-        constraints: BoxConstraints(minWidth: size, minHeight: size),
-        padding: content == null
-            ? null
-            : EdgeInsets.symmetric(horizontal: theme.spacing.xs),
-        decoration: ShapeDecoration(
-          color: !error
-              ? colors.inverse
-              : content == null
-              ? colors.danger.text
-              : colors.danger.solid,
-          shape: StadiumBorder(
-            side: BorderSide(
-              color: MSurface.backgroundColorOf(context) ?? colors.background,
-              width: _BadgeMetrics.outline,
-              strokeAlign: BorderSide.strokeAlignOutside,
-            ),
-          ),
+    final (fill, ink) = switch (widget.tone) {
+      .accent => (colors.accentSoft, colors.onAccentSoft),
+      .neutral => (colors.fill, colors.textMuted),
+      .error => (colors.danger.solid, colors.danger.onSolid),
+    };
+    Widget mark = Container(
+      constraints: BoxConstraints(minWidth: size, minHeight: size),
+      padding: content == null
+          ? null
+          : EdgeInsets.symmetric(horizontal: theme.spacing.xs),
+      decoration: ShapeDecoration(
+        color: fill,
+        shape: StadiumBorder(
+          side: widget._inline
+              ? BorderSide.none
+              : BorderSide(
+                  color:
+                      MSurface.backgroundColorOf(context) ?? colors.background,
+                  width: _BadgeMetrics.outline,
+                  strokeAlign: BorderSide.strokeAlignOutside,
+                ),
         ),
-        child: Center(widthFactor: 1, heightFactor: 1, child: mark),
-      );
-    }
+      ),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: DefaultTextStyle(
+          style: theme.typography.labelSmall.emphasized.withColor(ink),
+          child: content ?? const SizedBox.shrink(),
+        ),
+      ),
+    );
     mark = AnimatedBuilder(
       animation: _scale,
       child: mark,

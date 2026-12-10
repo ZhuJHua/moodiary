@@ -139,7 +139,6 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
   }
 
   Widget _tile(Font font) {
-    final theme = context.theme;
     final selected = font.fontFileName == widget.selected;
     void selectFont() => Navigator.of(context).pop(font.fontFileName);
 
@@ -154,9 +153,7 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
         leading: const Icon(LucideIcons.type),
         title: font.fontFamily,
         selected: selected,
-        trailing: selected
-            ? Icon(LucideIcons.check, color: theme.colors.onSelected)
-            : null,
+        trailing: selected ? const Icon(LucideIcons.check) : null,
         onTap: selectFont,
       ),
     );

@@ -293,31 +293,42 @@ void main() {
       expect(find.text('First'), findsNothing);
     });
 
-    testWidgets('a highlighted row fades in without darkening past its color', (
-      tester,
-    ) async {
-      final (mouse, _) = await open(tester);
-      await mouse.moveTo(tester.getCenter(find.text('More')));
-      final target = tester.element(find.text('More')).theme.colors.selected;
-      for (var frame = 0; frame < 30; frame++) {
-        await tester.pump(const Duration(milliseconds: 16));
-        final box = tester
-            .widgetList<DecoratedBox>(
-              find.ancestor(
-                of: find.text('More'),
-                matching: find.byType(DecoratedBox),
-              ),
+    testWidgets(
+      'hover and keyboard highlight one row, with a gray open submenu trigger',
+      (tester) async {
+        final (mouse, _) = await open(tester);
+        final colors = tester.element(find.text('More')).theme.colors;
+        Color? background(String label) => tester
+            .widget<MInkWell>(
+              find
+                  .ancestor(
+                    of: find.text(label, skipOffstage: false),
+                    matching: find.byType(MInkWell, skipOffstage: false),
+                  )
+                  .first,
             )
-            .map((box) => box.decoration)
-            .whereType<BoxDecoration>()
-            .first;
-        final color = box.color;
-        if (color == null) continue;
-        expect(color.a, lessThanOrEqualTo(target.a));
-        expect(color, isSameColorAs(target.withValues(alpha: color.a)));
-      }
-      await tester.pumpAndSettle();
-    });
+            .backgroundColor;
+        await mouse.moveTo(tester.getCenter(find.text('First')));
+        await tester.pumpAndSettle();
+        expect(background('First'), colors.accent);
+        expect(
+          tester.widget<Text>(find.text('First')).style?.color,
+          colors.onAccent,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.pumpAndSettle();
+        expect(background('First'), MColors.transparent);
+        expect(background('Last'), colors.accent);
+        await mouse.moveTo(tester.getCenter(find.text('More')));
+        await tester.pump();
+        expect(background('More'), colors.accent);
+        expect(background('Last'), MColors.transparent);
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(find.text('Child'), findsOneWidget);
+        expect(background('More'), colors.fill);
+      },
+    );
 
     testWidgets('resting on another row leaves a newer route alone', (
       tester,
@@ -493,6 +504,87 @@ void main() {
     );
   }
 
+  for (final contextMenu in [true, false]) {
+    testWidgets(
+      'destructive label, shortcut, icon and check follow the active row (context=$contextMenu)',
+      (tester) async {
+        await tester.pumpWidget(
+          const MuiTestApp(
+            accent: MuiAccent.blue,
+            platform: TargetPlatform.windows,
+            home: Text('Anchor'),
+          ),
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        final anchor = tester.element(find.text('Anchor'));
+        const entries = [
+          MMenuEntry(
+            value: 2,
+            label: 'Delete',
+            icon: LucideIcons.trash2,
+            isDestructive: true,
+            shortcut: SingleActivator(LogicalKeyboardKey.delete),
+          ),
+          MMenuEntry(value: 1, label: 'Keep'),
+        ];
+        final result = contextMenu
+            ? MMenu.showAt<int>(
+                anchor,
+                const Offset(10, 10),
+                selected: 2,
+                entries: entries,
+              )
+            : MMenu.show<int>(anchor, selected: 2, entries: entries);
+        await tester.pumpAndSettle();
+        final label = find.text('Delete').first;
+        final colors = tester.element(label).theme.colors;
+        final row = find
+            .ancestor(of: label, matching: find.byType(MInkWell))
+            .first;
+        expect(
+          tester.widget<MInkWell>(row).backgroundColor,
+          colors.danger.solid,
+        );
+        final labels = tester.widgetList<Text>(
+          find.descendant(of: row, matching: find.byType(Text)),
+        );
+        expect(labels.map((text) => text.style?.color), [
+          colors.danger.onSolid,
+          colors.danger.onSolid,
+        ]);
+        for (final icon in [LucideIcons.trash2, LucideIcons.check]) {
+          expect(
+            tester.widget<Icon>(find.byIcon(icon)).color,
+            colors.danger.onSolid,
+          );
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.pumpAndSettle();
+        expect(tester.widget<Text>(label).style?.color, colors.danger.text);
+        expect(
+          tester.widget<Icon>(find.byIcon(LucideIcons.check)).color,
+          colors.accentText,
+        );
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer();
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(tester.getCenter(label));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<MInkWell>(row).backgroundColor,
+          colors.danger.solid,
+        );
+        expect(
+          tester.widget<Text>(find.text('Keep')).style?.color,
+          colors.text,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(await result, isNull);
+      },
+    );
+  }
+
   group('keyboard navigation and modifier filtering', () {
     testWidgets('Home and End jump to first and last enabled items', (
       tester,
@@ -567,6 +659,80 @@ void main() {
       await tester.pumpAndSettle();
       expect(await result, isNull);
     });
+
+    testWidgets(
+      'editor panel reveals the current row and keeps the scroll position on hover',
+      (tester) async {
+        final controller = MMenuPanelController();
+        await tester.pumpWidget(
+          MuiTestApp(
+            accent: MuiAccent.blue,
+            home: RawMenuAnchor(
+              controller: controller,
+              overlayBuilder: (_, _) => Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  height: 240,
+                  child: MMenu.panel<int>(
+                    controller: controller,
+                    selected: 20,
+                    entries: [
+                      for (var i = 0; i < 40; i++)
+                        MMenuEntry(value: i, label: 'Row $i'),
+                    ],
+                  ),
+                ),
+              ),
+              child: Focus(
+                autofocus: true,
+                onKeyEvent: (_, event) => controller.handleKey(event),
+                child: const Text('Editor'),
+              ),
+            ),
+          ),
+        );
+        controller.open();
+        await tester.pumpAndSettle();
+        final colors = tester.element(find.text('Editor')).theme.colors;
+        void expectActive(int index) {
+          final active = find.byWidgetPredicate(
+            (widget) =>
+                widget is MInkWell && widget.backgroundColor == colors.accent,
+          );
+          expect(active, findsOneWidget);
+          expect(
+            find.descendant(of: active, matching: find.text('Row $index')),
+            findsOneWidget,
+          );
+          expect(find.text('Row $index').hitTestable(), findsOneWidget);
+          expect(
+            Focus.of(tester.element(find.text('Editor'))).hasPrimaryFocus,
+            isTrue,
+          );
+        }
+
+        expectActive(20);
+        final neighbor = find.text('Row 19');
+        final position = tester.getCenter(neighbor);
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer();
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(position);
+        await tester.pumpAndSettle();
+        expectActive(19);
+        expect(tester.getCenter(neighbor), position);
+        for (final (key, index) in [
+          (LogicalKeyboardKey.end, 39),
+          (LogicalKeyboardKey.home, 0),
+        ]) {
+          await tester.sendKeyEvent(key);
+          await tester.pumpAndSettle();
+          expectActive(index);
+        }
+        controller.close();
+        await tester.pumpAndSettle();
+      },
+    );
 
     testWidgets(
       'editor panel closes on Tab, navigates Home/End, and ignores modifiers',

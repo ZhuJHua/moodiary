@@ -178,7 +178,9 @@ class _MSliderState extends State<MSlider> {
                         rail: theme.colors.fill,
                         activeTick: theme.colors.onAccent,
                         tick: theme.colors.textMuted,
-                        ring: focusRing ? color.withValues(alpha: .4) : null,
+                        thumbBorder: theme.colors.shadow.withValues(alpha: .2),
+                        ring: focusRing ? theme.colors.focus : null,
+                        ringWidth: theme.borders.focusRing,
                       ),
                     ),
                   ),
@@ -412,13 +414,16 @@ class _SliderPainter extends CustomPainter {
     required this.rail,
     required this.activeTick,
     required this.tick,
+    required this.thumbBorder,
+    required this.ringWidth,
     required this.ring,
   });
 
   final double fraction, press, trackHeight, handleHeight;
   final int ticks;
   final bool endDot, rtl;
-  final Color color, rail, activeTick, tick;
+  final Color color, rail, activeTick, tick, thumbBorder;
+  final double ringWidth;
   final Color? ring;
 
   @override
@@ -475,9 +480,22 @@ class _SliderPainter extends CustomPainter {
       Radius.circular(width / 2),
     );
     if (ring case final ring?) {
-      canvas.drawRRect(handle.inflate(3), Paint()..color = ring);
+      canvas.drawRRect(
+        handle.inflate(3 + ringWidth / 2),
+        Paint()
+          ..color = ring
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = ringWidth,
+      );
     }
-    canvas.drawRRect(handle, Paint()..color = color);
+    canvas.drawRRect(handle, Paint()..color = MColors.white);
+    canvas.drawRRect(
+      handle.inflate(.5),
+      Paint()
+        ..color = thumbBorder
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
   }
 
   @override
@@ -493,5 +511,7 @@ class _SliderPainter extends CustomPainter {
       old.rail != rail ||
       old.activeTick != activeTick ||
       old.tick != tick ||
-      old.ring != ring;
+      old.ring != ring ||
+      old.thumbBorder != thumbBorder ||
+      old.ringWidth != ringWidth;
 }

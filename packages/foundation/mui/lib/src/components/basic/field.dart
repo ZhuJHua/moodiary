@@ -369,7 +369,7 @@ class _MFieldState extends State<MField>
             ? Border.all(
                 color: borderColor,
                 width: _focus.hasFocus
-                    ? theme.borders.ring
+                    ? theme.borders.focusRing
                     : theme.borders.thin,
               )
             : null,

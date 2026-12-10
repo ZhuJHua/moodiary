@@ -96,11 +96,8 @@ void main() {
       find.ancestor(of: action, matching: find.byType(MGlassContainer)),
       findsOneWidget,
     );
-    expect(
-      tester.widget<Text>(find.text('Home')).style?.color,
-      colors.accentText,
-    );
-    expect(tester.widget<Text>(find.text('Me')).style?.color, colors.text);
+    expect(tester.widget<Text>(find.text('Home')).style?.color, colors.text);
+    expect(tester.widget<Text>(find.text('Me')).style?.color, colors.textMuted);
   });
 
   testWidgets('expanded sidebar labels its new action', (tester) async {
@@ -125,12 +122,20 @@ void main() {
       );
       final action = find.byIcon(LucideIcons.plus);
       final context = tester.element(action);
-      final box = find
-          .ancestor(of: action, matching: find.byType(DecoratedBox))
-          .first;
-      final decoration =
-          tester.widget<DecoratedBox>(box).decoration as BoxDecoration;
-      expect(decoration.color, context.theme.colors.accent);
+      final ink = tester.widget<MInkWell>(
+        find.ancestor(of: action, matching: find.byType(MInkWell)).first,
+      );
+      expect(ink.backgroundColor, context.theme.colors.accent);
+      expect(ink.hoverColor, context.theme.colors.accentHover);
+      final destination = tester.widget<MInkWell>(
+        find
+            .ancestor(
+              of: find.byIcon(LucideIcons.star),
+              matching: find.byType(MInkWell),
+            )
+            .first,
+      );
+      expect(destination.backgroundColor, context.theme.colors.selected);
       expect(IconTheme.of(context).color, context.theme.colors.onAccent);
       expect(find.text('Write'), collapsed ? findsNothing : findsOneWidget);
     }
@@ -660,16 +665,13 @@ void main() {
       IconTheme.of(disabledPlus).color,
       disabledPlus.theme.disabledForeground,
     );
-    final disabledBox = tester.widget<Container>(
+    final disabledInk = tester.widget<MInkWell>(
       find.ancestor(
         of: find.byIcon(LucideIcons.plus),
-        matching: find.byType(Container),
+        matching: find.byType(MInkWell),
       ),
     );
-    expect(
-      (disabledBox.decoration! as BoxDecoration).color,
-      disabledPlus.theme.disabledFill,
-    );
+    expect(disabledInk.backgroundColor, disabledPlus.theme.disabledFill);
   });
 
   testWidgets('an expanded sidebar only hints destinations with a shortcut', (

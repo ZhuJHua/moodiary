@@ -6,7 +6,7 @@ void main() {
   testWidgets('visibility animates only the mark and keeps child semantics', (
     tester,
   ) async {
-    final theme = buildMuiTheme(brightness: .light);
+    final theme = buildMuiTheme(brightness: .light, accent: .violet);
     final child = Semantics(
       container: true,
       label: 'Inbox',
@@ -55,7 +55,7 @@ void main() {
         .first;
     final decoration =
         tester.widget<Container>(mark).decoration! as ShapeDecoration;
-    expect(decoration.color, theme.colors.inverse);
+    expect(decoration.color, theme.colors.fill);
     expect(
       (decoration.shape as StadiumBorder).side.color,
       const Color(0xFFFFC107),
@@ -80,40 +80,66 @@ void main() {
     expect(find.text('99+'), findsNothing);
     expect(tester.getSemantics(find.byWidget(child)).id, node);
   });
-  testWidgets('dot, error role and unfilled inline count', (tester) async {
-    final theme = buildMuiTheme(brightness: .light);
-    await tester.pumpWidget(
-      MuiTestApp(
-        theme: theme,
-        home: const Center(child: MBadge()),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final mark = find.descendant(
-      of: find.byType(MBadge),
-      matching: find.byType(Container),
-    );
-    expect(tester.getSize(mark), const Size.square(8));
-    expect(
-      (tester.widget<Container>(mark).decoration! as ShapeDecoration).color,
-      theme.colors.danger.text,
-    );
-    await tester.pumpWidget(
-      MuiTestApp(
-        theme: theme,
-        home: const Center(child: MBadge.inline(count: 12)),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('12'), findsOneWidget);
-    expect(
-      find.descendant(
+  testWidgets(
+    'notification dot, count and inline count use their Radix tones',
+    (tester) async {
+      final theme = buildMuiTheme(brightness: .light, accent: .violet);
+      await tester.pumpWidget(
+        MuiTestApp(
+          theme: theme,
+          home: const Center(child: MBadge()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final mark = find.descendant(
         of: find.byType(MBadge),
-        matching: find.byType(DecoratedBox),
-      ),
-      findsNothing,
-    );
-  });
+        matching: find.byType(Container),
+      );
+      expect(tester.getSize(mark), const Size.square(8));
+      expect(
+        (tester.widget<Container>(mark).decoration! as ShapeDecoration).color,
+        theme.colors.danger.solid,
+      );
+      for (final (badge, fill, ink) in [
+        (
+          const MBadge(count: 12),
+          theme.colors.accentSoft,
+          theme.colors.onAccentSoft,
+        ),
+        (
+          const MBadge(count: 12, tone: .error),
+          theme.colors.danger.solid,
+          theme.colors.danger.onSolid,
+        ),
+        (
+          const MBadge(count: 12, tone: .neutral),
+          theme.colors.fill,
+          theme.colors.textMuted,
+        ),
+        (
+          const MBadge.inline(count: 12),
+          theme.colors.accentSoft,
+          theme.colors.onAccentSoft,
+        ),
+      ]) {
+        await tester.pumpWidget(
+          MuiTestApp(
+            theme: theme,
+            home: Center(child: badge),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          (tester.widget<Container>(mark).decoration! as ShapeDecoration).color,
+          fill,
+        );
+        expect(
+          DefaultTextStyle.of(tester.element(find.text('12'))).style.color,
+          ink,
+        );
+      }
+    },
+  );
 
   testWidgets(
     'reversal before first tick and muted ticker settle immediately',

@@ -317,14 +317,23 @@ class _AnchoredPanelState<T> extends State<_AnchoredPanel<T>> {
           if (entry is MMenuDivider)
             const MDivider()
           else
-            MenuPanelRow<T>(
-              key: index == _index ? _highlight : null,
-              entry: entry,
-              selected: entry.value == widget.selected,
-              highlighted: index == _index,
-              showLeadingSlot: false,
-              showTrailingSlot: true,
-              onTap: () => _choose(entry),
+            MouseRegion(
+              onHover: (event) {
+                if (event.kind == PointerDeviceKind.mouse &&
+                    entry.enabled &&
+                    index != _index) {
+                  setState(() => _index = index);
+                }
+              },
+              child: MenuPanelRow<T>(
+                key: index == _index ? _highlight : null,
+                entry: entry,
+                selected: entry.value == widget.selected,
+                highlighted: index == _index,
+                showLeadingSlot: false,
+                showTrailingSlot: true,
+                onTap: () => _choose(entry),
+              ),
             ),
       ],
     ),
@@ -595,7 +604,12 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
               MouseRegion(
                 // Only a pointer that moves opens a submenu: closing one puts
                 // a resting pointer back over its row.
-                onHover: (_) {
+                onHover: (event) {
+                  if (entry.enabled &&
+                      event.kind == PointerDeviceKind.mouse &&
+                      !nodes[index].hasFocus) {
+                    nodes[index].requestFocus();
+                  }
                   if (hover?.isActive == true ||
                       !entry.enabled ||
                       entry.submenu.isEmpty) {
@@ -612,7 +626,8 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
                 child: MenuPanelRow(
                   entry: entry,
                   selected: index == selected,
-                  highlighted: index == open ? true : null,
+                  submenuOpen: index == open,
+                  highlighted: open == null ? null : false,
                   showLeadingSlot: icons,
                   showSubmenu: entry.submenu.isNotEmpty,
                   showTrailingSlot: selected >= 0,

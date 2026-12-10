@@ -9,8 +9,6 @@ import 'glass_platform.dart';
 const double _kBarTopPadding = 20;
 const double _kBarHeight = 64;
 
-const double _kIndicatorAlpha = .16;
-
 class MGlassNavDestination {
   final Widget icon;
   final String label;
@@ -47,8 +45,10 @@ class MGlassNavBar extends StatelessWidget {
           quality: liquid.GlassQuality.premium,
           iconSize: 25,
           iconLabelSpacing: 2,
-          selectedIconColor: colors.accentText,
-          selectedLabelColor: colors.accentText,
+          selectedIconColor: colors.text,
+          selectedLabelColor: colors.text,
+          unselectedIconColor: colors.textMuted,
+          unselectedLabelColor: colors.textMuted,
           tabs: [
             for (final destination in destinations)
               liquid.GlassTab(icon: destination.icon, label: destination.label),
@@ -182,7 +182,7 @@ class _MGlassNavBarCommonState extends State<_MGlassNavBarCommon>
                   id: _NavBarSlot.indicator,
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
-                      color: scheme.text.withValues(alpha: _kIndicatorAlpha),
+                      color: scheme.selected,
                       shape: const StadiumBorder(),
                     ),
                   ),
@@ -312,7 +312,7 @@ class _Tab extends StatelessWidget {
     final label = theme.typography.labelSmall;
     final inheritedStyle = DefaultTextStyle.of(context).style;
     final labelStyle = (selected ? label.emphasized : label).text.copyWith(
-      color: selected ? theme.colors.accentText : null,
+      color: selected ? theme.colors.text : theme.colors.textMuted,
       height: inheritedStyle.height,
       letterSpacing: inheritedStyle.letterSpacing,
     );
@@ -335,8 +335,8 @@ class _Tab extends StatelessWidget {
                     data: IconThemeData(
                       size: 25,
                       color: selected
-                          ? theme.colors.accentText
-                          : theme.colors.text,
+                          ? theme.colors.text
+                          : theme.colors.textMuted,
                     ),
                     child: destination.icon,
                   ),

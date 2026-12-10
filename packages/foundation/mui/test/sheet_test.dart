@@ -1,10 +1,12 @@
 import 'dart:ui' show SemanticsAction, Tristate;
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/basic/action_bar.dart' show MActionBar;
 import 'package:mui/src/components/basic/icon_disc.dart';
+import 'package:mui/src/components/basic/option_highlight.dart';
 import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
@@ -562,14 +564,89 @@ void main() {
           enabled ? 1 : tester.element(label).theme.states.disabledOpacity,
         );
         expect(
-          tester.widget<MSelectMark>(find.byType(MSelectMark)).enabled,
-          enabled,
+          tester.widget<Icon>(find.byIcon(LucideIcons.check)).color,
+          tester.element(label).theme.colors.accentText,
         );
         await tester.tap(label);
         expect(taps, enabled ? 1 : 0);
       });
     }
   }
+
+  testWidgets(
+    'picker switches one solid highlight between mouse and keyboard',
+    (tester) async {
+      await tester.pumpWidget(
+        MuiTestApp(
+          accent: MuiAccent.blue,
+          home: MSheetScaffold<void>(
+            child: Column(
+              mainAxisSize: .min,
+              children: [
+                for (final value in [1, 2])
+                  MSheetOptionTile<int>(
+                    option: MSheetOption(
+                      value: value,
+                      label: 'Option $value',
+                      subtitle: 'Detail $value',
+                      leading: const Icon(LucideIcons.cloud),
+                    ),
+                    selected: value == 1,
+                    onTap: () {},
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final first = find.text('Option 1');
+      final colors = tester.element(first).theme.colors;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(first));
+      await tester.pumpAndSettle();
+      void expectHighlight(int value) {
+        for (final i in [1, 2]) {
+          final label = find.text('Option $i');
+          final ink = tester.widget<MInkWell>(
+            find.ancestor(of: label, matching: find.byType(MInkWell)).first,
+          );
+          expect(ink.backgroundColor, i == value ? colors.accent : isNull);
+          expect(
+            tester.widget<Text>(label).style?.color,
+            i == value ? colors.onAccent : colors.text,
+          );
+          expect(
+            tester.widget<Text>(find.text('Detail $i')).style?.color,
+            i == value ? colors.onAccent : colors.textMuted,
+          );
+          final icon = find.descendant(
+            of: find.widgetWithText(MListTile, 'Option $i'),
+            matching: find.byIcon(LucideIcons.cloud),
+          );
+          expect(
+            IconTheme.of(tester.element(icon)).color,
+            i == value ? colors.onAccent : colors.textMuted,
+          );
+        }
+        expect(
+          tester.widget<Icon>(find.byIcon(LucideIcons.check)).color,
+          value == 1 ? colors.onAccent : colors.accentText,
+        );
+      }
+
+      expectHighlight(1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expectHighlight(2);
+      await mouse.moveBy(const Offset(1, 0));
+      await tester.pumpAndSettle();
+      expectHighlight(1);
+    },
+  );
 
   group('MSheet.picker', () {
     testWidgets('点中选项即返回其值，取消返回 null', (tester) async {
@@ -647,7 +724,7 @@ void main() {
       findsNWidgets(2),
     );
     final marks = tester
-        .widgetList<MSelectMark>(find.byType(MSelectMark))
+        .widgetList<OptionMark>(find.byType(OptionMark))
         .map((mark) => mark.selected);
     expect(marks, [false, true, false]);
     final group = tester.widget<ColoredBox>(
@@ -678,7 +755,7 @@ void main() {
     );
     await open(tester);
     expect(find.byType(MListGroup), findsOneWidget);
-    expect(find.byType(MSelectMark), findsNothing);
+    expect(find.byType(OptionMark), findsNothing);
     expect(
       tester.getSemantics(find.text('PDF')),
       isSemantics(isButton: true, isInMutuallyExclusiveGroup: false),

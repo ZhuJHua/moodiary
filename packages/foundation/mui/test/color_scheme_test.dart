@@ -38,6 +38,7 @@ void main() {
               expect(c.brightness, brightness);
               expect(c.background, page);
               expect(c.fillSubtle, g.solid[1]);
+              expect(c.fillTint, g.alpha[1]);
               expect(c.fill, g.alpha[2]);
               expect(c.fillHover, g.alpha[3]);
               expect(c.fillPressed, g.alpha[4]);
@@ -62,6 +63,7 @@ void main() {
               expect(c.accent, a.solid[8]);
               expect(c.onAccent, scale.contrast);
               expect(c.accentHover, a.solid[9]);
+              expect(c.accentSoftSubtle, a.alpha[1]);
               expect(c.accentSoft, a.alpha[2]);
               expect(c.accentSoftHover, a.alpha[3]);
               expect(c.accentSoftPressed, a.alpha[4]);
@@ -86,8 +88,11 @@ void main() {
                   c.status(status),
                   MuiStatusColors(
                     solid: palette.solid[8],
+                    solidHover: palette.solid[9],
                     onSolid: fixed.contrast,
                     subtle: palette.alpha[2],
+                    subtleHover: palette.alpha[3],
+                    subtlePressed: palette.alpha[4],
                     onSubtle: mix(palette.alpha[10], palette.solid[11]),
                     text: mix(palette.alpha[10], palette.solid[11]),
                     border: mix(palette.alpha[6], palette.alpha[7]),
@@ -157,6 +162,51 @@ void main() {
       expect(a, b);
       expect(a.hashCode, b.hashCode);
     });
+
+    test(
+      'Radix interaction tokens support copying, equality and interpolation',
+      () {
+        final colors = resolveColorScheme(.light, .blue);
+        final tinted = colors.copyWith(fillTint: MColors.black);
+        expect(tinted.fillTint, MColors.black);
+        expect(tinted, isNot(colors));
+        expect(tinted.copyWith(), tinted);
+        expect(
+          MuiColors.lerp(colors, tinted, .5).fillTint,
+          Color.lerp(colors.fillTint, MColors.black, .5),
+        );
+        final other = colors.copyWith(accentSoftSubtle: MColors.black);
+        expect(other, isNot(colors));
+        expect(other.accentSoftSubtle, MColors.black);
+        expect(
+          MuiColors.lerp(colors, other, .5).accentSoftSubtle,
+          Color.lerp(colors.accentSoftSubtle, MColors.black, .5),
+        );
+        final danger = colors.danger;
+        final solid = danger.copyWith(solidHover: MColors.black);
+        final soft = danger.copyWith(subtleHover: MColors.white);
+        expect(solid, isNot(danger));
+        expect(soft, isNot(danger));
+        expect(solid.solidHover, MColors.black);
+        expect(soft.subtleHover, MColors.white);
+        final pressed = danger.copyWith(subtlePressed: MColors.black);
+        expect(pressed, isNot(danger));
+        expect(pressed.subtlePressed, MColors.black);
+        expect(
+          MuiStatusColors.lerp(danger, pressed, .5).subtlePressed,
+          Color.lerp(danger.subtlePressed, MColors.black, .5),
+        );
+        final mix = MuiStatusColors.lerp(solid, soft, .5);
+        expect(
+          mix.solidHover,
+          Color.lerp(MColors.black, danger.solidHover, .5),
+        );
+        expect(
+          mix.subtleHover,
+          Color.lerp(danger.subtleHover, MColors.white, .5),
+        );
+      },
+    );
 
     test('任一 token 变化都会打破相等', () {
       final base = buildMuiTheme(brightness: Brightness.light);

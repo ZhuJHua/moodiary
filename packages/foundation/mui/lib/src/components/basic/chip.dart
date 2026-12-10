@@ -48,78 +48,77 @@ class MChip extends StatelessWidget {
         ? density.controlSm + (size == MChipSize.small ? 0 : 4)
         : size.height;
     final enabled = onTap != null || onRemove != null;
-    final (fill, foreground) = switch ((enabled, variant, selected)) {
-      (false, _, _) => (
-        context.theme.disabledFill,
-        context.theme.disabledForeground,
-      ),
-      (_, .ghost, _) => (MColors.transparent, colors.textMuted),
-      (_, .tonal, true) => (colors.selected, colors.onSelected),
-      (_, .tonal, false) => (colors.fill, colors.textMuted),
-    };
+    final ghost = variant == .ghost;
+    final (soft, hover, pressed, ink) = selected
+        ? (
+            colors.accentSoft,
+            colors.accentSoftHover,
+            colors.accentSoftPressed,
+            colors.onAccentSoft,
+          )
+        : (colors.fill, colors.fillHover, colors.fillPressed, colors.textMuted);
+    final foreground = enabled ? ink : context.theme.disabledForeground;
+    final fill = !enabled
+        ? context.theme.disabledFill
+        : ghost
+        ? MColors.transparent
+        : soft;
     const shape = StadiumBorder();
-    final picked =
-        selected && variant == .tonal && onTap != null && onRemove == null;
     final removeLabel = onRemove == null
         ? null
         : removeTooltip ?? context.muiL10n.remove;
-    final chip = DecoratedBox(
-      decoration: ShapeDecoration(
-        color: fill,
-        shape: picked
-            ? shape.copyWith(side: BorderSide(color: colors.textMuted))
-            : shape,
-      ),
-      child: IconTheme.merge(
-        data: IconThemeData(color: foreground),
-        child: DefaultTextStyle(
-          style: context.theme.typography.labelLarge
-              .withColor(foreground)
-              .copyWith(fontSize: pointer ? 12 : null),
-          child: Semantics(
-            container: true,
-            button: onTap != null || onRemove == null ? true : null,
-            enabled: onTap != null || onRemove == null ? onTap != null : null,
-            selected: variant == .tonal ? selected : null,
-            label: semanticLabel ?? label,
-            child: MInkWell(
-              semanticButton: false,
-              shape: shape,
-              enabled: onTap != null,
-              onTap: onTap,
-              child: ExcludeSemantics(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: height),
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.only(
-                      start: pointer
-                          ? 8
-                          : leading == null
-                          ? 12
-                          : 10,
-                      end: onRemove != null
-                          ? height
-                          : pointer
-                          ? 8
-                          : trailing == null
-                          ? 12
-                          : 10,
-                    ),
-                    child: Row(
-                      mainAxisSize: .min,
-                      spacing: 6,
-                      children: [
-                        ?leading,
-                        Flexible(
-                          child: Text(
-                            label,
-                            maxLines: maxLines,
-                            overflow: .ellipsis,
-                          ),
+    final chip = IconTheme.merge(
+      data: IconThemeData(color: foreground),
+      child: DefaultTextStyle(
+        style: context.theme.typography.labelLarge
+            .withColor(foreground)
+            .copyWith(fontSize: pointer ? 12 : null),
+        child: Semantics(
+          container: true,
+          button: onTap != null || onRemove == null ? true : null,
+          enabled: onTap != null || onRemove == null ? onTap != null : null,
+          selected: variant == .tonal ? selected : null,
+          label: semanticLabel ?? label,
+          child: MInkWell(
+            semanticButton: false,
+            shape: shape,
+            enabled: onTap != null,
+            backgroundColor: fill,
+            hoverColor: ghost ? soft : hover,
+            pressedColor: ghost ? hover : pressed,
+            onTap: onTap,
+            child: ExcludeSemantics(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: height),
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: pointer
+                        ? 8
+                        : leading == null
+                        ? 12
+                        : 10,
+                    end: onRemove != null
+                        ? height
+                        : pointer
+                        ? 8
+                        : trailing == null
+                        ? 12
+                        : 10,
+                  ),
+                  child: Row(
+                    mainAxisSize: .min,
+                    spacing: 6,
+                    children: [
+                      ?leading,
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: maxLines,
+                          overflow: .ellipsis,
                         ),
-                        ?trailing,
-                      ],
-                    ),
+                      ),
+                      ?trailing,
+                    ],
                   ),
                 ),
               ),

@@ -4,7 +4,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
-import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
@@ -57,12 +56,14 @@ void main() {
   }
 
   Color backgroundOf(WidgetTester tester, String label) {
-    final box = tester.widget<DecoratedBox>(
-      find
-          .ancestor(of: find.text(label), matching: find.byType(DecoratedBox))
-          .first,
-    );
-    return (box.decoration as BoxDecoration).color!;
+    final ink = find
+        .ancestor(of: find.text(label), matching: find.byType(MInkWell))
+        .first;
+    return tester
+        .widget<ColoredBox>(
+          find.descendant(of: ink, matching: find.byType(ColoredBox)),
+        )
+        .color;
   }
 
   testWidgets('progress can finish before its first frame', (tester) async {
@@ -209,7 +210,7 @@ void main() {
 
       expect(find.byIcon(LucideIcons.triangleAlert), findsOneWidget);
       expect(backgroundOf(tester, '删除'), _mui.colors.danger.solid);
-      expect(backgroundOf(tester, '取消'), radixGray.light.alpha[2]);
+      expect(backgroundOf(tester, '取消'), _mui.colors.accentSoft);
     });
 
     testWidgets('非破坏性确认用 accent 色且不加图标', (tester) async {
@@ -1189,16 +1190,10 @@ void main() {
       ),
     );
     final button = find.byType(MActionButton<void>);
-    final surface = find.descendant(
-      of: button,
-      matching: find.byType(DecoratedBox),
-    );
     final label = find.text('Confirm');
     final touch = await tester.startGesture(tester.getCenter(label));
     await tester.pumpAndSettle();
-    final background =
-        (tester.widget<DecoratedBox>(surface).decoration as BoxDecoration)
-            .color!;
+    final background = backgroundOf(tester, 'Confirm');
     final foreground = tester
         .widget<RichText>(
           find.descendant(of: label, matching: find.byType(RichText)),
@@ -1211,7 +1206,7 @@ void main() {
           find.descendant(of: button, matching: find.byType(MInkWell)),
         )
         .overlayColor;
-    expect(overlay, MColors.transparent);
+    expect(overlay, isNull);
     expect(background, theme.colors.accentHover);
     expect(foreground, theme.colors.onAccent);
     await touch.up();

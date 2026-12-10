@@ -157,6 +157,7 @@ class _MSegmentGroupState extends State<MSegmentGroup> {
                   _Thumb(
                     index: chosen,
                     count: widget.children.length,
+                    enabled: enabled.isNotEmpty,
                     radius: slotRadius,
                   ),
                   row,
@@ -171,10 +172,12 @@ class _Thumb extends StatelessWidget {
   const _Thumb({
     required this.index,
     required this.count,
+    required this.enabled,
     required this.radius,
   });
 
   final int index, count;
+  final bool enabled;
   final BorderRadius radius;
 
   @override
@@ -192,9 +195,9 @@ class _Thumb extends StatelessWidget {
         heightFactor: 1,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: theme.colors.thumb,
+            color: enabled ? theme.colors.thumb : theme.colors.fill,
             borderRadius: radius,
-            boxShadow: theme.elevations.low,
+            boxShadow: enabled ? theme.elevations.low : null,
           ),
         ),
       ),
@@ -248,11 +251,10 @@ class MSegment extends StatelessWidget {
     final colors = theme.colors;
     final foreground = onTap == null
         ? theme.disabledForeground
-        : single
-        ? (selected ? colors.text : colors.textMuted)
         : selected
-        ? selectedForeground(context)
-        : colors.text;
+        ? colors.text
+        : colors.textMuted;
+    final selectedFill = single ? MColors.transparent : selectedColor(context);
     return Semantics(
       button: true,
       selected: selected,
@@ -266,16 +268,17 @@ class MSegment extends StatelessWidget {
         enabled: onTap != null,
         focusNode: slot?.node,
         borderRadius: radius,
-        overlayColor: single && selected ? MColors.transparent : null,
-        child: Container(
-          alignment: .center,
-          decoration: BoxDecoration(
-            color: selected && !single ? selectedColor(context) : null,
-            borderRadius: radius,
-          ),
-          child: IconTheme.merge(
-            data: IconThemeData(color: foreground),
-            child: child,
+        backgroundColor: selected ? selectedFill : null,
+        hoverColor: selected ? selectedFill : colors.fillTint,
+        pressedColor: selected ? selectedFill : null,
+        child: Center(
+          child: DefaultTextStyle.merge(
+            style: DefaultTextStyle.of(context).style
+                .copyWith(color: foreground),
+            child: IconTheme.merge(
+              data: IconThemeData(color: foreground),
+              child: child,
+            ),
           ),
         ),
       ),

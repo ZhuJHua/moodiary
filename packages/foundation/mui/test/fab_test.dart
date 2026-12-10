@@ -41,7 +41,11 @@ void main() {
         find.descendant(of: fab, matching: find.byType(PhysicalModel)),
       );
       expect(
-        surface.color,
+        tester
+            .widget<MInkWell>(
+              find.descendant(of: fab, matching: find.byType(MInkWell)),
+            )
+            .backgroundColor,
         Color.alphaBlend(radixGray.light.alpha[2], MColors.white),
       );
       expect(surface.borderRadius, BorderRadius.circular(12));
@@ -141,13 +145,13 @@ void main() {
     );
     expect(
       tester
-          .widget<PhysicalModel>(
+          .widget<MInkWell>(
             find.descendant(
               of: find.byType(MFab).first,
-              matching: find.byType(PhysicalModel),
+              matching: find.byType(MInkWell),
             ),
           )
-          .color,
+          .backgroundColor,
       theme.colors.accent,
     );
     expect(tester.getSize(find.byType(MFab).last), const Size.square(56));
@@ -157,7 +161,17 @@ void main() {
         matching: find.byType(PhysicalModel),
       ),
     );
-    expect(disabledSurface.color, theme.disabledFill);
+    expect(
+      tester
+          .widget<MInkWell>(
+            find.descendant(
+              of: find.byType(MFab).last,
+              matching: find.byType(MInkWell),
+            ),
+          )
+          .backgroundColor,
+      theme.disabledFill,
+    );
     expect(disabledSurface.elevation, 0);
     expect(find.bySemanticsLabel('New entry'), findsOneWidget);
     expect(tester.widgetList<Hero>(find.byType(Hero)).map((hero) => hero.tag), [

@@ -4,16 +4,17 @@ import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
-import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 Widget _host(
   Widget field, {
   bool reduceMotion = false,
   double scale = 1,
+  MuiAccent accent = MuiAccent.gray,
   MuiDensity density = const MuiDensity.touch(),
 }) => MuiTestApp(
   density: density,
+  accent: accent,
   disableAnimations: reduceMotion,
   textScaler: TextScaler.linear(scale),
   home: MScaffold(
@@ -840,6 +841,7 @@ void main() {
             await tester.pumpWidget(
               _host(
                 MField(variant: variant, focusNode: focus, errorText: error),
+                accent: MuiAccent.indigo,
                 density: density,
               ),
             );
@@ -855,14 +857,11 @@ void main() {
               final editor = tester.getRect(find.byType(EditableText));
               if (variant == MFieldVariant.plain) {
                 expect(tester.getRect(frame), editor);
-                expect(
-                  frame,
-                  isNot(paints..rrect(color: radixGray.light.alpha[2])),
-                );
+                expect(frame, isNot(paints..rrect(color: theme.colors.fill)));
                 expect(frame, isNot(paints..drrect()));
               } else {
                 expect(editor.left, greaterThan(tester.getRect(frame).left));
-                expect(frame, paints..rrect(color: radixGray.light.alpha[2]));
+                expect(frame, paints..rrect(color: theme.colors.fill));
                 final fill = tester.widget<DecoratedBox>(
                   find.descendant(
                     of: find.byType(MField),
@@ -871,7 +870,7 @@ void main() {
                           widget is DecoratedBox &&
                           widget.decoration is BoxDecoration &&
                           (widget.decoration as BoxDecoration).color ==
-                              radixGray.light.alpha[2],
+                              theme.colors.fill,
                     ),
                   ),
                 );
@@ -889,15 +888,15 @@ void main() {
                           : theme.colors.danger.border,
                     ),
                   );
-                  if (error != null && !focused) {
-                    expect(
-                      decoration.border,
-                      Border.all(
-                        color: theme.colors.danger.border,
-                        width: theme.borders.thin,
-                      ),
-                    );
-                  }
+                  expect(
+                    decoration.border,
+                    Border.all(
+                      color: error == null
+                          ? theme.colors.focus
+                          : theme.colors.danger.border,
+                      width: focused ? 2 : theme.borders.thin,
+                    ),
+                  );
                 } else {
                   expect(frame, isNot(paints..drrect()));
                 }

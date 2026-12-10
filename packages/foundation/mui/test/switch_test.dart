@@ -23,11 +23,16 @@ double _ink(WidgetTester tester) {
   return (_trackColor(tester).a - off) / (colors.accent.a - off);
 }
 
-Color _trackColor(WidgetTester tester) => tester
-    .widget<ColoredBox>(
-      find.descendant(of: _track, matching: find.byType(ColoredBox)).first,
-    )
-    .color;
+BoxDecoration _trackDecoration(WidgetTester tester) =>
+    tester
+            .widget<DecoratedBox>(
+              find
+                  .descendant(of: _track, matching: find.byType(DecoratedBox))
+                  .first,
+            )
+            .decoration
+        as BoxDecoration;
+Color _trackColor(WidgetTester tester) => _trackDecoration(tester).color!;
 BoxDecoration _thumbDecoration(WidgetTester tester) =>
     tester
             .widget<DecoratedBox>(
@@ -404,6 +409,16 @@ void main() {
             final accentSteps =
                 (theme.isDark ? palette.dark : palette.light).solid;
             expect(_trackColor(tester), offTrack);
+            expect(
+              _trackDecoration(tester).border,
+              Border.all(color: colors.fillPressed),
+            );
+            final touch = await tester.startGesture(tester.getCenter(_switch));
+            await tester.pump();
+            expect(_trackColor(tester), colors.fillHover);
+            await touch.up();
+            await tester.pumpAndSettle();
+            expect(_trackColor(tester), offTrack);
             expect(_thumbDecoration(tester).color, MColors.white);
             expect(_thumbDecoration(tester).boxShadow!.single.offset.dy, 1);
             final mouse = await tester.createGesture(
@@ -412,13 +427,7 @@ void main() {
             await mouse.addPointer();
             await mouse.moveTo(tester.getCenter(_switch));
             await tester.pumpAndSettle();
-            expect(
-              _trackColor(tester),
-              Color.alphaBlend(
-                colors.text.withValues(alpha: theme.states.hoverOpacity),
-                offTrack,
-              ),
-            );
+            expect(_trackColor(tester), colors.fillHover);
             await tester.pumpWidget(build(true, true));
             await tester.pumpAndSettle();
             expect(_trackColor(tester), accentSteps[9]);
@@ -429,16 +438,12 @@ void main() {
             expect(_thumbDecoration(tester).color, MColors.white);
             await tester.pumpWidget(build(true, false));
             await tester.pumpAndSettle();
+            expect(_trackColor(tester), colors.fill);
             expect(
-              _trackColor(tester),
-              colors.text.withValues(
-                alpha: theme.states.disabledContainerOpacity,
-              ),
+              _trackDecoration(tester).border,
+              Border.all(color: colors.fill),
             );
-            expect(
-              _thumbDecoration(tester).color,
-              colors.text.withValues(alpha: theme.states.disabledOpacity),
-            );
+            expect(_thumbDecoration(tester).color, colors.fillSubtle);
           },
         );
       }

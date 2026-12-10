@@ -91,6 +91,11 @@ void main() {
     expect(opened, isTrue);
     expect(choice, isNull);
     expect(find.text('b'), findsOneWidget);
+    final selected = tester.element(find.text('b'));
+    expect(
+      tester.widget<Text>(find.text('b')).style!.color,
+      selected.theme.colors.onAccentSoft,
+    );
 
     await tester.tap(find.text('确认'));
     await tester.pumpAndSettle();

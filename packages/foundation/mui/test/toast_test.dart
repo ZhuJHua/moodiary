@@ -79,6 +79,16 @@ void main() {
     toast.error(message: 'New');
     await tester.pump();
     expect(find.text('Old'), findsNothing);
-    expect(find.byIcon(LucideIcons.circleAlert), findsOneWidget);
+    final notice = find.text('New');
+    final colors = tester.element(notice).theme.colors;
+    expect(tester.widget<Text>(notice).style!.color, colors.onInverse);
+    expect(
+      tester.widget<Icon>(find.byIcon(LucideIcons.circleAlert)).color,
+      colors.onInverse,
+    );
+    final panel = tester.widget<DecoratedBox>(
+      find.ancestor(of: notice, matching: find.byType(DecoratedBox)).first,
+    );
+    expect((panel.decoration as ShapeDecoration).color, colors.inverse);
   });
 }

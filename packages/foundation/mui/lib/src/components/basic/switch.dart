@@ -177,7 +177,8 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
         child: child,
       ),
       child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
+        onEnter: (event) =>
+            setState(() => _hovered = event.kind == PointerDeviceKind.mouse),
         onExit: (_) => setState(() => _hovered = false),
         child: RawGestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -231,6 +232,8 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
                     focusNode: _focusNode,
                     autofocus: widget.autofocus,
                     shape: const StadiumBorder(),
+                    hoverColor: MColors.transparent,
+                    pressedColor: MColors.transparent,
                     child: const SizedBox.expand(),
                   ),
                 ),
@@ -247,18 +250,11 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
     final theme = context.theme;
     final colors = theme.colors;
     final disabled = widget.onChanged == null && !widget.busy;
-    final hover = _enabled && _hovered;
-    final offTrack = colors.fill;
-    final off = disabled
-        ? theme.disabledFill
-        : hover
-        ? Color.alphaBlend(
-            colors.text.withValues(alpha: theme.states.hoverOpacity),
-            offTrack,
-          )
-        : offTrack;
-    final on = hover ? theme.colors.accentHover : colors.accent;
-    final thumbColor = disabled ? theme.disabledForeground : MColors.white;
+    final active = _enabled && (_hovered || _pressed);
+    final off = active ? colors.fillHover : colors.fill;
+    final on = active ? colors.accentHover : colors.accent;
+    final edge = disabled ? colors.fill : colors.fillPressed;
+    final thumbColor = disabled ? colors.fillSubtle : MColors.white;
     final reduced = MediaQuery.disableAnimationsOf(context);
     final size = metrics.track;
     final inset = (size.height - metrics.thumb) / 2;
@@ -303,8 +299,12 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
           builder: (context, child) {
             final overshoot = inset / metrics.travel;
             final progress = _position.value.clamp(-overshoot, 1 + overshoot);
-            return ColoredBox(
-              color: disabled ? off : Color.lerp(off, on, _ink.value)!,
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                color: disabled ? off : Color.lerp(off, on, _ink.value)!,
+                borderRadius: radius,
+                border: Border.all(color: edge, width: theme.borders.thin),
+              ),
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: inset),
                 child: Align(

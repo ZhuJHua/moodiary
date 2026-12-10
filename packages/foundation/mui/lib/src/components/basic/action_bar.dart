@@ -306,19 +306,26 @@ class MActionButton<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    final accentFilled = action.isPrimary && !action.isDestructive;
-    final Color background;
-    final Color foreground;
-    if (action.isDestructive) {
-      background = scheme.danger.solid;
-      foreground = scheme.danger.onSolid;
-    } else if (accentFilled) {
-      background = scheme.accent;
-      foreground = scheme.onAccent;
-    } else {
-      background = scheme.fill;
-      foreground = scheme.text;
-    }
+    final (background, hover, pressed, foreground) = action.isDestructive
+        ? (
+            scheme.danger.solid,
+            scheme.danger.solidHover,
+            scheme.danger.solidHover,
+            scheme.danger.onSolid,
+          )
+        : action.isPrimary
+        ? (
+            scheme.accent,
+            scheme.accentHover,
+            scheme.accentHover,
+            scheme.onAccent,
+          )
+        : (
+            scheme.accentSoft,
+            scheme.accentSoftHover,
+            scheme.accentSoftPressed,
+            scheme.onAccentSoft,
+          );
 
     final radius = BorderRadius.circular(MuiRadius.forHeight(height));
     final ink = enabled ? foreground : context.theme.disabledForeground;
@@ -326,9 +333,9 @@ class MActionButton<T> extends StatelessWidget {
       focusNode: focusNode,
       onTap: enabled ? onTap : null,
       fill: background,
-      activeFill: accentFilled ? scheme.accentHover : null,
+      hoverFill: hover,
+      pressedFill: pressed,
       borderRadius: radius,
-      duration: context.motion(context.theme.motion.themeSwitch),
       child: Container(
         constraints: BoxConstraints(
           minWidth: expand ? double.infinity : 0,

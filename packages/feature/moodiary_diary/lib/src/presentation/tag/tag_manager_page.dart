@@ -106,8 +106,8 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
     return MetaTile<String>(
       leading: MetaBadge(
         icon: LucideIcons.hash,
-        background: tag.count == 0 ? colors.fill : colors.selected,
-        foreground: tag.count == 0 ? colors.textMuted : colors.onSelected,
+        background: colors.fill,
+        foreground: colors.textMuted,
       ),
       title: tag.name,
       subtitle: tag.lastUsed == null

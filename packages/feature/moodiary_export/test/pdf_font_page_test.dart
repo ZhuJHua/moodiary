@@ -35,6 +35,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      final mark = tester.element(find.byIcon(LucideIcons.check));
+      expect(IconTheme.of(mark).color, mark.theme.colors.onAccentSoft);
       for (final font in fonts) {
         final node = find.semantics.byLabel(font.fontFamily).evaluate().single;
         expect(node.childrenCount, 0);

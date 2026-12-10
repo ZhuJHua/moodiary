@@ -89,12 +89,7 @@ class Toast {
   void _show(IconData icon, String Function(BuildContext) message) {
     final context = _context;
     if (context == null) return;
-    MSnackbar.show(
-      context,
-      message: message(context),
-      icon: icon,
-      duration: const Duration(seconds: 3),
-    );
+    MSnackbar.showToast(context, message: message(context), icon: icon);
   }
 
   MBlockingTaskHandle block({String? message}) {

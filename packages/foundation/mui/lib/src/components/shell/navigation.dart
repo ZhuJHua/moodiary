@@ -191,6 +191,7 @@ class _NavigationColumnState extends State<_NavigationColumn> {
   }
 
   Widget _item(BuildContext context, int index) {
+    final colors = context.theme.colors;
     final destination = widget.destinations[index];
     final selected = widget.selectedIndex == index;
     final rail = widget.rail;
@@ -209,6 +210,9 @@ class _NavigationColumnState extends State<_NavigationColumn> {
           focusNode: _nodes[index],
           focusIndicator: rail ? .ring : .inset,
           borderRadius: radius,
+          backgroundColor: selected ? colors.selected : MColors.transparent,
+          hoverColor: selected ? colors.fillHover : colors.fill,
+          pressedColor: selected ? colors.fillPressed : colors.fillHover,
           onTap: () {
             _setTabIndex(index);
             widget.onDestinationSelected(index);
@@ -218,10 +222,6 @@ class _NavigationColumnState extends State<_NavigationColumn> {
             height: rail ? 36 : null,
             constraints: const BoxConstraints(minHeight: 32),
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? context.theme.colors.selected : null,
-              borderRadius: radius,
-            ),
             child: IconTheme.merge(
               data: IconThemeData(size: context.theme.density.iconLg),
               child: rail
@@ -287,6 +287,9 @@ class _NavigationColumnState extends State<_NavigationColumn> {
                       enabled: actionEnabled,
                       borderRadius: radius,
                       onTap: action.onPressed,
+                      backgroundColor: actionFill,
+                      hoverColor: colors.accentHover,
+                      pressedColor: colors.accentHover,
                       child: Container(
                         width: label == null ? 40 : double.infinity,
                         height: 40,
@@ -294,10 +297,6 @@ class _NavigationColumnState extends State<_NavigationColumn> {
                         padding: label == null
                             ? null
                             : const EdgeInsets.symmetric(horizontal: 8),
-                        decoration: BoxDecoration(
-                          color: actionFill,
-                          borderRadius: radius,
-                        ),
                         child: IconTheme.merge(
                           data: IconThemeData(
                             color: actionInk,

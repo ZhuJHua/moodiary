@@ -63,8 +63,11 @@ MuiColors resolveColorScheme(
     final palette = mode(scale);
     return MuiStatusColors(
       solid: palette.solid[8],
+      solidHover: palette.solid[9],
       onSolid: scale.contrast,
       subtle: palette.alpha[2],
+      subtleHover: palette.alpha[3],
+      subtlePressed: palette.alpha[4],
       onSubtle: ink(palette),
       text: ink(palette),
       border: border(palette),
@@ -75,6 +78,7 @@ MuiColors resolveColorScheme(
     brightness: brightness,
     background: background,
     fillSubtle: gray.solid[1],
+    fillTint: gray.alpha[1],
     fill: gray.alpha[2],
     fillHover: gray.alpha[3],
     fillPressed: gray.alpha[4],
@@ -93,6 +97,7 @@ MuiColors resolveColorScheme(
     onAccent: scale.contrast,
     accentHover: accentPalette.solid[9],
     accentText: ink(accentPalette),
+    accentSoftSubtle: accentPalette.alpha[1],
     accentSoft: accentPalette.alpha[2],
     accentSoftHover: accentPalette.alpha[3],
     accentSoftPressed: accentPalette.alpha[4],

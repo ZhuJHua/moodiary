@@ -177,11 +177,7 @@ class _MFabState extends State<MFab> with SingleTickerProviderStateMixin {
       curve: Curves.fastOutSlowIn,
       shape: BoxShape.rectangle,
       borderRadius: radius,
-      color: !enabled
-          ? theme.disabledFill
-          : primary
-          ? colors.accent
-          : Color.alphaBlend(colors.fill, colors.raised),
+      color: MColors.transparent,
       animateColor: false,
       elevation: !enabled
           ? 0
@@ -192,6 +188,17 @@ class _MFabState extends State<MFab> with SingleTickerProviderStateMixin {
       child: MInkWell(
         semanticButton: false,
         enabled: enabled,
+        backgroundColor: !enabled
+            ? theme.disabledFill
+            : primary
+            ? colors.accent
+            : Color.alphaBlend(colors.fill, colors.raised),
+        hoverColor: primary
+            ? colors.accentHover
+            : Color.alphaBlend(colors.fillHover, colors.raised),
+        pressedColor: primary
+            ? colors.accentHover
+            : Color.alphaBlend(colors.fillPressed, colors.raised),
         onTap: widget.onPressed,
         borderRadius: radius,
         child: Container(

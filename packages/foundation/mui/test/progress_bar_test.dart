@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/themes/color/radix_scales.dart';
@@ -20,6 +21,66 @@ Widget _host(
 );
 
 void main() {
+  testWidgets(
+    'slider paints the accent range, neutral rail, white thumb and focus ring',
+    (tester) async {
+      await tester.pumpWidget(
+        MuiTestApp(
+          accent: MuiAccent.amber,
+          home: Center(
+            child: SizedBox(
+              width: 200,
+              child: MSlider(value: .5, onChanged: (_) {}),
+            ),
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final paint = find.descendant(
+        of: find.byType(MSlider),
+        matching: find.byType(CustomPaint),
+      );
+      final theme = tester.element(paint).theme;
+      expect(
+        paint,
+        paints
+          ..rrect(color: theme.colors.accent)
+          ..rrect(color: theme.colors.fill)
+          ..rrect(
+            color: theme.colors.focus,
+            strokeWidth: theme.borders.focusRing,
+          )
+          ..rrect(color: MColors.white)
+          ..rrect(
+            color: theme.colors.shadow.withValues(alpha: .2),
+            strokeWidth: 1,
+          ),
+      );
+    },
+  );
+
+  testWidgets('seek line uses the accent progress on a neutral rail', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MuiTestApp(
+        accent: MuiAccent.indigo,
+        home: MSeekLine(value: .5, pressed: false),
+      ),
+    );
+    final paint = find.descendant(
+      of: find.byType(MSeekLine),
+      matching: find.byType(CustomPaint),
+    );
+    final colors = tester.element(paint).theme.colors;
+    expect(
+      paint,
+      paints
+        ..rrect(color: colors.fill)
+        ..rect(color: colors.accent),
+    );
+  });
   final bar = find.byType(MProgressBar);
   final fill = find.descendant(of: bar, matching: find.byType(DecoratedBox));
   for (final reduced in [false, true]) {

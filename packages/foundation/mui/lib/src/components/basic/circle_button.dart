@@ -33,11 +33,26 @@ class MCircleButton extends StatelessWidget {
     final states = theme.states;
     final enabled = onPressed != null;
 
-    final (Color background, Color foreground) = switch (tone) {
-      MCircleButtonTone.filled => (scheme.accent, scheme.onAccent),
-      MCircleButtonTone.tonal => (scheme.selected, scheme.onSelected),
-      MCircleButtonTone.plain => (scheme.fill, scheme.textMuted),
-      MCircleButtonTone.overlay => (scheme.overlay, scheme.text),
+    final (background, hover, pressed, foreground) = switch (tone) {
+      .filled => (
+        scheme.accent,
+        scheme.accentHover,
+        scheme.accentHover,
+        scheme.onAccent,
+      ),
+      .tonal => (
+        scheme.fill,
+        scheme.fillHover,
+        scheme.fillPressed,
+        scheme.textMuted,
+      ),
+      .plain => (
+        MColors.transparent,
+        scheme.fill,
+        scheme.fillHover,
+        scheme.textMuted,
+      ),
+      .overlay => (scheme.overlay, null, null, scheme.text),
     };
 
     final ink = enabled ? foreground : theme.disabledForeground;
@@ -46,9 +61,12 @@ class MCircleButton extends StatelessWidget {
       shape: const CircleBorder(),
       onTap: onPressed,
       fill: background,
-      activeFill: tone == MCircleButtonTone.filled ? scheme.accentHover : null,
-      overlayColor: ink.withValues(alpha: states.pressedOpacity),
-      duration: context.motion(theme.motion.fast),
+      hoverFill: hover,
+      pressedFill: pressed,
+      fillWhenDisabled: tone != .plain,
+      overlayColor: tone == .overlay
+          ? ink.withValues(alpha: states.pressedOpacity)
+          : null,
       child: SizedBox.square(
         dimension: size,
         child: IconTheme.merge(

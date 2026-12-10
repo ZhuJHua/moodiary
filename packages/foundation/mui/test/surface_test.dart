@@ -214,6 +214,11 @@ void main() {
       MSurface.backgroundColorOf(actionElement),
       actionElement.theme.colors.raised,
     );
+    final ink = tester.widget<MInkWell>(find.byType(MInkWell));
+    final colors = actionElement.theme.colors;
+    expect(ink.backgroundColor, colors.raised);
+    expect(ink.hoverColor, Color.alphaBlend(colors.fill, colors.raised));
+    expect(ink.pressedColor, Color.alphaBlend(colors.fillHover, colors.raised));
     expect(find.byType(MInkWell), findsOneWidget);
     await tester.tap(find.text('action'));
     await tester.longPress(find.text('action'));

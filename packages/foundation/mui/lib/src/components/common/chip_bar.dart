@@ -222,87 +222,61 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
   Widget _chip(BuildContext context, MChipData<T> item, double height) {
     final key = _chipKeys.putIfAbsent(item.value, GlobalKey.new);
     final scheme = context.theme.colors;
-    final dark = context.theme.isDark;
     final selected = widget.selected == item.value;
     final color = item.accentColor;
+    final fg = selected ? scheme.onAccentSoft : scheme.textMuted;
 
-    final Color bg;
-    final Color fg;
-    if (!selected) {
-      bg = scheme.fill;
-      fg = scheme.textMuted;
-    } else if (color == null) {
-      bg = scheme.selected;
-      fg = scheme.onSelected;
-    } else {
-      bg = .alphaBlend(
-        color.withValues(alpha: dark ? 0.30 : 0.16),
-        scheme.fill,
-      );
-      fg = categoryTextColor(color, dark: dark);
-    }
-
-    return KeyedSubtree(
+    return SizedBox(
       key: key,
-      child: AnimatedContainer(
-        duration: context.theme.motion.enter,
-        curve: Curves.easeOut,
-        height: height,
-        decoration: ShapeDecoration(color: bg, shape: const StadiumBorder()),
-        child: MInkWell(
-          shape: const StadiumBorder(),
-          onTap: () {
-            HapticFeedback.selectionClick();
-            widget.onSelected(item.value);
-          },
-          child: Padding(
-            padding: const .symmetric(horizontal: 13),
-            child: Row(
-              mainAxisSize: .min,
-              children: [
-                if (item.icon != null) ...[
-                  Icon(
-                    item.icon,
-                    size: context.theme.density.mode == MuiDensityMode.pointer
-                        ? 14
-                        : 16,
-                    color: fg,
-                  ),
-                  const SizedBox(width: 6),
-                ] else if (color != null) ...[
-                  AnimatedContainer(
-                    duration: context.theme.motion.enter,
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(color: color, shape: .circle),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 140),
-                  child: AnimatedDefaultTextStyle(
-                    duration: context.theme.motion.enter,
-                    style: selected
-                        ? (color == null
-                              ? context
-                                    .theme
-                                    .typography
-                                    .labelMedium
-                                    .emphasized
-                                    .onSelected
-                              : context
-                                    .theme
-                                    .typography
-                                    .labelMedium
-                                    .emphasized
-                                    .onSelected
-                                    .copyWith(color: fg))
-                        : context.theme.typography.labelMedium.textMuted,
-                    child: Text(item.label, maxLines: 1, overflow: .ellipsis),
-                  ),
+      height: height,
+      child: MInkWell(
+        shape: const StadiumBorder(),
+        backgroundColor: selected ? scheme.accentSoft : scheme.fill,
+        hoverColor: selected ? scheme.accentSoftHover : scheme.fillHover,
+        pressedColor: selected ? scheme.accentSoftPressed : scheme.fillPressed,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          widget.onSelected(item.value);
+        },
+        child: Padding(
+          padding: const .symmetric(horizontal: 13),
+          child: Row(
+            mainAxisSize: .min,
+            children: [
+              if (item.icon != null) ...[
+                Icon(
+                  item.icon,
+                  size: context.theme.density.mode == MuiDensityMode.pointer
+                      ? 14
+                      : 16,
+                  color: fg,
                 ),
+                const SizedBox(width: 6),
+              ] else if (color != null) ...[
+                AnimatedContainer(
+                  duration: context.motion(context.theme.motion.enter),
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(color: color, shape: .circle),
+                ),
+                const SizedBox(width: 6),
               ],
-            ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 140),
+                child: AnimatedDefaultTextStyle(
+                  duration: context.motion(context.theme.motion.enter),
+                  style: selected
+                      ? context
+                            .theme
+                            .typography
+                            .labelMedium
+                            .emphasized
+                            .onAccentSoft
+                      : context.theme.typography.labelMedium.textMuted,
+                  child: Text(item.label, maxLines: 1, overflow: .ellipsis),
+                ),
+              ),
+            ],
           ),
         ),
       ),

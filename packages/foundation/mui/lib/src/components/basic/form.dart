@@ -49,35 +49,35 @@ class _MSwitchFieldState extends State<MSwitchField> {
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    return MSurface(
-      color: scheme.fill,
-      radius: MuiRadius.md.topLeft.x,
-      child: MergeSemantics(
-        child: MInkWell(
-          semanticButton: false,
-          enabled: !widget.busy,
-          canRequestFocus: false,
-          onTap: widget.busy || widget.onChanged == null
-              ? null
-              : () => _switchKey.currentState?.requestToggle(),
-          child: Padding(
-            padding: const .fromLTRB(16, 6, 10, 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.label,
-                    style: context.theme.typography.bodyLarge.text,
-                  ),
+    return MergeSemantics(
+      child: MInkWell(
+        borderRadius: MuiRadius.md,
+        backgroundColor: scheme.fill,
+        hoverColor: scheme.fillHover,
+        pressedColor: scheme.fillPressed,
+        semanticButton: false,
+        enabled: !widget.busy,
+        canRequestFocus: false,
+        onTap: widget.busy || widget.onChanged == null
+            ? null
+            : () => _switchKey.currentState?.requestToggle(),
+        child: Padding(
+          padding: const .fromLTRB(16, 6, 10, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.label,
+                  style: context.theme.typography.bodyLarge.text,
                 ),
-                MSwitch(
-                  key: _switchKey,
-                  value: widget.value,
-                  busy: widget.busy,
-                  onChanged: widget.onChanged,
-                ),
-              ],
-            ),
+              ),
+              MSwitch(
+                key: _switchKey,
+                value: widget.value,
+                busy: widget.busy,
+                onChanged: widget.onChanged,
+              ),
+            ],
           ),
         ),
       ),
@@ -100,29 +100,25 @@ class MDangerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    return MSurface(
-      color: scheme.danger.subtle,
-      radius: MuiRadius.md.topLeft.x,
-      child: MInkWell(
-        onTap: onPressed,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Row(
-            mainAxisAlignment: .center,
-            children: [
-              Icon(icon, size: 16, color: scheme.danger.onSubtle),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: context
-                    .theme
-                    .typography
-                    .labelLarge
-                    .emphasized
-                    .onDangerSubtle,
-              ),
-            ],
-          ),
+    return MInkWell(
+      borderRadius: MuiRadius.md,
+      backgroundColor: scheme.danger.subtle,
+      hoverColor: scheme.danger.subtleHover,
+      pressedColor: scheme.danger.subtlePressed,
+      onTap: onPressed,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(
+          mainAxisAlignment: .center,
+          children: [
+            Icon(icon, size: 16, color: scheme.danger.onSubtle),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style:
+                  context.theme.typography.labelLarge.emphasized.onDangerSubtle,
+            ),
+          ],
         ),
       ),
     );

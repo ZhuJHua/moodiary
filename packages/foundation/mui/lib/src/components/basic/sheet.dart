@@ -3,6 +3,7 @@ import 'package:mui/mui.dart';
 import 'package:mui/src/components/basic/action_bar.dart' show MActionBar;
 import 'package:mui/src/components/basic/dialog_presentation.dart';
 import 'package:mui/src/components/basic/icon_disc.dart';
+import 'package:mui/src/components/basic/option_highlight.dart';
 import 'package:mui/src/foundation/back_gesture.dart';
 
 part 'sheet_routes.dart';
@@ -242,15 +243,16 @@ class MSheetOptionTile<T> extends StatelessWidget {
         enabled: enabled,
         child: Opacity(
           opacity: enabled ? 1 : theme.states.disabledOpacity,
-          child: MListTile(
-            semanticButton: !choice,
-            leading: leading,
-            title: option.label,
-            subtitle: option.subtitle,
-            onTap: enabled ? onTap : null,
-            trailing: choice
-                ? MSelectMark(selected: selected, enabled: enabled)
-                : null,
+          child: OptionHighlight(
+            enabled: enabled,
+            child: MListTile(
+              semanticButton: !choice,
+              leading: leading,
+              title: option.label,
+              subtitle: option.subtitle,
+              onTap: enabled ? onTap : null,
+              trailing: choice ? OptionMark(selected: selected) : null,
+            ),
           ),
         ),
       ),

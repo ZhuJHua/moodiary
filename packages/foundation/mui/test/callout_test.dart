@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
-final _theme = buildMuiTheme(brightness: .light);
+final _theme = buildMuiTheme(brightness: .light, accent: MuiAccent.indigo);
 
 Future<void> _pump(WidgetTester tester, MCallout callout) => tester.pumpWidget(
   MuiTestApp(
@@ -13,31 +13,67 @@ Future<void> _pump(WidgetTester tester, MCallout callout) => tester.pumpWidget(
 
 void main() {
   testWidgets('each level picks its icon and accent', (tester) async {
-    for (final (level, icon, color) in [
-      (MCalloutLevel.info, LucideIcons.info, _theme.colors.info.onSubtle),
-      (
-        MCalloutLevel.success,
-        LucideIcons.circleCheck,
-        _theme.colors.success.onSubtle,
-      ),
-      (
-        MCalloutLevel.warning,
-        LucideIcons.triangleAlert,
-        _theme.colors.warning.onSubtle,
-      ),
-      (
-        MCalloutLevel.error,
-        LucideIcons.circleAlert,
-        _theme.colors.danger.onSubtle,
-      ),
+    for (final (level, icon, status) in [
+      (MCalloutLevel.info, LucideIcons.info, _theme.colors.info),
+      (MCalloutLevel.success, LucideIcons.circleCheck, _theme.colors.success),
+      (MCalloutLevel.warning, LucideIcons.triangleAlert, _theme.colors.warning),
+      (MCalloutLevel.error, LucideIcons.circleAlert, _theme.colors.danger),
     ]) {
-      await _pump(tester, MCallout(level: level, message: 'Body'));
-      expect(tester.widget<Icon>(find.byIcon(icon)).color, color);
+      await _pump(
+        tester,
+        MCallout(level: level, title: 'Title', message: 'Body'),
+      );
+      expect(tester.widget<Icon>(find.byIcon(icon)).color, status.onSubtle);
+      for (final label in ['Title', 'Body']) {
+        expect(
+          tester.widget<Text>(find.text(label)).style?.color,
+          status.onSubtle,
+        );
+      }
+      final panel = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byType(MCallout),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      expect((panel.decoration as BoxDecoration).color, status.subtle);
     }
     expect(
       find.semantics.byPredicate((node) => node.flagsCollection.isButton),
       findsNothing,
     );
+  });
+
+  testWidgets('notice uses the accent soft surface and foreground', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MuiTestApp(
+        theme: _theme,
+        home: const MNoticeItem(
+          icon: LucideIcons.info,
+          title: 'Title',
+          body: 'Details',
+        ),
+      ),
+    );
+    final box = tester.widget<DecoratedBox>(
+      find.descendant(
+        of: find.byType(MNoticeItem),
+        matching: find.byType(DecoratedBox),
+      ),
+    );
+    expect((box.decoration as BoxDecoration).color, _theme.colors.accentSoft);
+    expect(
+      tester.widget<Icon>(find.byIcon(LucideIcons.info)).color,
+      _theme.colors.onAccentSoft,
+    );
+    for (final label in ['Title', 'Details']) {
+      expect(
+        tester.widget<Text>(find.text(label)).style?.color,
+        _theme.colors.onAccentSoft,
+      );
+    }
   });
 
   testWidgets('title, action and dismiss', (tester) async {

@@ -33,7 +33,10 @@ class MCallout extends StatelessWidget {
       .error => colors.danger,
     };
     final typography = theme.typography;
-    final body = Text(message, style: typography.bodyMedium.textMuted);
+    final body = Text(
+      message,
+      style: typography.bodyMedium.withColor(status.onSubtle),
+    );
     Widget content = Row(
       crossAxisAlignment: .start,
       spacing: 12,
@@ -59,7 +62,12 @@ class MCallout extends StatelessWidget {
                   crossAxisAlignment: .start,
                   spacing: 2,
                   children: [
-                    Text(title!, style: typography.titleSmall.emphasized.text),
+                    Text(
+                      title!,
+                      style: typography.titleSmall.emphasized.withColor(
+                        status.onSubtle,
+                      ),
+                    ),
                     body,
                   ],
                 ),
@@ -99,7 +107,7 @@ class MCallout extends StatelessWidget {
             child: MIconButton(
               tooltip: context.muiL10n.close,
               size: .sm,
-              foregroundColor: colors.textMuted,
+              foregroundColor: status.onSubtle,
               onPressed: onDismiss,
               icon: const Icon(LucideIcons.x, size: 18),
             ),

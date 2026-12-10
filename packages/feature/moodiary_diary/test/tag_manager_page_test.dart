@@ -137,6 +137,11 @@ void main() {
       ['Frequent', 'Alpha', 'Beta', 'Older', 'Unused'],
     );
     expect(find.text('2 篇 · 最近 9月2日'), findsOneWidget);
+    final colors = tester.element(find.text('Frequent')).theme.colors;
+    for (final badge in tester.widgetList<MetaBadge>(find.byType(MetaBadge))) {
+      expect(badge.background, colors.fill);
+      expect(badge.foreground, colors.textMuted);
+    }
     expect(
       tester.getSemantics(find.text('Frequent')),
       isSemantics(

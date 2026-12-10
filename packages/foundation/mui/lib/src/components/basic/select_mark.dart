@@ -1,6 +1,6 @@
 import 'package:mui/mui.dart';
 
-/// Round select mark: a hairline ring when off, accent fill with a check when
+/// Round select mark: an inset ring when off, accent fill with a check when
 /// on.
 /// Decorative: the row that owns it carries the checked state.
 class MSelectMark extends StatelessWidget {
@@ -20,11 +20,6 @@ class MSelectMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
-    // The hairline keeps the mark quiet in a group; high contrast asks for an
-    // edge that reaches 3:1 against the row.
-    final ring = MediaQuery.highContrastOf(context)
-        ? colors.border
-        : colors.divider;
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: size,
@@ -36,7 +31,12 @@ class MSelectMark extends StatelessWidget {
             decoration: BoxDecoration(
               shape: .circle,
               color: selected ? colors.accent : null,
-              border: .all(color: selected ? colors.accent : ring, width: 1.25),
+              border: selected
+                  ? null
+                  : Border.all(
+                      color: colors.border,
+                      width: context.theme.borders.thin,
+                    ),
             ),
             child: selected
                 ? Icon(

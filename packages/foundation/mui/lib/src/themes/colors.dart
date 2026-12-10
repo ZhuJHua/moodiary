@@ -19,31 +19,43 @@ enum MuiStatus { info, success, warning, danger }
 class MuiStatusColors with MuiValue {
   const MuiStatusColors({
     required this.solid,
+    required this.solidHover,
     required this.onSolid,
     required this.subtle,
+    required this.subtleHover,
+    required this.subtlePressed,
     required this.onSubtle,
     required this.text,
     required this.border,
   });
 
   final Color solid;
+  final Color solidHover;
   final Color onSolid;
   final Color subtle;
+  final Color subtleHover;
+  final Color subtlePressed;
   final Color onSubtle;
   final Color text;
   final Color border;
 
   MuiStatusColors copyWith({
     Color? solid,
+    Color? solidHover,
     Color? onSolid,
     Color? subtle,
+    Color? subtleHover,
+    Color? subtlePressed,
     Color? onSubtle,
     Color? text,
     Color? border,
   }) => MuiStatusColors(
     solid: solid ?? this.solid,
+    solidHover: solidHover ?? this.solidHover,
     onSolid: onSolid ?? this.onSolid,
     subtle: subtle ?? this.subtle,
+    subtleHover: subtleHover ?? this.subtleHover,
+    subtlePressed: subtlePressed ?? this.subtlePressed,
     onSubtle: onSubtle ?? this.onSubtle,
     text: text ?? this.text,
     border: border ?? this.border,
@@ -52,15 +64,28 @@ class MuiStatusColors with MuiValue {
   static MuiStatusColors lerp(MuiStatusColors a, MuiStatusColors b, double t) =>
       MuiStatusColors(
         solid: Color.lerp(a.solid, b.solid, t)!,
+        solidHover: Color.lerp(a.solidHover, b.solidHover, t)!,
         onSolid: Color.lerp(a.onSolid, b.onSolid, t)!,
         subtle: Color.lerp(a.subtle, b.subtle, t)!,
+        subtleHover: Color.lerp(a.subtleHover, b.subtleHover, t)!,
+        subtlePressed: Color.lerp(a.subtlePressed, b.subtlePressed, t)!,
         onSubtle: Color.lerp(a.onSubtle, b.onSubtle, t)!,
         text: Color.lerp(a.text, b.text, t)!,
         border: Color.lerp(a.border, b.border, t)!,
       );
 
   @override
-  List<Object?> get props => [solid, onSolid, subtle, onSubtle, text, border];
+  List<Object?> get props => [
+    solid,
+    solidHover,
+    onSolid,
+    subtle,
+    subtleHover,
+    subtlePressed,
+    onSubtle,
+    text,
+    border,
+  ];
 }
 
 @immutable
@@ -69,6 +94,7 @@ class MuiColors with MuiValue {
     required this.brightness,
     required this.background,
     required this.fillSubtle,
+    required this.fillTint,
     required this.fill,
     required this.fillHover,
     required this.fillPressed,
@@ -87,6 +113,7 @@ class MuiColors with MuiValue {
     required this.onAccent,
     required this.accentHover,
     required this.accentText,
+    required this.accentSoftSubtle,
     required this.accentSoft,
     required this.accentSoftHover,
     required this.accentSoftPressed,
@@ -112,6 +139,7 @@ class MuiColors with MuiValue {
   final Brightness brightness;
   final Color background;
   final Color fillSubtle;
+  final Color fillTint;
   final Color fill;
   final Color fillHover;
   final Color fillPressed;
@@ -130,6 +158,7 @@ class MuiColors with MuiValue {
   final Color onAccent;
   final Color accentHover;
   final Color accentText;
+  final Color accentSoftSubtle;
   final Color accentSoft;
   final Color accentSoftHover;
   final Color accentSoftPressed;
@@ -166,6 +195,7 @@ class MuiColors with MuiValue {
     Brightness? brightness,
     Color? background,
     Color? fillSubtle,
+    Color? fillTint,
     Color? fill,
     Color? fillHover,
     Color? fillPressed,
@@ -184,6 +214,7 @@ class MuiColors with MuiValue {
     Color? onAccent,
     Color? accentHover,
     Color? accentText,
+    Color? accentSoftSubtle,
     Color? accentSoft,
     Color? accentSoftHover,
     Color? accentSoftPressed,
@@ -208,6 +239,7 @@ class MuiColors with MuiValue {
     brightness: brightness ?? this.brightness,
     background: background ?? this.background,
     fillSubtle: fillSubtle ?? this.fillSubtle,
+    fillTint: fillTint ?? this.fillTint,
     fill: fill ?? this.fill,
     fillHover: fillHover ?? this.fillHover,
     fillPressed: fillPressed ?? this.fillPressed,
@@ -226,6 +258,7 @@ class MuiColors with MuiValue {
     onAccent: onAccent ?? this.onAccent,
     accentHover: accentHover ?? this.accentHover,
     accentText: accentText ?? this.accentText,
+    accentSoftSubtle: accentSoftSubtle ?? this.accentSoftSubtle,
     accentSoft: accentSoft ?? this.accentSoft,
     accentSoftHover: accentSoftHover ?? this.accentSoftHover,
     accentSoftPressed: accentSoftPressed ?? this.accentSoftPressed,
@@ -252,6 +285,7 @@ class MuiColors with MuiValue {
     brightness: t < 0.5 ? a.brightness : b.brightness,
     background: Color.lerp(a.background, b.background, t)!,
     fillSubtle: Color.lerp(a.fillSubtle, b.fillSubtle, t)!,
+    fillTint: Color.lerp(a.fillTint, b.fillTint, t)!,
     fill: Color.lerp(a.fill, b.fill, t)!,
     fillHover: Color.lerp(a.fillHover, b.fillHover, t)!,
     fillPressed: Color.lerp(a.fillPressed, b.fillPressed, t)!,
@@ -270,6 +304,7 @@ class MuiColors with MuiValue {
     onAccent: Color.lerp(a.onAccent, b.onAccent, t)!,
     accentHover: Color.lerp(a.accentHover, b.accentHover, t)!,
     accentText: Color.lerp(a.accentText, b.accentText, t)!,
+    accentSoftSubtle: Color.lerp(a.accentSoftSubtle, b.accentSoftSubtle, t)!,
     accentSoft: Color.lerp(a.accentSoft, b.accentSoft, t)!,
     accentSoftHover: Color.lerp(a.accentSoftHover, b.accentSoftHover, t)!,
     accentSoftPressed: Color.lerp(a.accentSoftPressed, b.accentSoftPressed, t)!,
@@ -297,6 +332,7 @@ class MuiColors with MuiValue {
     brightness,
     background,
     fillSubtle,
+    fillTint,
     fill,
     fillHover,
     fillPressed,
@@ -315,6 +351,7 @@ class MuiColors with MuiValue {
     onAccent,
     accentHover,
     accentText,
+    accentSoftSubtle,
     accentSoft,
     accentSoftHover,
     accentSoftPressed,

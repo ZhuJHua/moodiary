@@ -15,31 +15,43 @@ class MNoticeItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    return Row(
-      crossAxisAlignment: .start,
-      spacing: 12,
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: theme.colors.fill,
-            borderRadius: .circular(theme.radii.md),
-          ),
-          child: Icon(icon, size: 20, color: theme.colors.textMuted),
+    final colors = theme.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.accentSoft,
+        borderRadius: .circular(theme.radii.md),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: .start,
+          spacing: 12,
+          children: [
+            Icon(icon, size: 20, color: colors.onAccentSoft),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: .start,
+                mainAxisSize: .min,
+                children: [
+                  Text(
+                    title,
+                    style: theme.typography.titleSmall.withColor(
+                      colors.onAccentSoft,
+                    ),
+                  ),
+                  if (body != null)
+                    Text(
+                      body!,
+                      style: theme.typography.bodyMedium.withColor(
+                        colors.onAccentSoft,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: .start,
-            mainAxisSize: .min,
-            children: [
-              Text(title, style: theme.typography.titleSmall.text),
-              if (body != null)
-                Text(body!, style: theme.typography.bodyMedium.textMuted),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

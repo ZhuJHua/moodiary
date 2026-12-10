@@ -42,13 +42,13 @@ class MetaTile<T> extends StatelessWidget {
           maxLines: 1,
           overflow: .ellipsis,
           style: selected
-              ? context.theme.typography.titleMedium.onSelected
+              ? context.theme.typography.titleMedium.onAccentSoft
               : context.theme.typography.titleMedium.text,
         ),
         subtitleWidget: Text(
           subtitle,
           style: selected
-              ? context.theme.typography.labelSmall.onSelected
+              ? context.theme.typography.labelSmall.onAccentSoft
               : context.theme.typography.labelSmall.textMuted,
         ),
         trailing:

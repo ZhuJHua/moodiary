@@ -16,44 +16,45 @@ Future<void> _pump(WidgetTester tester, MuiDensity density, Widget child) =>
 
 void main() {
   for (final brightness in Brightness.values) {
-    testWidgets('$brightness select mark: off is a hairline ring', (
-      tester,
-    ) async {
-      Future<BoxDecoration> pump(bool selected) async {
-        await tester.pumpWidget(
-          MuiTestApp(
+    testWidgets(
+      '$brightness select mark uses a neutral edge and accent check',
+      (tester) async {
+        for (final highContrast in [false, true]) {
+          final theme = buildMuiTheme(
             brightness: brightness,
-            home: Center(
-              child: SizedBox.square(
-                dimension: 22,
-                child: MSelectMark(selected: selected),
+            accent: MuiAccent.amber,
+            contrastLevel: highContrast ? 1 : 0,
+          );
+          for (final selected in [false, true]) {
+            await tester.pumpWidget(
+              MuiTestApp(
+                theme: theme,
+                highContrast: highContrast,
+                home: Center(child: MSelectMark(selected: selected)),
               ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        return tester
-                .widget<AnimatedContainer>(find.byType(AnimatedContainer))
-                .decoration!
-            as BoxDecoration;
-      }
-
-      final colors = buildMuiTheme(brightness: brightness).colors;
-      final off = await pump(false);
-      expect(off.color, isNull);
-      expect((off.border! as Border).top.color, colors.divider);
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(highContrast: true);
-      addTearDown(
-        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
-      );
-      final contrasted = await pump(false);
-      expect((contrasted.border! as Border).top.color, colors.border);
-      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
-      final on = await pump(true);
-      expect(on.color, colors.accent);
-      expect((on.border! as Border).top.color, colors.accent);
-    });
+            );
+            await tester.pumpAndSettle();
+            final mark = tester.widget<AnimatedContainer>(
+              find.descendant(
+                of: find.byType(MSelectMark),
+                matching: find.byType(AnimatedContainer),
+              ),
+            );
+            final decoration = mark.decoration! as BoxDecoration;
+            final check = find.byIcon(LucideIcons.check);
+            if (selected) {
+              expect(decoration.color, theme.colors.accent);
+              expect(decoration.border, isNull);
+              expect(tester.widget<Icon>(check).color, theme.colors.onAccent);
+            } else {
+              expect(decoration.color, isNull);
+              expect(decoration.border, Border.all(color: theme.colors.border));
+              expect(check, findsNothing);
+            }
+          }
+        }
+      },
+    );
   }
 
   testWidgets(
@@ -84,35 +85,65 @@ void main() {
     },
   );
 
-  testWidgets('outlined button attenuates the supplied Radix ink', (
-    tester,
-  ) async {
-    final ink = radixBlue.light.alpha[10];
-    await _pump(
-      tester,
-      const MuiDensity.touch(),
-      MButton(
-        label: 'Edit',
-        variant: .outlined,
-        foregroundColor: ink,
-        onPressed: () {},
-      ),
-    );
-    final target = find.descendant(
-      of: find.byType(MButton),
-      matching: find.byType(MInkWell),
-    );
-    final button = tester.widget<MInkWell>(target);
-    final states = tester.element(target).theme.states;
-    expect(
-      button.overlayColor,
-      ink.withValues(alpha: ink.a * states.pressedOpacity),
-    );
-    expect(
-      (button.shape! as RoundedRectangleBorder).side.color,
-      ink.withValues(alpha: ink.a * .5),
-    );
-  });
+  testWidgets(
+    'media overlay buttons preserve their explicit fill and pressed overlay',
+    (tester) async {
+      const glyph = Icon(LucideIcons.play);
+      for (final button in [
+        MIconButton(icon: glyph, tone: .overlay, onPressed: () {}),
+        MCircleButton(icon: glyph, tone: .overlay, onPressed: () {}),
+      ]) {
+        await _pump(tester, const MuiDensity.touch(), button);
+        final target = find.byType(MInkWell);
+        final ink = tester.widget<MInkWell>(target);
+        final theme = tester.element(target).theme;
+        final colors = theme.colors;
+        final (fill, fg) = button is MIconButton
+            ? (colors.scrim.withValues(alpha: .54), colors.onMedia)
+            : (colors.overlay, colors.text);
+        expect(
+          (ink.child as DecoratedBox).decoration,
+          isA<ShapeDecoration>().having((d) => d.color, 'fill', fill),
+        );
+        expect(
+          ink.overlayColor,
+          fg.withValues(alpha: theme.states.pressedOpacity),
+        );
+        expect(IconTheme.of(tester.element(find.byWidget(glyph))).color, fg);
+      }
+    },
+  );
+
+  testWidgets(
+    'outlined button preserves its explicit foreground and border tint',
+    (tester) async {
+      final ink = radixBlue.light.alpha[10];
+      await _pump(
+        tester,
+        const MuiDensity.touch(),
+        MButton(
+          label: 'Edit',
+          variant: .outlined,
+          foregroundColor: ink,
+          onPressed: () {},
+        ),
+      );
+      final target = find.descendant(
+        of: find.byType(MButton),
+        matching: find.byType(MInkWell),
+      );
+      final button = tester.widget<MInkWell>(target);
+      expect(button.overlayColor, isNull);
+      expect(
+        DefaultTextStyle.of(tester.element(find.text('Edit'))).style.color,
+        ink,
+      );
+      expect(
+        (button.shape! as RoundedRectangleBorder).side.color,
+        ink.withValues(alpha: ink.a * .5),
+      );
+    },
+  );
 
   testWidgets('slider steps, clamps and announces formatted values', (
     tester,
@@ -484,60 +515,173 @@ void main() {
           tone != .plain,
         ),
       for (final tone in MCircleButtonTone.values)
-        (MCircleButton(icon: const Icon(LucideIcons.plus), tone: tone), true),
+        (
+          MCircleButton(icon: const Icon(LucideIcons.plus), tone: tone),
+          tone != .plain,
+        ),
     ]) {
       await _pump(tester, const MuiDensity.touch(), button);
       await tester.pumpAndSettle();
-      final decoration =
-          tester
-                  .widget<AnimatedContainer>(find.byType(AnimatedContainer))
-                  .decoration!
-              as ShapeDecoration;
-      expect(decoration.color!.a > 0, filled, reason: '$button');
+      final ink = tester.widget<MInkWell>(find.byType(MInkWell));
+      final color =
+          ink.backgroundColor ??
+          ((ink.child as DecoratedBox).decoration as ShapeDecoration).color!;
+      expect(color.a > 0, filled, reason: '$button');
     }
   });
 
   for (final brightness in Brightness.values) {
     testWidgets(
-      'neutral filled button reacts to hover and press in $brightness',
+      '$brightness buttons paint the variant fill on hover and press',
       (tester) async {
-        final theme = buildMuiTheme(brightness: brightness);
-        await tester.pumpWidget(
-          MuiTestApp(
-            theme: theme,
-            home: Center(
-              child: MButton(label: 'Action', onPressed: () {}),
+        final theme = buildMuiTheme(brightness: brightness, accent: .blue);
+        final c = theme.colors;
+        final d = c.danger;
+        const clear = MColors.transparent;
+        const icon = Icon(LucideIcons.plus);
+        Future<void> check(
+          Widget button,
+          Color rest,
+          Color hover,
+          Color pressed,
+          Color foreground,
+        ) async {
+          await tester.pumpWidget(
+            MuiTestApp(
+              theme: theme,
+              home: Center(child: button),
             ),
+          );
+          await tester.pumpAndSettle();
+          final ink = find.byType(MInkWell);
+          final surface = find.descendant(
+            of: ink,
+            matching: find.byType(ColoredBox),
+          );
+          Color fill() => tester.widget<ColoredBox>(surface).color;
+          expect(fill(), rest);
+          expect(
+            IconTheme.of(tester.element(find.byWidget(icon))).color,
+            foreground,
+          );
+          final mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await mouse.addPointer(location: tester.getCenter(ink));
+          await tester.pumpAndSettle();
+          expect(fill(), hover);
+          await mouse.removePointer();
+          await tester.pumpAndSettle();
+          expect(fill(), rest);
+          final touch = await tester.startGesture(tester.getCenter(ink));
+          await tester.pumpAndSettle();
+          expect(fill(), pressed);
+          await touch.up();
+          await tester.pumpAndSettle();
+          expect(fill(), rest);
+        }
+
+        for (final (variant, rest, hover, pressed, fg) in [
+          (
+            MButtonVariant.filled,
+            c.accent,
+            c.accentHover,
+            c.accentHover,
+            c.onAccent,
           ),
-        );
-        final button = find.byType(MButton);
-        final surface = find.descendant(
-          of: button,
-          matching: find.byType(DecoratedBox),
-        );
-        Color? fill() =>
-            (tester.widget<DecoratedBox>(surface).decoration as ShapeDecoration)
-                .color;
-        final idle = fill();
-        expect(idle, theme.colors.accent);
-
-        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        await mouse.addPointer(location: const Offset(1, 1));
-        await mouse.moveTo(tester.getCenter(button));
-        await tester.pumpAndSettle();
-        expect(fill(), theme.colors.accentHover);
-        expect(fill(), isNot(idle));
-        await mouse.removePointer();
-        await tester.pumpAndSettle();
-        expect(fill(), idle);
-
-        final touch = await tester.startGesture(tester.getCenter(button));
-        await tester.pumpAndSettle();
-        expect(fill(), theme.colors.accentHover);
-        expect(fill(), isNot(idle));
-        await touch.up();
-        await tester.pumpAndSettle();
-        expect(fill(), idle);
+          (
+            MButtonVariant.tonal,
+            c.accentSoft,
+            c.accentSoftHover,
+            c.accentSoftPressed,
+            c.onAccentSoft,
+          ),
+          (
+            MButtonVariant.outlined,
+            clear,
+            c.accentSoftSubtle,
+            c.accentSoft,
+            c.accentText,
+          ),
+          (
+            MButtonVariant.plain,
+            clear,
+            c.accentSoft,
+            c.accentSoftHover,
+            c.accentText,
+          ),
+          (MButtonVariant.danger, clear, d.subtle, d.subtleHover, d.text),
+          (
+            MButtonVariant.dangerFilled,
+            d.solid,
+            d.solidHover,
+            d.solidHover,
+            d.onSolid,
+          ),
+        ]) {
+          await check(
+            MButton(
+              variant: variant,
+              label: 'Action',
+              icon: icon,
+              onPressed: () {},
+            ),
+            rest,
+            hover,
+            pressed,
+            fg,
+          );
+          if (variant == .outlined) {
+            final shape =
+                tester.widget<MInkWell>(find.byType(MInkWell)).shape!
+                    as RoundedRectangleBorder;
+            expect(
+              shape.side,
+              BorderSide(color: c.accentBorderHover, width: theme.borders.thin),
+            );
+          }
+        }
+        for (final (tone, circleTone, rest, hover, pressed, fg) in [
+          (
+            MIconButtonTone.filled,
+            MCircleButtonTone.filled,
+            c.accent,
+            c.accentHover,
+            c.accentHover,
+            c.onAccent,
+          ),
+          (
+            MIconButtonTone.tonal,
+            MCircleButtonTone.tonal,
+            c.fill,
+            c.fillHover,
+            c.fillPressed,
+            c.textMuted,
+          ),
+          (
+            MIconButtonTone.plain,
+            MCircleButtonTone.plain,
+            clear,
+            c.fill,
+            c.fillHover,
+            c.textMuted,
+          ),
+        ]) {
+          await check(
+            MIconButton(tone: tone, icon: icon, onPressed: () {}),
+            rest,
+            hover,
+            pressed,
+            fg,
+          );
+          await check(
+            MCircleButton(tone: circleTone, icon: icon, onPressed: () {}),
+            rest,
+            hover,
+            pressed,
+            fg,
+          );
+        }
       },
     );
   }

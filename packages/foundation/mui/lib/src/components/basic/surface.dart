@@ -84,11 +84,19 @@ class MSurface extends StatelessWidget {
         };
     final duration = context.motion(theme.motion.themeSwitch);
     Widget body = Padding(padding: padding, child: child);
-    if (onTap != null || onLongPress != null) {
+    final interactive = onTap != null || onLongPress != null;
+    if (interactive) {
       body = MInkWell(
         borderRadius: corners,
         onTap: onTap,
         onLongPress: onLongPress,
+        backgroundColor: fill,
+        hoverColor: fill == colors.fill
+            ? colors.fillHover
+            : Color.alphaBlend(colors.fill, fill),
+        pressedColor: fill == colors.fill
+            ? colors.fillPressed
+            : Color.alphaBlend(colors.fillHover, fill),
         child: ConstrainedBox(
           constraints: BoxConstraints(
             minWidth: theme.density.hitTarget,
@@ -129,7 +137,7 @@ class MSurface extends StatelessWidget {
           }
           if (elevation != 0) {
             return PhysicalModel(
-              color: fill,
+              color: interactive ? MColors.transparent : fill,
               shadowColor: shadowColor ?? colors.shadow,
               elevation: elevation,
               borderRadius: radius,
@@ -139,7 +147,7 @@ class MSurface extends StatelessWidget {
           }
           return DecoratedBox(
             decoration: BoxDecoration(
-              color: fill,
+              color: interactive ? null : fill,
               borderRadius: radius,
               boxShadow: _floating ? theme.elevations.high : null,
             ),

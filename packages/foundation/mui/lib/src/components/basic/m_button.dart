@@ -32,18 +32,51 @@ class MButton extends StatelessWidget {
     final colors = theme.colors;
     final density = theme.density;
     final height = size.heightFor(density);
-    final (fill, ink) = switch (variant) {
-      .filled => (colors.accent, colors.onAccent),
-      .tonal => (colors.selected, colors.onSelected),
-      .danger => (MColors.transparent, colors.danger.text),
-      .dangerFilled => (colors.danger.solid, colors.danger.onSolid),
-      .outlined || .plain => (MColors.transparent, colors.text),
+    final danger = colors.danger;
+    final (fill, hover, pressed, ink) = switch (variant) {
+      .filled => (
+        colors.accent,
+        colors.accentHover,
+        colors.accentHover,
+        colors.onAccent,
+      ),
+      .tonal => (
+        colors.accentSoft,
+        colors.accentSoftHover,
+        colors.accentSoftPressed,
+        colors.onAccentSoft,
+      ),
+      .outlined => (
+        MColors.transparent,
+        colors.accentSoftSubtle,
+        colors.accentSoft,
+        colors.accentText,
+      ),
+      .plain => (
+        MColors.transparent,
+        colors.accentSoft,
+        colors.accentSoftHover,
+        colors.accentText,
+      ),
+      .danger => (
+        MColors.transparent,
+        danger.subtle,
+        danger.subtleHover,
+        danger.text,
+      ),
+      .dangerFilled => (
+        danger.solid,
+        danger.solidHover,
+        danger.solidHover,
+        danger.onSolid,
+      ),
     };
     final outlineInk = foregroundColor;
     return _ButtonTarget(
       onPressed: busy ? null : onPressed,
       fill: fill,
-      activeFill: variant == .filled ? theme.colors.accentHover : null,
+      hoverFill: hover,
+      pressedFill: pressed,
       fillWhenDisabled: variant != .plain && variant != .danger,
       ink: foregroundColor ?? ink,
       shape: RoundedRectangleBorder(
@@ -51,7 +84,7 @@ class MButton extends StatelessWidget {
         side: variant == .outlined && onPressed != null && !busy
             ? BorderSide(
                 color: outlineInk == null
-                    ? colors.divider
+                    ? colors.accentBorderHover
                     : outlineInk.withValues(alpha: outlineInk.a * 0.5),
                 width: theme.borders.thin,
               )
@@ -121,20 +154,47 @@ class MIconButton extends StatelessWidget {
         (density.mode == .pointer
             ? MIconButtonShape.square
             : MIconButtonShape.circle);
-    final (fill, ink) = switch (tone) {
-      .filled => (colors.accent, colors.onAccent),
-      .tonal => (colors.selected, colors.onSelected),
-      .plain => (MColors.transparent, scope?.color ?? colors.textMuted),
-      .overlay => (colors.scrim.withValues(alpha: 0.54), theme.colors.onMedia),
+    final (fill, hover, pressed, ink) = switch (tone) {
+      .filled => (
+        colors.accent,
+        colors.accentHover,
+        colors.accentHover,
+        colors.onAccent,
+      ),
+      .tonal => (
+        colors.fill,
+        colors.fillHover,
+        colors.fillPressed,
+        colors.textMuted,
+      ),
+      .plain => (
+        MColors.transparent,
+        colors.fill,
+        colors.fillHover,
+        scope?.color ?? colors.textMuted,
+      ),
+      .overlay => (
+        colors.scrim.withValues(alpha: 0.54),
+        null,
+        null,
+        colors.onMedia,
+      ),
     };
+    final foreground = foregroundColor ?? ink;
     final button = _ButtonTarget(
       onPressed: onPressed,
       onLongPress: onLongPress,
       minimumHitSize: diameter == null ? 0 : 44,
       fill: fill,
-      activeFill: tone == .filled ? theme.colors.accentHover : null,
+      hoverFill: hover,
+      pressedFill: pressed,
+      overlayColor: tone == .overlay
+          ? foreground.withValues(
+              alpha: foreground.a * theme.states.pressedOpacity,
+            )
+          : null,
       fillWhenDisabled: tone != .plain,
-      ink: foregroundColor ?? ink,
+      ink: foreground,
       iconSize: scope?.iconSize,
       shape: outline == .circle
           ? const CircleBorder()
@@ -165,7 +225,9 @@ class _ButtonTarget extends StatelessWidget {
     this.onLongPress,
     this.minimumHitSize = 0,
     required this.fill,
-    this.activeFill,
+    required this.hoverFill,
+    required this.pressedFill,
+    this.overlayColor,
     required this.fillWhenDisabled,
     required this.ink,
     this.iconSize,
@@ -178,7 +240,7 @@ class _ButtonTarget extends StatelessWidget {
   final Color fill, ink;
   final double? iconSize;
 
-  final Color? activeFill;
+  final Color? hoverFill, pressedFill, overlayColor;
   final bool fillWhenDisabled;
   final ShapeBorder shape;
   final Widget child;
@@ -192,13 +254,11 @@ class _ButtonTarget extends StatelessWidget {
       shape: shape,
       onTap: onPressed,
       onLongPress: onLongPress,
-      overlayColor: foreground.withValues(
-        alpha: foreground.a * theme.states.pressedOpacity,
-      ),
+      overlayColor: overlayColor,
       fill: fill,
       fillWhenDisabled: fillWhenDisabled,
-      activeFill: activeFill,
-      duration: context.motion(theme.motion.fast),
+      hoverFill: hoverFill,
+      pressedFill: pressedFill,
       child: IconTheme.merge(
         data: IconThemeData(
           color: foreground,

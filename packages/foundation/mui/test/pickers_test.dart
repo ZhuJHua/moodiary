@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
@@ -60,6 +61,26 @@ void main() {
       expect(start.flagsCollection.isButton, isTrue);
       expect(tester.getSemantics(find.text('5')).label, contains('End date'));
       expect(tester.getSemantics(find.text('3')).label, contains('In range'));
+      final day = find.text('3');
+      final colors = tester.element(day).theme.colors;
+      Iterable<BoxDecoration> decorations() => tester
+          .widgetList<DecoratedBox>(
+            find.ancestor(of: day, matching: find.byType(DecoratedBox)),
+          )
+          .map((box) => box.decoration)
+          .whereType<BoxDecoration>();
+      expect(
+        decorations().firstWhere((d) => d.gradient != null).gradient!.colors,
+        [colors.accentSoft, colors.accentSoft],
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(day));
+      await tester.pump();
+      expect(
+        decorations().firstWhere((d) => d.shape == BoxShape.circle).color,
+        colors.fill,
+      );
+      await mouse.removePointer();
       expect(
         tester.getSemantics(find.text('1')).flagsCollection.isEnabled ==
             .isFalse,
@@ -339,7 +360,12 @@ void main() {
             .isTrue,
         isTrue,
       );
-      expect(borderOf('16'), isNotNull);
+      final ring = borderOf('16')! as Border;
+      final theme = tester.element(find.text('16')).theme;
+      expect(
+        ring.top,
+        BorderSide(color: theme.colors.focus, width: theme.borders.focusRing),
+      );
 
       // Selecting with a pointer hides the painted focus ring while keeping semantic focus.
       await _tap(tester, '17');

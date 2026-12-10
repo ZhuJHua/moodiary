@@ -3,7 +3,6 @@ basic/alert.dart: SizedBox(height: 16) #1
 basic/alert.dart: SizedBox(height: 20) #1
 basic/alert.dart: SizedBox(height: 8) #1
 basic/alert.dart: SizedBox(height: 8) #2
-basic/notice_item.dart: Container(height: 36) #1
 basic/sheet.dart: SizedBox(height: 16) #1
 common/chip_bar.dart: AnimatedContainer(height: 7) #1
 common/heatmap.dart: Container(height: 10) #1

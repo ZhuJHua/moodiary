@@ -5,6 +5,62 @@ import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
 void main() {
+  testWidgets(
+    'selected row paints soft accent and supplies text and icon defaults',
+    (tester) async {
+      await tester.pumpWidget(
+        MuiTestApp(
+          accent: MuiAccent.blue,
+          density: const MuiDensity.pointer(),
+          home: Center(
+            child: MListTile(
+              titleWidget: const Row(children: [Text('Title')]),
+              subtitle: 'Description',
+              trailing: const Text('Value'),
+              leading: const Icon(LucideIcons.cloud),
+              selected: true,
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+      final title = tester.element(find.text('Title'));
+      final colors = title.theme.colors;
+      expect(DefaultTextStyle.of(title).style.color, colors.onAccentSoft);
+      expect(
+        DefaultTextStyle.of(tester.element(find.text('Value'))).style.color,
+        colors.onAccentSoft,
+      );
+      expect(
+        tester.widget<Text>(find.text('Description')).style?.color,
+        colors.onAccentSoft,
+      );
+      expect(
+        IconTheme.of(tester.element(find.byIcon(LucideIcons.cloud))).color,
+        colors.onAccentSoft,
+      );
+      final tile = find.byType(MListTile);
+      Iterable<Color> backgrounds() => tester
+          .widgetList<ColoredBox>(
+            find.descendant(of: tile, matching: find.byType(ColoredBox)),
+          )
+          .map((box) => box.color);
+      expect(backgrounds(), [colors.accentSoft]);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      addTearDown(mouse.removePointer);
+      final position = tester.getCenter(find.text('Title'));
+      await mouse.moveTo(position);
+      await tester.pumpAndSettle();
+      expect(backgrounds(), [colors.fill]);
+      await mouse.down(position);
+      await tester.pumpAndSettle();
+      expect(backgrounds(), [colors.fillHover]);
+      await mouse.up();
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('pressing and holding the row invokes only the long press', (
     tester,
   ) async {
@@ -260,10 +316,43 @@ void main() {
     expect(radioDecoration('Option 2').border, isNull);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    expect(radioDecoration('Option 2').border, isNotNull);
+    final colors = tester.element(find.text('Option 2')).theme.colors;
+    expect(radioDecoration('Option 2').border?.top.color, colors.focus);
+    expect(
+      tester.widget<Text>(find.text('Option 2')).style?.color,
+      colors.onAccent,
+    );
+    expect(
+      tester.widget<Icon>(find.byIcon(LucideIcons.check)).color,
+      colors.onAccent,
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('Option 1')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.text('Option 1')).style?.color,
+      colors.onAccent,
+    );
+    expect(
+      tester.widget<Text>(find.text('Option 2')).style?.color,
+      colors.text,
+    );
+    expect(radioDecoration('Option 2').border, isNull);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pump();
     expect(changes, [2, 1]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.text('Option 1')).style?.color,
+      colors.text,
+    );
+    expect(
+      tester.widget<Text>(find.text('Option 2')).style?.color,
+      colors.onAccent,
+    );
     // Tapping clears focus-visible and suppresses the ring.
     await tester.tap(find.text('Option 1'));
     await tester.pump();

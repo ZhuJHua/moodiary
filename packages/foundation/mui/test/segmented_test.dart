@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
-import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 enum _Range { week, month, year }
@@ -15,6 +14,7 @@ Future<void> _pump(
   return tester.pumpWidget(
     MuiTestApp(
       brightness: brightness,
+      accent: MuiAccent.indigo,
       home: MScaffold(
         body: MSegmentedControl<_Range>(
           selected: selected,
@@ -96,7 +96,7 @@ void main() {
           brightness: brightness,
           onChanged: (_) {},
         );
-        final gray = brightness == .dark ? radixGray.dark : radixGray.light;
+        final theme = tester.element(find.byType(MSegmentGroup)).theme;
         final track = tester.widget<Container>(
           find
               .descendant(
@@ -111,11 +111,36 @@ void main() {
             matching: find.byType(DecoratedBox),
           ),
         );
-        expect((track.decoration! as BoxDecoration).color, gray.alpha[2]);
-        expect(
-          (thumb.decoration as BoxDecoration).color,
-          brightness == .dark ? gray.alpha[2] : MColors.white,
+        expect((track.decoration! as BoxDecoration).color, theme.colors.fill);
+        final indicator = thumb.decoration as BoxDecoration;
+        expect(indicator.color, theme.colors.thumb);
+        expect(indicator.boxShadow, theme.elevations.low);
+        final week = find.ancestor(
+          of: find.text('周'),
+          matching: find.byType(MSegment),
         );
+        final mouse = await tester.createGesture(kind: .mouse);
+        await mouse.addPointer(location: tester.getCenter(week));
+        await tester.pumpAndSettle();
+        expect(week, paints..rect(color: theme.colors.fillTint));
+        await mouse.moveTo(tester.getCenter(find.text('年')));
+        await tester.pumpAndSettle();
+        expect(week, isNot(paints..rect(color: theme.colors.fillTint)));
+        await mouse.removePointer();
+        await _pump(tester, selected: .month, brightness: brightness);
+        await tester.pumpAndSettle();
+        final disabled =
+            tester
+                    .widget<DecoratedBox>(
+                      find.descendant(
+                        of: find.byType(AnimatedAlign),
+                        matching: find.byType(DecoratedBox),
+                      ),
+                    )
+                    .decoration
+                as BoxDecoration;
+        expect(disabled.color, theme.colors.fill);
+        expect(disabled.boxShadow, isNull);
       },
     );
   }
@@ -223,10 +248,19 @@ void main() {
           (boxes.first.decoration! as BoxDecoration).borderRadius,
           BorderRadius.circular(outer),
         );
+        final segment = tester.widget<MInkWell>(
+          find.descendant(
+            of: find.byType(MSegment),
+            matching: find.byType(MInkWell),
+          ),
+        );
         expect(
-          (boxes.last.decoration! as BoxDecoration).borderRadius,
+          segment.borderRadius,
           BorderRadius.circular(outer - (density.mode == .pointer ? 2 : 4)),
         );
+        final label = tester.element(find.text('Mon'));
+        expect(segment.backgroundColor, label.theme.colors.selected);
+        expect(DefaultTextStyle.of(label).style.color, label.theme.colors.text);
       }
     });
   }

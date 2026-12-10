@@ -1,4 +1,5 @@
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/basic/option_highlight.dart';
 import 'package:mui/src/components/basic/switch.dart' show MSwitchState;
 
 const double _kHorizontalPadding = 16;
@@ -39,9 +40,8 @@ class MListHeader extends StatelessWidget {
 
 Widget? _asText(String? text, Widget? widget, TextStyle style) =>
     switch (widget) {
-      Text(style: null) => DefaultTextStyle.merge(style: style, child: widget),
       null => text == null ? null : Text(text, style: style),
-      _ => widget,
+      _ => DefaultTextStyle.merge(style: style, child: widget),
     };
 
 class MListDivider extends StatelessWidget {
@@ -222,13 +222,26 @@ class MListTile extends StatelessWidget {
     void menu(Offset position) =>
         MMenu.showAt(context, position, entries: contextMenu);
 
-    final fg = selected ? theme.colors.onSelected : null;
-    final titleStyle = selected
-        ? theme.typography.bodyLarge.emphasized.onSelected
-        : theme.typography.bodyLarge.text;
-    final subtitleStyle = selected
-        ? theme.typography.bodyMedium.onSelected
-        : theme.typography.bodyMedium.textMuted;
+    final colors = theme.colors;
+    final optionHighlight = OptionHighlight.of(context);
+    final highlighted = optionHighlight == true;
+    final fg = highlighted
+        ? colors.onAccent
+        : selected
+        ? colors.onAccentSoft
+        : null;
+    final background = highlighted
+        ? colors.accent
+        : selected
+        ? colors.accentSoft
+        : null;
+    final titleRole = theme.typography.bodyLarge;
+    final titleStyle = (selected ? titleRole.emphasized : titleRole).withColor(
+      fg ?? colors.text,
+    );
+    final subtitleStyle = theme.typography.bodyMedium.withColor(
+      fg ?? colors.textMuted,
+    );
 
     final heading = _asText(title, titleWidget, titleStyle)!;
     final detail = _asText(subtitle, subtitleWidget, subtitleStyle);
@@ -287,7 +300,12 @@ class MListTile extends StatelessWidget {
       child: Align(alignment: .centerLeft, child: row),
     );
 
-    if (selected) row = ColoredBox(color: theme.colors.selected, child: row);
+    if (fg != null) {
+      row = DefaultTextStyle.merge(
+        style: DefaultTextStyle.of(context).style.copyWith(color: fg),
+        child: row,
+      );
+    }
 
     final radius = pointer
         ? MuiRadius.inside(
@@ -298,9 +316,12 @@ class MListTile extends StatelessWidget {
 
     if (tap != null || onLongPress != null || contextMenu.isNotEmpty) {
       row = MInkWell(
+        backgroundColor: background,
+        hoverColor: highlighted ? colors.accent : colors.fill,
+        pressedColor: highlighted ? colors.accent : colors.fillHover,
         semanticButton: semanticButton,
         enabled: !busy,
-        focusIndicator: .inset,
+        focusIndicator: optionHighlight == false ? .none : .inset,
         onSecondaryTapAt: contextMenu.isEmpty ? null : menu,
         onLongPressStart: contextMenu.isEmpty
             ? null
@@ -311,8 +332,9 @@ class MListTile extends StatelessWidget {
         borderRadius: radius,
         child: row,
       );
-    } else if (radius != null) {
-      row = ClipRRect(borderRadius: radius, child: row);
+    } else {
+      if (background != null) row = ColoredBox(color: background, child: row);
+      if (radius != null) row = ClipRRect(borderRadius: radius, child: row);
     }
     if (_switch) {
       row = MergeSemantics(child: row);
@@ -372,40 +394,47 @@ class _RadioTileState<T> extends State<_RadioTile<T>> {
     final theme = context.theme;
     final registry = RadioGroup.maybeOf<T>(context);
     return MergeSemantics(
-      child: RawRadio<T>(
-        value: widget.value,
-        focusNode: _focus,
-        autofocus: false,
-        toggleable: false,
-        enabled: widget.enabled,
-        groupRegistry: registry,
-        mouseCursor: WidgetStatePropertyAll(
-          widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        ),
-        builder: (context, state) => DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: MuiRadius.sm,
-            border:
+      child: OptionHighlight(
+        enabled: widget.enabled && registry != null,
+        child: RawRadio<T>(
+          value: widget.value,
+          focusNode: _focus,
+          autofocus: false,
+          toggleable: false,
+          enabled: widget.enabled,
+          groupRegistry: registry,
+          mouseCursor: WidgetStatePropertyAll(
+            widget.enabled
+                ? SystemMouseCursors.click
+                : SystemMouseCursors.basic,
+          ),
+          builder: (context, state) {
+            final focused =
                 state.states.contains(WidgetState.focused) &&
-                    MInputScope.focusVisibleOf(context)
-                ? Border.all(
-                    color: theme.colors.focus,
-                    width: theme.borders.focusRing,
-                  )
-                : null,
-            color: state.states.contains(WidgetState.hovered)
-                ? theme.colors.text.withValues(alpha: theme.states.hoverOpacity)
-                : MColors.transparent,
-          ),
-          child: Opacity(
-            opacity: widget.enabled ? 1 : theme.states.disabledOpacity,
-            child: MListTile(
-              title: widget.title,
-              subtitleWidget: widget.subtitle,
-              // The enclosing Opacity already dims the disabled row once.
-              leading: MSelectMark(selected: state.value == true),
-            ),
-          ),
+                MInputScope.focusVisibleOf(context);
+            final highlighted = OptionHighlight.of(context)!;
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: MuiRadius.sm,
+                border: focused && highlighted
+                    ? Border.all(
+                        color: theme.colors.focus,
+                        width: theme.borders.focusRing,
+                      )
+                    : null,
+              ),
+              child: Opacity(
+                opacity: widget.enabled ? 1 : theme.states.disabledOpacity,
+                child: MListTile(
+                  title: widget.title,
+                  subtitleWidget: widget.subtitle,
+                  leading: highlighted
+                      ? OptionMark(selected: state.value == true)
+                      : MSelectMark(selected: state.value == true),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

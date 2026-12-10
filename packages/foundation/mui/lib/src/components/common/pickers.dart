@@ -336,7 +336,7 @@ class _CalendarState extends State<_Calendar> {
     ].join(', ');
     final focused = date == cursor && focus.hasFocus;
     final showFocusRing = focused && MInputScope.focusVisibleOf(context);
-    final band = colors.selected;
+    final band = colors.accentSoft;
     return Semantics(
       label: label,
       button: true,
@@ -372,13 +372,11 @@ class _CalendarState extends State<_Calendar> {
                 color: active
                     ? colors.accent
                     : hovered == date
-                    ? colors.text.withValues(
-                        alpha: context.theme.states.hoverOpacity,
-                      )
+                    ? colors.fill
                     : null,
                 border: showFocusRing
                     ? Border.all(
-                        color: active ? colors.onAccent : colors.focus,
+                        color: colors.focus,
                         width: context.theme.borders.focusRing,
                       )
                     : null,

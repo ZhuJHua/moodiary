@@ -1,12 +1,12 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
-import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 Future<void> _pump(WidgetTester tester, MChip chip, {double scale = 1}) =>
     tester.pumpWidget(
       MuiTestApp(
+        accent: .blue,
         textScaler: TextScaler.linear(scale),
         home: Center(child: chip),
       ),
@@ -35,7 +35,7 @@ void main() {
       final chip = find.byType(MChip);
       final bounds = tester.getRect(chip);
       final surface = tester.getRect(
-        find.descendant(of: chip, matching: find.byType(DecoratedBox)).first,
+        find.descendant(of: chip, matching: find.byType(MInkWell)).first,
       );
       expect(surface.height, pointer ? 24 : 32);
       expect(bounds.height, pointer ? 24 : 48);
@@ -68,37 +68,42 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     final chip = find.byType(MChip);
-    ShapeDecoration decoration() =>
-        tester
-                .widget<DecoratedBox>(
-                  find.descendant(
-                    of: chip,
-                    matching: find.byType(DecoratedBox),
-                  ),
-                )
-                .decoration
-            as ShapeDecoration;
-    Color? fill() => decoration().color;
-    Color? outline() {
-      final side = (decoration().shape as StadiumBorder).side;
-      return side == BorderSide.none ? null : side.color;
-    }
-
+    MInkWell ink() => tester.widget<MInkWell>(find.byType(MInkWell));
+    Color? fill() => tester
+        .widget<ColoredBox>(
+          find.descendant(of: chip, matching: find.byType(ColoredBox)),
+        )
+        .color;
     var taps = 0;
     void tap() => taps++;
     await _pump(tester, MChip(label: 'Travel', onTap: tap));
     final colors = tester.element(chip).theme.colors;
     final width = tester.getSize(chip).width;
-    expect(fill(), radixGray.light.alpha[2]);
-    expect(outline(), isNull);
+    expect(fill(), colors.fill);
+    expect(
+      (ink().hoverColor, ink().pressedColor),
+      (colors.fillHover, colors.fillPressed),
+    );
     await tester.tap(chip);
     expect(taps, 1);
+    await tester.pumpAndSettle();
     await _pump(tester, MChip(label: 'Travel', selected: true, onTap: tap));
-    expect(fill(), colors.selected);
-    expect(outline(), colors.textMuted);
+    expect(fill(), colors.accentSoft);
+    expect(
+      (ink().hoverColor, ink().pressedColor),
+      (colors.accentSoftHover, colors.accentSoftPressed),
+    );
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('Travel'))).style.color,
+      colors.onAccentSoft,
+    );
     expect(tester.getSize(chip).width, width);
     await _pump(tester, MChip(label: 'Create', variant: .ghost, onTap: tap));
     expect(fill(), MColors.transparent);
+    expect(
+      (ink().hoverColor, ink().pressedColor),
+      (colors.fill, colors.fillHover),
+    );
     expect(
       find.semantics.byLabel('Create').evaluate().single,
       isSemantics(hasSelectedState: false),
@@ -192,6 +197,62 @@ void main() {
       );
     }
   });
+
+  testWidgets(
+    'chip bar uses accent soft for the selection and retains the category dot',
+    (tester) async {
+      const category = Color(0xFF00AB55);
+      await tester.pumpWidget(
+        MuiTestApp(
+          accent: .violet,
+          home: Center(
+            child: MChipBar<int>(
+              selected: 1,
+              onSelected: (_) {},
+              items: const [
+                MChipData(value: 1, label: 'Work', accentColor: category),
+                MChipData(value: 2, label: 'Travel'),
+              ],
+            ),
+          ),
+        ),
+      );
+      final colors = tester.element(find.byType(MChipBar<int>)).theme.colors;
+      for (final (label, rest, hover, pressed, fg) in [
+        (
+          'Work',
+          colors.accentSoft,
+          colors.accentSoftHover,
+          colors.accentSoftPressed,
+          colors.onAccentSoft,
+        ),
+        (
+          'Travel',
+          colors.fill,
+          colors.fillHover,
+          colors.fillPressed,
+          colors.textMuted,
+        ),
+      ]) {
+        final labelFinder = find.text(label);
+        final ink = tester.widget<MInkWell>(
+          find.ancestor(of: labelFinder, matching: find.byType(MInkWell)),
+        );
+        expect(
+          (ink.backgroundColor, ink.hoverColor, ink.pressedColor),
+          (rest, hover, pressed),
+        );
+        expect(
+          DefaultTextStyle.of(tester.element(labelFinder)).style.color,
+          fg,
+        );
+      }
+      final dot = tester.widget<AnimatedContainer>(
+        find.byType(AnimatedContainer),
+      );
+      expect((dot.decoration as BoxDecoration).color, category);
+    },
+  );
 
   testWidgets('chip wheel and paging follow actual scroll extents', (
     tester,

@@ -648,7 +648,7 @@ class _ModelTile extends StatelessWidget {
     final scheme = context.theme.colors;
     final typography = context.theme.typography;
     final l10n = context.l10n;
-    final secondary = selected ? scheme.onSelected : scheme.textMuted;
+    final secondary = selected ? scheme.onAccentSoft : scheme.textMuted;
     final preset = option.preset;
     final badges = <Widget>[
       if (preset != null) ...[
@@ -677,7 +677,7 @@ class _ModelTile extends StatelessWidget {
         onTap: onTap,
         selected: selected,
         trailing: selected
-            ? Icon(LucideIcons.circleCheck, size: 18, color: scheme.onSelected)
+            ? const Icon(LucideIcons.circleCheck, size: 18)
             : null,
         titleWidget: Column(
           mainAxisSize: .min,
@@ -691,7 +691,7 @@ class _ModelTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: .ellipsis,
                     style: selected
-                        ? typography.titleSmall.emphasized.onSelected
+                        ? typography.titleSmall.emphasized.onAccentSoft
                         : typography.titleSmall.text,
                   ),
                 ),

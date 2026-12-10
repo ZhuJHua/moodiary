@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:mui/mui.dart';
@@ -98,6 +99,38 @@ abstract final class MSnackbar {
     IconData? icon,
     Duration? duration = const Duration(seconds: 5),
     double? bottom,
+  }) => _show(
+    context,
+    message: message,
+    action: action,
+    icon: icon,
+    duration: duration,
+    bottom: bottom,
+  );
+
+  @internal
+  static void showToast(
+    BuildContext context, {
+    required String message,
+    required IconData icon,
+  }) {
+    _show(
+      context,
+      message: message,
+      icon: icon,
+      duration: const Duration(seconds: 3),
+      inverse: true,
+    );
+  }
+
+  static VoidCallback _show(
+    BuildContext context, {
+    required String message,
+    MSnackbarAction? action,
+    IconData? icon,
+    required Duration? duration,
+    double? bottom,
+    bool inverse = false,
   }) {
     final host = context.findAncestorStateOfType<_MSnackbarHostState>();
     if (host == null) {
@@ -109,6 +142,7 @@ abstract final class MSnackbar {
         builder: (_) => themes.wrap(
           _Snackbar(
             key: handle.key,
+            inverse: inverse,
             message: message,
             action: action,
             icon: icon,
@@ -128,6 +162,7 @@ abstract final class MSnackbar {
     Widget snackbar(double bottomInset) => themes.wrap(
       _Snackbar(
         key: key,
+        inverse: inverse,
         message: message,
         action: action,
         icon: icon,
@@ -175,6 +210,7 @@ class _Snackbar extends StatefulWidget {
     required this.icon,
     required this.duration,
     required this.bottom,
+    required this.inverse,
     this.hosted = false,
     this.bottomInset = 0,
     required this.onClosed,
@@ -185,7 +221,7 @@ class _Snackbar extends StatefulWidget {
   final IconData? icon;
   final Duration? duration;
   final double? bottom;
-  final bool hosted;
+  final bool inverse, hosted;
   final double bottomInset;
   final VoidCallback onClosed;
 
@@ -321,7 +357,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                     },
                     child: DecoratedBox(
                       decoration: ShapeDecoration(
-                        color: colors.raised,
+                        color: widget.inverse ? colors.inverse : colors.raised,
                         shape: RoundedRectangleBorder(borderRadius: radius),
                         shadows: theme.elevations.high,
                       ),
@@ -333,14 +369,24 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                             if (widget.icon case final icon?)
                               Padding(
                                 padding: const .only(right: 8),
-                                child: Icon(icon, size: 20, color: colors.text),
+                                child: Icon(
+                                  icon,
+                                  size: 20,
+                                  color: widget.inverse
+                                      ? colors.onInverse
+                                      : colors.text,
+                                ),
                               ),
                             Expanded(
                               child: Text(
                                 widget.message,
                                 maxLines: 2,
                                 overflow: .ellipsis,
-                                style: theme.typography.bodyMedium.textMuted,
+                                style: theme.typography.bodyMedium.withColor(
+                                  widget.inverse
+                                      ? colors.onInverse
+                                      : colors.textMuted,
+                                ),
                               ),
                             ),
                             if (action != null)
@@ -397,7 +443,12 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                 color: _holds > 0 ? colors.border : colors.accent,
               ),
             ),
-          if (visible) Icon(LucideIcons.x, size: 16, color: colors.textMuted),
+          if (visible)
+            Icon(
+              LucideIcons.x,
+              size: 16,
+              color: widget.inverse ? colors.onInverse : colors.textMuted,
+            ),
         ],
       ),
     );
@@ -410,6 +461,11 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
       child: MInkWell(
         semanticButton: false,
         onTap: close,
+        overlayColor: widget.inverse
+            ? colors.onInverse.withValues(
+                alpha: context.theme.states.pressedOpacity,
+              )
+            : null,
         shape: const CircleBorder(),
         child: indicator,
       ),
