@@ -46,7 +46,7 @@ fvm dart tool/release.dart ios-beta         # optional iOS-only TestFlight rebui
 fvm dart tool/release.dart ios-submit <N>   # submit TestFlight build N to App Store (--ref ios-fix/X.Y.Z)
 ```
 
-For full verification, use `test --all` alongside the analysis and Rust commands above. CI (`quality.yml`) skips draft PRs (running automatically on `ready_for_review` or via `workflow_dispatch`, and cancelling an in-progress run on `converted_to_draft`). On PRs the `Dart` job runs `analyze` and `test` with `--diff=HEAD^1..HEAD` (the merge commit's own changes; `--all` on `workflow_dispatch`), and the `Rust` job runs fmt, clippy and test over the changed crates one after another with a shared `CARGO_TARGET_DIR` (all six on `workflow_dispatch` or workflow edits).
+For full verification, use `test --all` alongside the analysis and Rust commands above. CI (`quality.yml`) skips draft PRs and runs once they are marked ready for review. On PRs the `Dart` job runs `analyze` and `test` with `--diff=HEAD^1..HEAD` (the merge commit's own changes; `--all` on `workflow_dispatch`), and the `Rust` job runs fmt, clippy and test over the changed crates one after another with a shared `CARGO_TARGET_DIR` (all six on `workflow_dispatch` or workflow edits).
 
 **Tests are one process**: one `flutter test` at the repo root over the affected packages' `test/` dirs, so hooks and the frontend compiler run once, not once per package.
 

@@ -38,9 +38,7 @@ Future<void> _dart(List<String> args, {String? echo}) => _hasFvm
     ? _run('fvm', ['dart', ...args], echo: echo)
     : _run('dart', args, echo: echo);
 
-/// Fails when a tracked Dart file under [dirs] (the whole repo when null) is
-/// not formatted. Tracked files only: `dart format <dir>` would also walk
-/// ignored build output such as `mobile/build/`.
+/// Tracked files only: `dart format <dir>` would also walk `mobile/build/`.
 Future<void> _checkFormat(List<String>? dirs) async {
   final files = await _captureNul('git', [
     'ls-files',
@@ -105,8 +103,7 @@ Future<List<String>?> _affectedPackages(
   String ref,
   Map<String, String> dirs,
 ) async {
-  // Commit ranges (e.g. `HEAD^1..HEAD` in CI) inspect only committed changes,
-  // ignoring working-tree mutations such as CI disabling Rust build hooks.
+  // A range ignores the working tree, e.g. CI's edits to pubspec.yaml.
   final isRange = ref.contains('..');
   final changed = {
     ...await _captureNul('git', [
@@ -138,7 +135,7 @@ Future<List<String>?> _affectedPackages(
   final direct = <String>{};
   for (final f in changed) {
     for (final e in dirs.entries) {
-      // Crates are covered by cargo; Dart tests never load the native library.
+      // Covered by cargo; Dart tests never load the native library.
       if (f.startsWith('${e.value}/rust/')) continue;
       if (f.startsWith('${e.value}/')) direct.add(e.key);
     }
@@ -163,11 +160,9 @@ Future<List<String>?> _affectedPackages(
   return result;
 }
 
-/// Splits `--all` / `--diff=<ref>` off [args].
-///
-/// `packages` is null for the whole repo, otherwise the packages affected by
-/// the diff (default ref: the merge-base with origin/develop) plus their
-/// transitive dependents.
+/// `packages` is null for the whole repo, otherwise the packages changed
+/// since `--diff=<ref>` (default: merge-base with origin/develop) plus their
+/// dependents.
 Future<
   ({
     Map<String, String> dirs,

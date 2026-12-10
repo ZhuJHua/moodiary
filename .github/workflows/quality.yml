@@ -4,10 +4,8 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [ develop ]
-    # Draft PRs run nothing: every job is skipped while the PR is a draft.
-    # converted_to_draft starts such a run, so `concurrency` cancels the run
-    # already in progress; ready_for_review starts the real one.
-    types: [ opened, synchronize, reopened, ready_for_review, converted_to_draft ]
+    # Jobs skip drafts; ready_for_review runs them once the PR is ready.
+    types: [ opened, synchronize, reopened, ready_for_review ]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -50,8 +48,7 @@ jobs:
             printf '%s\n' "dart=$1" "rust=$rust" "crates=$crates" "scope=$2" \
               | tee -a "$GITHUB_OUTPUT"
           }
-          # The checkout is the PR's merge commit: HEAD^1 is the base, so
-          # HEAD^1..HEAD is exactly what merging the PR changes.
+          # The checkout is the merge commit, so HEAD^1 is the base.
           if [ "${{ github.event_name }}" != "pull_request" ] \
             || ! git rev-parse --verify --quiet HEAD^2 >/dev/null; then
             all_crates | emit true --all
@@ -66,8 +63,7 @@ jobs:
             [ -z "$f" ] && continue
             case $f in
               .github/workflows/quality.yml) dart=true; all_crates >>"$crates" ;;
-              # Crate changes still run the Dart job for check_generated
-              # (FRB / toolchain pins); task.dart then analyzes and tests nothing.
+              # Dart still runs check_generated (FRB / toolchain pins).
               packages/foundation/*/rust/*)
                 dart=true
                 c=${f#packages/foundation/}
@@ -86,7 +82,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # Affected packages and their dependents on PRs; the whole repo otherwise.
+      # Empty when `changes` failed: check everything.
       SCOPE: ${{ needs.changes.outputs.scope || '--all' }}
     steps:
       - name: Checkout
@@ -128,12 +124,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # Falls back to every crate when `changes` failed and left no output.
       CRATES: ${{ needs.changes.outputs.crates || '["fast_core","fast_crypto","fast_image","fast_press","fast_tokenizer","fast_zip"]' }}
-      # One target dir for every crate: the dependencies they share (about
-      # half of each Cargo.lock) build once instead of once per crate.
+      # Shared so dependencies common to several crates build once.
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
-      # One-off CI builds gain nothing from incremental state or debug info.
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0
     steps:
@@ -153,8 +146,7 @@ jobs:
           # Overrides rust-toolchain.toml, so rustup skips its mobile/desktop targets.
           echo "RUSTUP_TOOLCHAIN=$channels" >> "$GITHUB_ENV"
 
-      # Each step runs every crate and fails at the end if any crate failed,
-      # and later steps still run, so one failure doesn't hide the others.
+      # Every step checks all crates, so one failure doesn't hide others.
       - name: Format
         run: &each-crate |
           failed=()
