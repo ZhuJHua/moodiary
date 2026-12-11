@@ -28,6 +28,9 @@ class MAppBar extends StatelessWidget implements PreferredSizeWidget {
   static double toolbarHeightOf(BuildContext context) =>
       context.theme.density.mode == .pointer ? _pointerHeight : _touchHeight;
 
+  /// Upper bound across density modes; the rendered height is
+  /// [toolbarHeightOf] (56 in touch, 48 in pointer) and [MScaffold] measures
+  /// the laid-out bar rather than tightening it to [preferredSize].
   @override
   Size get preferredSize => const Size.fromHeight(_touchHeight);
 
@@ -38,10 +41,15 @@ class MAppBar extends StatelessWidget implements PreferredSizeWidget {
     final close = route is PageRoute && route.fullscreenDialog;
     final strings = MuiLocalizations.of(context, allowFallback: true);
     final label = close ? strings.close : strings.back;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return MIconButton(
       tooltip: label,
       icon: Icon(
-        close ? LucideIcons.x : LucideIcons.arrowLeft,
+        close
+            ? LucideIcons.x
+            : rtl
+            ? LucideIcons.arrowRight
+            : LucideIcons.arrowLeft,
         semanticLabel: label,
       ),
       onPressed: () => Navigator.maybePop(context),

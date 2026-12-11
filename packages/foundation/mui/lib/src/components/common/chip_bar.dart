@@ -224,16 +224,18 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
     final scheme = context.theme.colors;
     final selected = widget.selected == item.value;
     final color = item.accentColor;
-    final fg = selected ? scheme.onAccentSoft : scheme.textMuted;
+    final fg = selected ? scheme.onChipSelected : scheme.textMuted;
 
     return SizedBox(
       key: key,
       height: height,
       child: MInkWell(
         shape: const StadiumBorder(),
-        backgroundColor: selected ? scheme.accentSoft : scheme.fill,
-        hoverColor: selected ? scheme.accentSoftHover : scheme.fillHover,
-        pressedColor: selected ? scheme.accentSoftPressed : scheme.fillPressed,
+        backgroundColor: selected ? scheme.chipSelected : scheme.fill,
+        hoverColor: selected ? scheme.chipSelectedHover : scheme.fillHover,
+        pressedColor: selected
+            ? scheme.chipSelectedPressed
+            : scheme.fillPressed,
         onTap: () {
           HapticFeedback.selectionClick();
           widget.onSelected(item.value);
@@ -266,12 +268,8 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
                 child: AnimatedDefaultTextStyle(
                   duration: context.motion(context.theme.motion.enter),
                   style: selected
-                      ? context
-                            .theme
-                            .typography
-                            .labelMedium
-                            .emphasized
-                            .onAccentSoft
+                      ? context.theme.typography.labelMedium.emphasized
+                            .withColor(fg)
                       : context.theme.typography.labelMedium.textMuted,
                   child: Text(item.label, maxLines: 1, overflow: .ellipsis),
                 ),

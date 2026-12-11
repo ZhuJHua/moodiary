@@ -142,9 +142,10 @@ class _NavigationColumnState extends State<_NavigationColumn> {
   }
 
   void _setTabIndex(int index) {
-    _tabIndex = index;
+    final valid = index >= 0 && index < _nodes.length ? index : 0;
+    _tabIndex = valid;
     for (var item = 0; item < _nodes.length; item++) {
-      _nodes[item].skipTraversal = item != index;
+      _nodes[item].skipTraversal = item != valid;
     }
   }
 
@@ -250,12 +251,13 @@ class _NavigationColumnState extends State<_NavigationColumn> {
     final colors = theme.colors;
     final action = widget.newAction;
     final actionEnabled = action?.onPressed != null;
-    final actionFill = actionEnabled ? colors.primary : theme.disabledFill;
+    final actionFill = actionEnabled ? colors.accent : theme.disabledFill;
     final actionInk = actionEnabled
-        ? colors.onPrimary
+        ? colors.onAccent
         : theme.disabledForeground;
     final label = widget.rail ? null : action?.tooltip;
-    final radius = BorderRadius.circular(MuiRadius.forHeight(40));
+    final actionHeight = theme.density.controlMd;
+    final radius = BorderRadius.circular(MuiRadius.forHeight(actionHeight));
     final padding = MediaQuery.paddingOf(context);
     final ltr = Directionality.of(context) == TextDirection.ltr;
     final inset = ltr ? padding.left : padding.right;
@@ -288,11 +290,11 @@ class _NavigationColumnState extends State<_NavigationColumn> {
                       borderRadius: radius,
                       onTap: action.onPressed,
                       backgroundColor: actionFill,
-                      hoverColor: colors.primaryHover,
-                      pressedColor: colors.primaryHover,
+                      hoverColor: colors.accentHover,
+                      pressedColor: colors.accentHover,
                       child: Container(
-                        width: label == null ? 40 : double.infinity,
-                        height: 40,
+                        width: label == null ? actionHeight : double.infinity,
+                        height: actionHeight,
                         alignment: Alignment.center,
                         padding: label == null
                             ? null

@@ -50,23 +50,29 @@ MuiColors resolveColorScheme(
   final gray = mode(matchingGray(scale));
   final accentPalette = mode(scale);
   final level = contrastLevel.clamp(0.0, 1.0);
+  final highContrast = level >= 0.5;
+  final monochrome = accent == MuiAccent.gray;
   Color contrast(Color normal, Color high) => Color.lerp(normal, high, level)!;
   Color ink(RadixScale palette) =>
       contrast(palette.alpha[10], palette.solid[11]);
   Color border(RadixScale palette) =>
       contrast(palette.alpha[6], palette.alpha[7]);
+  // Solid fills and their foregrounds switch polarity between step 9 and high-
+  // contrast step 12, so snap at 0.5 instead of lerping through muddy midpoints.
   Color solid(RadixScale palette) =>
-      contrast(palette.solid[8], palette.solid[11]);
-  Color solidHover(RadixScale palette) => contrast(
-    palette.solid[9],
-    _highContrastSolidHover(palette.solid[11], dark: dark),
-  );
-  Color onSolid(RadixColor scale) => contrast(scale.contrast, gray.solid[0]);
+      highContrast ? palette.solid[11] : palette.solid[8];
+  Color solidHover(RadixScale palette) => highContrast
+      ? _highContrastSolidHover(palette.solid[11], dark: dark)
+      : palette.solid[9];
+  Color onSolid(RadixColor scale) =>
+      highContrast ? gray.solid[0] : scale.contrast;
 
-  final accentSolid = solid(accentPalette);
-  final onAccent = onSolid(scale);
-  final accentHover = solidHover(accentPalette);
-  final grayPrimary = accent == MuiAccent.gray;
+  final accentSolid = monochrome ? gray.solid[11] : solid(accentPalette);
+  final onAccent = monochrome ? gray.solid[0] : onSolid(scale);
+  final accentHover = monochrome
+      ? _highContrastSolidHover(gray.solid[11], dark: dark)
+      : solidHover(accentPalette);
+  final accentInk = monochrome ? gray.solid[11] : ink(accentPalette);
   final background = dark ? gray.solid[0] : MColors.white;
   final raised = dark ? gray.solid[1] : MColors.white;
 
@@ -99,25 +105,27 @@ MuiColors resolveColorScheme(
     selected: gray.alpha[4],
     onSelected: gray.solid[11],
     thumb: dark ? gray.alpha[2] : background,
+    switchThumb: dark && (monochrome || highContrast)
+        ? onAccent
+        : MColors.white,
     text: contrast(gray.solid[11], dark ? MColors.white : MColors.black),
     textMuted: contrast(gray.solid[10], gray.solid[11]),
     border: border(gray),
     borderHover: gray.alpha[7],
     divider: contrast(gray.alpha[5], gray.alpha[6]),
-    primary: grayPrimary ? gray.solid[11] : accentSolid,
-    onPrimary: grayPrimary ? gray.solid[0] : onAccent,
-    primaryHover: grayPrimary
-        ? _highContrastSolidHover(gray.solid[11], dark: dark)
-        : accentHover,
     accent: accentSolid,
     onAccent: onAccent,
     accentHover: accentHover,
-    accentText: ink(accentPalette),
+    accentText: accentInk,
     accentSoftSubtle: accentPalette.alpha[1],
     accentSoft: accentPalette.alpha[2],
     accentSoftHover: accentPalette.alpha[3],
     accentSoftPressed: accentPalette.alpha[4],
-    onAccentSoft: ink(accentPalette),
+    onAccentSoft: accentInk,
+    chipSelected: monochrome ? accentSolid : accentPalette.alpha[2],
+    chipSelectedHover: monochrome ? accentHover : accentPalette.alpha[3],
+    chipSelectedPressed: monochrome ? accentSolid : accentPalette.alpha[4],
+    onChipSelected: monochrome ? onAccent : accentInk,
     accentBorder: border(accentPalette),
     accentBorderHover: accentPalette.alpha[7],
     selection: accentPalette.alpha[4],

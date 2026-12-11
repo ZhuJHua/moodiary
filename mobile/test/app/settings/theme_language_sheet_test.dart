@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/settings/presentation/setting_page.dart';
+import 'package:moodiary_mobile/app/settings/presentation/widget/accent_sheet.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
@@ -264,4 +266,78 @@ void main() {
       await tester.pumpAndSettle();
     });
   }
+
+  testWidgets(
+    'AccentSheet uses 32px desktop swatches and navigates across rows with arrow keys',
+    (tester) async {
+      MuiAccent? picked;
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          child: TranslationProvider(
+            child: MuiTestApp(
+              density: const MuiDensity.pointer(),
+              home: MScaffold(
+                body: Builder(
+                  builder: (context) => MButton(
+                    label: 'Open',
+                    onPressed: () async {
+                      picked = await MSheet.show<MuiAccent>(
+                        context,
+                        builder: (_) => const AccentSheet(),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      final rows = tester
+          .widgetList<MSwatchRow>(find.byType(MSwatchRow))
+          .toList();
+      expect(rows.length, greaterThan(1));
+      final columns = rows.first.swatches.length;
+
+      final swatches = find.descendant(
+        of: find.byType(MSwatchRow),
+        matching: find.byType(MInkWell),
+      );
+      expect(swatches, findsNWidgets(MuiAccent.values.length));
+      // Desktop pointer swatches keep full 32x32 size instead of shrinking to 24px.
+      expect(tester.getSize(swatches.first), const Size.square(32));
+
+      final nodes = tester
+          .widgetList<MInkWell>(swatches)
+          .map((w) => w.focusNode!)
+          .toList();
+      nodes.first.requestFocus();
+      await tester.pump();
+      expect(nodes[0].hasPrimaryFocus, isTrue);
+
+      // ArrowDown moves from row 0 col 0 to row 1 col 0.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(nodes[columns].hasPrimaryFocus, isTrue);
+
+      // ArrowRight moves to row 1 col 1.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(nodes[columns + 1].hasPrimaryFocus, isTrue);
+
+      // ArrowUp returns to row 0 col 1.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(nodes[1].hasPrimaryFocus, isTrue);
+
+      // Enter selects MuiAccent.values[1] (red).
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(picked, MuiAccent.values[1]);
+    },
+  );
 }

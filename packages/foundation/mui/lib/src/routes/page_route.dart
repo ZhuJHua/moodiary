@@ -15,12 +15,18 @@ abstract class _MuiRoute<T> extends PageRoute<T> {
   PageTransitionsBuilder get _transitions =>
       muiPageTransitions(MuiTheme.read(navigator!.context));
 
-  @override
-  Duration get transitionDuration => _transitions.transitionDuration;
+  bool get _disableAnimations =>
+      navigator != null &&
+      MediaQuery.maybeDisableAnimationsOf(navigator!.context) == true;
 
   @override
-  Duration get reverseTransitionDuration =>
-      _transitions.reverseTransitionDuration;
+  Duration get transitionDuration =>
+      _disableAnimations ? Duration.zero : _transitions.transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration => _disableAnimations
+      ? Duration.zero
+      : _transitions.reverseTransitionDuration;
 
   // The controller outlives a platform change.
   @override

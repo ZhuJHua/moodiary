@@ -179,10 +179,15 @@ void main() {
     );
     expect(key.currentState!.isStartPanelOpen, isFalse);
     expect(key.currentState!.isEndPanelOpen, isTrue);
+    final theme = tester.element(find.byWidget(_end)).theme;
     expect(
       find.byWidgetPredicate(
         (widget) =>
-            widget is ColoredBox && widget.color.toARGB32() == 0x8A000000,
+            widget is ColoredBox &&
+            widget.color ==
+                theme.colors.scrim.withValues(
+                  alpha: theme.states.barrierOpacity,
+                ),
       ),
       findsOneWidget,
     );
@@ -256,7 +261,7 @@ void main() {
       );
       expect(
         clip.borderRadius,
-        const BorderRadius.horizontal(right: Radius.circular(16)),
+        const BorderRadiusDirectional.horizontal(end: Radius.circular(16)),
       );
       final route = ModalRoute.of(key.currentContext!)!;
       expect(route.willHandlePopInternally, isTrue);
@@ -385,5 +390,57 @@ void main() {
       expect(pageHistoryChanges, veto ? 1 : 0);
       expect(find.text('Detail'), veto ? findsOneWidget : findsNothing);
     });
+  }
+
+  for (final start in [true, false]) {
+    testWidgets(
+      'RTL ${start ? 'start' : 'end'} panel mirrors edge placement, radius and drag direction',
+      (tester) async {
+        final key = GlobalKey<MScaffoldState>();
+        await tester.pumpWidget(
+          MuiTestApp(
+            builder: (_, child) =>
+                Directionality(textDirection: TextDirection.rtl, child: child!),
+            home: MScaffold(
+              key: key,
+              body: const SizedBox(),
+              startPanel: _start,
+              endPanel: _end,
+            ),
+          ),
+        );
+        // In RTL, start is on the physical right edge (drag left = -1),
+        // and end is on the physical left edge (drag right = +1).
+        final direction = start ? -1.0 : 1.0;
+        final edge = Offset(start ? 800 : 0, 300);
+        final target = find.byWidget(start ? _start : _end);
+        final inside = edge + Offset(direction * 10, 0);
+
+        await tester.dragFrom(inside, Offset(direction * 210, 0));
+        await tester.pumpAndSettle();
+        expect(target, findsOneWidget);
+        expect(
+          tester.getRect(target),
+          start
+              ? const Rect.fromLTWH(496, 0, 304, 600)
+              : const Rect.fromLTWH(0, 0, 240, 600),
+        );
+        final clip = tester.widget<ClipRRect>(
+          find.ancestor(of: target, matching: find.byType(ClipRRect)).first,
+        );
+        expect(
+          clip.borderRadius.resolve(TextDirection.rtl),
+          start
+              ? const BorderRadius.horizontal(left: Radius.circular(16))
+              : const BorderRadius.horizontal(right: Radius.circular(16)),
+        );
+        await tester.dragFrom(
+          edge + Offset(direction * 220, 0),
+          Offset(-direction * 200, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(target, findsNothing);
+      },
+    );
   }
 }

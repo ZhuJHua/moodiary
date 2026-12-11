@@ -552,11 +552,18 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
     if (event is KeyUpEvent || _hasMenuModifier()) return .ignored;
     final current = nodes.indexWhere((node) => node.hasFocus);
     final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.arrowLeft && widget.submenu != null) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final closeKey = rtl
+        ? LogicalKeyboardKey.arrowRight
+        : LogicalKeyboardKey.arrowLeft;
+    final openKey = rtl
+        ? LogicalKeyboardKey.arrowLeft
+        : LogicalKeyboardKey.arrowRight;
+    if (key == closeKey && widget.submenu != null) {
       Navigator.pop(context);
       return .handled;
     }
-    if (key == LogicalKeyboardKey.arrowRight &&
+    if (key == openKey &&
         current >= 0 &&
         widget.entries[current].submenu.isNotEmpty) {
       _activateEntry(current);

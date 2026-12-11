@@ -91,32 +91,26 @@ class MScaffoldState extends State<MScaffold> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
+    final padding = MediaQuery.paddingOf(context);
+    final viewInsets = MediaQuery.viewInsetsOf(context);
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     final appBar = widget.appBar;
     final bottomBar = widget.bottomBar;
     final fab = widget.fab;
-    var bodyMedia = media.removePadding(
-      removeTop: appBar != null,
-      removeBottom: bottomBar != null,
-    );
-    if (widget.avoidKeyboard) {
-      bodyMedia = bodyMedia.removeViewInsets(removeBottom: true);
-    }
-    var barMedia = media.removePadding(removeTop: true);
-    if (!widget.avoidKeyboard && media.viewInsets.bottom > 0) {
-      barMedia = barMedia.copyWith(
-        padding: barMedia.padding.copyWith(bottom: media.viewPadding.bottom),
-      );
-    }
+    final bottomSafeArea = !widget.avoidKeyboard && viewInsets.bottom > 0
+        ? viewPadding.bottom
+        : padding.bottom;
     final layout = ColoredBox(
       color: widget.backgroundColor ?? context.theme.colors.background,
       child: ContentDefaults(
         child: CustomMultiChildLayout(
           delegate: _ScaffoldLayout(
-            keyboard: widget.avoidKeyboard ? media.viewInsets.bottom : 0,
-            statusBarHeight: media.padding.top,
-            bottomSafeArea: barMedia.padding.bottom,
-            rightSafeArea: media.padding.right,
+            keyboard: widget.avoidKeyboard ? viewInsets.bottom : 0,
+            statusBarHeight: padding.top,
+            bottomSafeArea: bottomSafeArea,
+            endSafeArea: rtl ? padding.left : padding.right,
+            rtl: rtl,
             extendBody: widget.extendBody,
             behindAppBar: widget.extendBodyBehindAppBar,
           ),
@@ -124,16 +118,20 @@ class MScaffoldState extends State<MScaffold> with WidgetsBindingObserver {
             LayoutId(
               id: _Slot.body,
               child: LayoutBuilder(
-                builder: (_, constraints) {
+                builder: (context, constraints) {
                   final insets = constraints as _BodyConstraints;
+                  var data = MediaQuery.of(context).removePadding(
+                    removeTop: appBar != null,
+                    removeBottom: bottomBar != null,
+                  );
+                  if (widget.avoidKeyboard) {
+                    data = data.removeViewInsets(removeBottom: true);
+                  }
                   return MediaQuery(
-                    data: bodyMedia.copyWith(
-                      padding: bodyMedia.padding.copyWith(
-                        top: math.max(bodyMedia.padding.top, insets.top),
-                        bottom: math.max(
-                          bodyMedia.padding.bottom,
-                          insets.bottom,
-                        ),
+                    data: data.copyWith(
+                      padding: data.padding.copyWith(
+                        top: math.max(data.padding.top, insets.top),
+                        bottom: math.max(data.padding.bottom, insets.bottom),
                       ),
                     ),
                     child: ScrollNotificationObserver(child: widget.body),
@@ -144,33 +142,49 @@ class MScaffoldState extends State<MScaffold> with WidgetsBindingObserver {
             if (appBar != null)
               LayoutId(
                 id: _Slot.appBar,
-                child: MediaQuery(
-                  data: media.removePadding(removeBottom: true),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight:
-                          appBar.preferredSize.height + media.padding.top,
+                child: Builder(
+                  builder: (context) => MediaQuery.removePadding(
+                    context: context,
+                    removeBottom: true,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: appBar.preferredSize.height + padding.top,
+                      ),
+                      child: appBar,
                     ),
-                    child: appBar,
                   ),
                 ),
               ),
             if (bottomBar != null)
               LayoutId(
                 id: _Slot.bottomBar,
-                child: MediaQuery(data: barMedia, child: bottomBar),
+                child: Builder(
+                  builder: (context) {
+                    var data = MediaQuery.of(context)
+                        .removePadding(removeTop: true);
+                    if (!widget.avoidKeyboard && data.viewInsets.bottom > 0) {
+                      data = data.copyWith(
+                        padding: data.padding.copyWith(
+                          bottom: data.viewPadding.bottom,
+                        ),
+                      );
+                    }
+                    return MediaQuery(data: data, child: bottomBar);
+                  },
+                ),
               ),
             if (fab != null)
               LayoutId(
                 id: _Slot.fab,
-                child: MediaQuery(
-                  data: media.removePadding(
+                child: Builder(
+                  builder: (context) => MediaQuery.removePadding(
+                    context: context,
                     removeLeft: true,
                     removeRight: true,
                     removeBottom: true,
                     removeTop: true,
+                    child: fab,
                   ),
-                  child: fab,
                 ),
               ),
             if (context.theme.platform == TargetPlatform.iOS)
@@ -217,7 +231,8 @@ class _ScaffoldLayout extends MultiChildLayoutDelegate {
     required this.keyboard,
     required this.statusBarHeight,
     required this.bottomSafeArea,
-    required this.rightSafeArea,
+    required this.endSafeArea,
+    required this.rtl,
     required this.extendBody,
     required this.behindAppBar,
   });
@@ -225,7 +240,8 @@ class _ScaffoldLayout extends MultiChildLayoutDelegate {
   final double keyboard;
   final double statusBarHeight;
   final double bottomSafeArea;
-  final double rightSafeArea;
+  final double endSafeArea;
+  final bool rtl;
   final bool extendBody;
   final bool behindAppBar;
 
@@ -257,12 +273,12 @@ class _ScaffoldLayout extends MultiChildLayoutDelegate {
     if (hasChild(_Slot.fab)) {
       final fab = layoutChild(_Slot.fab, loose);
       final inset = math.max(keyboard, math.max(bottom, bottomSafeArea));
+      final fabX = rtl
+          ? endSafeArea + _fabMargin
+          : size.width - endSafeArea - _fabMargin - fab.width;
       positionChild(
         _Slot.fab,
-        Offset(
-          size.width - rightSafeArea - _fabMargin - fab.width,
-          size.height - inset - _fabMargin - fab.height,
-        ),
+        Offset(fabX, size.height - inset - _fabMargin - fab.height),
       );
     }
     if (hasChild(_Slot.statusBar)) {
@@ -275,7 +291,8 @@ class _ScaffoldLayout extends MultiChildLayoutDelegate {
       old.keyboard != keyboard ||
       old.statusBarHeight != statusBarHeight ||
       old.bottomSafeArea != bottomSafeArea ||
-      old.rightSafeArea != rightSafeArea ||
+      old.endSafeArea != endSafeArea ||
+      old.rtl != rtl ||
       old.extendBody != extendBody ||
       old.behindAppBar != behindAppBar;
 }

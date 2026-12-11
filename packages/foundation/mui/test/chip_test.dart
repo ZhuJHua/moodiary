@@ -106,7 +106,7 @@ void main() {
     );
     expect(
       find.semantics.byLabel('Create').evaluate().single,
-      isSemantics(hasSelectedState: false),
+      isSemantics(hasSelectedState: true, isSelected: false),
     );
     await _pump(tester, const MChip(label: 'Travel'));
     expect(fill(), colors.text.withValues(alpha: 0.10));
@@ -171,6 +171,35 @@ void main() {
     await tester.pumpAndSettle();
     semantics.dispose();
   });
+
+  for (final variant in MChipVariant.values) {
+    testWidgets('selected gray $variant chip uses solid accent', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MuiTestApp(
+          home: MChip(
+            label: 'Travel',
+            variant: variant,
+            selected: true,
+            onTap: () {},
+          ),
+        ),
+      );
+      final context = tester.element(find.text('Travel'));
+      final colors = context.theme.colors;
+      final ink = tester.widget<MInkWell>(find.byType(MInkWell));
+      expect(
+        (ink.backgroundColor, ink.hoverColor, ink.pressedColor),
+        (colors.accent, colors.accentHover, colors.accent),
+      );
+      expect(DefaultTextStyle.of(context).style.color, colors.onAccent);
+      expect(
+        tester.getSemantics(find.byType(MChip)),
+        isSemantics(isSelected: true),
+      );
+    });
+  }
 
   testWidgets('pointer chips use compact metrics', (tester) async {
     for (final size in MChipSize.values) {
@@ -251,6 +280,35 @@ void main() {
         find.byType(AnimatedContainer),
       );
       expect((dot.decoration as BoxDecoration).color, category);
+    },
+  );
+
+  testWidgets(
+    'gray chip bar gives the selected icon and label the solid foreground',
+    (tester) async {
+      await tester.pumpWidget(
+        MuiTestApp(
+          home: MChipBar<int>(
+            items: const [
+              MChipData(value: 1, label: 'Work', icon: LucideIcons.bookOpen),
+            ],
+            selected: 1,
+            onSelected: (_) {},
+          ),
+        ),
+      );
+      final label = tester.element(find.text('Work'));
+      final colors = label.theme.colors;
+      final ink = tester.widget<MInkWell>(find.byType(MInkWell));
+      expect(
+        (ink.backgroundColor, ink.hoverColor, ink.pressedColor),
+        (colors.accent, colors.accentHover, colors.accent),
+      );
+      expect(DefaultTextStyle.of(label).style.color, colors.onAccent);
+      expect(
+        tester.widget<Icon>(find.byIcon(LucideIcons.bookOpen)).color,
+        colors.onAccent,
+      );
     },
   );
 

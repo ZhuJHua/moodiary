@@ -18,6 +18,8 @@ class MSwatchRow extends StatefulWidget {
   final String Function(Color)? labelFor;
   final Color selected;
   final ValueChanged<Color> onSelected;
+  final List<FocusNode>? focusNodes;
+  final bool handleArrows;
 
   const MSwatchRow({
     super.key,
@@ -25,18 +27,56 @@ class MSwatchRow extends StatefulWidget {
     this.labelFor,
     required this.selected,
     required this.onSelected,
-  });
+    this.focusNodes,
+    this.handleArrows = true,
+  }) : assert(
+         focusNodes == null || focusNodes.length == swatches.length,
+         'focusNodes length must match swatches length',
+       );
 
   @override
   State<MSwatchRow> createState() => _MSwatchRowState();
 }
 
 class _MSwatchRowState extends State<MSwatchRow> {
-  final _nodes = <FocusNode>[];
+  final _localNodes = <FocusNode>[];
+
+  List<FocusNode> get _nodes => widget.focusNodes ?? _localNodes;
+
+  void _syncNodes() {
+    final target = widget.focusNodes == null ? widget.swatches.length : 0;
+    while (_localNodes.length < target) {
+      _localNodes.add(FocusNode());
+    }
+    if (_localNodes.length > target) {
+      final obsolete = _localNodes.sublist(target);
+      _localNodes.length = target;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final node in obsolete) {
+          node.dispose();
+        }
+      });
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _syncNodes();
+  }
+
+  @override
+  void didUpdateWidget(MSwatchRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.swatches.length != widget.swatches.length ||
+        (oldWidget.focusNodes == null) != (widget.focusNodes == null)) {
+      _syncNodes();
+    }
+  }
 
   @override
   void dispose() {
-    for (final node in _nodes) {
+    for (final node in _localNodes) {
       node.dispose();
     }
     super.dispose();
@@ -49,12 +89,7 @@ class _MSwatchRowState extends State<MSwatchRow> {
     final density = context.theme.density;
     final pointer = density.mode == MuiDensityMode.pointer;
     final maxSize = pointer ? density.controlMd : density.hitTarget;
-    while (_nodes.length < swatches.length) {
-      _nodes.add(FocusNode());
-    }
-    while (_nodes.length > swatches.length) {
-      _nodes.removeLast().dispose();
-    }
+    final nodes = _nodes;
     final row = Row(
       spacing: 8,
       children: [
@@ -74,7 +109,7 @@ class _MSwatchRowState extends State<MSwatchRow> {
                     ),
                     child: MInkWell(
                       borderRadius: MuiRadius.sm,
-                      focusNode: _nodes[index],
+                      focusNode: nodes[index],
                       onTap: () => widget.onSelected(swatch),
                       child: swatch.toARGB32() == selected.toARGB32()
                           ? Icon(
@@ -91,10 +126,18 @@ class _MSwatchRowState extends State<MSwatchRow> {
           ),
       ],
     );
+    final child = Shortcuts(
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+      },
+      child: row,
+    );
+    if (!widget.handleArrows || nodes.isEmpty) return child;
     void move(int direction) {
-      final current = _nodes.indexWhere((node) => node.hasPrimaryFocus);
+      final current = nodes.indexWhere((node) => node.hasPrimaryFocus);
       if (current >= 0) {
-        _nodes[(current + direction) % _nodes.length].requestFocus();
+        nodes[(current + direction) % nodes.length].requestFocus();
       }
     }
 
@@ -106,13 +149,7 @@ class _MSwatchRowState extends State<MSwatchRow> {
         const SingleActivator(LogicalKeyboardKey.arrowUp): () => move(-1),
         const SingleActivator(LogicalKeyboardKey.arrowDown): () => move(1),
       },
-      child: Shortcuts(
-        shortcuts: const {
-          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
-        },
-        child: row,
-      ),
+      child: child,
     );
   }
 }

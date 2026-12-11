@@ -63,7 +63,6 @@ ft.TiptapEditorStyle buildEditorStyle({
   final palette = colors ?? resolveColorScheme(brightness, MuiAccent.gray);
   final textColor = palette.text,
       variant = palette.textMuted,
-      accent = palette.accent,
       accentText = palette.accentText,
       outline = palette.divider,
       container = palette.fill,
@@ -124,7 +123,7 @@ ft.TiptapEditorStyle buildEditorStyle({
     ruleColor: outline,
     caretColor: accentText,
     selectionColor: palette.selection,
-    handleColor: accent,
+    handleColor: accentText,
     magnifierBorderColor: palette.border,
     magnifierShadowColor: (colors?.shadow ?? const Color(0xff000000))
         .withValues(alpha: dark ? .42 : .12),
@@ -180,6 +179,7 @@ ft.TiptapEditorStyle buildEditorStyle({
       'link': TextStyle(
         color: accentText,
         decoration: TextDecoration.underline,
+        decorationColor: accentText,
       ),
     },
     placeholderStyle: base.copyWith(color: variant),

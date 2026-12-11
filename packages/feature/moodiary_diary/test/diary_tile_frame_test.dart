@@ -4,7 +4,7 @@ import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
 void main() {
-  testWidgets('selected rows and cards blend 60% of the selection tint', (
+  testWidgets('selected rows and cards use soft accent interaction colors', (
     tester,
   ) async {
     for (final brightness in Brightness.values) {
@@ -23,16 +23,12 @@ void main() {
         await tester.pumpAndSettle();
         final frame = find.byType(DiaryTileFrame);
         final colors = tester.element(frame).theme.colors;
-        final container = tester.widget<AnimatedContainer>(
-          find.descendant(of: frame, matching: find.byType(AnimatedContainer)),
+        final ink = tester.widget<MInkWell>(
+          find.descendant(of: frame, matching: find.byType(MInkWell)),
         );
-        expect(colors.selected.a, lessThan(1));
         expect(
-          (container.decoration! as BoxDecoration).color,
-          Color.alphaBlend(
-            colors.selected.withValues(alpha: colors.selected.a * 0.6),
-            card ? colors.fillSubtle : colors.background,
-          ),
+          (ink.backgroundColor, ink.hoverColor, ink.pressedColor),
+          (colors.accentSoft, colors.accentSoftHover, colors.accentSoftPressed),
         );
       }
     }

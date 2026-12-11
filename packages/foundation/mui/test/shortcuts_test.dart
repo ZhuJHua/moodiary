@@ -35,4 +35,32 @@ void main() {
       );
     }
   });
+
+  test('MKeys.label maps macOS special key glyphs', () {
+    const cases = [
+      (LogicalKeyboardKey.enter, '↩', 'Enter'),
+      (LogicalKeyboardKey.numpadEnter, '↩', 'Numpad Enter'),
+      (LogicalKeyboardKey.escape, '⎋', 'Escape'),
+      (LogicalKeyboardKey.tab, '⇥', 'Tab'),
+      (LogicalKeyboardKey.backspace, '⌫', 'Backspace'),
+      (LogicalKeyboardKey.delete, '⌦', 'Delete'),
+      (LogicalKeyboardKey.arrowUp, '↑', 'Arrow Up'),
+      (LogicalKeyboardKey.arrowDown, '↓', 'Arrow Down'),
+      (LogicalKeyboardKey.arrowLeft, '←', 'Arrow Left'),
+      (LogicalKeyboardKey.arrowRight, '→', 'Arrow Right'),
+    ];
+    for (final (key, macLabel, winLabel) in cases) {
+      final activator = SingleActivator(key);
+      expect(
+        MKeys.label(activator, platform: TargetPlatform.macOS),
+        macLabel,
+        reason: key.debugName,
+      );
+      expect(
+        MKeys.label(activator, platform: TargetPlatform.windows),
+        winLabel,
+        reason: key.debugName,
+      );
+    }
+  });
 }

@@ -512,6 +512,12 @@ class _MImageBrowserState extends ConsumerState<MImageBrowser> {
         minScale: PhotoViewComputedScale.contained,
         maxScale: PhotoViewComputedScale.contained,
         onTapUp: (_, _, _) => _dismiss(),
+        loadingBuilder: (_, _) => const Center(
+          child: MSpinner(size: MSpinner.lg, color: MColors.white),
+        ),
+        errorBuilder: (_, _, _) => const Center(
+          child: Icon(LucideIcons.imageOff, color: MColors.white54, size: 48),
+        ),
       );
     } else {
       page = PhotoView(

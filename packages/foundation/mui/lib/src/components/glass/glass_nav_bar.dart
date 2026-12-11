@@ -40,7 +40,8 @@ class MGlassNavBar extends StatelessWidget {
     if (usesLiquidGlass) {
       final tooltip = action?.tooltip;
       final colors = context.theme.colors;
-      return MediaQuery.withNoTextScaling(
+      return MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.2,
         child: liquid.GlassTabBar.bottom(
           quality: liquid.GlassQuality.premium,
           iconSize: 25,
@@ -69,7 +70,7 @@ class MGlassNavBar extends StatelessWidget {
                   // so keep the disabled tint opaque to avoid double-dimming.
                   iconColor: action.onPressed == null
                       ? colors.text
-                      : colors.primary,
+                      : colors.accentText,
                   label: tooltip ?? '',
                   onTap: action.onPressed ?? () {},
                   enabled: action.onPressed != null,
@@ -158,7 +159,8 @@ class _MGlassNavBarCommonState extends State<_MGlassNavBarCommon>
     final bottom = math.max(20.0, MediaQuery.viewPaddingOf(context).bottom);
     final tabCount = widget.destinations.length;
     final scheme = context.theme.colors;
-    return MediaQuery.withNoTextScaling(
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.2,
       child: Padding(
         padding: .fromLTRB(20, _kBarTopPadding, 20, bottom),
         child: SizedBox(
@@ -320,9 +322,12 @@ class _Tab extends StatelessWidget {
       button: true,
       selected: selected,
       label: destination.label,
-      child: GestureDetector(
-        behavior: .opaque,
+      child: MInkWell(
+        semanticButton: false,
         onTap: onTap,
+        shape: const StadiumBorder(),
+        hoverColor: MColors.transparent,
+        pressedColor: MColors.transparent,
         child: ExcludeSemantics(
           child: SizedBox.expand(
             child: FittedBox(
@@ -377,7 +382,7 @@ class _ActionButtonState extends State<_ActionButton>
 
   late final _scale = AnimationController.unbounded(vsync: this, value: 1);
 
-  void _press(TapDownDetails details) {
+  void _press() {
     _scale.animateTo(
       _pressedScale,
       duration: const Duration(milliseconds: 75),
@@ -418,23 +423,31 @@ class _ActionButtonState extends State<_ActionButton>
     final tooltip = action.tooltip;
     final animate =
         onPressed != null && !MediaQuery.disableAnimationsOf(context);
-    Widget button = GestureDetector(
-      excludeFromSemantics: true,
-      behavior: HitTestBehavior.opaque,
-      onTapDown: animate ? _press : null,
-      onTap: animate ? _tap : onPressed,
-      onTapCancel: animate ? _release : null,
-      child: ScaleTransition(
-        scale: animate ? _scale : const AlwaysStoppedAnimation(1.0),
-        child: MGlassContainer.circle(
-          child: IconTheme.merge(
-            data: IconThemeData(
-              size: 24,
-              color: onPressed == null
-                  ? theme.disabledForeground
-                  : theme.colors.primary,
+    Widget button = Listener(
+      onPointerDown: animate ? (_) => _press() : null,
+      onPointerUp: animate ? (_) => _release() : null,
+      onPointerCancel: animate ? (_) => _release() : null,
+      child: MInkWell(
+        semanticButton: false,
+        enabled: onPressed != null,
+        onTap: animate ? _tap : onPressed,
+        shape: const CircleBorder(),
+        hoverColor: MColors.transparent,
+        pressedColor: MColors.transparent,
+        child: ExcludeSemantics(
+          child: ScaleTransition(
+            scale: animate ? _scale : const AlwaysStoppedAnimation(1.0),
+            child: MGlassContainer.circle(
+              child: IconTheme.merge(
+                data: IconThemeData(
+                  size: 24,
+                  color: onPressed == null
+                      ? theme.disabledForeground
+                      : theme.colors.accentText,
+                ),
+                child: Center(child: action.icon),
+              ),
             ),
-            child: Center(child: action.icon),
           ),
         ),
       ),
@@ -451,7 +464,6 @@ class _ActionButtonState extends State<_ActionButton>
       button: true,
       enabled: onPressed != null,
       label: tooltip,
-      onTap: onPressed,
       child: button,
     );
   }

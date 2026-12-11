@@ -266,4 +266,67 @@ void main() {
     await tester.pump();
     expect(ringBorder(), isNull);
   });
+
+  testWidgets('focus ring and drag proxy use theme radii.md token', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MuiTestApp(
+        theme: buildMuiTheme(
+          brightness: Brightness.light,
+          radii: const MuiRadii(md: 20),
+        ),
+        home: MScaffold(
+          body: SizedBox(
+            height: 200,
+            width: 240,
+            child: MReorderableList(
+              padding: EdgeInsets.zero,
+              itemIds: const [0, 1],
+              onReorderItem: (_, _) {},
+              itemBuilder: (_, index) =>
+                  SizedBox(height: 56, child: Text('Item $index')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final rowDecoration =
+        tester
+                .widget<DecoratedBox>(
+                  find
+                      .ancestor(
+                        of: find.text('Item 0'),
+                        matching: find.byType(DecoratedBox),
+                      )
+                      .first,
+                )
+                .decoration
+            as BoxDecoration;
+    expect(rowDecoration.borderRadius, BorderRadius.circular(20));
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Item 0')),
+    );
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump();
+    final proxyDecoration =
+        tester
+                .widget<DecoratedBox>(
+                  find
+                      .ancestor(
+                        of: find.text('Item 0'),
+                        matching: find.byType(DecoratedBox),
+                      )
+                      .first,
+                )
+                .decoration
+            as BoxDecoration;
+    expect(proxyDecoration.borderRadius, BorderRadius.circular(20));
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
 }

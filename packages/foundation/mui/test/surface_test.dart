@@ -101,7 +101,7 @@ void main() {
   }
 
   testWidgets(
-    'nested fill changes immediately while floating corners animate',
+    'nested fill and floating corners update without redundant tween builders',
     (tester) async {
       const outer = Color(0xff112233);
       const inner = Color(0xff556677);
@@ -125,6 +125,13 @@ void main() {
         matching: find.byType(ClipRRect),
       );
       await pump(4, outer);
+      expect(
+        find.descendant(
+          of: find.byType(MSurface),
+          matching: find.byType(TweenAnimationBuilder<Decoration>),
+        ),
+        findsNothing,
+      );
       await pump(24, inner);
       final context = tester.element(find.text('inside'));
       expect(MSurface.backgroundColorOf(context), inner);
@@ -132,11 +139,6 @@ void main() {
         MSurface.backgroundColorOf(tester.element(find.byType(MSurface).last)),
         outer,
       );
-      await tester.pump(const Duration(milliseconds: 100));
-      final radius =
-          tester.widget<ClipRRect>(clips).borderRadius as BorderRadius;
-      expect(radius.topLeft.x, inExclusiveRange(4, 24));
-      await tester.pumpAndSettle();
       expect(
         tester.widget<ClipRRect>(clips).borderRadius,
         BorderRadius.circular(24),
@@ -158,6 +160,30 @@ void main() {
       expect(fill.boxShadow, context.theme.elevations.high);
     },
   );
+
+  for (final brightness in Brightness.values) {
+    testWidgets('$brightness plain raised surface stays flat', (tester) async {
+      final theme = buildMuiTheme(brightness: brightness);
+      await tester.pumpWidget(
+        MuiTestApp(
+          theme: theme,
+          home: const Center(
+            child: MSurface(level: .raised, child: Text('raised')),
+          ),
+        ),
+      );
+      final box = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byType(MSurface),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      final background = box.decoration as BoxDecoration;
+      expect(background.color, theme.colors.raised);
+      expect(background.border, isNull);
+      expect(background.boxShadow, isNull);
+    });
+  }
 
   testWidgets('blank space on an elevated surface shields widgets underneath', (
     tester,

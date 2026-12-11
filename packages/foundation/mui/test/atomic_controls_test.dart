@@ -304,11 +304,12 @@ void main() {
     await tester.tapAt(tester.getCenter(find.text('8')));
     await tester.pumpAndSettle();
     expect(value, 8);
+    final sliderTheme = tester.element(find.byType(MSlider)).theme;
     expect(
       find.byType(MSlider),
       paints
-        ..rrect(color: radixGray.light.solid[8])
-        ..rrect(color: radixGray.light.alpha[2]),
+        ..rrect(color: sliderTheme.colors.accent)
+        ..rrect(color: sliderTheme.colors.fill),
     );
   });
 
@@ -542,7 +543,7 @@ void main() {
       for (final variant in MButtonVariant.values)
         (
           MButton(label: 'Save', variant: variant, onPressed: null),
-          variant != .plain && variant != .danger,
+          variant != .plain && variant != .danger && variant != .outlined,
         ),
       for (final tone in MIconButtonTone.values)
         (
@@ -568,6 +569,70 @@ void main() {
       expect(color.a > 0, filled, reason: '$button');
     }
   });
+
+  testWidgets('disabled and busy outlined buttons keep their border', (
+    tester,
+  ) async {
+    for (final busy in [false, true]) {
+      await _pump(
+        tester,
+        const MuiDensity.pointer(),
+        MButton(
+          label: 'Save',
+          variant: .outlined,
+          busy: busy,
+          onPressed: busy ? () {} : null,
+        ),
+      );
+      final ink = find.byType(MInkWell);
+      final theme = tester.element(ink).theme;
+      final widget = tester.widget<MInkWell>(ink);
+      expect(widget.backgroundColor, MColors.transparent);
+      expect(
+        (widget.shape! as RoundedRectangleBorder).side,
+        BorderSide(color: theme.colors.border, width: theme.borders.thin),
+      );
+    }
+  });
+
+  testWidgets(
+    'expanded touch hit target delivers press feedback to inner MInkWell and pointer diameter avoids 44px bloat',
+    (tester) async {
+      await _pump(
+        tester,
+        const MuiDensity.touch(),
+        MButton(label: 'Save', size: .sm, variant: .tonal, onPressed: () {}),
+      );
+      final hit = tester.getRect(find.byType(MButton));
+      final ink = find.byType(MInkWell);
+      final theme = tester.element(ink).theme;
+      final surface = find.descendant(
+        of: ink,
+        matching: find.byType(ColoredBox),
+      );
+      final touch = await tester.startGesture(
+        hit.topCenter + const Offset(0, 2),
+      );
+      await tester.pump();
+      expect(
+        tester.widget<ColoredBox>(surface).color,
+        theme.colors.accentSoftPressed,
+      );
+      await touch.up();
+      await tester.pumpAndSettle();
+
+      await _pump(
+        tester,
+        const MuiDensity.pointer(),
+        MIconButton(
+          diameter: 32,
+          icon: const Icon(LucideIcons.plus),
+          onPressed: () {},
+        ),
+      );
+      expect(tester.getSize(find.byType(MIconButton)), const Size.square(32));
+    },
+  );
 
   for (final brightness in Brightness.values) {
     testWidgets(
@@ -620,13 +685,25 @@ void main() {
           expect(fill(), rest);
         }
 
+        Color solidPressed(Color hover) => Color.alphaBlend(
+          (hover.computeLuminance() < 0.01 ? MColors.white : MColors.black)
+              .withValues(alpha: theme.states.pressedOpacity),
+          hover,
+        );
+        final primaryPressed = solidPressed(c.accentHover);
+        final dangerPressed = solidPressed(d.solidHover);
+        expect(primaryPressed, isNot(c.accentHover));
+        expect(primaryPressed, isNot(c.accent));
+        expect(dangerPressed, isNot(d.solidHover));
+        expect(dangerPressed, isNot(d.solid));
+
         for (final (variant, rest, hover, pressed, fg) in [
           (
             MButtonVariant.filled,
-            c.primary,
-            c.primaryHover,
-            c.primaryHover,
-            c.onPrimary,
+            c.accent,
+            c.accentHover,
+            primaryPressed,
+            c.onAccent,
           ),
           (
             MButtonVariant.tonal,
@@ -654,7 +731,7 @@ void main() {
             MButtonVariant.dangerFilled,
             d.solid,
             d.solidHover,
-            d.solidHover,
+            dangerPressed,
             d.onSolid,
           ),
         ]) {
@@ -682,17 +759,17 @@ void main() {
         }
         await check(
           MIconButton(tone: .filled, icon: icon, onPressed: () {}),
-          c.primary,
-          c.primaryHover,
-          c.primaryHover,
-          c.onPrimary,
+          c.accent,
+          c.accentHover,
+          primaryPressed,
+          c.onAccent,
         );
         await check(
           MCircleButton(tone: .filled, icon: icon, onPressed: () {}),
-          c.primary,
-          c.primaryHover,
-          c.primaryHover,
-          c.onPrimary,
+          c.accent,
+          c.accentHover,
+          c.accentHover,
+          c.onAccent,
         );
         for (final (tone, circleTone, rest, hover, pressed, fg) in [
           (

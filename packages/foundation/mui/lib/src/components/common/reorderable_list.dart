@@ -73,7 +73,7 @@ class _MReorderableListState extends State<MReorderableList> {
               scale: 1 + 0.03 * lift,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(context.theme.radii.md),
                   boxShadow: BoxShadow.lerpList(
                     const [],
                     context.theme.elevations.high,
@@ -152,7 +152,7 @@ class _ReorderRowState extends State<_ReorderRow> {
       builder: (context) => DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(context.theme.radii.md),
           border:
               Focus.of(context).hasPrimaryFocus &&
                   MInputScope.focusVisibleOf(context)

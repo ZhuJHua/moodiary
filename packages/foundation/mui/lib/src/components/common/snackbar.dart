@@ -236,7 +236,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
         ..addStatusListener((status) {
           if (status == .completed) close();
         });
-  bool _closing = false, _started = false;
+  bool _closing = false, _started = false, _closeFocused = false;
   int _holds = 0;
   int _hoveringMice = 0;
 
@@ -294,29 +294,27 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
     final theme = context.theme;
     final colors = theme.colors;
     final radius = BorderRadius.circular(theme.containerRadius(.group));
-    final media = MediaQuery.of(context);
+    final padding = MediaQuery.paddingOf(context);
+    final viewInsets = MediaQuery.viewInsetsOf(context);
+    final viewPadding = MediaQuery.viewPaddingOf(context);
     final action = widget.action;
     final hosted = widget.hosted;
     final compact = !hosted || MWindowClass.of(context) == MWindowClass.compact;
     final margin = compact ? theme.spacing.md : theme.spacing.xl;
-    final clearance = math.max(
-      media.viewInsets.bottom,
-      media.viewPadding.bottom,
-    );
+    final clearance = math.max(viewInsets.bottom, viewPadding.bottom);
     final bottom =
         widget.bottom ??
         (hosted && compact
-            ? media.padding.bottom +
-                  media.viewInsets.bottom +
-                  widget.bottomInset +
-                  12
+            ? padding.bottom + viewInsets.bottom + widget.bottomInset + 12
             : clearance + (hosted ? margin : 12));
     return Positioned(
-      left: hosted ? media.viewPadding.left + margin : 12,
-      right: hosted ? media.viewPadding.right + margin : 12,
+      left: hosted ? viewPadding.left + margin : 12,
+      right: hosted ? viewPadding.right + margin : 12,
       bottom: bottom,
       child: Align(
-        alignment: compact ? Alignment.center : Alignment.centerLeft,
+        alignment: compact
+            ? Alignment.center
+            : AlignmentDirectional.centerStart,
         heightFactor: 1,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420, minHeight: 48),
@@ -333,6 +331,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
               );
             },
             child: ExcludeFocus(
+              excluding: widget.duration != null,
               child: Semantics(
                 container: true,
                 liveRegion: true,
@@ -362,13 +361,20 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                         shadows: theme.elevations.high,
                       ),
                       child: Padding(
-                        padding: const .fromLTRB(16, 4, 4, 4),
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          16,
+                          4,
+                          4,
+                          4,
+                        ),
                         child: Row(
                           spacing: 4,
                           children: [
                             if (widget.icon case final icon?)
                               Padding(
-                                padding: const .only(right: 8),
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 8,
+                                ),
                                 child: Icon(
                                   icon,
                                   size: 20,
@@ -385,7 +391,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                                 style: theme.typography.bodyMedium.withColor(
                                   widget.inverse
                                       ? colors.onInverse
-                                      : colors.textMuted,
+                                      : colors.text,
                                 ),
                               ),
                             ),
@@ -394,7 +400,9 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                                 onTap: _act,
                                 borderRadius: MuiRadius.inside(radius, 4),
                                 child: Container(
-                                  height: 40,
+                                  constraints: BoxConstraints(
+                                    minHeight: theme.density.controlMd,
+                                  ),
                                   alignment: .center,
                                   padding: const .symmetric(horizontal: 12),
                                   child: Text(
@@ -424,10 +432,13 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
 
   Widget _closeButton(BuildContext context) {
     final colors = context.theme.colors;
-    final visible =
+    final persistent = widget.duration == null;
+    final showIcon =
         !widget.hosted ||
         MInputScope.pointerKindOf(context) == MPointerKind.touch ||
-        _hoveringMice > 0;
+        _hoveringMice > 0 ||
+        _closeFocused;
+    final interactive = showIcon || persistent;
     final indicator = SizedBox.square(
       dimension: 40,
       child: Stack(
@@ -443,7 +454,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                 color: _holds > 0 ? colors.border : colors.accent,
               ),
             ),
-          if (visible)
+          if (showIcon)
             Icon(
               LucideIcons.x,
               size: 16,
@@ -452,22 +463,30 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
         ],
       ),
     );
-    if (!visible) return indicator;
+    if (!interactive) return indicator;
     return Semantics(
       button: true,
       label: context.muiL10n.close,
       excludeSemantics: true,
       onTap: close,
-      child: MInkWell(
-        semanticButton: false,
-        onTap: close,
-        overlayColor: widget.inverse
-            ? colors.onInverse.withValues(
-                alpha: context.theme.states.pressedOpacity,
-              )
-            : null,
-        shape: const CircleBorder(),
-        child: indicator,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        includeSemantics: false,
+        onFocusChange: (focused) {
+          if (_closeFocused != focused) setState(() => _closeFocused = focused);
+        },
+        child: MInkWell(
+          semanticButton: false,
+          onTap: close,
+          overlayColor: widget.inverse
+              ? colors.onInverse.withValues(
+                  alpha: context.theme.states.pressedOpacity,
+                )
+              : null,
+          shape: const CircleBorder(),
+          child: indicator,
+        ),
       ),
     );
   }

@@ -198,14 +198,17 @@ class _PanelLayerState extends State<_PanelLayer>
 
   Widget _gesture(_Side side, MSidePanel panel, double availableWidth) {
     final start = side == _Side.start;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final fromLeft = start != rtl;
     final active = side == _side;
     final width = math.min(panel.width, availableWidth);
-    final direction = start ? 1.0 : -1.0;
+    final direction = fromLeft ? 1.0 : -1.0;
     final visible = active && width > 0;
-    return Positioned(
+    final theme = context.theme;
+    return PositionedDirectional(
       key: ValueKey(side),
-      left: start || visible ? 0 : null,
-      right: !start || visible ? 0 : null,
+      start: start || visible ? 0 : null,
+      end: !start || visible ? 0 : null,
       width: visible ? null : _edgeWidth,
       top: 0,
       bottom: 0,
@@ -244,22 +247,26 @@ class _PanelLayerState extends State<_PanelLayer>
                       child: GestureDetector(
                         onTap: () => settle(false),
                         child: ColoredBox(
-                          color: context.theme.colors.scrim.withValues(
-                            alpha: 0.54 * _slide.value,
+                          color: theme.colors.scrim.withValues(
+                            alpha: theme.states.barrierOpacity * _slide.value,
                           ),
                         ),
                       ),
                     ),
-                    Positioned(
-                      left: start ? -width * (1 - _slide.value) : null,
-                      right: start ? null : -width * (1 - _slide.value),
+                    PositionedDirectional(
+                      start: start ? -width * (1 - _slide.value) : null,
+                      end: start ? null : -width * (1 - _slide.value),
                       width: width,
                       top: 0,
                       bottom: 0,
                       child: ClipRRect(
                         borderRadius: start
-                            ? const BorderRadius.horizontal(right: _radius)
-                            : const BorderRadius.horizontal(left: _radius),
+                            ? const BorderRadiusDirectional.horizontal(
+                                end: _radius,
+                              )
+                            : const BorderRadiusDirectional.horizontal(
+                                start: _radius,
+                              ),
                         child: Actions(
                           actions: {
                             DismissIntent: CallbackAction<DismissIntent>(

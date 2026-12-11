@@ -697,29 +697,39 @@ class _YearMonthCard extends StatelessWidget {
                               idx + 1,
                             );
                             final hasWriting = byDay?.containsKey(day) ?? false;
+                            final isToday = day == today;
                             // 今天 > 有日记 > 普通，三档强调
-                            final style = day == today
+                            final style = isToday
                                 ? theme
                                       .typography
                                       .labelSmall
                                       .emphasized
-                                      .accentText
+                                      .onAccentSoft
                                 : hasWriting
                                 ? theme.typography.labelSmall.emphasized.text
                                 : theme.typography.labelSmall.textMuted;
-                            return Expanded(
-                              child: Center(
-                                child: Text(
-                                  '${day.day}',
-                                  maxLines: 1,
-                                  textAlign: .center,
-                                  style: style.copyWith(
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
+                            final label = Text(
+                              '${day.day}',
+                              maxLines: 1,
+                              textAlign: .center,
+                              style: style.copyWith(
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
+                            );
+                            return Expanded(
+                              child: isToday
+                                  ? DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: theme.colors.accentSoft,
+                                        borderRadius: .circular(
+                                          theme.radii.full,
+                                        ),
+                                      ),
+                                      child: Center(child: label),
+                                    )
+                                  : Center(child: label),
                             );
                           }(),
                       ],
@@ -761,7 +771,7 @@ class _DayCell extends StatelessWidget {
       final typo = context.theme.typography;
       final dateStyle = !isToday
           ? typo.titleSmall.textMuted
-          : typo.titleSmall.emphasized.accentText;
+          : typo.titleSmall.emphasized.onAccentSoft;
       content = Padding(
         padding: const .fromLTRB(4, 3, 4, 3),
         child: Column(
@@ -792,6 +802,15 @@ class _DayCell extends StatelessWidget {
           ],
         ),
       );
+      if (isToday) {
+        content = DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.accentSoft,
+            borderRadius: radius,
+          ),
+          child: content,
+        );
+      }
     } else if (w.coverName != null) {
       content = _CoverCell(writing: w, day: day, isToday: isToday);
     } else {
@@ -851,14 +870,11 @@ class _CellHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typo = context.theme.typography;
+    final theme = context.theme;
+    final typo = theme.typography;
     const tabular = [FontFeature.tabularFigures()];
     final style =
-        (onCover
-                ? typo.labelSmall.onMedia
-                : count == 0
-                ? typo.labelSmall.textMuted
-                : typo.labelSmall.textMuted)
+        (onCover ? typo.labelSmall.onMedia : typo.labelSmall.textMuted)
             .copyWith(fontFeatures: tabular);
 
     // 加粗必须用 .emphasized：copyWith(fontWeight) 在可变字体下不生效
@@ -866,14 +882,27 @@ class _CellHeader extends StatelessWidget {
         ? style
         : (onCover
                   ? typo.labelSmall.emphasized.onMedia
-                  : typo.labelSmall.emphasized.accentText)
+                  : typo.labelSmall.emphasized.onAccentSoft)
               .copyWith(fontFeatures: tabular);
+    Widget dateLabel = Text('${day.day}', maxLines: 1, style: dateStyle);
+    if (isToday && !onCover) {
+      dateLabel = DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.colors.accentSoft,
+          borderRadius: .circular(4),
+        ),
+        child: Padding(
+          padding: const .symmetric(horizontal: 3),
+          child: dateLabel,
+        ),
+      );
+    }
 
     final row = SizedBox(
       height: _kHeaderHeight,
       child: Row(
         children: [
-          Flexible(child: Text('${day.day}', maxLines: 1, style: dateStyle)),
+          Flexible(child: dateLabel),
           const Spacer(),
           if (count > 1) Text('$count', style: style),
         ],

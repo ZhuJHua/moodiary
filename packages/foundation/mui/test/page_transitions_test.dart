@@ -357,5 +357,96 @@ void main() {
       expect(find.byKey(const Key('top')), findsNothing);
       expect(find.byKey(const Key('detail')), findsOneWidget);
     });
+
+    testWidgets('RTL 预测性返回镜像滑动方向与右缘圆角', (tester) async {
+      await tester.pumpWidget(
+        MuiTestApp(
+          theme: _theme,
+          platform: TargetPlatform.android,
+          builder: (_, child) =>
+              Directionality(textDirection: TextDirection.rtl, child: child!),
+          home: Builder(
+            builder: (context) => MScaffold(
+              body: SizedBox.expand(
+                key: const Key('home'),
+                child: Center(
+                  child: MButton(
+                    variant: .plain,
+                    onPressed: () => Navigator.of(context).push(
+                      MPageRoute<void>(
+                        builder: (_) => const MScaffold(
+                          body: SizedBox.expand(key: Key('detail')),
+                        ),
+                      ),
+                    ),
+                    label: 'push',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final width = tester.getSize(find.byKey(const Key('home'))).width;
+
+      // Non-gesture push enters from the left (< 0) in RTL.
+      await tester.tap(find.text('push'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(dxOf(tester, 'detail'), lessThan(0));
+      expect(dxOf(tester, 'detail'), greaterThan(-width * 0.25));
+      await tester.pumpAndSettle();
+
+      // Predictive back slides detail left (< 0), parallaxes home right (> 0),
+      // and rounds the physical right edge.
+      await sendBackGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'updateBackGestureProgress', progress: 0.4);
+      expect(dxOf(tester, 'detail'), closeTo(-width * 0.4, 0.5));
+      expect(dxOf(tester, 'home'), closeTo(width * 0.6 / 3, 0.5));
+      expect(
+        above<ClipRRect>(tester, 'detail').map((c) => c.borderRadius),
+        contains(BorderRadius.horizontal(right: Radius.circular(_radii.md))),
+      );
+    });
+  });
+
+  group('MediaQuery.disableAnimations', () {
+    for (final platform in [TargetPlatform.android, TargetPlatform.macOS]) {
+      testWidgets('$platform 遵循 MediaQuery.disableAnimations', (tester) async {
+        await tester.pumpWidget(
+          MuiTestApp(
+            theme: _theme,
+            platform: platform,
+            disableAnimations: true,
+            home: Builder(
+              builder: (context) => MScaffold(
+                body: SizedBox.expand(
+                  key: const Key('home'),
+                  child: Center(
+                    child: MButton(
+                      variant: .plain,
+                      onPressed: () => Navigator.of(context).push(
+                        MPageRoute<void>(
+                          builder: (_) => const MScaffold(
+                            body: SizedBox.expand(key: Key('detail')),
+                          ),
+                        ),
+                      ),
+                      label: 'push',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('push'));
+        await tester.pump();
+        expect(tester.getTopLeft(find.byKey(const Key('detail'))), Offset.zero);
+        Navigator.of(tester.element(find.byKey(const Key('detail')))).pop();
+        await tester.pump();
+        expect(find.byKey(const Key('detail')), findsNothing);
+      });
+    }
   });
 }

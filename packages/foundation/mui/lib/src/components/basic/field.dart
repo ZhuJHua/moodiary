@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/text/selection_controls.dart';
@@ -12,6 +13,7 @@ class MField extends StatefulWidget {
   final String? hintText;
   final String? errorText;
   final bool enabled;
+  final bool readOnly;
   final bool obscureText;
   final bool autofocus;
   final int? maxLength;
@@ -21,6 +23,7 @@ class MField extends StatefulWidget {
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final List<TextInputFormatter>? inputFormatters;
+  final Iterable<String>? autofillHints;
   final FocusNode? focusNode;
   final ValueChanged<String>? onSubmitted;
   final ValueChanged<String>? onChanged;
@@ -38,6 +41,7 @@ class MField extends StatefulWidget {
     this.hintText,
     this.errorText,
     this.enabled = true,
+    this.readOnly = false,
     this.obscureText = false,
     this.autofocus = false,
     this.maxLength,
@@ -47,6 +51,7 @@ class MField extends StatefulWidget {
     this.keyboardType,
     this.textInputAction,
     this.inputFormatters,
+    this.autofillHints,
     this.focusNode,
     this.onSubmitted,
     this.onChanged,
@@ -78,6 +83,7 @@ class _MFieldState extends State<MField>
   bool _focusWithin = false;
   bool _showHandles = false;
   late bool _obscured = widget.obscureText;
+  late String _lastText = _controller.text;
 
   TextEditingController get _controller =>
       widget.controller ?? (_localController ??= TextEditingController());
@@ -89,10 +95,38 @@ class _MFieldState extends State<MField>
   @override
   bool get selectionEnabled => widget.enabled;
 
+  void _handleFieldChange() {
+    if (!mounted) return;
+    final text = _controller.text;
+    final staleToolbar = text != _lastText || !_controller.selection.isValid;
+    _lastText = text;
+    if (staleToolbar) {
+      if (SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) editableTextKey.currentState?.hideToolbar(false);
+        });
+      } else {
+        editableTextKey.currentState?.hideToolbar(false);
+      }
+    }
+    setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_handleFieldChange);
+    _focus.addListener(_handleFieldChange);
+  }
+
   @override
   void didUpdateWidget(MField oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
+      (oldWidget.controller ?? _localController)?.removeListener(
+        _handleFieldChange,
+      );
       if (widget.controller == null) {
         _localController = TextEditingController.fromValue(
           oldWidget.controller!.value,
@@ -101,14 +135,36 @@ class _MFieldState extends State<MField>
         _localController?.dispose();
         _localController = null;
       }
+      _controller.addListener(_handleFieldChange);
+      _lastText = _controller.text;
+    }
+    if (oldWidget.focusNode != widget.focusNode) {
+      (oldWidget.focusNode ?? _localFocus)?.removeListener(_handleFieldChange);
+      if (widget.focusNode != null) {
+        final obsolete = _localFocus;
+        _localFocus = null;
+        if (obsolete != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            obsolete.dispose();
+          });
+        }
+      }
+      _focus.addListener(_handleFieldChange);
     }
     if (oldWidget.obscureText != widget.obscureText) {
       _obscured = widget.obscureText;
+    }
+    if (widget.readOnly &&
+        !oldWidget.readOnly &&
+        _controller.selection.isCollapsed) {
+      _showHandles = false;
     }
   }
 
   @override
   void dispose() {
+    (widget.controller ?? _localController)?.removeListener(_handleFieldChange);
+    (widget.focusNode ?? _localFocus)?.removeListener(_handleFieldChange);
     _localController?.dispose();
     _localFocus?.dispose();
     super.dispose();
@@ -118,19 +174,32 @@ class _MFieldState extends State<MField>
     TextSelection selection,
     SelectionChangedCause? cause,
   ) {
-    final desktop = context.theme.platform.isDesktop;
+    final platform = context.theme.platform;
+    final desktop = platform.isDesktop;
+    final allowCollapsed =
+        !desktop &&
+        !platform.isApple &&
+        !widget.readOnly &&
+        (_controller.text.isNotEmpty ||
+            cause == SelectionChangedCause.longPress);
     final show =
         widget.enabled &&
         !(desktop && cause == null) &&
         _gestures.shouldShowSelectionToolbar &&
         _gestures.shouldShowSelectionHandles &&
         cause != SelectionChangedCause.keyboard &&
-        !selection.isCollapsed;
+        (!selection.isCollapsed || allowCollapsed);
     if (show != _showHandles) setState(() => _showHandles = show);
     if (cause == SelectionChangedCause.longPress) {
       editableTextKey.currentState!.bringIntoView(selection.extent);
     } else if (cause == SelectionChangedCause.drag && desktop) {
       editableTextKey.currentState!.hideToolbar();
+    }
+  }
+
+  void _handleSelectionHandleTapped() {
+    if (_controller.selection.isCollapsed) {
+      editableTextKey.currentState?.toggleToolbar();
     }
   }
 
@@ -190,7 +259,7 @@ class _MFieldState extends State<MField>
           controller: _controller,
           focusNode: _focus,
           autofocus: widget.autofocus && widget.enabled,
-          readOnly: !widget.enabled,
+          readOnly: widget.readOnly || !widget.enabled,
           obscureText: _obscured,
           style: style,
           maxLines: _maxLines,
@@ -200,6 +269,9 @@ class _MFieldState extends State<MField>
           keyboardAppearance: theme.brightness,
           textInputAction:
               widget.textInputAction ?? (_maxLines == 1 ? .done : .newline),
+          autofillHints: widget.enabled && !widget.readOnly
+              ? widget.autofillHints
+              : null,
           inputFormatters: [
             ...?widget.inputFormatters,
             if (widget.maxLength case final limit?)
@@ -230,6 +302,7 @@ class _MFieldState extends State<MField>
           selectionControls: _controls,
           showSelectionHandles: widget.enabled && _showHandles,
           onSelectionChanged: _selectionChanged,
+          onSelectionHandleTapped: _handleSelectionHandleTapped,
           magnifierConfiguration: mTextMagnifierConfiguration,
           contextMenuBuilder: _contextMenu,
           rendererIgnoresPointer: true,
@@ -252,7 +325,8 @@ class _MFieldState extends State<MField>
         onPressed: () => setState(() => _obscured = !_obscured),
       );
     }
-    if (!widget.showClear ||
+    if (widget.readOnly ||
+        !widget.showClear ||
         _controller.text.isEmpty ||
         (pointer && !_hovered && !_focusWithin)) {
       return null;
@@ -289,22 +363,46 @@ class _MFieldState extends State<MField>
         widget.contentPadding ??
         (plain
             ? EdgeInsets.zero
-            : EdgeInsets.fromLTRB(
+            : EdgeInsetsDirectional.fromSTEB(
                 widget.leading == null ? horizontal : 0,
                 vertical,
                 trailing == null ? horizontal : 0,
                 vertical,
               ));
     final filled = !plain;
-    final borderColor = widget.errorText == null
-        ? theme.colors.focus
-        : theme.colors.danger.border;
+    final hovering = filled && _hovered && widget.enabled && !_focus.hasFocus;
+    final radius = BorderRadius.circular(MuiRadius.forHeight(density.fieldMin));
+    final BoxBorder? border;
+    if (!filled) {
+      border = null;
+    } else if (_focus.hasFocus) {
+      border = Border.all(
+        color: widget.errorText == null
+            ? theme.colors.focus
+            : theme.colors.danger.border,
+        width: theme.borders.focusRing,
+      );
+    } else if (widget.errorText != null) {
+      border = Border.all(
+        color: theme.colors.danger.border,
+        width: theme.borders.thin,
+      );
+    } else if (hovering) {
+      border = Border.all(
+        color: theme.colors.borderHover,
+        width: theme.borders.thin,
+      );
+    } else {
+      border = null;
+    }
     final showHint = _controller.text.isEmpty && widget.hintText != null;
     final suffixVisible =
         _controller.text.isNotEmpty || (widget.enabled && _focus.hasFocus);
     Widget input = Stack(
       fit: _expands ? StackFit.expand : StackFit.loose,
-      alignment: single ? Alignment.centerLeft : Alignment.topLeft,
+      alignment: single
+          ? AlignmentDirectional.centerStart
+          : AlignmentDirectional.topStart,
       children: [
         _editable(theme),
         if (showHint)
@@ -360,30 +458,26 @@ class _MFieldState extends State<MField>
       ),
     );
     final box = DecoratedBox(
-      decoration: BoxDecoration(
-        color: filled ? theme.colors.fill : null,
-        borderRadius: BorderRadius.circular(
-          MuiRadius.forHeight(density.fieldMin),
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(borderRadius: radius, border: border),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: filled
+              ? (hovering ? theme.colors.fillHover : theme.colors.fill)
+              : null,
+          borderRadius: radius,
         ),
-        border: filled && (_focus.hasFocus || widget.errorText != null)
-            ? Border.all(
-                color: borderColor,
-                width: _focus.hasFocus
-                    ? theme.borders.focusRing
-                    : theme.borders.thin,
-              )
-            : null,
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: minHeight),
-        child: Row(
-          children: [
-            if (widget.leading case final leading?) slot(leading),
-            Expanded(
-              child: Padding(padding: padding, child: input),
-            ),
-            if (trailing != null) slot(trailing),
-          ],
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: minHeight),
+          child: Row(
+            children: [
+              if (widget.leading case final leading?) slot(leading),
+              Expanded(
+                child: Padding(padding: padding, child: input),
+              ),
+              if (trailing != null) slot(trailing),
+            ],
+          ),
         ),
       ),
     );
@@ -418,30 +512,29 @@ class _MFieldState extends State<MField>
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    Widget field = ListenableBuilder(
-      listenable: Listenable.merge([_controller, _focus]),
-      builder: (context, _) => _frame(context),
-    );
-    field = Column(
+    final field = Column(
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
       children: [
         if (widget.label case final label?)
           ExcludeSemantics(
             child: Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 6),
+              padding: const EdgeInsetsDirectional.only(start: 4, bottom: 6),
               child: Text(
                 label,
                 style: theme.typography.labelMedium.emphasized.textMuted,
               ),
             ),
           ),
-        Flexible(fit: _expands ? FlexFit.tight : FlexFit.loose, child: field),
+        Flexible(
+          fit: _expands ? FlexFit.tight : FlexFit.loose,
+          child: _frame(context),
+        ),
         if (widget.errorText case final error?)
           Semantics(
             liveRegion: true,
             child: Padding(
-              padding: const EdgeInsets.only(left: 4, top: 4),
+              padding: const EdgeInsetsDirectional.only(start: 4, top: 4),
               child: Text(
                 error,
                 style: theme.typography.bodySmall.withColor(

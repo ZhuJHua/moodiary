@@ -149,11 +149,11 @@ void main() {
         matching: find.byType(MInkWell),
       ),
     );
-    expect(ink.backgroundColor, theme.colors.primary);
-    expect(ink.hoverColor, theme.colors.primaryHover);
-    expect(ink.pressedColor, theme.colors.primaryHover);
+    expect(ink.backgroundColor, theme.colors.accent);
+    expect(ink.hoverColor, theme.colors.accentHover);
+    expect(ink.pressedColor, theme.colors.accentHover);
     final icon = tester.element(find.byIcon(LucideIcons.plus));
-    expect(IconTheme.of(icon).color, theme.colors.onPrimary);
+    expect(IconTheme.of(icon).color, theme.colors.onAccent);
     expect(tester.getSize(find.byType(MFab).last), const Size.square(56));
     final disabledSurface = tester.widget<PhysicalModel>(
       find.descendant(

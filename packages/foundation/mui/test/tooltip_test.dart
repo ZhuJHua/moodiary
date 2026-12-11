@@ -112,6 +112,70 @@ void main() {
     expect(tester.state(iconInk), same(originalState));
   });
 
+  testWidgets('focus show and dismiss preserves RawTooltipState identity', (
+    tester,
+  ) async {
+    final next = FocusNode();
+    addTearDown(next.dispose);
+    await tester.pumpWidget(
+      MuiTestApp(
+        home: MScaffold(
+          body: Row(
+            children: [
+              MTooltip(
+                message: 'Search',
+                child: MIconButton(
+                  onPressed: () {},
+                  icon: const Icon(LucideIcons.search),
+                ),
+              ),
+              MInkWell(
+                focusNode: next,
+                onTap: () {},
+                child: const Text('Next'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final rawTooltip = find.byType(RawTooltip);
+    final initialState = tester.state<RawTooltipState>(rawTooltip);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(find.text('Search', findRichText: true), findsOneWidget);
+    expect(tester.state<RawTooltipState>(rawTooltip), same(initialState));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(find.text('Search', findRichText: true), findsNothing);
+    expect(tester.state<RawTooltipState>(rawTooltip), same(initialState));
+  });
+
+  testWidgets('long tooltip wraps cleanly within maxWidth constraint', (
+    tester,
+  ) async {
+    final longMessage = List.filled(20, 'Long tooltip text').join(' ');
+    await tester.pumpWidget(
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        home: Center(
+          child: MTooltip(message: longMessage, child: const Text('Hover')),
+        ),
+      ),
+    );
+    await tester.longPress(find.text('Hover'));
+    await tester.pumpAndSettle();
+    final tooltipText = find.text(longMessage, findRichText: true);
+    expect(tooltipText, findsOneWidget);
+    final box = find
+        .ancestor(of: tooltipText, matching: find.byType(Container))
+        .first;
+    expect(tester.getSize(box).width, lessThanOrEqualTo(280));
+    expect(tester.getSize(box).height, greaterThan(32));
+  });
+
   for (final height in [24.0, 96.0]) {
     testWidgets(
       'tooltip stays inside an offset nested overlay with a $height target',
@@ -272,7 +336,10 @@ void main() {
       final container = tester.widget<Container>(
         find.ancestor(of: message, matching: find.byType(Container)).first,
       );
-      expect(container.constraints, const BoxConstraints(minHeight: 24));
+      expect(
+        container.constraints,
+        const BoxConstraints(minHeight: 24, maxWidth: 280),
+      );
       expect(
         container.padding,
         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -315,7 +382,10 @@ void main() {
       final touchContainer = tester.widget<Container>(
         find.ancestor(of: hoverText, matching: find.byType(Container)).first,
       );
-      expect(touchContainer.constraints, const BoxConstraints(minHeight: 32));
+      expect(
+        touchContainer.constraints,
+        const BoxConstraints(minHeight: 32, maxWidth: 280),
+      );
       expect(
         touchContainer.padding,
         const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -359,7 +429,10 @@ void main() {
             .ancestor(of: longPressText, matching: find.byType(Container))
             .first,
       );
-      expect(pointerContainer.constraints, const BoxConstraints(minHeight: 24));
+      expect(
+        pointerContainer.constraints,
+        const BoxConstraints(minHeight: 24, maxWidth: 280),
+      );
       expect(
         pointerContainer.padding,
         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

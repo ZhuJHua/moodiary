@@ -161,13 +161,13 @@ class _StatusHero extends StatelessWidget {
       active: active,
       backgroundColor: state is LanReceiveFailed
           ? scheme.danger.subtle
-          : scheme.accent.withValues(alpha: .14),
+          : scheme.accentSoft,
       child: Icon(
         icon,
         size: 34,
         color: state is LanReceiveFailed
             ? scheme.danger.onSubtle
-            : scheme.accentText,
+            : scheme.onAccentSoft,
       ),
     );
   }

@@ -868,16 +868,33 @@ void main() {
                     matching: find.byWidgetPredicate(
                       (widget) =>
                           widget is DecoratedBox &&
+                          widget.position == DecorationPosition.background &&
                           widget.decoration is BoxDecoration &&
                           (widget.decoration as BoxDecoration).color ==
                               theme.colors.fill,
                     ),
                   ),
                 );
+                final foreground = tester.widget<DecoratedBox>(
+                  find.descendant(
+                    of: find.byType(MField),
+                    matching: find.byWidgetPredicate(
+                      (widget) =>
+                          widget is DecoratedBox &&
+                          widget.position == DecorationPosition.foreground,
+                    ),
+                  ),
+                );
                 final decoration = fill.decoration as BoxDecoration;
+                final foregroundDecoration =
+                    foreground.decoration as BoxDecoration;
                 expect(
                   decoration.borderRadius,
                   BorderRadius.circular(density.mode == .pointer ? 6 : 8),
+                );
+                expect(
+                  foregroundDecoration.borderRadius,
+                  decoration.borderRadius,
                 );
                 if (error != null || focused) {
                   expect(
@@ -889,7 +906,7 @@ void main() {
                     ),
                   );
                   expect(
-                    decoration.border,
+                    foregroundDecoration.border,
                     Border.all(
                       color: error == null
                           ? theme.colors.focus
@@ -898,6 +915,7 @@ void main() {
                     ),
                   );
                 } else {
+                  expect(foregroundDecoration.border, isNull);
                   expect(frame, isNot(paints..drrect()));
                 }
               }
@@ -1051,5 +1069,203 @@ void main() {
       expect(tester.getSize(find.byType(MField)).height, 48);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets('swapping focusNode updates listeners without leaking', (
+    tester,
+  ) async {
+    final first = FocusNode();
+    final second = FocusNode();
+    addTearDown(second.dispose);
+    Future<void> bind(FocusNode? node) =>
+        tester.pumpWidget(_host(MField(focusNode: node)));
+
+    await bind(null);
+    await bind(first);
+    first.requestFocus();
+    await tester.pumpAndSettle();
+    expect(first.hasPrimaryFocus, isTrue);
+    BoxBorder? fgBorder() =>
+        (tester
+                    .widget<DecoratedBox>(
+                      find.descendant(
+                        of: find.byType(MField),
+                        matching: find.byWidgetPredicate(
+                          (w) =>
+                              w is DecoratedBox &&
+                              w.position == DecorationPosition.foreground,
+                        ),
+                      ),
+                    )
+                    .decoration
+                as BoxDecoration)
+            .border;
+    expect(fgBorder(), isNotNull);
+
+    await bind(second);
+    first.dispose();
+    await tester.pumpAndSettle();
+    expect(fgBorder(), isNull);
+    second.requestFocus();
+    await tester.pumpAndSettle();
+    expect(second.hasPrimaryFocus, isTrue);
+    expect(fgBorder(), isNotNull);
+
+    await bind(null);
+    await tester.pumpAndSettle();
+    expect(fgBorder(), isNull);
+  });
+
+  testWidgets(
+    'readOnly field allows focus and hides clear button, and autofillHints forwards',
+    (tester) async {
+      final controller = TextEditingController(text: 'API-KEY-123');
+      final focus = FocusNode();
+      addTearDown(controller.dispose);
+      addTearDown(focus.dispose);
+      await tester.pumpWidget(
+        _host(
+          MField(
+            controller: controller,
+            focusNode: focus,
+            readOnly: true,
+            autofillHints: const [AutofillHints.username],
+          ),
+        ),
+      );
+      expect(find.byIcon(LucideIcons.x), findsNothing);
+      final roEditable = tester.widget<EditableText>(find.byType(EditableText));
+      expect(roEditable.readOnly, isTrue);
+      expect(roEditable.autofillHints, isNull);
+      focus.requestFocus();
+      await tester.pump();
+      expect(focus.hasPrimaryFocus, isTrue);
+
+      await tester.pumpWidget(
+        _host(
+          MField(
+            controller: controller,
+            focusNode: focus,
+            autofillHints: const [AutofillHints.email],
+          ),
+        ),
+      );
+      final editable = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editable.readOnly, isFalse);
+      expect(editable.autofillHints, const [AutofillHints.email]);
+    },
+  );
+
+  testWidgets('filled field shows hover fill and border on mouse hover', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(const MField(), density: const MuiDensity.pointer()),
+    );
+    final field = find.byType(MField);
+    final theme = tester.element(field).theme;
+    DecoratedBox boxAt(DecorationPosition pos) => tester.widget<DecoratedBox>(
+      find.descendant(
+        of: field,
+        matching: find.byWidgetPredicate(
+          (w) => w is DecoratedBox && w.position == pos,
+        ),
+      ),
+    );
+    expect(
+      (boxAt(DecorationPosition.background).decoration as BoxDecoration).color,
+      theme.colors.fill,
+    );
+    expect(
+      (boxAt(DecorationPosition.foreground).decoration as BoxDecoration).border,
+      isNull,
+    );
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(field));
+    await tester.pump();
+    expect(
+      (boxAt(DecorationPosition.background).decoration as BoxDecoration).color,
+      theme.colors.fillHover,
+    );
+    expect(
+      (boxAt(DecorationPosition.foreground).decoration as BoxDecoration).border,
+      Border.all(color: theme.colors.borderHover, width: theme.borders.thin),
+    );
+
+    await mouse.moveTo(Offset.zero);
+    await tester.pump();
+    expect(
+      (boxAt(DecorationPosition.background).decoration as BoxDecoration).color,
+      theme.colors.fill,
+    );
+    expect(
+      (boxAt(DecorationPosition.foreground).decoration as BoxDecoration).border,
+      isNull,
+    );
+  });
+
+  testWidgets('RTL field aligns label, hint, and error to start (right)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MuiTestApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: MScaffold(
+            body: Center(
+              child: SizedBox(
+                width: 240,
+                child: MField(
+                  label: 'الاسم',
+                  hintText: 'أدخل الاسم',
+                  errorText: 'مطلوب',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final fieldRect = tester.getRect(find.byType(MField));
+    final labelRect = tester.getRect(find.text('الاسم'));
+    final errorRect = tester.getRect(find.text('مطلوب'));
+    final hintRect = tester.getRect(find.text('أدخل الاسم'));
+    expect(fieldRect.right - labelRect.right, closeTo(4, 0.5));
+    expect(fieldRect.right - errorRect.right, closeTo(4, 0.5));
+    expect(hintRect.right, greaterThan(fieldRect.center.dx));
+  });
+
+  testWidgets(
+    'Android tap shows collapsed caret handle and tapping it toggles menu',
+    (tester) async {
+      final controller = TextEditingController(text: 'hello');
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        _host(MField(controller: controller, showClear: false)),
+      );
+      final render = tester
+          .state<EditableTextState>(find.byType(EditableText))
+          .renderEditable;
+      final caret = render.getLocalRectForCaret(const TextPosition(offset: 2));
+      await tester.tapAt(render.localToGlobal(caret.center));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .showSelectionHandles,
+        isTrue,
+      );
+      final endpoint = render
+          .getEndpointsForSelection(controller.selection)
+          .single
+          .point;
+      await tester.tapAt(render.localToGlobal(endpoint + const Offset(0, 12)));
+      await tester.pumpAndSettle();
+      expect(find.byType(MTextSelectionMenu), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 }

@@ -315,17 +315,12 @@ class MActionButton<T> extends StatelessWidget {
           )
         : action.isPrimary
         ? (
-            scheme.primary,
-            scheme.primaryHover,
-            scheme.primaryHover,
-            scheme.onPrimary,
+            scheme.accent,
+            scheme.accentHover,
+            scheme.accentHover,
+            scheme.onAccent,
           )
-        : (
-            scheme.accentSoft,
-            scheme.accentSoftHover,
-            scheme.accentSoftPressed,
-            scheme.onAccentSoft,
-          );
+        : (scheme.fill, scheme.fillHover, scheme.fillPressed, scheme.text);
 
     final radius = BorderRadius.circular(MuiRadius.forHeight(height));
     final ink = enabled ? foreground : context.theme.disabledForeground;

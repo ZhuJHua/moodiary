@@ -35,10 +35,10 @@ class MCircleButton extends StatelessWidget {
 
     final (background, hover, pressed, foreground) = switch (tone) {
       .filled => (
-        scheme.primary,
-        scheme.primaryHover,
-        scheme.primaryHover,
-        scheme.onPrimary,
+        scheme.accent,
+        scheme.accentHover,
+        scheme.accentHover,
+        scheme.onAccent,
       ),
       .tonal => (
         scheme.fill,

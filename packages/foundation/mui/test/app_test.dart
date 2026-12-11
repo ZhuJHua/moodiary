@@ -56,7 +56,8 @@ void main() {
         final bar = tester.widget<RawScrollbar>(find.byType(RawScrollbar));
         expect(bar.controller, same(vertical));
         expect(bar.thickness, context.theme.density.scrollbarThickness);
-        expect(bar.minThumbLength, 48);
+        expect(bar.minThumbLength, 18);
+        expect(bar.mainAxisMargin, 4);
         expect(
           bar.thumbColor,
           context.theme.colors.textMuted.withValues(alpha: 0.4),
@@ -214,4 +215,77 @@ void main() {
       page.theme.typography.bodyMedium.text,
     );
   });
+
+  testWidgets('desktop global scrollbar does not crush short scrollables', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MuiTestApp(
+        platform: TargetPlatform.macOS,
+        density: const MuiDensity.pointer(),
+        home: Center(
+          child: SizedBox(
+            width: 200,
+            height: 60,
+            child: ListView(
+              controller: controller,
+              children: const [SizedBox(height: 300)],
+            ),
+          ),
+        ),
+      ),
+    );
+    controller.jumpTo(40);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    final bar = tester.widget<RawScrollbar>(find.byType(RawScrollbar));
+    expect(bar.mainAxisMargin, lessThanOrEqualTo(8));
+    expect(bar.minThumbLength, lessThanOrEqualTo(24));
+  });
+
+  testWidgets('MuiApp exposes localizationsDelegates and restorationScopeId', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MuiApp(
+        theme: buildMuiTheme(brightness: Brightness.light),
+        restorationScopeId: 'app_root',
+        localizationsDelegates: const [_TestLocalizationsDelegate()],
+        home: Builder(
+          builder: (context) => Text(
+            '${Localizations.of<_TestLocalizations>(context, _TestLocalizations)?.greeting}:'
+            '${context.muiL10n.ok}',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('hello:OK'), findsOneWidget);
+    expect(
+      tester.widget<WidgetsApp>(find.byType(WidgetsApp)).restorationScopeId,
+      'app_root',
+    );
+  });
+}
+
+class _TestLocalizations {
+  const _TestLocalizations(this.greeting);
+  final String greeting;
+}
+
+class _TestLocalizationsDelegate
+    extends LocalizationsDelegate<_TestLocalizations> {
+  const _TestLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<_TestLocalizations> load(Locale locale) async =>
+      const _TestLocalizations('hello');
+
+  @override
+  bool shouldReload(_TestLocalizationsDelegate old) => false;
 }

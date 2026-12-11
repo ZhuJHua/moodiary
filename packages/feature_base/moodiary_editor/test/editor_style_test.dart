@@ -260,4 +260,24 @@ void main() {
       variant: const TargetPlatformVariant({TargetPlatform.iOS}),
     );
   }
+
+  test('selection handles and caret share accent text on bright presets', () {
+    final colors = resolveColorScheme(.light, .yellow);
+    final style = buildEditorStyle(brightness: .light, colors: colors);
+    expect(style.caretColor, colors.accentText);
+    expect(style.handleColor, colors.accentText);
+  });
+
+  test('link mark stays underlined under monochrome gray', () {
+    for (final brightness in Brightness.values) {
+      final colors = resolveColorScheme(brightness, MuiAccent.gray);
+      final link = buildEditorStyle(
+        brightness: brightness,
+        colors: colors,
+      ).marks['link']!;
+      expect(link.color, colors.accentText);
+      expect(link.decoration, TextDecoration.underline);
+      expect(link.decorationColor, colors.accentText);
+    }
+  });
 }

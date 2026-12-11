@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/text/selection_controls.dart';
 import 'package:mui/src/components/text/selection_magnifier.dart';
-import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 Widget _host(Widget child, {MuiDensity density = const MuiDensity.touch()}) =>
@@ -43,8 +42,9 @@ void main() {
       TextSelectionHandleType.right,
     ]) {
       await tester.pumpWidget(
-        _host(
-          Center(
+        MuiTestApp(
+          accent: .yellow,
+          home: Center(
             child: Builder(
               builder: (context) => controls.buildHandle(context, type, height),
             ),
@@ -59,7 +59,7 @@ void main() {
           .last;
       final anchor = controls.getHandleAnchor(type, height);
       expect(tester.getSize(handle), controls.getHandleSize(height));
-      final accent = tester.element(handle).theme.colors.accent;
+      final accent = tester.element(handle).theme.colors.accentText;
       final expected = paints;
       final start = type == TextSelectionHandleType.left;
       expected
@@ -272,7 +272,7 @@ void main() {
       );
       expect(
         (panel.decoration as ShapeDecoration).color,
-        radixGray.dark.solid[1],
+        tester.element(find.byType(SingleChildScrollView)).theme.colors.raised,
       );
       expect(
         tester.getSemantics(find.text('Item 0')),
@@ -420,4 +420,174 @@ void main() {
       }),
     );
   }
+
+  testWidgets('collapsed caret handle has a 44px hit target below the line', (
+    tester,
+  ) async {
+    final controls = MTextSelectionControls();
+    const height = 24.0;
+    var taps = 0;
+    expect(controls.getHandleSize(height), const Size(44, 44));
+    expect(
+      controls.getHandleAnchor(TextSelectionHandleType.collapsed, height),
+      const Offset(22, 0),
+    );
+    await tester.pumpWidget(
+      _host(
+        Center(
+          child: Builder(
+            builder: (context) => controls.buildHandle(
+              context,
+              TextSelectionHandleType.collapsed,
+              height,
+              () => taps++,
+            ),
+          ),
+        ),
+      ),
+    );
+    final handle = find
+        .descendant(
+          of: find.byType(GestureDetector),
+          matching: find.byType(CustomPaint),
+        )
+        .last;
+    expect(tester.getSize(handle), const Size(44, 44));
+    final accent = tester.element(handle).theme.colors.accentText;
+    expect(
+      handle,
+      paints..circle(
+        x: 22,
+        y: 8,
+        radius: 5,
+        color: accent,
+        style: PaintingStyle.stroke,
+        strokeWidth: 2,
+      ),
+    );
+    await tester.tapAt(tester.getBottomRight(handle) - const Offset(2, 2));
+    expect(taps, 1);
+  });
+
+  testWidgets(
+    'pointer selection menu navigates with arrows, activates with Enter, and dismisses with Escape',
+    (tester) async {
+      final controller = TextEditingController(text: 'hello world');
+      final focus = FocusNode();
+      addTearDown(controller.dispose);
+      addTearDown(focus.dispose);
+      final invoked = <String>[];
+      var dismissed = false;
+      final visible = ValueNotifier(true);
+      addTearDown(visible.dispose);
+
+      await tester.pumpWidget(
+        _host(
+          Stack(
+            children: [
+              EditableText(
+                controller: controller,
+                focusNode: focus,
+                autofocus: true,
+                style: const TextStyle(fontSize: 16),
+                cursorColor: MColors.black,
+                backgroundCursorColor: MColors.white,
+              ),
+              ValueListenableBuilder(
+                valueListenable: visible,
+                builder: (_, shown, _) => shown
+                    ? MTextSelectionMenu(
+                        anchorAbove: const Offset(100, 120),
+                        items: [
+                          (LucideIcons.scissors, 'Cut', null),
+                          (LucideIcons.copy, 'Copy', () => invoked.add('Copy')),
+                          (
+                            LucideIcons.clipboardPaste,
+                            'Paste',
+                            () => invoked.add('Paste'),
+                          ),
+                        ],
+                        onDismiss: () {
+                          dismissed = true;
+                          visible.value = false;
+                        },
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+          density: const MuiDensity.pointer(),
+        ),
+      );
+      await tester.pump();
+      expect(focus.hasPrimaryFocus, isTrue);
+
+      // Unhighlighted Enter is ignored (does not invoke any item) and row states stay stable.
+      final copyInk = find.ancestor(
+        of: find.text('Copy'),
+        matching: find.byType(MInkWell),
+      );
+      final pasteInk = find.ancestor(
+        of: find.text('Paste'),
+        matching: find.byType(MInkWell),
+      );
+      final copyState = tester.state(copyInk);
+      final pasteState = tester.state(pasteInk);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(invoked, isEmpty);
+
+      // ArrowDown skips disabled 'Cut' and lands on 'Copy'; next ArrowDown moves to 'Paste'.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(tester.state(copyInk), same(copyState));
+      expect(tester.state(pasteInk), same(pasteState));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(tester.state(copyInk), same(copyState));
+      expect(tester.state(pasteInk), same(pasteState));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(invoked, ['Paste']);
+      expect(focus.hasPrimaryFocus, isTrue);
+
+      // Home jumps to first enabled ('Copy'), Enter invokes it.
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(invoked, ['Paste', 'Copy']);
+
+      // Escape dismisses without stealing field focus.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(dismissed, isTrue);
+      expect(find.text('Copy'), findsNothing);
+      expect(focus.hasPrimaryFocus, isTrue);
+    },
+  );
+
+  testWidgets('touch selection menu grows cleanly at large text scales', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MuiTestApp(
+        textScaler: const TextScaler.linear(2.5),
+        home: MTextSelectionMenu(
+          anchorAbove: const Offset(200, 200),
+          anchorBelow: const Offset(200, 240),
+          onDismiss: () {},
+          items: [
+            (LucideIcons.copy, 'Copy', () {}),
+            (LucideIcons.clipboardPaste, 'Paste', () {}),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final size = tester.getSize(find.byType(SingleChildScrollView));
+    expect(size.height, greaterThan(68));
+  });
 }

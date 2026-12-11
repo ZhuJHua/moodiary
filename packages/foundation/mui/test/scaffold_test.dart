@@ -239,4 +239,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(primary.offset, 0);
   });
+
+  testWidgets('FAB positions at bottom-start (physical bottom-left) in RTL', (
+    tester,
+  ) async {
+    for (final left in [0.0, 28.0]) {
+      await tester.pumpWidget(
+        MuiTestApp(
+          builder: (context, child) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                padding: EdgeInsets.fromLTRB(left, 24, 10, 12),
+                viewPadding: EdgeInsets.fromLTRB(left, 24, 10, 12),
+              ),
+              child: child!,
+            ),
+          ),
+          home: const MScaffold(body: _body, fab: _fab),
+        ),
+      );
+      expect(tester.getBottomLeft(find.byWidget(_fab)), Offset(16 + left, 572));
+    }
+  });
 }

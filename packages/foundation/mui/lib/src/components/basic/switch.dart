@@ -254,7 +254,19 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
     final off = active ? colors.fillHover : colors.fill;
     final on = active ? colors.accentHover : colors.accent;
     final edge = disabled ? colors.fill : colors.fillPressed;
-    final thumbColor = disabled ? colors.fillSubtle : MColors.white;
+    final thumbColor = disabled
+        ? colors.fillSubtle
+        : _target
+        ? colors.switchThumb
+        : MColors.white;
+    final darkInk = theme.isDark ? colors.onInverse : colors.text;
+    final spinnerColor = !_target
+        ? darkInk
+        : thumbColor.computeLuminance() < 0.5
+        ? colors.accent
+        : theme.isDark
+        ? darkInk
+        : colors.accentText;
     final reduced = MediaQuery.disableAnimationsOf(context);
     final size = metrics.track;
     final inset = (size.height - metrics.thumb) / 2;
@@ -263,31 +275,28 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
       duration: reduced ? Duration.zero : _fade,
       width: _pressed ? metrics.pressedThumb : metrics.thumb,
       height: metrics.thumb,
-      child: AnimatedContainer(
-        duration: reduced ? Duration.zero : _fade,
-        decoration: BoxDecoration(
-          color: thumbColor,
-          borderRadius: radius,
-          boxShadow: disabled
-              ? null
-              : [
-                  BoxShadow(
-                    color: colors.shadow.withValues(alpha: .18),
-                    offset: const Offset(0, 1),
-                    blurRadius: 2,
-                  ),
-                ],
-        ),
-        child: widget.busy
-            ? Center(
-                child: MSpinner(
-                  size: MSpinner.xs,
-                  color: _target ? colors.accent : colors.text,
-                  semanticLabel: '',
+      decoration: BoxDecoration(
+        color: thumbColor,
+        borderRadius: radius,
+        boxShadow: disabled
+            ? null
+            : [
+                BoxShadow(
+                  color: colors.shadow.withValues(alpha: .18),
+                  offset: const Offset(0, 1),
+                  blurRadius: 2,
                 ),
-              )
-            : null,
+              ],
       ),
+      child: widget.busy
+          ? Center(
+              child: MSpinner(
+                size: MSpinner.xs,
+                color: spinnerColor,
+                semanticLabel: '',
+              ),
+            )
+          : null,
     );
     return SizedBox.fromSize(
       size: size,

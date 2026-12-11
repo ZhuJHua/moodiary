@@ -35,12 +35,11 @@ final _themes = Expando<GptMarkdownThemeData>('assistant markdown');
 GptMarkdownThemeData _themeOf(MuiThemeData theme) {
   final colors = theme.colors;
   final text = theme.typography;
-  final dark = theme.isDark;
   AlertStyle alert(Color foreground, Color fill, IconData icon) =>
       AlertStyle(color: foreground, backgroundColor: fill, icon: icon);
   return GptMarkdownThemeData(
     brightness: theme.brightness,
-    highlightColor: colors.textMuted.withAlpha(50),
+    highlightColor: colors.fill,
     h1: text.headlineLarge.text,
     h2: text.headlineMedium.text,
     h3: text.headlineSmall.text,
@@ -52,8 +51,8 @@ GptMarkdownThemeData _themeOf(MuiThemeData theme) {
     linkHoverColor: colors.accentText,
     inlineCode: InlineCodeStyle(
       color: colors.text,
-      backgroundColor: colors.text.withValues(alpha: dark ? 0.14 : 0.10),
-      borderColor: colors.text.withValues(alpha: dark ? 0.34 : 0.28),
+      backgroundColor: colors.fill,
+      borderColor: colors.border,
     ),
     styleSheet: GptMarkdownStyleSheet(
       blockQuote: BlockQuoteStyle(barColor: colors.divider),
@@ -66,7 +65,7 @@ GptMarkdownThemeData _themeOf(MuiThemeData theme) {
         textStyle: text.labelSmall.text,
       ),
       highlight: HighlightStyle(
-        backgroundColor: colors.accent.withValues(alpha: .16),
+        backgroundColor: colors.accentSoft,
         color: colors.text,
       ),
       alert: AlertStyle(
@@ -77,8 +76,8 @@ GptMarkdownThemeData _themeOf(MuiThemeData theme) {
           LucideIcons.lightbulb,
         ),
         important: alert(
-          colors.accentText,
-          colors.accent.withValues(alpha: dark ? 0.12 : 0.08),
+          colors.onAccentSoft,
+          colors.accentSoft,
           LucideIcons.messageSquareWarning,
         ),
         warning: alert(

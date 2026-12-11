@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
@@ -41,7 +44,7 @@ extension AccentLabel on MuiAccent {
   };
 }
 
-class AccentSheet extends ConsumerWidget {
+class AccentSheet extends ConsumerStatefulWidget {
   const AccentSheet({super.key});
 
   static Future<void> show(BuildContext context) async {
@@ -58,11 +61,56 @@ class AccentSheet extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AccentSheet> createState() => _AccentSheetState();
+}
+
+class _AccentSheetState extends ConsumerState<AccentSheet> {
+  late final _nodes = List.generate(
+    MuiAccent.values.length,
+    (_) => FocusNode(),
+  );
+
+  @override
+  void dispose() {
+    for (final node in _nodes) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void _focus(int index) {
+    final node = _nodes[index];
+    node.requestFocus();
+    if (node.context case final ctx?) {
+      Scrollable.ensureVisible(ctx);
+    }
+  }
+
+  void _moveHorizontal(int delta) {
+    final current = _nodes.indexWhere((node) => node.hasPrimaryFocus);
+    if (current < 0) return;
+    _focus((current + delta) % _nodes.length);
+  }
+
+  void _moveVertical(int rowDelta, int columns) {
+    final current = _nodes.indexWhere((node) => node.hasPrimaryFocus);
+    if (current < 0) return;
+    final total = _nodes.length;
+    final next = current + rowDelta * columns;
+    if (next >= 0 && next < total) {
+      _focus(next);
+    } else if (rowDelta > 0 && current ~/ columns < (total - 1) ~/ columns) {
+      _focus(total - 1);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final selected = watchAccent(ref);
     final presets = {
       for (final accent in MuiAccent.values) accent.swatch: accent,
     };
+    final swatches = presets.keys.toList();
     return MSheetScaffold<MuiAccent>(
       icon: LucideIcons.palette,
       title: context.l10n.app.accentTitle,
@@ -71,23 +119,53 @@ class AccentSheet extends ConsumerWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           const spacing = 8.0;
-          final width = context.theme.density.hitTarget + spacing;
+          final density = context.theme.density;
+          final swatchSize = density.mode == MuiDensityMode.pointer
+              ? density.controlMd
+              : density.hitTarget;
+          final width = swatchSize + spacing;
           final columns = ((constraints.maxWidth + spacing) ~/ width).clamp(
             1,
-            presets.length,
+            swatches.length,
           );
-          return Column(
-            spacing: spacing,
-            children: [
-              for (var start = 0; start < presets.length; start += columns)
-                MSwatchRow(
-                  swatches: presets.keys.skip(start).take(columns).toList(),
-                  selected: selected.swatch,
-                  labelFor: (color) => presets[color]!.label(context),
-                  onSelected: (color) =>
-                      Navigator.of(context).pop(presets[color]!),
-                ),
-            ],
+          final right = Directionality.of(context) == TextDirection.ltr
+              ? 1
+              : -1;
+          return CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+                  _moveHorizontal(-right),
+              const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+                  _moveHorizontal(right),
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                  _moveVertical(-1, columns),
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  _moveVertical(1, columns),
+              const SingleActivator(LogicalKeyboardKey.home): () => _focus(0),
+              const SingleActivator(LogicalKeyboardKey.end): () =>
+                  _focus(_nodes.length - 1),
+            },
+            child: Column(
+              spacing: spacing,
+              children: [
+                for (var start = 0; start < swatches.length; start += columns)
+                  MSwatchRow(
+                    swatches: swatches.sublist(
+                      start,
+                      math.min(start + columns, swatches.length),
+                    ),
+                    focusNodes: _nodes.sublist(
+                      start,
+                      math.min(start + columns, swatches.length),
+                    ),
+                    handleArrows: false,
+                    selected: selected.swatch,
+                    labelFor: (color) => presets[color]!.label(context),
+                    onSelected: (color) =>
+                        Navigator.of(context).pop(presets[color]!),
+                  ),
+              ],
+            ),
           );
         },
       ),

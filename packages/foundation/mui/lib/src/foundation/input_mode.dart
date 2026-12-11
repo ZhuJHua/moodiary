@@ -1,5 +1,7 @@
 import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -9,8 +11,15 @@ import 'package:flutter/widgets.dart';
 /// such as hover affordances and shortcut hints.
 enum MPointerKind { touch, mouse }
 
+MPointerKind _defaultPointerKind() => switch (defaultTargetPlatform) {
+  TargetPlatform.macOS ||
+  TargetPlatform.windows ||
+  TargetPlatform.linux => MPointerKind.mouse,
+  _ => MPointerKind.touch,
+};
+
 class MInputTracker extends ChangeNotifier {
-  MPointerKind _pointerKind = MPointerKind.touch;
+  MPointerKind _pointerKind = _defaultPointerKind();
   bool _focusVisible = false;
 
   MPointerKind get pointerKind => _pointerKind;
@@ -41,30 +50,66 @@ class MInputTracker extends ChangeNotifier {
   }
 }
 
+enum _InputAspect { pointerKind, focusVisible }
+
 class MInputScope extends StatefulWidget {
   const MInputScope({super.key, required this.child});
 
   final Widget child;
 
   static MInputTracker? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_InputValue>()?.notifier;
+      InheritedModel.inheritFrom<_InputScopeModel>(context)?.tracker;
 
   /// Whether an [MInputScope] is above [context], without listening to it.
   static bool isScoped(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<_InputValue>() != null;
+      context.getInheritedWidgetOfExactType<_InputScopeModel>() != null;
 
   static bool focusVisibleOf(BuildContext context) =>
-      maybeOf(context)?.focusVisible ?? false;
+      InheritedModel.inheritFrom<_InputScopeModel>(
+        context,
+        aspect: _InputAspect.focusVisible,
+      )?.focusVisible ??
+      false;
 
   static MPointerKind pointerKindOf(BuildContext context) =>
-      maybeOf(context)?.pointerKind ?? MPointerKind.touch;
+      InheritedModel.inheritFrom<_InputScopeModel>(
+        context,
+        aspect: _InputAspect.pointerKind,
+      )?.pointerKind ??
+      _defaultPointerKind();
 
   @override
   State<MInputScope> createState() => _MInputScopeState();
 }
 
-class _InputValue extends InheritedNotifier<MInputTracker> {
-  const _InputValue({required super.notifier, required super.child});
+class _InputScopeModel extends InheritedModel<_InputAspect> {
+  const _InputScopeModel({
+    required this.tracker,
+    required this.pointerKind,
+    required this.focusVisible,
+    required super.child,
+  });
+
+  final MInputTracker tracker;
+  final MPointerKind pointerKind;
+  final bool focusVisible;
+
+  @override
+  bool updateShouldNotify(_InputScopeModel oldWidget) =>
+      tracker != oldWidget.tracker ||
+      pointerKind != oldWidget.pointerKind ||
+      focusVisible != oldWidget.focusVisible;
+
+  @override
+  bool updateShouldNotifyDependent(
+    _InputScopeModel oldWidget,
+    Set<_InputAspect> dependencies,
+  ) =>
+      tracker != oldWidget.tracker ||
+      (dependencies.contains(_InputAspect.pointerKind) &&
+          pointerKind != oldWidget.pointerKind) ||
+      (dependencies.contains(_InputAspect.focusVisible) &&
+          focusVisible != oldWidget.focusVisible);
 }
 
 class _MInputScopeState extends State<MInputScope> with WidgetsBindingObserver {
@@ -108,9 +153,18 @@ class _MInputScopeState extends State<MInputScope> with WidgetsBindingObserver {
     if (event.viewId == _viewId) _tracker._pointer(event);
   }
 
+  static bool _isEditableTextFocus(BuildContext? focusContext) =>
+      focusContext != null &&
+      (focusContext.widget is EditableText ||
+          focusContext.findAncestorStateOfType<EditableTextState>() != null);
+
   bool _key(KeyEvent event) {
     if (event is KeyDownEvent && _navigationKeys.contains(event.logicalKey)) {
       final focusContext = FocusManager.instance.primaryFocus?.context;
+      if (event.logicalKey != LogicalKeyboardKey.tab &&
+          _isEditableTextFocus(focusContext)) {
+        return false;
+      }
       final focusView = focusContext == null
           ? null
           : View.maybeOf(focusContext);
@@ -133,6 +187,14 @@ class _MInputScopeState extends State<MInputScope> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      _InputValue(notifier: _tracker, child: widget.child);
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _tracker,
+    builder: (_, child) => _InputScopeModel(
+      tracker: _tracker,
+      pointerKind: _tracker.pointerKind,
+      focusVisible: _tracker.focusVisible,
+      child: child!,
+    ),
+    child: widget.child,
+  );
 }

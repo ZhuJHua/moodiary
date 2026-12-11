@@ -1046,4 +1046,52 @@ void main() {
       expect(await result, 4);
     },
   );
+
+  testWidgets('RTL submenu mirrors ArrowLeft to open and ArrowRight to close', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        platform: TargetPlatform.macOS,
+        builder: (_, child) =>
+            Directionality(textDirection: TextDirection.rtl, child: child!),
+        home: const MScaffold(body: Center(child: Text('anchor'))),
+      ),
+    );
+    final result = MMenu.show<int>(
+      tester.element(find.text('anchor')),
+      entries: const [
+        MMenuEntry(
+          value: 1,
+          label: 'More',
+          submenu: [MMenuEntry(value: 2, label: 'Child')],
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    bool focused(String label) =>
+        Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
+    expect(focused('More'), isTrue);
+
+    // ArrowRight does NOT open the submenu in RTL.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(find.text('Child'), findsNothing);
+
+    // ArrowLeft opens the submenu in RTL.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(focused('Child'), isTrue);
+
+    // ArrowRight closes the submenu in RTL.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(find.text('Child'), findsNothing);
+    expect(focused('More'), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(await result, isNull);
+  });
 }

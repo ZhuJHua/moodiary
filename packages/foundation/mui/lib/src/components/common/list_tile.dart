@@ -322,8 +322,16 @@ class MListTile extends StatelessWidget {
     if (tap != null || onLongPress != null || contextMenu.isNotEmpty) {
       row = MInkWell(
         backgroundColor: background,
-        hoverColor: highlighted ? colors.accent : colors.fill,
-        pressedColor: highlighted ? colors.accent : colors.fillHover,
+        hoverColor: highlighted
+            ? colors.accent
+            : selected
+            ? colors.accentSoftHover
+            : colors.fill,
+        pressedColor: highlighted
+            ? colors.accent
+            : selected
+            ? colors.accentSoftPressed
+            : colors.fillHover,
         semanticButton: semanticButton,
         enabled: !busy,
         focusIndicator: optionHighlight == false ? .none : .inset,

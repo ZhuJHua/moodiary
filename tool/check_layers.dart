@@ -765,6 +765,15 @@ String? _layoutHeightConstructor(AstNode? call) {
   return null;
 }
 
+bool _isPureVerticalSpacer(String? caller, AstNode? argumentList) {
+  if (caller != 'SizedBox' || argumentList is! ArgumentList) return false;
+  return argumentList.arguments.every(
+    (arg) =>
+        arg is NamedArgument &&
+        (arg.name.lexeme == 'height' || arg.name.lexeme == 'key'),
+  );
+}
+
 class _HeightLiteralVisitor extends RecursiveAstVisitor<void> {
   final counts = <String, int>{};
 
@@ -773,7 +782,8 @@ class _HeightLiteralVisitor extends RecursiveAstVisitor<void> {
     if (node.name.lexeme == 'height' &&
         _hasNumericLiteral(node.argumentExpression)) {
       final caller = _layoutHeightConstructor(node.parent?.parent);
-      if (_layoutHeightConstructors.contains(caller)) {
+      if (_layoutHeightConstructors.contains(caller) &&
+          !_isPureVerticalSpacer(caller, node.parent)) {
         final key = '$caller(height: ${node.argumentExpression.toSource()})';
         counts.update(key, (count) => count + 1, ifAbsent: () => 1);
       }

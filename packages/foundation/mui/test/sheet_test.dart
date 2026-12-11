@@ -111,7 +111,7 @@ void main() {
       final divider =
           (actionPanel.decoration! as BoxDecoration).border! as Border;
       final grayA6 = radixGray.light.alpha[5];
-      expect(divider.top.color, grayA6.withValues(alpha: grayA6.a * .45));
+      expect(divider.top.color, grayA6);
       final footer = tester.getRect(find.text('保存'));
       final title = tester.getRect(find.text('长表单'));
       expect(title.top, lessThan(footer.top));

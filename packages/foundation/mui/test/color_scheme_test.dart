@@ -26,6 +26,7 @@ void main() {
             final a = mode(scale);
             final page = dark ? g.solid[0] : MColors.white;
             final panel = dark ? g.solid[1] : MColors.white;
+            final monochrome = accent == MuiAccent.gray;
             final high = resolveColorScheme(
               brightness,
               accent,
@@ -33,6 +34,7 @@ void main() {
             );
             expect(accent.swatch, scale.light.solid[8]);
             for (final level in [0.0, 0.5, 1.0]) {
+              final highContrast = level >= 0.5;
               final c = resolveColorScheme(
                 brightness,
                 accent,
@@ -65,24 +67,27 @@ void main() {
               expect(c.onMedia, MColors.white);
               expect(c.scrim, MColors.black);
               expect(c.shadow, MColors.black);
-              expect(c.accent, mix(a.solid[8], a.solid[11]));
-              expect(c.onAccent, mix(scale.contrast, g.solid[0]));
-              expect(c.accentHover, mix(a.solid[9], high.accentHover));
-              if (accent == MuiAccent.gray) {
-                expect(c.primary, g.solid[11]);
-                expect(c.onPrimary, g.solid[0]);
-                expect(c.primaryHover, high.accentHover);
-              } else {
-                expect(c.primary, c.accent);
-                expect(c.onPrimary, c.onAccent);
-                expect(c.primaryHover, c.accentHover);
-              }
+              final expectedSolid = monochrome || highContrast
+                  ? a.solid[11]
+                  : a.solid[8];
+              final expectedOnSolid = monochrome || highContrast
+                  ? g.solid[0]
+                  : scale.contrast;
+              final expectedHover = monochrome || highContrast
+                  ? high.accentHover
+                  : a.solid[9];
+              expect(c.accent, expectedSolid);
+              expect(c.onAccent, expectedOnSolid);
+              expect(c.accentHover, expectedHover);
               expect(c.accentSoftSubtle, a.alpha[1]);
               expect(c.accentSoft, a.alpha[2]);
               expect(c.accentSoftHover, a.alpha[3]);
               expect(c.accentSoftPressed, a.alpha[4]);
-              expect(c.onAccentSoft, mix(a.alpha[10], a.solid[11]));
-              expect(c.accentText, mix(a.alpha[10], a.solid[11]));
+              final expectedInk = monochrome
+                  ? g.solid[11]
+                  : mix(a.alpha[10], a.solid[11]);
+              expect(c.onAccentSoft, expectedInk);
+              expect(c.accentText, expectedInk);
               expect(c.accentBorder, mix(a.alpha[6], a.alpha[7]));
               expect(c.accentBorderHover, a.alpha[7]);
               expect(c.focus, a.solid[7]);
@@ -101,12 +106,11 @@ void main() {
                 expect(
                   c.status(status),
                   MuiStatusColors(
-                    solid: mix(palette.solid[8], palette.solid[11]),
-                    solidHover: mix(
-                      palette.solid[9],
-                      high.status(status).solidHover,
-                    ),
-                    onSolid: mix(fixed.contrast, g.solid[0]),
+                    solid: highContrast ? palette.solid[11] : palette.solid[8],
+                    solidHover: highContrast
+                        ? high.status(status).solidHover
+                        : palette.solid[9],
+                    onSolid: highContrast ? g.solid[0] : fixed.contrast,
                     subtle: palette.alpha[2],
                     subtleHover: palette.alpha[3],
                     subtlePressed: palette.alpha[4],
@@ -128,13 +132,79 @@ void main() {
       });
 
       test('$brightness contrast on composited control and panel surfaces', () {
-        for (final accent in [
-          MuiAccent.gray,
-          MuiAccent.blue,
-          MuiAccent.amber,
-          MuiAccent.violet,
-        ]) {
+        for (final accent in MuiAccent.values) {
+          for (final level in [0.0, 0.5, 1.0]) {
+            final c = resolveColorScheme(
+              brightness,
+              accent,
+              contrastLevel: level,
+            );
+            final highContrast = level >= 0.5 || accent == MuiAccent.gray;
+            double ratio(Color foreground, Color surface) {
+              final base = Color.alphaBlend(surface, c.background);
+              return contrastRatio(
+                Color.alphaBlend(foreground, base).toARGB32(),
+                base.toARGB32(),
+              );
+            }
+
+            for (final surface in [
+              c.background,
+              c.fillSubtle,
+              c.fill,
+              c.fillHover,
+              c.fillPressed,
+              c.raised,
+              c.overlay,
+            ]) {
+              expect(
+                ratio(c.text, surface),
+                greaterThanOrEqualTo(7),
+                reason: '$brightness $accent level=$level text on $surface',
+              );
+            }
+            expect(ratio(c.onSelected, c.selected), greaterThanOrEqualTo(7));
+            // Radix official step-9 solids use APCA (orange white-on-orange is
+            // 2.97 WCAG), while high-contrast and monochrome gray hit AAA (>=7).
+            expect(
+              ratio(c.onAccent, c.accent),
+              greaterThanOrEqualTo(highContrast ? 7 : 2.9),
+              reason: '$brightness $accent level=$level onAccent/accent',
+            );
+            // Radix step-11 on step-3 soft tint (~4.0+ WCAG across all 26
+            // light presets); monochrome gray and full high-contrast hit AAA (>=7).
+            expect(
+              ratio(c.onAccentSoft, c.accentSoft),
+              greaterThanOrEqualTo(
+                level == 1.0 || accent == MuiAccent.gray ? 7 : 3.9,
+              ),
+              reason:
+                  '$brightness $accent level=$level onAccentSoft/accentSoft',
+            );
+            expect(
+              ratio(c.accentText, c.background),
+              greaterThanOrEqualTo(4.5),
+              reason: '$brightness $accent level=$level accentText/background',
+            );
+            for (final status in MuiStatus.values) {
+              final s = c.status(status);
+              expect(
+                ratio(s.onSolid, s.solid),
+                greaterThanOrEqualTo(level >= 0.5 ? 7 : 3),
+                reason:
+                    '$brightness $accent level=$level $status onSolid/solid',
+              );
+              expect(
+                ratio(s.onSubtle, s.subtle),
+                greaterThanOrEqualTo(level == 1.0 ? 7 : 4.2),
+                reason:
+                    '$brightness $accent level=$level $status onSubtle/subtle',
+              );
+            }
+          }
+
           final c = resolveColorScheme(brightness, accent);
+          final high = resolveColorScheme(brightness, accent, contrastLevel: 1);
           double ratio(Color foreground, Color surface) {
             final base = Color.alphaBlend(surface, c.background);
             return contrastRatio(
@@ -143,19 +213,6 @@ void main() {
             );
           }
 
-          for (final surface in [
-            c.background,
-            c.fillSubtle,
-            c.fill,
-            c.fillHover,
-            c.fillPressed,
-            c.raised,
-            c.overlay,
-          ]) {
-            expect(ratio(c.text, surface), greaterThanOrEqualTo(7));
-          }
-          expect(ratio(c.onSelected, c.selected), greaterThanOrEqualTo(7));
-          final high = resolveColorScheme(brightness, accent, contrastLevel: 1);
           expect(
             ratio(high.textMuted, c.background),
             greaterThan(ratio(c.textMuted, c.background)),
@@ -173,6 +230,11 @@ void main() {
             );
           }
         }
+
+        final gray = resolveColorScheme(brightness, MuiAccent.gray);
+        expect(gray.accentSoft, gray.fill);
+        expect(gray.accentText, gray.onAccentSoft);
+        expect(gray.accentText, gray.text);
       });
     }
   });
@@ -529,5 +591,40 @@ void main() {
         }
       });
     }
+
+    test('switchThumb and chipSelected tokens resolve explicitly and lerp', () {
+      final darkGray = resolveColorScheme(Brightness.dark, MuiAccent.gray);
+      final darkBlue = resolveColorScheme(Brightness.dark, MuiAccent.blue);
+      final darkBlueHc = resolveColorScheme(
+        Brightness.dark,
+        MuiAccent.blue,
+        contrastLevel: 1,
+      );
+      final lightAmber = resolveColorScheme(Brightness.light, MuiAccent.amber);
+
+      expect(darkGray.switchThumb, darkGray.onAccent);
+      expect(darkBlue.switchThumb, MColors.white);
+      expect(darkBlueHc.switchThumb, darkBlueHc.onAccent);
+      expect(lightAmber.switchThumb, MColors.white);
+
+      expect(darkGray.chipSelected, darkGray.accent);
+      expect(darkGray.onChipSelected, darkGray.onAccent);
+      expect(darkBlue.chipSelected, darkBlue.accentSoft);
+      expect(darkBlue.onChipSelected, darkBlue.onAccentSoft);
+
+      final mid = MuiColors.lerp(darkGray, darkBlue, 0.5);
+      expect(
+        mid.switchThumb,
+        Color.lerp(darkGray.switchThumb, darkBlue.switchThumb, 0.5),
+      );
+      expect(
+        mid.chipSelected,
+        Color.lerp(darkGray.chipSelected, darkBlue.chipSelected, 0.5),
+      );
+      expect(
+        mid.onChipSelected,
+        Color.lerp(darkGray.onChipSelected, darkBlue.onChipSelected, 0.5),
+      );
+    });
   });
 }

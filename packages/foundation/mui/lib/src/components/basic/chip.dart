@@ -48,21 +48,28 @@ class MChip extends StatelessWidget {
         ? density.controlSm + (size == MChipSize.small ? 0 : 4)
         : size.height;
     final enabled = onTap != null || onRemove != null;
-    final ghost = variant == .ghost;
-    final (soft, hover, pressed, ink) = selected
+    final ghost = variant == .ghost && !selected;
+    final recipe = selected
         ? (
-            colors.accentSoft,
-            colors.accentSoftHover,
-            colors.accentSoftPressed,
-            colors.onAccentSoft,
+            fill: colors.chipSelected,
+            hover: colors.chipSelectedHover,
+            pressed: colors.chipSelectedPressed,
+            foreground: colors.onChipSelected,
           )
-        : (colors.fill, colors.fillHover, colors.fillPressed, colors.textMuted);
-    final foreground = enabled ? ink : context.theme.disabledForeground;
+        : (
+            fill: colors.fill,
+            hover: colors.fillHover,
+            pressed: colors.fillPressed,
+            foreground: colors.textMuted,
+          );
+    final foreground = enabled
+        ? recipe.foreground
+        : context.theme.disabledForeground;
     final fill = !enabled
         ? context.theme.disabledFill
         : ghost
         ? MColors.transparent
-        : soft;
+        : recipe.fill;
     const shape = StadiumBorder();
     final removeLabel = onRemove == null
         ? null
@@ -77,15 +84,15 @@ class MChip extends StatelessWidget {
           container: true,
           button: onTap != null || onRemove == null ? true : null,
           enabled: onTap != null || onRemove == null ? onTap != null : null,
-          selected: variant == .tonal ? selected : null,
+          selected: selected,
           label: semanticLabel ?? label,
           child: MInkWell(
             semanticButton: false,
             shape: shape,
             enabled: onTap != null,
             backgroundColor: fill,
-            hoverColor: ghost ? soft : hover,
-            pressedColor: ghost ? hover : pressed,
+            hoverColor: ghost ? recipe.fill : recipe.hover,
+            pressedColor: ghost ? recipe.hover : recipe.pressed,
             onTap: onTap,
             child: ExcludeSemantics(
               child: ConstrainedBox(

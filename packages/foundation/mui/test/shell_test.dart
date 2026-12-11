@@ -88,7 +88,7 @@ void main() {
     );
     final action = find.byIcon(LucideIcons.plus);
     final colors = tester.element(action).theme.colors;
-    expect(IconTheme.of(tester.element(action)).color, colors.primary);
+    expect(IconTheme.of(tester.element(action)).color, colors.accent);
     expect(
       find.ancestor(of: action, matching: find.byType(MGlassContainer)),
       findsOneWidget,
@@ -122,9 +122,9 @@ void main() {
       final ink = tester.widget<MInkWell>(
         find.ancestor(of: action, matching: find.byType(MInkWell)).first,
       );
-      expect(ink.backgroundColor, context.theme.colors.primary);
-      expect(ink.hoverColor, context.theme.colors.primaryHover);
-      expect(ink.pressedColor, context.theme.colors.primaryHover);
+      expect(ink.backgroundColor, context.theme.colors.accent);
+      expect(ink.hoverColor, context.theme.colors.accentHover);
+      expect(ink.pressedColor, context.theme.colors.accentHover);
       final destination = tester.widget<MInkWell>(
         find
             .ancestor(
@@ -134,7 +134,7 @@ void main() {
             .first,
       );
       expect(destination.backgroundColor, context.theme.colors.selected);
-      expect(IconTheme.of(context).color, context.theme.colors.onPrimary);
+      expect(IconTheme.of(context).color, context.theme.colors.onAccent);
       expect(find.text('Write'), collapsed ? findsNothing : findsOneWidget);
     }
   });
@@ -637,7 +637,7 @@ void main() {
       const Offset(48, 32),
     );
     final plus = tester.element(find.byIcon(LucideIcons.plus));
-    expect(IconTheme.of(plus).color, plus.theme.colors.onPrimary);
+    expect(IconTheme.of(plus).color, plus.theme.colors.onAccent);
     expect(tester.getSize(find.byIcon(LucideIcons.plus)), const Size(20, 20));
     expect(tester.getSize(find.byIcon(LucideIcons.search)).height, 20);
     await tester.pumpWidget(
@@ -699,4 +699,187 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'window bar forwards double-tap from title and implements PreferredSizeWidget',
+    (tester) async {
+      var doubles = 0;
+      final bar = MWindowBar(
+        title: const Text('Document'),
+        onDoubleTap: () => doubles++,
+      );
+      expect(bar, isA<PreferredSizeWidget>());
+      expect(bar.preferredSize, const Size.fromHeight(MWindowBar.height));
+
+      await tester.pumpWidget(
+        MuiTestApp(
+          platform: TargetPlatform.linux,
+          home: MScaffold(appBar: bar, body: const SizedBox.expand()),
+        ),
+      );
+      final titleCenter = tester.getCenter(find.text('Document'));
+      await tester.tapAt(titleCenter);
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tapAt(titleCenter);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(doubles, 1);
+    },
+  );
+
+  testWidgets(
+    'window bar double-click in an interactive MField title selects word without maximizing',
+    (tester) async {
+      var doubles = 0;
+      final controller = TextEditingController(text: 'hello world');
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MuiTestApp(
+          platform: TargetPlatform.linux,
+          home: Align(
+            alignment: Alignment.topCenter,
+            child: MWindowBar(
+              title: MField(controller: controller),
+              onDoubleTap: () => doubles++,
+            ),
+          ),
+        ),
+      );
+      final editable = tester
+          .state<EditableTextState>(find.byType(EditableText))
+          .renderEditable;
+      final wordCenter = editable.localToGlobal(
+        editable.getLocalRectForCaret(const TextPosition(offset: 2)).center,
+      );
+      await tester.tapAt(wordCenter, kind: PointerDeviceKind.mouse);
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tapAt(wordCenter, kind: PointerDeviceKind.mouse);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(doubles, 0);
+      expect(controller.selection.textInside(controller.text), 'hello');
+    },
+  );
+
+  testWidgets('splitter exposes slider semantics and keyboard focus ring', (
+    tester,
+  ) async {
+    final widths = <double>[];
+    await tester.pumpWidget(
+      MuiTestApp(
+        home: MListDetail(
+          list: _list,
+          detail: _detail,
+          onListWidthChanged: widths.add,
+        ),
+      ),
+    );
+    final splitter = find.byType(MSplitter);
+    final semantics = tester.getSemantics(splitter);
+    expect(
+      semantics,
+      isSemantics(
+        isSlider: true,
+        isFocusable: true,
+        hasFocusAction: true,
+        hasIncreaseAction: true,
+        hasDecreaseAction: true,
+      ),
+    );
+    expect(semantics.value, isNotEmpty);
+
+    // Semantic increase/decrease actions adjust width.
+    final sliderNode = find.semantics.byPredicate(
+      (node) => node.flagsCollection.isSlider,
+    );
+    tester.semantics.increase(sliderNode);
+    await tester.pump();
+    expect(widths.last, 328);
+    tester.semantics.decrease(sliderNode);
+    await tester.pump();
+    expect(widths.last, 320);
+
+    // Keyboard focus shows the focus ring using colors.focus.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final theme = tester.element(splitter).theme;
+    final box = tester.widget<DecoratedBox>(
+      find.descendant(of: splitter, matching: find.byType(DecoratedBox)).first,
+    );
+    final decoration = box.decoration as BoxDecoration;
+    expect(
+      decoration.border,
+      Border.all(color: theme.colors.focus, width: theme.borders.focusRing),
+    );
+  });
+
+  testWidgets(
+    'MListDetail avoids zero-width overflow on the frame onNeedsCompact fires',
+    (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(240, 600);
+      addTearDown(tester.view.reset);
+      var requests = 0;
+      await tester.pumpWidget(
+        MuiTestApp(
+          home: MListDetail(
+            list: const Text('List'),
+            detail: const Row(
+              children: [
+                SizedBox(width: 100, child: Text('Detail A')),
+                SizedBox(width: 100, child: Text('Detail B')),
+              ],
+            ),
+            onNeedsCompact: () => requests++,
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pump();
+      expect(requests, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'sidebar keeps index 0 tab-focusable when selectedIndex is out of range and scales action with density',
+    (tester) async {
+      for (final density in const [MuiDensity.touch(), MuiDensity.pointer()]) {
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: density,
+            home: Align(
+              alignment: Alignment.topLeft,
+              child: MSidebar(
+                destinations: _destinations,
+                selectedIndex: -1,
+                onDestinationSelected: (_) {},
+                newAction: MNavAction(
+                  icon: const Icon(LucideIcons.plus),
+                  tooltip: 'Write',
+                  onPressed: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        final actionInk = find
+            .ancestor(
+              of: find.byIcon(LucideIcons.plus),
+              matching: find.byType(MInkWell),
+            )
+            .first;
+        expect(tester.getSize(actionInk).height, density.controlMd);
+
+        // Tabbing enters newAction then first destination even though selectedIndex == -1.
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(
+          Focus.of(tester.element(find.text('Home'))).hasPrimaryFocus,
+          isTrue,
+        );
+      }
+    },
+  );
 }

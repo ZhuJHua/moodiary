@@ -2,16 +2,21 @@ import 'package:mui/mui.dart';
 
 class MTextSelectionControls extends TextSelectionControls
     with TextSelectionHandleControls {
+  static const double _size = 44;
+  static const double _knobRadius = 6;
+  static const double _ringRadius = 5;
+  static const double _ringGap = 3;
+
   @override
-  Size getHandleSize(double textLineHeight) => Size(12, textLineHeight + 14);
+  Size getHandleSize(double textLineHeight) => const Size(_size, _size);
 
   @override
   Offset getHandleAnchor(TextSelectionHandleType type, double textLineHeight) =>
-      Offset(6, switch (type) {
-        .left => textLineHeight + 12,
-        .right => textLineHeight,
-        .collapsed => textLineHeight,
-      });
+      switch (type) {
+        .left => Offset(_size / 2, textLineHeight + _knobRadius + _size / 2),
+        .right => const Offset(_size / 2, _size / 2 - _knobRadius),
+        .collapsed => const Offset(_size / 2, 0),
+      };
 
   @override
   Widget buildHandle(
@@ -19,21 +24,20 @@ class MTextSelectionControls extends TextSelectionControls
     TextSelectionHandleType type,
     double textLineHeight, [
     VoidCallback? onTap,
-  ]) => type == TextSelectionHandleType.collapsed
-      ? const SizedBox.shrink()
-      : _HandleHitTest(
-          child: GestureDetector(
-            onTap: onTap,
-            child: CustomPaint(
-              size: getHandleSize(textLineHeight),
-              painter: _HandlePainter(
-                type,
-                textLineHeight,
-                context.theme.colors.accent,
-              ),
-            ),
-          ),
-        );
+  ]) => _HandleHitTest(
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: CustomPaint(
+        size: getHandleSize(textLineHeight),
+        painter: _HandlePainter(
+          type,
+          textLineHeight,
+          context.theme.colors.accentText,
+        ),
+      ),
+    ),
+  );
 }
 
 /// The selection overlay keeps hidden handles mounted at zero opacity, where
@@ -63,13 +67,46 @@ class _HandlePainter extends CustomPainter {
   final double lineHeight;
   final Color color;
 
+  static const _center = Offset(
+    MTextSelectionControls._size / 2,
+    MTextSelectionControls._size / 2,
+  );
+  static const _ringCenter = Offset(
+    MTextSelectionControls._size / 2,
+    MTextSelectionControls._ringGap + MTextSelectionControls._ringRadius,
+  );
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..color = color;
-    final start = type == TextSelectionHandleType.left;
-    final center = Offset(6, start ? 6 : lineHeight + 6);
-    canvas.drawRect(Rect.fromLTWH(5, start ? 6 : 0, 2, lineHeight + 6), paint);
-    canvas.drawCircle(center, 6, paint);
+    const knob = MTextSelectionControls._knobRadius;
+    switch (type) {
+      case TextSelectionHandleType.collapsed:
+        canvas.drawCircle(
+          _ringCenter,
+          MTextSelectionControls._ringRadius,
+          paint
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2,
+        );
+      case TextSelectionHandleType.left:
+        canvas.drawRect(
+          Rect.fromLTWH(_center.dx - 1, _center.dy, 2, lineHeight + knob),
+          paint,
+        );
+        canvas.drawCircle(_center, knob, paint);
+      case TextSelectionHandleType.right:
+        canvas.drawRect(
+          Rect.fromLTWH(
+            _center.dx - 1,
+            _center.dy - knob - lineHeight,
+            2,
+            lineHeight + knob,
+          ),
+          paint,
+        );
+        canvas.drawCircle(_center, knob, paint);
+    }
   }
 
   @override

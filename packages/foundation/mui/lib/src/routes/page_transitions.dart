@@ -65,33 +65,42 @@ class _PageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    final content = route.popGestureInProgress
+        ? _gestureTransition(context, animation, secondaryAnimation, child)
+        : MediaQuery.disableAnimationsOf(context)
+        ? child
+        : _FadeForwards(
+            animation: animation,
+            secondaryAnimation: secondaryAnimation,
+            allowSnapshotting: route.allowSnapshotting,
+            child: child,
+          );
     return MPredictiveBack(
       route: route,
       motion: motion,
       renderCurve: const _FadeForwardsShift(),
-      child: route.popGestureInProgress
-          ? _gestureTransition(animation, secondaryAnimation, child)
-          : _FadeForwards(
-              animation: animation,
-              secondaryAnimation: secondaryAnimation,
-              allowSnapshotting: route.allowSnapshotting,
-              child: child,
-            ),
+      child: content,
     );
   }
 
   Widget _gestureTransition(
+    BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    final direction = Directionality.of(context);
     return SlideTransition(
       position: _parallax.animate(secondaryAnimation),
+      textDirection: direction,
       transformHitTests: false,
       child: SlideTransition(
         position: _enter.animate(animation),
+        textDirection: direction,
         child: ClipRRect(
-          borderRadius: BorderRadius.horizontal(left: Radius.circular(radius)),
+          borderRadius: BorderRadiusDirectional.horizontal(
+            start: Radius.circular(radius),
+          ).resolve(direction),
           child: _Scrim(
             color: scrim,
             opacity: _scrimAlpha.animate(secondaryAnimation),
@@ -117,6 +126,17 @@ class _DesktopPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      final dismissing =
+          animation.status == AnimationStatus.reverse ||
+          animation.status == AnimationStatus.dismissed;
+      return FadeTransition(
+        opacity: dismissing
+            ? kAlwaysDismissedAnimation
+            : kAlwaysCompleteAnimation,
+        child: child,
+      );
+    }
     final progress = animation.drive(CurveTween(curve: Curves.easeOut));
     return FadeTransition(
       opacity: progress,
@@ -163,6 +183,7 @@ class _FadeForwards extends StatelessWidget {
   static final _cover = _shift(0, -_kFadeForwardsShift);
 
   Widget _move(
+    TextDirection direction,
     Animation<double> animation,
     Animatable<double> fade,
     Animatable<Offset> shift,
@@ -171,6 +192,7 @@ class _FadeForwards extends StatelessWidget {
     opacity: fade.animate(animation),
     child: SlideTransition(
       position: shift.animate(animation),
+      textDirection: direction,
       child: _MovingSnapshot(
         animation: animation,
         enabled: allowSnapshotting,
@@ -180,29 +202,32 @@ class _FadeForwards extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => DualTransitionBuilder(
-    animation: animation,
-    forwardBuilder: (_, animation, child) =>
-        _move(animation, _fadeIn, _enter, child),
-    reverseBuilder: (_, animation, child) => IgnorePointer(
-      ignoring: animation.status == AnimationStatus.forward,
-      child: _move(animation, _fadeOut, _exit, child),
-    ),
-    child: ColoredBox(
-      // Keeps the window behind both fading pages from showing through.
-      color: secondaryAnimation.isAnimating
-          ? context.theme.colors.background
-          : const Color(0x00000000),
-      child: DualTransitionBuilder(
-        animation: ReverseAnimation(secondaryAnimation),
-        forwardBuilder: (_, animation, child) =>
-            _move(animation, _fadeIn, _uncover, child),
-        reverseBuilder: (_, animation, child) =>
-            _move(animation, _fadeOut, _cover, child),
-        child: child,
+  Widget build(BuildContext context) {
+    final direction = Directionality.of(context);
+    return DualTransitionBuilder(
+      animation: animation,
+      forwardBuilder: (_, animation, child) =>
+          _move(direction, animation, _fadeIn, _enter, child),
+      reverseBuilder: (_, animation, child) => IgnorePointer(
+        ignoring: animation.status == AnimationStatus.forward,
+        child: _move(direction, animation, _fadeOut, _exit, child),
       ),
-    ),
-  );
+      child: ColoredBox(
+        // Keeps the window behind both fading pages from showing through.
+        color: secondaryAnimation.isAnimating
+            ? context.theme.colors.background
+            : const Color(0x00000000),
+        child: DualTransitionBuilder(
+          animation: ReverseAnimation(secondaryAnimation),
+          forwardBuilder: (_, animation, child) =>
+              _move(direction, animation, _fadeIn, _uncover, child),
+          reverseBuilder: (_, animation, child) =>
+              _move(direction, animation, _fadeOut, _cover, child),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 class _MovingSnapshot extends StatefulWidget {

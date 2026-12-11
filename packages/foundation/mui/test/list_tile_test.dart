@@ -52,10 +52,10 @@ void main() {
       final position = tester.getCenter(find.text('Title'));
       await mouse.moveTo(position);
       await tester.pumpAndSettle();
-      expect(backgrounds(), [colors.fill]);
+      expect(backgrounds(), [colors.accentSoftHover]);
       await mouse.down(position);
       await tester.pumpAndSettle();
-      expect(backgrounds(), [colors.fillHover]);
+      expect(backgrounds(), [colors.accentSoftPressed]);
       await mouse.up();
       await tester.pumpAndSettle();
     },

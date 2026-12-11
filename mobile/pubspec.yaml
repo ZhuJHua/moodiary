@@ -10,7 +10,6 @@ resolution: workspace
 
 dependencies:
   code_assets: 2.2.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
-  cupertino_icons: 2.0.0
   fast_image: 0.0.1
   file_picker: 13.4.1
   flutter:

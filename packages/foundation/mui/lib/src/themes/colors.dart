@@ -104,14 +104,12 @@ class MuiColors with MuiValue {
     required this.selected,
     required this.onSelected,
     required this.thumb,
+    required this.switchThumb,
     required this.text,
     required this.textMuted,
     required this.border,
     required this.borderHover,
     required this.divider,
-    required this.primary,
-    required this.onPrimary,
-    required this.primaryHover,
     required this.accent,
     required this.onAccent,
     required this.accentHover,
@@ -121,6 +119,10 @@ class MuiColors with MuiValue {
     required this.accentSoftHover,
     required this.accentSoftPressed,
     required this.onAccentSoft,
+    required this.chipSelected,
+    required this.chipSelectedHover,
+    required this.chipSelectedPressed,
+    required this.onChipSelected,
     required this.accentBorder,
     required this.accentBorderHover,
     required this.selection,
@@ -152,16 +154,13 @@ class MuiColors with MuiValue {
   final Color selected;
   final Color onSelected;
   final Color thumb;
+  final Color switchThumb;
   final Color text;
   final Color textMuted;
   final Color border;
   final Color borderHover;
   final Color divider;
 
-  /// Solid fill for primary actions.
-  final Color primary;
-  final Color onPrimary;
-  final Color primaryHover;
   final Color accent;
   final Color onAccent;
   final Color accentHover;
@@ -171,6 +170,10 @@ class MuiColors with MuiValue {
   final Color accentSoftHover;
   final Color accentSoftPressed;
   final Color onAccentSoft;
+  final Color chipSelected;
+  final Color chipSelectedHover;
+  final Color chipSelectedPressed;
+  final Color onChipSelected;
   final Color accentBorder;
   final Color accentBorderHover;
 
@@ -213,14 +216,12 @@ class MuiColors with MuiValue {
     Color? selected,
     Color? onSelected,
     Color? thumb,
+    Color? switchThumb,
     Color? text,
     Color? textMuted,
     Color? border,
     Color? borderHover,
     Color? divider,
-    Color? primary,
-    Color? onPrimary,
-    Color? primaryHover,
     Color? accent,
     Color? onAccent,
     Color? accentHover,
@@ -230,6 +231,10 @@ class MuiColors with MuiValue {
     Color? accentSoftHover,
     Color? accentSoftPressed,
     Color? onAccentSoft,
+    Color? chipSelected,
+    Color? chipSelectedHover,
+    Color? chipSelectedPressed,
+    Color? onChipSelected,
     Color? accentBorder,
     Color? accentBorderHover,
     Color? selection,
@@ -260,14 +265,12 @@ class MuiColors with MuiValue {
     selected: selected ?? this.selected,
     onSelected: onSelected ?? this.onSelected,
     thumb: thumb ?? this.thumb,
+    switchThumb: switchThumb ?? this.switchThumb,
     text: text ?? this.text,
     textMuted: textMuted ?? this.textMuted,
     border: border ?? this.border,
     borderHover: borderHover ?? this.borderHover,
     divider: divider ?? this.divider,
-    primary: primary ?? this.primary,
-    onPrimary: onPrimary ?? this.onPrimary,
-    primaryHover: primaryHover ?? this.primaryHover,
     accent: accent ?? this.accent,
     onAccent: onAccent ?? this.onAccent,
     accentHover: accentHover ?? this.accentHover,
@@ -277,6 +280,10 @@ class MuiColors with MuiValue {
     accentSoftHover: accentSoftHover ?? this.accentSoftHover,
     accentSoftPressed: accentSoftPressed ?? this.accentSoftPressed,
     onAccentSoft: onAccentSoft ?? this.onAccentSoft,
+    chipSelected: chipSelected ?? this.chipSelected,
+    chipSelectedHover: chipSelectedHover ?? this.chipSelectedHover,
+    chipSelectedPressed: chipSelectedPressed ?? this.chipSelectedPressed,
+    onChipSelected: onChipSelected ?? this.onChipSelected,
     accentBorder: accentBorder ?? this.accentBorder,
     accentBorderHover: accentBorderHover ?? this.accentBorderHover,
     selection: selection ?? this.selection,
@@ -309,14 +316,12 @@ class MuiColors with MuiValue {
     selected: Color.lerp(a.selected, b.selected, t)!,
     onSelected: Color.lerp(a.onSelected, b.onSelected, t)!,
     thumb: Color.lerp(a.thumb, b.thumb, t)!,
+    switchThumb: Color.lerp(a.switchThumb, b.switchThumb, t)!,
     text: Color.lerp(a.text, b.text, t)!,
     textMuted: Color.lerp(a.textMuted, b.textMuted, t)!,
     border: Color.lerp(a.border, b.border, t)!,
     borderHover: Color.lerp(a.borderHover, b.borderHover, t)!,
     divider: Color.lerp(a.divider, b.divider, t)!,
-    primary: Color.lerp(a.primary, b.primary, t)!,
-    onPrimary: Color.lerp(a.onPrimary, b.onPrimary, t)!,
-    primaryHover: Color.lerp(a.primaryHover, b.primaryHover, t)!,
     accent: Color.lerp(a.accent, b.accent, t)!,
     onAccent: Color.lerp(a.onAccent, b.onAccent, t)!,
     accentHover: Color.lerp(a.accentHover, b.accentHover, t)!,
@@ -326,6 +331,14 @@ class MuiColors with MuiValue {
     accentSoftHover: Color.lerp(a.accentSoftHover, b.accentSoftHover, t)!,
     accentSoftPressed: Color.lerp(a.accentSoftPressed, b.accentSoftPressed, t)!,
     onAccentSoft: Color.lerp(a.onAccentSoft, b.onAccentSoft, t)!,
+    chipSelected: Color.lerp(a.chipSelected, b.chipSelected, t)!,
+    chipSelectedHover: Color.lerp(a.chipSelectedHover, b.chipSelectedHover, t)!,
+    chipSelectedPressed: Color.lerp(
+      a.chipSelectedPressed,
+      b.chipSelectedPressed,
+      t,
+    )!,
+    onChipSelected: Color.lerp(a.onChipSelected, b.onChipSelected, t)!,
     accentBorder: Color.lerp(a.accentBorder, b.accentBorder, t)!,
     accentBorderHover: Color.lerp(a.accentBorderHover, b.accentBorderHover, t)!,
     selection: Color.lerp(a.selection, b.selection, t)!,
@@ -359,14 +372,12 @@ class MuiColors with MuiValue {
     selected,
     onSelected,
     thumb,
+    switchThumb,
     text,
     textMuted,
     border,
     borderHover,
     divider,
-    primary,
-    onPrimary,
-    primaryHover,
     accent,
     onAccent,
     accentHover,
@@ -376,6 +387,10 @@ class MuiColors with MuiValue {
     accentSoftHover,
     accentSoftPressed,
     onAccentSoft,
+    chipSelected,
+    chipSelectedHover,
+    chipSelectedPressed,
+    onChipSelected,
     accentBorder,
     accentBorderHover,
     selection,

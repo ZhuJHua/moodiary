@@ -150,7 +150,7 @@ class MInkWell extends StatefulWidget {
 }
 
 class _MInkWellState extends State<MInkWell>
-    with SingleTickerProviderStateMixin
+    with TickerProviderStateMixin
     implements _MInkWellPressedHost {
   bool _selfPressed = false;
   bool _hovered = false;
@@ -163,6 +163,8 @@ class _MInkWellState extends State<MInkWell>
   bool _voided = false;
 
   late final AnimationController _feedback = AnimationController(vsync: this);
+  AnimationController? _hoverAnim;
+  Listenable? _combinedFeedback;
 
   _MInkWellPressedHost? _parent;
 
@@ -201,6 +203,7 @@ class _MInkWellState extends State<MInkWell>
       _release();
     }
     _syncFeedback();
+    _syncHover();
   }
 
   @override
@@ -208,6 +211,7 @@ class _MInkWellState extends State<MInkWell>
     _minPressedTimer?.cancel();
     if (_isPressedAnywhere) _parent?.onDescendantPressedChanged(false);
     _feedback.dispose();
+    _hoverAnim?.dispose();
     super.dispose();
   }
 
@@ -254,6 +258,29 @@ class _MInkWellState extends State<MInkWell>
       unawaited(
         _feedback.animateTo(0, duration: _kReleaseFade, curve: Curves.easeOut),
       );
+    }
+  }
+
+  void _syncHover() {
+    final active = widget.enabled && _isInteractive;
+    final target = active && _hovered && !_touchFeedback;
+    if (_reduceMotion) {
+      _hoverAnim?.value = target ? 1 : 0;
+      return;
+    }
+    if (target) {
+      final anim = _hoverAnim ??= AnimationController(
+        vsync: this,
+        duration: _kReleaseFade,
+      );
+      _combinedFeedback ??= Listenable.merge([_feedback, anim]);
+      unawaited(anim.forward());
+    } else if (_hoverAnim case final anim?) {
+      if (active && !_touchFeedback) {
+        unawaited(anim.reverse());
+      } else {
+        anim.value = 0;
+      }
     }
   }
 
@@ -336,19 +363,16 @@ class _MInkWellState extends State<MInkWell>
         widget.pressedColor != null;
     final feedback = Positioned.fill(
       child: IgnorePointer(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(end: active && _hovered && !_touchFeedback ? 1 : 0),
-          duration: !_reduceMotion && active && !_touchFeedback
-              ? _kReleaseFade
-              : Duration.zero,
-          builder: (context, hoverAmount, _) {
+        child: AnimatedBuilder(
+          animation: _combinedFeedback ?? _feedback,
+          builder: (_, _) {
+            final hoverAmount =
+                _hoverAnim?.value ??
+                (active && _hovered && !_touchFeedback ? 1.0 : 0.0);
             final base = Color.lerp(rest, hover, hoverAmount)!;
             if (widget._fade && base.a == 0) return const SizedBox.shrink();
-            return AnimatedBuilder(
-              animation: _feedback,
-              builder: (_, _) => ColoredBox(
-                color: Color.lerp(base, pressed, _feedback.value)!,
-              ),
+            return ColoredBox(
+              color: Color.lerp(base, pressed, _feedback.value)!,
             );
           },
         ),
@@ -508,6 +532,7 @@ class _MInkWellState extends State<MInkWell>
                 _touchFeedback = true;
                 _hovered = false;
               });
+              _syncHover();
             }
           },
           child: Actions(
@@ -548,6 +573,7 @@ class _MInkWellState extends State<MInkWell>
         _hovered = value;
         if (value) _touchFeedback = false;
       });
+      _syncHover();
     }
   }
 }
@@ -673,17 +699,20 @@ class _FocusRingState extends State<_FocusRing> {
 }
 
 class _ViewportClipper extends CustomClipper<Rect> {
-  _ViewportClipper(this.target, this.padding, ScrollPosition position)
+  _ViewportClipper(this.target, this.padding, this.position)
     : super(reclip: position);
 
   final BuildContext target;
   final double padding;
+  final ScrollPosition position;
 
   @override
   Rect getClip(Size size) {
-    final box = target.findRenderObject()!;
+    if (!target.mounted) return Rect.zero;
+    final box = target.findRenderObject();
+    if (box == null || !box.attached) return Rect.zero;
     final viewport = RenderAbstractViewport.maybeOf(box);
-    if (viewport == null) return Offset.zero & size;
+    if (viewport == null || !viewport.attached) return Offset.zero & size;
     final visible = MatrixUtils.transformRect(
       viewport.getTransformTo(box),
       viewport.paintBounds,
@@ -692,7 +721,10 @@ class _ViewportClipper extends CustomClipper<Rect> {
   }
 
   @override
-  bool shouldReclip(_ViewportClipper oldClipper) => true;
+  bool shouldReclip(_ViewportClipper oldClipper) =>
+      !identical(target, oldClipper.target) ||
+      padding != oldClipper.padding ||
+      !identical(position, oldClipper.position);
 }
 
 class _RingPainter extends CustomPainter {

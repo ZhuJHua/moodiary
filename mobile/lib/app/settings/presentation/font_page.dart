@@ -155,7 +155,7 @@ class _FontCard extends StatelessWidget {
               borderRadius: AppBorderRadius.mediumBorderRadius,
               color: selected ? scheme.selected : scheme.fill,
               border: .all(
-                color: scheme.accent.withValues(alpha: selected ? 1 : 0),
+                color: scheme.accentText.withValues(alpha: selected ? 1 : 0),
                 width: 2,
               ),
             ),

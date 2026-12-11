@@ -38,10 +38,26 @@ abstract final class MKeys {
       if (character != null)
         character.character.toUpperCase()
       else
-        for (final key in keys)
-          apple && key == LogicalKeyboardKey.backspace ? '⌫' : key.keyLabel,
+        for (final key in keys) _keyLabel(key, apple: apple),
     ].join(apple ? '' : '+');
   }
+}
+
+String _keyLabel(LogicalKeyboardKey key, {required bool apple}) {
+  if (!apple) return key.keyLabel;
+  if (key == LogicalKeyboardKey.backspace) return '⌫';
+  if (key == LogicalKeyboardKey.delete) return '⌦';
+  if (key == LogicalKeyboardKey.enter ||
+      key == LogicalKeyboardKey.numpadEnter) {
+    return '↩';
+  }
+  if (key == LogicalKeyboardKey.escape) return '⎋';
+  if (key == LogicalKeyboardKey.tab) return '⇥';
+  if (key == LogicalKeyboardKey.arrowUp) return '↑';
+  if (key == LogicalKeyboardKey.arrowDown) return '↓';
+  if (key == LogicalKeyboardKey.arrowLeft) return '←';
+  if (key == LogicalKeyboardKey.arrowRight) return '→';
+  return key.keyLabel;
 }
 
 bool _plainCommandKey(LogicalKeyboardKey key) =>

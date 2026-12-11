@@ -26,6 +26,8 @@ class MuiApp extends StatefulWidget {
     this.onGenerateTitle,
     this.locale,
     this.supportedLocales = const [Locale('en'), Locale('zh')],
+    this.localizationsDelegates,
+    this.restorationScopeId,
     this.scrollBehavior,
     this.themeAnimationStyle,
     this.debugShowCheckedModeBanner = true,
@@ -39,6 +41,8 @@ class MuiApp extends StatefulWidget {
     this.onGenerateTitle,
     this.locale,
     this.supportedLocales = const [Locale('en'), Locale('zh')],
+    this.localizationsDelegates,
+    this.restorationScopeId,
     this.scrollBehavior,
     this.themeAnimationStyle,
     this.debugShowCheckedModeBanner = true,
@@ -54,6 +58,8 @@ class MuiApp extends StatefulWidget {
   final GenerateAppTitle? onGenerateTitle;
   final Locale? locale;
   final Iterable<Locale> supportedLocales;
+  final Iterable<LocalizationsDelegate<dynamic>>? localizationsDelegates;
+  final String? restorationScopeId;
   final TransitionBuilder? builder;
   final bool debugShowCheckedModeBanner;
   final ScrollBehavior? scrollBehavior;
@@ -65,6 +71,13 @@ class MuiApp extends StatefulWidget {
 
 class _MuiAppState extends State<MuiApp> {
   final _heroController = HeroController();
+
+  Iterable<LocalizationsDelegate<dynamic>> get _localizationsDelegates sync* {
+    if (widget.localizationsDelegates case final delegates?) {
+      yield* delegates;
+    }
+    yield* _delegates;
+  }
 
   @override
   void dispose() {
@@ -109,7 +122,8 @@ class _MuiAppState extends State<MuiApp> {
             onGenerateTitle: widget.onGenerateTitle,
             locale: widget.locale,
             supportedLocales: widget.supportedLocales,
-            localizationsDelegates: _delegates,
+            localizationsDelegates: _localizationsDelegates,
+            restorationScopeId: widget.restorationScopeId,
             debugShowCheckedModeBanner: widget.debugShowCheckedModeBanner,
           )
         : WidgetsApp.router(
@@ -120,7 +134,8 @@ class _MuiAppState extends State<MuiApp> {
             onGenerateTitle: widget.onGenerateTitle,
             locale: widget.locale,
             supportedLocales: widget.supportedLocales,
-            localizationsDelegates: _delegates,
+            localizationsDelegates: _localizationsDelegates,
+            restorationScopeId: widget.restorationScopeId,
             debugShowCheckedModeBanner: widget.debugShowCheckedModeBanner,
           );
     return ScrollConfiguration(
@@ -151,8 +166,8 @@ class _MuiScrollBehavior extends ScrollBehavior {
       thickness: theme.density.scrollbarThickness,
       thumbColor: theme.colors.textMuted.withValues(alpha: 0.4),
       radius: const Radius.circular(2),
-      minThumbLength: 48,
-      mainAxisMargin: 24,
+      minThumbLength: 18,
+      mainAxisMargin: 4,
       child: child,
     );
   }

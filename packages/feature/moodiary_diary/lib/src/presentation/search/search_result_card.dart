@@ -67,7 +67,7 @@ class SearchResultCard extends ConsumerWidget {
             Text.rich(
               _excerptSpans(
                 excerpt,
-                typography.bodyMedium.textMuted.copyWith(height: 1.4),
+                typography.bodyMedium.text.copyWith(height: 1.4),
                 typography.bodyMedium.onAccentSoft.copyWith(
                   height: 1.4,
                   backgroundColor: scheme.accentSoft,

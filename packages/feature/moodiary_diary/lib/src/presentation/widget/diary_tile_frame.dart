@@ -96,41 +96,34 @@ class DiaryTileFrame extends StatelessWidget {
     final colors = context.theme.colors;
     return Padding(
       padding: margin,
-      child: AnimatedContainer(
-        duration: context.theme.motion.fast,
-        // A full selected fill is too heavy on a neutral theme; blend 60%.
-        decoration: BoxDecoration(
-          color: selected
-              ? Color.alphaBlend(
-                  colors.selected.withValues(alpha: colors.selected.a * 0.6),
-                  card ? colors.fillSubtle : colors.background,
-                )
-              : (card ? colors.fillSubtle : null),
+      child: Semantics(
+        container: true,
+        selected: selecting ? selected : null,
+        child: MInkWell(
           borderRadius: borderRadius,
-        ),
-        child: Semantics(
-          container: true,
-          selected: selecting ? selected : null,
-          child: MInkWell(
-            borderRadius: borderRadius,
-            overlayColor: colors.text.withValues(alpha: 0.06),
-            onTap: onTap,
-            onLongPress: onLongPress,
-            child: Stack(
-              children: [
-                Padding(padding: padding, child: child),
-                if (selecting)
-                  Positioned(
-                    top: markInset,
-                    right: markInset,
-                    child: MSelectMark(
-                      selected: selected,
-                      size: _kMarkSize,
-                      onMedia: markOnMedia,
-                    ),
+          backgroundColor: selected
+              ? colors.accentSoft
+              : card
+              ? colors.fillSubtle
+              : null,
+          hoverColor: selected ? colors.accentSoftHover : colors.fill,
+          pressedColor: selected ? colors.accentSoftPressed : colors.fillHover,
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: Stack(
+            children: [
+              Padding(padding: padding, child: child),
+              if (selecting)
+                Positioned(
+                  top: markInset,
+                  right: markInset,
+                  child: MSelectMark(
+                    selected: selected,
+                    size: _kMarkSize,
+                    onMedia: markOnMedia,
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),

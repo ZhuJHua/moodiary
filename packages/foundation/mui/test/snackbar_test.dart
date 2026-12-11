@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
-import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
@@ -58,13 +58,10 @@ void main() {
             )
             .first,
       );
-      expect(
-        (panel.decoration as ShapeDecoration).color,
-        radixGray.dark.solid[1],
-      );
+      expect((panel.decoration as ShapeDecoration).color, dark.colors.raised);
       expect(
         tester.widget<Text>(find.text('notice')).style!.color,
-        dark.colors.textMuted,
+        dark.colors.text,
       );
       close();
       await tester.pumpAndSettle();
@@ -538,6 +535,39 @@ void main() {
     expect(find.text('hover'), findsNothing);
     await mouse.removePointer();
   });
+
+  testWidgets(
+    'persistent hosted snackbar close button stays keyboard-reachable when mouse is away',
+    (tester) async {
+      await pump(
+        tester,
+        home: const MSnackbarHost(child: MScaffold(body: SizedBox.expand())),
+        density: const MuiDensity.pointer(),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+
+      MSnackbar.show(
+        tester.element(find.byType(MScaffold)),
+        message: 'Persistent desktop',
+        duration: null,
+      );
+      await tester.pumpAndSettle();
+
+      // Close icon is hidden while mouse is away and unfocused.
+      expect(find.byIcon(LucideIcons.x), findsNothing);
+
+      // Tabbing into the snackbar focuses the close button and reveals the icon.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(find.byIcon(LucideIcons.x), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Persistent desktop'), findsNothing);
+    },
+  );
 }
 
 void _noop() {}

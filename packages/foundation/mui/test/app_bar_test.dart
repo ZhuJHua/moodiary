@@ -356,4 +356,39 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  testWidgets('RTL back button mirrors arrow icon while dialog keeps close X', (
+    tester,
+  ) async {
+    for (final dialog in [false, true]) {
+      await tester.pumpWidget(
+        MuiTestApp(
+          key: ValueKey(dialog),
+          builder: (_, child) =>
+              Directionality(textDirection: TextDirection.rtl, child: child!),
+          home: const MScaffold(
+            body: SizedBox.expand(),
+            appBar: MAppBar(title: _title),
+          ),
+        ),
+      );
+      Navigator.of(tester.element(find.byWidget(_title))).push<void>(
+        MPageRoute(
+          fullscreenDialog: dialog,
+          builder: (_) => const MScaffold(
+            body: SizedBox.expand(),
+            appBar: MAppBar(title: Text('Detail')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byIcon(dialog ? LucideIcons.x : LucideIcons.arrowRight),
+        findsOneWidget,
+      );
+      if (!dialog) {
+        expect(find.byIcon(LucideIcons.arrowLeft), findsNothing);
+      }
+    }
+  });
 }

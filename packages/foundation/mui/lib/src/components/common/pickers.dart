@@ -358,6 +358,8 @@ class _CalendarState extends State<_Calendar> {
             decoration: BoxDecoration(
               gradient: inside && start != end
                   ? LinearGradient(
+                      begin: AlignmentDirectional.centerStart,
+                      end: AlignmentDirectional.centerEnd,
                       stops: const [0.5, 0.5],
                       colors: [
                         date == start ? band.withValues(alpha: 0) : band,

@@ -73,6 +73,11 @@ void main() {
         decorations().firstWhere((d) => d.gradient != null).gradient!.colors,
         [colors.accentSoft, colors.accentSoft],
       );
+      final gradient =
+          decorations().firstWhere((d) => d.gradient != null).gradient!
+              as LinearGradient;
+      expect(gradient.begin, AlignmentDirectional.centerStart);
+      expect(gradient.end, AlignmentDirectional.centerEnd);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: tester.getCenter(day));
       await tester.pump();

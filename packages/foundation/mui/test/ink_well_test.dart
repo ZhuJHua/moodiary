@@ -166,7 +166,7 @@ void main() {
   );
 
   testWidgets(
-    'filled circle button uses primaryHover for mouse hover and touch press',
+    'filled circle button uses accentHover for mouse hover and touch press',
     (tester) async {
       await tester.pumpWidget(
         host(MCircleButton(icon: const SizedBox(), onPressed: () {})),
@@ -174,20 +174,20 @@ void main() {
       final ink = find.byType(MInkWell);
       final theme = tester.element(ink).theme;
       Color fill() => overlayColorOf(tester, ink);
-      expect(fill(), theme.colors.primary);
+      expect(fill(), theme.colors.accent);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: tester.getCenter(ink));
       await tester.pumpAndSettle();
-      expect(fill(), theme.colors.primaryHover);
+      expect(fill(), theme.colors.accentHover);
       await mouse.removePointer();
       await tester.pumpAndSettle();
-      expect(fill(), theme.colors.primary);
+      expect(fill(), theme.colors.accent);
       final touch = await tester.startGesture(tester.getCenter(ink));
       await tester.pumpAndSettle();
-      expect(fill(), theme.colors.primaryHover);
+      expect(fill(), theme.colors.accentHover);
       await touch.up();
       await tester.pumpAndSettle();
-      expect(fill(), theme.colors.primary);
+      expect(fill(), theme.colors.accent);
     },
   );
   testWidgets('macOS control-click invokes only the secondary callback', (
@@ -986,4 +986,58 @@ void main() {
     );
     expect(tester.getSize(find.byType(Row)).height, 32);
   });
+
+  testWidgets('unhovered MInkWell does not mount TweenAnimationBuilder', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        MInkWell(onTap: () {}, child: const SizedBox(width: 100, height: 40)),
+      ),
+    );
+    expect(find.byType(TweenAnimationBuilder<double>), findsNothing);
+  });
+
+  testWidgets(
+    'viewport focus ring clipper avoids unnecessary reclip and unmounts safely',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      final mounted = ValueNotifier(true);
+      addTearDown(mounted.dispose);
+      await tester.pumpWidget(
+        host(
+          ValueListenableBuilder<bool>(
+            valueListenable: mounted,
+            builder: (_, show, _) => show
+                ? SizedBox(
+                    width: 120,
+                    height: 100,
+                    child: SingleChildScrollView(
+                      controller: controller,
+                      child: MInkWell(
+                        onTap: () {},
+                        child: const SizedBox(width: 80, height: 40),
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final clip = find.descendant(
+        of: find.byType(CompositedTransformFollower),
+        matching: find.byType(ClipRect),
+      );
+      final clipper = tester.widget<ClipRect>(clip).clipper!;
+      expect(clipper.shouldReclip(clipper), isFalse);
+
+      mounted.value = false;
+      await tester.pumpAndSettle();
+      expect(clipper.getClip(const Size(88, 48)), Rect.zero);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

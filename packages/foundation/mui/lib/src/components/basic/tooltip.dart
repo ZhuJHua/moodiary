@@ -27,11 +27,18 @@ class MTooltip extends StatefulWidget {
 class _MTooltipState extends State<MTooltip> {
   static final _lastHidden = Expando<({Object owner, DateTime at})>();
   static const _relayWindow = Duration(milliseconds: 600);
+  static const double _maxWidth = 280;
+  static Object? _focusedOwner;
   final _owner = Object();
-  var _tooltip = GlobalKey<RawTooltipState>();
-  final _childKey = GlobalKey();
+  final _tooltip = GlobalKey<RawTooltipState>();
   bool _focused = false;
   bool _showForFocus = false;
+
+  @override
+  void dispose() {
+    if (identical(_focusedOwner, _owner)) _focusedOwner = null;
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,20 +56,31 @@ class _MTooltipState extends State<MTooltip> {
     if (_showForFocus != showForFocus) {
       _showForFocus = showForFocus;
       if (showForFocus) {
+        _focusedOwner = _owner;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _showForFocus) {
+          if (mounted && _showForFocus && identical(_focusedOwner, _owner)) {
+            RawTooltip.dismissAllToolTips();
             _tooltip.currentState?.ensureTooltipVisible();
           }
         });
-      } else {
-        _tooltip = GlobalKey<RawTooltipState>();
+      } else if (identical(_focusedOwner, _owner)) {
+        _focusedOwner = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_focusedOwner == null) RawTooltip.dismissAllToolTips();
+        });
       }
     }
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
       includeSemantics: false,
-      onFocusChange: (focused) => setState(() => _focused = focused),
+      onFocusChange: (focused) {
+        if (!focused && _showForFocus && identical(_focusedOwner, _owner)) {
+          _focusedOwner = null;
+          RawTooltip.dismissAllToolTips();
+        }
+        setState(() => _focused = focused);
+      },
       child: RawTooltip(
         key: _tooltip,
         semanticsTooltip: widget.excludeFromSemantics ? null : widget.message,
@@ -111,6 +129,7 @@ class _MTooltipState extends State<MTooltip> {
               child: Container(
                 constraints: BoxConstraints(
                   minHeight: pointerDensity ? 24 : 32,
+                  maxWidth: _maxWidth,
                 ),
                 padding: EdgeInsets.symmetric(
                   horizontal: pointerDensity ? 8 : 16,
@@ -158,7 +177,7 @@ class _MTooltipState extends State<MTooltip> {
               _tooltip.currentState?.ensureTooltipVisible();
             }
           },
-          child: KeyedSubtree(key: _childKey, child: widget.child),
+          child: widget.child,
         ),
       ),
     );

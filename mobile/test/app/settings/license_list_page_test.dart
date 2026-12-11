@@ -94,7 +94,7 @@ void main() {
         'Dart library',
         'Dosis',
         'QWeather Icons',
-        'Radix Colors 3.0.0',
+        'Radix Colors 3.3.0',
         'Native library',
       ]) {
         expect(find.text(name), findsOneWidget);

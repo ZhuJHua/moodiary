@@ -429,13 +429,7 @@ class MSheetScaffold<T> extends StatelessWidget {
           Container(
             padding: const .fromLTRB(_kSheetPadding, 12, _kSheetPadding, 16),
             decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(
-                  color: scheme.divider.withValues(
-                    alpha: scheme.divider.a * 0.45,
-                  ),
-                ),
-              ),
+              border: Border(top: BorderSide(color: scheme.divider)),
             ),
             child: MActionBar<T>(
               actions: actions,

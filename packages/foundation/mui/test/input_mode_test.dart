@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -220,4 +222,120 @@ void main() {
       });
     }
   });
+
+  testWidgets('initial pointerKind follows defaultTargetPlatform', (
+    tester,
+  ) async {
+    late MPointerKind kind;
+    await tester.pumpWidget(
+      MuiTestApp(
+        home: Builder(
+          builder: (context) {
+            kind = MInputScope.pointerKindOf(context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    final isDesktop = switch (defaultTargetPlatform) {
+      TargetPlatform.macOS ||
+      TargetPlatform.windows ||
+      TargetPlatform.linux => true,
+      _ => false,
+    };
+    expect(kind, isDesktop ? MPointerKind.mouse : MPointerKind.touch);
+  }, variant: TargetPlatformVariant.all());
+
+  testWidgets(
+    'caret keys inside EditableText do not enable focusVisible while Tab still does',
+    (tester) async {
+      final controller = TextEditingController(text: 'hello world');
+      addTearDown(controller.dispose);
+      var visible = false;
+      await tester.pumpWidget(
+        MuiTestApp(
+          home: Column(
+            children: [
+              MField(controller: controller),
+              Builder(
+                builder: (context) {
+                  visible = MInputScope.focusVisibleOf(context);
+                  return const SizedBox();
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.tap(find.byType(EditableText));
+      await tester.pump();
+      expect(visible, isFalse);
+
+      for (final key in [
+        LogicalKeyboardKey.arrowLeft,
+        LogicalKeyboardKey.arrowRight,
+        LogicalKeyboardKey.arrowUp,
+        LogicalKeyboardKey.arrowDown,
+        LogicalKeyboardKey.home,
+        LogicalKeyboardKey.end,
+        LogicalKeyboardKey.pageUp,
+        LogicalKeyboardKey.pageDown,
+      ]) {
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+        expect(visible, isFalse, reason: key.debugName);
+      }
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(visible, isTrue);
+    },
+  );
+
+  testWidgets(
+    'MInputScope splits pointerKind and focusVisible subscriptions via InheritedModel',
+    (tester) async {
+      var pointerBuilds = 0;
+      var focusBuilds = 0;
+      await tester.pumpWidget(
+        MuiTestApp(
+          home: Column(
+            children: [
+              Builder(
+                builder: (context) {
+                  pointerBuilds++;
+                  MInputScope.pointerKindOf(context);
+                  return const SizedBox();
+                },
+              ),
+              Builder(
+                builder: (context) {
+                  focusBuilds++;
+                  MInputScope.focusVisibleOf(context);
+                  return const SizedBox();
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(pointerBuilds, 1);
+      expect(focusBuilds, 1);
+
+      // Flipping focusVisible only rebuilds focusVisible subscribers.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(pointerBuilds, 1);
+      expect(focusBuilds, 2);
+
+      // Switching pointerKind via hover (keeping focusVisible true) only
+      // rebuilds pointerKind subscribers.
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(10, 10));
+      addTearDown(mouse.removePointer);
+      await tester.pump();
+      expect(pointerBuilds, 2);
+      expect(focusBuilds, 2);
+    },
+  );
 }

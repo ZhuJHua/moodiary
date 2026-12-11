@@ -82,7 +82,6 @@ class MSurface extends StatelessWidget {
           .low => colors.fillSubtle,
           .raised => colors.raised,
         };
-    final duration = context.motion(theme.motion.themeSwitch);
     Widget body = Padding(padding: padding, child: child);
     final interactive = onTap != null || onLongPress != null;
     if (interactive) {
@@ -106,73 +105,53 @@ class MSurface extends StatelessWidget {
         ),
       );
     }
-    return Padding(
-      padding: margin,
-      child: TweenAnimationBuilder<Decoration>(
-        duration: duration,
-        curve: Curves.fastOutSlowIn,
-        tween: DecorationTween(
-          end: BoxDecoration(
-            borderRadius: corners,
-            border: _outlined || _floating
-                ? Border.all(
-                    color: colors.divider,
-                    width:
-                        borderWidth ??
-                        1 / MediaQuery.devicePixelRatioOf(context),
-                  )
-                : null,
+    Widget content = _SurfaceColor(
+      color: fill,
+      child: DefaultTextStyle(
+        style: theme.typography.bodyMedium.text,
+        child: IconTheme.merge(
+          data: IconThemeData(color: colors.text),
+          child: body,
+        ),
+      ),
+    );
+    if (_outlined || _floating) {
+      content = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: corners,
+          border: Border.all(
+            color: colors.divider,
+            width: borderWidth ?? 1 / MediaQuery.devicePixelRatioOf(context),
           ),
         ),
-        builder: (context, decoration, child) {
-          final outline = decoration as BoxDecoration;
-          final radius = outline.borderRadius! as BorderRadius;
-          Widget content = child!;
-          if (outline.border != null) {
-            content = DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: outline,
-              child: content,
-            );
-          }
-          if (elevation != 0) {
-            return PhysicalModel(
-              color: interactive ? MColors.transparent : fill,
-              shadowColor: shadowColor ?? colors.shadow,
-              elevation: elevation,
-              borderRadius: radius,
-              clipBehavior: clipBehavior,
-              child: Listener(behavior: HitTestBehavior.opaque, child: content),
-            );
-          }
-          return DecoratedBox(
+        child: content,
+      );
+    }
+    final Widget surface = elevation > 0
+        ? PhysicalModel(
+            color: interactive ? MColors.transparent : fill,
+            shadowColor: shadowColor ?? colors.shadow,
+            elevation: elevation,
+            borderRadius: corners,
+            clipBehavior: clipBehavior,
+            child: Listener(behavior: HitTestBehavior.opaque, child: content),
+          )
+        : DecoratedBox(
             decoration: BoxDecoration(
               color: interactive ? null : fill,
-              borderRadius: radius,
+              borderRadius: corners,
               boxShadow: _floating ? theme.elevations.high : null,
             ),
             child: clipBehavior == Clip.none
                 ? content
                 : ClipRRect(
-                    borderRadius: radius,
+                    borderRadius: corners,
                     clipBehavior: clipBehavior,
                     child: content,
                   ),
           );
-        },
-        child: _SurfaceColor(
-          color: fill,
-          child: AnimatedDefaultTextStyle(
-            duration: duration,
-            style: theme.typography.bodyMedium.text,
-            child: IconTheme.merge(
-              data: IconThemeData(color: colors.text),
-              child: body,
-            ),
-          ),
-        ),
-      ),
-    );
+    return Padding(padding: margin, child: surface);
   }
 }
 

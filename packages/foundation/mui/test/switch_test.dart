@@ -360,26 +360,62 @@ void main() {
     });
   }
 
-  testWidgets('enabled thumb stays white for every Radix track', (
-    tester,
-  ) async {
-    for (final brightness in Brightness.values) {
-      for (final accent in MuiAccent.values) {
-        await tester.pumpWidget(
-          _host(
-            control.MSwitch(value: true, onChanged: (_) {}),
-            theme: buildMuiTheme(brightness: brightness, accent: accent),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(
-          _thumbDecoration(tester).color,
-          MColors.white,
-          reason: '$brightness $accent',
-        );
+  testWidgets(
+    'thumb and busy spinner keep accessible contrast across all 26 presets',
+    (tester) async {
+      for (final brightness in Brightness.values) {
+        for (final contrastLevel in [0.0, 0.5, 1.0]) {
+          for (final accent in MuiAccent.values) {
+            final theme = buildMuiTheme(
+              brightness: brightness,
+              accent: accent,
+              contrastLevel: contrastLevel,
+            );
+            final colors = theme.colors;
+            for (final value in [false, true]) {
+              await tester.pumpWidget(
+                _host(
+                  control.MSwitch(value: value, busy: true, onChanged: (_) {}),
+                  highContrast: contrastLevel >= 0.5,
+                  theme: theme,
+                ),
+              );
+              await tester.pump(const Duration(milliseconds: 200));
+              final thumbColor = _thumbDecoration(tester).color!;
+              expect(
+                thumbColor,
+                value &&
+                        theme.isDark &&
+                        (contrastLevel >= 0.5 || accent == MuiAccent.gray)
+                    ? colors.background
+                    : MColors.white,
+                reason: '$brightness $accent c=$contrastLevel value=$value',
+              );
+              if (value && (contrastLevel >= 0.5 || accent == MuiAccent.gray)) {
+                final trackRatio = contrastRatio(
+                  thumbColor.toARGB32(),
+                  colors.accent.toARGB32(),
+                );
+                expect(
+                  trackRatio,
+                  greaterThanOrEqualTo(7),
+                  reason: 'thumb/track $brightness $accent c=$contrastLevel',
+                );
+              }
+              final spinner = tester.widget<MSpinner>(find.byType(MSpinner));
+              final spinnerColor = Color.alphaBlend(spinner.color!, thumbColor);
+              expect(
+                contrastRatio(spinnerColor.toARGB32(), thumbColor.toARGB32()),
+                greaterThanOrEqualTo(4.5),
+                reason:
+                    'spinner/thumb $brightness $accent c=$contrastLevel value=$value',
+              );
+            }
+          }
+        }
       }
-    }
-  });
+    },
+  );
 
   for (final brightness in Brightness.values) {
     for (final contrastLevel in [0.0, 1.0]) {
@@ -403,6 +439,10 @@ void main() {
             await tester.pumpWidget(build(false, true));
             final theme = tester.element(_switch).theme;
             final colors = theme.colors;
+            final onThumb =
+                theme.isDark && (contrastLevel == 1 || accent == MuiAccent.gray)
+                ? colors.background
+                : MColors.white;
             final palette = radixAccents[accent.index];
             final gray = matchingGray(palette);
             final offTrack = (theme.isDark ? gray.dark : gray.light).alpha[2];
@@ -429,11 +469,11 @@ void main() {
             await tester.pumpWidget(build(true, true));
             await tester.pumpAndSettle();
             expect(_trackColor(tester), colors.accentHover);
-            expect(_thumbDecoration(tester).color, MColors.white);
+            expect(_thumbDecoration(tester).color, onThumb);
             await mouse.removePointer();
             await tester.pumpAndSettle();
             expect(_trackColor(tester), colors.accent);
-            expect(_thumbDecoration(tester).color, MColors.white);
+            expect(_thumbDecoration(tester).color, onThumb);
             await tester.pumpWidget(build(true, false));
             await tester.pumpAndSettle();
             expect(_trackColor(tester), colors.fill);

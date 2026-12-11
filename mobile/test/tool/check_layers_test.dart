@@ -7,7 +7,10 @@ void main() {
     final keys = layers.muiHeightLiteralKeys('sample.dart', '''
 void build() {
   SizedBox(height: 12);
-  const SizedBox(height:\n12);
+  const SizedBox(key: ValueKey('gap'), height: 8);
+  SizedBox(height: 12, child: a);
+  const SizedBox(height:\n12, child: b);
+  SizedBox(width: 24, height: 24);
   widgets.BoxConstraints.tightFor(height: 48);
   Container(height: (-2.5));
   Container(height: size);
@@ -21,6 +24,7 @@ void build() {
     expect(keys, [
       'sample.dart: SizedBox(height: 12) #1',
       'sample.dart: SizedBox(height: 12) #2',
+      'sample.dart: SizedBox(height: 24) #1',
       'sample.dart: BoxConstraints.tightFor(height: 48) #1',
       'sample.dart: Container(height: (-2.5)) #1',
       'sample.dart: Container(height: rail ? 36 : null) #1',

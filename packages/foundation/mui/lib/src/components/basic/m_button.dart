@@ -1,6 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show internal;
+import 'package:flutter/rendering.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/basic/ink_well.dart' show ButtonSurface;
+
+Color _solidPressed(Color hover, double opacity) => Color.alphaBlend(
+  (hover.computeLuminance() < 0.01 ? MColors.white : MColors.black).withValues(
+    alpha: opacity,
+  ),
+  hover,
+);
 
 enum MButtonVariant { filled, tonal, outlined, plain, danger, dangerFilled }
 
@@ -33,12 +43,13 @@ class MButton extends StatelessWidget {
     final density = theme.density;
     final height = size.heightFor(density);
     final danger = colors.danger;
+    final pressedOpacity = theme.states.pressedOpacity;
     final (fill, hover, pressed, ink) = switch (variant) {
       .filled => (
-        colors.primary,
-        colors.primaryHover,
-        colors.primaryHover,
-        colors.onPrimary,
+        colors.accent,
+        colors.accentHover,
+        _solidPressed(colors.accentHover, pressedOpacity),
+        colors.onAccent,
       ),
       .tonal => (
         colors.accentSoft,
@@ -67,23 +78,27 @@ class MButton extends StatelessWidget {
       .dangerFilled => (
         danger.solid,
         danger.solidHover,
-        danger.solidHover,
+        _solidPressed(danger.solidHover, pressedOpacity),
         danger.onSolid,
       ),
     };
+    final enabled = onPressed != null && !busy;
     final outlineInk = foregroundColor;
     return _ButtonTarget(
-      onPressed: busy ? null : onPressed,
+      onPressed: enabled ? onPressed : null,
       fill: fill,
       hoverFill: hover,
       pressedFill: pressed,
-      fillWhenDisabled: variant != .plain && variant != .danger,
+      fillWhenDisabled:
+          variant != .plain && variant != .danger && variant != .outlined,
       ink: foregroundColor ?? ink,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(MuiRadius.forHeight(height)),
-        side: variant == .outlined && onPressed != null && !busy
+        side: variant == .outlined
             ? BorderSide(
-                color: outlineInk == null
+                color: !enabled
+                    ? colors.border
+                    : outlineInk == null
                     ? colors.accentBorderHover
                     : outlineInk.withValues(alpha: outlineInk.a * 0.5),
                 width: theme.borders.thin,
@@ -156,10 +171,10 @@ class MIconButton extends StatelessWidget {
             : MIconButtonShape.circle);
     final (fill, hover, pressed, ink) = switch (tone) {
       .filled => (
-        colors.primary,
-        colors.primaryHover,
-        colors.primaryHover,
-        colors.onPrimary,
+        colors.accent,
+        colors.accentHover,
+        _solidPressed(colors.accentHover, theme.states.pressedOpacity),
+        colors.onAccent,
       ),
       .tonal => (
         colors.fill,
@@ -184,7 +199,6 @@ class MIconButton extends StatelessWidget {
     final button = _ButtonTarget(
       onPressed: onPressed,
       onLongPress: onLongPress,
-      minimumHitSize: diameter == null ? 0 : 44,
       fill: fill,
       hoverFill: hover,
       pressedFill: pressed,
@@ -223,7 +237,6 @@ class _ButtonTarget extends StatelessWidget {
   const _ButtonTarget({
     required this.onPressed,
     this.onLongPress,
-    this.minimumHitSize = 0,
     required this.fill,
     required this.hoverFill,
     required this.pressedFill,
@@ -236,7 +249,6 @@ class _ButtonTarget extends StatelessWidget {
   });
   final VoidCallback? onPressed;
   final VoidCallback? onLongPress;
-  final double minimumHitSize;
   final Color fill, ink;
   final double? iconSize;
 
@@ -270,28 +282,117 @@ class _ButtonTarget extends StatelessWidget {
         ),
       ),
     );
-    final target = theme.density.mode == .pointer
-        ? minimumHitSize
-        : theme.density.hitTarget;
     return Semantics(
       button: true,
       enabled: enabled,
-      child: target == 0
-          ? button
-          : GestureDetector(
-              excludeFromSemantics: true,
-              behavior: HitTestBehavior.opaque,
-              onTap: onPressed,
-              onLongPress: enabled ? onLongPress : null,
-              child: Stack(
-                alignment: Alignment.center,
-                fit: StackFit.passthrough,
-                children: [
-                  SizedBox.square(dimension: target),
-                  button,
-                ],
-              ),
-            ),
+      child: _ButtonHitBox(minSize: theme.density.hitTarget, child: button),
+    );
+  }
+}
+
+/// Centers [child] inside a hit target of at least [minSize] (clamped to parent
+/// constraints) and forwards pointer hits in the expanded margin directly into
+/// [child] so [MInkWell] owns both gestures and press visual feedback.
+class _ButtonHitBox extends SingleChildRenderObjectWidget {
+  const _ButtonHitBox({required this.minSize, required super.child});
+
+  final double minSize;
+
+  @override
+  _RenderButtonHitBox createRenderObject(BuildContext context) =>
+      _RenderButtonHitBox(minSize);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderButtonHitBox renderObject,
+  ) {
+    renderObject.minSize = minSize;
+  }
+}
+
+class _RenderButtonHitBox extends RenderShiftedBox {
+  _RenderButtonHitBox(this._minSize) : super(null);
+
+  double _minSize;
+  double get minSize => _minSize;
+  set minSize(double value) {
+    if (_minSize == value) return;
+    _minSize = value;
+    markNeedsLayout();
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      math.max(super.computeMinIntrinsicWidth(height), _minSize);
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      math.max(super.computeMaxIntrinsicWidth(height), _minSize);
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      math.max(super.computeMinIntrinsicHeight(width), _minSize);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      math.max(super.computeMaxIntrinsicHeight(width), _minSize);
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final childSize = child?.getDryLayout(constraints) ?? Size.zero;
+    return constraints.constrain(
+      Size(
+        math.max(childSize.width, _minSize),
+        math.max(childSize.height, _minSize),
+      ),
+    );
+  }
+
+  @override
+  void performLayout() {
+    final child = this.child;
+    if (child == null) {
+      size = constraints.constrain(Size.square(_minSize));
+      return;
+    }
+    child.layout(constraints, parentUsesSize: true);
+    size = constraints.constrain(
+      Size(
+        math.max(child.size.width, _minSize),
+        math.max(child.size.height, _minSize),
+      ),
+    );
+    (child.parentData! as BoxParentData).offset = Offset(
+      (size.width - child.size.width) / 2,
+      (size.height - child.size.height) / 2,
+    );
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!size.contains(position)) return false;
+    final child = this.child;
+    if (child == null || child.size.isEmpty) return false;
+    final offset = (child.parentData! as BoxParentData).offset;
+    final childPosition = position - offset;
+    if ((Offset.zero & child.size).contains(childPosition) &&
+        result.addWithPaintOffset(
+          offset: offset,
+          position: position,
+          hitTest: (result, transformed) =>
+              child.hitTest(result, position: transformed),
+        )) {
+      return true;
+    }
+    // Forward hits in the expanded margin (or outside clipped corners such as
+    // CircleBorder) to child's center so MInkWell owns gestures and feedback.
+    final center = child.size.center(Offset.zero);
+    return result.addWithPaintOffset(
+      offset: position - center,
+      position: position,
+      hitTest: (result, transformed) =>
+          child.hitTest(result, position: transformed),
     );
   }
 }

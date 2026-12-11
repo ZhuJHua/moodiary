@@ -115,6 +115,8 @@ void main() {
         final indicator = thumb.decoration as BoxDecoration;
         expect(indicator.color, theme.colors.thumb);
         expect(indicator.boxShadow, theme.elevations.low);
+        expect(indicator.border, isNull);
+        expect(theme.elevations.low.single.color.a, theme.isDark ? 0.0 : 0.06);
         final week = find.ancestor(
           of: find.text('周'),
           matching: find.byType(MSegment),

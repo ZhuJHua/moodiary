@@ -210,7 +210,40 @@ void main() {
 
       expect(find.byIcon(LucideIcons.triangleAlert), findsOneWidget);
       expect(backgroundOf(tester, '删除'), _mui.colors.danger.solid);
-      expect(backgroundOf(tester, '取消'), _mui.colors.accentSoft);
+      expect(backgroundOf(tester, '取消'), _mui.colors.fill);
+    });
+
+    testWidgets('cancel button stays neutral even with a red accent', (
+      tester,
+    ) async {
+      final redTheme = buildMuiTheme(
+        brightness: Brightness.light,
+        accent: MuiAccent.red,
+      );
+      await tester.pumpWidget(
+        MuiTestApp(
+          theme: redTheme,
+          locale: const Locale('zh'),
+          home: MScaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: MButton(
+                  variant: .plain,
+                  label: 'open',
+                  onPressed: () => MAlert.confirm(context, title: '确认操作？'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await open(tester);
+      expect(backgroundOf(tester, '取消'), redTheme.colors.fill);
+      expect(
+        tester.widget<Text>(find.text('取消')).style?.color,
+        redTheme.colors.text,
+      );
+      expect(backgroundOf(tester, '确认'), redTheme.colors.accent);
     });
 
     testWidgets('非破坏性确认用 primary 色且不加图标', (tester) async {
@@ -223,7 +256,7 @@ void main() {
       await open(tester);
 
       expect(find.byIcon(LucideIcons.triangleAlert), findsNothing);
-      expect(backgroundOf(tester, '开始修复'), _mui.colors.primary);
+      expect(backgroundOf(tester, '开始修复'), _mui.colors.accent);
     });
 
     testWidgets('barrierDismissible: false 时点遮罩不关闭', (tester) async {
@@ -1207,8 +1240,8 @@ void main() {
         )
         .overlayColor;
     expect(overlay, isNull);
-    expect(background, theme.colors.primaryHover);
-    expect(foreground, theme.colors.onPrimary);
+    expect(background, theme.colors.accentHover);
+    expect(foreground, theme.colors.onAccent);
     await touch.up();
     await tester.pumpAndSettle();
   });

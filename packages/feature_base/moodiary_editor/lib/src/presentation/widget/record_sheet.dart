@@ -282,7 +282,7 @@ class _Waveform extends StatelessWidget {
     return CustomPaint(
       painter: _WaveformPainter(
         .of(amplitudes),
-        color: context.theme.colors.accent,
+        color: context.theme.colors.accentText,
       ),
       size: Size(amplitudes.length * _WaveformPainter.stride, 100),
     );
