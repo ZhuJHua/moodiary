@@ -49,7 +49,10 @@
   </tr>
   <tr>
     <td>Android</td>
-    <td><a href="https://github.com/ZhuJHua/moodiary/releases/latest"><img alt="Download on GitHub" src="res/badges/github_en.svg" height="40"></a></td>
+    <td>
+      <a href="https://f-droid.org/packages/cn.yooss.moodiary/"><img alt="Get it on F-Droid" src="res/badges/fdroid_en.svg" height="40"></a>
+      <a href="https://github.com/ZhuJHua/moodiary/releases/latest"><img alt="Download on GitHub" src="res/badges/github_en.svg" height="40"></a>
+    </td>
   </tr>
   <tr>
     <td>macOS</td>
