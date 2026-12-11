@@ -1,0 +1,29 @@
+name: mhaptics
+description: "Android LRA and iOS Taptic Engine haptic driver for mui."
+version: 0.0.1
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ">=3.14.0" # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
+  flutter: ">=3.50.0" # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  moodiary_lint: 0.0.1
+  pigeon: 30.0.4
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: cn.yooss.mhaptics
+        pluginClass: MhapticsPlugin
+      ios:
+        pluginClass: MhapticsPlugin
