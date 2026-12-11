@@ -178,7 +178,6 @@ class _MSliderState extends State<MSlider> {
                         rail: theme.colors.fill,
                         activeTick: theme.colors.onAccent,
                         tick: theme.colors.textMuted,
-                        thumbBorder: theme.colors.shadow.withValues(alpha: .2),
                         ring: focusRing ? theme.colors.focus : null,
                         ringWidth: theme.borders.focusRing,
                       ),
@@ -207,9 +206,11 @@ class _MSliderState extends State<MSlider> {
                     opacity: dragging ? 1 : 0,
                     duration: fast,
                     child: DecoratedBox(
-                      decoration: BoxDecoration(
+                      decoration: MuiShape.decoration(
                         color: theme.colors.inverse,
-                        borderRadius: MuiRadius.sm,
+                        borderRadius: BorderRadius.circular(
+                          MuiRadius.forHeight(28),
+                        ),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -414,7 +415,6 @@ class _SliderPainter extends CustomPainter {
     required this.rail,
     required this.activeTick,
     required this.tick,
-    required this.thumbBorder,
     required this.ringWidth,
     required this.ring,
   });
@@ -422,7 +422,7 @@ class _SliderPainter extends CustomPainter {
   final double fraction, press, trackHeight, handleHeight;
   final int ticks;
   final bool endDot, rtl;
-  final Color color, rail, activeTick, tick, thumbBorder;
+  final Color color, rail, activeTick, tick;
   final double ringWidth;
   final Color? ring;
 
@@ -488,14 +488,7 @@ class _SliderPainter extends CustomPainter {
           ..strokeWidth = ringWidth,
       );
     }
-    canvas.drawRRect(handle, Paint()..color = MColors.white);
-    canvas.drawRRect(
-      handle.inflate(.5),
-      Paint()
-        ..color = thumbBorder
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
-    );
+    canvas.drawRRect(handle, Paint()..color = color);
   }
 
   @override
@@ -512,6 +505,5 @@ class _SliderPainter extends CustomPainter {
       old.activeTick != activeTick ||
       old.tick != tick ||
       old.ring != ring ||
-      old.thumbBorder != thumbBorder ||
       old.ringWidth != ringWidth;
 }

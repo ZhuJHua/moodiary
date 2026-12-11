@@ -1,4 +1,6 @@
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/primitives/shape.dart'
+    show MSliverClipRSuperellipse;
 
 class MSliverSettingGroup extends StatelessWidget {
   final String? title;
@@ -17,19 +19,25 @@ class MSliverSettingGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
+    final radius = BorderRadius.circular(theme.containerRadius(.group));
     return SliverMainAxisGroup(
       slivers: [
         if (title case final label?)
           SliverToBoxAdapter(child: MListHeader(title: label)),
-        SliverClipRRect(
-          borderRadius: BorderRadius.circular(theme.containerRadius(.group)),
-          clipOverlap: ClipOverlapBehavior.none,
-          sliver: DecoratedSliver(
-            decoration: BoxDecoration(color: color ?? theme.colors.fillSubtle),
-            sliver: SliverList.separated(
-              itemCount: children.length,
-              itemBuilder: (_, index) => children[index],
-              separatorBuilder: (_, _) => const MListDivider(),
+        MuiRadiusScope(
+          radius: radius,
+          child: MSliverClipRSuperellipse(
+            borderRadius: radius,
+            clipOverlap: ClipOverlapBehavior.none,
+            sliver: DecoratedSliver(
+              decoration: BoxDecoration(
+                color: color ?? theme.colors.fillSubtle,
+              ),
+              sliver: SliverList.separated(
+                itemCount: children.length,
+                itemBuilder: (_, index) => children[index],
+                separatorBuilder: (_, _) => const MListDivider(),
+              ),
             ),
           ),
         ),
@@ -49,19 +57,23 @@ class MListGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(theme.containerRadius(.group)),
-      child: ColoredBox(
-        color: color ?? theme.colors.fill,
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .stretch,
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const MListDivider(),
-              children[i],
+    final radius = BorderRadius.circular(theme.containerRadius(.group));
+    return MuiRadiusScope(
+      radius: radius,
+      child: MClip(
+        borderRadius: radius,
+        child: ColoredBox(
+          color: color ?? theme.colors.fill,
+          child: Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .stretch,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const MListDivider(),
+                children[i],
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

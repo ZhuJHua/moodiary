@@ -9,9 +9,11 @@ class MOverlayLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final radius = BorderRadius.circular(theme.radii.sm - 2);
+    final radius = BorderRadius.circular(
+      MuiRadius.forHeight(theme.density.controlSm),
+    );
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: MuiShape.decoration(
         color: theme.colors.overlay,
         borderRadius: radius,
       ),

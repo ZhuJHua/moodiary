@@ -72,15 +72,18 @@ MuiColors resolveColorScheme(
   final accentHover = monochrome
       ? _highContrastSolidHover(gray.solid[11], dark: dark)
       : solidHover(accentPalette);
+  final accentPressed = _solidPressed(accentSolid);
   final accentInk = monochrome ? gray.solid[11] : ink(accentPalette);
   final background = dark ? gray.solid[0] : MColors.white;
   final raised = dark ? gray.solid[1] : MColors.white;
 
   MuiStatusColors status(RadixColor scale) {
     final palette = mode(scale);
+    final fill = solid(palette);
     return MuiStatusColors(
-      solid: solid(palette),
+      solid: fill,
       solidHover: solidHover(palette),
+      solidPressed: _solidPressed(fill),
       onSolid: onSolid(scale),
       subtle: palette.alpha[2],
       subtleHover: palette.alpha[3],
@@ -116,6 +119,7 @@ MuiColors resolveColorScheme(
     accent: accentSolid,
     onAccent: onAccent,
     accentHover: accentHover,
+    accentPressed: accentPressed,
     accentText: accentInk,
     accentSoftSubtle: accentPalette.alpha[1],
     accentSoft: accentPalette.alpha[2],
@@ -124,7 +128,7 @@ MuiColors resolveColorScheme(
     onAccentSoft: accentInk,
     chipSelected: monochrome ? accentSolid : accentPalette.alpha[2],
     chipSelectedHover: monochrome ? accentHover : accentPalette.alpha[3],
-    chipSelectedPressed: monochrome ? accentSolid : accentPalette.alpha[4],
+    chipSelectedPressed: monochrome ? accentPressed : accentPalette.alpha[4],
     onChipSelected: monochrome ? onAccent : accentInk,
     accentBorder: border(accentPalette),
     accentBorderHover: accentPalette.alpha[7],
@@ -144,6 +148,10 @@ MuiColors resolveColorScheme(
     info: status(radixBlue),
   );
 }
+
+Color _solidPressed(Color fill) => fill.computeLuminance() < 0.05
+    ? Color.alphaBlend(MColors.white.withValues(alpha: 0.18), fill)
+    : Color.alphaBlend(MColors.black.withValues(alpha: 0.16), fill);
 
 Color _highContrastSolidHover(Color color, {required bool dark}) {
   // Radix Themes' high-contrast solid hover filters run in sRGB.

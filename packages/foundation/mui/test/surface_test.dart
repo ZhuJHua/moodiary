@@ -63,10 +63,10 @@ void main() {
           theme.typography.bodyMedium.text,
         );
         expect(IconTheme.of(context).color, theme.colors.text);
-        final clip = tester.widget<ClipRRect>(
+        final clip = tester.widget<ClipRSuperellipse>(
           find.descendant(
             of: find.byType(MSurface),
-            matching: find.byType(ClipRRect),
+            matching: find.byType(ClipRSuperellipse),
           ),
         );
         expect(clip.borderRadius, BorderRadius.circular(radius));
@@ -77,21 +77,27 @@ void main() {
             matching: find.byType(DecoratedBox),
           ),
         );
-        final background = boxes.first.decoration as BoxDecoration;
+        final background = boxes.first.decoration as ShapeDecoration;
         expect(background.color, theme.colors.fillSubtle);
-        expect(background.boxShadow, isNull);
+        expect(background.shadows, isNull);
+        expect(
+          (background.shape as RoundedSuperellipseBorder).borderRadius,
+          BorderRadius.circular(radius),
+        );
         final border =
-            (boxes
-                            .singleWhere(
-                              (box) =>
-                                  box.position == DecorationPosition.foreground,
-                            )
-                            .decoration
-                        as BoxDecoration)
-                    .border!
-                as Border;
-        expect(border.top.color, theme.colors.divider);
-        expect(border.top.width, 1 / tester.view.devicePixelRatio);
+            ((boxes
+                                .singleWhere(
+                                  (box) =>
+                                      box.position ==
+                                      DecorationPosition.foreground,
+                                )
+                                .decoration
+                            as ShapeDecoration)
+                        .shape
+                    as RoundedSuperellipseBorder)
+                .side;
+        expect(border.color, theme.colors.divider);
+        expect(border.width, 1 / tester.view.devicePixelRatio);
         expect(find.byType(MInkWell), findsOneWidget);
         await tester.tap(find.text('child'));
         await tester.pumpAndSettle();
@@ -122,7 +128,7 @@ void main() {
       );
       final clips = find.descendant(
         of: find.byType(MSurface).last,
-        matching: find.byType(ClipRRect),
+        matching: find.byType(ClipRSuperellipse),
       );
       await pump(4, outer);
       expect(
@@ -140,7 +146,7 @@ void main() {
         outer,
       );
       expect(
-        tester.widget<ClipRRect>(clips).borderRadius,
+        tester.widget<ClipRSuperellipse>(clips).borderRadius,
         BorderRadius.circular(24),
       );
       final fill =
@@ -156,8 +162,12 @@ void main() {
                     ),
                   )
                   .decoration
-              as BoxDecoration;
-      expect(fill.boxShadow, context.theme.elevations.high);
+              as ShapeDecoration;
+      expect(fill.shadows, context.theme.elevations.high);
+      expect(
+        (fill.shape as RoundedSuperellipseBorder).borderRadius,
+        BorderRadius.circular(24),
+      );
     },
   );
 
@@ -178,10 +188,13 @@ void main() {
           matching: find.byType(DecoratedBox),
         ),
       );
-      final background = box.decoration as BoxDecoration;
+      final background = box.decoration as ShapeDecoration;
       expect(background.color, theme.colors.raised);
-      expect(background.border, isNull);
-      expect(background.boxShadow, isNull);
+      expect(
+        (background.shape as RoundedSuperellipseBorder).side,
+        BorderSide.none,
+      );
+      expect(background.shadows, isNull);
     });
   }
 

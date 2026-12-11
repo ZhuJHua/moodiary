@@ -834,8 +834,8 @@ void main() {
           matching: find.byWidgetPredicate(
             (widget) =>
                 widget is DecoratedBox &&
-                widget.decoration is BoxDecoration &&
-                (widget.decoration as BoxDecoration).boxShadow == shadows,
+                widget.decoration is ShapeDecoration &&
+                (widget.decoration as ShapeDecoration).shadows == shadows,
           ),
         ),
         findsOneWidget,

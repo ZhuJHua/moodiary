@@ -470,7 +470,9 @@ class _MInkWellState extends State<MInkWell>
     final borderRadius = widget.borderRadius;
     final shape = widget.shape;
     if (borderRadius != null) {
-      result = ClipRRect(borderRadius: borderRadius, child: result);
+      result = MClip(borderRadius: borderRadius, child: result);
+    } else if (shape is RoundedSuperellipseBorder) {
+      result = MClip(borderRadius: shape.borderRadius, child: result);
     } else if (shape != null) {
       result = ClipPath(
         clipper: ShapeBorderClipper(
@@ -694,11 +696,21 @@ class _RingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = width;
     final border = shape;
+    final target = rect.inflate(outset);
     if (border == null) {
-      canvas.drawRRect(radius.toRRect(rect).inflate(outset), paint);
+      final adjusted = MuiShape.adjustRadius(radius, outset);
+      canvas.drawRSuperellipse(adjusted.toRSuperellipse(target), paint);
+    } else if (border is RoundedSuperellipseBorder) {
+      final resolved = border.borderRadius.resolve(direction);
+      final adjusted = MuiShape.adjustRadius(resolved, outset);
+      canvas.drawRSuperellipse(adjusted.toRSuperellipse(target), paint);
+    } else if (border is RoundedRectangleBorder) {
+      final resolved = border.borderRadius.resolve(direction);
+      final adjusted = MuiShape.adjustRadius(resolved, outset);
+      canvas.drawRRect(adjusted.toRRect(target), paint);
     } else {
       canvas.drawPath(
-        border.getOuterPath(rect.inflate(outset), textDirection: direction),
+        border.getOuterPath(target, textDirection: direction),
         paint,
       );
     }

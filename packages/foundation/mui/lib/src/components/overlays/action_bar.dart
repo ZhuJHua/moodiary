@@ -48,6 +48,7 @@ class MActionBar<T> extends StatefulWidget {
   /// Sizes the buttons to their labels and aligns them to the right.
   final bool trailing;
   final int? autofocusIndex;
+  final BorderRadius? buttonRadius;
 
   const MActionBar({
     super.key,
@@ -57,6 +58,7 @@ class MActionBar<T> extends StatefulWidget {
     required this.gap,
     this.trailing = false,
     this.autofocusIndex,
+    this.buttonRadius,
   });
 
   @override
@@ -157,6 +159,7 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
         action: action,
         textStyle: style,
         height: widget.height,
+        borderRadius: widget.buttonRadius,
         expand: expand,
         busy: action.busy || busyIndex == index,
         enabled: action.enabled && busyIndex == null,
@@ -285,6 +288,7 @@ class MActionButton<T> extends StatelessWidget {
   final MAction<T> action;
   final TextStyle? textStyle;
   final double height;
+  final BorderRadius? borderRadius;
   final bool expand;
   final bool busy;
   final bool enabled;
@@ -296,6 +300,7 @@ class MActionButton<T> extends StatelessWidget {
     required this.action,
     required this.textStyle,
     required this.height,
+    this.borderRadius,
     this.expand = false,
     required this.busy,
     required this.enabled,
@@ -310,19 +315,20 @@ class MActionButton<T> extends StatelessWidget {
         ? (
             scheme.danger.solid,
             scheme.danger.solidHover,
-            scheme.danger.solidHover,
+            scheme.danger.solidPressed,
             scheme.danger.onSolid,
           )
         : action.isPrimary
         ? (
             scheme.accent,
             scheme.accentHover,
-            scheme.accentHover,
+            scheme.accentPressed,
             scheme.onAccent,
           )
         : (scheme.fill, scheme.fillHover, scheme.fillPressed, scheme.text);
 
-    final radius = BorderRadius.circular(MuiRadius.forHeight(height));
+    final radius =
+        borderRadius ?? BorderRadius.circular(MuiRadius.forHeight(height));
     final ink = enabled ? foreground : context.theme.disabledForeground;
     final button = ButtonSurface(
       focusNode: focusNode,

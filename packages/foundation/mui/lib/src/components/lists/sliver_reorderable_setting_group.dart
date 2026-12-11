@@ -67,7 +67,7 @@ Widget _groupItem({
   return Builder(
     builder: (context) {
       final radius = Radius.circular(context.theme.containerRadius(.group));
-      return ClipRRect(
+      return MClip(
         borderRadius: BorderRadius.vertical(
           top: first ? radius : Radius.zero,
           bottom: last ? radius : Radius.zero,
@@ -330,7 +330,7 @@ class _ReorderableGroupState<T extends Object>
     if (items.isEmpty) return const SizedBox.shrink();
     final theme = context.theme;
     final l10n = context.muiL10n;
-    final radius = Radius.circular(theme.containerRadius(.group));
+    final radius = BorderRadius.circular(theme.containerRadius(.group));
     final fill = widget.color ?? theme.colors.fillSubtle;
     final drag = _drag;
     final last = items.length - 1;
@@ -445,32 +445,32 @@ class _ReorderableGroupState<T extends Object>
       );
     }
 
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: fill,
-        shape: RoundedRectangleBorder(borderRadius: .all(radius)),
-      ),
-      child: ClipRRect(
-        borderRadius: .all(radius),
-        child: Stack(
-          key: _stackKey,
-          children: [
-            Column(
-              mainAxisSize: .min,
-              crossAxisAlignment: .stretch,
-              children: [
-                for (var i = 0; i <= last; i++)
-                  if (drag != null && i == drag.from)
-                    SizedBox(
-                      key: ValueKey((_generation, items[i])),
-                      height: drag.height,
-                    )
-                  else
-                    resting(i),
-              ],
-            ),
-            if (drag != null) floating(drag),
-          ],
+    return MuiRadiusScope(
+      radius: radius,
+      child: DecoratedBox(
+        decoration: MuiShape.decoration(color: fill, borderRadius: radius),
+        child: MClip(
+          borderRadius: radius,
+          child: Stack(
+            key: _stackKey,
+            children: [
+              Column(
+                mainAxisSize: .min,
+                crossAxisAlignment: .stretch,
+                children: [
+                  for (var i = 0; i <= last; i++)
+                    if (drag != null && i == drag.from)
+                      SizedBox(
+                        key: ValueKey((_generation, items[i])),
+                        height: drag.height,
+                      )
+                    else
+                      resting(i),
+                ],
+              ),
+              if (drag != null) floating(drag),
+            ],
+          ),
         ),
       ),
     );
@@ -534,18 +534,18 @@ class _ReorderRowState extends State<_ReorderRow> {
       child: Builder(
         builder: (context) => DecoratedBox(
           position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
+          decoration: MuiShape.decoration(
             borderRadius: BorderRadius.circular(
               context.theme.containerRadius(.group),
             ),
-            border:
+            side:
                 Focus.of(context).hasPrimaryFocus &&
                     MInputScope.focusVisibleOf(context)
-                ? Border.all(
+                ? BorderSide(
                     color: context.theme.colors.focus,
                     width: context.theme.borders.focusRing,
                   )
-                : null,
+                : BorderSide.none,
           ),
           child: widget.builder(context, grip),
         ),

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/primitives/shape.dart'
+    show MSliverClipRSuperellipse;
 import 'package:mui/testing.dart';
 
 Widget _host(MuiThemeData theme, Widget body) => MuiTestApp(
@@ -38,21 +40,24 @@ void main() {
       );
       final surface = find.descendant(
         of: find.byType(MSurface),
-        matching: find.byType(ClipRRect),
+        matching: find.byType(ClipRSuperellipse),
       );
-      expect(tester.widget<ClipRRect>(surface).borderRadius, groupCorners);
+      expect(
+        tester.widget<ClipRSuperellipse>(surface).borderRadius,
+        groupCorners,
+      );
       BorderRadiusGeometry corners(ShapeBorder shape) =>
-          (shape as RoundedRectangleBorder).borderRadius;
+          (shape as RoundedSuperellipseBorder).borderRadius;
       final page = tester.element(find.text('surface'));
       unawaited(MAlert.show<void>(page, title: 'alert', actions: const []));
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<ClipRRect>(
+            .widget<ClipRSuperellipse>(
               find
                   .ancestor(
                     of: find.text('alert'),
-                    matching: find.byType(ClipRRect),
+                    matching: find.byType(ClipRSuperellipse),
                   )
                   .first,
             )
@@ -66,11 +71,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<ClipRRect>(
+            .widget<ClipRSuperellipse>(
               find
                   .ancestor(
                     of: find.text('sheet'),
-                    matching: find.byType(ClipRRect),
+                    matching: find.byType(ClipRSuperellipse),
                   )
                   .first,
             )
@@ -125,7 +130,9 @@ void main() {
       );
       expect(
         tester
-            .widget<SliverClipRRect>(find.byType(SliverClipRRect))
+            .widget<MSliverClipRSuperellipse>(
+              find.byType(MSliverClipRSuperellipse),
+            )
             .borderRadius,
         groupCorners,
       );
@@ -144,12 +151,15 @@ void main() {
         expect(tester.widget<MInkWell>(ink).borderRadius, inkCorners);
         final inkClip = find.descendant(
           of: ink,
-          matching: find.byType(ClipRRect),
+          matching: find.byType(ClipRSuperellipse),
         );
         if (inkCorners == null) {
           expect(inkClip, findsNothing);
         } else {
-          expect(tester.widget<ClipRRect>(inkClip).borderRadius, inkCorners);
+          expect(
+            tester.widget<ClipRSuperellipse>(inkClip).borderRadius,
+            inkCorners,
+          );
         }
         if (pointer) {
           expect(tester.getRect(ink), tester.getRect(tile).deflate(4));

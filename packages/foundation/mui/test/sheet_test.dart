@@ -100,18 +100,18 @@ void main() {
       );
       await open(tester);
 
-      final actionPanel = tester.widget<Container>(
-        find
-            .ancestor(
-              of: find.byType(MActionBar<void>),
-              matching: find.byType(Container),
-            )
-            .first,
+      expect(
+        find.ancestor(
+          of: find.byType(MActionBar<void>),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is Container &&
+                w.decoration is BoxDecoration &&
+                (w.decoration! as BoxDecoration).border != null,
+          ),
+        ),
+        findsNothing,
       );
-      final divider =
-          (actionPanel.decoration! as BoxDecoration).border! as Border;
-      final grayA6 = radixGray.light.alpha[5];
-      expect(divider.top.color, grayA6);
       final footer = tester.getRect(find.text('保存'));
       final title = tester.getRect(find.text('长表单'));
       expect(title.top, lessThan(footer.top));

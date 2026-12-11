@@ -117,57 +117,62 @@ class _MTooltipState extends State<MTooltip> {
             preferred.dy.clamp(0.0, bottomLimit).toDouble(),
           );
         },
-        tooltipBuilder: (context, animation) => _TooltipLifetime(
-          onHidden: () {
-            if (liveMouse) {
-              _lastHidden[overlay] = (owner: _owner, at: clock.now());
-            }
-          },
-          child: ExcludeSemantics(
-            child: FadeTransition(
-              opacity: animation,
-              child: Container(
-                constraints: BoxConstraints(
-                  minHeight: pointerDensity ? 24 : 32,
-                  maxWidth: _maxWidth,
-                ),
-                padding: EdgeInsets.symmetric(
-                  horizontal: pointerDensity ? 8 : 16,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.colors.inverse,
-                  borderRadius: BorderRadius.circular(MuiRadius.forHeight(28)),
-                  boxShadow: pointerDensity ? theme.elevations.high : null,
-                ),
-                child: Align(
-                  widthFactor: 1,
-                  heightFactor: 1,
-                  child: Text.rich(
-                    TextSpan(
-                      text: widget.message,
-                      children: [
-                        if (label != null)
-                          TextSpan(
-                            text: '  $label',
-                            style: theme.typography.bodySmall.withColor(
-                              theme.colors.onInverse.withValues(alpha: 0.72),
-                            ),
-                          ),
-                      ],
+        tooltipBuilder: (context, animation) {
+          final double minHeight = pointerDensity ? 24 : 32;
+          return _TooltipLifetime(
+            onHidden: () {
+              if (liveMouse) {
+                _lastHidden[overlay] = (owner: _owner, at: clock.now());
+              }
+            },
+            child: ExcludeSemantics(
+              child: FadeTransition(
+                opacity: animation,
+                child: Container(
+                  constraints: BoxConstraints(
+                    minHeight: minHeight,
+                    maxWidth: _maxWidth,
+                  ),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: pointerDensity ? 8 : 16,
+                    vertical: 4,
+                  ),
+                  decoration: MuiShape.decoration(
+                    color: theme.colors.inverse,
+                    borderRadius: BorderRadius.circular(
+                      MuiRadius.forHeight(minHeight),
                     ),
-                    style: theme.typography.bodySmall
-                        .withColor(theme.colors.onInverse)
-                        .copyWith(
-                          fontSize: pointerDensity ? 12 : null,
-                          height: pointerDensity ? 16 / 12 : null,
-                        ),
+                    shadows: pointerDensity ? theme.elevations.high : null,
+                  ),
+                  child: Align(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text.rich(
+                      TextSpan(
+                        text: widget.message,
+                        children: [
+                          if (label != null)
+                            TextSpan(
+                              text: '  $label',
+                              style: theme.typography.bodySmall.withColor(
+                                theme.colors.onInverse.withValues(alpha: 0.72),
+                              ),
+                            ),
+                        ],
+                      ),
+                      style: theme.typography.bodySmall
+                          .withColor(theme.colors.onInverse)
+                          .copyWith(
+                            fontSize: pointerDensity ? 12 : null,
+                            height: pointerDensity ? 16 / 12 : null,
+                          ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ),
+          );
+        },
         child: MouseRegion(
           onEnter: (_) {
             final hidden = _lastHidden[overlay];

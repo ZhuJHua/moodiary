@@ -5,13 +5,6 @@ import 'package:flutter/rendering.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/primitives/button_surface.dart';
 
-Color _solidPressed(Color hover, double opacity) => Color.alphaBlend(
-  (hover.computeLuminance() < 0.01 ? MColors.white : MColors.black).withValues(
-    alpha: opacity,
-  ),
-  hover,
-);
-
 enum MButtonVariant { filled, tonal, outlined, plain, danger, dangerFilled }
 
 class MButton extends StatelessWidget {
@@ -43,12 +36,11 @@ class MButton extends StatelessWidget {
     final density = theme.density;
     final height = size.heightFor(density);
     final danger = colors.danger;
-    final pressedOpacity = theme.states.pressedOpacity;
     final (fill, hover, pressed, ink) = switch (variant) {
       .filled => (
         colors.accent,
         colors.accentHover,
-        _solidPressed(colors.accentHover, pressedOpacity),
+        colors.accentPressed,
         colors.onAccent,
       ),
       .tonal => (
@@ -78,7 +70,7 @@ class MButton extends StatelessWidget {
       .dangerFilled => (
         danger.solid,
         danger.solidHover,
-        _solidPressed(danger.solidHover, pressedOpacity),
+        danger.solidPressed,
         danger.onSolid,
       ),
     };
@@ -92,8 +84,8 @@ class MButton extends StatelessWidget {
       fillWhenDisabled:
           variant != .plain && variant != .danger && variant != .outlined,
       ink: foregroundColor ?? ink,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(MuiRadius.forHeight(height)),
+      shape: MuiShape.rounded(
+        BorderRadius.circular(MuiRadius.forHeight(height)),
         side: variant == .outlined
             ? BorderSide(
                 color: !enabled
@@ -173,7 +165,7 @@ class MIconButton extends StatelessWidget {
       .filled => (
         colors.accent,
         colors.accentHover,
-        _solidPressed(colors.accentHover, theme.states.pressedOpacity),
+        colors.accentPressed,
         colors.onAccent,
       ),
       .tonal => (
@@ -212,8 +204,8 @@ class MIconButton extends StatelessWidget {
       iconSize: scope?.iconSize,
       shape: outline == .circle
           ? const CircleBorder()
-          : RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(MuiRadius.forHeight(height)),
+          : MuiShape.rounded(
+              BorderRadius.circular(MuiRadius.forHeight(height)),
             ),
       child: SizedBox.square(
         dimension: height,

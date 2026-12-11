@@ -111,11 +111,14 @@ void main() {
             matching: find.byType(DecoratedBox),
           ),
         );
-        expect((track.decoration! as BoxDecoration).color, theme.colors.fill);
-        final indicator = thumb.decoration as BoxDecoration;
+        expect((track.decoration! as ShapeDecoration).color, theme.colors.fill);
+        final indicator = thumb.decoration as ShapeDecoration;
         expect(indicator.color, theme.colors.thumb);
-        expect(indicator.boxShadow, theme.elevations.low);
-        expect(indicator.border, isNull);
+        expect(indicator.shadows, theme.elevations.low);
+        expect(
+          (indicator.shape as RoundedSuperellipseBorder).side,
+          BorderSide.none,
+        );
         expect(theme.elevations.low.single.color.a, theme.isDark ? 0.0 : 0.06);
         final week = find.ancestor(
           of: find.text('周'),
@@ -140,9 +143,9 @@ void main() {
                       ),
                     )
                     .decoration
-                as BoxDecoration;
+                as ShapeDecoration;
         expect(disabled.color, theme.colors.fill);
-        expect(disabled.boxShadow, isNull);
+        expect(disabled.shadows, isNull);
       },
     );
   }
@@ -247,7 +250,9 @@ void main() {
             .toList();
         final outer = MuiRadius.forHeight(height ?? density.controlMd);
         expect(
-          (boxes.first.decoration! as BoxDecoration).borderRadius,
+          ((boxes.first.decoration! as ShapeDecoration).shape
+                  as RoundedSuperellipseBorder)
+              .borderRadius,
           BorderRadius.circular(outer),
         );
         final segment = tester.widget<MInkWell>(

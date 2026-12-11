@@ -243,38 +243,43 @@ void main() {
     tester,
   ) async {
     await pumpList(tester, pointer: true);
-    BoxBorder? ringBorder() =>
+    RoundedSuperellipseBorder ringShape() =>
         (tester
-                    .widget<DecoratedBox>(
-                      find
-                          .ancestor(
-                            of: find.text('Row 0'),
-                            matching: find.byType(DecoratedBox),
-                          )
-                          .first,
-                    )
-                    .decoration
-                as BoxDecoration)
-            .border;
+                        .widget<DecoratedBox>(
+                          find
+                              .ancestor(
+                                of: find.text('Row 0'),
+                                matching: find.byType(DecoratedBox),
+                              )
+                              .first,
+                        )
+                        .decoration
+                    as ShapeDecoration)
+                .shape
+            as RoundedSuperellipseBorder;
 
-    expect(ringBorder(), isNull);
+    final theme = tester.element(find.text('Row 0')).theme;
+    expect(ringShape().side, BorderSide.none);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    expect(ringBorder(), isNotNull);
+    expect(
+      ringShape().side,
+      BorderSide(color: theme.colors.focus, width: theme.borders.focusRing),
+    );
 
     await tester.tap(find.text('Row 0'));
     await tester.pump();
-    expect(ringBorder(), isNull);
+    expect(ringShape().side, BorderSide.none);
   });
 
-  testWidgets('focus ring and drag proxy use theme radii.md token', (
+  testWidgets('focus ring and drag proxy use theme containerRadius(.group)', (
     tester,
   ) async {
     await tester.pumpWidget(
       MuiTestApp(
         theme: buildMuiTheme(
           brightness: Brightness.light,
-          radii: const MuiRadii(md: 20),
+          radii: const MuiRadii(lg: 20),
         ),
         home: MScaffold(
           body: SizedBox(
@@ -293,19 +298,21 @@ void main() {
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    final rowDecoration =
-        tester
-                .widget<DecoratedBox>(
-                  find
-                      .ancestor(
-                        of: find.text('Item 0'),
-                        matching: find.byType(DecoratedBox),
-                      )
-                      .first,
-                )
-                .decoration
-            as BoxDecoration;
-    expect(rowDecoration.borderRadius, BorderRadius.circular(20));
+    final rowShape =
+        (tester
+                        .widget<DecoratedBox>(
+                          find
+                              .ancestor(
+                                of: find.text('Item 0'),
+                                matching: find.byType(DecoratedBox),
+                              )
+                              .first,
+                        )
+                        .decoration
+                    as ShapeDecoration)
+                .shape
+            as RoundedSuperellipseBorder;
+    expect(rowShape.borderRadius, BorderRadius.circular(20));
 
     final gesture = await tester.startGesture(
       tester.getCenter(find.text('Item 0')),
@@ -313,19 +320,21 @@ void main() {
     await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
     await gesture.moveBy(const Offset(0, 20));
     await tester.pump();
-    final proxyDecoration =
-        tester
-                .widget<DecoratedBox>(
-                  find
-                      .ancestor(
-                        of: find.text('Item 0'),
-                        matching: find.byType(DecoratedBox),
-                      )
-                      .first,
-                )
-                .decoration
-            as BoxDecoration;
-    expect(proxyDecoration.borderRadius, BorderRadius.circular(20));
+    final proxyShape =
+        (tester
+                        .widget<DecoratedBox>(
+                          find
+                              .ancestor(
+                                of: find.text('Item 0'),
+                                matching: find.byType(DecoratedBox),
+                              )
+                              .first,
+                        )
+                        .decoration
+                    as ShapeDecoration)
+                .shape
+            as RoundedSuperellipseBorder;
+    expect(proxyShape.borderRadius, BorderRadius.circular(20));
     await gesture.up();
     await tester.pumpAndSettle();
   });

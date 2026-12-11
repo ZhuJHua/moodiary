@@ -348,7 +348,7 @@ class MListTile extends StatelessWidget {
       );
     } else {
       if (background != null) row = ColoredBox(color: background, child: row);
-      if (radius != null) row = ClipRRect(borderRadius: radius, child: row);
+      if (radius != null) row = MClip(borderRadius: radius, child: row);
     }
     if (_switch) {
       row = MergeSemantics(child: row);
@@ -429,14 +429,16 @@ class _RadioTileState<T> extends State<_RadioTile<T>> {
                 MInputScope.focusVisibleOf(context);
             final highlighted = OptionHighlight.of(context)!;
             return DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: MuiRadius.sm,
-                border: focused && highlighted
-                    ? Border.all(
+              decoration: MuiShape.decoration(
+                borderRadius: BorderRadius.circular(
+                  theme.containerRadius(.group),
+                ),
+                side: focused && highlighted
+                    ? BorderSide(
                         color: theme.colors.focus,
                         width: theme.borders.focusRing,
                       )
-                    : null,
+                    : BorderSide.none,
               ),
               child: Opacity(
                 opacity: widget.enabled ? 1 : theme.states.disabledOpacity,

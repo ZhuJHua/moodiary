@@ -80,30 +80,41 @@ abstract final class MSheet {
   }) {
     return MSheet.show<T>(
       context,
-      builder: (sheetContext) => MSheetScaffold<T>(
-        title: title,
-        subtitle: subtitle,
-        icon: icon,
-        actions: actions,
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .stretch,
-          spacing: 16,
-          children: [
-            if (hero != null)
-              Container(
-                padding: const .symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: sheetContext.theme.colors.fill,
-                  borderRadius: .circular(sheetContext.theme.radii.lg),
+      builder: (sheetContext) {
+        final heroRadius = sheetContext.theme.containerBorderRadius(.group);
+        return MSheetScaffold<T>(
+          title: title,
+          subtitle: subtitle,
+          icon: icon,
+          actions: actions,
+          child: Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .stretch,
+            spacing: 16,
+            children: [
+              if (hero != null)
+                DecoratedBox(
+                  decoration: MuiShape.decoration(
+                    color: sheetContext.theme.colors.fill,
+                    borderRadius: heroRadius,
+                  ),
+                  child: MClip(
+                    borderRadius: heroRadius,
+                    child: MuiRadiusScope(
+                      radius: heroRadius,
+                      child: Padding(
+                        padding: const .symmetric(horizontal: 14, vertical: 12),
+                        child: hero,
+                      ),
+                    ),
+                  ),
                 ),
-                child: hero,
-              ),
-            ...items,
-            ?footer,
-          ],
-        ),
-      ),
+              ...items,
+              ?footer,
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -380,7 +391,7 @@ class MSheetScaffold<T> extends StatelessWidget {
           ? _kPanelTopPadding
           : 8,
       _kSheetPadding,
-      actions.isEmpty ? 16 : 12,
+      actions.isEmpty ? 20 : 4,
     );
     return Column(
       mainAxisSize: .min,
@@ -426,11 +437,8 @@ class MSheetScaffold<T> extends StatelessWidget {
                 ),
         ),
         if (actions.isNotEmpty)
-          Container(
-            padding: const .fromLTRB(_kSheetPadding, 12, _kSheetPadding, 16),
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: scheme.divider)),
-            ),
+          Padding(
+            padding: const .fromLTRB(_kSheetPadding, 16, _kSheetPadding, 16),
             child: MActionBar<T>(
               actions: actions,
               layout: actionsLayout,

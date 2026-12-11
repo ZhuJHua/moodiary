@@ -89,6 +89,7 @@ class _MSwatchRowState extends State<MSwatchRow> {
     final density = context.theme.density;
     final pointer = density.mode == MuiDensityMode.pointer;
     final maxSize = pointer ? density.controlMd : density.hitTarget;
+    final radius = BorderRadius.circular(MuiRadius.forHeight(maxSize));
     final nodes = _nodes;
     final row = Row(
       spacing: 8,
@@ -103,12 +104,12 @@ class _MSwatchRowState extends State<MSwatchRow> {
                 child: AspectRatio(
                   aspectRatio: 1,
                   child: DecoratedBox(
-                    decoration: BoxDecoration(
+                    decoration: MuiShape.decoration(
                       color: swatch,
-                      borderRadius: MuiRadius.sm,
+                      borderRadius: radius,
                     ),
                     child: MInkWell(
-                      borderRadius: MuiRadius.sm,
+                      borderRadius: radius,
                       focusNode: nodes[index],
                       onTap: () => widget.onSelected(swatch),
                       child: swatch.toARGB32() == selected.toARGB32()

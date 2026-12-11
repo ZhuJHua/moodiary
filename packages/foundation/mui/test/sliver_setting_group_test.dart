@@ -5,6 +5,8 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/primitives/shape.dart'
+    show MSliverClipRSuperellipse;
 import 'package:mui/testing.dart';
 
 Widget _host({
@@ -37,6 +39,15 @@ void main() {
     await tester.pumpWidget(_host(itemCount: 3));
     expect(find.byType(MListTile), findsNWidgets(3));
     expect(find.byType(MListDivider), findsNWidgets(2));
+    final clip = tester.widget<MSliverClipRSuperellipse>(
+      find.byType(MSliverClipRSuperellipse),
+    );
+    final theme = tester.element(find.byType(MSliverSettingGroup)).theme;
+    expect(clip.borderRadius, theme.containerBorderRadius(.group));
+    expect(
+      MuiRadius.of(tester.element(find.byType(MListTile).first)),
+      theme.containerBorderRadius(.group),
+    );
   });
 
   testWidgets('分隔线高一个设备像素，不占列表高度', (tester) async {
@@ -223,7 +234,7 @@ void main() {
 
     testWidgets('键盘聚焦无子焦点行时绘制焦点环，触摸点击后隐藏', (tester) async {
       await pumpHost(tester);
-      BoxBorder? focusRingOf(String label) {
+      RoundedSuperellipseBorder focusRingOf(String label) {
         final box = tester.widget<DecoratedBox>(
           find
               .ancestor(
@@ -236,17 +247,28 @@ void main() {
               )
               .first,
         );
-        return (box.decoration as BoxDecoration).border;
+        return (box.decoration as ShapeDecoration).shape
+            as RoundedSuperellipseBorder;
       }
 
-      expect(focusRingOf('a'), isNull);
+      final theme = tester.element(find.text('a')).theme;
+      expect(focusRingOf('a').side, BorderSide.none);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
-      expect(focusRingOf('a'), isNotNull);
+      expect(
+        focusRingOf('a'),
+        RoundedSuperellipseBorder(
+          borderRadius: theme.containerBorderRadius(.group),
+          side: BorderSide(
+            color: theme.colors.focus,
+            width: theme.borders.focusRing,
+          ),
+        ),
+      );
 
       await tester.tap(find.text('a'));
       await tester.pump();
-      expect(focusRingOf('a'), isNull);
+      expect(focusRingOf('a').side, BorderSide.none);
     });
 
     testWidgets(

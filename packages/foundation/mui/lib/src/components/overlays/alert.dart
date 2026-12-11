@@ -6,6 +6,7 @@ import 'package:mui/src/components/primitives/icon_disc.dart';
 
 const double _kAlertMaxWidth = 340;
 const double _kAlertPointerMaxWidth = 400;
+const double _kAlertTouchActionInset = 12;
 const double _kActionHeight = 44;
 const double _kActionGap = 8;
 
@@ -397,70 +398,101 @@ class _AlertShell extends StatelessWidget {
     final effectiveIcon =
         icon ?? (isDestructive ? LucideIcons.triangleAlert : null);
 
-    return SingleChildScrollView(
-      child: Padding(
-        padding: const .fromLTRB(16, 20, 16, 16),
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .stretch,
-          children: [
-            if (pointer && (title != null || effectiveIcon != null))
-              Row(
-                children: [
-                  if (effectiveIcon != null)
-                    Icon(
-                      effectiveIcon,
-                      size: 32,
-                      color: isDestructive
-                          ? scheme.danger.text
-                          : scheme.textMuted,
-                    ),
-                  if (title != null && effectiveIcon != null)
-                    const SizedBox(width: 12),
-                  if (title != null)
-                    Expanded(
-                      child: Text(
-                        title!,
-                        style: typography.titleLarge.emphasized.text,
-                      ),
-                    ),
-                ],
-              ),
-            if (!pointer && effectiveIcon != null) ...[
-              Center(
-                child: IconDisc(
-                  icon: effectiveIcon,
-                  size: 44,
-                  iconSize: 22,
-                  isDestructive: isDestructive,
+    final body = Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .stretch,
+      children: [
+        if (pointer && (title != null || effectiveIcon != null))
+          Row(
+            children: [
+              if (effectiveIcon != null)
+                Icon(
+                  effectiveIcon,
+                  size: 32,
+                  color: isDestructive ? scheme.danger.text : scheme.textMuted,
                 ),
-              ),
-              const SizedBox(height: 12),
+              if (title != null && effectiveIcon != null)
+                const SizedBox(width: 12),
+              if (title != null)
+                Expanded(
+                  child: Text(
+                    title!,
+                    style: typography.titleLarge.emphasized.text,
+                  ),
+                ),
             ],
-            if (!pointer && title != null)
-              Text(
-                title!,
-                textAlign: .center,
-                style: typography.titleLarge.emphasized.text,
-              ),
-            if (message != null) ...[
-              if (title != null) const SizedBox(height: 8),
-              Text(
-                message!,
-                textAlign: pointer || _isLongForm(message!) ? .start : .center,
-                style: typography.bodyMedium.textMuted,
-              ),
+          ),
+        if (!pointer && effectiveIcon != null) ...[
+          Center(
+            child: IconDisc(
+              icon: effectiveIcon,
+              size: 44,
+              iconSize: 22,
+              isDestructive: isDestructive,
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (!pointer && title != null)
+          Text(
+            title!,
+            textAlign: .center,
+            style: typography.titleLarge.emphasized.text,
+          ),
+        if (message != null) ...[
+          if (title != null) const SizedBox(height: 8),
+          Text(
+            message!,
+            textAlign: pointer || _isLongForm(message!) ? .start : .center,
+            style: typography.bodyMedium.textMuted,
+          ),
+        ],
+        if (content != null) ...[
+          if (title != null || message != null) const SizedBox(height: 16),
+          content!,
+        ],
+      ],
+    );
+
+    if (pointer) {
+      return SingleChildScrollView(
+        child: Padding(
+          padding: const .fromLTRB(16, 20, 16, 16),
+          child: Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .stretch,
+            children: [
+              body,
+              if (actions case final buttons?) ...[
+                const SizedBox(height: 20),
+                buttons,
+              ],
             ],
-            if (content != null) ...[
-              if (title != null || message != null) const SizedBox(height: 16),
-              content!,
-            ],
-            if (actions case final buttons?) ...[
-              const SizedBox(height: 20),
-              buttons,
-            ],
-          ],
+          ),
         ),
+      );
+    }
+
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: .min,
+        crossAxisAlignment: .stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, actions == null ? 20 : 0),
+            child: body,
+          ),
+          if (actions case final buttons?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                _kAlertTouchActionInset,
+                20,
+                _kAlertTouchActionInset,
+                _kAlertTouchActionInset,
+              ),
+              child: buttons,
+            ),
+        ],
       ),
     );
   }
@@ -573,6 +605,13 @@ class _AlertBodyState<T> extends State<_AlertBody<T>> {
         height: context.theme.density.mode == MuiDensityMode.pointer
             ? context.theme.density.controlMd
             : _kActionHeight,
+        buttonRadius: context.theme.density.mode == MuiDensityMode.pointer
+            ? null
+            : MuiRadius.inside(
+                MuiRadius.of(context) ??
+                    context.theme.containerBorderRadius(.modal),
+                _kAlertTouchActionInset,
+              ),
         gap: _kActionGap,
         actions: actions,
       ),
@@ -595,6 +634,7 @@ class _AcknowledgeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final density = context.theme.density;
     final pointer = density.mode == MuiDensityMode.pointer;
+    final minHeight = pointer ? density.controlMd : density.hitTarget;
     return Align(
       alignment: pointer ? AlignmentDirectional.centerStart : Alignment.center,
       child: MergeSemantics(
@@ -602,12 +642,10 @@ class _AcknowledgeRow extends StatelessWidget {
           checked: value,
           child: MInkWell(
             semanticButton: false,
-            borderRadius: MuiRadius.sm,
+            borderRadius: BorderRadius.circular(MuiRadius.forHeight(minHeight)),
             onTap: () => onChanged(!value),
             child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: pointer ? density.controlMd : density.hitTarget,
-              ),
+              constraints: BoxConstraints(minHeight: minHeight),
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: pointer ? 4 : 8),
                 child: Row(

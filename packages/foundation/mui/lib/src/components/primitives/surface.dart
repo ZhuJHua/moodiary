@@ -69,6 +69,8 @@ class MSurface extends StatelessWidget {
   static Color? backgroundColorOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_SurfaceColor>()?.color;
 
+  static BorderRadius? radiusOf(BuildContext context) => MuiRadius.of(context);
+
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
@@ -105,22 +107,25 @@ class MSurface extends StatelessWidget {
         ),
       );
     }
-    Widget content = _SurfaceColor(
-      color: fill,
-      child: DefaultTextStyle(
-        style: theme.typography.bodyMedium.text,
-        child: IconTheme.merge(
-          data: IconThemeData(color: colors.text),
-          child: body,
+    Widget content = MuiRadiusScope(
+      radius: corners,
+      child: _SurfaceColor(
+        color: fill,
+        child: DefaultTextStyle(
+          style: theme.typography.bodyMedium.text,
+          child: IconTheme.merge(
+            data: IconThemeData(color: colors.text),
+            child: body,
+          ),
         ),
       ),
     );
     if (_outlined || _floating) {
       content = DecoratedBox(
         position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
+        decoration: MuiShape.decoration(
           borderRadius: corners,
-          border: Border.all(
+          side: BorderSide(
             color: colors.divider,
             width: borderWidth ?? 1 / MediaQuery.devicePixelRatioOf(context),
           ),
@@ -128,32 +133,42 @@ class MSurface extends StatelessWidget {
         child: content,
       );
     }
-    final Widget surface = elevation > 0
-        ? PhysicalModel(
-            color: interactive ? MColors.transparent : fill,
-            shadowColor: shadowColor ?? colors.shadow,
-            elevation: elevation,
-            borderRadius: corners,
-            clipBehavior: clipBehavior,
-            child: Listener(behavior: HitTestBehavior.opaque, child: content),
-          )
-        : DecoratedBox(
-            decoration: BoxDecoration(
-              color: interactive ? null : fill,
-              borderRadius: corners,
-              boxShadow: _floating ? theme.elevations.high : null,
-            ),
-            child: clipBehavior == Clip.none
-                ? content
-                : ClipRRect(
-                    borderRadius: corners,
-                    clipBehavior: clipBehavior,
-                    child: content,
-                  ),
-          );
+    if (elevation > 0) {
+      content = Listener(behavior: HitTestBehavior.opaque, child: content);
+    }
+    final List<BoxShadow>? shadows = _floating
+        ? theme.elevations.high
+        : elevation > 0
+        ? _elevationShadows(shadowColor ?? colors.shadow, elevation)
+        : null;
+    final Widget surface = DecoratedBox(
+      decoration: MuiShape.decoration(
+        color: interactive ? null : fill,
+        borderRadius: corners,
+        shadows: shadows,
+      ),
+      child: MClip(
+        borderRadius: corners,
+        clipBehavior: clipBehavior,
+        child: content,
+      ),
+    );
     return Padding(padding: margin, child: surface);
   }
 }
+
+List<BoxShadow> _elevationShadows(Color shadowColor, double elevation) => [
+  BoxShadow(
+    color: shadowColor.withValues(alpha: shadowColor.a * 0.24),
+    blurRadius: elevation * 2,
+    offset: Offset(0, elevation * 0.5),
+  ),
+  BoxShadow(
+    color: shadowColor.withValues(alpha: shadowColor.a * 0.14),
+    blurRadius: elevation * 0.75,
+    offset: Offset(0, elevation * 0.25),
+  ),
+];
 
 class _SurfaceColor extends InheritedWidget {
   const _SurfaceColor({required this.color, required super.child});

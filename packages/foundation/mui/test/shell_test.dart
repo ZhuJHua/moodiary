@@ -124,7 +124,7 @@ void main() {
       );
       expect(ink.backgroundColor, context.theme.colors.accent);
       expect(ink.hoverColor, context.theme.colors.accentHover);
-      expect(ink.pressedColor, context.theme.colors.accentHover);
+      expect(ink.pressedColor, context.theme.colors.accentPressed);
       final destination = tester.widget<MInkWell>(
         find
             .ancestor(

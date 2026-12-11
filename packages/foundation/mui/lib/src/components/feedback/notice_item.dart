@@ -16,40 +16,44 @@ class MNoticeItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final colors = theme.colors;
+    final radius = theme.containerBorderRadius(.group);
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: MuiShape.decoration(
         color: colors.accentSoft,
-        borderRadius: .circular(theme.radii.md),
+        borderRadius: radius,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          crossAxisAlignment: .start,
-          spacing: 12,
-          children: [
-            Icon(icon, size: 20, color: colors.onAccentSoft),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: .start,
-                mainAxisSize: .min,
-                children: [
-                  Text(
-                    title,
-                    style: theme.typography.titleSmall.withColor(
-                      colors.onAccentSoft,
-                    ),
-                  ),
-                  if (body != null)
+      child: MuiRadiusScope(
+        radius: radius,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: .start,
+            spacing: 12,
+            children: [
+              Icon(icon, size: 20, color: colors.onAccentSoft),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: .start,
+                  mainAxisSize: .min,
+                  children: [
                     Text(
-                      body!,
-                      style: theme.typography.bodyMedium.withColor(
+                      title,
+                      style: theme.typography.titleSmall.withColor(
                         colors.onAccentSoft,
                       ),
                     ),
-                ],
+                    if (body != null)
+                      Text(
+                        body!,
+                        style: theme.typography.bodyMedium.withColor(
+                          colors.onAccentSoft,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -354,7 +354,11 @@ void main() {
       addTearDown(tester.view.reset);
       final (mouse, _) = await open(tester, location: const Offset(200, 500));
       await openSubmenu(tester, mouse);
-      final last = tester.getRect(find.text('Last'));
+      final last = tester.getRect(
+        find
+            .ancestor(of: find.text('Last'), matching: find.byType(MInkWell))
+            .first,
+      );
       final panel = tester.getRect(
         find
             .ancestor(of: find.text('Child'), matching: find.byType(MenuPanel))
@@ -403,8 +407,8 @@ void main() {
   });
 
   for (final (left, top, expected) in [
-    (264.0, 180.0, const Rect.fromLTWH(220, 226, 168, 56)),
-    (32.0, 760.0, const Rect.fromLTWH(32, 632, 168, 56)),
+    (264.0, 180.0, const Rect.fromLTWH(220, 226, 168, 52)),
+    (32.0, 760.0, const Rect.fromLTWH(32, 636, 168, 52)),
   ]) {
     testWidgets('touch menu placement for anchor at ($left, $top)', (
       tester,

@@ -293,7 +293,9 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final colors = theme.colors;
-    final radius = BorderRadius.circular(theme.containerRadius(.group));
+    final radius = theme.containerBorderRadius(.group);
+    const double inset = 4;
+    final controlHeight = theme.density.controlMd;
     final padding = MediaQuery.paddingOf(context);
     final viewInsets = MediaQuery.viewInsetsOf(context);
     final viewPadding = MediaQuery.viewPaddingOf(context);
@@ -317,7 +319,10 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
             : AlignmentDirectional.centerStart,
         heightFactor: 1,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420, minHeight: 48),
+          constraints: BoxConstraints(
+            maxWidth: 420,
+            minHeight: controlHeight + inset * 2,
+          ),
           child: AnimatedBuilder(
             animation: _appearance,
             builder: (context, child) {
@@ -355,68 +360,78 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                       _release();
                     },
                     child: DecoratedBox(
-                      decoration: ShapeDecoration(
+                      decoration: MuiShape.decoration(
                         color: widget.inverse ? colors.inverse : colors.raised,
-                        shape: RoundedRectangleBorder(borderRadius: radius),
+                        borderRadius: radius,
                         shadows: theme.elevations.high,
                       ),
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          16,
-                          4,
-                          4,
-                          4,
-                        ),
-                        child: Row(
-                          spacing: 4,
-                          children: [
-                            if (widget.icon case final icon?)
-                              Padding(
-                                padding: const EdgeInsetsDirectional.only(
-                                  end: 8,
-                                ),
-                                child: Icon(
-                                  icon,
-                                  size: 20,
-                                  color: widget.inverse
-                                      ? colors.onInverse
-                                      : colors.text,
-                                ),
-                              ),
-                            Expanded(
-                              child: Text(
-                                widget.message,
-                                maxLines: 2,
-                                overflow: .ellipsis,
-                                style: theme.typography.bodyMedium.withColor(
-                                  widget.inverse
-                                      ? colors.onInverse
-                                      : colors.text,
-                                ),
-                              ),
+                      child: MClip(
+                        borderRadius: radius,
+                        child: MuiRadiusScope(
+                          radius: radius,
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                              16,
+                              inset,
+                              inset,
+                              inset,
                             ),
-                            if (action != null)
-                              MInkWell(
-                                onTap: _act,
-                                borderRadius: MuiRadius.inside(radius, 4),
-                                child: Container(
-                                  constraints: BoxConstraints(
-                                    minHeight: theme.density.controlMd,
+                            child: Row(
+                              spacing: 4,
+                              children: [
+                                if (widget.icon case final icon?)
+                                  Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: 8,
+                                    ),
+                                    child: Icon(
+                                      icon,
+                                      size: 20,
+                                      color: widget.inverse
+                                          ? colors.onInverse
+                                          : colors.text,
+                                    ),
                                   ),
-                                  alignment: .center,
-                                  padding: const .symmetric(horizontal: 12),
+                                Expanded(
                                   child: Text(
-                                    action.label,
-                                    style: theme
-                                        .typography
-                                        .labelLarge
-                                        .emphasized
-                                        .text,
+                                    widget.message,
+                                    maxLines: 2,
+                                    overflow: .ellipsis,
+                                    style: theme.typography.bodyMedium
+                                        .withColor(
+                                          widget.inverse
+                                              ? colors.onInverse
+                                              : colors.text,
+                                        ),
                                   ),
                                 ),
-                              ),
-                            _closeButton(context),
-                          ],
+                                if (action != null)
+                                  MInkWell(
+                                    onTap: _act,
+                                    borderRadius: MuiRadius.inside(
+                                      radius,
+                                      inset,
+                                    ),
+                                    child: Container(
+                                      constraints: BoxConstraints(
+                                        minHeight: controlHeight,
+                                      ),
+                                      alignment: .center,
+                                      padding: const .symmetric(horizontal: 12),
+                                      child: Text(
+                                        action.label,
+                                        style: theme
+                                            .typography
+                                            .labelLarge
+                                            .emphasized
+                                            .text,
+                                      ),
+                                    ),
+                                  ),
+                                _closeButton(context, controlHeight),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -430,7 +445,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
     );
   }
 
-  Widget _closeButton(BuildContext context) {
+  Widget _closeButton(BuildContext context, double controlHeight) {
     final colors = context.theme.colors;
     final persistent = widget.duration == null;
     final showIcon =
@@ -440,14 +455,14 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
         _closeFocused;
     final interactive = showIcon || persistent;
     final indicator = SizedBox.square(
-      dimension: 40,
+      dimension: controlHeight,
       child: Stack(
         alignment: .center,
         children: [
           if (widget.action != null && widget.duration != null)
             CustomPaint(
               key: const Key('snackbar countdown ring'),
-              size: const Size.square(32),
+              size: Size.square(controlHeight - 8),
               painter: _CountdownRing(
                 progress: _countdown,
                 track: colors.divider,

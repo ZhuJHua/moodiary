@@ -179,7 +179,7 @@ void main() {
         ink,
       );
       expect(
-        (button.shape! as RoundedRectangleBorder).side.color,
+        (button.shape! as RoundedSuperellipseBorder).side.color,
         ink.withValues(alpha: ink.a * .5),
       );
     },
@@ -310,7 +310,8 @@ void main() {
       find.byType(MSlider),
       paints
         ..rrect(color: sliderTheme.colors.accent)
-        ..rrect(color: sliderTheme.colors.fill),
+        ..rrect(color: sliderTheme.colors.fill)
+        ..rrect(color: sliderTheme.colors.accent),
     );
   });
 
@@ -389,7 +390,7 @@ void main() {
     final ink = find.byType(MInkWell);
     expect(tester.getSize(ink), const Size(160, 56));
     expect(
-      (tester.widget<MInkWell>(ink).shape! as RoundedRectangleBorder)
+      (tester.widget<MInkWell>(ink).shape! as RoundedSuperellipseBorder)
           .borderRadius,
       BorderRadius.circular(6),
     );
@@ -409,7 +410,7 @@ void main() {
       final ink = find.byType(MInkWell);
       expect(tester.getSize(ink).height, 56);
       expect(
-        (tester.widget<MInkWell>(ink).shape! as RoundedRectangleBorder)
+        (tester.widget<MInkWell>(ink).shape! as RoundedSuperellipseBorder)
             .borderRadius,
         BorderRadius.circular(6),
       );
@@ -467,7 +468,7 @@ void main() {
           );
           final ink = find.byType(MInkWell);
           final shape =
-              tester.widget<MInkWell>(ink).shape! as RoundedRectangleBorder;
+              tester.widget<MInkWell>(ink).shape! as RoundedSuperellipseBorder;
           final height = size.heightFor(density);
           expect(tester.getSize(ink).height, height);
           expect(
@@ -504,7 +505,7 @@ void main() {
             expect(outline, isA<CircleBorder>());
           } else {
             expect(
-              (outline! as RoundedRectangleBorder).borderRadius,
+              (outline! as RoundedSuperellipseBorder).borderRadius,
               BorderRadius.circular(MuiRadius.forHeight(height)),
             );
           }
@@ -590,7 +591,7 @@ void main() {
       final widget = tester.widget<MInkWell>(ink);
       expect(widget.backgroundColor, MColors.transparent);
       expect(
-        (widget.shape! as RoundedRectangleBorder).side,
+        (widget.shape! as RoundedSuperellipseBorder).side,
         BorderSide(color: theme.colors.border, width: theme.borders.thin),
       );
     }
@@ -686,24 +687,17 @@ void main() {
           expect(fill(), rest);
         }
 
-        Color solidPressed(Color hover) => Color.alphaBlend(
-          (hover.computeLuminance() < 0.01 ? MColors.white : MColors.black)
-              .withValues(alpha: theme.states.pressedOpacity),
-          hover,
-        );
-        final primaryPressed = solidPressed(c.accentHover);
-        final dangerPressed = solidPressed(d.solidHover);
-        expect(primaryPressed, isNot(c.accentHover));
-        expect(primaryPressed, isNot(c.accent));
-        expect(dangerPressed, isNot(d.solidHover));
-        expect(dangerPressed, isNot(d.solid));
+        expect(c.accentPressed, isNot(c.accentHover));
+        expect(c.accentPressed, isNot(c.accent));
+        expect(d.solidPressed, isNot(d.solidHover));
+        expect(d.solidPressed, isNot(d.solid));
 
         for (final (variant, rest, hover, pressed, fg) in [
           (
             MButtonVariant.filled,
             c.accent,
             c.accentHover,
-            primaryPressed,
+            c.accentPressed,
             c.onAccent,
           ),
           (
@@ -732,7 +726,7 @@ void main() {
             MButtonVariant.dangerFilled,
             d.solid,
             d.solidHover,
-            dangerPressed,
+            d.solidPressed,
             d.onSolid,
           ),
         ]) {
@@ -751,7 +745,7 @@ void main() {
           if (variant == .outlined) {
             final shape =
                 tester.widget<MInkWell>(find.byType(MInkWell)).shape!
-                    as RoundedRectangleBorder;
+                    as RoundedSuperellipseBorder;
             expect(
               shape.side,
               BorderSide(color: c.accentBorderHover, width: theme.borders.thin),
@@ -762,14 +756,14 @@ void main() {
           MIconButton(tone: .filled, icon: icon, onPressed: () {}),
           c.accent,
           c.accentHover,
-          primaryPressed,
+          c.accentPressed,
           c.onAccent,
         );
         await check(
           MCircleButton(tone: .filled, icon: icon, onPressed: () {}),
           c.accent,
           c.accentHover,
-          c.accentHover,
+          c.accentPressed,
           c.onAccent,
         );
         for (final (tone, circleTone, rest, hover, pressed, fg) in [

@@ -107,12 +107,12 @@ void main() {
     );
     expect(
       painter,
-      paints..rrect(
+      paints..rsuperellipse(
         color: _mui.colors.focus,
         strokeWidth: 2,
-        rrect: RRect.fromRectAndRadius(
+        rsuperellipse: RSuperellipse.fromRectAndRadius(
           const Rect.fromLTWH(1, 1, 86, 46),
-          const Radius.circular(3),
+          Radius.zero,
         ),
       ),
     );
@@ -166,7 +166,7 @@ void main() {
   );
 
   testWidgets(
-    'filled circle button uses accentHover for mouse hover and touch press',
+    'filled circle button uses accentHover for mouse hover and accentPressed for touch press',
     (tester) async {
       await tester.pumpWidget(
         host(MCircleButton(icon: const SizedBox(), onPressed: () {})),
@@ -184,7 +184,7 @@ void main() {
       expect(fill(), theme.colors.accent);
       final touch = await tester.startGesture(tester.getCenter(ink));
       await tester.pumpAndSettle();
-      expect(fill(), theme.colors.accentHover);
+      expect(fill(), theme.colors.accentPressed);
       await touch.up();
       await tester.pumpAndSettle();
       expect(fill(), theme.colors.accent);
@@ -436,9 +436,9 @@ void main() {
     expect(
       ring,
       paints..something((method, arguments) {
-        if (method != #drawRRect) return false;
+        if (method != #drawRSuperellipse) return false;
         final paint = arguments[1] as Paint;
-        final rect = (arguments[0] as RRect).outerRect;
+        final rect = (arguments[0] as RSuperellipse).outerRect;
         return paint.style == PaintingStyle.stroke &&
             rect.inflate(paint.strokeWidth / 2) ==
                 Offset.zero & const Size(100, 40);

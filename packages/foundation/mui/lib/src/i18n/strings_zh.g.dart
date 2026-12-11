@@ -112,6 +112,21 @@ class MuiLocalizationsData with BaseTranslations<MuiLocale, MuiLocalizationsData
 	/// zh: '结束日期'
 	String get endDate => '结束日期';
 
+	/// zh: '选择日期'
+	String get selectDate => '选择日期';
+
+	/// zh: '选择日期范围'
+	String get selectDateRange => '选择日期范围';
+
+	/// zh: '选择结束日期'
+	String get selectEndDate => '选择结束日期';
+
+	/// zh: '共 1 天'
+	String get selectedSingleDay => '共 1 天';
+
+	/// zh: '共 ${count: int} 天'
+	String selectedDays({required int count}) => '共 ${count} 天';
+
 	/// zh: '范围内'
 	String get inRange => '范围内';
 
@@ -132,6 +147,12 @@ class MuiLocalizationsData with BaseTranslations<MuiLocale, MuiLocalizationsData
 
 	/// zh: '下个月'
 	String get nextMonth => '下个月';
+
+	/// zh: '上一年'
+	String get previousYear => '上一年';
+
+	/// zh: '下一年'
+	String get nextYear => '下一年';
 
 	/// zh: '日历'
 	String get calendar => '日历';

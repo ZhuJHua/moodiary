@@ -37,7 +37,7 @@ class MCircleButton extends StatelessWidget {
       .filled => (
         scheme.accent,
         scheme.accentHover,
-        scheme.accentHover,
+        scheme.accentPressed,
         scheme.onAccent,
       ),
       .tonal => (

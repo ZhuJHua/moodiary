@@ -62,6 +62,7 @@ export 'components/primitives/lazy_indexed_stack.dart';
 export 'components/primitives/marquee.dart';
 export 'components/primitives/network_image.dart';
 export 'components/primitives/overlay_label.dart';
+export 'components/primitives/shape.dart' hide MSliverClipRSuperellipse;
 export 'components/primitives/surface.dart';
 export 'components/primitives/text.dart';
 export 'components/shell/app.dart';

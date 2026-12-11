@@ -77,6 +77,10 @@ class MuiThemeData with MuiValue {
   MuiRadii get radii => tokens.radii;
   MuiDensity get density => tokens.density;
   double containerRadius(MuiContainer role) => tokens.containerRadius(role);
+  BorderRadius containerBorderRadius(MuiContainer role) =>
+      tokens.containerBorderRadius(role);
+  BorderRadius innerRadius(MuiContainer role, double inset) =>
+      tokens.innerRadius(role, inset);
   MuiSpacing get spacing => tokens.spacing;
   MuiMotion get motion => tokens.motion;
   MuiBorders get borders => tokens.borders;

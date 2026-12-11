@@ -70,7 +70,6 @@ class _PanelLayerState extends State<_PanelLayer>
     with SingleTickerProviderStateMixin {
   static const _edgeWidth = 20.0;
   static const _minFlingSpeed = 365.0;
-  static const _radius = Radius.circular(16);
   final _focus = FocusScopeNode(
     traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
   );
@@ -198,13 +197,18 @@ class _PanelLayerState extends State<_PanelLayer>
 
   Widget _gesture(_Side side, MSidePanel panel, double availableWidth) {
     final start = side == _Side.start;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final textDirection = Directionality.of(context);
+    final rtl = textDirection == TextDirection.rtl;
     final fromLeft = start != rtl;
     final active = side == _side;
     final width = math.min(panel.width, availableWidth);
     final direction = fromLeft ? 1.0 : -1.0;
     final visible = active && width > 0;
     final theme = context.theme;
+    final corner = Radius.circular(theme.containerRadius(.group));
+    final panelRadius = start
+        ? BorderRadiusDirectional.horizontal(end: corner)
+        : BorderRadiusDirectional.horizontal(start: corner);
     return PositionedDirectional(
       key: ValueKey(side),
       start: start || visible ? 0 : null,
@@ -259,25 +263,22 @@ class _PanelLayerState extends State<_PanelLayer>
                       width: width,
                       top: 0,
                       bottom: 0,
-                      child: ClipRRect(
-                        borderRadius: start
-                            ? const BorderRadiusDirectional.horizontal(
-                                end: _radius,
-                              )
-                            : const BorderRadiusDirectional.horizontal(
-                                start: _radius,
+                      child: MClip(
+                        borderRadius: panelRadius,
+                        child: MuiRadiusScope(
+                          radius: panelRadius.resolve(textDirection),
+                          child: Actions(
+                            actions: {
+                              DismissIntent: CallbackAction<DismissIntent>(
+                                onInvoke: (_) => settle(false),
                               ),
-                        child: Actions(
-                          actions: {
-                            DismissIntent: CallbackAction<DismissIntent>(
-                              onInvoke: (_) => settle(false),
-                            ),
-                          },
-                          child: FocusScope(
-                            node: _focus,
-                            child: _PanelDismiss(
-                              onClose: () => settle(false),
-                              child: panel,
+                            },
+                            child: FocusScope(
+                              node: _focus,
+                              child: _PanelDismiss(
+                                onClose: () => settle(false),
+                                child: panel,
+                              ),
                             ),
                           ),
                         ),

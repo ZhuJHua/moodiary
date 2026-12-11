@@ -65,9 +65,11 @@ class MSeekLine extends StatelessWidget {
                       opacity: pressed ? 1 : 0,
                       duration: duration,
                       child: DecoratedBox(
-                        decoration: BoxDecoration(
+                        decoration: MuiShape.decoration(
                           color: theme.colors.inverse,
-                          borderRadius: MuiRadius.sm,
+                          borderRadius: BorderRadius.circular(
+                            MuiRadius.forHeight(28),
+                          ),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(

@@ -18,7 +18,6 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_svg: 2.5.1 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
-  glassmorphism: 4.0.0
   intl: 0.20.3 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   liquid_glass_widgets: 1.21.0
   lucide_icons_flutter: 4.0.3

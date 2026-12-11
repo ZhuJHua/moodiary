@@ -145,7 +145,7 @@ class _MSegmentGroupState extends State<MSegmentGroup> {
       child: Container(
         height: height,
         padding: EdgeInsets.all(padding),
-        decoration: BoxDecoration(
+        decoration: MuiShape.decoration(
           color: MSegmentGroup.trackColor(context),
           borderRadius: radius,
         ),
@@ -194,10 +194,10 @@ class _Thumb extends StatelessWidget {
         widthFactor: 1 / count,
         heightFactor: 1,
         child: DecoratedBox(
-          decoration: BoxDecoration(
+          decoration: MuiShape.decoration(
             color: enabled ? theme.colors.thumb : theme.colors.fill,
             borderRadius: radius,
-            boxShadow: enabled ? theme.elevations.low : null,
+            shadows: enabled ? theme.elevations.low : null,
           ),
         ),
       ),

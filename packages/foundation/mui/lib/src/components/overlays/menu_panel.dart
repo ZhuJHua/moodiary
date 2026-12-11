@@ -3,6 +3,8 @@ import 'package:mui/mui.dart';
 
 import 'package:mui/src/components/primitives/option_highlight.dart';
 
+const double _kMenuRowVerticalPadding = 2;
+
 @internal
 class MenuPanel extends StatelessWidget {
   const MenuPanel({super.key, required this.children});
@@ -10,11 +12,15 @@ class MenuPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pointer = context.theme.density.mode == MuiDensityMode.pointer;
+    final double inset = pointer ? 4 : 6;
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 168, maxWidth: 320),
       child: IntrinsicWidth(
         child: SingleChildScrollView(
-          padding: .all(pointer ? 4 : 6),
+          padding: EdgeInsets.symmetric(
+            horizontal: inset,
+            vertical: inset - _kMenuRowVerticalPadding,
+          ),
           child: Semantics(
             role: children.any((child) => child is! MDivider) ? .menu : null,
             explicitChildNodes: true,
@@ -80,10 +86,9 @@ class MenuPanelRow<T> extends StatelessWidget {
     final pointer = context.theme.density.mode == MuiDensityMode.pointer;
     final double inset = pointer ? 4 : 6;
     final enabled = entry.enabled && onTap != null;
-    final radius = MuiRadius.inside(
-      BorderRadius.circular(context.theme.containerRadius(.group)),
-      inset,
-    );
+    final outerRadius =
+        MuiRadius.of(context) ?? context.theme.containerBorderRadius(.group);
+    final radius = MuiRadius.inside(outerRadius, inset);
     final active = OptionHighlight.of(context)!;
     final solid = entry.isDestructive ? scheme.danger.solid : scheme.accent;
     final background = active
@@ -103,7 +108,7 @@ class MenuPanelRow<T> extends StatelessWidget {
     }
 
     return Padding(
-      padding: const .symmetric(vertical: 2),
+      padding: const .symmetric(vertical: _kMenuRowVerticalPadding),
       child: Semantics(
         role: .menuItem,
         button: true,

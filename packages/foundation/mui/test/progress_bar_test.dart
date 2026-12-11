@@ -22,7 +22,7 @@ Widget _host(
 
 void main() {
   testWidgets(
-    'slider paints the accent range, neutral rail, white thumb and focus ring',
+    'slider paints the accent range, neutral rail, accent handle and focus ring',
     (tester) async {
       await tester.pumpWidget(
         MuiTestApp(
@@ -51,11 +51,7 @@ void main() {
             color: theme.colors.focus,
             strokeWidth: theme.borders.focusRing,
           )
-          ..rrect(color: MColors.white)
-          ..rrect(
-            color: theme.colors.shadow.withValues(alpha: .2),
-            strokeWidth: 1,
-          ),
+          ..rrect(color: theme.colors.accent),
       );
     },
   );

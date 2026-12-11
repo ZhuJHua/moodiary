@@ -48,10 +48,13 @@ class _MSwitchFieldState extends State<MSwitchField> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
+    final theme = context.theme;
+    final scheme = theme.colors;
     return MergeSemantics(
       child: MInkWell(
-        borderRadius: MuiRadius.md,
+        borderRadius: BorderRadius.circular(
+          MuiRadius.forHeight(theme.density.fieldMin),
+        ),
         backgroundColor: scheme.fill,
         hoverColor: scheme.fillHover,
         pressedColor: scheme.fillPressed,
@@ -99,9 +102,12 @@ class MDangerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
+    final theme = context.theme;
+    final scheme = theme.colors;
     return MInkWell(
-      borderRadius: MuiRadius.md,
+      borderRadius: BorderRadius.circular(
+        MuiRadius.forHeight(theme.density.fieldMin),
+      ),
       backgroundColor: scheme.danger.subtle,
       hoverColor: scheme.danger.subtleHover,
       pressedColor: scheme.danger.subtlePressed,

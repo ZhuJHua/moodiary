@@ -184,9 +184,11 @@ class _MTimeWheelState extends State<MTimeWheel> {
           children: [
             Container(
               height: itemHeight,
-              decoration: BoxDecoration(
+              decoration: MuiShape.decoration(
                 color: theme.colors.selected,
-                borderRadius: .circular(theme.radii.md),
+                borderRadius: BorderRadius.circular(
+                  MuiRadius.forHeight(itemHeight),
+                ),
               ),
             ),
             ShaderMask(

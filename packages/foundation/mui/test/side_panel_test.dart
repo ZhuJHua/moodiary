@@ -256,12 +256,19 @@ void main() {
         ),
         findsOneWidget,
       );
-      final clip = tester.widget<ClipRRect>(
-        find.ancestor(of: target, matching: find.byType(ClipRRect)).first,
+      final clip = tester.widget<ClipRSuperellipse>(
+        find
+            .ancestor(of: target, matching: find.byType(ClipRSuperellipse))
+            .first,
       );
+      final corner = Radius.circular(theme.containerRadius(.group));
       expect(
         clip.borderRadius,
-        const BorderRadiusDirectional.horizontal(end: Radius.circular(16)),
+        BorderRadiusDirectional.horizontal(end: corner),
+      );
+      expect(
+        MuiRadius.of(tester.element(target)),
+        BorderRadius.horizontal(right: corner),
       );
       final route = ModalRoute.of(key.currentContext!)!;
       expect(route.willHandlePopInternally, isTrue);
@@ -425,14 +432,19 @@ void main() {
               ? const Rect.fromLTWH(496, 0, 304, 600)
               : const Rect.fromLTWH(0, 0, 240, 600),
         );
-        final clip = tester.widget<ClipRRect>(
-          find.ancestor(of: target, matching: find.byType(ClipRRect)).first,
+        final clip = tester.widget<ClipRSuperellipse>(
+          find
+              .ancestor(of: target, matching: find.byType(ClipRSuperellipse))
+              .first,
+        );
+        final corner = Radius.circular(
+          tester.element(target).theme.containerRadius(.group),
         );
         expect(
           clip.borderRadius.resolve(TextDirection.rtl),
           start
-              ? const BorderRadius.horizontal(left: Radius.circular(16))
-              : const BorderRadius.horizontal(right: Radius.circular(16)),
+              ? BorderRadius.horizontal(left: corner)
+              : BorderRadius.horizontal(right: corner),
         );
         await tester.dragFrom(
           edge + Offset(direction * 220, 0),

@@ -172,19 +172,20 @@ class _MFabState extends State<MFab> with SingleTickerProviderStateMixin {
               ),
             ],
           );
-    Widget button = AnimatedPhysicalModel(
+    final targetElevation = !enabled
+        ? 0.0
+        : _hovered && !_pressed
+        ? elevation + 2
+        : elevation;
+    Widget button = AnimatedContainer(
       duration: context.motion(theme.motion.themeSwitch),
       curve: Curves.fastOutSlowIn,
-      shape: BoxShape.rectangle,
-      borderRadius: radius,
-      color: MColors.transparent,
-      animateColor: false,
-      elevation: !enabled
-          ? 0
-          : _hovered && !_pressed
-          ? elevation + 2
-          : elevation,
-      shadowColor: colors.shadow,
+      decoration: MuiShape.decoration(
+        borderRadius: radius,
+        shadows: targetElevation > 0
+            ? _fabElevationShadows(colors.shadow, targetElevation)
+            : null,
+      ),
       child: MInkWell(
         semanticButton: false,
         enabled: enabled,
@@ -197,7 +198,7 @@ class _MFabState extends State<MFab> with SingleTickerProviderStateMixin {
             ? colors.accentHover
             : Color.alphaBlend(colors.fillHover, colors.raised),
         pressedColor: primary
-            ? colors.accentHover
+            ? colors.accentPressed
             : Color.alphaBlend(colors.fillPressed, colors.raised),
         onTap: widget.onPressed,
         borderRadius: radius,
@@ -260,3 +261,16 @@ class _MFabState extends State<MFab> with SingleTickerProviderStateMixin {
     return button;
   }
 }
+
+List<BoxShadow> _fabElevationShadows(Color shadowColor, double elevation) => [
+  BoxShadow(
+    color: shadowColor.withValues(alpha: shadowColor.a * 0.24),
+    blurRadius: elevation * 2,
+    offset: Offset(0, elevation * 0.5),
+  ),
+  BoxShadow(
+    color: shadowColor.withValues(alpha: shadowColor.a * 0.14),
+    blurRadius: elevation * 0.75,
+    offset: Offset(0, elevation * 0.25),
+  ),
+];

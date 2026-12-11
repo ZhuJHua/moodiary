@@ -1,9 +1,6 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
-import 'package:mui/src/foundation/input_mode.dart';
-import 'package:mui/src/themes/density.dart';
-import 'package:mui/src/themes/theme.dart';
+import 'package:mui/mui.dart';
 
 class MReorderableList extends StatefulWidget {
   const MReorderableList({
@@ -72,9 +69,11 @@ class _MReorderableListState extends State<MReorderableList> {
             return Transform.scale(
               scale: 1 + 0.03 * lift,
               child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(context.theme.radii.md),
-                  boxShadow: BoxShadow.lerpList(
+                decoration: MuiShape.decoration(
+                  borderRadius: BorderRadius.circular(
+                    context.theme.containerRadius(.group),
+                  ),
+                  shadows: BoxShadow.lerpList(
                     const [],
                     context.theme.elevations.high,
                     lift,
@@ -151,16 +150,18 @@ class _ReorderRowState extends State<_ReorderRow> {
     child: Builder(
       builder: (context) => DecoratedBox(
         position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(context.theme.radii.md),
-          border:
+        decoration: MuiShape.decoration(
+          borderRadius: BorderRadius.circular(
+            context.theme.containerRadius(.group),
+          ),
+          side:
               Focus.of(context).hasPrimaryFocus &&
                   MInputScope.focusVisibleOf(context)
-              ? Border.all(
+              ? BorderSide(
                   color: context.theme.colors.focus,
                   width: context.theme.borders.focusRing,
                 )
-              : null,
+              : BorderSide.none,
         ),
         child: widget.child,
       ),

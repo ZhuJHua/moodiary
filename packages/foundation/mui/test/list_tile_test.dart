@@ -300,24 +300,33 @@ void main() {
     );
     await tester.tap(find.text('Option 2'));
     await tester.pump();
-    BoxDecoration radioDecoration(String label) =>
-        tester
-                .widget<DecoratedBox>(
-                  find
-                      .ancestor(
-                        of: find.text(label),
-                        matching: find.byType(DecoratedBox),
-                      )
-                      .first,
-                )
-                .decoration
-            as BoxDecoration;
+    RoundedSuperellipseBorder radioShape(String label) =>
+        (tester
+                        .widget<DecoratedBox>(
+                          find
+                              .ancestor(
+                                of: find.text(label),
+                                matching: find.byType(DecoratedBox),
+                              )
+                              .first,
+                        )
+                        .decoration
+                    as ShapeDecoration)
+                .shape
+            as RoundedSuperellipseBorder;
     // Touch tap does not leave a painted focus ring.
-    expect(radioDecoration('Option 2').border, isNull);
+    expect(radioShape('Option 2').side, BorderSide.none);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    final colors = tester.element(find.text('Option 2')).theme.colors;
-    expect(radioDecoration('Option 2').border?.top.color, colors.focus);
+    final theme = tester.element(find.text('Option 2')).theme;
+    final colors = theme.colors;
+    expect(
+      radioShape('Option 2'),
+      RoundedSuperellipseBorder(
+        borderRadius: theme.containerBorderRadius(.group),
+        side: BorderSide(color: colors.focus, width: theme.borders.focusRing),
+      ),
+    );
     expect(
       tester.widget<Text>(find.text('Option 2')).style?.color,
       colors.onAccent,
@@ -339,7 +348,7 @@ void main() {
       tester.widget<Text>(find.text('Option 2')).style?.color,
       colors.text,
     );
-    expect(radioDecoration('Option 2').border, isNull);
+    expect(radioShape('Option 2').side, BorderSide.none);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
     expect(changes, [2, 1]);
@@ -360,7 +369,7 @@ void main() {
     // Tapping clears focus-visible and suppresses the ring.
     await tester.tap(find.text('Option 1'));
     await tester.pump();
-    expect(radioDecoration('Option 1').border, isNull);
+    expect(radioShape('Option 1').side, BorderSide.none);
 
     // A disabled radio tile dims once at the row level without double-dimming
     // its select mark.

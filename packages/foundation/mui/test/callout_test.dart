@@ -36,7 +36,14 @@ void main() {
           matching: find.byType(DecoratedBox),
         ),
       );
-      expect((panel.decoration as BoxDecoration).color, status.subtle);
+      final decoration = panel.decoration as ShapeDecoration;
+      expect(decoration.color, status.subtle);
+      expect(
+        decoration.shape,
+        RoundedSuperellipseBorder(
+          borderRadius: _theme.containerBorderRadius(.group),
+        ),
+      );
     }
     expect(
       find.semantics.byPredicate((node) => node.flagsCollection.isButton),
@@ -63,7 +70,14 @@ void main() {
         matching: find.byType(DecoratedBox),
       ),
     );
-    expect((box.decoration as BoxDecoration).color, _theme.colors.accentSoft);
+    final decoration = box.decoration as ShapeDecoration;
+    expect(decoration.color, _theme.colors.accentSoft);
+    expect(
+      decoration.shape,
+      RoundedSuperellipseBorder(
+        borderRadius: _theme.containerBorderRadius(.group),
+      ),
+    );
     expect(
       tester.widget<Icon>(find.byIcon(LucideIcons.info)).color,
       _theme.colors.onAccentSoft,

@@ -283,7 +283,7 @@ class _NavigationColumnState extends State<_NavigationColumn> {
                       onTap: action.onPressed,
                       backgroundColor: actionFill,
                       hoverColor: colors.accentHover,
-                      pressedColor: colors.accentHover,
+                      pressedColor: colors.accentPressed,
                       child: Container(
                         width: label == null ? actionHeight : double.infinity,
                         height: actionHeight,

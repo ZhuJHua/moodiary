@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:mui/mui.dart';
@@ -166,7 +168,13 @@ class _CalendarState extends State<_Calendar> {
   double dragDistance = 0;
   DateTime? hovered;
   Locale? _locale;
-  late DateFormat format, _fullDateFormat, _monthFormat;
+  late DateFormat format,
+      _fullDateFormat,
+      _monthFormat,
+      _shortMonthDayFormat,
+      _shortYearMonthDayFormat,
+      _weekdayFormat,
+      _abbrMonthFormat;
   late NumberFormat _dayFormat;
 
   @override
@@ -179,6 +187,10 @@ class _CalendarState extends State<_Calendar> {
     format = DateFormat.yMd(name);
     _fullDateFormat = DateFormat.yMMMMEEEEd(name);
     _monthFormat = DateFormat.yMMMM(name);
+    _shortMonthDayFormat = DateFormat.MMMd(name);
+    _shortYearMonthDayFormat = DateFormat.yMMMd(name);
+    _weekdayFormat = DateFormat.EEEE(name);
+    _abbrMonthFormat = DateFormat.MMM(name);
     _dayFormat = NumberFormat.decimalPattern(name);
   }
 
@@ -190,6 +202,10 @@ class _CalendarState extends State<_Calendar> {
   bool _allowed(DateTime? date) => date != null && _bound(date) == date;
   int get days => DateTime(cursor.year, cursor.month + 1, 0).day;
   int get firstWeekday => format.dateSymbols.FIRSTDAYOFWEEK + 1;
+
+  String _compactDate(DateTime date, {required bool includeYear}) => includeYear
+      ? _shortYearMonthDayFormat.format(date)
+      : _shortMonthDayFormat.format(date);
 
   @override
   void dispose() {
@@ -219,6 +235,22 @@ class _CalendarState extends State<_Calendar> {
   void _month(int delta) {
     final last = DateTime(cursor.year, cursor.month + delta + 1, 0);
     _move(DateTime(last.year, last.month, cursor.day.clamp(1, last.day)));
+  }
+
+  void _jumpToYearMonth(int year, int month) {
+    final lastDay = DateTime(year, month + 1, 0).day;
+    _move(DateTime(year, month, cursor.day.clamp(1, lastDay)));
+  }
+
+  void _jumpToday(DateTime today) {
+    setState(() {
+      cursor = _bound(today);
+      mode = .calendar;
+      if (!widget.range && _allowed(today)) {
+        start = today;
+        end = today;
+      }
+    });
   }
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
@@ -315,11 +347,115 @@ class _CalendarState extends State<_Calendar> {
     );
   }
 
-  Widget _cell(DateTime date, DateTime today) {
-    final colors = context.theme.colors;
+  Widget _editorialHeader(DateTime today, bool valid) {
+    final theme = context.theme;
+    final colors = theme.colors;
+    final typography = theme.typography;
     final strings = context.muiL10n;
-    final active = date == start || date == end;
+    final pointer = theme.density.mode == .pointer;
+
+    final String titleText;
+    final String? subtitleText;
+    if (widget.range) {
+      if (start != null && end != null) {
+        final showYear = start!.year != today.year || end!.year != start!.year;
+        titleText =
+            '${_compactDate(start!, includeYear: showYear)} – ${_compactDate(end!, includeYear: showYear)}';
+        final count = end!.difference(start!).inDays + 1;
+        subtitleText = valid
+            ? (count == 1
+                  ? strings.selectedSingleDay
+                  : strings.selectedDays(count: count))
+            : null;
+      } else if (start != null) {
+        titleText =
+            '${_compactDate(start!, includeYear: start!.year != today.year)} – …';
+        subtitleText = strings.selectEndDate;
+      } else {
+        titleText = strings.selectDateRange;
+        subtitleText = strings.startDate;
+      }
+    } else {
+      if (start != null) {
+        titleText = _shortYearMonthDayFormat.format(start!);
+        final weekday = _weekdayFormat.format(start!);
+        subtitleText = start == today ? '${strings.today} · $weekday' : weekday;
+      } else {
+        titleText = strings.selectDate;
+        subtitleText = null;
+      }
+    }
+
+    Widget? trailingAction;
+    if (widget.range && (widget.initial != null || start != null)) {
+      trailingAction = _QuietHeaderAction(
+        label: strings.clearRange,
+        onTap: widget.initial != null
+            ? () => Navigator.pop(context, const MDateRangeResult(null))
+            : () => setState(() {
+                start = null;
+                end = null;
+              }),
+      );
+    } else if (!widget.range && start != today && _allowed(today)) {
+      trailingAction = _QuietHeaderAction(
+        label: strings.today,
+        onTap: () => _jumpToday(today),
+      );
+    }
+
+    final titleStyle =
+        (pointer ? typography.titleMedium : typography.titleLarge).emphasized
+            .withColor(start != null ? colors.text : colors.textMuted)
+            .tabular;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            spacing: 2,
+            children: [
+              Text(
+                titleText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: titleStyle,
+              ),
+              if (subtitleText != null)
+                Text(
+                  subtitleText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: typography.bodySmall.textMuted.tabular,
+                ),
+            ],
+          ),
+        ),
+        ?trailingAction,
+      ],
+    );
+  }
+
+  Widget _cell(
+    DateTime date,
+    DateTime today, {
+    required int column,
+    required double cellSize,
+    required double cellRadius,
+  }) {
+    final theme = context.theme;
+    final colors = theme.colors;
+    final strings = context.muiL10n;
+    final isStart = date == start;
+    final isEnd = date == end;
+    final active = isStart || isEnd;
     final isToday = date == today;
+    final multiDayRange =
+        widget.range && start != null && end != null && start != end;
     final inside =
         widget.range &&
         start != null &&
@@ -330,13 +466,58 @@ class _CalendarState extends State<_Calendar> {
     final label = [
       _fullDateFormat.format(date),
       if (isToday) strings.today,
-      if (widget.range && date == start) strings.startDate,
-      if (widget.range && date == end) strings.endDate,
+      if (widget.range && isStart) strings.startDate,
+      if (widget.range && isEnd) strings.endDate,
       if (inside && !active) strings.inRange,
     ].join(', ');
     final focused = date == cursor && focus.hasFocus;
     final showFocusRing = focused && MInputScope.focusVisibleOf(context);
-    final band = colors.accentSoft;
+
+    Widget? rangeBand;
+    if (multiDayRange && inside) {
+      final atRowStart = column == 0 || date.day == 1;
+      final atRowEnd = column == 6 || date.day == days;
+      final bandRadius = BorderRadiusDirectional.horizontal(
+        start: atRowStart && !isStart
+            ? Radius.circular(cellRadius)
+            : Radius.zero,
+        end: atRowEnd && !isEnd ? Radius.circular(cellRadius) : Radius.zero,
+      );
+      final bandBox = DecoratedBox(
+        decoration: MuiShape.decoration(
+          color: colors.accentSoft,
+          borderRadius: bandRadius,
+        ),
+      );
+      if (isStart) {
+        rangeBand = Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: FractionallySizedBox(
+            widthFactor: 0.5,
+            heightFactor: 1,
+            child: bandBox,
+          ),
+        );
+      } else if (isEnd) {
+        rangeBand = Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FractionallySizedBox(
+            widthFactor: 0.5,
+            heightFactor: 1,
+            child: bandBox,
+          ),
+        );
+      } else {
+        rangeBand = bandBox;
+      }
+    }
+
+    final textColor = !enabled
+        ? colors.text.withValues(alpha: theme.states.disabledOpacity)
+        : active
+        ? colors.onAccent
+        : colors.text;
+
     return Semantics(
       label: label,
       button: true,
@@ -354,77 +535,74 @@ class _CalendarState extends State<_Calendar> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: enabled ? () => _select(date) : null,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: inside && start != end
-                  ? LinearGradient(
-                      begin: AlignmentDirectional.centerStart,
-                      end: AlignmentDirectional.centerEnd,
-                      stops: const [0.5, 0.5],
-                      colors: [
-                        date == start ? band.withValues(alpha: 0) : band,
-                        date == end ? band.withValues(alpha: 0) : band,
-                      ],
-                    )
-                  : null,
-            ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: active
-                    ? colors.accent
-                    : hovered == date
-                    ? colors.fill
-                    : null,
-                border: showFocusRing
-                    ? Border.all(
-                        color: colors.focus,
-                        width: context.theme.borders.focusRing,
-                      )
-                    : null,
-              ),
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    _dayFormat.format(date.day),
-                    style:
-                        (isToday
-                                ? context.theme.typography.bodyMedium.emphasized
-                                : context.theme.typography.bodyMedium)
-                            .text
-                            .copyWith(
-                              color: !enabled
-                                  ? colors.text.withValues(
-                                      alpha:
-                                          context.theme.states.disabledOpacity,
-                                    )
-                                  : active
-                                  ? colors.onAccent
-                                  : isToday
-                                  ? colors.accentText
-                                  : colors.text,
-                              decoration: isToday
-                                  ? TextDecoration.underline
-                                  : null,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (rangeBand != null) Positioned.fill(child: rangeBand),
+              SizedBox.square(
+                dimension: cellSize,
+                child: DecoratedBox(
+                  decoration: MuiShape.decoration(
+                    color: active
+                        ? colors.accent
+                        : hovered == date
+                        ? colors.fill
+                        : null,
+                    borderRadius: BorderRadius.circular(cellRadius),
+                    side: showFocusRing
+                        ? BorderSide(
+                            color: colors.focus,
+                            width: theme.borders.focusRing,
+                          )
+                        : BorderSide.none,
+                  ),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _dayFormat.format(date.day),
+                            style:
+                                (active || isToday
+                                        ? theme.typography.bodyMedium.emphasized
+                                        : theme.typography.bodyMedium)
+                                    .withColor(textColor)
+                                    .tabular,
+                          ),
+                          if (isToday) ...[
+                            const SizedBox(height: 2),
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: active ? colors.onAccent : colors.accent,
+                              ),
+                              child: const SizedBox.square(dimension: 4),
                             ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _grid() {
-    final today = _day(DateTime.now());
+  Widget _grid(DateTime today) {
+    final theme = context.theme;
+    final pointer = theme.density.mode == .pointer;
     final offset =
         (DateTime(cursor.year, cursor.month).weekday - firstWeekday) % 7;
-    final height = MediaQuery.textScalerOf(context)
+    final cellSize = MediaQuery.textScalerOf(context)
         .scale(22)
-        .clamp(context.theme.density.mode == .touch ? 44.0 : 36.0, 80.0);
+        .clamp(pointer ? 34.0 : 40.0, 72.0);
+    final cellRadius = pointer ? 8.0 : 10.0;
     return Focus(
       focusNode: focus,
       autofocus: true,
@@ -441,42 +619,56 @@ class _CalendarState extends State<_Calendar> {
           if (distance != 0) _month(distance < 0 ? 1 : -1);
         },
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                for (var index = 0; index < 7; index++)
-                  Expanded(
-                    child: Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          format.dateSymbols.NARROWWEEKDAYS[(firstWeekday +
-                                  index) %
-                              7],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            for (var week = 0; week < 6; week++)
-              Row(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
                 children: [
-                  for (var column = 0; column < 7; column++)
+                  for (var index = 0; index < 7; index++)
                     Expanded(
-                      child: SizedBox(
-                        height: height,
-                        child: switch (week * 7 + column - offset + 1) {
-                          final day when day > 0 && day <= days => _cell(
-                            DateTime(cursor.year, cursor.month, day),
-                            today,
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            format.dateSymbols.NARROWWEEKDAYS[(firstWeekday +
+                                    index) %
+                                7],
+                            style: theme.typography.labelSmall.textMuted,
                           ),
-                          _ => null,
-                        },
+                        ),
                       ),
                     ),
                 ],
               ),
+            ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 4,
+              children: [
+                for (var week = 0; week < 6; week++)
+                  Row(
+                    children: [
+                      for (var column = 0; column < 7; column++)
+                        Expanded(
+                          child: SizedBox(
+                            height: cellSize,
+                            child: switch (week * 7 + column - offset + 1) {
+                              final day when day > 0 && day <= days => _cell(
+                                DateTime(cursor.year, cursor.month, day),
+                                today,
+                                column: column,
+                                cellSize: cellSize,
+                                cellRadius: cellRadius,
+                              ),
+                              _ => null,
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -485,7 +677,10 @@ class _CalendarState extends State<_Calendar> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = context.theme;
+    final colors = theme.colors;
     final strings = context.muiL10n;
+    final today = _day(DateTime.now());
     final valid = _allowed(start) && _allowed(end) && !end!.isBefore(start!);
     final monthLabel = _monthFormat.format(cursor);
     return MSheetScaffold<MDateRangeResult>(
@@ -502,8 +697,9 @@ class _CalendarState extends State<_Calendar> {
       child: Column(
         mainAxisSize: .min,
         crossAxisAlignment: .stretch,
-        spacing: 8,
+        spacing: 12,
         children: [
+          _editorialHeader(today, valid),
           Row(
             children: [
               Expanded(
@@ -511,12 +707,48 @@ class _CalendarState extends State<_Calendar> {
                   alignment: AlignmentDirectional.centerStart,
                   child: Semantics(
                     liveRegion: true,
-                    child: MButton(
-                      label: monthLabel,
-                      variant: .plain,
-                      icon: const Icon(LucideIcons.chevronsUpDown),
-                      onPressed: () => setState(
+                    child: MInkWell(
+                      borderRadius: BorderRadius.circular(
+                        MuiRadius.forHeight(theme.density.controlSm),
+                      ),
+                      onTap: () => setState(
                         () => mode = mode == .years ? .calendar : .years,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          2,
+                          4,
+                          6,
+                          4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 4,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                monthLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme
+                                    .typography
+                                    .titleMedium
+                                    .emphasized
+                                    .text
+                                    .tabular,
+                              ),
+                            ),
+                            AnimatedRotation(
+                              turns: mode == .years ? 0.5 : 0,
+                              duration: context.motion(theme.motion.fast),
+                              child: Icon(
+                                LucideIcons.chevronDown,
+                                size: 16,
+                                color: colors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -524,6 +756,7 @@ class _CalendarState extends State<_Calendar> {
               ),
               if (mode == .calendar) ...[
                 MIconButton(
+                  size: .sm,
                   icon: const Icon(LucideIcons.chevronLeft),
                   tooltip: strings.previousMonth,
                   onPressed:
@@ -532,6 +765,7 @@ class _CalendarState extends State<_Calendar> {
                       : null,
                 ),
                 MIconButton(
+                  size: .sm,
                   icon: const Icon(LucideIcons.chevronRight),
                   tooltip: strings.nextMonth,
                   onPressed:
@@ -544,6 +778,8 @@ class _CalendarState extends State<_Calendar> {
                 ),
               ],
               MIconButton(
+                size: .sm,
+                tone: mode == .input ? .tonal : .plain,
                 icon: Icon(
                   mode == .input
                       ? LucideIcons.calendarDays
@@ -554,79 +790,310 @@ class _CalendarState extends State<_Calendar> {
               ),
             ],
           ),
-          if (widget.range && widget.initial != null)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: MButton(
-                label: strings.clearRange,
-                variant: .plain,
-                onPressed: () =>
-                    Navigator.pop(context, const MDateRangeResult(null)),
-              ),
-            ),
           if (mode == .input) ...[
             _field(false),
             if (widget.range) _field(true),
           ] else if (mode == .years)
-            _Years(
-              first: widget.first.year,
-              last: widget.last.year,
-              current: cursor.year,
-              onSelect: (year) {
-                _month(12 * (year - cursor.year));
+            _YearMonthPicker(
+              first: widget.first,
+              last: widget.last,
+              currentYear: cursor.year,
+              currentMonth: cursor.month,
+              today: today,
+              monthFormatter: _abbrMonthFormat,
+              onSelect: (year, month) {
+                _jumpToYearMonth(year, month);
                 setState(() => mode = .calendar);
               },
             )
           else
-            _grid(),
+            _grid(today),
         ],
       ),
     );
   }
 }
 
-class _Years extends StatefulWidget {
-  const _Years({
-    required this.first,
-    required this.last,
-    required this.current,
-    required this.onSelect,
-  });
-  final int first, last, current;
-  final ValueChanged<int> onSelect;
+class _QuietHeaderAction extends StatelessWidget {
+  const _QuietHeaderAction({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
   @override
-  State<_Years> createState() => _YearsState();
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    return MInkWell(
+      borderRadius: BorderRadius.circular(
+        MuiRadius.forHeight(theme.density.controlSm),
+      ),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Text(label, style: theme.typography.labelMedium.textMuted),
+      ),
+    );
+  }
 }
 
-class _YearsState extends State<_Years> {
-  static const _rowHeight = 72.0;
-  late final controller = ScrollController(
-    initialScrollOffset: ((widget.current - widget.first) ~/ 3) * _rowHeight,
-  );
+class _YearMonthPicker extends StatefulWidget {
+  const _YearMonthPicker({
+    required this.first,
+    required this.last,
+    required this.currentYear,
+    required this.currentMonth,
+    required this.today,
+    required this.monthFormatter,
+    required this.onSelect,
+  });
+
+  final DateTime first;
+  final DateTime last;
+  final int currentYear;
+  final int currentMonth;
+  final DateTime today;
+  final DateFormat monthFormatter;
+  final void Function(int year, int month) onSelect;
+
   @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
+  State<_YearMonthPicker> createState() => _YearMonthPickerState();
+}
+
+class _YearMonthPickerState extends State<_YearMonthPicker> {
+  static const double _yearTileWidth = 68;
+  late int _year = widget.currentYear;
+  late final ScrollController _yearScroll;
+
+  int get _yearCount => widget.last.year - widget.first.year + 1;
+
+  @override
+  void initState() {
+    super.initState();
+    final selectedIndex = (_year - widget.first.year).clamp(0, _yearCount - 1);
+    _yearScroll = ScrollController(
+      initialScrollOffset: math.max(0, (selectedIndex - 1) * _yearTileWidth),
+    );
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 3 * _rowHeight,
-    child: GridView.builder(
-      controller: controller,
-      itemCount: widget.last - widget.first + 1,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisExtent: _rowHeight,
+  void dispose() {
+    _yearScroll.dispose();
+    super.dispose();
+  }
+
+  void _stepYear(int delta) {
+    final next = (_year + delta).clamp(widget.first.year, widget.last.year);
+    if (next == _year) return;
+    setState(() => _year = next);
+    if (_yearScroll.hasClients) {
+      final index = _year - widget.first.year;
+      final maxOffset = _yearScroll.position.maxScrollExtent;
+      final viewport = _yearScroll.position.viewportDimension;
+      final target = ((index + 0.5) * _yearTileWidth - viewport / 2).clamp(
+        0.0,
+        maxOffset,
+      );
+      _yearScroll.animateTo(
+        target,
+        duration: context.motion(context.theme.motion.fast),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  bool _monthEnabled(int month) {
+    final monthStart = DateTime(_year, month);
+    final monthEnd = DateTime(_year, month + 1, 0);
+    return !monthEnd.isBefore(widget.first) && !monthStart.isAfter(widget.last);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final colors = theme.colors;
+    final strings = context.muiL10n;
+    final pointer = theme.density.mode == .pointer;
+    final yearBarHeight = MediaQuery.textScalerOf(context)
+        .scale(22)
+        .clamp(pointer ? 32.0 : 38.0, 56.0);
+    final monthTileHeight = MediaQuery.textScalerOf(context)
+        .scale(24)
+        .clamp(pointer ? 38.0 : 44.0, 64.0);
+    final tileRadius = BorderRadius.circular(pointer ? 8.0 : 10.0);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 12,
+      children: [
+        Row(
+          spacing: 4,
+          children: [
+            MIconButton(
+              size: .sm,
+              icon: const Icon(LucideIcons.chevronLeft),
+              tooltip: strings.previousYear,
+              onPressed: _year > widget.first.year ? () => _stepYear(-1) : null,
+            ),
+            Expanded(
+              child: SizedBox(
+                height: yearBarHeight,
+                child: ListView.builder(
+                  controller: _yearScroll,
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _yearCount,
+                  itemExtent: _yearTileWidth,
+                  itemBuilder: (_, index) {
+                    final year = widget.first.year + index;
+                    final selected = year == _year;
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: MInkWell(
+                          borderRadius: BorderRadius.circular(
+                            MuiRadius.forHeight(yearBarHeight),
+                          ),
+                          backgroundColor: selected
+                              ? colors.fill
+                              : MColors.transparent,
+                          hoverColor: selected ? colors.fillHover : colors.fill,
+                          pressedColor: colors.fillPressed,
+                          onTap: () {
+                            if (selected) {
+                              widget.onSelect(_year, _bestMonthForYear(_year));
+                            } else {
+                              setState(() => _year = year);
+                            }
+                          },
+                          child: SizedBox(
+                            width: _yearTileWidth - 4,
+                            height: yearBarHeight,
+                            child: Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  year.toString(),
+                                  style:
+                                      (selected
+                                              ? theme
+                                                    .typography
+                                                    .labelLarge
+                                                    .emphasized
+                                              : theme.typography.labelLarge)
+                                          .withColor(
+                                            selected
+                                                ? colors.text
+                                                : colors.textMuted,
+                                          )
+                                          .tabular,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            MIconButton(
+              size: .sm,
+              icon: const Icon(LucideIcons.chevronRight),
+              tooltip: strings.nextYear,
+              onPressed: _year < widget.last.year ? () => _stepYear(1) : null,
+            ),
+          ],
+        ),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            for (var row = 0; row < 3; row++)
+              Row(
+                spacing: 8,
+                children: [
+                  for (var col = 0; col < 4; col++)
+                    Expanded(
+                      child: _monthTile(
+                        row * 4 + col + 1,
+                        height: monthTileHeight,
+                        radius: tileRadius,
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  int _bestMonthForYear(int year) {
+    if (_monthEnabled(widget.currentMonth)) return widget.currentMonth;
+    for (var m = 1; m <= 12; m++) {
+      if (_monthEnabled(m)) return m;
+    }
+    return widget.currentMonth;
+  }
+
+  Widget _monthTile(
+    int month, {
+    required double height,
+    required BorderRadius radius,
+  }) {
+    final theme = context.theme;
+    final colors = theme.colors;
+    final enabled = _monthEnabled(month);
+    final active = _year == widget.currentYear && month == widget.currentMonth;
+    final isCurrentMonth =
+        _year == widget.today.year && month == widget.today.month;
+    final label = widget.monthFormatter.format(DateTime(_year, month));
+
+    return MInkWell(
+      enabled: enabled,
+      borderRadius: radius,
+      backgroundColor: active ? colors.accent : colors.fillSubtle,
+      hoverColor: active ? colors.accentHover : colors.fill,
+      pressedColor: active ? colors.accentPressed : colors.fillHover,
+      onTap: enabled ? () => widget.onSelect(_year, month) : null,
+      child: SizedBox(
+        height: height,
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style:
+                      (active || isCurrentMonth
+                              ? theme.typography.labelLarge.emphasized
+                              : theme.typography.labelLarge)
+                          .withColor(
+                            !enabled
+                                ? theme.disabledForeground
+                                : active
+                                ? colors.onAccent
+                                : colors.text,
+                          )
+                          .tabular,
+                ),
+                if (isCurrentMonth) ...[
+                  const SizedBox(height: 2),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: active ? colors.onAccent : colors.accent,
+                    ),
+                    child: const SizedBox.square(dimension: 4),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
-      itemBuilder: (_, index) {
-        final year = widget.first + index;
-        return MButton(
-          label: year.toString(),
-          variant: year == widget.current ? .tonal : .plain,
-          onPressed: () => widget.onSelect(year),
-        );
-      },
-    ),
-  );
+    );
+  }
 }

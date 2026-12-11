@@ -1240,7 +1240,7 @@ void main() {
         )
         .overlayColor;
     expect(overlay, isNull);
-    expect(background, theme.colors.accentHover);
+    expect(background, theme.colors.accentPressed);
     expect(foreground, theme.colors.onAccent);
     await touch.up();
     await tester.pumpAndSettle();
@@ -1327,6 +1327,55 @@ void main() {
       expect(result, 'secret');
       expect(find.text('Lock'), findsOneWidget);
       expect(find.text('Verify'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'touch alert buttons sit at 12px inset with concentric 12px corners',
+    (tester) async {
+      await tester.pumpWidget(
+        host(
+          (context) => MAlert.confirm(
+            context,
+            title: 'Save changes?',
+            message: 'Keep your draft before leaving.',
+          ),
+        ),
+      );
+      await open(tester);
+      final dialogClip = tester.widget<ClipRSuperellipse>(
+        find
+            .ancestor(
+              of: find.text('Save changes?'),
+              matching: find.byType(ClipRSuperellipse),
+            )
+            .first,
+      );
+      expect(dialogClip.borderRadius, BorderRadius.circular(24));
+
+      final dialogRect = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('Save changes?'),
+              matching: find.byType(MSurface),
+            )
+            .first,
+      );
+      final buttons = find.byType(MActionButton<bool>);
+      expect(buttons, findsNWidgets(2));
+      final leftRect = tester.getRect(buttons.first);
+      final rightRect = tester.getRect(buttons.last);
+      expect(leftRect.left - dialogRect.left, 12);
+      expect(dialogRect.right - rightRect.right, 12);
+      expect(dialogRect.bottom - leftRect.bottom, 12);
+
+      for (final button in tester.widgetList<MActionButton<bool>>(buttons)) {
+        expect(button.borderRadius, BorderRadius.circular(12));
+      }
+      final ink = tester.widget<MInkWell>(
+        find.descendant(of: buttons.first, matching: find.byType(MInkWell)),
+      );
+      expect(ink.borderRadius, BorderRadius.circular(12));
     },
   );
 }

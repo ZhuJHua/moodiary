@@ -63,28 +63,33 @@ void main() {
       expect(tester.getSemantics(find.text('3')).label, contains('In range'));
       final day = find.text('3');
       final colors = tester.element(day).theme.colors;
-      Iterable<BoxDecoration> decorations() => tester
+      final cellDecorations = tester
           .widgetList<DecoratedBox>(
-            find.ancestor(of: day, matching: find.byType(DecoratedBox)),
+            find.descendant(
+              of: find.ancestor(of: day, matching: find.byType(Stack)).first,
+              matching: find.byType(DecoratedBox),
+            ),
           )
           .map((box) => box.decoration)
-          .whereType<BoxDecoration>();
-      expect(
-        decorations().firstWhere((d) => d.gradient != null).gradient!.colors,
-        [colors.accentSoft, colors.accentSoft],
+          .whereType<ShapeDecoration>()
+          .toList();
+      expect(cellDecorations.any((d) => d.color == colors.accentSoft), isTrue);
+      final startStack = find
+          .ancestor(of: find.text('2'), matching: find.byType(Stack))
+          .first;
+      final startAlign = tester.widget<Align>(
+        find.descendant(of: startStack, matching: find.byType(Align)).first,
       );
-      final gradient =
-          decorations().firstWhere((d) => d.gradient != null).gradient!
-              as LinearGradient;
-      expect(gradient.begin, AlignmentDirectional.centerStart);
-      expect(gradient.end, AlignmentDirectional.centerEnd);
+      expect(startAlign.alignment, AlignmentDirectional.centerEnd);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: tester.getCenter(day));
       await tester.pump();
-      expect(
-        decorations().firstWhere((d) => d.shape == BoxShape.circle).color,
-        colors.fill,
+      final hoveredTile = tester.widget<DecoratedBox>(
+        find.ancestor(of: day, matching: find.byType(DecoratedBox)).first,
       );
+      final hoveredDecoration = hoveredTile.decoration as ShapeDecoration;
+      expect(hoveredDecoration.color, colors.fill);
+      expect(hoveredDecoration.shape, isA<RoundedSuperellipseBorder>());
       await mouse.removePointer();
       expect(
         tester.getSemantics(find.text('1')).flagsCollection.isEnabled ==
@@ -340,13 +345,15 @@ void main() {
         );
       });
 
-      BoxBorder? borderOf(String day) {
+      BorderSide sideOf(String day) {
         final box = tester.widget<DecoratedBox>(
           find
               .ancestor(of: find.text(day), matching: find.byType(DecoratedBox))
               .first,
         );
-        return (box.decoration as BoxDecoration).border;
+        return ((box.decoration as ShapeDecoration).shape
+                as RoundedSuperellipseBorder)
+            .side;
       }
 
       // Opened via tap: cursor day has logical/semantic focus, but no painted focus ring.
@@ -355,7 +362,7 @@ void main() {
             .isTrue,
         isTrue,
       );
-      expect(borderOf('15'), isNull);
+      expect(sideOf('15'), BorderSide.none);
 
       // Keyboard navigation reveals the focus ring on the moved cursor day.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -365,10 +372,9 @@ void main() {
             .isTrue,
         isTrue,
       );
-      final ring = borderOf('16')! as Border;
       final theme = tester.element(find.text('16')).theme;
       expect(
-        ring.top,
+        sideOf('16'),
         BorderSide(color: theme.colors.focus, width: theme.borders.focusRing),
       );
 
@@ -379,7 +385,7 @@ void main() {
             .isTrue,
         isTrue,
       );
-      expect(borderOf('17'), isNull);
+      expect(sideOf('17'), BorderSide.none);
     },
   );
 
@@ -476,4 +482,37 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'editorial range header displays selected day count and year-month panel jumps directly',
+    (tester) async {
+      MDateRangeResult? result;
+      await _host(tester, (context) async {
+        result = await MDateRangePicker.show(
+          context,
+          first: DateTime(2024, 1, 1),
+          last: DateTime(2026, 12, 31),
+          initial: (start: DateTime(2025, 3, 5), end: DateTime(2025, 3, 14)),
+        );
+      });
+
+      expect(find.text('10 days'), findsOneWidget);
+      expect(find.text('Clear range'), findsOneWidget);
+
+      await _tap(tester, 'March 2025');
+      expect(find.text('2025'), findsOneWidget);
+      await _tap(tester, '2026');
+      await _tap(tester, 'Jun');
+      expect(find.text('June 2026'), findsOneWidget);
+
+      await _tap(tester, '10');
+      await _tap(tester, '15');
+      expect(find.text('6 days'), findsOneWidget);
+      await _tap(tester, 'OK');
+      expect(result?.range, (
+        start: DateTime(2026, 6, 10),
+        end: DateTime(2026, 6, 15),
+      ));
+    },
+  );
 }

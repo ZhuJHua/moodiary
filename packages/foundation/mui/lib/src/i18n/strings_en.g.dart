@@ -61,6 +61,11 @@ class MuiLocalizationsDataEn extends MuiLocalizationsData with BaseTranslations<
 	@override String get date => 'Date';
 	@override String get startDate => 'Start date';
 	@override String get endDate => 'End date';
+	@override String get selectDate => 'Select date';
+	@override String get selectDateRange => 'Select date range';
+	@override String get selectEndDate => 'Select end date';
+	@override String get selectedSingleDay => '1 day';
+	@override String selectedDays({required int count}) => '${count} days';
 	@override String get inRange => 'In range';
 	@override String get today => 'Today';
 	@override String get invalidDate => 'Enter a date within the allowed range';
@@ -68,6 +73,8 @@ class MuiLocalizationsDataEn extends MuiLocalizationsData with BaseTranslations<
 	@override String get clearRange => 'Clear range';
 	@override String get previousMonth => 'Previous month';
 	@override String get nextMonth => 'Next month';
+	@override String get previousYear => 'Previous year';
+	@override String get nextYear => 'Next year';
 	@override String get calendar => 'Calendar';
 	@override String get hour => 'Hour';
 	@override String get minute => 'Minute';

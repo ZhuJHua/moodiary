@@ -367,9 +367,12 @@ class MMenuButton<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(
+      MuiRadius.forHeight(context.theme.density.controlMd),
+    );
     final button = MInkWell(
       onTap: () => _open(context),
-      borderRadius: MuiRadius.lg,
+      borderRadius: radius,
       child: child,
     );
     if (tooltip == null) return button;

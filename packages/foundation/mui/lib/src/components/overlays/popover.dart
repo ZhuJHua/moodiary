@@ -61,10 +61,7 @@ class MPopover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MSurface.floating(
-      radius: context.theme.containerRadius(.modal),
-      child: child,
-    );
+    return MSurface.floating(child: child);
   }
 }
 

@@ -115,14 +115,18 @@ class MCallout extends StatelessWidget {
         ],
       );
     }
+    final radius = theme.containerBorderRadius(.group);
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: MuiShape.decoration(
         color: status.subtle,
-        borderRadius: .circular(theme.radii.lg),
+        borderRadius: radius,
       ),
-      child: Padding(
-        padding: .fromLTRB(16, 12, onDismiss == null ? 16 : 8, 12),
-        child: content,
+      child: MuiRadiusScope(
+        radius: radius,
+        child: Padding(
+          padding: .fromLTRB(16, 12, onDismiss == null ? 16 : 8, 12),
+          child: content,
+        ),
       ),
     );
   }

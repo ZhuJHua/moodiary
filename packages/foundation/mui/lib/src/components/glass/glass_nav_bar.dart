@@ -174,10 +174,7 @@ class _MGlassNavBarCommonState extends State<_MGlassNavBarCommon>
             children: [
               LayoutId(
                 id: _NavBarSlot.track,
-                child: const MGlassContainer(
-                  borderRadius: 32,
-                  child: SizedBox.expand(),
-                ),
+                child: const MGlassContainer.pill(child: SizedBox.expand()),
               ),
               if (tabCount > 0)
                 LayoutId(

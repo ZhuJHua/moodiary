@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:mui/src/components/primitives/shape.dart';
 import 'package:mui/src/foundation/back_gesture.dart';
 import 'package:mui/src/themes/theme.dart';
 import 'package:mui/src/themes/theme_data.dart';
@@ -97,7 +98,7 @@ class _PageTransitionsBuilder extends PageTransitionsBuilder {
       child: SlideTransition(
         position: _enter.animate(animation),
         textDirection: direction,
-        child: ClipRRect(
+        child: MClip(
           borderRadius: BorderRadiusDirectional.horizontal(
             start: Radius.circular(radius),
           ).resolve(direction),

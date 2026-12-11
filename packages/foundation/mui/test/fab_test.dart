@@ -37,9 +37,10 @@ void main() {
         matching: find.byType(ScaleTransition),
       );
       expect(tester.getSize(fab), Size.square(hit));
-      final surface = tester.widget<PhysicalModel>(
-        find.descendant(of: fab, matching: find.byType(PhysicalModel)),
+      final surface = tester.widget<AnimatedContainer>(
+        find.descendant(of: fab, matching: find.byType(AnimatedContainer)),
       );
+      final surfaceDecoration = surface.decoration! as ShapeDecoration;
       expect(
         tester
             .widget<MInkWell>(
@@ -48,7 +49,11 @@ void main() {
             .backgroundColor,
         Color.alphaBlend(radixGray.light.alpha[2], MColors.white),
       );
-      expect(surface.borderRadius, BorderRadius.circular(12));
+      expect(
+        (surfaceDecoration.shape as RoundedSuperellipseBorder).borderRadius,
+        BorderRadius.circular(12),
+      );
+      expect(surfaceDecoration.shadows, isNotEmpty);
       expect(
         find.descendant(of: fab, matching: find.byType(Hero)),
         findsNothing,
@@ -151,16 +156,17 @@ void main() {
     );
     expect(ink.backgroundColor, theme.colors.accent);
     expect(ink.hoverColor, theme.colors.accentHover);
-    expect(ink.pressedColor, theme.colors.accentHover);
+    expect(ink.pressedColor, theme.colors.accentPressed);
     final icon = tester.element(find.byIcon(LucideIcons.plus));
     expect(IconTheme.of(icon).color, theme.colors.onAccent);
     expect(tester.getSize(find.byType(MFab).last), const Size.square(56));
-    final disabledSurface = tester.widget<PhysicalModel>(
+    final disabledSurface = tester.widget<AnimatedContainer>(
       find.descendant(
         of: find.byType(MFab).last,
-        matching: find.byType(PhysicalModel),
+        matching: find.byType(AnimatedContainer),
       ),
     );
+    final disabledDecoration = disabledSurface.decoration! as ShapeDecoration;
     expect(
       tester
           .widget<MInkWell>(
@@ -172,7 +178,11 @@ void main() {
           .backgroundColor,
       theme.disabledFill,
     );
-    expect(disabledSurface.elevation, 0);
+    expect(
+      (disabledDecoration.shape as RoundedSuperellipseBorder).borderRadius,
+      BorderRadius.circular(MFabMetrics.regularRadius),
+    );
+    expect(disabledDecoration.shadows, isNull);
     expect(find.bySemanticsLabel('New entry'), findsOneWidget);
     expect(tester.widgetList<Hero>(find.byType(Hero)).map((hero) => hero.tag), [
       'new',

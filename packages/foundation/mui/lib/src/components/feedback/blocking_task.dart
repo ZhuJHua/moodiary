@@ -223,9 +223,9 @@ class _BlockingIndicator extends StatelessWidget {
     return SafeArea(
       child: Center(
         child: DecoratedBox(
-          decoration: BoxDecoration(
+          decoration: MuiShape.decoration(
             color: theme.colors.inverse.withValues(alpha: 0.9),
-            borderRadius: MuiRadius.md,
+            borderRadius: theme.containerBorderRadius(.group),
           ),
           child: Padding(
             padding: const .all(16),

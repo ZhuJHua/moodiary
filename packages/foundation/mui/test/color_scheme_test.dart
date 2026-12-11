@@ -77,9 +77,20 @@ void main() {
               final expectedHover = monochrome || highContrast
                   ? high.accentHover
                   : a.solid[9];
+              Color expectedPressed(Color fill) =>
+                  fill.computeLuminance() < 0.05
+                  ? Color.alphaBlend(
+                      MColors.white.withValues(alpha: 0.18),
+                      fill,
+                    )
+                  : Color.alphaBlend(
+                      MColors.black.withValues(alpha: 0.16),
+                      fill,
+                    );
               expect(c.accent, expectedSolid);
               expect(c.onAccent, expectedOnSolid);
               expect(c.accentHover, expectedHover);
+              expect(c.accentPressed, expectedPressed(expectedSolid));
               expect(c.accentSoftSubtle, a.alpha[1]);
               expect(c.accentSoft, a.alpha[2]);
               expect(c.accentSoftHover, a.alpha[3]);
@@ -104,13 +115,17 @@ void main() {
                 (MuiStatus.info, radixBlue),
               ]) {
                 final palette = mode(fixed);
+                final statusSolid = highContrast
+                    ? palette.solid[11]
+                    : palette.solid[8];
                 expect(
                   c.status(status),
                   MuiStatusColors(
-                    solid: highContrast ? palette.solid[11] : palette.solid[8],
+                    solid: statusSolid,
                     solidHover: highContrast
                         ? high.status(status).solidHover
                         : palette.solid[9],
+                    solidPressed: expectedPressed(statusSolid),
                     onSolid: highContrast ? g.solid[0] : fixed.contrast,
                     subtle: palette.alpha[2],
                     subtleHover: palette.alpha[3],
@@ -131,6 +146,19 @@ void main() {
         expect(c.accentHover.toARGB32(), dark ? 0xFFD2FFFF : 0xFF1E4277);
         expect(c.danger.solidHover.toARGB32(), dark ? 0xFFFFE8F3 : 0xFF772532);
       });
+
+      test(
+        '$brightness monochrome gray accentPressed is clearly distinct from rest and hover',
+        () {
+          final c = resolveColorScheme(brightness, .gray);
+          expect(c.accentPressed, isNot(c.accent));
+          expect(c.accentPressed, isNot(c.accentHover));
+          expect(c.chipSelectedPressed, c.accentPressed);
+          // Rest (#EEEEEE / #202020) -> pressed (#C8C8C8 / #484848): >30 channel steps.
+          final delta = (c.accent.r - c.accentPressed.r).abs() * 255;
+          expect(delta, greaterThan(30));
+        },
+      );
 
       test('$brightness contrast on composited control and panel surfaces', () {
         for (final accent in MuiAccent.values) {

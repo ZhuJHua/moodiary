@@ -29,6 +29,12 @@ class MuiTokens with MuiValue {
   double containerRadius(MuiContainer role) =>
       (radii.lg * role.factor * density.containerScale).roundToDouble();
 
+  BorderRadius containerBorderRadius(MuiContainer role) =>
+      BorderRadius.circular(containerRadius(role));
+
+  BorderRadius innerRadius(MuiContainer role, double inset) =>
+      MuiRadius.inside(containerBorderRadius(role), inset);
+
   @override
   List<Object?> get props => [
     font,
@@ -65,7 +71,7 @@ class MuiTokens with MuiValue {
     final second = t < 0.5 ? this : other;
     return MuiTokens(
       font: MuiFontConfig.lerp(font, other.font, t),
-      radii: second.radii,
+      radii: MuiRadii.lerp(radii, other.radii, t),
       density: second.density,
       spacing: second.spacing,
       motion: second.motion,

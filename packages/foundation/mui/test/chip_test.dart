@@ -191,7 +191,7 @@ void main() {
       final ink = tester.widget<MInkWell>(find.byType(MInkWell));
       expect(
         (ink.backgroundColor, ink.hoverColor, ink.pressedColor),
-        (colors.accent, colors.accentHover, colors.accent),
+        (colors.accent, colors.accentHover, colors.accentPressed),
       );
       expect(DefaultTextStyle.of(context).style.color, colors.onAccent);
       expect(
@@ -302,7 +302,7 @@ void main() {
       final ink = tester.widget<MInkWell>(find.byType(MInkWell));
       expect(
         (ink.backgroundColor, ink.hoverColor, ink.pressedColor),
-        (colors.accent, colors.accentHover, colors.accent),
+        (colors.accent, colors.accentHover, colors.accentPressed),
       );
       expect(DefaultTextStyle.of(label).style.color, colors.onAccent);
       expect(

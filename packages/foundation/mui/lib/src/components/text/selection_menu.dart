@@ -133,6 +133,7 @@ class MTextSelectionMenu extends StatelessWidget {
       _minHeight,
       _inset * 2 + 8 + 20 + 4 + scaledLabel,
     );
+    final radius = theme.containerBorderRadius(.group);
     final fitsAbove = above.dy >= estimatedHeight;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -157,51 +158,54 @@ class MTextSelectionMenu extends StatelessWidget {
           ),
           child: _region(
             DecoratedBox(
-              decoration: ShapeDecoration(
+              decoration: MuiShape.decoration(
                 color: colors.raised,
-                shape: const RoundedRectangleBorder(borderRadius: MuiRadius.xl),
+                borderRadius: radius,
                 shadows: theme.elevations.high,
               ),
-              child: ClipRRect(
-                borderRadius: MuiRadius.xl,
-                child: SingleChildScrollView(
-                  scrollDirection: .horizontal,
-                  padding: const .all(_inset),
-                  child: Row(
-                    mainAxisSize: .min,
-                    children: [
-                      for (final (icon, label, onPressed) in items)
-                        MInkWell(
-                          onTap: onPressed,
-                          borderRadius: MuiRadius.inside(MuiRadius.xl, _inset),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minWidth: 56,
-                              minHeight: _minHeight - _inset * 2,
-                            ),
-                            child: Padding(
-                              padding: const .symmetric(
-                                horizontal: 6,
-                                vertical: 4,
+              child: MClip(
+                borderRadius: radius,
+                child: MuiRadiusScope(
+                  radius: radius,
+                  child: SingleChildScrollView(
+                    scrollDirection: .horizontal,
+                    padding: const .all(_inset),
+                    child: Row(
+                      mainAxisSize: .min,
+                      children: [
+                        for (final (icon, label, onPressed) in items)
+                          MInkWell(
+                            onTap: onPressed,
+                            borderRadius: MuiRadius.inside(radius, _inset),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 56,
+                                minHeight: _minHeight - _inset * 2,
                               ),
-                              child: Column(
-                                mainAxisSize: .min,
-                                mainAxisAlignment: .center,
-                                spacing: 4,
-                                children: [
-                                  Icon(icon, size: 20, color: foreground),
-                                  Text(
-                                    label,
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    style: style,
-                                  ),
-                                ],
+                              child: Padding(
+                                padding: const .symmetric(
+                                  horizontal: 6,
+                                  vertical: 4,
+                                ),
+                                child: Column(
+                                  mainAxisSize: .min,
+                                  mainAxisAlignment: .center,
+                                  spacing: 4,
+                                  children: [
+                                    Icon(icon, size: 20, color: foreground),
+                                    Text(
+                                      label,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: style,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

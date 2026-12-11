@@ -48,8 +48,8 @@ class ButtonSurface extends StatelessWidget {
       child: DecoratedBox(
         decoration: shape != null
             ? ShapeDecoration(shape: shape!, color: overlay ? background : null)
-            : BoxDecoration(
-                borderRadius: borderRadius,
+            : MuiShape.decoration(
+                borderRadius: borderRadius ?? BorderRadius.zero,
                 color: overlay ? background : null,
               ),
         child: child,

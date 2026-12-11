@@ -61,7 +61,10 @@ void main() {
       if (control is LockPinPad) {
         expect(ink.shape, const CircleBorder());
       } else {
-        expect(ink.borderRadius, MuiRadius.md);
+        expect(
+          ink.borderRadius,
+          BorderRadius.circular(MuiRadius.forHeight(theme.density.fieldMin)),
+        );
       }
       final rect = tester.getRect(target);
       final boundary = tester.renderObject<RenderRepaintBoundary>(

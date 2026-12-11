@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/widgets.dart';
 import 'package:mui/src/themes/value.dart';
@@ -21,6 +22,14 @@ class MuiRadii with MuiValue {
 
   @override
   List<Object?> get props => [sm, md, lg, xl, full];
+
+  static MuiRadii lerp(MuiRadii a, MuiRadii b, double t) => MuiRadii(
+    sm: lerpDouble(a.sm, b.sm, t)!,
+    md: lerpDouble(a.md, b.md, t)!,
+    lg: lerpDouble(a.lg, b.lg, t)!,
+    xl: lerpDouble(a.xl, b.xl, t)!,
+    full: lerpDouble(a.full, b.full, t)!,
+  );
 }
 
 @immutable
@@ -224,6 +233,9 @@ abstract final class MuiRadius {
 
   static const BorderRadius xl = BorderRadius.all(Radius.circular(24));
 
+  static double insideValue(double outer, double inset) =>
+      math.max(0, outer - inset);
+
   static BorderRadius inside(BorderRadius outer, double inset) {
     Radius shrink(Radius r) =>
         Radius.elliptical(math.max(0, r.x - inset), math.max(0, r.y - inset));
@@ -234,4 +246,21 @@ abstract final class MuiRadius {
       bottomRight: shrink(outer.bottomRight),
     );
   }
+
+  /// Returns the effective outer [BorderRadius] published by the nearest
+  /// enclosing container (`MSurface`, `MSheet`, `MPopover`, etc.), if any.
+  static BorderRadius? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MuiRadiusScope>()?.radius;
+}
+
+/// Publishes a container's effective [BorderRadius] so nested widgets can
+/// derive concentric inner radii via [MuiRadius.of] + [MuiRadius.inside].
+class MuiRadiusScope extends InheritedWidget {
+  const MuiRadiusScope({super.key, required this.radius, required super.child});
+
+  final BorderRadius radius;
+
+  @override
+  bool updateShouldNotify(MuiRadiusScope oldWidget) =>
+      radius != oldWidget.radius;
 }

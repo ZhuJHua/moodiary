@@ -124,10 +124,25 @@ void main() {
         );
         final rect = tester.getRect(panel);
         if (name == 'bottom') {
-          final fill = tester.widget<ColoredBox>(
-            find.ancestor(of: panel, matching: find.byType(ColoredBox)).first,
+          final corners = BorderRadius.vertical(
+            top: Radius.circular(context.theme.containerRadius(.modal)),
           );
-          expect(fill.color, context.theme.colors.raised);
+          final surface = tester.widget<DecoratedBox>(
+            find.ancestor(of: panel, matching: find.byType(DecoratedBox)).first,
+          );
+          final decoration = surface.decoration as ShapeDecoration;
+          expect(decoration.color, context.theme.colors.raised);
+          expect(
+            decoration.shape,
+            RoundedSuperellipseBorder(borderRadius: corners),
+          );
+          final clip = tester.widget<ClipRSuperellipse>(
+            find
+                .ancestor(of: panel, matching: find.byType(ClipRSuperellipse))
+                .first,
+          );
+          expect(clip.borderRadius, corners);
+          expect(MuiRadius.of(context), corners);
           expect(rect, const Rect.fromLTWH(100, 700, 640, 100));
         } else {
           final textFinder = find.text('unstyled body');

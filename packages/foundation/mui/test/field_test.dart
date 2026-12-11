@@ -857,11 +857,23 @@ void main() {
               final editor = tester.getRect(find.byType(EditableText));
               if (variant == MFieldVariant.plain) {
                 expect(tester.getRect(frame), editor);
-                expect(frame, isNot(paints..rrect(color: theme.colors.fill)));
-                expect(frame, isNot(paints..drrect()));
+                expect(
+                  frame,
+                  isNot(paints..rsuperellipse(color: theme.colors.fill)),
+                );
+                expect(
+                  frame,
+                  isNot(
+                    paints..something((method, arguments) {
+                      if (method != #drawRSuperellipse) return false;
+                      return (arguments[1] as Paint).style ==
+                          PaintingStyle.stroke;
+                    }),
+                  ),
+                );
               } else {
                 expect(editor.left, greaterThan(tester.getRect(frame).left));
-                expect(frame, paints..rrect(color: theme.colors.fill));
+                expect(frame, paints..rsuperellipse(color: theme.colors.fill));
                 final fill = tester.widget<DecoratedBox>(
                   find.descendant(
                     of: find.byType(MField),
@@ -869,8 +881,8 @@ void main() {
                       (widget) =>
                           widget is DecoratedBox &&
                           widget.position == DecorationPosition.background &&
-                          widget.decoration is BoxDecoration &&
-                          (widget.decoration as BoxDecoration).color ==
+                          widget.decoration is ShapeDecoration &&
+                          (widget.decoration as ShapeDecoration).color ==
                               theme.colors.fill,
                     ),
                   ),
@@ -885,38 +897,52 @@ void main() {
                     ),
                   ),
                 );
-                final decoration = fill.decoration as BoxDecoration;
-                final foregroundDecoration =
-                    foreground.decoration as BoxDecoration;
+                final fillShape =
+                    (fill.decoration as ShapeDecoration).shape
+                        as RoundedSuperellipseBorder;
+                final foregroundShape =
+                    (foreground.decoration as ShapeDecoration).shape
+                        as RoundedSuperellipseBorder;
                 expect(
-                  decoration.borderRadius,
+                  fillShape.borderRadius,
                   BorderRadius.circular(density.mode == .pointer ? 6 : 8),
                 );
-                expect(
-                  foregroundDecoration.borderRadius,
-                  decoration.borderRadius,
-                );
+                expect(foregroundShape.borderRadius, fillShape.borderRadius);
                 if (error != null || focused) {
+                  final expectedBorderColor = error == null
+                      ? theme.colors.focus
+                      : theme.colors.danger.border;
+                  final expectedStrokeWidth = focused
+                      ? 2.0
+                      : theme.borders.thin;
                   expect(
                     frame,
-                    paints..drrect(
-                      color: error == null
-                          ? theme.colors.focus
-                          : theme.colors.danger.border,
-                    ),
+                    paints
+                      ..rsuperellipse(color: theme.colors.fill)
+                      ..rsuperellipse(
+                        color: expectedBorderColor,
+                        strokeWidth: expectedStrokeWidth,
+                      ),
                   );
                   expect(
-                    foregroundDecoration.border,
-                    Border.all(
-                      color: error == null
-                          ? theme.colors.focus
-                          : theme.colors.danger.border,
-                      width: focused ? 2 : theme.borders.thin,
+                    foregroundShape.side,
+                    BorderSide(
+                      color: expectedBorderColor,
+                      width: expectedStrokeWidth,
                     ),
                   );
                 } else {
-                  expect(foregroundDecoration.border, isNull);
-                  expect(frame, isNot(paints..drrect()));
+                  expect(foregroundShape.side, BorderSide.none);
+                  expect(
+                    frame,
+                    isNot(
+                      paints..something((method, arguments) {
+                        if (method != #drawRSuperellipse) return false;
+                        return (arguments[1] as Paint).style ==
+                            PaintingStyle.stroke;
+                      }),
+                    ),
+                  );
                 }
               }
             }
@@ -1085,35 +1111,38 @@ void main() {
     first.requestFocus();
     await tester.pumpAndSettle();
     expect(first.hasPrimaryFocus, isTrue);
-    BoxBorder? fgBorder() =>
-        (tester
-                    .widget<DecoratedBox>(
-                      find.descendant(
-                        of: find.byType(MField),
-                        matching: find.byWidgetPredicate(
-                          (w) =>
-                              w is DecoratedBox &&
-                              w.position == DecorationPosition.foreground,
-                        ),
-                      ),
-                    )
-                    .decoration
-                as BoxDecoration)
-            .border;
-    expect(fgBorder(), isNotNull);
+    BorderSide fgSide() =>
+        ((tester
+                            .widget<DecoratedBox>(
+                              find.descendant(
+                                of: find.byType(MField),
+                                matching: find.byWidgetPredicate(
+                                  (w) =>
+                                      w is DecoratedBox &&
+                                      w.position ==
+                                          DecorationPosition.foreground,
+                                ),
+                              ),
+                            )
+                            .decoration
+                        as ShapeDecoration)
+                    .shape
+                as RoundedSuperellipseBorder)
+            .side;
+    expect(fgSide(), isNot(BorderSide.none));
 
     await bind(second);
     first.dispose();
     await tester.pumpAndSettle();
-    expect(fgBorder(), isNull);
+    expect(fgSide(), BorderSide.none);
     second.requestFocus();
     await tester.pumpAndSettle();
     expect(second.hasPrimaryFocus, isTrue);
-    expect(fgBorder(), isNotNull);
+    expect(fgSide(), isNot(BorderSide.none));
 
     await bind(null);
     await tester.pumpAndSettle();
-    expect(fgBorder(), isNull);
+    expect(fgSide(), BorderSide.none);
   });
 
   testWidgets(
@@ -1173,12 +1202,16 @@ void main() {
       ),
     );
     expect(
-      (boxAt(DecorationPosition.background).decoration as BoxDecoration).color,
+      (boxAt(DecorationPosition.background).decoration as ShapeDecoration)
+          .color,
       theme.colors.fill,
     );
     expect(
-      (boxAt(DecorationPosition.foreground).decoration as BoxDecoration).border,
-      isNull,
+      ((boxAt(DecorationPosition.foreground).decoration as ShapeDecoration)
+                  .shape
+              as RoundedSuperellipseBorder)
+          .side,
+      BorderSide.none,
     );
 
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -1187,23 +1220,31 @@ void main() {
     await mouse.moveTo(tester.getCenter(field));
     await tester.pump();
     expect(
-      (boxAt(DecorationPosition.background).decoration as BoxDecoration).color,
+      (boxAt(DecorationPosition.background).decoration as ShapeDecoration)
+          .color,
       theme.colors.fillHover,
     );
     expect(
-      (boxAt(DecorationPosition.foreground).decoration as BoxDecoration).border,
-      Border.all(color: theme.colors.borderHover, width: theme.borders.thin),
+      ((boxAt(DecorationPosition.foreground).decoration as ShapeDecoration)
+                  .shape
+              as RoundedSuperellipseBorder)
+          .side,
+      BorderSide(color: theme.colors.borderHover, width: theme.borders.thin),
     );
 
     await mouse.moveTo(Offset.zero);
     await tester.pump();
     expect(
-      (boxAt(DecorationPosition.background).decoration as BoxDecoration).color,
+      (boxAt(DecorationPosition.background).decoration as ShapeDecoration)
+          .color,
       theme.colors.fill,
     );
     expect(
-      (boxAt(DecorationPosition.foreground).decoration as BoxDecoration).border,
-      isNull,
+      ((boxAt(DecorationPosition.foreground).decoration as ShapeDecoration)
+                  .shape
+              as RoundedSuperellipseBorder)
+          .side,
+      BorderSide.none,
     );
   });
 

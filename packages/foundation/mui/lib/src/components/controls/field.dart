@@ -372,28 +372,28 @@ class _MFieldState extends State<MField>
     final filled = !plain;
     final hovering = filled && _hovered && widget.enabled && !_focus.hasFocus;
     final radius = BorderRadius.circular(MuiRadius.forHeight(density.fieldMin));
-    final BoxBorder? border;
+    final BorderSide side;
     if (!filled) {
-      border = null;
+      side = BorderSide.none;
     } else if (_focus.hasFocus) {
-      border = Border.all(
+      side = BorderSide(
         color: widget.errorText == null
             ? theme.colors.focus
             : theme.colors.danger.border,
         width: theme.borders.focusRing,
       );
     } else if (widget.errorText != null) {
-      border = Border.all(
+      side = BorderSide(
         color: theme.colors.danger.border,
         width: theme.borders.thin,
       );
     } else if (hovering) {
-      border = Border.all(
+      side = BorderSide(
         color: theme.colors.borderHover,
         width: theme.borders.thin,
       );
     } else {
-      border = null;
+      side = BorderSide.none;
     }
     final showHint = _controller.text.isEmpty && widget.hintText != null;
     final suffixVisible =
@@ -459,9 +459,9 @@ class _MFieldState extends State<MField>
     );
     final box = DecoratedBox(
       position: DecorationPosition.foreground,
-      decoration: BoxDecoration(borderRadius: radius, border: border),
+      decoration: MuiShape.decoration(borderRadius: radius, side: side),
       child: DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: MuiShape.decoration(
           color: filled
               ? (hovering ? theme.colors.fillHover : theme.colors.fill)
               : null,

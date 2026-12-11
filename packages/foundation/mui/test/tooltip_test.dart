@@ -260,12 +260,14 @@ void main() {
             (widget) =>
                 widget is DecoratedBox &&
                 widget.decoration ==
-                    BoxDecoration(
+                    ShapeDecoration(
                       color: theme.colors.inverse,
-                      borderRadius: BorderRadius.circular(
-                        MuiRadius.forHeight(28),
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(
+                          MuiRadius.forHeight(24),
+                        ),
                       ),
-                      boxShadow: theme.elevations.high,
+                      shadows: theme.elevations.high,
                     ),
           ),
           findsOneWidget,
@@ -344,10 +346,14 @@ void main() {
         container.padding,
         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       );
+      final decoration = container.decoration! as ShapeDecoration;
       expect(
-        (container.decoration! as BoxDecoration).boxShadow,
-        tester.element(message).theme.elevations.high,
+        decoration.shape,
+        RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(MuiRadius.forHeight(24)),
+        ),
       );
+      expect(decoration.shadows, tester.element(message).theme.elevations.high);
     },
   );
 
@@ -390,7 +396,14 @@ void main() {
         touchContainer.padding,
         const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       );
-      expect((touchContainer.decoration! as BoxDecoration).boxShadow, isNull);
+      final touchDecoration = touchContainer.decoration! as ShapeDecoration;
+      expect(
+        touchDecoration.shape,
+        RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(MuiRadius.forHeight(32)),
+        ),
+      );
+      expect(touchDecoration.shadows, isNull);
       await mouse.moveTo(Offset.zero);
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
@@ -437,8 +450,15 @@ void main() {
         pointerContainer.padding,
         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       );
+      final pointerDecoration = pointerContainer.decoration! as ShapeDecoration;
       expect(
-        (pointerContainer.decoration! as BoxDecoration).boxShadow,
+        pointerDecoration.shape,
+        RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(MuiRadius.forHeight(24)),
+        ),
+      );
+      expect(
+        pointerDecoration.shadows,
         tester.element(longPressText).theme.elevations.high,
       );
       final rich = tester.widget<RichText>(longPressText);

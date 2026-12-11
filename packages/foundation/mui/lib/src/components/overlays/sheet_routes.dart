@@ -196,28 +196,35 @@ class _BottomSheetRoute<T> extends PopupRoute<T> {
         child: Builder(builder: builder),
       ),
     );
+    final corners = BorderRadius.vertical(
+      top: Radius.circular(theme.containerRadius(.modal)),
+    );
     final panel = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: _bottomSheetMaxWidth),
-      child: ClipRRect(
+      child: DecoratedBox(
         key: panelKey,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(theme.containerRadius(.modal)),
-        ),
-        child: ColoredBox(
+        decoration: MuiShape.decoration(
           color: theme.colors.raised,
-          child: DefaultTextStyle(
-            style: theme.typography.bodyMedium.text,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (showHandle && _canDrag)
-                  _buildHandle(context)
-                else
-                  const SizedBox(height: _topGapWithoutHandle),
-                Flexible(
-                  child: SizedBox(width: double.infinity, child: content),
-                ),
-              ],
+          borderRadius: corners,
+        ),
+        child: MClip(
+          borderRadius: corners,
+          child: MuiRadiusScope(
+            radius: corners,
+            child: DefaultTextStyle(
+              style: theme.typography.bodyMedium.text,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showHandle && _canDrag)
+                    _buildHandle(context)
+                  else
+                    const SizedBox(height: _topGapWithoutHandle),
+                  Flexible(
+                    child: SizedBox(width: double.infinity, child: content),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

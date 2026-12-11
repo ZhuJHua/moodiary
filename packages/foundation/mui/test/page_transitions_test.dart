@@ -195,7 +195,7 @@ void main() {
       );
       expect(scrimAbove(tester, 'home'), isNull);
       expect(
-        above<ClipRRect>(tester, 'detail').map((c) => c.borderRadius),
+        above<ClipRSuperellipse>(tester, 'detail').map((c) => c.borderRadius),
         isNot(contains(_rounded)),
       );
 
@@ -234,7 +234,7 @@ void main() {
       expect(scrim.withValues(alpha: 1), _theme.colors.scrim);
 
       expect(
-        above<ClipRRect>(tester, 'detail').map((c) => c.borderRadius),
+        above<ClipRSuperellipse>(tester, 'detail').map((c) => c.borderRadius),
         contains(_rounded),
       );
     });
@@ -404,7 +404,7 @@ void main() {
       expect(dxOf(tester, 'detail'), closeTo(-width * 0.4, 0.5));
       expect(dxOf(tester, 'home'), closeTo(width * 0.6 / 3, 0.5));
       expect(
-        above<ClipRRect>(tester, 'detail').map((c) => c.borderRadius),
+        above<ClipRSuperellipse>(tester, 'detail').map((c) => c.borderRadius),
         contains(BorderRadius.horizontal(right: Radius.circular(_radii.md))),
       );
     });
