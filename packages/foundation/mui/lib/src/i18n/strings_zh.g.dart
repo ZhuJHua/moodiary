@@ -118,8 +118,8 @@ class MuiLocalizationsData with BaseTranslations<MuiLocale, MuiLocalizationsData
 	/// zh: '选择日期范围'
 	String get selectDateRange => '选择日期范围';
 
-	/// zh: '选择结束日期'
-	String get selectEndDate => '选择结束日期';
+	/// zh: '再选一天确定范围'
+	String get selectAnotherDate => '再选一天确定范围';
 
 	/// zh: '共 1 天'
 	String get selectedSingleDay => '共 1 天';
@@ -139,8 +139,8 @@ class MuiLocalizationsData with BaseTranslations<MuiLocale, MuiLocalizationsData
 	/// zh: '结束日期早于开始日期'
 	String get reversedRange => '结束日期早于开始日期';
 
-	/// zh: '清除范围'
-	String get clearRange => '清除范围';
+	/// zh: '清除'
+	String get clearRange => '清除';
 
 	/// zh: '上个月'
 	String get previousMonth => '上个月';

@@ -150,7 +150,7 @@ void main() {
         find.bySemanticsLabel(RegExp('January 3, 2015.*End date')),
         findsOneWidget,
       );
-      await tester.tap(find.text('Clear range'));
+      await tester.tap(find.text('Clear'));
       await tester.pumpAndSettle();
       expect(find.text(labels.diary.rangeAll), findsOneWidget);
     },

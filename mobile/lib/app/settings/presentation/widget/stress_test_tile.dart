@@ -54,8 +54,8 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
         max: _maxLinks,
         prefix: _prefix,
       ),
+      showCloseButton: true,
       actions: [
-        MAction(label: l10n.common.cancel, role: .cancel),
         MAction(label: l10n.app.stressClear, value: 'clear'),
         MAction(
           label: l10n.app.stressGenerate,

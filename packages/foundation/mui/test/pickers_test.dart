@@ -249,7 +249,7 @@ void main() {
         end: DateTime(2024, 2, 29),
       ));
       await _tap(tester, 'Open');
-      await _tap(tester, 'Clear range');
+      await _tap(tester, 'Clear');
       expect(result, isNotNull);
       expect(result!.range, isNull);
       await _tap(tester, 'Open');
@@ -497,7 +497,7 @@ void main() {
       });
 
       expect(find.text('10 days'), findsOneWidget);
-      expect(find.text('Clear range'), findsOneWidget);
+      expect(find.text('Clear'), findsOneWidget);
 
       await _tap(tester, 'March 2025');
       expect(find.text('2025'), findsOneWidget);
@@ -512,6 +512,136 @@ void main() {
       expect(result?.range, (
         start: DateTime(2026, 6, 10),
         end: DateTime(2026, 6, 15),
+      ));
+    },
+  );
+
+  testWidgets(
+    'range picker supports bidirectional selection, hover preview, single-day header and clear',
+    (tester) async {
+      MDateRangeResult? result;
+      await _host(tester, (context) async {
+        result = await MDateRangePicker.show(
+          context,
+          first: DateTime(2024, 12, 1),
+          last: DateTime(2024, 12, 31),
+        );
+      });
+
+      bool canConfirm() =>
+          tester.getSemantics(find.text('OK')).flagsCollection.isEnabled ==
+          .isTrue;
+
+      List<ShapeDecoration> cellDecorationsFor(String day) => tester
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: find
+                  .ancestor(of: find.text(day), matching: find.byType(Stack))
+                  .first,
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .map((box) => box.decoration)
+          .whereType<ShapeDecoration>()
+          .toList();
+
+      Align cellBandAlignFor(String day) {
+        final stack = find
+            .ancestor(of: find.text(day), matching: find.byType(Stack))
+            .first;
+        return tester.widget<Align>(
+          find.descendant(of: stack, matching: find.byType(Align)).first,
+        );
+      }
+
+      // Empty initial state: title uses primary text color and calendar position stays fixed.
+      final titleFinder = find.text('Select date range');
+      expect(titleFinder, findsOneWidget);
+      expect(
+        tester.widget<Text>(titleFinder).style?.color,
+        tester.element(titleFinder).theme.colors.text,
+      );
+      final day15TopEmpty = tester.getTopLeft(find.text('15')).dy;
+      expect(find.text('Clear'), findsNothing);
+      expect(canConfirm(), isFalse);
+
+      // Pick first date (20th): clean header without ellipsis, zero height jump, OK still disabled.
+      await _tap(tester, '20');
+      expect(tester.getTopLeft(find.text('15')).dy, day15TopEmpty);
+      expect(find.text('Dec 20, 2024'), findsOneWidget);
+      expect(find.textContaining('…'), findsNothing);
+      expect(find.textContaining('–'), findsNothing);
+      expect(find.text('Select another date'), findsOneWidget);
+      expect(find.text('Clear'), findsOneWidget);
+      expect(canConfirm(), isFalse);
+
+      // Hover an earlier date (15th) on desktop: bidirectional preview band renders.
+      final colors = tester.element(find.text('15')).theme.colors;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(find.text('15')));
+      await tester.pump();
+      expect(
+        cellDecorationsFor('17').any((d) => d.color == colors.accentSoftSubtle),
+        isTrue,
+      );
+      expect(
+        cellDecorationsFor('14').any((d) => d.color == colors.accentSoftSubtle),
+        isFalse,
+      );
+      expect(cellBandAlignFor('15').alignment, AlignmentDirectional.centerEnd);
+      expect(
+        cellBandAlignFor('20').alignment,
+        AlignmentDirectional.centerStart,
+      );
+
+      // Hover a later date (25th) to verify forward preview band too.
+      await mouse.moveTo(tester.getCenter(find.text('25')));
+      await tester.pump();
+      expect(
+        cellDecorationsFor('22').any((d) => d.color == colors.accentSoftSubtle),
+        isTrue,
+      );
+      expect(cellBandAlignFor('20').alignment, AlignmentDirectional.centerEnd);
+      expect(
+        cellBandAlignFor('25').alignment,
+        AlignmentDirectional.centerStart,
+      );
+      await mouse.removePointer();
+      await tester.pump();
+
+      // Pick earlier date (1st): normalizes to [Dec 1, Dec 20], still zero height jump.
+      await _tap(tester, '1');
+      expect(tester.getTopLeft(find.text('15')).dy, day15TopEmpty);
+      expect(find.text('Dec 1, 2024 – Dec 20, 2024'), findsOneWidget);
+      expect(find.text('20 days'), findsOneWidget);
+      expect(canConfirm(), isTrue);
+      await _tap(tester, 'OK');
+      expect(result?.range, (
+        start: DateTime(2024, 12, 1),
+        end: DateTime(2024, 12, 20),
+      ));
+
+      // Reopen: pick the same date twice -> single date without dash + '1 day', then Clear resets.
+      await _tap(tester, 'Open');
+      await _tap(tester, '10');
+      await _tap(tester, '10');
+      expect(find.text('Dec 10, 2024'), findsOneWidget);
+      expect(find.textContaining('–'), findsNothing);
+      expect(find.text('1 day'), findsOneWidget);
+      expect(canConfirm(), isTrue);
+
+      await _tap(tester, 'Clear');
+      expect(find.text('Select date range'), findsOneWidget);
+      expect(find.text('Clear'), findsNothing);
+      expect(canConfirm(), isFalse);
+
+      // Re-pick same date twice and confirm single-day range.
+      await _tap(tester, '10');
+      await _tap(tester, '10');
+      await _tap(tester, 'OK');
+      expect(result?.range, (
+        start: DateTime(2024, 12, 10),
+        end: DateTime(2024, 12, 10),
       ));
     },
   );

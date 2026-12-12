@@ -51,6 +51,22 @@ void main() {
           reason:
               '$accent should use accentText rather than light step-9 primary',
         );
+        expect(
+          IconTheme.of(tester.element(find.byIcon(LucideIcons.house))).color,
+          theme.colors.accentText,
+        );
+        expect(
+          tester.widget<Text>(find.text('Home')).style?.color,
+          theme.colors.accentText,
+        );
+        expect(
+          IconTheme.of(tester.element(find.byIcon(LucideIcons.user))).color,
+          theme.colors.textMuted,
+        );
+        expect(
+          tester.widget<Text>(find.text('Me')).style?.color,
+          theme.colors.textMuted,
+        );
         expect(theme.colors.accentText, isNot(theme.colors.accent));
       }
     },
@@ -89,6 +105,10 @@ void main() {
       final tabBar = tester.widget<liquid.GlassTabBar>(
         find.byType(liquid.GlassTabBar),
       );
+      expect(tabBar.selectedIconColor, theme.colors.accentText);
+      expect(tabBar.selectedLabelColor, theme.colors.accentText);
+      expect(tabBar.unselectedIconColor, theme.colors.textMuted);
+      expect(tabBar.unselectedLabelColor, theme.colors.textMuted);
       expect(tabBar.extraButton!.iconColor, theme.colors.accentText);
       final scaler = MediaQuery.textScalerOf(
         tester.element(find.byType(liquid.GlassTabBar)),

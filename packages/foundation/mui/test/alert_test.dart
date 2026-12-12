@@ -585,19 +585,16 @@ void main() {
       expect(cancel.dy, closeTo(confirm.dy, 0.5));
     });
 
-    testWidgets('三个动作竖排且反序：主操作在上、取消在最下', (tester) async {
+    testWidgets('layout: vertical 竖排且反序：主操作在上、次操作在下', (tester) async {
       await pumpActions(tester, const [
-        MAction(label: '取消', value: 0),
         MAction(label: '清除压测数据', value: 1, isDestructive: true),
         MAction(label: '生成', value: 2, isPrimary: true),
-      ]);
+      ], layout: .vertical);
 
       final generate = tester.getCenter(find.text('生成'));
       final clear = tester.getCenter(find.text('清除压测数据'));
-      final cancel = tester.getCenter(find.text('取消'));
       expect(generate.dy, lessThan(clear.dy));
-      expect(clear.dy, lessThan(cancel.dy));
-      expect(generate.dx, closeTo(cancel.dx, 0.5));
+      expect(generate.dx, closeTo(clear.dx, 0.5));
     });
 
     testWidgets('两个长标签放不下时自动竖排', (tester) async {
@@ -1044,7 +1041,7 @@ void main() {
   }
 
   testWidgets(
-    'Windows 3-action alert aligns visual order, Tab order and returned value',
+    'Windows 2-action alert aligns visual order, Tab order and returned value',
     (tester) async {
       String? result;
       await tester.pumpWidget(
@@ -1061,7 +1058,6 @@ void main() {
                     title: 'Unsaved changes',
                     actions: const [
                       MAction(label: 'Cancel', role: .cancel, value: 'cancel'),
-                      MAction(label: 'Discard', value: 'discard'),
                       MAction(
                         label: 'Save',
                         role: .confirm,
@@ -1083,15 +1079,10 @@ void main() {
           Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
 
       final saveX = tester.getCenter(find.text('Save')).dx;
-      final discardX = tester.getCenter(find.text('Discard')).dx;
       final cancelX = tester.getCenter(find.text('Cancel')).dx;
-      expect(saveX, lessThan(discardX));
-      expect(discardX, lessThan(cancelX));
+      expect(saveX, lessThan(cancelX));
 
       expect(focused('Save'), isTrue);
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
-      expect(focused('Discard'), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       expect(focused('Cancel'), isTrue);
@@ -1100,10 +1091,10 @@ void main() {
       expect(focused('Save'), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
-      expect(focused('Discard'), isTrue);
+      expect(focused('Cancel'), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(result, 'discard');
+      expect(result, 'cancel');
     },
   );
 
@@ -1378,4 +1369,176 @@ void main() {
       expect(ink.borderRadius, BorderRadius.circular(12));
     },
   );
+
+  group('showCloseButton and action limit', () {
+    testWidgets('actions.length > 2 throws AssertionError', (tester) async {
+      await tester.pumpWidget(const MuiTestApp(home: Text('Anchor')));
+      final anchor = tester.element(find.text('Anchor'));
+      expect(
+        () => MAlert.show<int>(
+          anchor,
+          title: 'Too many',
+          actions: const [
+            MAction(label: 'One', value: 1),
+            MAction(label: 'Two', value: 2),
+            MAction(label: 'Three', value: 3),
+          ],
+        ),
+        throwsAssertionError,
+      );
+    });
+
+    for (final density in const [MuiDensity.touch(), MuiDensity.pointer()]) {
+      testWidgets(
+        'showCloseButton renders x button and dismisses with null in ${density.mode.name} density',
+        (tester) async {
+          String? result = 'sentinel';
+          await tester.pumpWidget(
+            MuiTestApp(
+              density: density,
+              home: const MScaffold(body: Text('Anchor')),
+            ),
+          );
+          final anchor = tester.element(find.text('Anchor'));
+          final future = MAlert.show<String>(
+            anchor,
+            title: 'Unsaved changes that are long enough to test clearance',
+            message: 'Save before closing?',
+            showCloseButton: true,
+            actions: const [
+              MAction(label: 'Discard', value: 'discard', isDestructive: true),
+              MAction(
+                label: 'Save',
+                value: 'save',
+                role: .confirm,
+                isPrimary: true,
+              ),
+            ],
+          ).then((value) => result = value);
+          await tester.pumpAndSettle();
+
+          final closeIcon = find.byIcon(LucideIcons.x);
+          expect(closeIcon, findsOneWidget);
+
+          final closeButton = find.ancestor(
+            of: closeIcon,
+            matching: find.byType(MIconButton),
+          );
+          expect(closeButton, findsOneWidget);
+          expect(
+            tester.widget<MIconButton>(closeButton).tooltip,
+            anchor.muiL10n.close,
+          );
+
+          final surfaceRect = tester.getRect(
+            find
+                .ancestor(
+                  of: find.textContaining('Unsaved changes'),
+                  matching: find.byType(MSurface),
+                )
+                .first,
+          );
+          final titleRect = tester.getRect(
+            find.textContaining('Unsaved changes'),
+          );
+          final closeIconRect = tester.getRect(closeIcon);
+          expect(titleRect.right, lessThanOrEqualTo(closeIconRect.left));
+          if (density.mode == MuiDensityMode.touch) {
+            expect(
+              titleRect.left - surfaceRect.left,
+              closeTo(surfaceRect.right - titleRect.right, 0.5),
+            );
+          }
+
+          await tester.tap(closeButton);
+          await tester.pumpAndSettle();
+          await future;
+          expect(result, isNull);
+          expect(find.textContaining('Unsaved changes'), findsNothing);
+        },
+      );
+    }
+
+    testWidgets('showCloseButton works without a title in pointer density', (
+      tester,
+    ) async {
+      String? result = 'sentinel';
+      await tester.pumpWidget(
+        const MuiTestApp(
+          density: MuiDensity.pointer(),
+          home: MScaffold(body: Text('Anchor')),
+        ),
+      );
+      final anchor = tester.element(find.text('Anchor'));
+      final future = MAlert.show<String>(
+        anchor,
+        message: 'Titleless message',
+        showCloseButton: true,
+        actions: const [MAction(label: 'OK', value: 'ok', isPrimary: true)],
+      ).then((value) => result = value);
+      await tester.pumpAndSettle();
+
+      final closeIcon = find.byIcon(LucideIcons.x);
+      expect(closeIcon, findsOneWidget);
+      final closeRect = tester.getRect(closeIcon);
+      final messageRect = tester.getRect(find.text('Titleless message'));
+      expect(closeRect.bottom, lessThanOrEqualTo(messageRect.top));
+
+      await tester.tap(closeIcon);
+      await tester.pumpAndSettle();
+      await future;
+      expect(result, isNull);
+    });
+
+    testWidgets('showCloseButton defaults to false', (tester) async {
+      await tester.pumpWidget(const MuiTestApp(home: Text('Anchor')));
+      final anchor = tester.element(find.text('Anchor'));
+      final shown = MAlert.show<void>(
+        anchor,
+        title: 'Default',
+        actions: const [MAction(label: 'OK', isPrimary: true)],
+      );
+      await tester.pumpAndSettle();
+      expect(find.byIcon(LucideIcons.x), findsNothing);
+      Navigator.pop(anchor);
+      await tester.pumpAndSettle();
+      await shown;
+    });
+
+    testWidgets(
+      'touch MAlert.prompt aligns MField edges and 12px corners with action buttons',
+      (tester) async {
+        await tester.pumpWidget(
+          const MuiTestApp(
+            density: MuiDensity.touch(),
+            home: MScaffold(body: Text('Anchor')),
+          ),
+        );
+        final anchor = tester.element(find.text('Anchor'));
+        final future = MAlert.prompt(anchor, title: 'Rename', hintText: 'Name');
+        await tester.pumpAndSettle();
+
+        final fieldRect = tester.getRect(find.byType(MField));
+        final cancelButton = find.byType(MActionButton<String>).first;
+        final confirmButton = find.byType(MActionButton<String>).last;
+        final cancelRect = tester.getRect(cancelButton);
+        final confirmRect = tester.getRect(confirmButton);
+
+        expect(fieldRect.left, closeTo(cancelRect.left, 0.01));
+        expect(fieldRect.right, closeTo(confirmRect.right, 0.01));
+        expect(
+          tester.widget<MActionButton<String>>(cancelButton).borderRadius,
+          BorderRadius.circular(12),
+        );
+        expect(
+          tester.widget<MActionButton<String>>(confirmButton).borderRadius,
+          BorderRadius.circular(12),
+        );
+
+        await tester.tap(cancelButton);
+        await tester.pumpAndSettle();
+        await future;
+      },
+    );
+  });
 }

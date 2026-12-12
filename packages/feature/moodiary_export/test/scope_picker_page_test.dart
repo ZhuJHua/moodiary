@@ -101,7 +101,7 @@ void main() {
       await tester.pumpAndSettle();
       await open();
       expect(canConfirm(), isTrue);
-      await tester.tap(find.text('Clear range'));
+      await tester.tap(find.text('Clear'));
       await tester.pumpAndSettle();
       _expectDisabled(tester);
     },

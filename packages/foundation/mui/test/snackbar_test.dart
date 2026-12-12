@@ -58,7 +58,13 @@ void main() {
             )
             .first,
       );
-      expect((panel.decoration as ShapeDecoration).color, dark.colors.raised);
+      final decoration = panel.decoration as ShapeDecoration;
+      expect(decoration.color, dark.colors.raised);
+      expect(decoration.shadows, dark.elevations.high);
+      expect(
+        (decoration.shape as RoundedSuperellipseBorder).side,
+        BorderSide(color: dark.colors.divider, width: dark.borders.hairline),
+      );
       expect(
         tester.widget<Text>(find.text('notice')).style!.color,
         dark.colors.text,
@@ -68,7 +74,9 @@ void main() {
     });
   }
 
-  testWidgets('success toast waits for the active undo action', (tester) async {
+  testWidgets('toast shows independently alongside an active undo snackbar', (
+    tester,
+  ) async {
     final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MuiTestApp(
@@ -92,13 +100,43 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Previous'), findsNothing);
     expect(find.text('Merged'), findsOneWidget);
-    expect(find.text('Saved'), findsNothing);
+    expect(find.text('Saved'), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
     expect(undone, isTrue);
+    expect(find.text('Merged'), findsNothing);
     expect(find.text('Saved'), findsOneWidget);
+  });
+
+  testWidgets('action button uses subtle G2 surface with concentric radius', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      home: const MSnackbarHost(child: MScaffold(body: SizedBox.expand())),
+    );
+    final context = tester.element(find.byType(MScaffold));
+    final theme = context.theme;
+    final colors = theme.colors;
+    MSnackbar.show(context, message: 'Deleted', duration: null, action: action);
+    await tester.pumpAndSettle();
+
+    final actionWell = tester.widget<MInkWell>(
+      find.ancestor(of: find.text('Undo'), matching: find.byType(MInkWell)),
+    );
+    expect(actionWell.backgroundColor, colors.fill);
+    expect(actionWell.hoverColor, colors.fillHover);
+    expect(actionWell.pressedColor, colors.fillPressed);
+    expect(
+      actionWell.borderRadius,
+      MuiRadius.inside(theme.containerBorderRadius(.group), 4),
+    );
+    expect(
+      tester.widget<Text>(find.text('Undo')).style,
+      theme.typography.labelLarge.emphasized.text,
+    );
   });
 
   testWidgets(
@@ -442,10 +480,10 @@ void main() {
     tester.view.resetViewPadding();
     tester.view.physicalSize = const Size(600, 800);
     await tester.pumpAndSettle();
-    expect(tester.getBottomLeft(bar), const Offset(24, 776));
+    expect(tester.getBottomRight(bar), const Offset(576, 776));
     tester.view.physicalSize = const Size(840, 800);
     await tester.pumpAndSettle();
-    expect(tester.getBottomLeft(bar), const Offset(24, 776));
+    expect(tester.getBottomRight(bar), const Offset(816, 776));
   });
 
   testWidgets('first mouse enter pauses a hosted snackbar in touch density', (
@@ -519,7 +557,7 @@ void main() {
     final bar = find
         .ancestor(of: find.text('hover'), matching: find.byType(DecoratedBox))
         .first;
-    expect(tester.getBottomLeft(bar), const Offset(24, 560));
+    expect(tester.getBottomRight(bar), const Offset(776, 560));
     expect(find.byIcon(LucideIcons.x), findsNothing);
     await mouse.moveTo(tester.getCenter(find.text('hover')));
     await tester.pump(const Duration(seconds: 3));

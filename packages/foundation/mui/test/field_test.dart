@@ -905,7 +905,7 @@ void main() {
                         as RoundedSuperellipseBorder;
                 expect(
                   fillShape.borderRadius,
-                  BorderRadius.circular(density.mode == .pointer ? 6 : 8),
+                  BorderRadius.circular(density.mode == .pointer ? 6 : 12),
                 );
                 expect(foregroundShape.borderRadius, fillShape.borderRadius);
                 if (error != null || focused) {

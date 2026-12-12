@@ -223,7 +223,7 @@ abstract final class MuiRadius {
   static double forHeight(double height) => switch (height) {
     < 28 => 4,
     < 36 => 6,
-    < 52 => 8,
+    < 48 => 8,
     _ => 12,
   };
 

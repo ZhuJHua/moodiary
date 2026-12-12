@@ -62,8 +62,14 @@ abstract final class MAlert {
     required List<MAction<T>> actions,
     MActionsLayout actionsLayout = .auto,
     bool barrierDismissible = true,
+    bool showCloseButton = false,
     String? acknowledgeLabel,
   }) {
+    assert(
+      actions.length <= 2,
+      'MAlert supports at most 2 actions; use MSheet.picker for option lists '
+      'or showCloseButton for a dismissible two-choice dialog.',
+    );
     return _push<T>(
       context,
       barrierDismissible: barrierDismissible,
@@ -75,6 +81,7 @@ abstract final class MAlert {
         isDestructive: isDestructive,
         actions: actions,
         actionsLayout: actionsLayout,
+        showCloseButton: showCloseButton,
         acknowledgeLabel: acknowledgeLabel,
       ),
     );
@@ -373,12 +380,22 @@ class _MAlertRoute<T> extends PopupRoute<T> {
 bool _isLongForm(String message) =>
     message.contains('\n') || message.runes.length > 44;
 
+BorderRadius? _alertButtonRadius(BuildContext context) =>
+    context.theme.density.mode == MuiDensityMode.pointer
+    ? null
+    : MuiRadius.inside(
+        MuiRadius.of(context) ?? context.theme.containerBorderRadius(.modal),
+        _kAlertTouchActionInset,
+      );
+
 class _AlertShell extends StatelessWidget {
   final String? title;
   final String? message;
   final Widget? content;
   final IconData? icon;
   final bool isDestructive;
+  final bool showCloseButton;
+  final double touchContentHorizontalInset;
   final Widget? actions;
 
   const _AlertShell({
@@ -387,6 +404,8 @@ class _AlertShell extends StatelessWidget {
     this.content,
     this.icon,
     required this.isDestructive,
+    this.showCloseButton = false,
+    this.touchContentHorizontalInset = 20,
     this.actions,
   });
 
@@ -397,13 +416,26 @@ class _AlertShell extends StatelessWidget {
     final pointer = context.theme.density.mode == MuiDensityMode.pointer;
     final effectiveIcon =
         icon ?? (isDestructive ? LucideIcons.triangleAlert : null);
+    final closeButton = showCloseButton
+        ? MIconButton(
+            icon: const Icon(LucideIcons.x),
+            size: .sm,
+            tone: .plain,
+            tooltip: context.muiL10n.close,
+            onPressed: () => Navigator.of(context).maybePop(),
+          )
+        : null;
+    final hasPointerHeader =
+        pointer &&
+        (title != null || effectiveIcon != null || closeButton != null);
 
     final body = Column(
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
       children: [
-        if (pointer && (title != null || effectiveIcon != null))
+        if (hasPointerHeader)
           Row(
+            crossAxisAlignment: effectiveIcon != null ? .center : .start,
             children: [
               if (effectiveIcon != null)
                 Icon(
@@ -419,7 +451,13 @@ class _AlertShell extends StatelessWidget {
                     title!,
                     style: typography.titleLarge.emphasized.text,
                   ),
-                ),
+                )
+              else if (closeButton != null)
+                const Spacer(),
+              if (closeButton != null) ...[
+                if (title != null) const SizedBox(width: 8),
+                closeButton,
+              ],
             ],
           ),
         if (!pointer && effectiveIcon != null) ...[
@@ -434,21 +472,32 @@ class _AlertShell extends StatelessWidget {
           const SizedBox(height: 12),
         ],
         if (!pointer && title != null)
-          Text(
-            title!,
-            textAlign: .center,
-            style: typography.titleLarge.emphasized.text,
+          Padding(
+            padding: closeButton != null && effectiveIcon == null
+                ? const .symmetric(horizontal: 32)
+                : EdgeInsets.zero,
+            child: Text(
+              title!,
+              textAlign: .center,
+              style: typography.titleLarge.emphasized.text,
+            ),
           ),
+        if (!pointer &&
+            closeButton != null &&
+            effectiveIcon == null &&
+            title == null)
+          const SizedBox(height: 28),
         if (message != null) ...[
-          if (title != null) const SizedBox(height: 8),
+          if (title != null || hasPointerHeader) const SizedBox(height: 8),
           Text(
             message!,
             textAlign: pointer || _isLongForm(message!) ? .start : .center,
             style: typography.bodyMedium.textMuted,
           ),
         ],
-        if (content != null) ...[
-          if (title != null || message != null) const SizedBox(height: 16),
+        if (content != null && pointer) ...[
+          if (title != null || message != null || hasPointerHeader)
+            const SizedBox(height: 16),
           content!,
         ],
       ],
@@ -473,27 +522,56 @@ class _AlertShell extends StatelessWidget {
       );
     }
 
-    return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: .min,
-        crossAxisAlignment: .stretch,
-        children: [
+    final hasTouchHeader =
+        effectiveIcon != null ||
+        title != null ||
+        message != null ||
+        closeButton != null;
+    final touchColumn = Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .stretch,
+      children: [
+        if (hasTouchHeader)
           Padding(
-            padding: EdgeInsets.fromLTRB(20, 20, 20, actions == null ? 20 : 0),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              content == null && actions == null ? 20 : 0,
+            ),
             child: body,
           ),
-          if (actions case final buttons?)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                _kAlertTouchActionInset,
-                20,
-                _kAlertTouchActionInset,
-                _kAlertTouchActionInset,
-              ),
-              child: buttons,
+        if (content != null)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              touchContentHorizontalInset,
+              hasTouchHeader ? 16 : 20,
+              touchContentHorizontalInset,
+              actions == null ? 20 : 0,
             ),
-        ],
-      ),
+            child: content,
+          ),
+        if (actions case final buttons?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              _kAlertTouchActionInset,
+              20,
+              _kAlertTouchActionInset,
+              _kAlertTouchActionInset,
+            ),
+            child: buttons,
+          ),
+      ],
+    );
+    return SingleChildScrollView(
+      child: closeButton == null
+          ? touchColumn
+          : Stack(
+              children: [
+                touchColumn,
+                PositionedDirectional(top: 8, end: 8, child: closeButton),
+              ],
+            ),
     );
   }
 }
@@ -508,6 +586,7 @@ class _AlertBody<T> extends StatefulWidget {
   final bool isDestructive;
   final List<MAction<T>> actions;
   final MActionsLayout actionsLayout;
+  final bool showCloseButton;
   final String? acknowledgeLabel;
 
   const _AlertBody({
@@ -518,6 +597,7 @@ class _AlertBody<T> extends StatefulWidget {
     required this.isDestructive,
     required this.actions,
     required this.actionsLayout,
+    required this.showCloseButton,
     this.acknowledgeLabel,
   });
 
@@ -598,6 +678,7 @@ class _AlertBodyState<T> extends State<_AlertBody<T>> {
             ),
       icon: widget.icon,
       isDestructive: widget.isDestructive,
+      showCloseButton: widget.showCloseButton,
       actions: MActionBar<T>(
         autofocusIndex: _initialFocus(actions),
         trailing: context.theme.density.mode == MuiDensityMode.pointer,
@@ -605,13 +686,7 @@ class _AlertBodyState<T> extends State<_AlertBody<T>> {
         height: context.theme.density.mode == MuiDensityMode.pointer
             ? context.theme.density.controlMd
             : _kActionHeight,
-        buttonRadius: context.theme.density.mode == MuiDensityMode.pointer
-            ? null
-            : MuiRadius.inside(
-                MuiRadius.of(context) ??
-                    context.theme.containerBorderRadius(.modal),
-                _kAlertTouchActionInset,
-              ),
+        buttonRadius: _alertButtonRadius(context),
         gap: _kActionGap,
         actions: actions,
       ),
@@ -812,6 +887,7 @@ class _PromptBodyState extends State<_PromptBody> {
         message: widget.message,
         icon: widget.icon,
         isDestructive: widget.isDestructive,
+        touchContentHorizontalInset: _kAlertTouchActionInset,
         content: _withFooter(
           MField(
             controller: _controller,
@@ -833,6 +909,7 @@ class _PromptBodyState extends State<_PromptBody> {
           height: context.theme.density.mode == MuiDensityMode.pointer
               ? context.theme.density.controlMd
               : _kActionHeight,
+          buttonRadius: _alertButtonRadius(context),
           gap: _kActionGap,
           actions: [
             MAction(

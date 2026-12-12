@@ -250,16 +250,13 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
 
   Future<void> _pickMedia() async {
     final l10n = context.l10n;
-    final picked = await MAlert.show<ExportMediaPolicy>(
+    final picked = await MSheet.picker<ExportMediaPolicy>(
       context,
       title: l10n.common.media,
-      actions: [
+      selected: _common.media,
+      options: [
         for (final policy in ExportMediaPolicy.values)
-          MAction(
-            label: _mediaLabel(l10n, policy),
-            value: policy,
-            isPrimary: policy == _common.media,
-          ),
+          MSheetOption(value: policy, label: _mediaLabel(l10n, policy)),
       ],
     );
     if (picked == null) return;
@@ -321,16 +318,14 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
   Future<void> _pickBrightness() async {
     final l10n = context.l10n;
     const values = <Brightness?>[null, Brightness.light, Brightness.dark];
-    final picked = await MAlert.show<int>(
+    final current = values.indexOf(_settings.image.brightness);
+    final picked = await MSheet.picker<int>(
       context,
       title: l10n.export.imageBrightness,
-      actions: [
+      selected: current >= 0 ? current : null,
+      options: [
         for (var i = 0; i < values.length; i++)
-          MAction(
-            label: _brightnessLabel(l10n, values[i]),
-            value: i,
-            isPrimary: values[i] == _settings.image.brightness,
-          ),
+          MSheetOption(value: i, label: _brightnessLabel(l10n, values[i])),
       ],
     );
     if (picked == null) return;
@@ -344,21 +339,22 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
   Future<void> _pickImageSize() async {
     final l10n = context.l10n;
     const combos = [(360.0, 2), (360.0, 3), (480.0, 2), (480.0, 3)];
-    final picked = await MAlert.show<int>(
+    final current = combos.indexWhere(
+      (c) => c.$1 == _settings.image.widthDp && c.$2 == _settings.image.scale,
+    );
+    final picked = await MSheet.picker<int>(
       context,
       title: l10n.export.imageSize,
-      actions: [
+      selected: current >= 0 ? current : null,
+      options: [
         for (var i = 0; i < combos.length; i++)
-          MAction(
+          MSheetOption(
+            value: i,
             label: l10n.export.imageSizeValue(
               width: combos[i].$1.toStringAsFixed(0),
               scale: combos[i].$2,
               pixels: (combos[i].$1 * combos[i].$2).round(),
             ),
-            value: i,
-            isPrimary:
-                combos[i].$1 == _settings.image.widthDp &&
-                combos[i].$2 == _settings.image.scale,
           ),
       ],
     );
@@ -511,12 +507,13 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
     required List<T> values,
     required T current,
     required String Function(T) label,
-  }) => MAlert.show<T>(
+  }) => MSheet.picker<T>(
     context,
     title: title,
-    actions: [
+    selected: current,
+    options: [
       for (final value in values)
-        MAction(label: label(value), value: value, isPrimary: value == current),
+        MSheetOption(value: value, label: label(value)),
     ],
   );
 

@@ -308,8 +308,15 @@ Future<bool> resolveDecryptedRemote({
     title: l10n.sync.keyRemoteDecryptedTitle,
     message: l10n.sync.keyRemoteDecryptedMessage,
     icon: LucideIcons.lockKeyholeOpen,
+    showCloseButton: true,
     actionsLayout: .vertical,
     actions: [
+      if (!remoteClaimed)
+        MAction(
+          label: l10n.sync.keyRemoteDecryptedTurnOff,
+          value: .turnOff,
+          isDestructive: true,
+        ),
       if (keyfile != null && dek != null)
         MAction(
           label: l10n.sync.keyRemoteDecryptedEncrypt,
@@ -317,13 +324,6 @@ Future<bool> resolveDecryptedRemote({
           value: .encrypt,
           isPrimary: true,
         ),
-      if (!remoteClaimed)
-        MAction(
-          label: l10n.sync.keyRemoteDecryptedTurnOff,
-          value: .turnOff,
-          isDestructive: true,
-        ),
-      MAction(label: l10n.sync.keyNotNow, role: .cancel),
     ],
   );
   SyncKeyManager.markKeyConflict(id);

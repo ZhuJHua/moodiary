@@ -51,8 +51,8 @@ class MGlassNavBar extends StatelessWidget {
           quality: liquid.GlassQuality.premium,
           iconSize: 25,
           iconLabelSpacing: 2,
-          selectedIconColor: colors.text,
-          selectedLabelColor: colors.text,
+          selectedIconColor: colors.accentText,
+          selectedLabelColor: colors.accentText,
           unselectedIconColor: colors.textMuted,
           unselectedLabelColor: colors.textMuted,
           tabs: [
@@ -316,7 +316,7 @@ class _Tab extends StatelessWidget {
     final label = theme.typography.labelSmall;
     final inheritedStyle = DefaultTextStyle.of(context).style;
     final labelStyle = (selected ? label.emphasized : label).text.copyWith(
-      color: selected ? theme.colors.text : theme.colors.textMuted,
+      color: selected ? theme.colors.accentText : theme.colors.textMuted,
       height: inheritedStyle.height,
       letterSpacing: inheritedStyle.letterSpacing,
     );
@@ -342,7 +342,7 @@ class _Tab extends StatelessWidget {
                     data: IconThemeData(
                       size: 25,
                       color: selected
-                          ? theme.colors.text
+                          ? theme.colors.accentText
                           : theme.colors.textMuted,
                     ),
                     child: destination.icon,

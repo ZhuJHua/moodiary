@@ -79,8 +79,8 @@ void main() {
     expect(kCategoryPalette.contains(a), isTrue);
   });
 
-  test('control radius changes at 28, 36 and 52', () {
-    const heights = [23.9, 24.0, 27.9, 28.0, 35.9, 36.0, 51.9, 52.0];
+  test('control radius changes at 28, 36 and 48', () {
+    const heights = [23.9, 24.0, 27.9, 28.0, 35.9, 36.0, 47.9, 48.0];
     expect(heights.map(MuiRadius.forHeight), [4, 4, 4, 6, 6, 8, 8, 12]);
   });
 

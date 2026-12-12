@@ -73,30 +73,41 @@ class Toast {
     return context;
   }
 
-  void info({required String message}) =>
-      _show(LucideIcons.info, (_) => message);
+  void info({required String message}) => _show(
+    LucideIcons.info,
+    (_) => message,
+    iconColor: (colors) => colors.textMuted,
+  );
 
   void success({String? message}) => _show(
     LucideIcons.circleCheck,
     (context) => message ?? context.muiL10n.toastSuccess,
+    iconColor: (colors) => colors.success.text,
     haptic: MHapticType.success,
   );
 
   void error({String? message}) => _show(
     LucideIcons.circleAlert,
     (context) => message ?? context.muiL10n.toastError,
+    iconColor: (colors) => colors.danger.text,
     haptic: MHapticType.error,
   );
 
   void _show(
     IconData icon,
     String Function(BuildContext) message, {
+    required Color Function(MuiColors) iconColor,
     MHapticType? haptic,
   }) {
     final context = _context;
     if (context == null) return;
     if (haptic != null) MHaptics.trigger(context, haptic);
-    MSnackbar.showToast(context, message: message(context), icon: icon);
+    MSnackbar.showToast(
+      context,
+      message: message(context),
+      icon: icon,
+      iconColor: iconColor,
+    );
   }
 
   MBlockingTaskHandle block({String? message}) {

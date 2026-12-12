@@ -119,19 +119,19 @@ class Overlays extends StatelessWidget {
               ),
             ),
             Opener(
-              '三个动作',
+              '双选 + 关闭',
               (c) => MAlert.show<String>(
                 c,
                 title: '有未保存的修改',
+                showCloseButton: true,
                 actions: const [
+                  MAction(label: '不保存', value: '不保存', isDestructive: true),
                   MAction(
                     label: '保存',
                     value: '保存',
                     role: .confirm,
                     isPrimary: true,
                   ),
-                  MAction(label: '不保存', value: '不保存', isDestructive: true),
-                  MAction(label: '取消', role: .cancel),
                 ],
               ),
             ),

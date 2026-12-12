@@ -450,7 +450,7 @@ void main() {
   );
 
   testWidgets(
-    'resolveDecryptedRemote without local keyfile focuses cancel rather than turn-off',
+    'resolveDecryptedRemote without local keyfile does not focus turn-off and dismisses via close button',
     (tester) async {
       KVStore.installForTesting(MemoryKVStorage());
       SecureKVStore.installForTesting(MemorySecureKVStorage());
@@ -496,11 +496,11 @@ void main() {
       expect(find.text(l10n.sync.keyRemoteDecryptedEncrypt), findsNothing);
       expect(find.text(l10n.sync.keyRemoteDecryptedTurnOff), findsOneWidget);
       expect(
-        Focus.of(tester.element(find.text(l10n.sync.keyNotNow)))
+        Focus.of(tester.element(find.text(l10n.sync.keyRemoteDecryptedTurnOff)))
             .hasPrimaryFocus,
-        isTrue,
+        isFalse,
       );
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.tap(find.byIcon(LucideIcons.x));
       await tester.pumpAndSettle();
       expect(await repair, isFalse);
     },

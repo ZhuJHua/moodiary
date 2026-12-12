@@ -219,12 +219,15 @@ class _CalendarState extends State<_Calendar> {
     MHaptics.selection(context);
     setState(() {
       cursor = date;
-      if (!widget.range ||
-          start == null ||
-          end != null ||
-          date.isBefore(start!)) {
+      if (!widget.range) {
         start = date;
-        end = widget.range ? null : date;
+        end = date;
+      } else if (start == null || end != null) {
+        start = date;
+        end = null;
+      } else if (date.isBefore(start!)) {
+        end = start;
+        start = date;
       } else {
         end = date;
       }
@@ -232,7 +235,13 @@ class _CalendarState extends State<_Calendar> {
     focus.requestFocus();
   }
 
-  void _move(DateTime date) => setState(() => cursor = _bound(date));
+  void _move(DateTime date) => setState(() {
+    final next = _bound(date);
+    if (next.year != cursor.year || next.month != cursor.month) {
+      hovered = null;
+    }
+    cursor = next;
+  });
   void _month(int delta) {
     final last = DateTime(cursor.year, cursor.month + delta + 1, 0);
     _move(DateTime(last.year, last.month, cursor.day.clamp(1, last.day)));
@@ -245,7 +254,11 @@ class _CalendarState extends State<_Calendar> {
 
   void _jumpToday(DateTime today) {
     setState(() {
-      cursor = _bound(today);
+      final next = _bound(today);
+      if (next.year != cursor.year || next.month != cursor.month) {
+        hovered = null;
+      }
+      cursor = next;
       mode = .calendar;
       if (!widget.range && _allowed(today)) {
         start = today;
@@ -350,7 +363,6 @@ class _CalendarState extends State<_Calendar> {
 
   Widget _editorialHeader(DateTime today, bool valid) {
     final theme = context.theme;
-    final colors = theme.colors;
     final typography = theme.typography;
     final strings = context.muiL10n;
     final pointer = theme.density.mode == .pointer;
@@ -359,22 +371,35 @@ class _CalendarState extends State<_Calendar> {
     final String? subtitleText;
     if (widget.range) {
       if (start != null && end != null) {
-        final showYear = start!.year != today.year || end!.year != start!.year;
-        titleText =
-            '${_compactDate(start!, includeYear: showYear)} – ${_compactDate(end!, includeYear: showYear)}';
-        final count = end!.difference(start!).inDays + 1;
-        subtitleText = valid
-            ? (count == 1
-                  ? strings.selectedSingleDay
-                  : strings.selectedDays(count: count))
-            : null;
+        if (start == end) {
+          titleText = _compactDate(
+            start!,
+            includeYear: start!.year != today.year,
+          );
+          subtitleText = valid ? strings.selectedSingleDay : null;
+        } else {
+          final showYear =
+              start!.year != today.year || end!.year != start!.year;
+          titleText =
+              '${_compactDate(start!, includeYear: showYear)} – ${_compactDate(end!, includeYear: showYear)}';
+          final count =
+              DateTime.utc(end!.year, end!.month, end!.day)
+                  .difference(
+                    DateTime.utc(start!.year, start!.month, start!.day),
+                  )
+                  .inDays +
+              1;
+          subtitleText = valid ? strings.selectedDays(count: count) : null;
+        }
       } else if (start != null) {
-        titleText =
-            '${_compactDate(start!, includeYear: start!.year != today.year)} – …';
-        subtitleText = strings.selectEndDate;
+        titleText = _compactDate(
+          start!,
+          includeYear: start!.year != today.year,
+        );
+        subtitleText = strings.selectAnotherDate;
       } else {
         titleText = strings.selectDateRange;
-        subtitleText = strings.startDate;
+        subtitleText = null;
       }
     } else {
       if (start != null) {
@@ -414,8 +439,9 @@ class _CalendarState extends State<_Calendar> {
     }
 
     final titleStyle =
-        (pointer ? typography.titleMedium : typography.titleLarge).emphasized
-            .withColor(start != null ? colors.text : colors.textMuted)
+        (pointer ? typography.titleMedium : typography.titleLarge)
+            .emphasized
+            .text
             .tabular;
 
     return Row(
@@ -423,25 +449,37 @@ class _CalendarState extends State<_Calendar> {
       spacing: 12,
       children: [
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            spacing: 2,
-            children: [
-              Text(
-                titleText,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: titleStyle,
-              ),
-              if (subtitleText != null)
+          child: AnimatedSwitcher(
+            duration: context.motion(theme.motion.fast),
+            switchInCurve: theme.motion.enterCurve,
+            switchOutCurve: theme.motion.exitCurve,
+            layoutBuilder: (currentChild, previousChildren) => Stack(
+              alignment: AlignmentDirectional.topStart,
+              children: [...previousChildren, ?currentChild],
+            ),
+            child: Column(
+              key: ValueKey((titleText, subtitleText)),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              spacing: 2,
+              children: [
                 Text(
-                  subtitleText,
+                  titleText,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: typography.bodySmall.textMuted.tabular,
+                  style: titleStyle,
                 ),
-            ],
+                ExcludeSemantics(
+                  excluding: subtitleText == null,
+                  child: Text(
+                    subtitleText ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: typography.bodySmall.textMuted.tabular,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         ?trailingAction,
@@ -482,23 +520,54 @@ class _CalendarState extends State<_Calendar> {
     final focused = date == cursor && focus.hasFocus;
     final showFocusRing = focused && MInputScope.focusVisibleOf(context);
 
+    final DateTime? bandStart;
+    final DateTime? bandEnd;
+    final Color? bandColor;
+    if (multiDayRange) {
+      bandStart = start;
+      bandEnd = end;
+      bandColor = colors.accentSoft;
+    } else if (widget.range &&
+        start != null &&
+        end == null &&
+        hovered != null &&
+        hovered != start) {
+      if (hovered!.isBefore(start!)) {
+        bandStart = hovered;
+        bandEnd = start;
+      } else {
+        bandStart = start;
+        bandEnd = hovered;
+      }
+      bandColor = colors.accentSoftSubtle;
+    } else {
+      bandStart = null;
+      bandEnd = null;
+      bandColor = null;
+    }
+
     Widget? rangeBand;
-    if (multiDayRange && inside) {
+    if (bandStart != null &&
+        bandEnd != null &&
+        !date.isBefore(bandStart) &&
+        !date.isAfter(bandEnd)) {
+      final isBandStart = date == bandStart;
+      final isBandEnd = date == bandEnd;
       final atRowStart = column == 0 || date.day == 1;
       final atRowEnd = column == 6 || date.day == days;
       final bandRadius = BorderRadiusDirectional.horizontal(
-        start: atRowStart && !isStart
+        start: atRowStart && !isBandStart
             ? Radius.circular(cellRadius)
             : Radius.zero,
-        end: atRowEnd && !isEnd ? Radius.circular(cellRadius) : Radius.zero,
+        end: atRowEnd && !isBandEnd ? Radius.circular(cellRadius) : Radius.zero,
       );
       final bandBox = DecoratedBox(
         decoration: MuiShape.decoration(
-          color: colors.accentSoft,
+          color: bandColor,
           borderRadius: bandRadius,
         ),
       );
-      if (isStart) {
+      if (isBandStart) {
         rangeBand = Align(
           alignment: AlignmentDirectional.centerEnd,
           child: FractionallySizedBox(
@@ -507,7 +576,7 @@ class _CalendarState extends State<_Calendar> {
             child: bandBox,
           ),
         );
-      } else if (isEnd) {
+      } else if (isBandEnd) {
         rangeBand = Align(
           alignment: AlignmentDirectional.centerStart,
           child: FractionallySizedBox(
