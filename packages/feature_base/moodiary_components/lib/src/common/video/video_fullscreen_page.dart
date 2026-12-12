@@ -78,9 +78,9 @@ class MVideoPlayerPage extends ConsumerStatefulWidget {
     return Navigator.of(context, rootNavigator: true).push(
       PageRouteBuilder<void>(
         opaque: false,
-        barrierColor: Colors.black,
-        transitionDuration: Durations.medium2,
-        reverseTransitionDuration: Durations.medium1,
+        barrierColor: MColors.black,
+        transitionDuration: context.theme.motion.medium,
+        reverseTransitionDuration: context.theme.motion.normal,
         pageBuilder: (_, _, _) => MVideoPlayerPage(
           videoPath: videoPath,
           coverPath: coverPath,
@@ -606,7 +606,7 @@ class _MVideoPlayerPageState extends ConsumerState<MVideoPlayerPage>
           ignoring: !visible,
           child: AnimatedOpacity(
             opacity: visible ? 1 : 0,
-            duration: Durations.short3,
+            duration: context.theme.motion.fast,
             child: Stack(
               children: [
                 Positioned(
@@ -734,7 +734,9 @@ class _MVideoPlayerPageState extends ConsumerState<MVideoPlayerPage>
         return IgnorePointer(
           child: AnimatedOpacity(
             opacity: visible ? 1 : 0,
-            duration: visible ? Durations.short2 : Durations.medium1,
+            duration: visible
+                ? context.theme.motion.quick
+                : context.theme.motion.normal,
             child: _AmbientBar(level: shown),
           ),
         );
@@ -754,32 +756,30 @@ class _MVideoPlayerPageState extends ConsumerState<MVideoPlayerPage>
             children: [
               const Icon(
                 LucideIcons.circleAlert,
-                color: Colors.white70,
+                color: MColors.white70,
                 size: 34,
               ),
               const SizedBox(height: 10),
               Text(
                 l10n.ui.videoPlayerLoadFailed,
-                style: context.theme.typography.bodySmall.onSurface.copyWith(
-                  color: Colors.white70,
+                style: context.theme.typography.bodySmall.text.copyWith(
+                  color: MColors.white70,
                 ),
               ),
               if (canRetry) ...[
                 const SizedBox(height: 12),
-                OutlinedButton(
+                MButton(
+                  variant: .outlined,
+                  foregroundColor: context.theme.colors.onMedia,
+                  label: l10n.common.retry,
                   onPressed: _player.retry,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white38),
-                  ),
-                  child: Text(l10n.common.retry),
                 ),
               ],
             ],
           ),
         ),
         _ when state.isBusy => const Center(
-          child: MLoading(color: Colors.white),
+          child: MSpinner(size: MSpinner.lg, color: MColors.white),
         ),
         VideoCompleted() || VideoReady() => Center(
           child: _RoundIcon(
@@ -817,8 +817,8 @@ class _MVideoPlayerPageState extends ConsumerState<MVideoPlayerPage>
   }
 
   Widget _buildBody(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
+    return MScaffold(
+      backgroundColor: MColors.transparent,
       body: ValueListenableBuilder<double>(
         valueListenable: _dragY,
         builder: (context, dragY, child) => Opacity(
@@ -896,7 +896,7 @@ class _MVideoPlayerPageState extends ConsumerState<MVideoPlayerPage>
                                   .clamp(0.0, 1.0)
                             : 0.0,
                         child: const DecoratedBox(
-                          decoration: BoxDecoration(color: Colors.white),
+                          decoration: BoxDecoration(color: MColors.white),
                         ),
                       ),
                     ),
@@ -923,11 +923,11 @@ class _MVideoPlayerPageState extends ConsumerState<MVideoPlayerPage>
               padding: .only(top: MediaQuery.paddingOf(context).top + 14),
               child: AnimatedSlide(
                 offset: visible ? .zero : const Offset(0, -0.6),
-                duration: Durations.short3,
+                duration: context.theme.motion.fast,
                 curve: Curves.easeOutCubic,
                 child: AnimatedOpacity(
                   opacity: visible ? 1 : 0,
-                  duration: Durations.short3,
+                  duration: context.theme.motion.fast,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: const Color(0xB80C0C0E),
@@ -941,7 +941,7 @@ class _MVideoPlayerPageState extends ConsumerState<MVideoPlayerPage>
                         children: [
                           const Icon(
                             LucideIcons.fastForward,
-                            color: Colors.white,
+                            color: MColors.white,
                             size: 18,
                           ),
                           const SizedBox(width: 8),
@@ -954,8 +954,8 @@ class _MVideoPlayerPageState extends ConsumerState<MVideoPlayerPage>
                                 .typography
                                 .labelLarge
                                 .emphasized
-                                .onSurface
-                                .copyWith(color: Colors.white),
+                                .text
+                                .copyWith(color: MColors.white),
                           ),
                         ],
                       ),
@@ -992,19 +992,11 @@ class _ScrubBar extends StatefulWidget {
   State<_ScrubBar> createState() => _ScrubBarState();
 }
 
-class _ScrubBarState extends State<_ScrubBar>
-    with SingleTickerProviderStateMixin {
+class _ScrubBarState extends State<_ScrubBar> {
   static const _kRowHeight = 28.0;
   static const _kNudge = Duration(seconds: 5);
 
-  late final AnimationController _press = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 160),
-  );
-  late final CurvedAnimation _pressed = CurvedAnimation(
-    parent: _press,
-    curve: Curves.easeOutCubic,
-  );
+  bool _pressed = false;
 
   final _percent = ValueNotifier<int>(0);
   double _lastX = 0;
@@ -1020,8 +1012,6 @@ class _ScrubBarState extends State<_ScrubBar>
   void dispose() {
     widget.progress.removeListener(_syncPercent);
     _percent.dispose();
-    _pressed.dispose();
-    _press.dispose();
     super.dispose();
   }
 
@@ -1056,7 +1046,7 @@ class _ScrubBarState extends State<_ScrubBar>
     final at = _timeAt(dx);
     if (at == null) return;
     _lastX = dx;
-    _press.forward();
+    setState(() => _pressed = true);
     widget.onBegin(at);
   }
 
@@ -1068,15 +1058,14 @@ class _ScrubBarState extends State<_ScrubBar>
   }
 
   void _finish() {
-    if (!_press.isForwardOrCompleted) return;
-    _press.reverse();
+    if (!_pressed) return;
+    setState(() => _pressed = false);
     final at = _timeAt(_lastX);
     if (at != null) widget.onEnd(at);
   }
 
   @override
   Widget build(BuildContext context) {
-    final dpr = MediaQuery.devicePixelRatioOf(context);
     return GestureDetector(
       behavior: .opaque,
       onTapDown: (d) => _begin(d.localPosition.dx),
@@ -1104,73 +1093,22 @@ class _ScrubBarState extends State<_ScrubBar>
           child: child,
         ),
         child: RepaintBoundary(
-          child: CustomPaint(
-            size: const Size(.infinity, _kRowHeight),
-            painter: _ScrubPainter(
-              progress: widget.progress,
-              press: _pressed,
-              dpr: dpr,
+          child: ValueListenableBuilder<VideoProgress>(
+            valueListenable: widget.progress,
+            builder: (context, progress, _) => MSeekLine(
+              value: progress.fraction ?? 0,
+              pressed: _pressed,
+              height: _kRowHeight,
+              label: TimeFormat.mediaDuration(progress.position),
+              color: MColors.white,
+              rail: const Color(0x1FFFFFFF),
+              outline: const Color(0x8C000000),
             ),
           ),
         ),
       ),
     );
   }
-}
-
-class _ScrubPainter extends CustomPainter {
-  _ScrubPainter({
-    required this.progress,
-    required this.press,
-    required this.dpr,
-  }) : super(repaint: .merge([progress, press]));
-
-  final ValueListenable<VideoProgress> progress;
-  final Animation<double> press;
-  final double dpr;
-
-  static const _kIdleTrack = 3.0;
-  static const _kPressTrack = 6.0;
-  static const _kLift = 2.0;
-  static const _kIdleThumb = 4.0;
-  static const _kPressThumb = 7.0;
-
-  double _snap(double v) => dpr <= 0 ? v : (v * dpr).roundToDouble() / dpr;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final t = press.value;
-    final p = progress.value;
-    final f = (p.fraction ?? 0).clamp(0.0, 1.0);
-
-    final h = _kIdleTrack + (_kPressTrack - _kIdleTrack) * t;
-    final cy = _snap(size.height / 2 - _kLift * t);
-    final top = _snap(cy - h / 2);
-    final radius = Radius.circular(h / 2);
-    final rail = RRect.fromLTRBR(0, top, size.width, top + h, radius);
-
-    canvas.drawRRect(
-      rail.inflate(0.5),
-      Paint()..color = const Color(0x8C000000),
-    );
-    canvas.drawRRect(rail, Paint()..color = const Color(0x1FFFFFFF));
-
-    if (f > 0) {
-      final right = math.max(size.width * f, h);
-      canvas.drawRRect(
-        .fromLTRBR(0, top, right, top + h, radius),
-        Paint()..color = Colors.white,
-      );
-    }
-
-    final core = _kIdleThumb + (_kPressThumb - _kIdleThumb) * t;
-    final cx = (size.width * f).clamp(core, size.width - core);
-    canvas.drawCircle(Offset(cx, cy), core, Paint()..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(_ScrubPainter old) =>
-      old.dpr != dpr || old.progress != progress;
 }
 
 class _TimeCode extends StatelessWidget {
@@ -1198,9 +1136,9 @@ class _TimeCode extends StatelessWidget {
             children: [
               Text(
                 TimeFormat.mediaDuration(p.position),
-                style: context.theme.typography.labelMedium.emphasized.onSurface
+                style: context.theme.typography.labelMedium.emphasized.text
                     .copyWith(
-                      color: Colors.white,
+                      color: MColors.white,
                       fontFeatures: const [.tabularFigures()],
                       shadows: _kShadow,
                     ),
@@ -1208,20 +1146,18 @@ class _TimeCode extends StatelessWidget {
               if (known) ...[
                 Text(
                   ' / ',
-                  style: context.theme.typography.labelMedium.onSurface
-                      .copyWith(
-                        color: const Color(0x4DFFFFFF),
-                        shadows: _kShadow,
-                      ),
+                  style: context.theme.typography.labelMedium.text.copyWith(
+                    color: const Color(0x4DFFFFFF),
+                    shadows: _kShadow,
+                  ),
                 ),
                 Text(
                   TimeFormat.mediaDuration(p.duration),
-                  style: context.theme.typography.labelMedium.onSurface
-                      .copyWith(
-                        color: const Color(0x9EFFFFFF),
-                        fontFeatures: const [.tabularFigures()],
-                        shadows: _kShadow,
-                      ),
+                  style: context.theme.typography.labelMedium.text.copyWith(
+                    color: const Color(0x9EFFFFFF),
+                    fontFeatures: const [.tabularFigures()],
+                    shadows: _kShadow,
+                  ),
                 ),
               ],
             ],
@@ -1266,14 +1202,9 @@ class _ScrubHudCard extends StatelessWidget {
                 if (delta != null)
                   Text(
                     _formatDelta(delta),
-                    style: context
-                        .theme
-                        .typography
-                        .labelSmall
-                        .emphasized
-                        .onSurface
+                    style: context.theme.typography.labelSmall.emphasized.text
                         .copyWith(
-                          color: Colors.white,
+                          color: MColors.white,
                           fontFeatures: const [.tabularFigures()],
                         ),
                   ),
@@ -1285,17 +1216,16 @@ class _ScrubHudCard extends StatelessWidget {
                   children: [
                     Text(
                       TimeFormat.mediaDuration(hud.position),
-                      style: context.theme.typography.titleLarge.onSurface
-                          .copyWith(
-                            color: Colors.white,
-                            fontFeatures: const [.tabularFigures()],
-                          ),
+                      style: context.theme.typography.titleLarge.text.copyWith(
+                        color: MColors.white,
+                        fontFeatures: const [.tabularFigures()],
+                      ),
                     ),
                     if (hud.duration > Duration.zero) ...[
                       const SizedBox(width: 6),
                       Text(
                         TimeFormat.mediaDuration(hud.duration),
-                        style: context.theme.typography.labelMedium.onSurface
+                        style: context.theme.typography.labelMedium.text
                             .copyWith(
                               color: const Color(0x9EFFFFFF),
                               fontFeatures: const [.tabularFigures()],
@@ -1364,7 +1294,7 @@ class _AmbientBar extends StatelessWidget {
               children: [
                 Icon(
                   _iconFor(isBrightness, value),
-                  color: Colors.white,
+                  color: MColors.white,
                   size: 18,
                 ),
                 const SizedBox(width: 12),
@@ -1381,7 +1311,7 @@ class _AmbientBar extends StatelessWidget {
                       widthFactor: value,
                       child: const DecoratedBox(
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: MColors.white,
                           borderRadius: _kTrackRadius,
                         ),
                       ),
@@ -1394,14 +1324,9 @@ class _AmbientBar extends StatelessWidget {
                   child: Text(
                     '${(value * 100).round()}',
                     textAlign: .right,
-                    style: context
-                        .theme
-                        .typography
-                        .labelLarge
-                        .emphasized
-                        .onSurface
+                    style: context.theme.typography.labelLarge.emphasized.text
                         .copyWith(
-                          color: Colors.white,
+                          color: MColors.white,
                           fontFeatures: const [.tabularFigures()],
                         ),
                   ),
@@ -1438,36 +1363,15 @@ class _RoundIcon extends StatelessWidget {
   final bool big;
   final bool filled;
 
-  static const _kMinTouch = 44.0;
-
   @override
-  Widget build(BuildContext context) {
-    final size = big ? 56.0 : 36.0;
-    final touch = math.max(size, _kMinTouch);
-    return Tooltip(
-      message: tooltip,
-      child: MInkWell(
-        shape: const CircleBorder(),
-        onTap: onTap,
-        onLongPress: () {},
-        child: SizedBox(
-          width: touch,
-          height: touch,
-          child: Center(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: .circle,
-                color: filled ? Colors.black38 : Colors.transparent,
-              ),
-              child: SizedBox(
-                width: size,
-                height: size,
-                child: Icon(icon, color: Colors.white, size: big ? 30 : 21),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MIconButton(
+    tooltip: tooltip,
+    tone: filled ? .overlay : .plain,
+    shape: .circle,
+    diameter: big ? 56 : 36,
+    foregroundColor: context.theme.colors.onMedia,
+    icon: Icon(icon, size: big ? 30 : 21),
+    onPressed: onTap,
+    onLongPress: () {},
+  );
 }

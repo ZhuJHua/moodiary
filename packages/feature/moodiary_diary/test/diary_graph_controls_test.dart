@@ -1,0 +1,105 @@
+import 'dart:typed_data';
+
+import 'package:fast_core/graph.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_data/moodiary_data.dart';
+import 'package:moodiary_diary/src/presentation/graph/diary_graph_page.dart';
+import 'package:moodiary_diary/src/presentation/graph/graph_canvas.dart';
+import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_models/moodiary_models.dart';
+import 'package:mui/mui.dart';
+
+import 'support/pump.dart';
+
+void main() {
+  setUpAll(() => LocaleSettings.setLocale(AppLocale.en));
+  tearDownAll(() => LocaleSettings.setLocale(AppLocale.zh));
+  testWidgets('graph segments update range, spacing and color independently', (
+    tester,
+  ) async {
+    final lengths = <double>[];
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    Stream<Float32List> layout({
+      required int nodeCount,
+      required List<int> edges,
+      required List<double> initialPositions,
+      required GraphLayoutParams params,
+    }) {
+      lengths.add(params.springLength);
+      return Stream.value(Float32List.fromList(initialPositions));
+    }
+
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    final graph = DiaryGraphData(
+      nodes: [
+        for (var index = 0; index < 3; index++)
+          DiaryGraphNode(
+            index: index,
+            id: '$index',
+            time: index == 0
+                ? DateTime(2000)
+                : yesterday.subtract(Duration(days: index)),
+            categoryId: null,
+          ),
+      ],
+      edges: Int32List.fromList([0, 1, 1, 2]),
+    );
+    await tester.pumpWidget(
+      muiTestApp(
+        DiaryGraphPage.withLayout(layout),
+        locale: const Locale('en'),
+        builder: (context, child) => MediaQuery.withClampedTextScaling(
+          minScaleFactor: 2,
+          maxScaleFactor: 2,
+          child: child!,
+        ),
+        overrides: [
+          diaryGraphProvider.overrideWithValue(.data(graph)),
+          categoryControllerProvider.overrideWithBuild((ref, notifier) => []),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    final strings = l10n.diary;
+    await tester.tap(find.byTooltip(strings.graphView));
+    await tester.pumpAndSettle();
+    Future<void> pick(String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    for (final label in [
+      strings.rangeAll,
+      strings.rangeLast30,
+      strings.rangeThisYear,
+      strings.graphTimeLast365,
+    ]) {
+      final text = find.descendant(
+        of: find.widgetWithText(MChip, label),
+        matching: find.text(label),
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(text);
+      expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+    }
+
+    await pick(strings.rangeLast30);
+    GraphCanvas canvas() =>
+        tester.widget<GraphCanvas>(find.byType(GraphCanvas));
+    expect(canvas().scene.nodes.map((node) => node.id), ['1', '2']);
+    final previousLength = lengths.last;
+    await pick(strings.graphStyleDense);
+    expect(lengths.last, isNot(previousLength));
+    final layouts = lengths.length;
+    await pick(strings.graphStyleDense);
+    await pick(strings.graphColorByTime);
+    expect(canvas().scene.colors.toSet(), hasLength(2));
+    await pick(strings.graphColorByPlain);
+    expect(canvas().scene.colors.toSet(), hasLength(1));
+    expect(lengths, hasLength(layouts));
+  });
+}

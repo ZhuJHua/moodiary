@@ -57,4 +57,43 @@ void main() {
     expect(tester.widget<TodayGlyph>(find.byType(TodayGlyph)).day, today.day);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('today cell shows an accentSoft shape under monochrome gray', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      muiTestApp(
+        const CalendarPage(),
+        wrapScaffold: false,
+        overrides: [dashboardControllerProvider.overrideWith(_Dashboard.new)],
+      ),
+    );
+    await tester.pumpAndSettle();
+    final today = DateTime.now();
+    final colors = tester.element(find.byType(CalendarPage)).theme.colors;
+    bool hasAccentSoft(Widget widget) =>
+        widget is DecoratedBox &&
+        widget.decoration is BoxDecoration &&
+        (widget.decoration as BoxDecoration).color == colors.accentSoft;
+
+    final monthPill = find.byWidgetPredicate(hasAccentSoft);
+    expect(monthPill, findsOneWidget);
+    expect(
+      find.descendant(of: monthPill, matching: find.text('${today.day}')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip(l10n.diary.calendarYearView));
+    await tester.pumpAndSettle();
+    final yearPill = find.byWidgetPredicate(hasAccentSoft);
+    expect(yearPill, findsOneWidget);
+    expect(
+      find.descendant(of: yearPill, matching: find.text('${today.day}')),
+      findsOneWidget,
+    );
+  });
 }

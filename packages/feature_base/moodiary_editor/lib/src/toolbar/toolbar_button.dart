@@ -28,25 +28,26 @@ class ToolbarIconButton extends StatelessWidget {
     final (background, foreground) = switch (tone) {
       _ when onTap == null => (
         null,
-        colors.onSurface.withValues(
-          alpha: context.theme.states.disabledOpacity,
-        ),
+        colors.text.withValues(alpha: context.theme.states.disabledOpacity),
       ),
       .on || .active => (
         panelSelectedColor(context),
         panelSelectedForeground(context),
       ),
-      .plain => (null, colors.onSurface),
+      .plain => (null, colors.text),
     };
     return Semantics(
       button: true,
       selected: tone != .plain,
+      enabled: onTap != null,
+      onTap: onTap,
       label: tooltip,
       excludeSemantics: true,
-      child: Tooltip(
+      child: MTooltip(
         message: tooltip,
         excludeFromSemantics: true,
         child: MInkWell(
+          semanticButton: false,
           onTap: onTap,
           enabled: onTap != null,
           borderRadius: .circular(context.theme.radii.sm),
@@ -83,9 +84,7 @@ class ToolbarLabelButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
-    final foreground = pressed
-        ? panelSelectedForeground(context)
-        : colors.onSurface;
+    final foreground = pressed ? panelSelectedForeground(context) : colors.text;
     return MInkWell(
       onTap: onTap,
       borderRadius: .circular(context.theme.radii.sm),
@@ -136,16 +135,18 @@ class ToolbarNameChip extends StatelessWidget {
     final named = label.isNotEmpty;
     final foreground = named
         ? panelSelectedForeground(context)
-        : colors.onSurfaceVariant;
+        : colors.textMuted;
     return Semantics(
       button: true,
       label: named ? label : placeholder,
       hint: tooltip,
+      onTap: onTap,
       excludeSemantics: true,
-      child: Tooltip(
+      child: MTooltip(
         message: tooltip,
         excludeFromSemantics: true,
         child: MInkWell(
+          semanticButton: false,
           onTap: onTap,
           borderRadius: .circular(context.theme.radii.sm),
           child: Container(
@@ -187,11 +188,7 @@ class ToolbarDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 20,
-      child: VerticalDivider(
-        width: margin * 2 + 1,
-        thickness: 1,
-        color: context.theme.colors.outlineVariant,
-      ),
+      child: MDivider.vertical(space: margin * 2 + 1),
     );
   }
 }
@@ -206,7 +203,7 @@ class ToolbarContextGroup extends StatelessWidget {
     return Container(
       padding: const .all(2),
       decoration: BoxDecoration(
-        color: panelGroupColor(context),
+        color: context.theme.colors.fill,
         borderRadius: .circular(context.theme.radii.md),
       ),
       child: Row(mainAxisSize: .min, spacing: 2, children: children),

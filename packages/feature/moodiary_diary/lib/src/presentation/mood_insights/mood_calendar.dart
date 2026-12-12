@@ -99,9 +99,12 @@ class MoodCalendar extends StatelessWidget {
         label: description,
         selected: selectedDay,
         button: true,
-        child: Tooltip(
+        child: MTooltip(
           message: description,
+          excludeFromSemantics: true,
           child: MInkWell(
+            semanticButton: false,
+            enabled: !future,
             borderRadius: radius,
             onTap: future ? null : () => onSelected(date),
             child: Container(
@@ -109,9 +112,9 @@ class MoodCalendar extends StatelessWidget {
                 color: future ? null : level?.colorOf(context),
                 borderRadius: radius,
                 border: selectedDay
-                    ? Border.all(color: colors.onSurface, width: 1.6)
+                    ? Border.all(color: colors.text, width: 1.6)
                     : date == today
-                    ? Border.all(color: colors.outline, width: 1.2)
+                    ? Border.all(color: colors.border, width: 1.2)
                     : null,
               ),
               child: Center(
@@ -120,13 +123,12 @@ class MoodCalendar extends StatelessWidget {
                   children: [
                     Text(
                       '${date.day}',
-                      style: context.theme.typography.labelMedium.onSurface
-                          .copyWith(
-                            color: future
-                                ? colors.outlineVariant
-                                : level?.textColorOf(context) ?? colors.outline,
-                            fontFeatures: const [.tabularFigures()],
-                          ),
+                      style: context.theme.typography.labelMedium.text.copyWith(
+                        color: future
+                            ? colors.divider
+                            : level?.textColorOf(context) ?? colors.textMuted,
+                        fontFeatures: const [.tabularFigures()],
+                      ),
                     ),
                     if (info != null && level == null && !future)
                       Container(
@@ -134,7 +136,7 @@ class MoodCalendar extends StatelessWidget {
                         height: 4,
                         margin: const .only(top: 2),
                         decoration: BoxDecoration(
-                          color: colors.outline,
+                          color: colors.border,
                           shape: .circle,
                         ),
                       ),
@@ -160,7 +162,7 @@ class MoodWeekdayHeader extends StatelessWidget {
           child: Center(
             child: Text(
               TimeFormat.weekdayNarrow(DateTime(2026, 10, 18 + i)),
-              style: context.theme.typography.labelSmall.onSurfaceVariant,
+              style: context.theme.typography.labelSmall.textMuted,
             ),
           ),
         ),

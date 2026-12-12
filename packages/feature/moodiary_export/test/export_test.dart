@@ -779,7 +779,7 @@ void main() {
           .firstWhere((widget) => widget.decoration is BoxDecoration);
       expect(
         (chip.decoration! as BoxDecoration).color?.withValues(alpha: 1),
-        MoodPalette.blueOrange.color(.awful, theme.colorScheme),
+        MoodPalette.blueOrange.color(.awful, theme.colors),
       );
       Future<Uint8List> render(MoodPalette palette) async {
         final preview = await ImageComposer.renderBands(

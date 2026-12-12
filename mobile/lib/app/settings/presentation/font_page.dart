@@ -18,33 +18,28 @@ class FontPage extends ConsumerStatefulWidget {
 class _FontPageState extends ConsumerState<FontPage> {
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
     final currentFamily = ref.watch(kvValueProvider(MoodiaryKVs.customFont));
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.app.fontTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.app.fontTitle)),
       body: ListView(
         padding: const .all(8),
         children: [
-          SettingTitleTile(
+          MListHeader(
             title: context.l10n.app.fontTitle,
             subtitle: context.l10n.app.fontImportSubtitle,
           ),
-          Card.filled(
-            color: scheme.surfaceContainerLow,
-            margin: .zero,
+          MSurface(
             child: Padding(
               padding: const .symmetric(vertical: 16),
               child: _FontPicker(currentFamily: currentFamily),
             ),
           ),
           const SizedBox(height: 4),
-          SettingTitleTile(
+          MListHeader(
             title: context.l10n.app.fontPreview,
             subtitle: context.l10n.app.fontPreviewSubtitle,
           ),
-          Card.filled(
-            color: scheme.surfaceContainerLow,
-            margin: .zero,
+          MSurface(
             child: Padding(
               padding: const .all(16),
               child: _Preview(fontFamily: currentFamily),
@@ -158,11 +153,9 @@ class _FontCard extends StatelessWidget {
             curve: Curves.easeOut,
             decoration: BoxDecoration(
               borderRadius: AppBorderRadius.mediumBorderRadius,
-              color: selected
-                  ? scheme.secondaryContainer
-                  : scheme.surfaceContainerHigh,
+              color: selected ? scheme.selected : scheme.fill,
               border: .all(
-                color: selected ? scheme.primary : Colors.transparent,
+                color: scheme.accentText.withValues(alpha: selected ? 1 : 0),
                 width: 2,
               ),
             ),
@@ -179,12 +172,8 @@ class _FontCard extends StatelessWidget {
                                       .theme
                                       .typography
                                       .headlineMedium
-                                      .onSecondaryContainer
-                                : context
-                                      .theme
-                                      .typography
-                                      .headlineMedium
-                                      .onSurface)
+                                      .onSelected
+                                : context.theme.typography.headlineMedium.text)
                             .copyWith(
                               fontFamily: family.isEmpty ? null : family,
                             ),
@@ -193,18 +182,13 @@ class _FontCard extends StatelessWidget {
                 if (isVariable)
                   Positioned(
                     top: 4,
+                    left: 4,
                     right: 4,
-                    child: Container(
-                      padding: const .symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: scheme.tertiary,
-                        borderRadius: .circular(999),
-                      ),
-                      child: Text(
-                        context.l10n.app.fontVariable,
-                        textScaler: .noScaling,
-                        style: context.theme.typography.labelSmall.onTertiary
-                            .copyWith(fontSize: 10),
+                    child: Align(
+                      alignment: .centerRight,
+                      child: MTag(
+                        label: context.l10n.app.fontVariable,
+                        tone: .inverse,
                       ),
                     ),
                   ),
@@ -219,8 +203,8 @@ class _FontCard extends StatelessWidget {
             child: AdaptiveText(
               label,
               style: selected
-                  ? context.theme.typography.labelSmall.emphasized.primary
-                  : context.theme.typography.labelSmall.onSurfaceVariant,
+                  ? context.theme.typography.labelSmall.emphasized.text
+                  : context.theme.typography.labelSmall.textMuted,
               maxWidth: 72,
             ),
           ),
@@ -249,12 +233,12 @@ class _AddFontCard extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: AppBorderRadius.mediumBorderRadius,
-              color: scheme.surfaceContainerHigh,
+              color: scheme.fill,
             ),
             width: 72,
             height: 72,
             child: Center(
-              child: Icon(LucideIcons.plus, color: scheme.onSurfaceVariant),
+              child: Icon(LucideIcons.plus, color: scheme.textMuted),
             ),
           ),
         ),
@@ -264,7 +248,7 @@ class _AddFontCard extends StatelessWidget {
           child: Center(
             child: AdaptiveText(
               context.l10n.app.fontAdd,
-              style: context.theme.typography.labelSmall.onSurfaceVariant,
+              style: context.theme.typography.labelSmall.textMuted,
               maxWidth: 72,
             ),
           ),
@@ -284,23 +268,18 @@ class _Preview extends StatelessWidget {
     final theme = context.theme;
     final family = fontFamily.isEmpty ? null : fontFamily;
     final font = MuiFontConfig(family: family, wghtAxis: theme.font.wghtAxis);
-    final typography = MuiTypography(
-      buildTextTheme(font, theme.colors.onSurface),
-      theme.colors,
-      theme.onMedia,
-      font,
-    );
+    final typography = theme.typography.copyWith(font: font);
     return Column(
       crossAxisAlignment: .start,
       children: [
         Text(
           context.l10n.app.fontPreviewTitle,
-          style: typography.titleLarge.onSurface.copyWith(height: 2),
+          style: typography.titleLarge.text.copyWith(height: 2),
         ),
         const SizedBox(height: 8),
         Text(
           context.l10n.app.fontPreviewText,
-          style: typography.bodyMedium.onSurface.copyWith(height: 2),
+          style: typography.bodyMedium.text.copyWith(height: 2),
         ),
       ],
     );

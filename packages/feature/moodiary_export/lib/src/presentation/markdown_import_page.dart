@@ -33,13 +33,13 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.export.importTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.export.importTitle)),
       body: ListView(
         padding: const .symmetric(horizontal: 8, vertical: 8),
         children: [_fileSection(), const SizedBox(height: 4), _specSection()],
       ),
-      bottomNavigationBar: _actionBar(),
+      bottomBar: _actionBar(),
     );
   }
 
@@ -50,13 +50,11 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        SettingTitleTile(title: l10n.export.importSectionFile),
-        Card.filled(
-          color: theme.colors.surfaceContainerLow,
-          margin: .zero,
+        MListHeader(title: l10n.export.importSectionFile),
+        MSurface(
           child: Column(
             children: [
-              SettingListTile(
+              MListTile(
                 isFirst: true,
                 isLast: true,
                 title: l10n.export.importPickFile,
@@ -68,12 +66,12 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
                     if (_scanning)
                       Text(
                         l10n.export.importScanning,
-                        style: theme.typography.bodySmall.onSurfaceVariant,
+                        style: theme.typography.bodySmall.textMuted,
                       )
                     else if (count != null)
                       Text(
                         l10n.export.importDetected(count: count),
-                        style: theme.typography.bodySmall.onSurfaceVariant,
+                        style: theme.typography.bodySmall.textMuted,
                       ),
                     const Icon(LucideIcons.chevronRight),
                   ],
@@ -90,8 +88,8 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
   Widget _specSection() {
     final l10n = context.l10n;
     final theme = context.theme;
-    final body = theme.typography.bodyMedium.onSurface;
-    final mono = theme.typography.bodySmall.onSurfaceVariant.copyWith(
+    final body = theme.typography.bodyMedium.text;
+    final mono = theme.typography.bodySmall.textMuted.copyWith(
       fontFamily: 'monospace',
       fontFamilyFallback: const ['Menlo', 'Courier New', 'monospace'],
       height: 1.5,
@@ -105,10 +103,8 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        SettingTitleTile(title: l10n.export.importSpec),
-        Card.filled(
-          color: theme.colors.surfaceContainerLow,
-          margin: .zero,
+        MListHeader(title: l10n.export.importSpec),
+        MSurface(
           child: Padding(
             padding: const .fromLTRB(16, 14, 16, 16),
             child: Column(
@@ -130,7 +126,7 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
                   width: double.infinity,
                   padding: const .symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
-                    color: theme.colors.surfaceContainerHigh,
+                    color: theme.colors.fill,
                     borderRadius: .circular(10),
                   ),
                   child: Text(l10n.export.importSpecExample, style: mono),
@@ -184,24 +180,18 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
           if (_running && _progress != null) _progressBar(_progress!, l10n),
           SizedBox(
             height: 52,
-            child: FilledButton.icon(
+            child: MButton(
+              label: _running
+                  ? l10n.common.cancel
+                  : (count == 0
+                        ? l10n.export.importPickFile
+                        : l10n.export.importRunButton(count: count)),
               onPressed: _running
                   ? _cancelRun
                   : (count == 0 || _scanning ? null : _run),
               icon: _running
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const MSpinner(size: MSpinner.sm)
                   : const Icon(LucideIcons.fileInput, size: 18),
-              label: Text(
-                _running
-                    ? l10n.common.cancel
-                    : (count == 0
-                          ? l10n.export.importPickFile
-                          : l10n.export.importRunButton(count: count)),
-              ),
             ),
           ),
         ],
@@ -219,16 +209,10 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
           Text(
             l10n.export.importProgress(done: done, total: total),
             textAlign: .center,
-            style: context.theme.typography.bodySmall.onSurfaceVariant,
+            style: context.theme.typography.bodySmall.textMuted,
           ),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: .circular(3),
-            child: LinearProgressIndicator(
-              minHeight: 4,
-              value: total == 0 ? null : done / total,
-            ),
-          ),
+          MProgressBar(value: total == 0 ? null : done / total),
         ],
       ),
     );

@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
-import 'panel_parts.dart';
 import 'toolbar_button.dart';
 
 const _minPercent = 25;
@@ -23,9 +22,9 @@ class FloatingCard extends StatelessWidget {
       child: Container(
         padding: padding,
         decoration: BoxDecoration(
-          color: panelGroupColor(context),
+          color: theme.colors.raised,
           borderRadius: .circular(theme.radii.lg),
-          border: Border.all(color: theme.colors.surfaceContainerHighest),
+          border: Border.all(color: theme.colors.border),
           boxShadow: theme.elevations.low,
         ),
         child: child,
@@ -46,8 +45,8 @@ class PopoverHeader extends StatelessWidget {
     final role = context.theme.typography.labelLarge;
     return Row(
       children: [
-        Expanded(child: Text(title, style: role.withColor(colors.onSurface))),
-        Text(value, style: role.withColor(colors.onSurfaceVariant).tabular),
+        Expanded(child: Text(title, style: role.withColor(colors.text))),
+        Text(value, style: role.withColor(colors.textMuted).tabular),
       ],
     );
   }
@@ -80,14 +79,14 @@ class LinkBar extends StatelessWidget {
         child: Row(
           spacing: 4,
           children: [
-            Icon(LucideIcons.link, size: 18, color: colors.onSurfaceVariant),
+            Icon(LucideIcons.link, size: 18, color: colors.textMuted),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
                 href.replaceFirst(RegExp(r'^[a-zA-Z][\w+.-]*://'), ''),
                 maxLines: 1,
                 overflow: .ellipsis,
-                style: context.theme.typography.bodyMedium.onSurfaceVariant,
+                style: context.theme.typography.bodyMedium.textMuted,
               ),
             ),
             ToolbarIconButton(
@@ -192,7 +191,7 @@ class _WidthPickerState extends State<WidthPicker> {
         selected: shown == percent,
         onTap: () => _pick(percent),
         semanticLabel: percent == null ? t.originalSize : label,
-        child: MSegmentText(label, style: typo.labelLarge.onSurface),
+        child: MSegmentText(label, style: typo.labelLarge.text),
       );
     }
 
@@ -212,6 +211,7 @@ class _WidthPickerState extends State<WidthPicker> {
           onIncrease: () => _step(1),
           onDecrease: () => _step(-1),
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: .opaque,
             onTapUp: (d) {
               _preview(at(d.localPosition));
@@ -227,31 +227,10 @@ class _WidthPickerState extends State<WidthPicker> {
             child: SizedBox(
               height: 40,
               child: Center(
-                child: IgnorePointer(
-                  child: ExcludeSemantics(
-                    child: SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        trackHeight: 3,
-                        activeTrackColor: colors.primary,
-                        inactiveTrackColor: colors.surfaceContainerHighest,
-                        thumbColor: colors.primary,
-                        trackShape: const RoundedRectSliderTrackShape(),
-                        thumbShape: const RoundSliderThumbShape(
-                          enabledThumbRadius: 7,
-                          elevation: 0,
-                          pressedElevation: 0,
-                        ),
-                        overlayShape: SliderComponentShape.noOverlay,
-                      ),
-                      child: Slider(
-                        value: value.toDouble(),
-                        min: _minPercent.toDouble(),
-                        max: _maxPercent.toDouble(),
-                        padding: .zero,
-                        onChanged: (_) {},
-                      ),
-                    ),
-                  ),
+                child: MSlider.compact(
+                  value: value.toDouble(),
+                  min: _minPercent.toDouble(),
+                  max: _maxPercent.toDouble(),
                 ),
               ),
             ),
@@ -282,7 +261,7 @@ class _WidthPickerState extends State<WidthPicker> {
                   Expanded(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: colors.surfaceContainerLow,
+                        color: colors.fillSubtle,
                         borderRadius: .circular(context.theme.radii.sm),
                       ),
                       child: segment(percent),

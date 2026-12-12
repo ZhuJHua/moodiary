@@ -1,0 +1,553 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
+import 'package:flutter/services.dart';
+import 'package:mui/mui.dart';
+import 'package:mui/src/components/text/selection_controls.dart';
+import 'package:mui/src/components/text/selection_magnifier.dart';
+
+enum MFieldVariant { filled, plain }
+
+class MField extends StatefulWidget {
+  final TextEditingController? controller;
+  final String? label;
+  final String? hintText;
+  final String? errorText;
+  final bool enabled;
+  final bool readOnly;
+  final bool obscureText;
+  final bool autofocus;
+  final int? maxLength;
+  final int? maxLines;
+  final bool expands;
+  final double? minHeight;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final List<TextInputFormatter>? inputFormatters;
+  final Iterable<String>? autofillHints;
+  final FocusNode? focusNode;
+  final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged;
+  final Widget? leading;
+  final Widget? trailing;
+  final String? suffixText;
+  final MFieldVariant variant;
+  final bool showClear;
+  final EdgeInsetsGeometry? contentPadding;
+
+  const MField({
+    super.key,
+    this.controller,
+    this.label,
+    this.hintText,
+    this.errorText,
+    this.enabled = true,
+    this.readOnly = false,
+    this.obscureText = false,
+    this.autofocus = false,
+    this.maxLength,
+    this.maxLines = 1,
+    this.expands = false,
+    this.minHeight,
+    this.keyboardType,
+    this.textInputAction,
+    this.inputFormatters,
+    this.autofillHints,
+    this.focusNode,
+    this.onSubmitted,
+    this.onChanged,
+    this.leading,
+    this.trailing,
+    this.suffixText,
+    this.variant = MFieldVariant.filled,
+    this.showClear = true,
+    this.contentPadding,
+  }) : assert(
+         !expands || maxLines == null,
+         'expands and maxLines are mutually exclusive: when expands is true, '
+         'the parent height determines the line count',
+       );
+
+  @override
+  State<MField> createState() => _MFieldState();
+}
+
+class _MFieldState extends State<MField>
+    implements TextSelectionGestureDetectorBuilderDelegate {
+  @override
+  final editableTextKey = GlobalKey<EditableTextState>();
+  late final _gestures = TextSelectionGestureDetectorBuilder(delegate: this);
+  static final _controls = MTextSelectionControls();
+  TextEditingController? _localController;
+  FocusNode? _localFocus;
+  bool _hovered = false;
+  bool _focusWithin = false;
+  bool _showHandles = false;
+  late bool _obscured = widget.obscureText;
+  late String _lastText = _controller.text;
+
+  TextEditingController get _controller =>
+      widget.controller ?? (_localController ??= TextEditingController());
+  FocusNode get _focus => widget.focusNode ?? (_localFocus ??= FocusNode());
+  bool get _expands => widget.expands && !widget.obscureText;
+  int? get _maxLines => widget.obscureText ? 1 : widget.maxLines;
+  @override
+  bool get forcePressEnabled => context.theme.platform == TargetPlatform.iOS;
+  @override
+  bool get selectionEnabled => widget.enabled;
+
+  void _handleFieldChange() {
+    if (!mounted) return;
+    final text = _controller.text;
+    final staleToolbar = text != _lastText || !_controller.selection.isValid;
+    _lastText = text;
+    if (staleToolbar) {
+      if (SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) editableTextKey.currentState?.hideToolbar(false);
+        });
+      } else {
+        editableTextKey.currentState?.hideToolbar(false);
+      }
+    }
+    setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_handleFieldChange);
+    _focus.addListener(_handleFieldChange);
+  }
+
+  @override
+  void didUpdateWidget(MField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      (oldWidget.controller ?? _localController)?.removeListener(
+        _handleFieldChange,
+      );
+      if (widget.controller == null) {
+        _localController = TextEditingController.fromValue(
+          oldWidget.controller!.value,
+        );
+      } else {
+        _localController?.dispose();
+        _localController = null;
+      }
+      _controller.addListener(_handleFieldChange);
+      _lastText = _controller.text;
+    }
+    if (oldWidget.focusNode != widget.focusNode) {
+      (oldWidget.focusNode ?? _localFocus)?.removeListener(_handleFieldChange);
+      if (widget.focusNode != null) {
+        final obsolete = _localFocus;
+        _localFocus = null;
+        if (obsolete != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            obsolete.dispose();
+          });
+        }
+      }
+      _focus.addListener(_handleFieldChange);
+    }
+    if (oldWidget.obscureText != widget.obscureText) {
+      _obscured = widget.obscureText;
+    }
+    if (widget.readOnly &&
+        !oldWidget.readOnly &&
+        _controller.selection.isCollapsed) {
+      _showHandles = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    (widget.controller ?? _localController)?.removeListener(_handleFieldChange);
+    (widget.focusNode ?? _localFocus)?.removeListener(_handleFieldChange);
+    _localController?.dispose();
+    _localFocus?.dispose();
+    super.dispose();
+  }
+
+  void _selectionChanged(
+    TextSelection selection,
+    SelectionChangedCause? cause,
+  ) {
+    final platform = context.theme.platform;
+    final desktop = platform.isDesktop;
+    final allowCollapsed =
+        !desktop &&
+        !platform.isApple &&
+        !widget.readOnly &&
+        (_controller.text.isNotEmpty ||
+            cause == SelectionChangedCause.longPress);
+    final show =
+        widget.enabled &&
+        !(desktop && cause == null) &&
+        _gestures.shouldShowSelectionToolbar &&
+        _gestures.shouldShowSelectionHandles &&
+        cause != SelectionChangedCause.keyboard &&
+        (!selection.isCollapsed || allowCollapsed);
+    if (show != _showHandles) setState(() => _showHandles = show);
+    if (cause == SelectionChangedCause.longPress) {
+      editableTextKey.currentState!.bringIntoView(selection.extent);
+    } else if (cause == SelectionChangedCause.drag && desktop) {
+      editableTextKey.currentState!.hideToolbar();
+    }
+  }
+
+  void _handleSelectionHandleTapped() {
+    if (_controller.selection.isCollapsed) {
+      editableTextKey.currentState?.toggleToolbar();
+    }
+  }
+
+  void _requestKeyboard() {
+    if (!_controller.selection.isValid) {
+      _controller.selection = TextSelection.collapsed(
+        offset: _controller.text.length,
+      );
+    }
+    editableTextKey.currentState!.requestKeyboard();
+  }
+
+  // EditableText rebuilds its selection overlay when this changes identity.
+  static Widget _contextMenu(BuildContext _, EditableTextState state) =>
+      MTextSelectionMenu.editable(state);
+
+  Widget _editable(MuiThemeData theme) {
+    final platform = theme.platform;
+    final apple = platform.isApple;
+    final pointer = theme.density.mode == MuiDensityMode.pointer;
+    final style = theme.typography.bodyLarge.text;
+    final selectionColor = theme.colors.selection;
+    return Semantics(
+      label: widget.label ?? widget.hintText,
+      enabled: widget.enabled,
+      maxValueLength: (widget.maxLength ?? 0) > 0 ? widget.maxLength : null,
+      currentValueLength: (widget.maxLength ?? 0) > 0
+          ? _controller.text.characters.length
+          : null,
+      onTap: widget.enabled ? _requestKeyboard : null,
+      onFocus: widget.enabled
+          ? () {
+              if (!_focus.canRequestFocus) return;
+              if (_focus.hasFocus) {
+                editableTextKey.currentState!.requestKeyboard();
+              } else {
+                _focus.requestFocus();
+              }
+            }
+          : null,
+      onDidGainAccessibilityFocus:
+          defaultTargetPlatform.isDesktop && widget.enabled
+          ? _focus.requestFocus
+          : null,
+      onDidLoseAccessibilityFocus:
+          defaultTargetPlatform.isDesktop && widget.enabled
+          ? _focus.unfocus
+          : null,
+      child: MComposingScope(
+        isComposing: () {
+          final range = _controller.value.composing;
+          return range.isValid && !range.isCollapsed;
+        },
+        child: EditableText(
+          key: editableTextKey,
+          groupId: this,
+          controller: _controller,
+          focusNode: _focus,
+          autofocus: widget.autofocus && widget.enabled,
+          readOnly: widget.readOnly || !widget.enabled,
+          obscureText: _obscured,
+          style: style,
+          maxLines: _maxLines,
+          minLines: _expands ? null : 1,
+          expands: _expands,
+          keyboardType: widget.keyboardType,
+          keyboardAppearance: theme.brightness,
+          textInputAction:
+              widget.textInputAction ?? (_maxLines == 1 ? .done : .newline),
+          autofillHints: widget.enabled && !widget.readOnly
+              ? widget.autofillHints
+              : null,
+          inputFormatters: [
+            ...?widget.inputFormatters,
+            if (widget.maxLength case final limit?)
+              LengthLimitingTextInputFormatter(
+                limit,
+                maxLengthEnforcement:
+                    LengthLimitingTextInputFormatter.getDefaultMaxLengthEnforcement(
+                      platform,
+                    ),
+              ),
+          ],
+          onChanged: widget.onChanged,
+          onSubmitted: widget.onSubmitted,
+          cursorOpacityAnimates: !MediaQuery.disableAnimationsOf(context),
+          cursorWidth: pointer ? 1.5 : 2,
+          cursorHeight: pointer ? style.fontSize! * 1.15 : null,
+          cursorRadius: const Radius.circular(2),
+          cursorColor: theme.colors.accentText,
+          backgroundCursorColor: theme.colors.textMuted,
+          paintCursorAboveText: apple,
+          cursorOffset: apple
+              ? Offset(-2 / MediaQuery.devicePixelRatioOf(context), 0)
+              : null,
+          autocorrectionTextRectColor: platform == TargetPlatform.iOS
+              ? selectionColor
+              : null,
+          selectionColor: _focus.hasFocus ? selectionColor : null,
+          selectionControls: _controls,
+          showSelectionHandles: widget.enabled && _showHandles,
+          onSelectionChanged: _selectionChanged,
+          onSelectionHandleTapped: _handleSelectionHandleTapped,
+          magnifierConfiguration: mTextMagnifierConfiguration,
+          contextMenuBuilder: _contextMenu,
+          rendererIgnoresPointer: true,
+          mouseCursor: MouseCursor.defer,
+        ),
+      ),
+    );
+  }
+
+  Widget? _trailing(bool pointer) {
+    if (widget.trailing != null) return widget.trailing;
+    if (!widget.enabled) return null;
+    if (widget.obscureText) {
+      return MIconButton(
+        size: .sm,
+        icon: Icon(_obscured ? LucideIcons.eyeOff : LucideIcons.eye, size: 18),
+        tooltip: _obscured
+            ? context.muiL10n.showPassword
+            : context.muiL10n.hidePassword,
+        onPressed: () => setState(() => _obscured = !_obscured),
+      );
+    }
+    if (widget.readOnly ||
+        !widget.showClear ||
+        _controller.text.isEmpty ||
+        (pointer && !_hovered && !_focusWithin)) {
+      return null;
+    }
+    return MIconButton(
+      size: .sm,
+      icon: const Icon(LucideIcons.x, size: 18),
+      tooltip: context.muiL10n.clearText,
+      onPressed: () {
+        _controller.clear();
+        widget.onChanged?.call('');
+      },
+    );
+  }
+
+  Widget _frame(BuildContext context) {
+    final theme = context.theme;
+    final density = theme.density;
+    final pointer = density.mode == MuiDensityMode.pointer;
+    final plain = widget.variant == MFieldVariant.plain;
+    final single = _maxLines == 1;
+    final minHeight = single && !plain
+        ? widget.minHeight ?? density.fieldMin
+        : 0.0;
+    final trailing = _trailing(pointer);
+    final horizontal = pointer ? 12.0 : 16.0;
+    final lineStyle = theme.typography.bodyLarge.text;
+    final defaultVertical = pointer ? 4.0 : 13.0;
+    final vertical = single
+        ? ((minHeight - lineStyle.fontSize! * (lineStyle.height ?? 1)) / 2)
+              .clamp(0.0, defaultVertical)
+        : defaultVertical;
+    final padding =
+        widget.contentPadding ??
+        (plain
+            ? EdgeInsets.zero
+            : EdgeInsetsDirectional.fromSTEB(
+                widget.leading == null ? horizontal : 0,
+                vertical,
+                trailing == null ? horizontal : 0,
+                vertical,
+              ));
+    final filled = !plain;
+    final hovering = filled && _hovered && widget.enabled && !_focus.hasFocus;
+    final radius = BorderRadius.circular(MuiRadius.forHeight(density.fieldMin));
+    final BoxBorder? border;
+    if (!filled) {
+      border = null;
+    } else if (_focus.hasFocus) {
+      border = Border.all(
+        color: widget.errorText == null
+            ? theme.colors.focus
+            : theme.colors.danger.border,
+        width: theme.borders.focusRing,
+      );
+    } else if (widget.errorText != null) {
+      border = Border.all(
+        color: theme.colors.danger.border,
+        width: theme.borders.thin,
+      );
+    } else if (hovering) {
+      border = Border.all(
+        color: theme.colors.borderHover,
+        width: theme.borders.thin,
+      );
+    } else {
+      border = null;
+    }
+    final showHint = _controller.text.isEmpty && widget.hintText != null;
+    final suffixVisible =
+        _controller.text.isNotEmpty || (widget.enabled && _focus.hasFocus);
+    Widget input = Stack(
+      fit: _expands ? StackFit.expand : StackFit.loose,
+      alignment: single
+          ? AlignmentDirectional.centerStart
+          : AlignmentDirectional.topStart,
+      children: [
+        _editable(theme),
+        if (showHint)
+          IgnorePointer(
+            child: ExcludeSemantics(
+              child: Text(
+                widget.hintText!,
+                maxLines: _maxLines,
+                overflow: TextOverflow.clip,
+                style: theme.typography.bodyLarge.textMuted,
+              ),
+            ),
+          ),
+      ],
+    );
+    if (widget.suffixText case final suffix?) {
+      final editor = input;
+      input = LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            Expanded(child: editor),
+            IgnorePointer(
+              ignoring: !suffixVisible,
+              child: Opacity(
+                opacity: suffixVisible ? 1 : 0,
+                child: ConstrainedBox(
+                  constraints: constraints.loosen(),
+                  child: Text(
+                    suffix,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.bodyLarge.textMuted,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    Widget slot(Widget child) => MPointerFocus(
+      enabled: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minWidth: density.fieldMin),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: IconTheme.merge(
+            data: IconThemeData(color: theme.colors.textMuted, size: 18),
+            child: child,
+          ),
+        ),
+      ),
+    );
+    final box = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(borderRadius: radius, border: border),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: filled
+              ? (hovering ? theme.colors.fillHover : theme.colors.fill)
+              : null,
+          borderRadius: radius,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: minHeight),
+          child: Row(
+            children: [
+              if (widget.leading case final leading?) slot(leading),
+              Expanded(
+                child: Padding(padding: padding, child: input),
+              ),
+              if (trailing != null) slot(trailing),
+            ],
+          ),
+        ),
+      ),
+    );
+    return MouseRegion(
+      cursor: widget.enabled
+          ? SystemMouseCursors.text
+          : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: TextFieldTapRegion(
+        groupId: this,
+        child: ExcludeFocus(
+          excluding: !widget.enabled,
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            includeSemantics: false,
+            onFocusChange: (value) => setState(() => _focusWithin = value),
+            child: IgnorePointer(
+              ignoring: !widget.enabled,
+              child: _gestures.buildGestureDetector(
+                behavior: HitTestBehavior.translucent,
+                child: box,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final field = Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .stretch,
+      children: [
+        if (widget.label case final label?)
+          ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 4, bottom: 6),
+              child: Text(
+                label,
+                style: theme.typography.labelMedium.emphasized.textMuted,
+              ),
+            ),
+          ),
+        Flexible(
+          fit: _expands ? FlexFit.tight : FlexFit.loose,
+          child: _frame(context),
+        ),
+        if (widget.errorText case final error?)
+          Semantics(
+            liveRegion: true,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 4, top: 4),
+              child: Text(
+                error,
+                style: theme.typography.bodySmall.withColor(
+                  theme.colors.danger.text,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+    return Opacity(
+      opacity: widget.enabled ? 1 : theme.states.disabledOpacity,
+      child: field,
+    );
+  }
+}

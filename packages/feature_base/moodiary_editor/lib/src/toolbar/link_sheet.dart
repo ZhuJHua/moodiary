@@ -57,11 +57,13 @@ class _LinkSheetState extends State<_LinkSheet> {
   Widget build(BuildContext context) {
     final t = context.l10n.editor.toolbar;
     return MSheetScaffold<void>(
+      icon: LucideIcons.link,
       title: widget.href.isEmpty ? t.addLinkTitle : t.editLinkTitle,
       actions: [
-        MAction(label: context.l10n.common.cancel),
+        MAction(label: context.l10n.common.cancel, role: .cancel),
         MAction(
           label: context.l10n.common.ok,
+          role: .confirm,
           isPrimary: true,
           onPressed: _submit,
         ),
@@ -118,11 +120,13 @@ class _DividerLabelSheetState extends State<_DividerLabelSheet> {
   Widget build(BuildContext context) {
     final t = context.l10n.editor.toolbar;
     return MSheetScaffold<void>(
+      icon: LucideIcons.minus,
       title: t.dividerText,
       actions: [
-        MAction(label: context.l10n.common.cancel),
+        MAction(label: context.l10n.common.cancel, role: .cancel),
         MAction(
           label: context.l10n.common.ok,
+          role: .confirm,
           isPrimary: true,
           onPressed: _submit,
         ),
@@ -186,11 +190,13 @@ class _MediaNameSheetState extends State<_MediaNameSheet> {
   @override
   Widget build(BuildContext context) {
     return MSheetScaffold<void>(
+      icon: LucideIcons.pencilLine,
       title: context.l10n.editor.toolbar.rename,
       actions: [
-        MAction(label: context.l10n.common.cancel),
+        MAction(label: context.l10n.common.cancel, role: .cancel),
         MAction(
           label: context.l10n.common.ok,
+          role: .confirm,
           isPrimary: true,
           enabled: _valid,
           onPressed: _submit,

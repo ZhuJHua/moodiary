@@ -65,7 +65,7 @@ class CategoryPickerSheet extends ConsumerWidget {
                         ),
                   border: category == null
                       ? Border.all(
-                          color: context.theme.colors.outline,
+                          color: context.theme.colors.border,
                           width: 1.4,
                         )
                       : null,

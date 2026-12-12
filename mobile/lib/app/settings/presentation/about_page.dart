@@ -6,12 +6,8 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_mobile/app/settings/data/app_update_repository.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
+import 'package:moodiary_router/moodiary_router.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-const _legalese =
-    'Moodiary is free software licensed under the GNU Affero General Public '
-    'License v3.0. The licenses below cover the Dart, Rust and JavaScript '
-    'packages it is built on.';
 
 class AboutPage extends ConsumerStatefulWidget {
   const AboutPage({super.key});
@@ -103,78 +99,60 @@ class _AboutPageState extends ConsumerState<AboutPage> {
     final appVersion = _packageInfo == null
         ? '...'
         : '${_packageInfo!.version}+${_packageInfo!.buildNumber}';
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.app.about)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.app.about)),
       body: SingleChildScrollView(
         padding: const .all(16),
         child: Column(
           spacing: 32,
           children: [
             _LogoTitle(appVersion: appVersion, systemVersion: _systemVersion),
-            Card.filled(
-              color: scheme.surfaceContainerLow,
-              margin: .zero,
+            MSurface(
               child: Column(
                 children: [
                   if (Platform.isAndroid)
-                    SettingListTile(
+                    MListTile(
                       isFirst: true,
                       leading: Icon(
                         LucideIcons.refreshCw,
-                        color: scheme.onSurfaceVariant,
+                        color: scheme.textMuted,
                       ),
                       title: context.l10n.app.aboutCheckUpdate,
                       trailing: _checkingUpdate
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? const MSpinner()
                           : Icon(
                               LucideIcons.chevronRight,
-                              color: scheme.onSurfaceVariant,
+                              color: scheme.textMuted,
                             ),
                       onTap: _checkingUpdate ? null : _checkUpdate,
                     ),
-                  SettingListTile(
+                  MListTile(
                     isFirst: !Platform.isAndroid,
-                    leading: Icon(
-                      LucideIcons.code,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    leading: Icon(LucideIcons.code, color: scheme.textMuted),
                     title: context.l10n.app.aboutSource,
                     trailing: Icon(
                       LucideIcons.chevronRight,
-                      color: scheme.onSurfaceVariant,
+                      color: scheme.textMuted,
                     ),
                     onTap: () => _open('https://github.com/ZhuJHua/moodiary'),
                   ),
-                  SettingListTile(
-                    leading: Icon(
-                      LucideIcons.scale,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                  MListTile(
+                    leading: Icon(LucideIcons.scale, color: scheme.textMuted),
                     title: context.l10n.app.aboutLicenses,
                     trailing: Icon(
                       LucideIcons.chevronRight,
-                      color: scheme.onSurfaceVariant,
+                      color: scheme.textMuted,
                     ),
-                    onTap: () => showLicensePage(
-                      context: context,
-                      applicationName: 'Moodiary',
-                      applicationVersion: appVersion,
-                      applicationLegalese: _legalese,
-                    ),
+                    onTap: () =>
+                        LicensesRoute(version: appVersion).push(context),
                   ),
-                  SettingListTile(
+                  MListTile(
                     isLast: true,
-                    leading: Icon(
-                      LucideIcons.shield,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    leading: Icon(LucideIcons.shield, color: scheme.textMuted),
                     title: context.l10n.app.aboutPrivacy,
                     trailing: Icon(
                       LucideIcons.chevronRight,
-                      color: scheme.onSurfaceVariant,
+                      color: scheme.textMuted,
                     ),
                     onTap: () => _open(
                       LocaleSettings.currentLocale == AppLocale.zh
@@ -212,7 +190,7 @@ class _ReleaseNotes extends StatelessWidget {
       child: SingleChildScrollView(
         child: Text(
           _plainText,
-          style: context.theme.typography.bodyMedium.onSurfaceVariant,
+          style: context.theme.typography.bodyMedium.textMuted,
         ),
       ),
     );
@@ -236,9 +214,9 @@ class _LogoTitle extends StatelessWidget {
         Row(
           mainAxisAlignment: .center,
           children: [
-            Text(appVersion, style: theme.typography.labelSmall.primary),
-            const SizedBox(height: 10, child: VerticalDivider(thickness: 2)),
-            Text(systemVersion, style: theme.typography.labelSmall.onSurface),
+            Text(appVersion, style: theme.typography.labelSmall.text),
+            const SizedBox(height: 10, child: MDivider.vertical(space: 16)),
+            Text(systemVersion, style: theme.typography.labelSmall.text),
           ],
         ),
       ],
@@ -253,7 +231,7 @@ class _IcpFiling extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       '赣ICP备2022010939号-4A',
-      style: context.theme.typography.labelMedium.onSurfaceVariant,
+      style: context.theme.typography.labelMedium.textMuted,
     );
   }
 }

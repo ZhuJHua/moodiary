@@ -35,7 +35,7 @@ class DiaryEntryTile extends ConsumerWidget {
       padding: const .only(bottom: 8),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: colors.surfaceContainerLow,
+          color: colors.fillSubtle,
           borderRadius: .circular(14),
         ),
         child: MInkWell(
@@ -62,7 +62,7 @@ class DiaryEntryTile extends ConsumerWidget {
                       fit: .cover,
                       errorBuilder: (context, _, _) => SizedBox.square(
                         dimension: 44,
-                        child: ColoredBox(color: colors.surfaceContainerHigh),
+                        child: ColoredBox(color: colors.fill),
                       ),
                     ),
                   ),
@@ -87,11 +87,11 @@ class DiaryEntryTile extends ConsumerWidget {
                             Icon(
                               LucideIcons.paperclip,
                               size: 12,
-                              color: colors.outline,
+                              color: colors.textMuted,
                             ),
                             Text(
                               '$attachments',
-                              style: theme.typography.labelSmall.outline,
+                              style: theme.typography.labelSmall.textMuted,
                             ),
                             const SizedBox(width: 6),
                           ],
@@ -113,10 +113,7 @@ class DiaryEntryTile extends ConsumerWidget {
                                 category.categoryName,
                                 maxLines: 1,
                                 overflow: .ellipsis,
-                                style: theme
-                                    .typography
-                                    .labelSmall
-                                    .onSurfaceVariant,
+                                style: theme.typography.labelSmall.textMuted,
                               ),
                             ),
                             const SizedBox(width: 6),
@@ -125,7 +122,7 @@ class DiaryEntryTile extends ConsumerWidget {
                             showDate
                                 ? TimeFormat.compactDateTime(diary.time)
                                 : TimeFormat.clock(diary.time),
-                            style: theme.typography.labelSmall.outline,
+                            style: theme.typography.labelSmall.textMuted,
                           ),
                         ],
                       ),

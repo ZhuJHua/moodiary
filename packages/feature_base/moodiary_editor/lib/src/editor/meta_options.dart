@@ -57,10 +57,7 @@ class _MetaOptions extends StatelessWidget {
     void choose(VoidCallback action) => Navigator.of(context).pop(action);
     Widget divider() => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-      child: SizedBox(
-        height: 1,
-        child: ColoredBox(color: colors.outlineVariant),
-      ),
+      child: SizedBox(height: 1, child: ColoredBox(color: colors.divider)),
     );
     Widget item(
       String label,
@@ -72,54 +69,47 @@ class _MetaOptions extends StatelessWidget {
       String? trail,
     }) => Semantics(
       selected: active,
-      child: Material(
-        color: active ? colors.surfaceContainerHighest : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          onTap: () => choose(action),
-          borderRadius: BorderRadius.circular(12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                children: [
-                  Icon(
-                    icon,
-                    size: 18,
-                    color: danger
-                        ? colors.error
-                        : dim
-                        ? colors.onSurfaceVariant
-                        : colors.onSurface,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _textStyle(
-                        color: danger
-                            ? colors.error
-                            : dim
-                            ? colors.onSurfaceVariant
-                            : colors.onSurface,
-                        size: 14,
-                        weight: active ? FontWeight.w600 : FontWeight.w400,
-                      ),
+      child: MSurface(
+        color: active ? colors.selected : MColors.transparent,
+        onTap: () => choose(action),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 18,
+                  color: danger
+                      ? colors.danger.text
+                      : dim
+                      ? colors.textMuted
+                      : colors.text,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _textStyle(
+                      color: danger
+                          ? colors.danger.text
+                          : dim
+                          ? colors.textMuted
+                          : colors.text,
+                      size: 14,
+                      weight: active ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
-                  if (trail != null)
-                    Text(
-                      trail,
-                      style: _textStyle(
-                        color: colors.onSurfaceVariant,
-                        size: 12,
-                      ),
-                    ),
-                ],
-              ),
+                ),
+                if (trail != null)
+                  Text(
+                    trail,
+                    style: _textStyle(color: colors.textMuted, size: 12),
+                  ),
+              ],
             ),
           ),
         ),
@@ -144,56 +134,50 @@ class _MetaOptions extends StatelessWidget {
                       return Semantics(
                         selected: active,
                         button: true,
-                        child: Material(
-                          color: active
-                              ? colors.surfaceContainerHighest
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(12),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => choose(
-                              () => mood
-                                  ? config.onChangeMood?.call(value)
-                                  : config.onChangeWeather?.call(value),
-                            ),
-                            child: SizedBox(
-                              width: width,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 8,
-                                  horizontal: 2,
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (mood)
-                                      components.MoodGlyph(
-                                        mood: models.DiaryMood.values
-                                            .asNameMap()[value],
-                                        size: 30,
-                                      )
-                                    else
-                                      Icon(
-                                        components.qweatherIcon(value) ??
-                                            LucideIcons.cloud,
-                                        size: 22,
-                                        color: colors.onSurfaceVariant,
-                                      ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      option['label'] as String? ?? '',
-                                      style: _textStyle(
-                                        color: active
-                                            ? colors.onSurface
-                                            : colors.onSurfaceVariant,
-                                        size: 12,
-                                        weight: active
-                                            ? FontWeight.w600
-                                            : FontWeight.w400,
-                                      ),
+                        child: MSurface(
+                          color: active ? colors.selected : MColors.transparent,
+                          onTap: () => choose(
+                            () => mood
+                                ? config.onChangeMood?.call(value)
+                                : config.onChangeWeather?.call(value),
+                          ),
+                          child: SizedBox(
+                            width: width,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 8,
+                                horizontal: 2,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (mood)
+                                    components.MoodGlyph(
+                                      mood: models.DiaryMood.values
+                                          .asNameMap()[value],
+                                      size: 30,
+                                    )
+                                  else
+                                    Icon(
+                                      components.qweatherIcon(value) ??
+                                          LucideIcons.cloud,
+                                      size: 22,
+                                      color: colors.textMuted,
                                     ),
-                                  ],
-                                ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    option['label'] as String? ?? '',
+                                    style: _textStyle(
+                                      color: active
+                                          ? colors.text
+                                          : colors.textMuted,
+                                      size: 12,
+                                      weight: active
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -314,12 +298,8 @@ class _MetaOptions extends StatelessWidget {
         'place' => labels.place,
         _ => labels.removeTag,
       },
-      child: Material(
+      child: MSurface.floating(
         key: ValueKey('meta-$kind'),
-        color: colors.surfaceContainerHigh,
-        elevation: 8,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
         child: SizedBox(
           width: kind == 'mood'
               ? 300

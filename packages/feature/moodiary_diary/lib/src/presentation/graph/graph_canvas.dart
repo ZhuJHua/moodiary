@@ -529,12 +529,12 @@ class _GraphCanvasState extends State<GraphCanvas>
     _spotShader = RadialGradient(
       center: const Alignment(0, -0.15),
       radius: 0.95,
-      colors: [widget.palette.spotlight, Colors.transparent],
+      colors: [widget.palette.spotlight, MColors.transparent],
     ).createShader(rect);
     _vignetteShader = widget.palette.vignette.a > 0
         ? RadialGradient(
             radius: 0.78,
-            colors: [Colors.transparent, widget.palette.vignette],
+            colors: [MColors.transparent, widget.palette.vignette],
           ).createShader(rect)
         : null;
   }
@@ -542,7 +542,7 @@ class _GraphCanvasState extends State<GraphCanvas>
   @override
   Widget build(BuildContext context) {
     final dir = Directionality.of(context);
-    final template = context.theme.typography.labelSmall.onSurface;
+    final template = context.theme.typography.labelSmall.text;
     final factor = MediaQuery.textScalerOf(context).scale(11) / 11;
     if (_labelColor != widget.palette.label ||
         _labelDir != dir ||

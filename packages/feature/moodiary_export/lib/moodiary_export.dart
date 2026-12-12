@@ -21,17 +21,17 @@ export 'src/data/tiptap_to_ir.dart';
 export 'src/presentation/share_sheet.dart';
 
 List<RouteBase> exportRoutes() => [
-  GoRoute(path: ExportRoute.path, builder: (_, _) => const ExportPage()),
+  moodiaryRoute(path: ExportRoute.path, builder: (_, _) => const ExportPage()),
   // 路径不能改：app_lock_observer 里按字面量放行它。
-  GoRoute(
+  moodiaryRoute(
     path: ShareRoute.path,
     builder: (_, state) => ImageExportPage.fromRoute(state),
   ),
-  GoRoute(
+  moodiaryRoute(
     path: ImportMarkdownRoute.path,
     builder: (_, _) => const MarkdownImportPage(),
   ),
-  GoRoute(
+  moodiaryRoute(
     path: ExportFormatRoute.path,
     builder: (_, state) => FormatExportPage.fromRoute(state),
   ),

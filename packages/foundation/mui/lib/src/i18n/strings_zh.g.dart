@@ -43,14 +43,23 @@ class MuiLocalizationsData with BaseTranslations<MuiLocale, MuiLocalizationsData
 	/// zh: '删除'
 	String get remove => '删除';
 
+	/// zh: '清空输入'
+	String get clearText => '清空输入';
+
+	/// zh: '显示密码'
+	String get showPassword => '显示密码';
+
+	/// zh: '隐藏密码'
+	String get hidePassword => '隐藏密码';
+
 	/// zh: '返回'
 	String get back => '返回';
 
-	/// zh: '选择颜色'
-	String get colorPickerTitle => '选择颜色';
-
 	/// zh: '加载中'
 	String get toastLoading => '加载中';
+
+	/// zh: '已完成'
+	String get completed => '已完成';
 
 	/// zh: '成功'
 	String get toastSuccess => '成功';
@@ -66,6 +75,12 @@ class MuiLocalizationsData with BaseTranslations<MuiLocale, MuiLocalizationsData
 
 	/// zh: '输入'
 	String get input => '输入';
+
+	/// zh: '实况文本'
+	String get liveTextInput => '实况文本';
+
+	/// zh: '翻译'
+	String get translate => '翻译';
 
 	/// zh: '保存'
 	String get save => '保存';
@@ -87,4 +102,64 @@ class MuiLocalizationsData with BaseTranslations<MuiLocale, MuiLocalizationsData
 
 	/// zh: '已更新'
 	String get refreshComplete => '已更新';
+
+	/// zh: '日期'
+	String get date => '日期';
+
+	/// zh: '开始日期'
+	String get startDate => '开始日期';
+
+	/// zh: '结束日期'
+	String get endDate => '结束日期';
+
+	/// zh: '范围内'
+	String get inRange => '范围内';
+
+	/// zh: '今天'
+	String get today => '今天';
+
+	/// zh: '请输入允许范围内的有效日期'
+	String get invalidDate => '请输入允许范围内的有效日期';
+
+	/// zh: '结束日期早于开始日期'
+	String get reversedRange => '结束日期早于开始日期';
+
+	/// zh: '清除范围'
+	String get clearRange => '清除范围';
+
+	/// zh: '上个月'
+	String get previousMonth => '上个月';
+
+	/// zh: '下个月'
+	String get nextMonth => '下个月';
+
+	/// zh: '日历'
+	String get calendar => '日历';
+
+	/// zh: '小时'
+	String get hour => '小时';
+
+	/// zh: '分钟'
+	String get minute => '分钟';
+
+	/// zh: '请输入 00–23'
+	String get invalidHour => '请输入 00–23';
+
+	/// zh: '请输入 00–59'
+	String get invalidMinute => '请输入 00–59';
+
+	/// zh: '下一页'
+	String get nextPage => '下一页';
+
+	/// zh: '上一页'
+	String get previousPage => '上一页';
+
+	/// zh: '对话框'
+	String get dialogLabel => '对话框';
+
+	/// zh: '关闭'
+	String get modalBarrierDismissLabel => '关闭';
+
+	/// zh: '底部动作条'
+	String get bottomSheetLabel => '底部动作条';
 }

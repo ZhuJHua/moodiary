@@ -1,5 +1,6 @@
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/locale.dart';
+import 'package:moodiary_mobile/app/settings/presentation/widget/setting_choice_sheet.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
@@ -7,53 +8,31 @@ import 'package:mui/mui.dart';
 class LanguageDialog extends StatelessWidget {
   const LanguageDialog({super.key});
 
+  static Future<void> show(BuildContext context) =>
+      MSheet.show<Language>(context, builder: (_) => const LanguageDialog());
+
   @override
   Widget build(BuildContext context) {
-    final code = MoodiaryKVs.language.get() ?? Language.system.languageCode;
-    final current = Language.values.firstWhere(
-      (e) => e.languageCode == code,
-      orElse: () => Language.system,
-    );
-    return SimpleDialog(
-      title: Text(context.l10n.app.language),
-      children: [
-        for (final lang in Language.values)
-          _Option(
-            label: lang.label(context),
-            selected: current == lang,
-            onTap: () async {
-              MoodiaryKVs.language.set(lang.languageCode);
-              await applyStoredLanguage();
-              if (context.mounted) Navigator.of(context).pop();
-            },
+    final code = MoodiaryKVs.language.get();
+    return SettingChoiceSheet<Language>(
+      icon: LucideIcons.languages,
+      title: context.l10n.app.language,
+      selected: Language.values.firstWhere(
+        (language) => language.languageCode == code,
+        orElse: () => Language.system,
+      ),
+      options: [
+        for (final language in Language.values)
+          MSheetOption(
+            value: language,
+            label: language.label(context),
+            icon: LucideIcons.languages,
           ),
       ],
-    );
-  }
-}
-
-class _Option extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _Option({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SimpleDialogOption(
-      onPressed: onTap,
-      child: Row(
-        children: [
-          Icon(selected ? LucideIcons.check : LucideIcons.languages),
-          const SizedBox(width: 8),
-          Text(label),
-        ],
-      ),
+      onSelected: (language) {
+        MoodiaryKVs.language.set(language.languageCode);
+        return applyStoredLanguage();
+      },
     );
   }
 }

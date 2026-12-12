@@ -8,7 +8,7 @@ export 'src/presentation/lock_page.dart';
 export 'src/presentation/widget/app_lock_tile.dart';
 
 List<RouteBase> lockRoutes() => [
-  GoRoute(
+  moodiaryRoute(
     path: LockRoute.path,
     builder: (_, state) => LockPage.fromRoute(state),
   ),

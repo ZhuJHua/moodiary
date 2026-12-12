@@ -1,5 +1,3 @@
-// ignore_for_file: deprecated_member_use
-
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,18 +5,13 @@ import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 Widget _app(Widget child, {Brightness brightness = Brightness.light}) =>
     TranslationProvider(
-      child: MaterialApp(
-        theme: buildMuiTheme(brightness: brightness),
-        localizationsDelegates: const [
-          ...GlobalMaterialLocalizations.delegates,
-          GlobalMuiLocalizations.delegate,
-        ],
-        builder: (context, child) =>
-            MaterialUiCompatibilityBridge(child: child!),
-        home: Scaffold(body: child),
+      child: MuiTestApp(
+        brightness: brightness,
+        home: MScaffold(body: child),
       ),
     );
 void main() {
@@ -152,7 +145,7 @@ void main() {
       await tester.pumpAndSettle();
       final colors = MuiTheme.of(tester.element(find.byType(MoodiaryEditor)))
           .colors;
-      final faint = Color.lerp(colors.surface, colors.onSurfaceVariant, .6);
+      final faint = Color.lerp(colors.background, colors.textMuted, .6);
       for (final label in [
         l10n.editor.meta.weather,
         l10n.editor.meta.place,
@@ -167,14 +160,11 @@ void main() {
         LucideIcons.folder,
         LucideIcons.hash,
       ]) {
-        expect(
-          tester.widget<Icon>(find.byIcon(icon)).color,
-          colors.outlineVariant,
-        );
+        expect(tester.widget<Icon>(find.byIcon(icon)).color, colors.divider);
       }
     });
   }
-  testWidgets('recorded metadata uses onSurfaceVariant and the icon blend', (
+  testWidgets('recorded metadata uses textMuted and the icon blend', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -198,12 +188,12 @@ void main() {
     for (final label in ['Sunny', 'Home', 'Personal']) {
       expect(
         tester.widget<Text>(find.text(label)).style!.color,
-        colors.onSurfaceVariant,
+        colors.textMuted,
       );
     }
     expect(
       tester.widget<Icon>(find.byIcon(LucideIcons.cloud)).color,
-      Color.lerp(colors.surface, colors.onSurfaceVariant, .7),
+      Color.lerp(colors.background, colors.textMuted, .7),
     );
   });
   for (final heading in [false, true]) {
@@ -270,4 +260,24 @@ void main() {
       variant: const TargetPlatformVariant({TargetPlatform.iOS}),
     );
   }
+
+  test('selection handles and caret share accent text on bright presets', () {
+    final colors = resolveColorScheme(.light, .yellow);
+    final style = buildEditorStyle(brightness: .light, colors: colors);
+    expect(style.caretColor, colors.accentText);
+    expect(style.handleColor, colors.accentText);
+  });
+
+  test('link mark stays underlined under monochrome gray', () {
+    for (final brightness in Brightness.values) {
+      final colors = resolveColorScheme(brightness, MuiAccent.gray);
+      final link = buildEditorStyle(
+        brightness: brightness,
+        colors: colors,
+      ).marks['link']!;
+      expect(link.color, colors.accentText);
+      expect(link.decoration, TextDecoration.underline);
+      expect(link.decorationColor, colors.accentText);
+    }
+  });
 }

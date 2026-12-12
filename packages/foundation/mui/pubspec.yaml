@@ -1,5 +1,5 @@
 name: mui
-description: "Design system that supplements material_ui."
+description: "Design system built on the widgets layer."
 version: 0.0.1
 publish_to: none
 
@@ -12,17 +12,16 @@ environment:
 dependencies:
   cached_network_image_ce: 4.13.2 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   clock: 1.1.3 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
-  cupertino_ui: 1.1.7 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   custom_refresh_indicator: 4.0.2
   flutter:
     sdk: flutter
-  flutter_smart_dialog: 5.3.2
+  flutter_localizations:
+    sdk: flutter
   flutter_svg: 2.5.1 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   glassmorphism: 4.0.0
+  intl: 0.20.3 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   liquid_glass_widgets: 1.21.0
   lucide_icons_flutter: 4.0.3
-  material_color_utilities: 0.13.0
-  material_ui: 1.11.1
   skeletonizer: 3.0.0
   slang: 4.19.2 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   slang_flutter: 4.19.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml

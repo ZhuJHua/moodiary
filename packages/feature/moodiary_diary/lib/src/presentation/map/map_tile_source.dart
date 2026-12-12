@@ -21,6 +21,7 @@ Future<void> showMapSourcePicker(BuildContext context) async {
   final current = MapTileSource.of(MoodiaryKVs.mapTileSource.get()!);
   final picked = await MSheet.picker<MapTileSource>(
     context,
+    icon: LucideIcons.layers,
     title: context.l10n.diary.mapSource,
     selected: current,
     options: [

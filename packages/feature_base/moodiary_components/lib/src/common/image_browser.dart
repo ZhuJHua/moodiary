@@ -344,7 +344,7 @@ class _MImageBrowserState extends ConsumerState<MImageBrowser> {
           onDragUpdate: (details) => setState(() => _chrome = details.opacity),
           direction: .vertical,
           background: DismissiblePageBackground.fadeOut(
-            Colors.black,
+            MColors.black,
             startOpacity: 0.9,
           ),
           gesture: const DismissiblePageGesture(
@@ -365,9 +365,11 @@ class _MImageBrowserState extends ConsumerState<MImageBrowser> {
           left: 8,
           child: Opacity(
             opacity: _chrome,
-            child: IconButton(
-              icon: const Icon(LucideIcons.x, color: Colors.white),
-              style: IconButton.styleFrom(backgroundColor: Colors.black38),
+            child: MIconButton(
+              tone: .overlay,
+              shape: .circle,
+              tooltip: context.muiL10n.close,
+              icon: const Icon(LucideIcons.x),
               onPressed: _dismiss,
             ),
           ),
@@ -380,14 +382,14 @@ class _MImageBrowserState extends ConsumerState<MImageBrowser> {
               opacity: _chrome,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Colors.black38,
+                  color: MColors.black38,
                   borderRadius: .circular(12),
                 ),
                 child: Padding(
                   padding: const .symmetric(horizontal: 10, vertical: 4),
                   child: Text(
                     '${_current + 1} / ${widget.images.length}',
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    style: const TextStyle(color: MColors.white, fontSize: 13),
                   ),
                 ),
               ),
@@ -404,28 +406,26 @@ class _MImageBrowserState extends ConsumerState<MImageBrowser> {
               child: Row(
                 mainAxisAlignment: .spaceBetween,
                 children: [
-                  Semantics(
-                    button: true,
-                    label: context.l10n.ui.imageBrowserInfo,
-                    child: IconButton(
-                      icon: const Icon(LucideIcons.info, color: Colors.white),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.black38,
+                  MergeSemantics(
+                    child: Semantics(
+                      button: true,
+                      label: context.l10n.ui.imageBrowserInfo,
+                      child: MIconButton(
+                        tone: .overlay,
+                        shape: .circle,
+                        icon: const Icon(LucideIcons.info),
+                        onPressed: _showInfo,
+                        onLongPress: () =>
+                            FastTileImageView.debugOverlay.value =
+                                !FastTileImageView.debugOverlay.value,
                       ),
-                      onPressed: _showInfo,
-                      onLongPress: () => FastTileImageView.debugOverlay.value =
-                          !FastTileImageView.debugOverlay.value,
                     ),
                   ),
-                  IconButton(
+                  MIconButton(
+                    tone: .overlay,
+                    shape: .circle,
                     tooltip: context.l10n.ui.imageBrowserSave,
-                    icon: const Icon(
-                      LucideIcons.imageDown,
-                      color: Colors.white,
-                    ),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.black38,
-                    ),
+                    icon: const Icon(LucideIcons.imageDown),
                     onPressed: _save,
                   ),
                 ],
@@ -507,16 +507,22 @@ class _MImageBrowserState extends ConsumerState<MImageBrowser> {
     } else if (local && (_probing.contains(image) || index != _current)) {
       page = PhotoView(
         imageProvider: placeholder ?? FastImage(image, tier: .m),
-        backgroundDecoration: const BoxDecoration(color: Colors.transparent),
+        backgroundDecoration: const BoxDecoration(color: MColors.transparent),
         initialScale: PhotoViewComputedScale.contained,
         minScale: PhotoViewComputedScale.contained,
         maxScale: PhotoViewComputedScale.contained,
         onTapUp: (_, _, _) => _dismiss(),
+        loadingBuilder: (_, _) => const Center(
+          child: MSpinner(size: MSpinner.lg, color: MColors.white),
+        ),
+        errorBuilder: (_, _, _) => const Center(
+          child: Icon(LucideIcons.imageOff, color: MColors.white54, size: 48),
+        ),
       );
     } else {
       page = PhotoView(
         imageProvider: _providerOf(image),
-        backgroundDecoration: const BoxDecoration(color: Colors.transparent),
+        backgroundDecoration: const BoxDecoration(color: MColors.transparent),
         initialScale: PhotoViewComputedScale.contained,
         minScale: PhotoViewComputedScale.contained,
         maxScale: PhotoViewComputedScale.covered * 3,
@@ -530,10 +536,10 @@ class _MImageBrowserState extends ConsumerState<MImageBrowser> {
                 height: .infinity,
               )
             : const Center(
-                child: CircularProgressIndicator(color: Colors.white),
+                child: MSpinner(size: MSpinner.lg, color: MColors.white),
               ),
         errorBuilder: (_, _, _) => const Center(
-          child: Icon(LucideIcons.imageOff, color: Colors.white54, size: 48),
+          child: Icon(LucideIcons.imageOff, color: MColors.white54, size: 48),
         ),
       );
     }
@@ -576,7 +582,10 @@ class _MImageBrowserState extends ConsumerState<MImageBrowser> {
     String? tempPath;
     try {
       if (isNetworkMedia(image)) {
-        toast.loading();
+        final task = MBlockingTask.run(
+          context,
+          label: context.muiL10n.toastLoading,
+        );
         try {
           final resp = await ref
               .read(httpClientProvider)
@@ -589,7 +598,7 @@ class _MImageBrowserState extends ConsumerState<MImageBrowser> {
           await File(tempPath).writeAsBytes(bytes);
           path = tempPath;
         } finally {
-          await toast.dismiss();
+          await task.done();
         }
       }
       final ok = await MediaManager.saveToGallery(path: path, type: .image);
@@ -730,13 +739,13 @@ class _ImageInfoSheet extends StatelessWidget {
                   width: 76,
                   child: Text(
                     label,
-                    style: context.theme.typography.bodyMedium.onSurfaceVariant,
+                    style: context.theme.typography.bodyMedium.textMuted,
                   ),
                 ),
                 Expanded(
                   child: Text(
                     value,
-                    style: context.theme.typography.bodyMedium.onSurface,
+                    style: context.theme.typography.bodyMedium.text,
                   ),
                 ),
               ],

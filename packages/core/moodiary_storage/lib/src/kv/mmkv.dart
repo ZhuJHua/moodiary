@@ -129,6 +129,8 @@ final class MmkvKVStorage extends IKVStorage {
       }
     }
 
+    LegacyPrefsKVSource.copyLegacyAccent(legacy, this);
+
     try {
       await LegacyPrefsKVSource.clearStore();
     } catch (e, s) {

@@ -53,8 +53,8 @@ class _MePageState extends ConsumerState<MePage> with RouteAware {
     final moodState = ref.watch(moodInsightsControllerProvider);
     final moods = moodState.value;
     final moodLoading = moodState.isLoading;
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.app.meTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.app.meTitle)),
       body: ListView(
         padding: .fromLTRB(
           12,
@@ -122,7 +122,7 @@ class _SectionLabel extends StatelessWidget {
       padding: const .fromLTRB(6, 0, 6, 8),
       child: Text(
         text,
-        style: context.theme.typography.labelMedium.emphasized.onSurfaceVariant,
+        style: context.theme.typography.labelMedium.emphasized.textMuted,
       ),
     );
   }
@@ -141,14 +141,11 @@ class _HeatmapCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
     final typo = context.theme.typography;
     final l10n = context.l10n;
     final data = stats;
 
-    return Card.filled(
-      color: colors.surfaceContainerLow,
-      margin: .zero,
+    return MSurface(
       child: Padding(
         padding: const .all(14),
         child: data == null || data.diaryCount == 0
@@ -157,7 +154,7 @@ class _HeatmapCard extends StatelessWidget {
                 child: Center(
                   child: Text(
                     data == null ? '' : l10n.app.meHeatmapEmpty,
-                    style: typo.bodyMedium.onSurfaceVariant,
+                    style: typo.bodyMedium.textMuted,
                   ),
                 ),
               )
@@ -198,7 +195,6 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final typo = context.theme.typography;
-    final colors = context.theme.colors;
     final l10n = context.l10n;
     return Row(
       crossAxisAlignment: .start,
@@ -213,47 +209,26 @@ class _Header extends StatelessWidget {
                 children: [
                   Text(
                     '${stats.lastYearCount}',
-                    style: typo.headlineSmall.emphasized.onSurface.copyWith(
+                    style: typo.headlineSmall.emphasized.text.copyWith(
                       fontFeatures: const [.tabularFigures()],
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    l10n.app.meYearLabel,
-                    style: typo.bodyMedium.onSurfaceVariant,
-                  ),
+                  Text(l10n.app.meYearLabel, style: typo.bodyMedium.textMuted),
                 ],
               ),
               Text(
                 l10n.app.meThisMonth(count: stats.thisMonthCount),
-                style: typo.labelMedium.onSurfaceVariant,
+                style: typo.labelMedium.textMuted,
               ),
             ],
           ),
         ),
         if (stats.streakDays > 0)
-          Container(
-            padding: const .fromLTRB(8, 4, 10, 4),
-            decoration: ShapeDecoration(
-              color: colors.secondaryContainer,
-              shape: const StadiumBorder(),
-            ),
-            child: Row(
-              mainAxisSize: .min,
-              children: [
-                Icon(
-                  LucideIcons.flame,
-                  size: 14,
-                  color: colors.onSecondaryContainer,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  l10n.app.meStreak(count: stats.streakDays),
-                  style: typo.labelMedium.emphasized.onSecondaryContainer
-                      .copyWith(fontFeatures: const [.tabularFigures()]),
-                ),
-              ],
-            ),
+          MTag(
+            label: l10n.app.meStreak(count: stats.streakDays),
+            icon: LucideIcons.flame,
+            tone: .selected,
           ),
       ],
     );
@@ -293,8 +268,8 @@ class _Footer extends StatelessWidget {
             maxLines: 1,
             overflow: .ellipsis,
             style: day == null
-                ? typo.labelMedium.outline
-                : typo.labelMedium.onSurfaceVariant,
+                ? typo.labelMedium.textMuted
+                : typo.labelMedium.textMuted,
           ),
         ),
         const SizedBox(width: 8),
@@ -315,9 +290,7 @@ class _StatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Card.filled(
-      color: context.theme.colors.surfaceContainerLow,
-      margin: .zero,
+    return MSurface(
       child: Padding(
         padding: const .symmetric(horizontal: 8, vertical: 14),
         child: Row(
@@ -351,12 +324,12 @@ class _Metric extends StatelessWidget {
         children: [
           AnimatedText(
             value == null ? '' : '${value!}',
-            style: typo.titleMedium.emphasized.onSurface.copyWith(
+            style: typo.titleMedium.emphasized.text.copyWith(
               fontFeatures: const [.tabularFigures()],
             ),
           ),
           const SizedBox(height: 4),
-          AdaptiveText(label, style: typo.labelSmall.onSurfaceVariant),
+          AdaptiveText(label, style: typo.labelSmall.textMuted),
         ],
       ),
     );
@@ -431,28 +404,22 @@ class _RecallTile extends StatelessWidget {
     final colors = context.theme.colors;
     final typo = context.theme.typography;
     final enabled = onTap != null;
-    final fg = enabled ? colors.onSurface : colors.outline;
+    final disabled = colors.text.withValues(
+      alpha: context.theme.states.disabledOpacity,
+    );
+    final fg = enabled ? colors.text : disabled;
 
-    return Material(
-      color: colors.surfaceContainerLow,
-      borderRadius: const .all(.circular(18)),
-      clipBehavior: .antiAlias,
-      child: MInkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const .all(14),
-          child: Column(
-            crossAxisAlignment: .start,
-            children: [
-              Icon(
-                icon,
-                size: 20,
-                color: enabled ? colors.onSurfaceVariant : colors.outline,
-              ),
-              const SizedBox(height: 20),
-              Text(label, style: typo.bodyMedium.onSurface.copyWith(color: fg)),
-            ],
-          ),
+    return MSurface(
+      onTap: onTap,
+      child: Padding(
+        padding: const .all(14),
+        child: Column(
+          crossAxisAlignment: .start,
+          children: [
+            Icon(icon, size: 20, color: enabled ? colors.textMuted : disabled),
+            const SizedBox(height: 20),
+            Text(label, style: typo.bodyMedium.text.copyWith(color: fg)),
+          ],
         ),
       ),
     );
@@ -474,57 +441,57 @@ class _ManageRows extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
     final l10n = context.l10n;
-    Widget chevron() =>
-        Icon(LucideIcons.chevronRight, color: colors.onSurfaceVariant);
-    Widget lead(IconData i) => Icon(i, color: colors.onSurfaceVariant);
+    Widget chevron() => Icon(LucideIcons.chevronRight, color: colors.textMuted);
+    Widget lead(IconData i) => Icon(i, color: colors.textMuted);
     Widget countChevron(int? count) => count == null
         ? chevron()
         : Row(
             mainAxisSize: .min,
             children: [
-              Text('$count', style: context.theme.typography.bodySmall.primary),
+              Text(
+                '$count',
+                style: context.theme.typography.bodySmall.textMuted,
+              ),
               const SizedBox(width: 4),
               chevron(),
             ],
           );
 
-    return Card.filled(
-      color: colors.surfaceContainerLow,
-      margin: .zero,
+    return MSurface(
       child: Column(
         children: [
-          SettingListTile(
+          MListTile(
             isFirst: true,
             title: l10n.app.categoryManager,
             leading: lead(LucideIcons.folders),
             trailing: countChevron(categoryCount),
             onTap: () => const CategoryManagerRoute().push(context),
           ),
-          SettingListTile(
+          MListTile(
             title: l10n.diary.tagManagerTitle,
             leading: lead(LucideIcons.tags),
             trailing: countChevron(tagCount),
             onTap: () => const TagManagerRoute(manageOnly: true).push(context),
           ),
-          SettingListTile(
+          MListTile(
             title: l10n.app.placeManager,
             leading: lead(LucideIcons.mapPinned),
             trailing: countChevron(placeCount),
             onTap: () => const PlaceManagerRoute().push(context),
           ),
-          SettingListTile(
+          MListTile(
             title: l10n.app.recycle,
             leading: lead(LucideIcons.trash),
             trailing: chevron(),
             onTap: () => const RecycleRoute().push(context),
           ),
-          SettingListTile(
+          MListTile(
             title: l10n.export.pageTitle,
             leading: lead(LucideIcons.fileOutput),
             trailing: chevron(),
             onTap: () => const ExportRoute().push(context),
           ),
-          SettingListTile(
+          MListTile(
             isLast: true,
             title: l10n.app.syncBackup,
             leading: lead(LucideIcons.refreshCw),

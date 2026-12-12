@@ -32,17 +32,30 @@ Future<DiaryGraphData> diaryGraph(Ref ref) async {
   return repo.buildLinkGraph();
 }
 
+typedef _GraphLayout = Stream<Float32List> Function({
+  required int nodeCount,
+  required List<int> edges,
+  required List<double> initialPositions,
+  required GraphLayoutParams params,
+});
+
 class DiaryGraphPage extends ConsumerWidget {
-  const DiaryGraphPage({super.key});
+  final _GraphLayout _layout;
+
+  const DiaryGraphPage({super.key}) : _layout = layoutGraphStream;
+
+  @visibleForTesting
+  const DiaryGraphPage.withLayout(this._layout, {super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(diaryGraphProvider);
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.diary.knowledgeGraph)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.diary.knowledgeGraph)),
       body: async.buildLoading(
-        data: (graph) =>
-            graph.isEmpty ? const GraphEmptyState() : _GraphView(graph: graph),
+        data: (graph) => graph.isEmpty
+            ? const GraphEmptyState()
+            : _GraphView(graph: graph, layout: _layout),
       ),
     );
   }
@@ -62,12 +75,12 @@ class GraphEmptyState extends StatelessWidget {
           SizedBox(
             width: 120,
             height: 88,
-            child: CustomPaint(painter: _EmptyGlyph(cs.outlineVariant)),
+            child: CustomPaint(painter: _EmptyGlyph(cs.divider)),
           ),
           const SizedBox(height: 20),
           Text(
             context.l10n.diary.graphEmptyTitle,
-            style: theme.typography.titleMedium.onSurface,
+            style: theme.typography.titleMedium.text,
           ),
           const SizedBox(height: 8),
           Padding(
@@ -75,15 +88,16 @@ class GraphEmptyState extends StatelessWidget {
             child: Text(
               context.l10n.diary.graphEmptyDesc,
               textAlign: .center,
-              style: theme.typography.bodySmall.onSurfaceVariant,
+              style: theme.typography.bodySmall.textMuted,
             ),
           ),
           const SizedBox(height: 24),
-          FilledButton.tonal(
+          MButton(
+            variant: .tonal,
+            label: context.l10n.diary.graphEmptyAction,
             onPressed: () async {
               await const NewDiaryRoute().push(context);
             },
-            child: Text(context.l10n.diary.graphEmptyAction),
           ),
         ],
       ),
@@ -127,8 +141,9 @@ enum _TimeFilter { all, last30, thisYear, last365 }
 
 class _GraphView extends ConsumerStatefulWidget {
   final DiaryGraphData graph;
+  final _GraphLayout layout;
 
-  const _GraphView({required this.graph});
+  const _GraphView({required this.graph, required this.layout});
 
   @override
   ConsumerState<_GraphView> createState() => _GraphViewState();
@@ -235,8 +250,8 @@ class _GraphViewState extends ConsumerState<_GraphView> {
 
     final big = scene.nodeCount > GraphTuning.bigNodeCount;
     final iterations = big ? GraphTuning.bigIterations : GraphTuning.iterations;
-    _layoutSub =
-        layoutGraphStream(
+    _layoutSub = widget
+        .layout(
           nodeCount: scene.nodeCount,
           edges: scene.undirectedEdges,
           initialPositions: seed,
@@ -259,7 +274,8 @@ class _GraphViewState extends ConsumerState<_GraphView> {
             pinnedCount: 0,
             normalizeScale: true,
           ),
-        ).listen(
+        )
+        .listen(
           (f) {
             if (!mounted) return;
             _frame.push(f);
@@ -284,7 +300,7 @@ class _GraphViewState extends ConsumerState<_GraphView> {
     }
   }
 
-  (DateTime, DateTime)? _timeRangeRaw(_TimeFilter f) {
+  (DateTime, DateTime)? _timeRange(_TimeFilter f) {
     final now = DateTime.now();
     return switch (f) {
       .all => null,
@@ -292,11 +308,6 @@ class _GraphViewState extends ConsumerState<_GraphView> {
       .thisYear => (DateTime(now.year), now),
       .last365 => (now.subtract(const Duration(days: 365)), now),
     };
-  }
-
-  DateTimeRange? _timeRange(_TimeFilter f) {
-    final r = _timeRangeRaw(f);
-    return r == null ? null : DateTimeRange(start: r.$1, end: r.$2);
   }
 
   Future<void> _open(DiaryGraphNode n) async {
@@ -342,7 +353,7 @@ class _GraphViewState extends ConsumerState<_GraphView> {
                   accentColor: categoryColorOf(colorValue: c.color, id: c.id),
                 ),
             ],
-            fadeColor: theme.colors.surface,
+            fadeColor: theme.colors.background,
           ),
         ),
         Expanded(
@@ -378,7 +389,7 @@ class _GraphViewState extends ConsumerState<_GraphView> {
                             nodes: scene.nodeCount,
                             edges: scene.edgeCount,
                           ),
-                          style: theme.typography.labelSmall.onSurfaceVariant,
+                          style: theme.typography.labelSmall.textMuted,
                         ),
                       ),
                     ),
@@ -480,81 +491,82 @@ class _GraphViewState extends ConsumerState<_GraphView> {
                 _SheetGroup(
                   label: l10n.diary.rangeAll,
                   icon: LucideIcons.clock,
-                  child: SegmentedButton<_TimeFilter>(
-                    showSelectedIcon: false,
-                    selected: {_time},
-                    segments: [
-                      ButtonSegment(
-                        value: _TimeFilter.all,
-                        label: Text(l10n.diary.rangeAll),
-                      ),
-                      ButtonSegment(
-                        value: _TimeFilter.last30,
-                        label: Text(l10n.diary.rangeLast30),
-                      ),
-                      ButtonSegment(
-                        value: _TimeFilter.thisYear,
-                        label: Text(l10n.diary.rangeThisYear),
-                      ),
-                      ButtonSegment(
-                        value: _TimeFilter.last365,
-                        label: Text(l10n.diary.graphTimeLast365),
-                      ),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final value in _TimeFilter.values)
+                        MChip(
+                          maxLines: 2,
+                          label: switch (value) {
+                            _TimeFilter.all => l10n.diary.rangeAll,
+                            _TimeFilter.last30 => l10n.diary.rangeLast30,
+                            _TimeFilter.thisYear => l10n.diary.rangeThisYear,
+                            _TimeFilter.last365 => l10n.diary.graphTimeLast365,
+                          },
+                          selected: _time == value,
+                          onTap: () {
+                            if (_time != value) {
+                              apply(() => _time = value, relayout: true);
+                            }
+                          },
+                        ),
                     ],
-                    onSelectionChanged: (v) =>
-                        apply(() => _time = v.first, relayout: true),
                   ),
                 ),
                 const SizedBox(height: 20),
                 _SheetGroup(
                   label: l10n.diary.graphStyle,
                   icon: LucideIcons.chartNetwork,
-                  child: SegmentedButton<GraphDensity>(
-                    showSelectedIcon: false,
-                    selected: {_density},
-                    segments: [
-                      ButtonSegment(
+                  child: MSegmentedControl<GraphDensity>(
+                    selected: _density,
+                    options: [
+                      MSegmentOption(
                         value: GraphDensity.sparse,
-                        label: Text(l10n.diary.graphStyleSparse),
+                        label: l10n.diary.graphStyleSparse,
                       ),
-                      ButtonSegment(
+                      MSegmentOption(
                         value: GraphDensity.normal,
-                        label: Text(l10n.diary.graphStyleNormal),
+                        label: l10n.diary.graphStyleNormal,
                       ),
-                      ButtonSegment(
+                      MSegmentOption(
                         value: GraphDensity.dense,
-                        label: Text(l10n.diary.graphStyleDense),
+                        label: l10n.diary.graphStyleDense,
                       ),
                     ],
-                    onSelectionChanged: (v) => apply(() {
-                      _density = v.first;
-                      _memory.clear();
-                    }, relayout: true),
+                    onChanged: (value) {
+                      if (_density == value) return;
+                      apply(() {
+                        _density = value;
+                        _memory.clear();
+                      }, relayout: true);
+                    },
                   ),
                 ),
                 const SizedBox(height: 20),
                 _SheetGroup(
                   label: l10n.diary.graphColorBy,
                   icon: LucideIcons.palette,
-                  child: SegmentedButton<GraphColorMode>(
-                    showSelectedIcon: false,
-                    selected: {_colorMode},
-                    segments: [
-                      ButtonSegment(
+                  child: MSegmentedControl<GraphColorMode>(
+                    selected: _colorMode,
+                    options: [
+                      MSegmentOption(
                         value: GraphColorMode.category,
-                        label: Text(l10n.common.category),
+                        label: l10n.common.category,
                       ),
-                      ButtonSegment(
+                      MSegmentOption(
                         value: GraphColorMode.time,
-                        label: Text(l10n.diary.graphColorByTime),
+                        label: l10n.diary.graphColorByTime,
                       ),
-                      ButtonSegment(
+                      MSegmentOption(
                         value: GraphColorMode.plain,
-                        label: Text(l10n.diary.graphColorByPlain),
+                        label: l10n.diary.graphColorByPlain,
                       ),
                     ],
-                    onSelectionChanged: (v) =>
-                        apply(() => _colorMode = v.first),
+                    onChanged: (value) {
+                      if (_colorMode == value) return;
+                      apply(() => _colorMode = value);
+                    },
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -591,13 +603,15 @@ class _SheetGroup extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icon, size: 16, color: theme.colors.onSurfaceVariant),
+            Icon(icon, size: 16, color: theme.colors.textMuted),
             const SizedBox(width: 6),
-            Text(label, style: theme.typography.titleSmall.onSurfaceVariant),
+            Flexible(
+              child: Text(label, style: theme.typography.titleSmall.textMuted),
+            ),
           ],
         ),
         const SizedBox(height: 10),
-        SingleChildScrollView(scrollDirection: .horizontal, child: child),
+        child,
       ],
     );
   }
@@ -616,15 +630,13 @@ class _MiniFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.theme.colors;
-    return FloatingActionButton.small(
+    return MFab(
+      size: .small,
       heroTag: null,
       tooltip: tooltip,
-      elevation: 2,
-      backgroundColor: cs.surfaceContainerHigh,
-      foregroundColor: cs.onSurfaceVariant,
+      tone: .surface,
       onPressed: onTap,
-      child: Icon(icon),
+      icon: Icon(icon),
     );
   }
 }
@@ -641,16 +653,17 @@ class _FilteredEmpty extends StatelessWidget {
       child: Column(
         mainAxisSize: .min,
         children: [
-          Icon(LucideIcons.filterX, size: 40, color: theme.colors.outline),
+          Icon(LucideIcons.filterX, size: 40, color: theme.colors.textMuted),
           const SizedBox(height: 12),
           Text(
             context.l10n.diary.graphFilterEmpty,
-            style: theme.typography.bodyMedium.onSurfaceVariant,
+            style: theme.typography.bodyMedium.textMuted,
           ),
           const SizedBox(height: 8),
-          TextButton(
+          MButton(
+            variant: .plain,
+            label: context.l10n.diary.graphClearFilter,
             onPressed: onClear,
-            child: Text(context.l10n.diary.graphClearFilter),
           ),
         ],
       ),

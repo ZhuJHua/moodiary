@@ -21,8 +21,8 @@ class BackupSyncPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.sync.pageTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.sync.pageTitle)),
       body: Padding(
         padding: const .symmetric(horizontal: 8.0),
         child: CustomScrollView(
@@ -75,15 +75,18 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
   }
 
   Future<void> _testConnection() async {
-    toast.loading(message: l10n.sync.testing);
+    final task = MBlockingTask.run(context, label: l10n.sync.testing);
     try {
-      final tested = await ref
-          .read(syncControllerProvider.notifier)
-          .testConnection();
-      await toast.dismiss();
+      final bool tested;
+      try {
+        tested = await ref
+            .read(syncControllerProvider.notifier)
+            .testConnection();
+      } finally {
+        await task.done();
+      }
       if (tested) toast.success(message: l10n.sync.connectOk);
     } on SyncException catch (e) {
-      await toast.dismiss();
       toast.error(message: e.message);
     }
   }
@@ -105,14 +108,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
       mainAxisSize: .min,
       children: [
         if (short != null) ...[
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              shape: .circle,
-              color: status.health.isBad ? scheme.error : scheme.primary,
-            ),
-          ),
+          StatusDot(color: syncHealthColor(scheme, status.health)),
           const SizedBox(width: 6),
         ],
         Flexible(child: Text(text, overflow: .ellipsis)),
@@ -134,21 +130,21 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
     return MSliverSettingGroup(
       title: context.l10n.sync.cloudSection,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.method,
           leading: const Icon(LucideIcons.arrowRightLeft),
           trailing: Text(
             current.label,
-            style: context.theme.typography.bodySmall.primary,
+            style: context.theme.typography.bodySmall.textMuted,
           ),
           onTap: busy ? null : () => _pickProvider(context, current),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.methodConfig(name: current.label),
           leading: Icon(
             current == .webdav ? LucideIcons.cloud : LucideIcons.database,
           ),
-          subtitle: _backendSubtitle(context, configured),
+          subtitleWidget: _backendSubtitle(context, configured),
           trailing: const Icon(LucideIcons.chevronRight),
           onTap: busy
               ? null
@@ -167,24 +163,24 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
                 },
         ),
         if (conflicts.contains(current.value))
-          SettingListTile(
+          MListTile(
             title: context.l10n.sync.keyConflictTitle,
             subtitle: context.l10n.sync.keyConflictSubtitle,
             leading: Icon(
               LucideIcons.lockKeyhole,
-              color: context.theme.colors.error,
+              color: context.theme.colors.danger.text,
             ),
             trailing: const Icon(LucideIcons.chevronRight),
             onTap: busy ? null : _unlockRemoteKey,
           ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.testConnection,
           leading: const Icon(LucideIcons.plugZap),
           trailing: const Icon(LucideIcons.chevronRight),
           onTap: configured && !busy ? _testConnection : null,
         ),
         if (status.isRunning)
-          SettingListTile(
+          MListTile(
             title: stopping
                 ? context.l10n.sync.stopping
                 : context.l10n.sync.stop,
@@ -192,11 +188,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
                 ? context.l10n.sync.stoppingSubtitle
                 : context.l10n.sync.stopSubtitle,
             leading: const Icon(LucideIcons.circleStop),
-            trailing: const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            trailing: const MSpinner(),
             onTap: stopping
                 ? null
                 : () {
@@ -205,7 +197,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
                   },
           )
         else
-          SettingListTile(
+          MListTile(
             title: context.l10n.sync.syncNow,
             subtitle: millis > 0
                 ? context.l10n.sync.lastSync(
@@ -218,7 +210,7 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
             trailing: const Icon(LucideIcons.chevronRight),
             onTap: configured && !busy ? _syncNow : null,
           ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.logEntry,
           subtitle: context.l10n.sync.logEntrySubtitle,
           leading: const Icon(LucideIcons.history),
@@ -258,7 +250,7 @@ class _LanSection extends StatelessWidget {
     return MSliverSettingGroup(
       title: context.l10n.sync.lanSection,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.lanSend,
           subtitle: context.l10n.sync.lanSendSubtitle,
           leading: const Icon(LucideIcons.radioTower),
@@ -270,7 +262,7 @@ class _LanSection extends StatelessWidget {
             const LanSendRoute().push(context);
           },
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.lanReceive,
           subtitle: context.l10n.sync.lanReceiveSubtitle,
           leading: const Icon(LucideIcons.wifi),
@@ -317,24 +309,22 @@ class _AutoSyncSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.sync.autoSection,
       children: [
-        SettingSwitchListTile(
+        MListTile.switchTile(
           title: context.l10n.sync.autoSync,
           subtitle: context.l10n.sync.autoSyncSubtitleDetail(
             interval: _fmtInterval(seconds),
           ),
-          secondary: const Icon(LucideIcons.refreshCw),
+          leading: const Icon(LucideIcons.refreshCw),
           value: enabled,
           onChanged: (v) => MoodiaryKVs.autoSync.set(v),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.pollInterval,
           subtitle: context.l10n.sync.pollIntervalSubtitle,
           leading: const Icon(LucideIcons.timer),
           trailing: Text(
             _fmtInterval(seconds),
-            style: enabled
-                ? context.theme.typography.bodyMedium.primary
-                : context.theme.typography.bodyMedium.onSurfaceVariant,
+            style: context.theme.typography.bodyMedium.textMuted,
           ),
           onTap: enabled ? () => _editPollInterval(context, seconds) : null,
         ),
@@ -358,9 +348,10 @@ class _AutoSyncSection extends ConsumerWidget {
             subtitle: _fmtInterval(seconds),
             icon: LucideIcons.timer,
             actions: [
-              MAction(label: ctx.l10n.common.cancel),
+              MAction(label: ctx.l10n.common.cancel, role: .cancel),
               MAction(
                 label: ctx.l10n.common.ok,
+                role: .confirm,
                 value: _pollPresets[index],
                 isPrimary: true,
               ),
@@ -372,15 +363,17 @@ class _AutoSyncSection extends ConsumerWidget {
                 Text(
                   l10n.sync.pollIntervalNote,
                   style: tooFrequent
-                      ? ctx.theme.typography.bodySmall.error
-                      : ctx.theme.typography.bodySmall.onSurfaceVariant,
+                      ? ctx.theme.typography.bodySmall.dangerText
+                      : ctx.theme.typography.bodySmall.textMuted,
                 ),
-                Slider(
+                MSlider(
                   value: index.toDouble(),
                   min: 0,
                   max: (_pollPresets.length - 1).toDouble(),
                   divisions: _pollPresets.length - 1,
-                  label: _fmtInterval(seconds),
+                  tickLabel: (index) => _fmtInterval(_pollPresets[index]),
+                  semanticFormatter: (value) =>
+                      _fmtInterval(_pollPresets[value.round()]),
                   onChanged: (v) => setSheetState(() => index = v.round()),
                 ),
               ],
@@ -402,13 +395,13 @@ class _NetworkSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.sync.networkSection,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.sync.concurrency,
           subtitle: context.l10n.sync.concurrencySubtitle,
           leading: const Icon(LucideIcons.server),
           trailing: Text(
             '$value',
-            style: context.theme.typography.bodyMedium.primary,
+            style: context.theme.typography.bodyMedium.textMuted,
           ),
           onTap: () => _editConcurrency(context, value),
         ),
@@ -427,9 +420,10 @@ class _NetworkSection extends ConsumerWidget {
             subtitle: '${value.round()}',
             icon: LucideIcons.server,
             actions: [
-              MAction(label: ctx.l10n.common.cancel),
+              MAction(label: ctx.l10n.common.cancel, role: .cancel),
               MAction(
                 label: ctx.l10n.common.ok,
+                role: .confirm,
                 value: value.round(),
                 isPrimary: true,
               ),
@@ -440,14 +434,19 @@ class _NetworkSection extends ConsumerWidget {
               children: [
                 Text(
                   l10n.sync.concurrencyNote,
-                  style: ctx.theme.typography.bodySmall.onSurfaceVariant,
+                  style: ctx.theme.typography.bodySmall.textMuted,
                 ),
-                Slider(
+                MSlider(
                   value: value,
                   min: 1,
                   max: 16,
                   divisions: 15,
                   label: '${value.round()}',
+                  tickLabel: (index) => switch (index + 1) {
+                    1 || 8 || 16 => '${index + 1}',
+                    _ => null,
+                  },
+                  semanticFormatter: (value) => '${value.round()}',
                   onChanged: (v) => setSheetState(() => value = v),
                 ),
               ],

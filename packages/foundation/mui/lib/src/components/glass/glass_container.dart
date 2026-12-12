@@ -46,9 +46,7 @@ class MGlassContainer extends StatelessWidget {
 
     final theme = context.theme;
     final colors = theme.colors;
-    final tint = theme.isDark
-        ? colors.surfaceContainerHigh
-        : colors.surfaceContainer;
+    final tint = colors.raised;
     return frosted.GlassmorphicContainer(
       shape: _shape,
       borderRadius: borderRadius,
@@ -65,8 +63,8 @@ class MGlassContainer extends StatelessWidget {
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          colors.outlineVariant,
-          colors.outlineVariant.withValues(alpha: 0.45),
+          colors.divider,
+          colors.divider.withValues(alpha: colors.divider.a * 0.45),
         ],
       ),
       child: child,

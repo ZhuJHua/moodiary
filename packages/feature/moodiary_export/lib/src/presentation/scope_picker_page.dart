@@ -21,7 +21,7 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
   late ExportScopeKind _kind = widget.initial.kind;
 
   final Set<String?> _categoryIds = {};
-  DateTimeRange? _range;
+  MDateRange? _range;
   final Set<String> _pickedIds = {};
 
   List<Category> _categories = const [];
@@ -40,7 +40,7 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
       case CategoryScope(:final categoryIds):
         _categoryIds.addAll(categoryIds);
       case DateRangeScope(:final from, :final to):
-        _range = DateTimeRange(start: from, end: to);
+        _range = (start: from, end: to);
       case PickedScope(:final diaryIds):
         _pickedIds.addAll(diaryIds);
       case AllDiariesScope():
@@ -68,8 +68,13 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
     setState(() {
       _diaries = visible;
       _categories = categories;
-      final selectable = {null, ...categories.map((c) => c.id)};
+      final active = categories.map((c) => c.id).toSet();
+      final selectable = {
+        ...active,
+        if (visible.any((diary) => !active.contains(diary.categoryId))) null,
+      };
       _categoryIds.retainAll(selectable);
+      _pickedIds.retainAll(visible.map((diary) => diary.id));
       _loading = false;
     });
   }
@@ -102,29 +107,26 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final scheme = context.theme.colors;
     final built = _build(l10n);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.export.selectDiaries)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(l10n.export.selectDiaries)),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const MSpinner.page()
           : ListView(
               padding: const .symmetric(horizontal: 8, vertical: 8),
               children: [
-                Card.filled(
-                  color: scheme.surfaceContainerLow,
-                  margin: .zero,
+                MSurface(
                   child: RadioGroup<ExportScopeKind>(
                     groupValue: _kind,
                     onChanged: (v) => setState(() => _kind = v!),
                     child: Column(
                       children: [
                         for (final kind in ExportScopeKind.values)
-                          RadioListTile<ExportScopeKind>(
+                          MListTile.radio(
                             value: kind,
-                            title: Text(_kindLabel(l10n, kind)),
-                            subtitle: _kindHint(l10n, kind),
+                            title: _kindLabel(l10n, kind),
+                            subtitleWidget: _kindHint(l10n, kind),
                           ),
                       ],
                     ),
@@ -132,24 +134,22 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
                 ),
                 const SizedBox(height: 4),
                 if (_kind == .category) _categoryList(l10n),
-                if (_kind == .dateRange) _rangeTile(l10n),
+                if (_kind == .dateRange)
+                  Builder(builder: (anchor) => _rangeTile(anchor, l10n)),
                 if (_kind == .picked) _diaryList(l10n),
               ],
             ),
-      bottomNavigationBar: SafeArea(
+      bottomBar: SafeArea(
         minimum: const .fromLTRB(16, 8, 16, 12),
         child: SizedBox(
           height: 50,
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              shape: RoundedRectangleBorder(borderRadius: .circular(14)),
-            ),
+          child: MButton(
+            label: built == null
+                ? l10n.export.nothingSelected
+                : l10n.export.confirm,
             onPressed: built == null || _loading
                 ? null
                 : () => Navigator.of(context).pop(built),
-            child: Text(
-              built == null ? l10n.export.nothingSelected : l10n.export.confirm,
-            ),
           ),
         ),
       ),
@@ -168,39 +168,34 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
       : null;
 
   Widget _categoryList(Translations l10n) {
-    final scheme = context.theme.colors;
     final active = _categories.map((c) => c.id).toSet();
     final uncategorized = _diaries
         .where((d) => !active.contains(d.categoryId))
         .length;
 
-    return Card.filled(
-      color: scheme.surfaceContainerLow,
-      margin: .zero,
+    return MSurface(
       child: Column(
         children: [
           if (uncategorized > 0)
-            CheckboxListTile(
+            MListTile.checkbox(
               value: _categoryIds.contains(null),
-              title: Text(l10n.export.uncategorized),
-              subtitle: Text(l10n.export.entryCount(count: uncategorized)),
+              title: l10n.export.uncategorized,
+              subtitle: l10n.export.entryCount(count: uncategorized),
               onChanged: (v) => setState(() {
-                v == true ? _categoryIds.add(null) : _categoryIds.remove(null);
+                v ? _categoryIds.add(null) : _categoryIds.remove(null);
               }),
             ),
           for (final category in _categories)
-            CheckboxListTile(
+            MListTile.checkbox(
               value: _categoryIds.contains(category.id),
-              title: Text(category.categoryName),
-              subtitle: Text(
-                l10n.export.entryCount(
-                  count: _diaries
-                      .where((d) => d.categoryId == category.id)
-                      .length,
-                ),
+              title: category.categoryName,
+              subtitle: l10n.export.entryCount(
+                count: _diaries
+                    .where((d) => d.categoryId == category.id)
+                    .length,
               ),
               onChanged: (v) => setState(() {
-                v == true
+                v
                     ? _categoryIds.add(category.id)
                     : _categoryIds.remove(category.id);
               }),
@@ -210,13 +205,10 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
     );
   }
 
-  Widget _rangeTile(Translations l10n) {
-    final scheme = context.theme.colors;
+  Widget _rangeTile(BuildContext anchor, Translations l10n) {
     final range = _range;
-    return Card.filled(
-      color: scheme.surfaceContainerLow,
-      margin: .zero,
-      child: SettingListTile(
+    return MSurface(
+      child: MListTile(
         isFirst: true,
         isLast: true,
         title: l10n.export.dateRange,
@@ -228,7 +220,7 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
               ),
         leading: const Icon(LucideIcons.calendarRange),
         trailing: const Icon(LucideIcons.chevronRight),
-        onTap: _pickRange,
+        onTap: () => _pickRange(anchor),
       ),
     );
   }
@@ -236,61 +228,54 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
   static String _date(DateTime t) =>
       '${t.year}/${t.month.toString().padLeft(2, '0')}/${t.day.toString().padLeft(2, '0')}';
 
-  Future<void> _pickRange() async {
+  Future<void> _pickRange(BuildContext anchor) async {
     final now = DateTime.now();
     final earliest = _diaries.isEmpty
         ? DateTime(now.year - 1)
         : _diaries.last.time.toLocal();
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(earliest.year, earliest.month, earliest.day),
-      lastDate: now,
-      initialDateRange: _range,
-      switchToInputEntryModeIcon: const Icon(LucideIcons.keyboard),
-      switchToCalendarEntryModeIcon: const Icon(LucideIcons.calendarDays),
+    final picked = await MDateRangePicker.show(
+      context,
+      anchor: .widget(anchor),
+      first: DateTime(earliest.year, earliest.month, earliest.day),
+      last: now,
+      initial: _range,
     );
-    if (picked != null) setState(() => _range = picked);
+    if (mounted && picked != null) setState(() => _range = picked.range);
   }
 
   Widget _diaryTile(Diary diary) {
     final snippet = diarySnippet(diary.contentText, maxChars: 48);
     final date = _date(diary.time.toLocal());
-    return CheckboxListTile(
+    return MListTile.checkbox(
       value: _pickedIds.contains(diary.id),
-      title: Text(
+      titleWidget: Text(
         snippet.isEmpty ? date : snippet,
         maxLines: 1,
         overflow: .ellipsis,
+        style: context.theme.typography.bodyLarge.text,
       ),
-      subtitle: snippet.isEmpty ? null : Text(date),
+      subtitle: snippet.isEmpty ? null : date,
       onChanged: (picked) => setState(() {
-        picked == true ? _pickedIds.add(diary.id) : _pickedIds.remove(diary.id);
+        picked ? _pickedIds.add(diary.id) : _pickedIds.remove(diary.id);
       }),
     );
   }
 
   Widget _diaryList(Translations l10n) {
-    final scheme = context.theme.colors;
-    return Card.filled(
-      color: scheme.surfaceContainerLow,
-      margin: .zero,
+    return MSurface(
       child: Column(
         children: [
-          CheckboxListTile(
+          MListTile.checkbox(
             value: _pickedIds.length == _diaries.length && _diaries.isNotEmpty,
-            tristate: true,
-            title: Text(l10n.export.selectAll),
-            onChanged: (_) => setState(() {
-              if (_pickedIds.length == _diaries.length) {
-                _pickedIds.clear();
-              } else {
-                _pickedIds
-                  ..clear()
-                  ..addAll(_diaries.map((d) => d.id));
-              }
-            }),
+            title: l10n.export.selectAll,
+            onChanged: _diaries.isEmpty
+                ? null
+                : (selected) => setState(() {
+                    _pickedIds.clear();
+                    if (selected) _pickedIds.addAll(_diaries.map((d) => d.id));
+                  }),
           ),
-          const Divider(height: 1),
+          const MDivider(space: 1),
           for (final diary in _diaries) _diaryTile(diary),
         ],
       ),

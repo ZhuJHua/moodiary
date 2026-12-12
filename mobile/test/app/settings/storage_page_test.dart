@@ -1,5 +1,3 @@
-// ignore_for_file: deprecated_member_use
-
 import 'dart:async';
 import 'dart:io';
 
@@ -12,6 +10,12 @@ import 'package:moodiary_mobile/app/settings/storage/storage_page.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
+
+Finder _checkboxTiles() => find.ancestor(
+  of: find.byType(MSelectMark),
+  matching: find.byType(MListTile),
+);
 
 void main() {
   late Directory root;
@@ -67,21 +71,10 @@ void main() {
           syncOperationBusyProvider.overrideWith((ref) => busy),
         ],
         child: TranslationProvider(
-          child: MaterialApp(
-            theme: buildMuiTheme(brightness: .light),
-            locale: const Locale('zh'),
-            supportedLocales: AppLocaleUtils.supportedLocales,
-            localizationsDelegates: const [
-              ...GlobalMaterialLocalizations.delegates,
-              GlobalMuiLocalizations.delegate,
-            ],
-            builder: (context, child) => MaterialUiCompatibilityBridge(
-              child: MediaQuery(
-                data: MediaQuery.of(context).copyWith(disableAnimations: true),
-                child: child!,
-              ),
-            ),
-            home: const StoragePage(),
+          child: const MuiTestApp(
+            locale: Locale('zh'),
+            disableAnimations: true,
+            home: StoragePage(),
           ),
         ),
       ),
@@ -97,29 +90,17 @@ void main() {
     tester,
   ) async {
     await show(tester);
-    final tile = tester.widget<SettingCheckboxListTile>(
-      find.byType(SettingCheckboxListTile),
-    );
+    final tile = tester.widget<MListTile>(_checkboxTiles());
     expect(tile.title, '缓存');
     expect(tile.subtitle, '1.00 KB');
     expect(tile.value, isTrue);
     await tester.tap(
-      find.descendant(
-        of: find.byType(SettingCheckboxListTile),
-        matching: find.text('缓存'),
-      ),
+      find.descendant(of: _checkboxTiles(), matching: find.text('缓存')),
     );
     await tester.pumpAndSettle();
+    expect(tester.widget<MListTile>(_checkboxTiles()).value, isFalse);
     expect(
-      tester
-          .widget<SettingCheckboxListTile>(find.byType(SettingCheckboxListTile))
-          .value,
-      isFalse,
-    );
-    expect(
-      tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, '未选择'))
-          .onPressed,
+      tester.widget<MButton>(find.widgetWithText(MButton, '未选择')).onPressed,
       isNull,
     );
     expect(tester.takeException(), isNull);
@@ -127,7 +108,7 @@ void main() {
 
   testWidgets('an unfinished kind has no row', (tester) async {
     await show(tester, kind: .cache, loading: true);
-    expect(find.byType(SettingCheckboxListTile), findsNothing);
+    expect(_checkboxTiles(), findsNothing);
     expect(find.text('建议清理'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -142,9 +123,7 @@ void main() {
     testWidgets('reclaim subtitle: $subtitle', (tester) async {
       await show(tester, kind: kind, loading: loading, busy: busy);
       final tile = tester
-          .widgetList<SettingCheckboxListTile>(
-            find.byType(SettingCheckboxListTile),
-          )
+          .widgetList<MListTile>(_checkboxTiles())
           .singleWhere(
             (tile) =>
                 tile.title ==
@@ -169,8 +148,8 @@ void main() {
       );
       expect(group, findsOneWidget);
       final tiles = tester
-          .widgetList<SettingListTile>(
-            find.descendant(of: group, matching: find.byType(SettingListTile)),
+          .widgetList<MListTile>(
+            find.descendant(of: group, matching: find.byType(MListTile)),
           )
           .toList();
       expect(tiles, hasLength(7));
@@ -199,7 +178,7 @@ void main() {
       );
       // 总览是同组第一行：7 个分类 + 总览 = 8 行，7 条分隔线
       expect(
-        find.descendant(of: group, matching: find.byType(MSettingDivider)),
+        find.descendant(of: group, matching: find.byType(MListDivider)),
         findsNWidgets(7),
       );
       for (final tile in tiles.where((tile) => tile.onTap == null)) {
@@ -210,7 +189,7 @@ void main() {
   );
 
   testWidgets(
-    'safe selection cleans immediately without a confirmation sheet',
+    'safe selection cleans immediately without a confirmation alert',
     (tester) async {
       final cache = File('${root.path}/cache.bin')
         ..writeAsBytesSync(List.filled(1024, 0));
@@ -219,8 +198,8 @@ void main() {
         tester,
         reports: () => Stream.value(report(empty: scans++ > 0)),
       );
-      final button = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, '清理 1.00 KB'),
+      final button = tester.widget<MButton>(
+        find.widgetWithText(MButton, '清理 1.00 KB'),
       );
       await tester.runAsync(() async {
         final finished = Completer<void>();
@@ -242,33 +221,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(cache.existsSync(), isFalse);
       expect(container.read(storageSelectionProvider).cleaning, isFalse);
-      expect(find.byType(SettingCheckboxListTile), findsNothing);
+      expect(_checkboxTiles(), findsNothing);
       expect(find.text('已清理'), findsNothing);
       expect(scans, 2);
-      expect(find.byType(MSheetScaffold<bool>), findsNothing);
+      expect(find.text('清理 1 项？'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets('careful selection opens a sheet, cancel keeps files', (
+  testWidgets('careful selection opens an alert, cancel keeps files', (
     tester,
   ) async {
     final container = await show(tester, kind: .legacyBackup);
-    await tester.tap(find.byType(SettingCheckboxListTile));
+    await tester.tap(_checkboxTiles());
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '清理 1.00 KB'));
+    await tester.tap(find.widgetWithText(MButton, '清理 1.00 KB'));
     await tester.pumpAndSettle();
     expect(find.text('清理 1 项？'), findsOneWidget);
     expect(find.text('旧版数据库备份删除后无法恢复'), findsOneWidget);
     expect(find.byType(MNoticeItem), findsOneWidget);
     expect(find.byIcon(LucideIcons.triangleAlert), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(MSheetScaffold<bool>),
-        matching: find.byType(MSettingDivider),
-      ),
-      findsOneWidget,
-    );
     expect(container.read(storageSelectionProvider).cleaning, isFalse);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
@@ -294,16 +266,18 @@ void main() {
           next.addError(StateError('failed'));
           await tester.pumpAndSettle();
         }
-        final tile = tester.widget<SettingCheckboxListTile>(
-          find.byType(SettingCheckboxListTile),
-        );
+        final tile = tester.widget<MListTile>(_checkboxTiles());
         expect(tile.value, isTrue);
         expect(tile.subtitle, '1.00 KB');
         expect(tile.onChanged, isNull);
-        final button = tester.widget<FilledButton>(find.byType(FilledButton));
+        final button = tester.widget<MButton>(
+          find.byWidgetPredicate(
+            (widget) => widget is MButton && widget.variant == .filled,
+          ),
+        );
         expect(button.onPressed, isNull);
         expect(
-          find.widgetWithText(FilledButton, fail ? '统计失败' : '统计中'),
+          find.widgetWithText(MButton, fail ? '统计失败' : '统计中'),
           findsOneWidget,
         );
       },
@@ -321,27 +295,18 @@ void main() {
             ? Stream.error(StateError('failed'))
             : Stream.value(report(kind: .partialDownload)),
       );
-      expect(find.widgetWithText(TextButton, '重试'), findsOneWidget);
+      expect(find.widgetWithText(MButton, '重试'), findsOneWidget);
       expect(
         tester
-            .widgetList<SettingCheckboxListTile>(
-              find.byType(SettingCheckboxListTile),
-            )
+            .widgetList<MListTile>(_checkboxTiles())
             .every((tile) => tile.onChanged == null),
         isTrue,
       );
       fail = false;
-      await tester.tap(find.widgetWithText(TextButton, '重试'));
+      await tester.tap(find.widgetWithText(MButton, '重试'));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(TextButton, '重试'), findsNothing);
-      expect(
-        tester
-            .widget<SettingCheckboxListTile>(
-              find.byType(SettingCheckboxListTile),
-            )
-            .onChanged,
-        isNotNull,
-      );
+      expect(find.widgetWithText(MButton, '重试'), findsNothing);
+      expect(tester.widget<MListTile>(_checkboxTiles()).onChanged, isNotNull);
       expect(tester.takeException(), isNull);
     },
   );

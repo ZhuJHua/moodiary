@@ -1,5 +1,7 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 void main() {
   testWidgets(
@@ -10,9 +12,8 @@ void main() {
       var callbacks = 0;
       late StateSetter update;
       await tester.pumpWidget(
-        MaterialApp(
-          theme: buildMuiTheme(brightness: .light),
-          home: Scaffold(
+        MuiTestApp(
+          home: MScaffold(
             body: StatefulBuilder(
               builder: (context, setState) {
                 update = setState;
@@ -76,9 +77,8 @@ void main() {
     var hour = 8;
     var minute = 30;
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: .light),
-        home: Scaffold(
+      MuiTestApp(
+        home: MScaffold(
           body: StatefulBuilder(
             builder: (context, setState) => MTimeWheel(
               hour: hour,
@@ -109,4 +109,122 @@ void main() {
     expect(hour, selectedHour);
     expect(minute, isNot(30));
   });
+
+  testWidgets(
+    'pointer time fields step hours by 1 or 3 with Shift and minutes by 1 or 10',
+    (tester) async {
+      var hour = 22;
+      var minute = 15;
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: const MuiDensity.pointer(),
+          home: MScaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) => MTimeWheel(
+                hour: hour,
+                minute: minute,
+                onChanged: (selectedHour, selectedMinute) => setState(() {
+                  hour = selectedHour;
+                  minute = selectedMinute;
+                }),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final fields = find.byType(EditableText);
+      expect(find.byType(ListWheelScrollView), findsNothing);
+
+      // Focus hour field and step by 1 hour, then 3 hours across midnight.
+      await tester.tap(fields.first);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect((hour, minute), (23, 15));
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+      expect((hour, minute), (2, 15));
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+      expect((hour, minute), (23, 15));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect((hour, minute), (22, 15));
+
+      // Focus minute field and step by 10 minutes with Shift, then 1 minute.
+      await tester.tap(fields.last);
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+      expect((hour, minute), (22, 25));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect((hour, minute), (22, 24));
+
+      // Disposing in pointer density should succeed cleanly.
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'time fields validate on blur and Enter and step across midnight',
+    (tester) async {
+      var hour = 23;
+      var minute = 55;
+      var changes = 0;
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: const MuiDensity.pointer(),
+          home: MScaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: StatefulBuilder(
+                builder: (_, update) => MTimeWheel(
+                  hour: hour,
+                  minute: minute,
+                  onChanged: (nextHour, nextMinute) => update(() {
+                    hour = nextHour;
+                    minute = nextMinute;
+                    changes++;
+                  }),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final fields = find.byType(EditableText);
+      await tester.enterText(fields.first, '99');
+      await tester.tap(fields.last);
+      await tester.pump();
+      expect(tester.widget<EditableText>(fields.first).controller.text, '99');
+      expect(find.text('Use 00–23'), findsOneWidget);
+      expect(changes, 0);
+      await tester.enterText(fields.first, '23');
+      await tester.enterText(fields.last, '56');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect((hour, minute, changes), (23, 56, 1));
+      await tester.tap(fields.last);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+      expect((hour, minute), (0, 6));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect((hour, minute), (0, 5));
+    },
+  );
 }

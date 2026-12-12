@@ -1,33 +1,52 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
 
 void main() {
+  for (final dismissible in [true, false]) {
+    testWidgets(
+      'command-period honors MAlert barrierDismissible=$dismissible',
+      (tester) async {
+        await tester.pumpWidget(const MuiTestApp(home: Text('Anchor')));
+        MAlert.confirm(
+          tester.element(find.text('Anchor')),
+          title: 'Confirm?',
+          barrierDismissible: dismissible,
+        );
+        await tester.pumpAndSettle();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.period);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Confirm?'),
+          dismissible ? findsNothing : findsOneWidget,
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
+  }
+
   Widget host(void Function(BuildContext context) onReady) {
     final body = Builder(
       builder: (context) => Center(
-        child: TextButton(
+        child: MButton(
+          variant: .plain,
           onPressed: () => onReady(context),
-          child: const Text('open'),
+          label: 'open',
         ),
       ),
     );
-    return MuiTheme(
-      data: _mui,
-      child: MaterialApp(
-        theme: _mui,
-        locale: const Locale('zh'),
-        localizationsDelegates: const [
-          ...GlobalMaterialLocalizations.delegates,
-          GlobalMuiLocalizations.delegate,
-        ],
-        supportedLocales: const [Locale('zh'), Locale('en')],
-        home: Scaffold(body: body),
-      ),
+    return MuiTestApp(
+      theme: _mui,
+      locale: const Locale('zh'),
+      home: MScaffold(body: body),
     );
   }
 
@@ -37,11 +56,102 @@ void main() {
   }
 
   Color backgroundOf(WidgetTester tester, String label) {
-    final button = tester.widget<FilledButton>(
-      find.ancestor(of: find.text(label), matching: find.byType(FilledButton)),
-    );
-    return button.style!.backgroundColor!.resolve(<WidgetState>{})!;
+    final ink = find
+        .ancestor(of: find.text(label), matching: find.byType(MInkWell))
+        .first;
+    return tester
+        .widget<ColoredBox>(
+          find.descendant(of: ink, matching: find.byType(ColoredBox)),
+        )
+        .color;
   }
+
+  testWidgets('progress can finish before its first frame', (tester) async {
+    late MProgressHandle<int> handle;
+    var starts = 0;
+    await tester.pumpWidget(
+      host((context) {
+        handle = MAlert.progress(
+          context,
+          title: 'busy',
+          onShown: () => starts++,
+        );
+        handle.close(1);
+        handle.close(2);
+      }),
+    );
+    await open(tester);
+    expect(await handle.result, 1);
+    expect(starts, 0);
+    expect(find.text('busy'), findsNothing);
+    expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('progress starts once after layout and can update immediately', (
+    tester,
+  ) async {
+    late MProgressHandle<void> handle;
+    var starts = 0;
+    await tester.pumpWidget(
+      host((context) {
+        handle = MAlert.progress<void>(
+          context,
+          title: 'Working',
+          onShown: () {
+            starts++;
+            expect(tester.getSize(find.text('Working')).width, greaterThan(0));
+            handle.update(value: .5, label: 'Halfway');
+          },
+        );
+      }),
+    );
+    await open(tester);
+    expect(find.text('Halfway'), findsOneWidget);
+    expect(starts, 1);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Working'), findsOneWidget);
+    handle.close();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('root alert and popover paint the local dark surface', (
+    tester,
+  ) async {
+    final dark = buildMuiTheme(brightness: .dark);
+    await tester.pumpWidget(
+      MuiTestApp(
+        home: Navigator(
+          onGenerateRoute: (_) => MPageRoute<void>(
+            builder: (_) => MuiTheme(
+              data: dark,
+              child: const Center(child: Text('trigger')),
+            ),
+          ),
+        ),
+      ),
+    );
+    final trigger = tester.element(find.text('trigger'));
+    final root = Navigator.of(trigger, rootNavigator: true);
+    for (final alert in [true, false]) {
+      final result = alert
+          ? MAlert.show<void>(trigger, title: 'content', actions: const [])
+          : MPopover.show<void>(
+              trigger,
+              rootNavigator: true,
+              anchor: .widget(trigger),
+              builder: (_) => const Text('content'),
+            );
+      await tester.pumpAndSettle();
+      final content = tester.element(find.text('content'));
+      expect(ModalRoute.of(content)!.navigator, same(root));
+      expect(content.theme.brightness, dark.brightness);
+      expect(MSurface.backgroundColorOf(content), dark.colors.raised);
+      root.pop();
+      await tester.pumpAndSettle();
+      await result;
+    }
+  });
 
   group('MAlert.confirm', () {
     testWidgets('确认返回 true，取消返回 false', (tester) async {
@@ -99,11 +209,41 @@ void main() {
       await open(tester);
 
       expect(find.byIcon(LucideIcons.triangleAlert), findsOneWidget);
-      expect(backgroundOf(tester, '删除'), _mui.colorScheme.error);
-      expect(
-        backgroundOf(tester, '取消'),
-        _mui.colorScheme.surfaceContainerHighest,
+      expect(backgroundOf(tester, '删除'), _mui.colors.danger.solid);
+      expect(backgroundOf(tester, '取消'), _mui.colors.fill);
+    });
+
+    testWidgets('cancel button stays neutral even with a red accent', (
+      tester,
+    ) async {
+      final redTheme = buildMuiTheme(
+        brightness: Brightness.light,
+        accent: MuiAccent.red,
       );
+      await tester.pumpWidget(
+        MuiTestApp(
+          theme: redTheme,
+          locale: const Locale('zh'),
+          home: MScaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: MButton(
+                  variant: .plain,
+                  label: 'open',
+                  onPressed: () => MAlert.confirm(context, title: '确认操作？'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await open(tester);
+      expect(backgroundOf(tester, '取消'), redTheme.colors.fill);
+      expect(
+        tester.widget<Text>(find.text('取消')).style?.color,
+        redTheme.colors.text,
+      );
+      expect(backgroundOf(tester, '确认'), redTheme.colors.accent);
     });
 
     testWidgets('非破坏性确认用 primary 色且不加图标', (tester) async {
@@ -116,7 +256,7 @@ void main() {
       await open(tester);
 
       expect(find.byIcon(LucideIcons.triangleAlert), findsNothing);
-      expect(backgroundOf(tester, '开始修复'), _mui.colorScheme.primary);
+      expect(backgroundOf(tester, '开始修复'), _mui.colors.accent);
     });
 
     testWidgets('barrierDismissible: false 时点遮罩不关闭', (tester) async {
@@ -138,14 +278,9 @@ void main() {
   });
 
   group('MAlert acknowledgeLabel', () {
-    bool enabledOf(WidgetTester tester, String label) => tester
-        .widget<FilledButton>(
-          find.ancestor(
-            of: find.text(label),
-            matching: find.byType(FilledButton),
-          ),
-        )
-        .enabled;
+    bool enabledOf(WidgetTester tester, String label) =>
+        tester.getSemantics(find.text(label)).flagsCollection.isEnabled ==
+        .isTrue;
 
     testWidgets('未勾选时确认禁用，勾选后才可确认', (tester) async {
       bool? result;
@@ -214,7 +349,13 @@ void main() {
 
       expect(
         tester.getSemantics(find.text('我了解')),
-        isSemantics(label: '我了解', hasCheckedState: true, isChecked: false),
+        isSemantics(
+          label: '我了解',
+          hasCheckedState: true,
+          isChecked: false,
+          hasTapAction: true,
+          isButton: false,
+        ),
       );
       handle.dispose();
     });
@@ -230,7 +371,7 @@ void main() {
       );
 
       await open(tester);
-      await tester.enterText(find.byType(TextField), '  旅行  ');
+      await tester.enterText(find.byType(EditableText), '  旅行  ');
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
       expect(result, '旅行', reason: 'trim 默认开');
@@ -255,32 +396,10 @@ void main() {
       );
 
       await open(tester);
-      await tester.enterText(find.byType(TextField), ' pw ');
+      await tester.enterText(find.byType(EditableText), ' pw ');
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
       expect(result, ' pw ');
-    });
-
-    testWidgets('validator 拦住空值：弹窗不关且显示错误', (tester) async {
-      var resolved = false;
-      await tester.pumpWidget(
-        host((context) async {
-          await MAlert.prompt(
-            context,
-            title: '加密密码',
-            validator: (value) => value.isEmpty ? '请输入密码' : null,
-          );
-          resolved = true;
-        }),
-      );
-
-      await open(tester);
-      await tester.tap(find.text('确认'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('请输入密码'), findsOneWidget);
-      expect(find.text('加密密码'), findsOneWidget);
-      expect(resolved, isFalse);
     });
 
     testWidgets('onSubmit 失败保留弹窗与已输入内容，成功才关闭', (tester) async {
@@ -302,7 +421,7 @@ void main() {
       );
 
       await open(tester);
-      await tester.enterText(find.byType(TextField), 'wrong');
+      await tester.enterText(find.byType(EditableText), 'wrong');
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
 
@@ -310,12 +429,12 @@ void main() {
       expect(find.text('密码不正确，无法解密远端数据'), findsOneWidget);
       expect(find.text('远端备份已加密'), findsOneWidget);
       expect(
-        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
         'wrong',
         reason: '失败后已输入内容要留住',
       );
 
-      await tester.enterText(find.byType(TextField), 'right');
+      await tester.enterText(find.byType(EditableText), 'right');
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
 
@@ -337,15 +456,16 @@ void main() {
       );
 
       await open(tester);
-      await tester.enterText(find.byType(TextField), 'x');
+      await tester.enterText(find.byType(EditableText), 'x');
       await tester.tap(find.text('确认'));
       await tester.pump();
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      final cancel = tester.widget<FilledButton>(
-        find.ancestor(of: find.text('取消'), matching: find.byType(FilledButton)),
+      expect(find.byType(MSpinner), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('取消')).flagsCollection.isEnabled ==
+            .isFalse,
+        isTrue,
       );
-      expect(cancel.onPressed, isNull);
 
       gate.complete(null);
       await tester.pumpAndSettle();
@@ -372,32 +492,37 @@ void main() {
       );
 
       await open(tester);
-      await tester.enterText(find.byType(TextField), '12a3');
+      await tester.enterText(find.byType(EditableText), '12a3');
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
       expect(result, '123', reason: 'digitsOnly 生效');
     });
 
     testWidgets('校验不通过时弹窗留在原地，错误随重新提交刷新', (tester) async {
+      var resolved = false;
       await tester.pumpWidget(
-        host(
-          (context) => MAlert.prompt(
+        host((context) async {
+          await MAlert.prompt(
             context,
             title: '生成数量',
             validator: (value) => int.tryParse(value) == null ? '请输入数字' : null,
-          ),
-        ),
+          );
+          resolved = true;
+        }),
       );
 
       await open(tester);
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
       expect(find.text('请输入数字'), findsOneWidget);
+      expect(find.text('生成数量'), findsOneWidget);
+      expect(resolved, isFalse);
 
-      await tester.enterText(find.byType(TextField), '7');
+      await tester.enterText(find.byType(EditableText), '7');
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
       expect(find.text('生成数量'), findsNothing);
+      expect(resolved, isTrue);
     });
   });
 
@@ -417,7 +542,10 @@ void main() {
       );
 
       await open(tester);
-      expect(find.byType(FilledButton), findsOneWidget);
+      expect(
+        find.semantics.byPredicate((node) => node.flagsCollection.isButton),
+        findsOne,
+      );
 
       await tester.tap(find.text('好'));
       await tester.pumpAndSettle();
@@ -500,10 +628,11 @@ void main() {
         MAction(label: '删除', value: 1, enabled: false),
       ]);
 
-      final button = tester.widget<FilledButton>(
-        find.ancestor(of: find.text('删除'), matching: find.byType(FilledButton)),
+      expect(
+        tester.getSemantics(find.text('删除')).flagsCollection.isEnabled ==
+            .isFalse,
+        isTrue,
       );
-      expect(button.onPressed, isNull);
     });
   });
 
@@ -647,11 +776,12 @@ void main() {
       await tester.tap(find.text('确定'));
       await tester.pump();
       expect(find.text('确定'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      final cancel = tester.widget<FilledButton>(
-        find.ancestor(of: find.text('取消'), matching: find.byType(FilledButton)),
+      expect(find.byType(MSpinner), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('取消')).flagsCollection.isEnabled ==
+            .isFalse,
+        isTrue,
       );
-      expect(cancel.onPressed, isNull);
       await tester.tapAt(const Offset(5, 5));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('新建地点'), findsOneWidget);
@@ -687,7 +817,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('新建地点'), findsOneWidget);
       expect(find.text('确定'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(MSpinner), findsNothing);
       expect(result, isNull);
 
       await tester.tap(find.text('取消'));
@@ -695,4 +825,508 @@ void main() {
       expect(result, 'cancel');
     });
   });
+
+  testWidgets('reduced motion zeroes alert route and IME inset animations', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 600);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      const MuiTestApp(disableAnimations: true, home: Text('Anchor')),
+    );
+    final result = MAlert.confirm(
+      tester.element(find.text('Anchor')),
+      title: 'Instant',
+    );
+    await tester.pump();
+    final route = ModalRoute.of(tester.element(find.text('Instant')))!;
+    expect(route.transitionDuration, Duration.zero);
+    expect(route.reverseTransitionDuration, Duration.zero);
+    expect(route.animation!.status, AnimationStatus.completed);
+
+    final surface = find.byType(MSurface).last;
+    final before = tester.getCenter(surface);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+    await tester.pump();
+    expect(tester.getCenter(surface), before - const Offset(0, 100));
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pump();
+    expect(tester.getCenter(surface), before);
+
+    Navigator.pop(tester.element(find.text('Instant')), true);
+    await tester.pump();
+    expect(await result, isTrue);
+    expect(find.text('Instant'), findsNothing);
+  });
+
+  testWidgets('prompt field and acknowledge row follow MuiDensity sizing', (
+    tester,
+  ) async {
+    for (final (density, expectedHeight, expectedStartAligned) in [
+      (const MuiDensity.touch(), 48.0, false),
+      (const MuiDensity.pointer(), 32.0, true),
+    ]) {
+      await tester.pumpWidget(
+        MuiTestApp(density: density, home: const Text('Anchor')),
+      );
+      final anchor = tester.element(find.text('Anchor'));
+      final prompt = MAlert.prompt(anchor, title: 'Name');
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(MField)).height, expectedHeight);
+      Navigator.pop(anchor);
+      await tester.pumpAndSettle();
+      await prompt;
+
+      final confirm = MAlert.confirm(
+        anchor,
+        title: 'Reset?',
+        acknowledgeLabel: 'I understand',
+      );
+      await tester.pumpAndSettle();
+      final row = find.ancestor(
+        of: find.text('I understand'),
+        matching: find.byType(MInkWell),
+      );
+      final surface = tester.getRect(find.byType(MSurface).last);
+      final rowRect = tester.getRect(row);
+      expect(rowRect.height, expectedHeight);
+      if (expectedStartAligned) {
+        expect(rowRect.left - surface.left, closeTo(16, 1));
+      } else {
+        expect(rowRect.center.dx, closeTo(surface.center.dx, 1));
+      }
+      Navigator.pop(anchor, false);
+      await tester.pumpAndSettle();
+      await confirm;
+    }
+  });
+
+  testWidgets('alert with no enabled actions opens cleanly without throwing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MuiTestApp(density: MuiDensity.pointer(), home: Text('Anchor')),
+    );
+    final anchor = tester.element(find.text('Anchor'));
+    final shown = MAlert.show<void>(
+      anchor,
+      title: 'Locked',
+      actions: const [MAction(label: 'Blocked', enabled: false)],
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Locked'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    Navigator.pop(anchor);
+    await tester.pumpAndSettle();
+    await shown;
+  });
+
+  testWidgets(
+    'trailing action bar stretches stacked buttons on vertical fallback',
+    (tester) async {
+      await tester.pumpWidget(
+        const MuiTestApp(density: MuiDensity.pointer(), home: Text('Anchor')),
+      );
+      final anchor = tester.element(find.text('Anchor'));
+      final shown = MAlert.show<void>(
+        anchor,
+        title: 'Long actions',
+        actions: const [
+          MAction(
+            label: 'Cancel and keep all local drafts untouched',
+            role: .cancel,
+          ),
+          MAction(
+            label: 'Replace every synced diary entry right now',
+            role: .confirm,
+            isPrimary: true,
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+      final buttons = find.byType(MActionButton<void>);
+      final first = tester.getRect(buttons.at(0));
+      final second = tester.getRect(buttons.at(1));
+      expect(first.left, closeTo(second.left, 0.5));
+      expect(first.right, closeTo(second.right, 0.5));
+      expect(first.width, closeTo(400 - 32, 1));
+      Navigator.pop(anchor);
+      await tester.pumpAndSettle();
+      await shown;
+    },
+  );
+
+  testWidgets('tapping blank dialog padding does not dismiss modal', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MuiTestApp(density: MuiDensity.pointer(), home: Text('Anchor')),
+    );
+    final anchor = tester.element(find.text('Anchor'));
+    final shown = MAlert.show<void>(
+      anchor,
+      title: 'Stay open',
+      actions: const [MAction(label: 'OK', role: .confirm, isPrimary: true)],
+    );
+    await tester.pumpAndSettle();
+    final surface = tester.getRect(find.byType(MSurface).last);
+    await tester.tapAt(surface.topLeft + const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(find.text('Stay open'), findsOneWidget);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(find.text('Stay open'), findsNothing);
+    await shown;
+  });
+
+  for (final platform in [
+    TargetPlatform.windows,
+    TargetPlatform.linux,
+    TargetPlatform.macOS,
+  ]) {
+    testWidgets(
+      'destructive confirm on $platform preserves focus and action identity',
+      (tester) async {
+        final trigger = FocusNode();
+        addTearDown(trigger.dispose);
+        bool? result;
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.pointer(),
+            platform: platform,
+            home: MScaffold(
+              body: Builder(
+                builder: (context) => MInkWell(
+                  autofocus: true,
+                  focusNode: trigger,
+                  onTap: () async {
+                    result = await MAlert.confirm(
+                      context,
+                      title: 'Delete file?',
+                      cancelLabel: 'Cancel',
+                      confirmLabel: 'Delete',
+                      isDestructive: true,
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        final cancel = find.text('Cancel');
+        expect(
+          tester.getCenter(find.text('Delete')).dx <
+              tester.getCenter(cancel).dx,
+          platform == TargetPlatform.windows,
+        );
+        expect(Focus.of(tester.element(cancel)).hasPrimaryFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(
+          Focus.of(tester.element(find.text('Delete'))).hasPrimaryFocus,
+          isTrue,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(Focus.of(tester.element(cancel)).hasPrimaryFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(result, isFalse);
+        expect(trigger.hasPrimaryFocus, isTrue);
+      },
+    );
+  }
+
+  testWidgets(
+    'Windows 3-action alert aligns visual order, Tab order and returned value',
+    (tester) async {
+      String? result;
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: const MuiDensity.pointer(),
+          platform: TargetPlatform.windows,
+          home: MScaffold(
+            body: Builder(
+              builder: (context) => MButton(
+                label: 'Open',
+                onPressed: () async {
+                  result = await MAlert.show<String>(
+                    context,
+                    title: 'Unsaved changes',
+                    actions: const [
+                      MAction(label: 'Cancel', role: .cancel, value: 'cancel'),
+                      MAction(label: 'Discard', value: 'discard'),
+                      MAction(
+                        label: 'Save',
+                        role: .confirm,
+                        value: 'save',
+                        isPrimary: true,
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      bool focused(String label) =>
+          Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
+
+      final saveX = tester.getCenter(find.text('Save')).dx;
+      final discardX = tester.getCenter(find.text('Discard')).dx;
+      final cancelX = tester.getCenter(find.text('Cancel')).dx;
+      expect(saveX, lessThan(discardX));
+      expect(discardX, lessThan(cancelX));
+
+      expect(focused('Save'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(focused('Discard'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(focused('Cancel'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(focused('Save'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(focused('Discard'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(result, 'discard');
+    },
+  );
+
+  for (final density in const [MuiDensity.pointer(), MuiDensity.touch()]) {
+    testWidgets(
+      'a field in a ${density.mode.name} alert keeps focus over its actions',
+      (tester) async {
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: density,
+            home: const MScaffold(body: Text('Page')),
+          ),
+        );
+        final context = tester.element(find.text('Page'));
+        MAlert.show<bool>(
+          context,
+          content: const MField(autofocus: true),
+          actions: const [
+            MAction(role: .cancel, label: 'Cancel', value: false),
+            MAction(role: .confirm, label: 'OK', value: true),
+          ],
+        ).ignore();
+        await tester.pumpAndSettle();
+        final field = tester.widget<EditableText>(find.byType(EditableText));
+        expect(field.focusNode.hasPrimaryFocus, isTrue);
+        Navigator.of(context).pop();
+        await tester.pumpAndSettle();
+      },
+    );
+  }
+
+  testWidgets(
+    'touch-density confirmation keeps stable geometry and works with mouse and keyboard',
+    (tester) async {
+      await tester.pumpWidget(
+        const MuiTestApp(
+          density: MuiDensity.touch(),
+          platform: TargetPlatform.macOS,
+          home: MScaffold(body: Text('Page')),
+        ),
+      );
+      final page = tester.element(find.text('Page'));
+      final first = MAlert.confirm(
+        page,
+        title: 'Sure?',
+        cancelLabel: 'Cancel',
+        confirmLabel: 'OK',
+      );
+      await tester.pumpAndSettle();
+
+      Finder surface() => find
+          .ancestor(of: find.text('Sure?'), matching: find.byType(MSurface))
+          .first;
+      bool focused(String label) =>
+          Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
+
+      final initialRect = tester.getRect(surface());
+      expect(focused('OK'), isTrue);
+      expect(
+        MInputScope.focusVisibleOf(tester.element(find.text('OK'))),
+        isFalse,
+      );
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(10, 10));
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.text('OK')));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(surface()), initialRect);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(focused('Cancel'), isTrue);
+      expect(
+        MInputScope.focusVisibleOf(tester.element(find.text('Cancel'))),
+        isTrue,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(focused('OK'), isTrue);
+      expect(tester.getRect(surface()), initialRect);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(await first, isTrue);
+
+      final second = MAlert.confirm(
+        page,
+        title: 'Sure?',
+        cancelLabel: 'Cancel',
+        confirmLabel: 'OK',
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(surface()), initialRect);
+      await tester.tap(find.text('Cancel'), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(await second, isFalse);
+    },
+  );
+
+  testWidgets('primary action uses the primary hover fill when pressed', (
+    tester,
+  ) async {
+    final theme = buildMuiTheme(brightness: .light, accent: MuiAccent.red);
+    await tester.pumpWidget(
+      MuiTestApp(
+        theme: theme,
+        home: Center(
+          child: MActionButton<void>(
+            action: const MAction(label: 'Confirm', isPrimary: true),
+            textStyle: null,
+            height: 40,
+            busy: false,
+            enabled: true,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    final button = find.byType(MActionButton<void>);
+    final label = find.text('Confirm');
+    final touch = await tester.startGesture(tester.getCenter(label));
+    await tester.pumpAndSettle();
+    final background = backgroundOf(tester, 'Confirm');
+    final foreground = tester
+        .widget<RichText>(
+          find.descendant(of: label, matching: find.byType(RichText)),
+        )
+        .text
+        .style!
+        .color!;
+    final overlay = tester
+        .widget<MInkWell>(
+          find.descendant(of: button, matching: find.byType(MInkWell)),
+        )
+        .overlayColor;
+    expect(overlay, isNull);
+    expect(background, theme.colors.accentHover);
+    expect(foreground, theme.colors.onAccent);
+    await touch.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+    'async MAction.onSubmit removes its own route without popping a covering route',
+    (tester) async {
+      final gate = Completer<bool>();
+      int? result;
+      late BuildContext rootContext;
+      await tester.pumpWidget(
+        host((context) async {
+          rootContext = context;
+          result = await MAlert.show<int>(
+            context,
+            title: 'Save',
+            actions: [
+              const MAction(label: 'Cancel', value: 0, role: .cancel),
+              MAction(
+                label: 'Confirm',
+                value: 42,
+                role: .confirm,
+                isPrimary: true,
+                onSubmit: () => gate.future,
+              ),
+            ],
+          );
+        }),
+      );
+      await open(tester);
+      await tester.tap(find.text('Confirm'));
+      await tester.pump();
+
+      Navigator.of(rootContext, rootNavigator: true).push<void>(
+        MPageRoute(
+          builder: (_) => const MScaffold(body: Center(child: Text('Lock'))),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Lock'), findsOneWidget);
+
+      gate.complete(true);
+      await tester.pumpAndSettle();
+
+      expect(result, 42);
+      expect(find.text('Lock'), findsOneWidget);
+      expect(find.text('Save'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'async MAlert.prompt onSubmit removes its own route without popping a covering route',
+    (tester) async {
+      final gate = Completer<String?>();
+      String? result;
+      late BuildContext rootContext;
+      await tester.pumpWidget(
+        host((context) async {
+          rootContext = context;
+          result = await MAlert.prompt(
+            context,
+            title: 'Verify',
+            initialValue: 'secret',
+            onSubmit: (_) => gate.future,
+          );
+        }),
+      );
+      await open(tester);
+      await tester.tap(find.text('确认'));
+      await tester.pump();
+
+      Navigator.of(rootContext, rootNavigator: true).push<void>(
+        MPageRoute(
+          builder: (_) => const MScaffold(body: Center(child: Text('Lock'))),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Lock'), findsOneWidget);
+
+      gate.complete(null);
+      await tester.pumpAndSettle();
+
+      expect(result, 'secret');
+      expect(find.text('Lock'), findsOneWidget);
+      expect(find.text('Verify'), findsNothing);
+    },
+  );
 }

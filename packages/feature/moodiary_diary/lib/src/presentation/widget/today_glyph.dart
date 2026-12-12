@@ -19,7 +19,7 @@ class TodayGlyph extends StatelessWidget {
               child: Text(
                 '$day',
                 maxLines: 1,
-                style: context.theme.typography.labelSmall.emphasized.onSurface
+                style: context.theme.typography.labelSmall.emphasized.text
                     .copyWith(fontSize: 9, height: 1),
               ),
             ),

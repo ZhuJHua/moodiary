@@ -30,24 +30,26 @@ class MetaTile<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
-    return Card.filled(
+    return MSurface(
       margin: const .symmetric(vertical: 4),
-      color: selected ? colors.secondaryContainer : colors.surfaceContainerLow,
-      clipBehavior: .antiAlias,
-      child: ListTile(
+      child: MListTile(
         selected: selected,
         onTap: onTap,
         onLongPress: onLongPress,
         leading: leading,
-        title: Text(
+        titleWidget: Text(
           title,
           maxLines: 1,
           overflow: .ellipsis,
-          style: context.theme.typography.titleMedium.onSurface,
+          style: selected
+              ? context.theme.typography.titleMedium.onAccentSoft
+              : context.theme.typography.titleMedium.text,
         ),
-        subtitle: Text(
+        subtitleWidget: Text(
           subtitle,
-          style: context.theme.typography.labelSmall.onSurfaceVariant,
+          style: selected
+              ? context.theme.typography.labelSmall.onAccentSoft
+              : context.theme.typography.labelSmall.textMuted,
         ),
         trailing:
             trailing ??
@@ -62,18 +64,18 @@ class MetaTile<T> extends StatelessWidget {
                     padding: const .all(12),
                     child: Icon(
                       LucideIcons.ellipsisVertical,
-                      color: colors.onSurfaceVariant,
+                      color: colors.textMuted,
                     ),
                   ),
                 ),
                 if (dragIndex != null)
-                  ReorderableDragStartListener(
+                  MReorderHandle(
                     index: dragIndex!,
                     child: Padding(
                       padding: const .only(left: 4),
                       child: Icon(
                         LucideIcons.gripHorizontal,
-                        color: colors.onSurfaceVariant,
+                        color: colors.textMuted,
                       ),
                     ),
                   ),

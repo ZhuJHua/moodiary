@@ -37,7 +37,7 @@ class MoodGlyph extends StatelessWidget {
           fill: mood?.colorOf(context, palette: palette),
           ink:
               mood?.onColorOf(context, palette: palette) ??
-              context.theme.colors.outline,
+              context.theme.colors.border,
           small: size < 20,
         ),
       ),

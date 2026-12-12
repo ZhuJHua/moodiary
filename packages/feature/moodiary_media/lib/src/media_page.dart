@@ -76,8 +76,8 @@ class _MediaPageState extends State<MediaPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.media.title)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(l10n.media.title)),
       body: Column(
         children: [
           const SizedBox(height: 4),
@@ -96,7 +96,7 @@ class _MediaPageState extends State<MediaPage> {
           const SizedBox(height: 4),
           Expanded(
             child: AnimatedSwitcher(
-              duration: Durations.short3,
+              duration: context.theme.motion.fast,
               child: _MediaBody(
                 key: ValueKey(_type),
                 type: _type,
@@ -132,7 +132,17 @@ class _MediaBody extends ConsumerWidget {
     return async.buildLoading(
       data: (page) {
         final flat = MediaFlat.of(page.items);
-        if (flat.isEmpty && !page.hasMore) return _Empty(type: type);
+        if (flat.isEmpty && !page.hasMore) {
+          return MEmptyState(
+            icon: _typeIcon(type),
+            title: switch (type) {
+              .file => context.l10n.media.emptyFile,
+              .image => context.l10n.media.emptyImage,
+              .audio => context.l10n.media.emptyAudio,
+              .video => context.l10n.media.emptyVideo,
+            },
+          );
+        }
         final showFooter =
             !async.isLoading &&
             (page.isLoadingMore || page.loadMoreError != null);
@@ -164,13 +174,8 @@ class _MediaBody extends ConsumerWidget {
                     tileMainExtent: list
                         ? mediaListTileExtent(
                             MediaQuery.textScalerOf(context),
-                            context
-                                .theme
-                                .typography
-                                .bodyMedium
-                                .emphasized
-                                .onSurface,
-                            context.theme.typography.bodySmall.onSurfaceVariant,
+                            context.theme.typography.bodyMedium.emphasized.text,
+                            context.theme.typography.bodySmall.textMuted,
                           )
                         : null,
                   ),
@@ -264,13 +269,13 @@ class _SectionHeader extends StatelessWidget {
               TimeFormat.fullDate(date),
               maxLines: 1,
               overflow: .ellipsis,
-              style: theme.typography.titleSmall.emphasized.primary,
+              style: theme.typography.titleSmall.emphasized.text,
             ),
           ),
           const SizedBox(width: 8),
           Text(
             _countLabel(context, type, count),
-            style: theme.typography.labelSmall.onSurfaceVariant,
+            style: theme.typography.labelSmall.textMuted,
           ),
         ],
       ),
@@ -306,20 +311,16 @@ class _AudioTile extends ConsumerWidget {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
+          color: scheme.fill,
           borderRadius: AppBorderRadius.smallBorderRadius,
         ),
-        child: Icon(
-          LucideIcons.music,
-          size: 20,
-          color: scheme.onSurfaceVariant,
-        ),
+        child: Icon(LucideIcons.music, size: 20, color: scheme.textMuted),
       ),
       trailing: durationLabel == null
           ? null
           : Text(
               durationLabel,
-              style: theme.typography.labelSmall.onSurfaceVariant.tabular,
+              style: theme.typography.labelSmall.textMuted.tabular,
             ),
       onTap: onTap,
     );
@@ -357,7 +358,7 @@ class _FileTile extends ConsumerWidget {
       leading: FileTypeIcon(
         extension,
         size: 36,
-        color: context.theme.colors.onSurfaceVariant,
+        color: context.theme.colors.textMuted,
       ),
       subtitle: subtitle,
       onTap: onTap,
@@ -383,58 +384,48 @@ class _ListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final shape = RoundedRectangleBorder(
-      borderRadius: AppBorderRadius.largeBorderRadius,
-      side: BorderSide(color: theme.colors.outlineVariant),
-    );
-    return Material(
-      color: theme.colors.surfaceContainer,
-      shape: shape,
-      child: MInkWell(
-        shape: shape,
-        onTap: onTap,
-        child: Padding(
-          padding: const .all(12),
-          child: Row(
-            children: [
-              leading,
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisSize: .min,
-                  crossAxisAlignment: .start,
-                  children: [
+    return MSurface.outlined(
+      onTap: onTap,
+      child: Padding(
+        padding: const .all(12),
+        child: Row(
+          children: [
+            leading,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: .min,
+                crossAxisAlignment: .start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: theme.typography.bodyMedium.emphasized.text,
+                  ),
+                  if (subtitle case final subtitle?) ...[
+                    const SizedBox(height: 2),
                     Text(
-                      title,
+                      subtitle,
                       maxLines: 1,
                       overflow: .ellipsis,
-                      style: theme.typography.bodyMedium.emphasized.onSurface,
+                      style: theme.typography.bodySmall.textMuted.tabular,
                     ),
-                    if (subtitle case final subtitle?) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: .ellipsis,
-                        style:
-                            theme.typography.bodySmall.onSurfaceVariant.tabular,
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
-              if (trailing case final trailing?) ...[
-                const SizedBox(width: 8),
-                trailing,
-              ],
+            ),
+            if (trailing case final trailing?) ...[
               const SizedBox(width: 8),
-              Icon(
-                LucideIcons.chevronRight,
-                size: 16,
-                color: theme.colors.onSurfaceVariant,
-              ),
+              trailing,
             ],
-          ),
+            const SizedBox(width: 8),
+            Icon(
+              LucideIcons.chevronRight,
+              size: 16,
+              color: theme.colors.textMuted,
+            ),
+          ],
         ),
       ),
     );
@@ -454,7 +445,7 @@ class _Thumb extends StatelessWidget {
       child: Stack(
         fit: .expand,
         children: [
-          ColoredBox(color: context.theme.colors.surfaceContainerHighest),
+          ColoredBox(color: context.theme.colors.fill),
           Image(
             image: image,
             fit: .cover,
@@ -463,13 +454,13 @@ class _Thumb extends StatelessWidget {
               if (wasSync) return child;
               return AnimatedOpacity(
                 opacity: frame == null ? 0 : 1,
-                duration: Durations.short2,
+                duration: context.theme.motion.quick,
                 child: child,
               );
             },
             errorBuilder: (context, _, _) => Icon(
               LucideIcons.imageOff,
-              color: context.theme.colors.onSurfaceVariant,
+              color: context.theme.colors.textMuted,
             ),
           ),
           ?overlay,
@@ -533,38 +524,12 @@ class _VideoTile extends StatelessWidget {
             Center(
               child: Icon(
                 LucideIcons.circlePlay,
-                color: scheme.onInverseSurface,
+                color: scheme.onInverse,
                 size: 36,
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  final MediaType type;
-
-  const _Empty({required this.type});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.theme;
-    return Center(
-      child: Column(
-        mainAxisSize: .min,
-        children: [
-          Icon(_typeIcon(type), size: 64, color: theme.colors.onSurfaceVariant),
-          const SizedBox(height: 16),
-          Text(switch (type) {
-            .file => context.l10n.media.emptyFile,
-            .image => context.l10n.media.emptyImage,
-            .audio => context.l10n.media.emptyAudio,
-            .video => context.l10n.media.emptyVideo,
-          }, style: theme.typography.bodyMedium.onSurfaceVariant),
-        ],
       ),
     );
   }

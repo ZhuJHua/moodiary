@@ -10,8 +10,13 @@ import 'package:path/path.dart' as p;
 
 class PdfFontPage extends ConsumerStatefulWidget {
   final String selected;
+  final Future<List<Font>> Function() loadFonts;
 
-  const PdfFontPage({super.key, required this.selected});
+  const PdfFontPage({
+    super.key,
+    required this.selected,
+    this.loadFonts = scanDiskFonts,
+  });
 
   @override
   ConsumerState<PdfFontPage> createState() => _PdfFontPageState();
@@ -28,7 +33,7 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
   }
 
   Future<void> _load() async {
-    final fonts = await scanDiskFonts();
+    final fonts = await widget.loadFonts();
     if (!mounted) return;
     setState(() {
       _fonts = fonts;
@@ -39,23 +44,27 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
   Future<void> _import() async {
     final l10n = context.l10n;
     final picked = await FontManager.pickFont(ref.read(filePickerProvider));
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
 
-    toast.loading(message: l10n.export.importingFont);
+    final task = MBlockingTask.run(context, label: l10n.export.importingFont);
     try {
-      final name = await FontManager.getFontName(filePath: picked.path);
-      if (name == null) {
-        await toast.dismiss();
+      String? fileName;
+      try {
+        final name = await FontManager.getFontName(filePath: picked.path);
+        if (name != null) {
+          fileName = '$name${p.extension(picked.path)}';
+          await picked.saveTo(AppFiles.getRealPath('font', fileName));
+        }
+      } finally {
+        await task.done();
+      }
+      if (fileName == null) {
         toast.error(message: l10n.export.fontNameUnreadable);
         return;
       }
-      final fileName = '$name${p.extension(picked.path)}';
-      await picked.saveTo(AppFiles.getRealPath('font', fileName));
-      await toast.dismiss();
       await _load();
       if (mounted) Navigator.of(context).pop(fileName);
     } catch (e) {
-      await toast.dismiss();
       toast.error(message: l10n.export.importFailed(error: '$e'));
     }
   }
@@ -63,12 +72,11 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = context.theme;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.export.pdfFontPageTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(l10n.export.pdfFontPageTitle)),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const MSpinner.page()
           : ListView(
               padding: const .symmetric(horizontal: 8, vertical: 8),
               children: [
@@ -77,10 +85,8 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
                   Column(
                     crossAxisAlignment: .stretch,
                     children: [
-                      SettingTitleTile(title: l10n.export.importedFonts),
-                      Card.filled(
-                        color: theme.colors.surfaceContainerLow,
-                        margin: .zero,
+                      MListHeader(title: l10n.export.importedFonts),
+                      MSurface(
                         child: Column(
                           children: [for (final font in _fonts) _tile(font)],
                         ),
@@ -89,16 +95,13 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
                   ),
                 Padding(
                   padding: const .only(top: 16),
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const .fromHeight(48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: .circular(14),
-                      ),
-                    ),
+                  child: MButton(
+                    variant: .outlined,
+                    expand: true,
+                    size: .lg,
+                    label: l10n.export.importFont,
                     onPressed: _import,
                     icon: const Icon(LucideIcons.fileUp),
-                    label: Text(l10n.export.importFont),
                   ),
                 ),
               ],
@@ -112,23 +115,23 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
     return Container(
       padding: const .symmetric(horizontal: 20, vertical: 24),
       decoration: BoxDecoration(
-        color: theme.colors.surfaceContainerLow,
+        color: theme.colors.fillSubtle,
         borderRadius: .circular(16),
-        border: .all(color: theme.colors.outlineVariant),
+        border: .all(color: theme.colors.divider),
       ),
       child: Column(
         children: [
-          Icon(LucideIcons.type, size: 30, color: theme.colors.primary),
+          Icon(LucideIcons.type, size: 30, color: theme.colors.textMuted),
           const SizedBox(height: 10),
           Text(
             l10n.export.noPdfFontTitle,
-            style: theme.typography.titleSmall.onSurface,
+            style: theme.typography.titleSmall.text,
           ),
           const SizedBox(height: 6),
           Text(
             l10n.export.noPdfFontMessage,
             textAlign: .center,
-            style: theme.typography.bodySmall.onSurfaceVariant,
+            style: theme.typography.bodySmall.textMuted,
           ),
         ],
       ),
@@ -136,14 +139,23 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
   }
 
   Widget _tile(Font font) {
-    final theme = context.theme;
-    return ListTile(
-      leading: const Icon(LucideIcons.type),
-      title: Text(font.fontFamily),
-      trailing: font.fontFileName == widget.selected
-          ? Icon(LucideIcons.check, color: theme.colors.primary)
-          : null,
-      onTap: () => Navigator.of(context).pop(font.fontFileName),
+    final selected = font.fontFileName == widget.selected;
+    void selectFont() => Navigator.of(context).pop(font.fontFileName);
+
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: font.fontFamily,
+      selected: selected,
+      button: true,
+      onTap: selectFont,
+      child: MListTile(
+        leading: const Icon(LucideIcons.type),
+        title: font.fontFamily,
+        selected: selected,
+        trailing: selected ? const Icon(LucideIcons.check) : null,
+        onTap: selectFont,
+      ),
     );
   }
 }

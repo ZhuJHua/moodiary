@@ -62,7 +62,7 @@ class DiaryTimelineTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
     final topPad = _kTopPad + (breakBefore ? _kBreakPad : 0.0);
-    final mood = diary.mood?.colorOf(context) ?? colors.outlineVariant;
+    final mood = diary.mood?.colorOf(context) ?? colors.divider;
     final typography = context.theme.typography;
     final media = diary.visualMedia;
     final hasText = diary.heading.isNotEmpty || diary.contentPreview.isNotEmpty;
@@ -70,7 +70,7 @@ class DiaryTimelineTile extends StatelessWidget {
         ? DiaryPreviewText.headingStyleOf(context)
         : hasText
         ? DiaryPreviewText.bodyStyleOf(context)
-        : typography.labelSmall.onSurfaceVariant;
+        : typography.labelSmall.textMuted;
     final mediaFirst = !hasText && media.isNotEmpty;
     final textRows = <Widget>[
       if (hasText)
@@ -105,14 +105,14 @@ class DiaryTimelineTile extends StatelessWidget {
       painter: _AxisPainter(
         color: mood,
         hollow: diary.mood == null,
-        outline: colors.outline,
+        outline: colors.border,
         hasAbove: hasAbove,
         below: hasBelow || moodBelow != null
-            ? moodBelow?.colorOf(context) ?? colors.outlineVariant
+            ? moodBelow?.colorOf(context) ?? colors.divider
             : null,
         dashedAbove: breakBefore,
         dashedBelow: breakAfter,
-        idle: colors.outlineVariant,
+        idle: colors.divider,
         dotDy:
             topPad +
             _kFramePadV +
@@ -170,7 +170,7 @@ class _DateColumn extends StatelessWidget {
       children: [
         Text(
           '${stamp.day}',
-          style: typo.titleMedium.emphasized.onSurface.copyWith(
+          style: typo.titleMedium.emphasized.text.copyWith(
             height: 1.05,
             fontFeatures: const [.tabularFigures()],
           ),
@@ -179,7 +179,7 @@ class _DateColumn extends StatelessWidget {
           TimeFormat.weekdayShort(stamp),
           maxLines: 1,
           overflow: .clip,
-          style: typo.labelSmall.onSurfaceVariant.copyWith(height: 1.1),
+          style: typo.labelSmall.textMuted.copyWith(height: 1.1),
         ),
       ],
     );

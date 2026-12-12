@@ -7,9 +7,9 @@ import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:path/path.dart';
 
 class AppFiles {
-  static final String _filePath = PlatformService.get().applicationSupportPath;
+  static String get _filePath => PlatformService.get().applicationSupportPath;
 
-  static final String _cachePath = PlatformService.get().applicationCachePath;
+  static String get _cachePath => PlatformService.get().applicationCachePath;
 
   static Future<bool> deleteFile(String path) async {
     final File file = File(path);

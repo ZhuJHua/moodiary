@@ -8,6 +8,7 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
+import 'package:moodiary_diary/src/presentation/category/category_manager_page.dart';
 import 'package:moodiary_diary/src/presentation/detail/diary_page.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -15,6 +16,7 @@ import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
+import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import 'support/pump.dart';
@@ -149,7 +151,10 @@ Future<GoRouter> _openDiary(
     initialLocation: '/',
     observers: [moodiaryRouteObserver],
     routes: [
-      GoRoute(path: '/', builder: (_, _) => const Scaffold()),
+      moodiaryRoute(
+        path: '/',
+        builder: (_, _) => const MScaffold(body: SizedBox.expand()),
+      ),
       ...diaryRoutes(),
     ],
   );
@@ -158,7 +163,6 @@ Future<GoRouter> _openDiary(
     muiTestApp(
       Router.withConfig(config: router),
       wrapScaffold: false,
-      builder: FlutterSmartDialog.init(),
       overrides: _pageOverrides(
         repo: repo,
         registry: registry,
@@ -185,6 +189,57 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (_) async => null);
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
   });
+
+  testWidgets(
+    'diary date and time suspend and resume editor input on cancellation',
+    (tester) async {
+      final diary = _diary(
+        'calendar',
+        'Body',
+      ).copyWith(time: DateTime(1949, 10, 1, 14, 30).toUtc());
+      final repo = _TrackingRepository(diary);
+      addTearDown(repo.events.close);
+      await _openDiary(tester, repo, DiaryRoute(diaryId: diary.id, edit: true));
+      final editor = _body(tester).editorController!;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      for (final date in [true, false]) {
+        await editor.focus();
+        await tester.pump();
+        final label = date
+            ? TimeFormat.anchorDate(diary.time)
+            : TimeFormat.weekdayTimeHms(diary.time);
+        await tester.tap(find.text(label));
+        await pumpTransition(tester);
+        expect(editor.focusTarget.value, EditorFocusTarget.none);
+        if (date) {
+          expect(
+            tester.getSemantics(find.text('1')).flagsCollection.isSelected ==
+                .isTrue,
+            isTrue,
+          );
+          expect(
+            tester
+                .widget<MIconButton>(
+                  find.widgetWithIcon(MIconButton, LucideIcons.chevronLeft),
+                )
+                .onPressed,
+            isNull,
+          );
+        } else {
+          final wheel = tester.widget<MTimeWheel>(find.byType(MTimeWheel));
+          expect((wheel.hour, wheel.minute), (14, 30));
+        }
+        await tester.binding.handlePopRoute();
+        await pumpTransition(tester);
+        await _pumpUntil(
+          tester,
+          () => editor.focusTarget.value == EditorFocusTarget.editor,
+        );
+      }
+      expect(repo.writes, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   for (final existing in [true, false]) {
     testWidgets(
@@ -279,6 +334,65 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  for (final edit in [false, true]) {
+    testWidgets(
+      edit
+          ? 'linked diary outline opens while editing at 360 wide'
+          : 'system back closes the outline before leaving a linked diary',
+      (tester) async {
+        if (edit) {
+          await tester.binding.setSurfaceSize(const Size(360, 800));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+        }
+        final source = _diary('source', 'Source body');
+        final target = _diary('target', 'Linked heading').copyWith(
+          content: jsonEncode(
+            TiptapContent.newDoc([
+              {
+                'type': 'heading',
+                'attrs': {'level': 1},
+                'content': [
+                  {'type': 'text', 'text': 'Linked heading'},
+                ],
+              },
+            ]),
+          ),
+        );
+        final repo = _TrackingRepository(source)..diaries[target.id] = target;
+        addTearDown(repo.events.close);
+        await _openDiary(tester, repo, DiaryRoute(diaryId: source.id));
+        _body(tester).onOpenDiaryLink!(target.id);
+        final outline = find.byTooltip(l10n.diary.outline);
+        await _pumpUntil(
+          tester,
+          () =>
+              _page(tester).diaryId == target.id &&
+              outline.evaluate().isNotEmpty,
+        );
+        if (edit) {
+          await tester.tap(find.byTooltip(l10n.diary.edit));
+          await _pumpUntil(tester, () => _body(tester).editable);
+          expect(outline.hitTestable(), findsOneWidget);
+        }
+        await tester.tap(outline);
+        await pumpTransition(tester);
+        final panel = find.widgetWithText(MSidePanel, 'Linked heading');
+        expect(panel, findsOneWidget);
+        if (edit) {
+          await tester.pumpWidget(const SizedBox.shrink());
+          return;
+        }
+        await tester.binding.handlePopRoute();
+        await pumpTransition(tester);
+        expect(panel, findsNothing);
+        expect(_page(tester).diaryId, target.id);
+        await tester.binding.handlePopRoute();
+        await _pumpUntil(tester, () => _page(tester).diaryId == source.id);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets(
     'large linked diaries retain their content through hops and edits',
     (tester) async {
@@ -303,16 +417,26 @@ void main() {
 
       _body(tester).onOpenDiaryLink!(next.id);
       await _pumpUntil(tester, () => _page(tester).diaryId == next.id);
-      await tester.tap(find.byIcon(LucideIcons.arrowLeft));
+      await tester.tap(find.byTooltip(l10n.diary.goBack));
       await tester.pump();
       expect(_body(tester).initialContent, target.content);
       await _pumpUntil(tester, () => _page(tester).diaryId == target.id);
 
-      await tester.tap(find.byIcon(LucideIcons.squarePen));
+      await tester.tap(find.byTooltip(l10n.diary.edit));
       await tester.pump();
       await tester.pump();
       _type(tester, 'Edited ');
-      await tester.tap(find.byIcon(LucideIcons.check));
+      final save = find.semantics.byLabel(l10n.common.save);
+      expect(
+        save.evaluate().single,
+        isSemantics(
+          tooltip: '',
+          isButton: true,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
+      tester.semantics.tap(save);
       await _pumpUntil(tester, () => !_body(tester).editable);
 
       final saved = repo.writes.single;
@@ -360,11 +484,11 @@ void main() {
     await tester.pump();
     expect(_page(tester).diaryId, latest.id);
     expect(_body(tester).initialContent, latest.content);
-    await tester.tap(find.byIcon(LucideIcons.squarePen));
+    await tester.tap(find.byTooltip(l10n.diary.edit));
     await tester.pump();
     await tester.pump();
     _type(tester, 'Incoming edit ');
-    await tester.tap(find.byIcon(LucideIcons.check));
+    await tester.tap(find.bySemanticsLabel(l10n.common.save));
     await tester.pump();
     await tester.pump();
     expect(repo.diaries[latest.id]!.contentText, 'Incoming edit Latest body');
@@ -413,7 +537,7 @@ void main() {
       );
       expect(opacity.opacity, 1.0);
 
-      await tester.tap(find.byIcon(LucideIcons.check));
+      await tester.tap(find.bySemanticsLabel(l10n.common.save));
       await tester.pump();
       await tester.pump();
       expect(repo.forwardCalls, 1);
@@ -483,7 +607,7 @@ void main() {
         isTrue,
       );
 
-      await tester.tap(find.byIcon(LucideIcons.squarePen));
+      await tester.tap(find.byTooltip(l10n.diary.edit));
       await tester.pump();
       expect(
         find.text(
@@ -516,10 +640,6 @@ void main() {
       final registry = OpenDiaryRegistry();
       addTearDown(registry.dispose);
       final routes = diaryRoutes().whereType<GoRoute>().toList();
-      expect(
-        routes.where((r) => r.pageBuilder != null).map((r) => r.path).toSet(),
-        {NewDiaryRoute.path, DiaryRoute.path},
-      );
 
       final router = GoRouter(
         initialLocation: CategoryManagerRoute.path,
@@ -543,12 +663,24 @@ void main() {
       await tester.pump();
 
       final siblingRoute =
-          ModalRoute.of(tester.element(find.byType(Scaffold)))! as PageRoute;
+          ModalRoute.of(tester.element(find.byType(CategoryManagerPage)))!
+              as PageRoute;
       expect(siblingRoute.allowSnapshotting, isTrue);
+      final context = tester.element(find.byType(CategoryManagerPage));
+      for (final route in routes) {
+        final page = route.pageBuilder!(context, router.state);
+        final snapshot =
+            (page.createRoute(context) as PageRoute).allowSnapshotting;
+        expect(
+          snapshot,
+          !{NewDiaryRoute.path, DiaryRoute.path}.contains(route.path),
+          reason: route.path,
+        );
+      }
 
       unawaited(
         DiaryRoute(diaryId: diary.id)
-            .push<void>(tester.element(find.byType(Scaffold))),
+            .push<void>(tester.element(find.byType(CategoryManagerPage))),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -561,7 +693,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       unawaited(
-        const NewDiaryRoute().push<void>(tester.element(find.byType(Scaffold))),
+        const NewDiaryRoute().push<void>(
+          tester.element(find.byType(CategoryManagerPage)),
+        ),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

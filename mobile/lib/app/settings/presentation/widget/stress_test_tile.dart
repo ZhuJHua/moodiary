@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -32,23 +31,16 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
   static const _maxLinks = 5;
 
   bool _busy = false;
-  BuildContext? _progressCtx;
 
   @override
   Widget build(BuildContext context) {
-    return SettingListTile(
+    return MListTile(
       isFirst: widget.isFirst,
       isLast: widget.isLast,
       leading: const Icon(LucideIcons.gauge),
       title: context.l10n.app.stressTitle,
       subtitle: context.l10n.app.stressSubtitle,
-      trailing: _busy
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(LucideIcons.chevronRight),
+      trailing: _busy ? const MSpinner() : const Icon(LucideIcons.chevronRight),
       onTap: _busy ? null : _openMenu,
     );
   }
@@ -63,9 +55,14 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
         prefix: _prefix,
       ),
       actions: [
-        MAction(label: l10n.common.cancel),
+        MAction(label: l10n.common.cancel, role: .cancel),
         MAction(label: l10n.app.stressClear, value: 'clear'),
-        MAction(label: l10n.app.stressGenerate, value: 'gen', isPrimary: true),
+        MAction(
+          label: l10n.app.stressGenerate,
+          role: .confirm,
+          value: 'gen',
+          isPrimary: true,
+        ),
       ],
     );
     if (!mounted) return;
@@ -101,8 +98,7 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
     final now = DateTime.now();
     String idFor(int i) => 'stress-$base-$i';
     final repository = ref.read(diaryRepositoryProvider);
-    final progress = StreamController<double>();
-    _showProgress(progress.stream, l10n.app.stressGenerating, total);
+    final progress = _showProgress(l10n.app.stressGenerating, total);
     var ok = true;
     try {
       for (var start = 0; start < total; start += _chunk) {
@@ -112,7 +108,7 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
             _makeDiary(i, total, idFor, rng, now),
         ];
         await repository.insertDiaries(batch);
-        progress.add(end / total);
+        _updateProgress(progress, end, total);
         await Future<void>.delayed(.zero); // 让进度条刷新
       }
     } catch (e, s) {
@@ -120,8 +116,7 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
       logger.e('生成压测数据失败', error: e, stackTrace: s);
       if (mounted) toast.error(message: l10n.app.stressGenerateFailed);
     } finally {
-      _dismissProgress();
-      unawaited(progress.close());
+      progress.close();
       if (mounted) setState(() => _busy = false);
     }
     if (ok && mounted) {
@@ -188,7 +183,7 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
   Future<void> _clear() async {
     setState(() => _busy = true);
     final repository = ref.read(diaryRepositoryProvider);
-    final progress = StreamController<double>();
+    MProgressHandle<void>? progress;
     var count = 0;
     try {
       final all = await repository.getAllDiaries();
@@ -201,11 +196,13 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
         if (mounted) toast.info(message: l10n.app.stressEmpty);
         return;
       }
-      _showProgress(progress.stream, l10n.app.stressClearing, ids.length);
+      if (mounted) {
+        progress = _showProgress(l10n.app.stressClearing, ids.length);
+      }
       for (var start = 0; start < ids.length; start += _chunk) {
         final end = min(start + _chunk, ids.length);
         await repository.deleteDiariesByIds(ids.sublist(start, end));
-        progress.add(end / ids.length);
+        if (progress != null) _updateProgress(progress, end, ids.length);
         await Future<void>.delayed(.zero);
       }
     } catch (e, s) {
@@ -213,8 +210,7 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
       if (mounted) toast.error(message: l10n.app.stressClearFailed);
       return;
     } finally {
-      _dismissProgress();
-      unawaited(progress.close());
+      progress?.close();
       if (mounted) setState(() => _busy = false);
     }
     if (mounted && count > 0) {
@@ -222,43 +218,14 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
     }
   }
 
-  void _showProgress(Stream<double> progress, String title, int total) {
-    unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) {
-          _progressCtx = ctx;
-          return AlertDialog(
-            title: Text(title),
-            content: StreamBuilder<double>(
-              stream: progress,
-              initialData: 0,
-              builder: (_, snapshot) {
-                final fraction = snapshot.requireData;
-                return Column(
-                  mainAxisSize: .min,
-                  children: [
-                    LinearProgressIndicator(
-                      value: fraction == 0 ? null : fraction,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      '${(fraction * 100).round()}%  (${(fraction * total).round()}/$total)',
-                    ),
-                  ],
-                );
-              },
-            ),
-          );
-        },
-      ),
-    );
-  }
+  MProgressHandle<void> _showProgress(String title, int total) =>
+      MAlert.progress<void>(context, title: title, label: '0%  (0/$total)');
 
-  void _dismissProgress() {
-    final ctx = _progressCtx;
-    if (ctx != null && ctx.mounted) Navigator.of(ctx).pop();
-    _progressCtx = null;
+  void _updateProgress(MProgressHandle<void> progress, int done, int total) {
+    final fraction = done / total;
+    progress.update(
+      value: fraction,
+      label: '${(fraction * 100).round()}%  ($done/$total)',
+    );
   }
 }

@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/widgets.dart';
 import 'package:mui/src/themes/value.dart';
@@ -22,14 +21,6 @@ class MuiRadii with MuiValue {
 
   @override
   List<Object?> get props => [sm, md, lg, xl, full];
-
-  static MuiRadii lerp(MuiRadii a, MuiRadii b, double t) => MuiRadii(
-    sm: lerpDouble(a.sm, b.sm, t)!,
-    md: lerpDouble(a.md, b.md, t)!,
-    lg: lerpDouble(a.lg, b.lg, t)!,
-    xl: lerpDouble(a.xl, b.xl, t)!,
-    full: lerpDouble(a.full, b.full, t)!,
-  );
 }
 
 @immutable
@@ -41,7 +32,6 @@ class MuiSpacing with MuiValue {
     this.lg = 16,
     this.xl = 24,
     this.pagePadding = const .symmetric(horizontal: 16),
-    this.minTapTarget = 48,
   });
 
   final double xs;
@@ -50,25 +40,17 @@ class MuiSpacing with MuiValue {
   final double lg;
   final double xl;
   final EdgeInsets pagePadding;
-  final double minTapTarget;
 
   @override
-  List<Object?> get props => [xs, sm, md, lg, xl, pagePadding, minTapTarget];
-
-  static MuiSpacing lerp(MuiSpacing a, MuiSpacing b, double t) => MuiSpacing(
-    xs: lerpDouble(a.xs, b.xs, t)!,
-    sm: lerpDouble(a.sm, b.sm, t)!,
-    md: lerpDouble(a.md, b.md, t)!,
-    lg: lerpDouble(a.lg, b.lg, t)!,
-    xl: lerpDouble(a.xl, b.xl, t)!,
-    pagePadding: EdgeInsets.lerp(a.pagePadding, b.pagePadding, t)!,
-    minTapTarget: lerpDouble(a.minTapTarget, b.minTapTarget, t)!,
-  );
+  List<Object?> get props => [xs, sm, md, lg, xl, pagePadding];
 }
 
 @immutable
 class MuiMotion with MuiValue {
   const MuiMotion({
+    this.quick = const Duration(milliseconds: 100),
+    this.medium = const Duration(milliseconds: 300),
+    this.long = const Duration(milliseconds: 350),
     this.fast = const Duration(milliseconds: 150),
     this.normal = const Duration(milliseconds: 250),
     this.slow = const Duration(milliseconds: 400),
@@ -79,8 +61,16 @@ class MuiMotion with MuiValue {
     this.emphasized = const Cubic(0.05, 0.7, 0.1, 1),
     this.enterCurve = Curves.easeOutCubic,
     this.exitCurve = Curves.easeInCubic,
+    this.springSnappy = const SpringDescription(
+      mass: 1,
+      stiffness: 700,
+      damping: 38.1,
+    ),
   });
 
+  final Duration quick;
+  final Duration medium;
+  final Duration long;
   final Duration fast;
   final Duration normal;
   final Duration slow;
@@ -93,9 +83,13 @@ class MuiMotion with MuiValue {
   final Curve emphasized;
   final Curve enterCurve;
   final Curve exitCurve;
+  final SpringDescription springSnappy;
 
   @override
   List<Object?> get props => [
+    quick,
+    medium,
+    long,
     fast,
     normal,
     slow,
@@ -106,9 +100,10 @@ class MuiMotion with MuiValue {
     emphasized,
     enterCurve,
     exitCurve,
+    springSnappy.mass,
+    springSnappy.stiffness,
+    springSnappy.damping,
   ];
-
-  static MuiMotion lerp(MuiMotion a, MuiMotion b, double t) => t < 0.5 ? a : b;
 }
 
 @immutable
@@ -117,7 +112,8 @@ class MuiBorders with MuiValue {
     this.hairline = 0.5,
     this.thin = 1,
     this.ring = 1.5,
-    this.ringOffset = 3,
+    this.focusRing = 2,
+    this.ringOffset = 2,
   });
 
   final double hairline;
@@ -126,17 +122,12 @@ class MuiBorders with MuiValue {
 
   final double ring;
 
+  final double focusRing;
+
   final double ringOffset;
 
   @override
-  List<Object?> get props => [hairline, thin, ring, ringOffset];
-
-  static MuiBorders lerp(MuiBorders a, MuiBorders b, double t) => MuiBorders(
-    hairline: lerpDouble(a.hairline, b.hairline, t)!,
-    thin: lerpDouble(a.thin, b.thin, t)!,
-    ring: lerpDouble(a.ring, b.ring, t)!,
-    ringOffset: lerpDouble(a.ringOffset, b.ringOffset, t)!,
-  );
+  List<Object?> get props => [hairline, thin, ring, focusRing, ringOffset];
 }
 
 @immutable
@@ -186,12 +177,11 @@ class MuiElevations with MuiValue {
 class MuiStateTokens with MuiValue {
   const MuiStateTokens({
     this.disabledOpacity = 0.38,
-    this.disabledContainerOpacity = 0.12,
-    this.hoverOpacity = 0.08,
-    this.pressedOpacity = 0.12,
+    this.disabledContainerOpacity = 0.10,
+    this.hoverOpacity = 0.05,
+    this.pressedOpacity = 0.08,
     this.pressedContentOpacity = 0.55,
-    this.focusOpacity = 0.10,
-    this.dragOpacity = 0.16,
+    this.barrierOpacity = 0.32,
   });
 
   final double disabledOpacity;
@@ -199,8 +189,7 @@ class MuiStateTokens with MuiValue {
   final double hoverOpacity;
   final double pressedOpacity;
   final double pressedContentOpacity;
-  final double focusOpacity;
-  final double dragOpacity;
+  final double barrierOpacity;
 
   @override
   List<Object?> get props => [
@@ -209,31 +198,26 @@ class MuiStateTokens with MuiValue {
     hoverOpacity,
     pressedOpacity,
     pressedContentOpacity,
-    focusOpacity,
-    dragOpacity,
+    barrierOpacity,
   ];
+}
 
-  static MuiStateTokens lerp(MuiStateTokens a, MuiStateTokens b, double t) =>
-      MuiStateTokens(
-        disabledOpacity: lerpDouble(a.disabledOpacity, b.disabledOpacity, t)!,
-        disabledContainerOpacity: lerpDouble(
-          a.disabledContainerOpacity,
-          b.disabledContainerOpacity,
-          t,
-        )!,
-        hoverOpacity: lerpDouble(a.hoverOpacity, b.hoverOpacity, t)!,
-        pressedOpacity: lerpDouble(a.pressedOpacity, b.pressedOpacity, t)!,
-        pressedContentOpacity: lerpDouble(
-          a.pressedContentOpacity,
-          b.pressedContentOpacity,
-          t,
-        )!,
-        focusOpacity: lerpDouble(a.focusOpacity, b.focusOpacity, t)!,
-        dragOpacity: lerpDouble(a.dragOpacity, b.dragOpacity, t)!,
-      );
+enum MuiContainer {
+  group(1),
+  modal(1.5);
+
+  const MuiContainer(this.factor);
+  final double factor;
 }
 
 abstract final class MuiRadius {
+  static double forHeight(double height) => switch (height) {
+    < 28 => 4,
+    < 36 => 6,
+    < 52 => 8,
+    _ => 12,
+  };
+
   static const BorderRadius sm = BorderRadius.all(Radius.circular(8));
   static const BorderRadius md = BorderRadius.all(Radius.circular(12));
   static const BorderRadius lg = BorderRadius.all(Radius.circular(16));

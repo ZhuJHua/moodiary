@@ -67,7 +67,7 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
     final scheme = context.theme.colors;
     final theme = context.theme.isDark ? darkCodeTheme : lightCodeTheme;
 
-    final base = context.theme.typography.bodyMedium.onSurface.copyWith(
+    final base = context.theme.typography.bodyMedium.text.copyWith(
       fontFamily: 'JetBrainsMono',
       package: 'gpt_markdown',
     );
@@ -75,43 +75,38 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
     final language = resolveCodeLanguage(widget.name);
     final highlighted = _highlight(widget.code, language, base, theme);
 
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      shape: const RoundedRectangleBorder(
-        borderRadius: AppBorderRadius.mediumBorderRadius,
-      ),
+    return MSurface(
       child: Column(
         crossAxisAlignment: .stretch,
         children: [
-          Row(
-            children: [
-              Padding(
-                padding: const .symmetric(horizontal: 14, vertical: 6),
-                child: Text(
-                  language ?? widget.name,
-                  style: context.theme.typography.labelMedium.onSurfaceVariant,
+          SelectionContainer.disabled(
+            child: Row(
+              children: [
+                Padding(
+                  padding: const .symmetric(horizontal: 14, vertical: 6),
+                  child: Text(
+                    language ?? widget.name,
+                    style: context.theme.typography.labelMedium.textMuted,
+                  ),
                 ),
-              ),
-              const Spacer(),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: scheme.onSurfaceVariant,
-                  visualDensity: .compact,
-                  textStyle:
-                      context.theme.typography.labelMedium.onSurfaceVariant,
+                const Spacer(),
+                MButton(
+                  variant: .plain,
+                  foregroundColor: scheme.textMuted,
+                  size: .sm,
+                  label: _copied
+                      ? l10n.assistant.copied
+                      : l10n.assistant.copyTooltip,
+                  onPressed: _copy,
+                  icon: Icon(
+                    _copied ? LucideIcons.check : LucideIcons.copy,
+                    size: 15,
+                  ),
                 ),
-                onPressed: _copy,
-                icon: Icon(
-                  _copied ? LucideIcons.check : LucideIcons.copy,
-                  size: 15,
-                ),
-                label: Text(
-                  _copied ? l10n.assistant.copied : l10n.assistant.copyTooltip,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-          Divider(height: 1, color: scheme.outlineVariant),
+          const MDivider(space: 1),
           SingleChildScrollView(
             scrollDirection: .horizontal,
             padding: const .all(14),

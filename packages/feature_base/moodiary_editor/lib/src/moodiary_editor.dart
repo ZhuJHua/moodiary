@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:isolate';
 import 'dart:math' as math;
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:fast_image/fast_image.dart';
 import 'package:flutter/foundation.dart';
@@ -91,8 +92,8 @@ class MoodiaryEditor extends ConsumerStatefulWidget {
 
   final String? linksJson;
 
-  final VoidCallback? onPickDate;
-  final VoidCallback? onPickTime;
+  final ValueChanged<BuildContext>? onPickDate;
+  final ValueChanged<BuildContext>? onPickTime;
   final VoidCallback? onPickCategory;
   final VoidCallback? onAddTag;
   final ValueChanged<int>? onRemoveTag;

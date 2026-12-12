@@ -111,7 +111,7 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
       complete: context.l10n.sync.pullUpToDate,
     );
     return AnimatedSwitcher(
-      duration: Durations.short3,
+      duration: context.theme.motion.fast,
       child: switch (ViewModeType.getType(mode)) {
         .timeline => DiaryTimelineView(
           filter: filter,
@@ -184,33 +184,33 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) ref.read(diarySelectionProvider.notifier).clear();
       },
-      child: Scaffold(
-        resizeToAvoidBottomInset: false,
+      child: MScaffold(
+        avoidKeyboard: false,
         appBar: selecting
-            ? _SelectionAppBar(onDelete: _deleteSelected)
+            ? _selectionAppBar(context)
             : _normalAppBar(context, filter),
         body: body,
       ),
     );
   }
 
-  PreferredSizeWidget _normalAppBar(BuildContext context, DiaryFilter filter) {
+  MAppBar _normalAppBar(BuildContext context, DiaryFilter filter) {
     final viewModeType = ViewModeType.getType(
       ref.watch(kvValueProvider(MoodiaryKVs.homeViewMode)),
     );
-    return AppBar(
+    return MAppBar(
       leadingWidth: 52,
       leading: _DrawerMenuButton(onPressed: widget.onOpenDrawer),
       titleSpacing: 0,
       title: _FilterTitle(filter: filter),
       actions: [
-        IconButton(
+        MIconButton(
           tooltip: context.l10n.diary.search,
           icon: const Icon(LucideIcons.search),
           onPressed: () => const DiarySearchRoute().push(context),
         ),
         const SyncStatusButton(),
-        IconButton(
+        MIconButton(
           tooltip: context.l10n.diary.pageViewModeButton,
           icon: Icon(switch (viewModeType) {
             .timeline => LucideIcons.gitCommitVertical,
@@ -257,33 +257,21 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
       toast.success(message: l10n.app.homeMovedToRecycle(count: n));
     }
   }
-}
 
-class _SelectionAppBar extends ConsumerWidget implements PreferredSizeWidget {
-  static final _preferredSize = AppBar().preferredSize;
-
-  final VoidCallback onDelete;
-
-  const _SelectionAppBar({required this.onDelete});
-
-  @override
-  Size get preferredSize => _preferredSize;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  MAppBar _selectionAppBar(BuildContext context) {
     final count = ref.watch(diarySelectionProvider.select((s) => s.length));
-    return AppBar(
-      leading: IconButton(
+    return MAppBar(
+      leading: MIconButton(
         tooltip: context.l10n.common.cancel,
         icon: const Icon(LucideIcons.x),
         onPressed: () => ref.read(diarySelectionProvider.notifier).clear(),
       ),
       title: Text(context.l10n.app.homeSelected(count: count)),
       actions: [
-        IconButton(
+        MIconButton(
           tooltip: context.l10n.common.delete,
           icon: const Icon(LucideIcons.trash2),
-          onPressed: count == 0 ? null : onDelete,
+          onPressed: count == 0 ? null : _deleteSelected,
         ),
       ],
     );
@@ -300,14 +288,10 @@ class _DrawerMenuButton extends ConsumerWidget {
     final hasPending = ref.watch(
       syncPendingStateProvider.select((p) => p.newCategoryIds.isNotEmpty),
     );
-    return IconButton(
+    return MIconButton(
       tooltip: context.l10n.diary.allCategories,
       onPressed: onPressed,
-      icon: Badge(
-        isLabelVisible: hasPending,
-        smallSize: 7,
-        child: const Icon(LucideIcons.menu),
-      ),
+      icon: MBadge(isVisible: hasPending, child: const Icon(LucideIcons.menu)),
     );
   }
 }
@@ -342,7 +326,7 @@ class _FilterTitle extends ConsumerWidget {
       mainAxisSize: .min,
       children: [
         if (filter.tagName != null) ...[
-          Icon(LucideIcons.hash, size: 16, color: scheme.onSurfaceVariant),
+          Icon(LucideIcons.hash, size: 16, color: scheme.textMuted),
           const SizedBox(width: 8),
         ] else if (dot != null) ...[
           Container(
@@ -357,7 +341,7 @@ class _FilterTitle extends ConsumerWidget {
             height: 9,
             decoration: BoxDecoration(
               shape: .circle,
-              border: .all(color: scheme.outline, width: 1.4),
+              border: .all(color: scheme.border, width: 1.4),
             ),
           ),
           const SizedBox(width: 8),
@@ -367,7 +351,7 @@ class _FilterTitle extends ConsumerWidget {
           const SizedBox(width: 8),
           Text(
             context.l10n.diary.searchResult(count: count),
-            style: context.theme.typography.labelSmall.onSurfaceVariant,
+            style: context.theme.typography.labelSmall.textMuted,
           ),
         ],
       ],

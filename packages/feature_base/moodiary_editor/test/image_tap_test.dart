@@ -6,6 +6,7 @@ import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:mui/testing.dart';
 
 void main() {
   testWidgets('image taps open at once when read only and on double tap '
@@ -30,14 +31,8 @@ void main() {
     late StateSetter setReadOnly;
     await tester.pumpWidget(
       TranslationProvider(
-        child: MaterialApp(
-          theme: buildMuiTheme(brightness: Brightness.light),
-          localizationsDelegates: const [
-            ...GlobalMaterialLocalizations.delegates,
-            GlobalMuiLocalizations.delegate,
-          ],
-          builder: (_, child) => MaterialUiCompatibilityBridge(child: child!),
-          home: Scaffold(
+        child: MuiTestApp(
+          home: MScaffold(
             body: StatefulBuilder(
               builder: (context, setState) {
                 setReadOnly = setState;

@@ -25,18 +25,17 @@ class _CategoryDrawerState extends ConsumerState<CategoryDrawer> {
     // 跨筛选存活的选中 id 会让 softDeleteByIds 匹配不上，删除变成静默空操作
     ref.read(diarySelectionProvider.notifier).clear();
     ref.read(homeDiaryFilterProvider.notifier).select(filter);
-    Navigator.of(context).pop();
+    MSidePanel.close(context);
   }
 
   void _open(MoodiaryRouteBase route) {
-    Navigator.of(context).pop();
+    MSidePanel.close(context);
     route.push(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final pending = ref.watch(syncPendingStateProvider);
-    final colors = context.theme.colors;
     final filter = ref.watch(homeDiaryFilterProvider);
     final categoryState = ref.watch(orderedCategoriesProvider);
     final categoryList = categoryState.value;
@@ -75,140 +74,118 @@ class _CategoryDrawerState extends ConsumerState<CategoryDrawer> {
               (categories.isNotEmpty && (uncategorized ?? 0) > 0)
         : uncategorizedLabel.toLowerCase().contains(query);
 
-    return Drawer(
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: .stretch,
-          children: [
-            if (_query.isNotEmpty ||
-                categories.length >= _kSearchThreshold ||
-                usedCount > _kTopTags)
-              Padding(
-                padding: const .fromLTRB(12, 0, 12, 8),
-                child: SearchBar(
-                  hintText: context.l10n.diary.drawerSearchHint,
-                  leading: const Icon(LucideIcons.search, size: 20),
-                  constraints: const BoxConstraints(minHeight: 42),
-                  elevation: const WidgetStatePropertyAll(0),
-                  backgroundColor: WidgetStatePropertyAll(
-                    colors.surfaceContainerHigh,
-                  ),
-                  onChanged: (v) => setState(() => _query = v),
-                ),
-              ),
-            Expanded(
-              child: ListView(
-                padding: .only(
-                  bottom: 8 + MediaQuery.viewInsetsOf(context).bottom,
-                ),
-                children: [
-                  if (query.isEmpty) ...[
-                    _Tile(
-                      label: context.l10n.diary.categoryAllDiary,
-                      count: total,
-                      selected: filter.isAll,
-                      height: 48,
-                      leading: const Icon(LucideIcons.bookOpen, size: 18),
-                      onTap: () => _pick(const .all()),
-                    ),
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      indent: 28,
-                      endIndent: 28,
-                      color: colors.outlineVariant,
-                    ),
-                  ],
-                  _SectionHeader(
-                    label: context.l10n.common.category,
-                    tooltip: context.l10n.diary.categoryManageEntry,
-                    onManage: () => _open(const CategoryManagerRoute()),
-                  ),
-                  for (final c in visibleCategories)
-                    _Tile(
-                      label: c.categoryName,
-                      count: counts?.byCategory[c.id],
-                      selected: filter.categoryId == c.id,
-                      color: categoryColorOf(colorValue: c.color, id: c.id),
-                      syncing: pending.updateCategoryIds.contains(c.id),
-                      onTap: () => _pick(.category(c.id)),
-                    ),
-                  if (query.isEmpty) ...[
-                    for (var i = 0; i < pending.newCategoryIds.length; i++)
-                      _PendingTile(
-                        label: context.l10n.diary.categorySyncingPlaceholder,
-                      ),
-                    if (categoryList?.isEmpty == true &&
-                        pending.newCategoryIds.isEmpty)
-                      _EmptyHint(label: context.l10n.diary.drawerNoCategories),
-                  ],
-                  if (showUncategorized)
-                    _Tile(
-                      label: uncategorizedLabel,
-                      count: uncategorized,
-                      selected: filter.uncategorized,
-                      onTap: () => _pick(const .uncategorized()),
-                    ),
-                  _SectionHeader(
-                    label: context.l10n.diary.tags,
-                    tooltip: context.l10n.diary.tagManageEntry,
-                    onManage: () => _open(const TagManagerRoute()),
-                  ),
-                  if (visibleTags.isNotEmpty)
-                    Padding(
-                      padding: const .symmetric(horizontal: 16),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final tag in visibleTags)
-                            MChip(
-                              label: '#${tag.name}',
-                              semanticLabel: '#${tag.name}, ${tag.count}',
-                              trailing: Text('${tag.count}'),
-                              selected: filter.tagName == tag.name,
-                              onTap: () => _pick(.tag(tag.name)),
-                            ),
-                          if (query.isEmpty && more > 0)
-                            MChip(
-                              label: context.l10n.diary.drawerMoreTags(
-                                count: more,
-                              ),
-                              variant: .ghost,
-                              trailing: const Icon(
-                                LucideIcons.chevronRight,
-                                size: 16,
-                              ),
-                              onTap: () => _open(const TagManagerRoute()),
-                            ),
-                        ],
-                      ),
-                    ),
-                  if (query.isEmpty && catalog?.usage.isEmpty == true)
-                    _EmptyHint(label: context.l10n.diary.drawerNoTags),
-                  if (query.isNotEmpty &&
-                      categoryList != null &&
-                      catalog != null &&
-                      visibleCategories.isEmpty &&
-                      visibleTags.isEmpty &&
-                      !showUncategorized)
-                    Padding(
-                      padding: const .symmetric(horizontal: 16, vertical: 12),
-                      child: Text(
-                        context.l10n.diary.drawerNoMatch,
-                        style: context
-                            .theme
-                            .typography
-                            .bodyMedium
-                            .onSurfaceVariant,
-                      ),
-                    ),
-                ],
-              ),
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        if (_query.isNotEmpty ||
+            categories.length >= _kSearchThreshold ||
+            usedCount > _kTopTags)
+          Padding(
+            padding: const .fromLTRB(12, 0, 12, 8),
+            child: MField(
+              hintText: context.l10n.diary.drawerSearchHint,
+              leading: const Icon(LucideIcons.search, size: 20),
+              minHeight: 42,
+              onChanged: (v) => setState(() => _query = v),
             ),
-          ],
+          ),
+        Expanded(
+          child: ListView(
+            padding: .only(bottom: 8 + MediaQuery.viewInsetsOf(context).bottom),
+            children: [
+              if (query.isEmpty) ...[
+                _Tile(
+                  label: context.l10n.diary.categoryAllDiary,
+                  count: total,
+                  selected: filter.isAll,
+                  height: 48,
+                  leading: const Icon(LucideIcons.bookOpen, size: 18),
+                  onTap: () => _pick(const .all()),
+                ),
+                const MDivider(space: 1, indent: 28, endIndent: 28),
+              ],
+              _SectionHeader(
+                label: context.l10n.common.category,
+                tooltip: context.l10n.diary.categoryManageEntry,
+                onManage: () => _open(const CategoryManagerRoute()),
+              ),
+              for (final c in visibleCategories)
+                _Tile(
+                  label: c.categoryName,
+                  count: counts?.byCategory[c.id],
+                  selected: filter.categoryId == c.id,
+                  color: categoryColorOf(colorValue: c.color, id: c.id),
+                  syncing: pending.updateCategoryIds.contains(c.id),
+                  onTap: () => _pick(.category(c.id)),
+                ),
+              if (query.isEmpty) ...[
+                for (var i = 0; i < pending.newCategoryIds.length; i++)
+                  _PendingTile(
+                    label: context.l10n.diary.categorySyncingPlaceholder,
+                  ),
+                if (categoryList?.isEmpty == true &&
+                    pending.newCategoryIds.isEmpty)
+                  _EmptyHint(label: context.l10n.diary.drawerNoCategories),
+              ],
+              if (showUncategorized)
+                _Tile(
+                  label: uncategorizedLabel,
+                  count: uncategorized,
+                  selected: filter.uncategorized,
+                  onTap: () => _pick(const .uncategorized()),
+                ),
+              _SectionHeader(
+                label: context.l10n.diary.tags,
+                tooltip: context.l10n.diary.tagManageEntry,
+                onManage: () => _open(const TagManagerRoute()),
+              ),
+              if (visibleTags.isNotEmpty)
+                Padding(
+                  padding: const .symmetric(horizontal: 16),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final tag in visibleTags)
+                        MChip(
+                          label: '#${tag.name}',
+                          semanticLabel: '#${tag.name}, ${tag.count}',
+                          trailing: Text('${tag.count}'),
+                          selected: filter.tagName == tag.name,
+                          onTap: () => _pick(.tag(tag.name)),
+                        ),
+                      if (query.isEmpty && more > 0)
+                        MChip(
+                          label: context.l10n.diary.drawerMoreTags(count: more),
+                          variant: .ghost,
+                          trailing: const Icon(
+                            LucideIcons.chevronRight,
+                            size: 16,
+                          ),
+                          onTap: () => _open(const TagManagerRoute()),
+                        ),
+                    ],
+                  ),
+                ),
+              if (query.isEmpty && catalog?.usage.isEmpty == true)
+                _EmptyHint(label: context.l10n.diary.drawerNoTags),
+              if (query.isNotEmpty &&
+                  categoryList != null &&
+                  catalog != null &&
+                  visibleCategories.isEmpty &&
+                  visibleTags.isEmpty &&
+                  !showUncategorized)
+                Padding(
+                  padding: const .symmetric(horizontal: 16, vertical: 12),
+                  child: Text(
+                    context.l10n.diary.drawerNoMatch,
+                    style: context.theme.typography.bodyMedium.textMuted,
+                  ),
+                ),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -229,11 +206,11 @@ class _SectionHeader extends StatelessWidget {
     padding: const .fromLTRB(16, 4, 16, 6),
     child: Row(
       children: [
-        Text(label, style: context.theme.typography.labelMedium.outline),
+        Text(label, style: context.theme.typography.labelMedium.textMuted),
         const Spacer(),
         SizedBox.square(
           dimension: 40,
-          child: IconButton(
+          child: MIconButton(
             tooltip: tooltip,
             icon: const Icon(LucideIcons.slidersHorizontal, size: 16),
             onPressed: onManage,
@@ -252,7 +229,7 @@ class _EmptyHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const .fromLTRB(28, 0, 28, 8),
-    child: Text(label, style: context.theme.typography.bodySmall.outline),
+    child: Text(label, style: context.theme.typography.bodySmall.textMuted),
   );
 }
 
@@ -299,7 +276,7 @@ class _Tile extends StatelessWidget {
                     width: 3,
                     height: 20,
                     decoration: BoxDecoration(
-                      color: color ?? colors.onSurface,
+                      color: color ?? colors.text,
                       borderRadius: const .all(.circular(1.5)),
                     ),
                   ),
@@ -318,8 +295,8 @@ class _Tile extends StatelessWidget {
                           maxLines: 1,
                           overflow: .ellipsis,
                           style: selected
-                              ? typo.bodyLarge.emphasized.onSurface
-                              : typo.bodyLarge.onSurfaceVariant,
+                              ? typo.bodyLarge.emphasized.text
+                              : typo.bodyLarge.textMuted,
                         ),
                       ),
                       if (syncing) ...[
@@ -327,7 +304,7 @@ class _Tile extends StatelessWidget {
                         Icon(
                           LucideIcons.cloudUpload,
                           size: 14,
-                          color: colors.primary,
+                          color: colors.textMuted,
                         ),
                       ],
                       if (count != null) ...[
@@ -336,8 +313,8 @@ class _Tile extends StatelessWidget {
                           '$count',
                           style:
                               (selected
-                                      ? typo.labelMedium.emphasized.onSurface
-                                      : typo.labelMedium.outline)
+                                      ? typo.labelMedium.emphasized.text
+                                      : typo.labelMedium.textMuted)
                                   .copyWith(
                                     fontFeatures: const [.tabularFigures()],
                                   ),
@@ -362,24 +339,13 @@ class _PendingTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
     return Padding(
       padding: const .symmetric(horizontal: 26, vertical: 13),
       child: Row(
         children: [
-          SizedBox(
-            width: 12,
-            height: 12,
-            child: CircularProgressIndicator(
-              strokeWidth: 1.6,
-              color: colors.primary,
-            ),
-          ),
+          const MSpinner(size: MSpinner.xs),
           const SizedBox(width: 12),
-          Text(
-            label,
-            style: context.theme.typography.bodyMedium.onSurfaceVariant,
-          ),
+          Text(label, style: context.theme.typography.bodyMedium.textMuted),
         ],
       ),
     );
@@ -400,7 +366,7 @@ class _Swatch extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         shape: .circle,
-        border: color == null ? .all(color: colors.outline, width: 1.4) : null,
+        border: color == null ? .all(color: colors.border, width: 1.4) : null,
       ),
     );
   }

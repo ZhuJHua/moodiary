@@ -177,10 +177,11 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
           widget.subtitle,
       icon: widget.icon,
       actions: [
-        MAction(label: context.l10n.common.cancel),
+        MAction(label: context.l10n.common.cancel, role: .cancel),
         if (multi)
           MAction(
             label: context.l10n.picker.done,
+            role: .confirm,
             isPrimary: true,
             enabled:
                 _created.isNotEmpty || !setEquals(_selected, widget.initial),
@@ -194,7 +195,7 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
           if (multi ||
               _search.text.isNotEmpty ||
               options.where((option) => option.value != null).length >= 8)
-            SearchBar(
+            MField(
               controller: _search,
               hintText: widget.searchHint,
               leading: const Icon(LucideIcons.search),
@@ -202,12 +203,12 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
             ),
           if (selectedChips.isNotEmpty)
             Wrap(spacing: 8, runSpacing: 8, children: selectedChips),
-          if (multi) const Divider(height: 1),
+          if (multi) const MDivider(space: 1),
           if (multi && query.isEmpty && options.isEmpty) ...[
             Icon(
               LucideIcons.tag,
               size: 32,
-              color: context.theme.colors.outline,
+              color: context.theme.colors.textMuted,
             ),
             Text(context.l10n.diary.tagEmpty, textAlign: .center),
             Text(context.l10n.diary.tagEmptyBody, textAlign: .center),
@@ -219,7 +220,7 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
                         matches.length + pendingMatches.length,
                       )
                     : widget.recentLabel!,
-                style: context.theme.typography.labelMedium.onSurfaceVariant,
+                style: context.theme.typography.labelMedium.textMuted,
               ),
             Wrap(
               spacing: 8,

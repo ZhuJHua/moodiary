@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:photo_view/photo_view.dart';
 
 import 'support/pump.dart';
@@ -64,6 +65,100 @@ Future<ui.Image> _image(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('缩略图与大图在推入和返回时共享 Hero 飞行', (tester) async {
+    final provider = _CountingImage(await _image(tester), _Work());
+    await tester.pumpWidget(muiTestApp(const Text('home')));
+    final navigator = Navigator.of(tester.element(find.text('home')));
+    final flights = <HeroFlightDirection>[];
+    unawaited(
+      navigator.push(
+        MPageRoute<void>(
+          builder: (context) => Align(
+            alignment: Alignment.topLeft,
+            child: GestureDetector(
+              onTap: () => MImageBrowser.show(
+                context,
+                images: const ['https://example.com/photo.png'],
+                heroTags: const ['photo'],
+                imageProviderBuilder: (_, _) => provider,
+              ),
+              child: Hero(
+                tag: 'photo',
+                flightShuttleBuilder: (_, _, direction, _, _) {
+                  flights.add(direction);
+                  return Image(image: provider, key: const Key('flying'));
+                },
+                child: Image(
+                  image: provider,
+                  key: const Key('thumbnail'),
+                  width: 60,
+                  height: 40,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('thumbnail')));
+    await tester.pumpAndSettle();
+    expect(find.byType(MImageBrowser), findsOneWidget);
+    expect(flights, contains(HeroFlightDirection.push));
+    navigator.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      tester.getSize(find.byKey(const Key('flying'))).width,
+      greaterThan(60),
+    );
+    await tester.pumpAndSettle();
+    expect(flights, contains(HeroFlightDirection.pop));
+    expect(find.byKey(const Key('thumbnail')).hitTestable(), findsOneWidget);
+  });
+  testWidgets(
+    'image info has one media label, tap opens details and hold toggles debug',
+    (tester) async {
+      final provider = _CountingImage(await _image(tester), _Work());
+      await tester.pumpWidget(muiTestApp(const Text('open')));
+      final origin = tester.element(find.text('open'));
+      const url = 'https://example.com/photo.png';
+      unawaited(
+        MImageBrowser.show(
+          origin,
+          images: const [url],
+          imageProviderBuilder: (_, _) => provider,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final info = find.byIcon(LucideIcons.info);
+      final context = tester.element(info);
+      final label = context.l10n.ui.imageBrowserInfo;
+      final node = find.semantics
+          .byPredicate((node) => node.label == label)
+          .evaluate()
+          .single;
+      expect(node.getSemanticsData().hasAction(ui.SemanticsAction.tap), isTrue);
+      expect(
+        node.getSemanticsData().hasAction(ui.SemanticsAction.longPress),
+        isTrue,
+      );
+      expect(IconTheme.of(context).color, context.theme.colors.onMedia);
+      final debug = FastTileImageView.debugOverlay;
+      final initial = debug.value;
+      addTearDown(() => debug.value = initial);
+      await tester.longPress(info);
+      await tester.pumpAndSettle();
+      expect(debug.value, !initial);
+      expect(find.text(label), findsNothing);
+      await tester.tap(info);
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+      expect(find.text(url), findsOneWidget);
+      expect(debug.value, !initial);
+    },
+  );
+
   for (final warm in [false, true]) {
     testWidgets('push first frames start no image or viewer work warm=$warm', (
       tester,
@@ -216,8 +311,8 @@ void main() {
       );
       unawaited(
         Navigator.of(home).push<void>(
-          MaterialPageRoute(
-            builder: (_) => Scaffold(
+          MPageRoute(
+            builder: (_) => MScaffold(
               body: Builder(
                 builder: (context) {
                   diary = context;
@@ -262,7 +357,7 @@ void main() {
             .value,
         greaterThan(0),
       );
-      final close = find.widgetWithIcon(IconButton, LucideIcons.x);
+      final close = find.widgetWithIcon(MIconButton, LucideIcons.x);
       final position = tester.getCenter(close);
       await tester.tapAt(position);
       await tester.pump();
@@ -306,7 +401,7 @@ void main() {
     await tester.pump();
     final route = ModalRoute.of(tester.element(find.byType(MImageBrowser)))!;
     expect(route.animation!.value, 0);
-    await tester.tap(find.widgetWithIcon(IconButton, LucideIcons.x));
+    await tester.tap(find.widgetWithIcon(MIconButton, LucideIcons.x));
     await tester.pumpAndSettle();
     expect(find.byType(MImageBrowser), findsNothing);
     expect(find.text('origin'), findsOneWidget);

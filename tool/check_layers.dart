@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:analyzer/dart/analysis/utilities.dart';
+import 'package:analyzer/dart/ast/ast.dart';
+
 const String _baselinePath = 'tool/layer_baseline.txt';
 final _directiveUriRe = RegExp(
   r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''',
@@ -271,6 +274,89 @@ List<String> findManualRootContainerInDart(String content, String filePath) {
   ];
 }
 
+const _mui = 'packages/foundation/mui/';
+const _pickerScope = 'mobile/lib/app/picker/picker_scope.dart';
+const _pinInput =
+    'packages/feature/moodiary_sync/lib/src/presentation/widget/lan_widgets.dart';
+const _widgetPrimitives = {
+  'EditableText': 'MField',
+  'SelectableRegion': 'MSelectionArea',
+  'RawDialogRoute': 'MSheet, MAlert or MPopover',
+};
+
+Iterable<String> checkUiBoundary(String source, String path) sync* {
+  final unit = parseString(content: source, throwIfDiagnostics: false).unit;
+  for (final directive in unit.directives.whereType<NamespaceDirective>()) {
+    for (final literal in [
+      directive.uri,
+      for (final config in directive.configurations) config.uri,
+    ]) {
+      final uri = literal.stringValue;
+      if (uri == null) continue;
+      final target = Uri.parse('/$path')
+          .resolve(uri)
+          .normalizePath()
+          .toString();
+      final forbidden = switch (target) {
+        final value when value.startsWith('package:m3_color_utilities/') =>
+          true,
+        'package:flutter/material.dart' ||
+        'package:flutter/cupertino.dart' => true,
+        final value when value.startsWith('package:material_ui/') => true,
+        // wechat_assets_picker reads the SDK's Material strings.
+        'package:flutter_localizations/flutter_localizations.dart' =>
+          path != _pickerScope &&
+              !directive.combinators.whereType<ShowCombinator>().any(
+                (show) => show.shownNames.every(
+                  (name) => !name.name.contains('Material'),
+                ),
+              ),
+        final value
+            when value.startsWith('package:flutter_localizations/') &&
+                value.contains('material_localizations') =>
+          true,
+        // The standalone editor uses Cupertino selection controls.
+        final value when value.startsWith('package:cupertino_ui/') =>
+          !path.startsWith('packages/foundation/flutter_tiptap/'),
+        _ => false,
+      };
+      if (forbidden)
+        yield '$path:${unit.lineInfo.getLocation(literal.offset).lineNumber}: $uri';
+    }
+  }
+  if (path.startsWith(_mui) || !path.contains('/lib/')) return;
+  for (final declaration in unit.declarations) {
+    for (
+      var token = declaration.firstTokenAfterCommentAndMetadata;
+      token.offset <= declaration.endToken.offset && !token.isEof;
+      token = token.next!
+    ) {
+      final replacement = _widgetPrimitives[token.lexeme];
+      if (replacement == null) continue;
+      // The six-cell LAN PIN owns its hidden editor, keyboard and semantics.
+      if (path == _pinInput && token.lexeme == 'EditableText') continue;
+      yield '$path:${unit.lineInfo.getLocation(token.offset).lineNumber}: ${token.lexeme} → $replacement';
+    }
+  }
+}
+
+Iterable<String> _checkUiBoundaries() sync* {
+  for (final dir in [
+    '',
+    for (final pkg in _workspaceDirs) '$pkg/',
+    '${_mui}example/',
+  ]) {
+    for (final tree in ['lib', 'test', 'integration_test', 'tool', 'hook']) {
+      for (final file in _dartFiles('$dir$tree')) {
+        yield* checkUiBoundary(
+          file.readAsStringSync(),
+          file.path.replaceAll('\\', '/'),
+        );
+      }
+    }
+  }
+}
+
 List<String> _checkNoManualRootContainer() => [
   for (final dir in _workspaceDirs)
     for (final file in _dartFiles('$dir/lib'))
@@ -359,7 +445,7 @@ List<String> _checkUnusedWorkspaceDeps() {
         analysisOptionPkgs: _referencedAnalysisPkgs(
           File('${entry.key}/analysis_options.yaml'),
         ),
-        // Pull SQLite extension hooks and mui/material_ui test assets/shaders
+        // Pull SQLite extension hooks and mui test assets
         // into the root's single-process Flutter tests.
         allowedDevDeps: entry.key == '.'
             ? const {'moodiary_data', 'mui'}
@@ -471,36 +557,9 @@ List<String> _checkRustFacades() {
   return out;
 }
 
-const Map<String, String> _legacyMaterialAllowlist = {
-  'mobile/lib/app/picker/picker_theme.dart':
-      'wechat_assets_picker 的 pickerTheme 只吃 legacy ThemeData',
-};
-
-final RegExp _legacyMaterialRe = RegExp(
-  r"""^\s*(?:import|export)\s+['"]package:flutter/material\.dart['"]""",
-  multiLine: true,
-);
-
-List<String> _checkLegacyMaterial() {
-  final out = <String>[];
-  for (final root in [for (final dir in _appDirs) '$dir/lib', 'packages']) {
-    for (final entity in _dartFiles(root)) {
-      final rel = entity.path.replaceAll('\\', '/');
-      if (!rel.contains('/lib/')) continue;
-      if (rel.endsWith('.g.dart') || rel.endsWith('.freezed.dart')) continue;
-      if (_legacyMaterialAllowlist.containsKey(rel)) continue;
-      if (_legacyMaterialRe.hasMatch(entity.readAsStringSync())) {
-        out.add('$rel -> package:flutter/material.dart');
-      }
-    }
-  }
-  out.sort();
-  return out;
-}
-
 const Map<String, String> _themeAllowlist = {
   'packages/feature_base/moodiary_editor/lib/src/editor/style.dart':
-      '文档样式由宿主传入 ColorScheme 角色与排版参数',
+      '文档样式由宿主传入 MuiColors 角色与排版参数',
   'packages/foundation/flutter_tiptap/lib/': '独立编辑器包不依赖 mui，样式全部由宿主传入',
   'mobile/lib/app/settings/storage/storage_palette.dart':
       '存储分类色板：设计稿固定的分类编码，按主题明暗切换',
@@ -510,26 +569,18 @@ const Map<String, String> _themeAllowlist = {
   'mobile/lib/app/build_badge.dart': 'Alpha 环境角标，固定绿色，不随主题变化',
   'packages/foundation/fast_image/lib/src/tile_debug.dart':
       '看图页 tile 调试叠层：颜色是 tile 状态编码，画在照片上，不跟主题',
-  'packages/foundation/mui/lib/src/components/common/env_badge.dart':
-      '开发环境角标，固定红',
-  'packages/foundation/mui/lib/src/components/common/video/':
-      '播放器暗房：控件叠在任意画面上，白色前景是对的',
   'packages/feature_base/moodiary_components/lib/src/common/video/':
-      '播放器暗房，同上（页面本体够不着 mui）',
+      '播放器暗房：控件叠在任意画面上，白色前景是对的',
   'packages/feature_base/moodiary_components/lib/src/common/image_browser.dart':
       '图片浏览暗房，同上',
   'packages/feature_base/moodiary_components/lib/src/mood_palette.dart':
       '心情色板：固定设计色及其对比前景，按主题明暗切换',
-  'packages/foundation/mui/lib/src/components/common/category_color.dart':
+  'packages/foundation/mui/lib/src/components/data/category_color.dart':
       '分类哈希色板 + 由它派生前景色的唯一算处',
-  'packages/foundation/mui/lib/src/components/common/color_picker.dart':
-      '取色器本体展示的就是任意颜色',
-  'packages/foundation/mui/lib/src/components/common/file_type_icon.dart':
+  'packages/foundation/mui/lib/src/components/controls/swatch_row.dart':
+      '通用色板展示默认的分类色',
+  'packages/foundation/mui/lib/src/components/data/file_type_icon.dart':
       'Dosis 角标：字号由轮廓几何反算并钉死 noScaling，不走排版档',
-  'packages/foundation/mui/lib/src/components/basic/expand_tap_area.dart':
-      'debugPaint 的辅助色',
-  'mobile/lib/app/settings/presentation/widget/accent_sheet.dart':
-      '配色档预览：白→黑的色块本身就是要展示的内容',
 };
 final List<(RegExp, String)> _themeBans = [
   (
@@ -546,7 +597,7 @@ final List<(RegExp, String)> _themeBans = [
   ),
   (
     RegExp(r'fontWeight\s*:'),
-    'fontWeight: → 排版角色的 .medium/.semiBold/.bold（可变字体下 fontWeight 会被 fontVariations 吃掉）',
+    'fontWeight: → 排版角色的 .emphasized（可变字体下 fontWeight 会被 fontVariations 吃掉）',
   ),
   (
     RegExp(r'(^|[^A-Za-z0-9_])Color\(0x(?!00)'),
@@ -569,28 +620,6 @@ List<String> _checkThemePurity() {
         for (final (re, hint) in _themeBans) {
           if (re.hasMatch(line))
             out.add('$rel:${i + 1}: $hint\n      ${line.trim()}');
-        }
-      }
-    }
-  }
-  out.sort();
-  return out;
-}
-
-const String _themeDataBridge =
-    'packages/foundation/mui/lib/src/themes/build.dart';
-final RegExp _themeDataRe = RegExp(r'(^|[^A-Za-z0-9_])ThemeData\s*\(');
-
-List<String> _checkThemeDataConstruction() {
-  final out = <String>[];
-  for (final root in [for (final dir in _appDirs) '$dir/lib', 'packages']) {
-    for (final entity in _dartFiles(root)) {
-      final rel = entity.path.replaceAll('\\', '/');
-      if (!rel.contains('/lib/') || rel == _themeDataBridge) continue;
-      final content = entity.readAsStringSync();
-      for (final line in content.split('\n')) {
-        if (_themeDataRe.hasMatch(line) && !line.contains('ThemeData(),')) {
-          out.add('$rel: ${line.trim()}');
         }
       }
     }
@@ -641,7 +670,7 @@ List<String> _checkMobileOnlyPlugins() {
 }
 
 final RegExp _testingImportRe = RegExp(
-  r"""^\s*import\s+['"]package:(?:moodiary|fast)_\w+/testing\.dart['"]""",
+  r"""^\s*(?:import|export)\s+['"]package:(?:(?:moodiary|fast)_\w+|mui)/testing\.dart['"]""",
   multiLine: true,
 );
 
@@ -652,7 +681,15 @@ List<String> _checkTestingImports() {
       final rel = entity.path.replaceAll('\\', '/');
       if (!rel.contains('/lib/')) continue;
       if (rel.endsWith('/lib/testing.dart')) continue;
-      if (_testingImportRe.hasMatch(entity.readAsStringSync())) {
+      final content = entity.readAsStringSync();
+      const muiLib = 'packages/foundation/mui/lib/';
+      if (_testingImportRe.hasMatch(content) ||
+          (rel.startsWith(muiLib) &&
+              appImportTargets(
+                rel.substring(muiLib.length),
+                content,
+                'mui',
+              ).contains('testing.dart'))) {
         out.add(rel);
       }
     }
@@ -687,24 +724,13 @@ void main(List<String> args) {
   final update = args.contains('--update-baseline');
   final guardViolations = [
     ..._checkNoManualRootContainer(),
+    ..._checkUiBoundaries(),
     ..._checkUnusedWorkspaceDeps(),
   ]..sort();
   if (guardViolations.isNotEmpty) {
     stderr.writeln(guardViolations.join('\n'));
     exit(1);
   }
-  final themeViolations = _checkThemeDataConstruction();
-  if (themeViolations.isEmpty) {
-    stdout.writeln('✅ ThemeData 只在 mui 的 buildMuiTheme 里构造。');
-  } else {
-    stderr.writeln('❌ 桥之外出现了 ${themeViolations.length} 处 ThemeData 构造：');
-    for (final v in themeViolations) {
-      stderr.writeln('  ✗ $v');
-    }
-    stderr.writeln('  → ThemeData 只能由 mui 的 buildMuiTheme() 构造。');
-    exit(1);
-  }
-
   final themePurity = _checkThemePurity();
   if (themePurity.isEmpty) {
     stdout.writeln('✅ 业务代码的颜色与排版都来自主题。');
@@ -714,22 +740,6 @@ void main(List<String> args) {
       stderr.writeln('  ✗ $v');
     }
     stderr.writeln('  → 见 _themeBans；确属固定设计稿的整文件例外加进 _themeAllowlist 并写明理由。');
-    exit(1);
-  }
-
-  final muiViolations = _checkLegacyMaterial();
-  if (muiViolations.isEmpty) {
-    stdout.writeln(
-      '✅ material 只经 mui 出（legacy import 仅名单内 ${_legacyMaterialAllowlist.length} 处）。',
-    );
-  } else {
-    stderr.writeln('❌ 名单外的 legacy material import ${muiViolations.length} 处：');
-    for (final v in muiViolations) {
-      stderr.writeln('  ✗ $v');
-    }
-    stderr.writeln(
-      '  → 业务代码请 import package:mui/mui.dart；确需 legacy 的加进 _legacyMaterialAllowlist 并写明理由。',
-    );
     exit(1);
   }
 

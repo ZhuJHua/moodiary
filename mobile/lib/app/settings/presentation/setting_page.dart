@@ -17,30 +17,27 @@ import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
-import 'package:moodiary_theme/moodiary_theme.dart';
 
 void _openSetting(BuildContext context, MoodiaryRouteBase route) {
   route.push(context);
 }
 
 Widget _lead(BuildContext context, IconData icon) =>
-    Icon(icon, color: context.theme.colors.onSurfaceVariant);
+    Icon(icon, color: context.theme.colors.textMuted);
 
-Widget _chevron(BuildContext context) => Icon(
-  LucideIcons.chevronRight,
-  color: context.theme.colors.onSurfaceVariant,
-);
+Widget _chevron(BuildContext context) =>
+    Icon(LucideIcons.chevronRight, color: context.theme.colors.textMuted);
 
 Widget _value(BuildContext context, String text) =>
-    Text(text, style: context.theme.typography.bodySmall.primary);
+    Text(text, style: context.theme.typography.bodySmall.textMuted);
 
 class SettingPage extends StatelessWidget {
   const SettingPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.app.settingsTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.app.settingsTitle)),
       body: Padding(
         padding: const .symmetric(horizontal: 8.0),
         child: CustomScrollView(
@@ -68,13 +65,13 @@ class _FeatureSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.app.sectionFeature,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.diarySettings,
           leading: _lead(context, LucideIcons.fileText),
           trailing: _chevron(context),
           onTap: () => _openSetting(context, const DiarySettingRoute()),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.assistantEntry,
           subtitle: enabled ? null : context.l10n.app.assistantStatusOff,
           leading: _lead(context, LucideIcons.bot),
@@ -82,7 +79,7 @@ class _FeatureSection extends ConsumerWidget {
           onTap: () => _openSetting(context, const AssistantSettingRoute()),
         ),
         if (Platform.isAndroid) const _McpTile(),
-        SettingListTile(
+        MListTile(
           title: context.l10n.reminder.title,
           subtitle: reminderStatusLabel(context.l10n, reminder),
           leading: _lead(context, LucideIcons.bell),
@@ -101,7 +98,7 @@ class _McpTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(kvValueProvider(MoodiaryKVs.mcpEnabled));
     final state = ref.watch(mcpServerStateProvider);
-    return SettingListTile(
+    return MListTile(
       title: context.l10n.app.mcpPageTitle,
       subtitle: _summary(context, state, enabled: enabled),
       leading: _lead(context, LucideIcons.server),
@@ -130,52 +127,37 @@ class _McpTile extends ConsumerWidget {
 class _DisplaySection extends ConsumerWidget {
   const _DisplaySection();
 
-  static List<String> _themeModeLabels(Translations l10n) => [
-    l10n.app.themeModeSystem,
-    l10n.app.themeModeLight,
-    l10n.app.themeModeDark,
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mode = ref.watch(appSettingsControllerProvider).themeMode.index;
-    final index = ref.watch(kvValueProvider(MoodiaryKVs.themeAccentMode));
-    final accent = index >= 0 && index < ThemeAccentMode.values.length
-        ? ThemeAccentMode.values[index]
-        : ThemeAccentMode.neutral;
+    final mode = ref.watch(appSettingsControllerProvider).themeMode;
+    final accent = watchAccent(ref);
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
     return MSliverSettingGroup(
       title: context.l10n.app.sectionDisplay,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.themeMode,
           leading: _lead(context, LucideIcons.contrast),
-          trailing: _value(
-            context,
-            _themeModeLabels(context.l10n)[mode.clamp(0, 2)],
-          ),
-          onTap: () => showDialog(
-            context: context,
-            builder: (_) => const ThemeModeDialog(),
-          ),
+          trailing: _value(context, switch (mode) {
+            .system => context.l10n.app.themeModeSystem,
+            .light => context.l10n.app.themeModeLight,
+            .dark => context.l10n.app.themeModeDark,
+          }),
+          onTap: () => ThemeModeDialog.show(context),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.accentTitle,
           leading: _lead(context, LucideIcons.palette),
-          trailing: _value(context, switch (accent) {
-            .neutral => context.l10n.app.accentNeutral,
-            .system => context.l10n.app.accentSystem,
-            .custom => context.l10n.common.custom,
-          }),
+          subtitle: accent.label(context),
           onTap: () => AccentSheet.show(context),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.fontStyle,
           leading: _lead(context, LucideIcons.type),
           trailing: _chevron(context),
           onTap: () => _openSetting(context, const FontRoute()),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.moodColors,
           leading: _lead(context, LucideIcons.smile),
           trailing: _value(
@@ -198,10 +180,10 @@ class _PrivacySection extends ConsumerWidget {
       title: context.l10n.app.sectionPrivacy,
       children: [
         const AppLockTile(),
-        SettingSwitchListTile(
+        MListTile.switchTile(
           title: context.l10n.app.backgroundPrivacy,
           subtitle: context.l10n.app.backgroundPrivacySubtitle,
-          secondary: _lead(context, LucideIcons.eyeOff),
+          leading: _lead(context, LucideIcons.eyeOff),
           value: ref.watch(kvValueProvider(MoodiaryKVs.backendPrivacy)),
           onChanged: (v) => MoodiaryKVs.backendPrivacy.set(v),
         ),
@@ -220,7 +202,7 @@ class _DataSection extends StatelessWidget {
       children: [
         const DataRepairTile(),
         const ImageOptimizeTile(),
-        SettingListTile(
+        MListTile(
           title: context.l10n.storage.title,
           leading: _lead(context, LucideIcons.hardDrive),
           trailing: _chevron(context),
@@ -244,22 +226,19 @@ class _MoreSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.app.sectionMore,
       children: [
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.about,
           leading: _lead(context, LucideIcons.info),
           trailing: _chevron(context),
           onTap: () => _openSetting(context, const AboutRoute()),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.language,
           leading: _lead(context, LucideIcons.languages),
           trailing: _value(context, lang.label(context)),
-          onTap: () => showDialog(
-            context: context,
-            builder: (_) => const LanguageDialog(),
-          ),
+          onTap: () => LanguageDialog.show(context),
         ),
-        SettingListTile(
+        MListTile(
           title: context.l10n.app.services,
           leading: _lead(context, LucideIcons.waypoints),
           trailing: _chevron(context),

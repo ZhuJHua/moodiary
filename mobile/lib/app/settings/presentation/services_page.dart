@@ -11,15 +11,14 @@ import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_ml/moodiary_ml.dart';
 import 'package:moodiary_semantic/moodiary_semantic.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
-import 'package:mui/mui.dart';
 
 class ServicesPage extends ConsumerWidget {
   const ServicesPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.app.services)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.app.services)),
       body: Padding(
         padding: const .symmetric(horizontal: 8.0),
         child: CustomScrollView(
@@ -66,10 +65,10 @@ class _ModelDownloadSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.app.servicesModelDownload,
       children: [
-        SettingListTile(
+        MListTile(
           leading: Icon(
             LucideIcons.download,
-            color: context.theme.colors.onSurfaceVariant,
+            color: context.theme.colors.textMuted,
           ),
           title: context.l10n.app.servicesHfEndpoint,
           subtitle: subtitle,
@@ -83,6 +82,7 @@ class _ModelDownloadSection extends ConsumerWidget {
   Future<void> _pickEndpoint(BuildContext context, String endpoint) async {
     final custom = await MSheet.picker<bool>(
       context,
+      icon: LucideIcons.server,
       title: context.l10n.app.servicesHfEndpoint,
       selected: endpoint.isNotEmpty,
       options: [
@@ -142,27 +142,20 @@ class _SemanticSectionState extends ConsumerState<_SemanticSection> {
     return MSliverSettingGroup(
       title: context.l10n.app.semanticTitle,
       children: [
-        SettingListTile(
-          leading: Icon(LucideIcons.sparkles, color: scheme.onSurfaceVariant),
+        MListTile(
+          leading: Icon(LucideIcons.sparkles, color: scheme.textMuted),
           title: context.l10n.app.semanticModelTitle,
           subtitle: active?.displayName ?? context.l10n.app.semanticStateOff,
           trailing: const Icon(LucideIcons.chevronRight),
           onTap: _openPicker,
         ),
         if (active != null)
-          SettingListTile(
-            leading: Icon(
-              LucideIcons.refreshCw,
-              color: scheme.onSurfaceVariant,
-            ),
+          MListTile(
+            leading: Icon(LucideIcons.refreshCw, color: scheme.textMuted),
             title: context.l10n.app.semanticRebuildTitle,
             subtitle: context.l10n.app.semanticRebuildSubtitle,
             trailing: _rebuilding
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const MSpinner()
                 : const Icon(LucideIcons.chevronRight),
             onTap: _rebuilding ? null : _rebuild,
           ),
@@ -210,34 +203,19 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
     final active = _manager.active;
-    return SafeArea(
-      child: Column(
-        mainAxisSize: .min,
-        crossAxisAlignment: .stretch,
+    return MSheetScaffold<void>(
+      title: context.l10n.app.semanticPickTitle,
+      icon: LucideIcons.cpu,
+      child: MListGroup(
         children: [
-          Padding(
-            padding: const .fromLTRB(24, 8, 24, 8),
-            child: Text(
-              context.l10n.app.semanticPickTitle,
-              style: context.theme.typography.titleMedium.onSurface,
-            ),
-          ),
-          for (final (i, spec) in embeddingModelCatalog.indexed)
-            _modelTile(
-              context,
-              spec,
-              isFirst: i == 0,
-              isLast: i == embeddingModelCatalog.length - 1 && active == null,
-              isActive: spec.id == active?.id,
-            ),
+          for (final spec in embeddingModelCatalog)
+            _modelTile(context, spec, isActive: spec.id == active?.id),
           if (active != null)
-            SettingListTile(
-              isLast: true,
-              leading: Icon(LucideIcons.circleOff, color: scheme.error),
+            MListTile(
+              leading: Icon(LucideIcons.circleOff, color: scheme.danger.text),
               title: context.l10n.app.semanticDisableTitle,
               onTap: _downloadingId != null ? null : _disable,
             ),
-          const SizedBox(height: 8),
         ],
       ),
     );
@@ -246,8 +224,6 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
   Widget _modelTile(
     BuildContext context,
     EmbeddingModelSpec spec, {
-    required bool isFirst,
-    required bool isLast,
     required bool isActive,
   }) {
     final scheme = context.theme.colors;
@@ -261,24 +237,19 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
                   percent: (_progress * 100).toStringAsFixed(0),
                 ))
         : '$sizeMb MB · ${_descOf(context, spec)}';
-    return SettingListTile(
-      isFirst: isFirst,
-      isLast: isLast,
+    return MListTile(
       leading: Icon(
         isActive ? LucideIcons.circleCheck : LucideIcons.box,
-        color: isActive ? scheme.primary : scheme.onSurfaceVariant,
+        color: isActive ? scheme.accentText : scheme.textMuted,
       ),
       title: spec.displayName,
       subtitle: subtitle,
       trailing: downloading
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const MSpinner()
           : (downloaded && !isActive)
-          ? IconButton(
-              icon: Icon(LucideIcons.trash2, color: scheme.onSurfaceVariant),
+          ? MIconButton(
+              tooltip: context.l10n.common.delete,
+              icon: const Icon(LucideIcons.trash2),
               onPressed: () => _delete(spec),
             )
           : null,
@@ -383,13 +354,13 @@ class _QweatherSection extends ConsumerWidget {
         _SecretKvTile(
           kv: .qweatherKey,
           title: 'API Key',
-          leading: Icon(LucideIcons.key, color: scheme.onSurfaceVariant),
+          leading: Icon(LucideIcons.key, color: scheme.textMuted),
         ),
         _KvTile(
           kv: .qweatherApiHost,
           title: 'API Host',
           subtitleWhenEmpty: context.l10n.app.servicesQweatherHostHint,
-          leading: Icon(LucideIcons.server, color: scheme.onSurfaceVariant),
+          leading: Icon(LucideIcons.server, color: scheme.textMuted),
         ),
       ],
     );
@@ -407,8 +378,8 @@ class _MapSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.app.servicesMap,
       children: [
-        SettingListTile(
-          leading: Icon(LucideIcons.layers, color: scheme.onSurfaceVariant),
+        MListTile(
+          leading: Icon(LucideIcons.layers, color: scheme.textMuted),
           title: context.l10n.diary.mapSource,
           subtitle: source?.label ?? context.l10n.common.notConfigured,
           onTap: () => showMapSourcePicker(context),
@@ -417,7 +388,7 @@ class _MapSection extends ConsumerWidget {
           _SecretKvTile(
             kv: .tiandituKey,
             title: context.l10n.diary.mapTiandituKey,
-            leading: Icon(LucideIcons.key, color: scheme.onSurfaceVariant),
+            leading: Icon(LucideIcons.key, color: scheme.textMuted),
           ),
       ],
     );

@@ -2,17 +2,18 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 Widget _host({
   required int itemCount,
   String? title,
   double viewportHeight = 600,
   ScrollController? controller,
-}) => MaterialApp(
-  theme: buildMuiTheme(brightness: Brightness.light),
-  home: Scaffold(
+}) => MuiTestApp(
+  home: MScaffold(
     body: SizedBox(
       height: viewportHeight,
       child: CustomScrollView(
@@ -22,7 +23,7 @@ Widget _host({
             title: title,
             children: [
               for (var i = 0; i < itemCount; i++)
-                SettingListTile(title: 'item$i', onTap: () {}),
+                MListTile(title: 'item$i', onTap: () {}),
             ],
           ),
         ],
@@ -34,23 +35,27 @@ Widget _host({
 void main() {
   testWidgets('n 项之间 n-1 条分隔线，首尾不画', (tester) async {
     await tester.pumpWidget(_host(itemCount: 3));
-    expect(find.byType(SettingListTile), findsNWidgets(3));
-    expect(find.byType(MSettingDivider), findsNWidgets(2));
+    expect(find.byType(MListTile), findsNWidgets(3));
+    expect(find.byType(MListDivider), findsNWidgets(2));
   });
 
-  testWidgets('分隔线是一个设备像素：thickness 0 即 Skia hairline', (tester) async {
+  testWidgets('分隔线高一个设备像素，不占列表高度', (tester) async {
     await tester.pumpWidget(_host(itemCount: 2));
-    final divider = tester.widget<Divider>(find.byType(Divider));
-    expect(divider.thickness, 0, reason: '改成 1/devicePixelRatio 会跨两行各画一半');
-    expect(divider.height, 0, reason: '线本身不该占额外高度');
+    final divider = find.byType(MDivider);
+    final line = find.descendant(
+      of: divider,
+      matching: find.byType(ColoredBox),
+    );
+    expect(tester.getSize(line).height, 1 / tester.view.devicePixelRatio);
+    expect(tester.getSize(divider).height, 0);
   });
 
   testWidgets('给了标题才有标题行', (tester) async {
     await tester.pumpWidget(_host(itemCount: 2));
-    expect(find.byType(SettingTitleTile), findsNothing);
+    expect(find.byType(MListHeader), findsNothing);
 
     await tester.pumpWidget(_host(itemCount: 2, title: '显示'));
-    expect(find.byType(SettingTitleTile), findsOneWidget);
+    expect(find.byType(MListHeader), findsOneWidget);
     expect(find.text('显示'), findsOneWidget);
   });
 
@@ -84,7 +89,7 @@ void main() {
     int visibleDividers(WidgetTester tester) => tester
         .widgetList<AnimatedOpacity>(
           find.ancestor(
-            of: find.byType(MSettingDivider),
+            of: find.byType(MListDivider),
             matching: find.byType(AnimatedOpacity),
           ),
         )
@@ -101,7 +106,7 @@ void main() {
 
     testWidgets('只在相邻行之间画分隔线', (tester) async {
       await pumpHost(tester);
-      expect(find.byType(SettingListTile), findsNWidgets(3));
+      expect(find.byType(MListTile), findsNWidgets(3));
       expect(visibleDividers(tester), 2);
     });
 
@@ -121,7 +126,7 @@ void main() {
     testWidgets('长按整行也能拖', (tester) async {
       await pumpHost(tester);
       final gesture = await tester.startGesture(
-        tester.getCenter(find.byType(SettingListTile).at(2)),
+        tester.getCenter(find.byType(MListTile).at(2)),
       );
       await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
       await gesture.moveBy(const Offset(0, -160));
@@ -177,7 +182,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final press = await tester.startGesture(
-        tester.getCenter(find.byType(SettingListTile).at(2)),
+        tester.getCenter(find.byType(MListTile).at(2)),
       );
       await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
       await press.moveBy(const Offset(0, -160));
@@ -195,43 +200,106 @@ void main() {
       );
       semantics.dispose();
     });
-  });
 
-  group('圆角落在首末项上', () {
-    final lg = buildMuiTheme(brightness: Brightness.light)
-        .extension<MuiTokens>()!
-        .radii
-        .lg;
+    testWidgets('触摸密度下同样支持 Alt+方向键排序且手柄常显', (tester) async {
+      await pumpHost(tester);
+      expect(
+        find.byIcon(LucideIcons.gripVertical).hitTestable(),
+        findsNWidgets(3),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(calls, [(0, 1)]);
+      expect(order(tester), ['b', 'a', 'c']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(calls, [(0, 1), (1, 0)]);
+      expect(order(tester), ['a', 'b', 'c']);
+    });
 
-    List<BorderRadius> radiiOf(WidgetTester tester) => tester
-        .widgetList<ClipRRect>(
-          find.descendant(
-            of: find.byType(MSliverSettingGroup),
-            matching: find.byType(ClipRRect),
+    testWidgets('键盘聚焦无子焦点行时绘制焦点环，触摸点击后隐藏', (tester) async {
+      await pumpHost(tester);
+      BoxBorder? focusRingOf(String label) {
+        final box = tester.widget<DecoratedBox>(
+          find
+              .ancestor(
+                of: find.text(label),
+                matching: find.byWidgetPredicate(
+                  (w) =>
+                      w is DecoratedBox &&
+                      w.position == DecorationPosition.foreground,
+                ),
+              )
+              .first,
+        );
+        return (box.decoration as BoxDecoration).border;
+      }
+
+      expect(focusRingOf('a'), isNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(focusRingOf('a'), isNotNull);
+
+      await tester.tap(find.text('a'));
+      await tester.pump();
+      expect(focusRingOf('a'), isNull);
+    });
+
+    testWidgets(
+      'pointer reorder handles appear on hover and unfurnished rows support Alt+arrows',
+      (tester) async {
+        final items = ['First', 'Second', 'Third'];
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.pointer(),
+            platform: TargetPlatform.macOS,
+            home: MScaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) => CustomScrollView(
+                  slivers: [
+                    MSliverReorderableSettingGroup<String>(
+                      items: List.of(items),
+                      itemBuilder: (_, item, handle) =>
+                          MListTile(title: item, trailing: handle),
+                      onReorder: (from, to) => setState(
+                        () => items.insert(to, items.removeAt(from)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-        )
-        .map((c) => c.borderRadius as BorderRadius)
-        .toList();
-
-    testWidgets('首项只圆上面、末项只圆下面，中间项不包', (tester) async {
-      await tester.pumpWidget(_host(itemCount: 3));
-      final radii = radiiOf(tester);
-      expect(radii.length, 2, reason: '中间那项不该多包一层');
-      expect(radii.first, BorderRadius.vertical(top: Radius.circular(lg)));
-      expect(radii.last, BorderRadius.vertical(bottom: Radius.circular(lg)));
-    });
-
-    testWidgets('只有一项时四个角都圆', (tester) async {
-      await tester.pumpWidget(_host(itemCount: 1));
-      expect(radiiOf(tester).single, BorderRadius.all(Radius.circular(lg)));
-    });
-
-    testWidgets('按压反馈是 MInkWell 的自绘遮罩，不吃 material 水波', (tester) async {
-      await tester.pumpWidget(_host(itemCount: 2));
-      expect(find.byType(MInkWell), findsNWidgets(2));
-      expect(find.byType(InkWell), findsNothing);
-      expect(find.byType(ListTile), findsNothing);
-    });
+        );
+        expect(
+          find.byIcon(LucideIcons.gripVertical).hitTestable(),
+          findsNothing,
+        );
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: const Offset(790, 590));
+        await mouse.moveTo(tester.getCenter(find.text('Second')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byIcon(LucideIcons.gripVertical).hitTestable(),
+          findsOneWidget,
+        );
+        await mouse.removePointer();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        expect(items, ['Second', 'First', 'Third']);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+        await tester.pumpAndSettle();
+        expect(items, ['First', 'Second', 'Third']);
+      },
+    );
   });
 }
 
@@ -250,15 +318,9 @@ class _ReorderHostState extends State<_ReorderHost> {
   late var _items = widget.initial;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    theme: buildMuiTheme(brightness: Brightness.light),
+  Widget build(BuildContext context) => MuiTestApp(
     locale: const Locale('zh'),
-    localizationsDelegates: const [
-      ...GlobalMaterialLocalizations.delegates,
-      GlobalMuiLocalizations.delegate,
-    ],
-    supportedLocales: const [Locale('zh'), Locale('en')],
-    home: Scaffold(
+    home: MScaffold(
       body: CustomScrollView(
         slivers: [
           MSliverReorderableSettingGroup<String>(
@@ -270,7 +332,7 @@ class _ReorderHostState extends State<_ReorderHost> {
               _items.insert(to, _items.removeAt(from));
             }),
             itemBuilder: (_, item, handle) =>
-                SettingListTile(title: item, trailing: handle),
+                MListTile(title: item, trailing: handle),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 2000)),
         ],

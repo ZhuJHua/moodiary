@@ -9,5 +9,5 @@ export 'src/service/mcp_keep_alive.dart';
 export 'src/service/mcp_service.dart';
 
 List<RouteBase> mcpRoutes() => [
-  GoRoute(path: McpRoute.path, builder: (_, _) => const McpPage()),
+  moodiaryRoute(path: McpRoute.path, builder: (_, _) => const McpPage()),
 ];

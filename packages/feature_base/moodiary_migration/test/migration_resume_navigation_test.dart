@@ -8,6 +8,7 @@ import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 void main() {
   for (final pauseLock in [false, true]) {
@@ -29,15 +30,16 @@ void main() {
               return startup.future;
             },
           ),
-          GoRoute(
+          moodiaryRoute(
             path: DiaryHomeRoute.path,
             builder: (_, _) => const Text('home'),
           ),
-          GoRoute(
+          moodiaryRoute(
             path: LockRoute.path,
-            builder: (context, _) => TextButton(
+            builder: (context, _) => MButton(
+              variant: .plain,
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('unlock'),
+              label: 'unlock',
             ),
           ),
         ],
@@ -47,14 +49,7 @@ void main() {
         ProviderScope(
           retry: (_, _) => null,
           child: TranslationProvider(
-            child: MaterialApp.router(
-              routerConfig: router,
-              theme: buildMuiTheme(brightness: .light),
-              localizationsDelegates: const [
-                ...GlobalMaterialLocalizations.delegates,
-                GlobalMuiLocalizations.delegate,
-              ],
-            ),
+            child: MuiTestApp.router(routerConfig: router),
           ),
         ),
       );

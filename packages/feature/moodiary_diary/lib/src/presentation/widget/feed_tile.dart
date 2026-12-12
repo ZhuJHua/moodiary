@@ -103,6 +103,7 @@ class DiaryFeedTile extends StatelessWidget {
       margin: const .symmetric(horizontal: 8),
       padding: const .all(10),
       markInset: markOnMedia ? 14 : 10,
+      markOnMedia: markOnMedia,
       child: Column(crossAxisAlignment: .start, spacing: 8, children: rows),
     );
   }

@@ -175,7 +175,7 @@ class _RecordSheetState extends State<RecordSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Padding(
-      padding: const .fromLTRB(16, 12, 16, 24),
+      padding: const .fromLTRB(16, 0, 16, 24),
       child: LayoutBuilder(
         builder: (context, constraints) {
           _maxWidth = constraints.maxWidth;
@@ -213,16 +213,18 @@ class _RecordSheetState extends State<RecordSheet> {
                       decoration: BoxDecoration(
                         shape: .circle,
                         border: .all(
-                          color: context.theme.colors.outline,
+                          color: context.theme.colors.border,
                           width: 4,
                         ),
                       ),
-                      child: IconButton(
-                        padding: .zero,
+                      child: MIconButton(
+                        diameter: 48,
+                        tooltip: l10n.picker.record,
+                        shape: .circle,
                         icon: Icon(
                           LucideIcons.circleDot,
                           size: 48,
-                          color: context.theme.colors.error,
+                          color: context.theme.colors.danger.text,
                         ),
                         onPressed: _start,
                       ),
@@ -234,26 +236,33 @@ class _RecordSheetState extends State<RecordSheet> {
           const SizedBox(height: 8),
           Text(
             _fmt(_elapsed),
-            style: context.theme.typography.titleMedium.onSurface.tabular,
+            style: context.theme.typography.titleMedium.text.tabular,
           ),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: .spaceEvenly,
             children: [
-              TextButton(onPressed: _cancel, child: Text(l10n.common.cancel)),
-              FilledButton(
-                onPressed: _pauseOrResume,
-                child: AnimatedSwitcher(
+              MButton(
+                variant: .plain,
+                label: l10n.common.cancel,
+                onPressed: _cancel,
+              ),
+              MIconButton(
+                tone: .filled,
+                tooltip: _recording ? l10n.ui.pause : l10n.picker.record,
+                icon: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
                   child: Icon(
                     _recording ? LucideIcons.pause : LucideIcons.play,
                     key: ValueKey(_recording),
                   ),
                 ),
+                onPressed: _pauseOrResume,
               ),
-              TextButton(
+              MButton(
+                variant: .plain,
+                label: l10n.common.save,
                 onPressed: _stopAndSave,
-                child: Text(l10n.common.save),
               ),
             ],
           ),
@@ -273,7 +282,7 @@ class _Waveform extends StatelessWidget {
     return CustomPaint(
       painter: _WaveformPainter(
         .of(amplitudes),
-        color: context.theme.colors.primary,
+        color: context.theme.colors.accentText,
       ),
       size: Size(amplitudes.length * _WaveformPainter.stride, 100),
     );

@@ -78,40 +78,45 @@ class _ViewModeSheetState extends State<ViewModeSheet> {
       title: showModes ? l10n.diary.pageViewModeButton : l10n.diary.sortTitle,
       icon: LucideIcons.arrowDownUp,
       actions: [
-        MAction(label: l10n.common.cancel),
-        MAction(label: l10n.common.ok, isPrimary: true, onPressed: _apply),
+        MAction(label: l10n.common.cancel, role: .cancel),
+        MAction(
+          label: l10n.common.ok,
+          role: .confirm,
+          isPrimary: true,
+          onPressed: _apply,
+        ),
       ],
       child: Column(
         mainAxisSize: .min,
         crossAxisAlignment: .stretch,
         children: [
           if (showModes) ...[
-            SegmentedButton<ViewModeType>(
-              showSelectedIcon: false,
-              selected: {.getType(_mode)},
-              segments: [
+            MSegmentedControl<ViewModeType>(
+              selected: .getType(_mode),
+              options: [
                 for (final type in ViewModeType.values)
-                  ButtonSegment(
-                    value: type,
-                    label: Text(_label(context, type)),
-                  ),
+                  MSegmentOption(value: type, label: _label(context, type)),
               ],
-              onSelectionChanged: (value) => _pickMode(value.first),
+              onChanged: _pickMode,
             ),
             const SizedBox(height: 20),
             MFormSection(l10n.diary.sortTitle),
             const SizedBox(height: 10),
           ],
-          for (final sort in _availableSorts)
-            MSheetOptionTile<int>(
-              option: MSheetOption(
-                value: sort.number,
-                label: _sortLabel(context, sort),
-                icon: _sortIcon(sort),
-              ),
-              selected: _sort == sort.number,
-              onTap: () => setState(() => _sort = sort.number),
-            ),
+          MListGroup(
+            children: [
+              for (final sort in _availableSorts)
+                MSheetOptionTile<int>(
+                  option: MSheetOption(
+                    value: sort.number,
+                    label: _sortLabel(context, sort),
+                    icon: _sortIcon(sort),
+                  ),
+                  selected: _sort == sort.number,
+                  onTap: () => setState(() => _sort = sort.number),
+                ),
+            ],
+          ),
         ],
       ),
     );

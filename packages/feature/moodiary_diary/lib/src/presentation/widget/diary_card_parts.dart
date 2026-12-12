@@ -34,7 +34,7 @@ class DiaryMediaCell extends StatelessWidget {
       child: Stack(
         fit: .expand,
         children: [
-          ColoredBox(color: colors.surfaceContainerHighest),
+          ColoredBox(color: colors.fill),
           Image(
             key: ValueKey('$path#$pending'),
             image: FastImage(
@@ -46,7 +46,7 @@ class DiaryMediaCell extends StatelessWidget {
             gaplessPlayback: true,
             errorBuilder: (context, _, _) => pending
                 ? const SizedBox.shrink()
-                : Icon(LucideIcons.imageOff, color: colors.onSurfaceVariant),
+                : Icon(LucideIcons.imageOff, color: colors.textMuted),
           ),
           if (isVideo)
             Positioned(
@@ -56,7 +56,7 @@ class DiaryMediaCell extends StatelessWidget {
               child: Icon(
                 LucideIcons.video,
                 size: 16,
-                color: context.theme.onMedia,
+                color: context.theme.colors.onMedia,
                 shadows: [
                   Shadow(
                     color: colors.scrim.withValues(alpha: 0.5),
@@ -99,8 +99,8 @@ class DiaryCardMeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = context.theme.colors.onSurfaceVariant;
-    final style = context.theme.typography.labelSmall.onSurfaceVariant;
+    final color = context.theme.colors.textMuted;
+    final style = context.theme.typography.labelSmall.textMuted;
     final icon = diary.weatherIcon;
     // 天气文案是写入时的快照（语言、长短都不定），卡片只给图标 + 温度
     final temp = diary.weatherTemp?.trim() ?? '';
@@ -184,12 +184,12 @@ class DiaryPreviewText extends StatelessWidget {
   }) : assert(maxLines > 0);
 
   static TextStyle headingStyleOf(BuildContext context) =>
-      context.theme.typography.titleSmall.emphasized.onSurface;
+      context.theme.typography.titleSmall.emphasized.text;
 
   static TextStyle bodyStyleOf(BuildContext context, {bool dimmed = false}) =>
       dimmed
-      ? context.theme.typography.bodyMedium.onSurfaceVariant
-      : context.theme.typography.bodyMedium.onSurface;
+      ? context.theme.typography.bodyMedium.textMuted
+      : context.theme.typography.bodyMedium.text;
 
   @override
   Widget build(BuildContext context) {
