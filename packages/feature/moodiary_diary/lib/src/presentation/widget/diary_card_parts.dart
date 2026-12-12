@@ -3,13 +3,14 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_tile_frame.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_models/moodiary_models.dart';
-import 'package:moodiary_utils/moodiary_utils.dart';
 
 class DiaryMediaCell extends StatelessWidget {
   final DiaryVisualMedia media;
   final double width;
   final bool pending;
   final int moreCount;
+  final BorderRadius? borderRadius;
+  final double inset;
 
   const DiaryMediaCell(
     this.media, {
@@ -17,6 +18,8 @@ class DiaryMediaCell extends StatelessWidget {
     required this.width,
     required this.pending,
     this.moreCount = 0,
+    this.borderRadius,
+    this.inset = 0,
   });
 
   @override
@@ -29,55 +32,60 @@ class DiaryMediaCell extends StatelessWidget {
       media.name,
     );
     final decodeWidth = (width * dpr).round();
-    return ClipRRect(
-      borderRadius: AppBorderRadius.mediumBorderRadius,
-      child: Stack(
-        fit: .expand,
-        children: [
-          ColoredBox(color: colors.fill),
-          Image(
-            key: ValueKey('$path#$pending'),
-            image: FastImage(
-              path,
-              tier: isVideo ? null : FastImageTier.fit(decodeWidth),
-              decodeWidth: isVideo ? decodeWidth : null,
-            ),
-            fit: .cover,
-            gaplessPlayback: true,
-            errorBuilder: (context, _, _) => pending
-                ? const SizedBox.shrink()
-                : Icon(LucideIcons.imageOff, color: colors.textMuted),
+    final radius =
+        borderRadius ??
+        MuiRadius.inside(
+          MuiRadius.of(context) ?? context.theme.containerBorderRadius(.group),
+          inset,
+        );
+    final content = Stack(
+      fit: .expand,
+      children: [
+        ColoredBox(color: colors.fill),
+        Image(
+          key: ValueKey('$path#$pending'),
+          image: FastImage(
+            path,
+            tier: isVideo ? null : FastImageTier.fit(decodeWidth),
+            decodeWidth: isVideo ? decodeWidth : null,
           ),
-          if (isVideo)
-            Positioned(
-              left: 6,
-              bottom: 6,
-              // 只标出类型：不加底板，靠阴影压住浅色封面
-              child: Icon(
-                LucideIcons.video,
-                size: 16,
-                color: context.theme.colors.onMedia,
-                shadows: [
-                  Shadow(
-                    color: colors.scrim.withValues(alpha: 0.5),
-                    blurRadius: 6,
-                  ),
-                ],
-              ),
-            ),
-          if (moreCount > 0)
-            ColoredBox(
-              color: colors.scrim.withValues(alpha: 0.44),
-              child: Center(
-                child: Text(
-                  '+$moreCount',
-                  style: context.theme.typography.labelLarge.emphasized.onMedia,
+          fit: .cover,
+          gaplessPlayback: true,
+          errorBuilder: (context, _, _) => pending
+              ? const SizedBox.shrink()
+              : Icon(LucideIcons.imageOff, color: colors.textMuted),
+        ),
+        if (isVideo)
+          Positioned(
+            left: 6,
+            bottom: 6,
+            // 只标出类型：不加底板，靠阴影压住浅色封面
+            child: Icon(
+              LucideIcons.video,
+              size: 16,
+              color: context.theme.colors.onMedia,
+              shadows: [
+                Shadow(
+                  color: colors.scrim.withValues(alpha: 0.5),
+                  blurRadius: 6,
                 ),
+              ],
+            ),
+          ),
+        if (moreCount > 0)
+          ColoredBox(
+            color: colors.scrim.withValues(alpha: 0.44),
+            child: Center(
+              child: Text(
+                '+$moreCount',
+                style: context.theme.typography.labelLarge.emphasized.onMedia,
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
+    if (radius == BorderRadius.zero) return content;
+    return MClip(borderRadius: radius, child: content);
   }
 }
 

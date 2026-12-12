@@ -1178,7 +1178,7 @@ void main() {
       }
       final heroes = tester.widgetList<Hero>(find.byType(Hero)).toList();
       for (final hero in heroes) {
-        expect(hero.child, isA<ClipRRect>());
+        expect(hero.child, isA<MClip>());
         expect(hero.flightShuttleBuilder, isNotNull);
       }
       final tags = heroes.map((hero) => hero.tag).toList();

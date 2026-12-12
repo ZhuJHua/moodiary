@@ -70,7 +70,10 @@ class _StyleChoice extends StatelessWidget {
     final theme = context.theme;
     final colors = theme.colors;
     final label = _variantLabel(context, variant);
-    final radius = BorderRadius.circular(theme.radii.md);
+    final outer = MuiRadius.of(context) ?? theme.containerBorderRadius(.group);
+    final radius = BorderRadius.circular(
+      min(MuiRadius.forHeight(64), outer.topLeft.x),
+    );
     return Semantics(
       button: true,
       selected: selected,
@@ -84,10 +87,10 @@ class _StyleChoice extends StatelessWidget {
         child: Container(
           height: 64,
           padding: const .symmetric(horizontal: 12),
-          decoration: BoxDecoration(
+          decoration: MuiShape.decoration(
             color: colors.fill,
             borderRadius: radius,
-            border: Border.all(
+            side: BorderSide(
               color: selected ? colors.border : MColors.transparent,
               width: 1.5,
             ),

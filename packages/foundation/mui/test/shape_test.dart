@@ -20,8 +20,9 @@ void main() {
       expect(rounded.borderRadius, directional);
       expect(rounded.side, side);
 
-      final defaultRounded = MuiShape.rounded(MuiRadius.md);
-      expect(defaultRounded.borderRadius, MuiRadius.md);
+      const md = BorderRadius.all(Radius.circular(12));
+      final defaultRounded = MuiShape.rounded(md);
+      expect(defaultRounded.borderRadius, md);
       expect(defaultRounded.side, BorderSide.none);
 
       final circular = MuiShape.circular(10, side: side);
@@ -47,28 +48,30 @@ void main() {
         ),
       ];
       const side = BorderSide(color: Color(0xFF445566), width: 2);
+      const lg = BorderRadius.all(Radius.circular(16));
+      const sm = BorderRadius.all(Radius.circular(8));
       final decoration = MuiShape.decoration(
         color: color,
         shadows: shadows,
-        borderRadius: MuiRadius.lg,
+        borderRadius: lg,
         side: side,
       );
       expect(decoration, isA<ShapeDecoration>());
       expect(decoration.color, color);
       expect(decoration.shadows, shadows);
       final shape = decoration.shape as RoundedSuperellipseBorder;
-      expect(shape.borderRadius, MuiRadius.lg);
+      expect(shape.borderRadius, lg);
       expect(shape.side, side);
 
       final gradientDecoration = MuiShape.decoration(
         gradient: gradient,
-        borderRadius: MuiRadius.sm,
+        borderRadius: sm,
       );
       expect(gradientDecoration.gradient, gradient);
       expect(gradientDecoration.color, isNull);
       expect(
         (gradientDecoration.shape as RoundedSuperellipseBorder).borderRadius,
-        MuiRadius.sm,
+        sm,
       );
     });
 
@@ -129,11 +132,12 @@ void main() {
       expect(clip.borderRadius, BorderRadius.circular(14));
       expect(clip.clipBehavior, Clip.antiAlias);
 
+      const lg = BorderRadius.all(Radius.circular(16));
       await tester.pumpWidget(
         const MuiTestApp(
           home: Center(
             child: MClip(
-              borderRadius: MuiRadius.lg,
+              borderRadius: lg,
               clipBehavior: Clip.hardEdge,
               child: SizedBox.square(dimension: 60),
             ),
@@ -143,14 +147,14 @@ void main() {
       final hardClip = tester.widget<ClipRSuperellipse>(
         find.byType(ClipRSuperellipse),
       );
-      expect(hardClip.borderRadius, MuiRadius.lg);
+      expect(hardClip.borderRadius, lg);
       expect(hardClip.clipBehavior, Clip.hardEdge);
 
       await tester.pumpWidget(
         const MuiTestApp(
           home: Center(
             child: MClip(
-              borderRadius: MuiRadius.lg,
+              borderRadius: lg,
               clipBehavior: Clip.none,
               child: SizedBox.square(dimension: 60),
             ),

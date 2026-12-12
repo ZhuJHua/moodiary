@@ -183,8 +183,8 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
     final theme = context.theme;
     return SizedBox(
       height: 160,
-      child: ClipRRect(
-        borderRadius: .circular(theme.radii.lg),
+      child: MClip(
+        borderRadius: theme.containerBorderRadius(.group),
         child: Stack(
           children: [
             FlutterMap(

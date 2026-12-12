@@ -84,7 +84,7 @@ class MoodCalendar extends StatelessWidget {
     final info = days[date];
     final level = info?.level;
     final selectedDay = date == selected;
-    final radius = BorderRadius.circular(8);
+    final radius = BorderRadius.circular(context.theme.radii.sm);
     final description = context.l10n.insights.dayDetail(
       date: TimeFormat.monthDay(date),
       level: level?.label(context) ?? context.l10n.insights.unrecorded,
@@ -108,14 +108,14 @@ class MoodCalendar extends StatelessWidget {
             borderRadius: radius,
             onTap: future ? null : () => onSelected(date),
             child: Container(
-              decoration: BoxDecoration(
+              decoration: MuiShape.decoration(
                 color: future ? null : level?.colorOf(context),
                 borderRadius: radius,
-                border: selectedDay
-                    ? Border.all(color: colors.text, width: 1.6)
+                side: selectedDay
+                    ? BorderSide(color: colors.text, width: 1.6)
                     : date == today
-                    ? Border.all(color: colors.border, width: 1.2)
-                    : null,
+                    ? BorderSide(color: colors.border, width: 1.2)
+                    : BorderSide.none,
               ),
               child: Center(
                 child: Column(

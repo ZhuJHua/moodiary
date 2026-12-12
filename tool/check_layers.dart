@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:analyzer/source/line_info.dart';
 
 const String _baselinePath = 'tool/layer_baseline.txt';
 final _directiveUriRe = RegExp(
@@ -720,6 +722,142 @@ List<String> _checkEmptyTestDirs() {
   return out;
 }
 
+const Map<String, String> _radiusAllowlist = {
+  'mobile/lib/app/boot_failure_page.dart': '启动失败兜底页无 MuiTheme，刻意零依赖',
+  'packages/feature_base/moodiary_components/lib/src/common/mood_glyph.dart':
+      '自定义矢量表情路径圆弧，不属组件圆角',
+  'packages/feature/moodiary_export/lib/src/presentation/image_card/card_style.dart':
+      '离屏分享长图固定像素排版规范',
+};
+
+double? _numericLiteralValue(Expression expression) {
+  if (expression is IntegerLiteral) return expression.value?.toDouble();
+  if (expression is DoubleLiteral) return expression.value;
+  return null;
+}
+
+class _BusinessRadiusVisitor extends RecursiveAstVisitor<void> {
+  _BusinessRadiusVisitor(this.rel, this.lineInfo);
+
+  final String rel;
+  final LineInfo lineInfo;
+  final violations = <String>[];
+
+  void _checkCircular(
+    AstNode node,
+    String name,
+    ArgumentList arguments, {
+    String? typeName,
+  }) {
+    if (name != 'circular') return;
+    if (typeName != null &&
+        typeName != 'BorderRadius' &&
+        typeName != 'Radius' &&
+        typeName != 'MuiShape' &&
+        typeName != 'MClip') {
+      return;
+    }
+    Expression? radiusExpr;
+    if (typeName == 'MClip') {
+      for (final arg in arguments.arguments) {
+        if (arg is NamedArgument && arg.name.lexeme == 'radius') {
+          radiusExpr = arg.argumentExpression;
+          break;
+        }
+      }
+    } else if (typeName == 'MuiShape') {
+      if (arguments.arguments.isNotEmpty) {
+        final first = arguments.arguments.first;
+        if (first is Expression) radiusExpr = first;
+      }
+    } else if (arguments.arguments.length == 1) {
+      final arg = arguments.arguments.first;
+      final expr = arg is NamedArgument ? arg.argumentExpression : arg;
+      if (expr is Expression) radiusExpr = expr;
+    }
+    if (radiusExpr == null) return;
+    final value = _numericLiteralValue(radiusExpr);
+    if (value == null || value <= 2) return;
+    final line = lineInfo.getLocation(node.offset).lineNumber;
+    violations.add(
+      '$rel:$line 禁止裸数字圆角 ${node.toSource()} → 使用 theme.containerRadius / MuiRadius.forHeight / MuiRadius.inside / theme.radii.* / StadiumBorder',
+    );
+  }
+
+  @override
+  void visitInstanceCreationExpression(InstanceCreationExpression node) {
+    final ctor = node.constructorName;
+    final name = ctor.name?.name;
+    if (name != null) {
+      _checkCircular(
+        node,
+        name,
+        node.argumentList,
+        typeName: ctor.type.name.lexeme,
+      );
+    }
+    super.visitInstanceCreationExpression(node);
+  }
+
+  @override
+  void visitMethodInvocation(MethodInvocation node) {
+    final target = node.target;
+    final typeName = target is SimpleIdentifier ? target.name : null;
+    if (typeName == 'BorderRadius' ||
+        typeName == 'Radius' ||
+        typeName == 'MuiShape' ||
+        typeName == 'MClip') {
+      _checkCircular(
+        node,
+        node.methodName.name,
+        node.argumentList,
+        typeName: typeName,
+      );
+    }
+    super.visitMethodInvocation(node);
+  }
+
+  @override
+  void visitDotShorthandConstructorInvocation(
+    DotShorthandConstructorInvocation node,
+  ) {
+    _checkCircular(node, node.constructorName.name, node.argumentList);
+    super.visitDotShorthandConstructorInvocation(node);
+  }
+
+  @override
+  void visitDotShorthandInvocation(DotShorthandInvocation node) {
+    _checkCircular(node, node.memberName.name, node.argumentList);
+    super.visitDotShorthandInvocation(node);
+  }
+}
+
+List<String> businessRadiusViolations(String rel, String source) {
+  final parsed = parseString(content: source, throwIfDiagnostics: false);
+  final visitor = _BusinessRadiusVisitor(rel, parsed.lineInfo);
+  parsed.unit.accept(visitor);
+  return visitor.violations;
+}
+
+List<String> _checkBusinessRadiusLiterals() {
+  final out = <String>[];
+  for (final root in [
+    for (final dir in _appDirs) '$dir/lib',
+    'packages/feature_base',
+    'packages/feature',
+  ]) {
+    for (final entity in _dartFiles(root)) {
+      final rel = entity.path.replaceAll('\\', '/');
+      if (!rel.contains('/lib/')) continue;
+      if (rel.endsWith('.g.dart') || rel.endsWith('.freezed.dart')) continue;
+      if (_radiusAllowlist.keys.any(rel.startsWith)) continue;
+      out.addAll(businessRadiusViolations(rel, entity.readAsStringSync()));
+    }
+  }
+  out.sort();
+  return out;
+}
+
 void main(List<String> args) {
   final update = args.contains('--update-baseline');
   final guardViolations = [
@@ -740,6 +878,20 @@ void main(List<String> args) {
       stderr.writeln('  ✗ $v');
     }
     stderr.writeln('  → 见 _themeBans；确属固定设计稿的整文件例外加进 _themeAllowlist 并写明理由。');
+    exit(1);
+  }
+
+  final radiusViolations = _checkBusinessRadiusLiterals();
+  if (radiusViolations.isEmpty) {
+    stdout.writeln('✅ 业务代码的圆角都来自主题 token（无裸数字圆角）。');
+  } else {
+    stderr.writeln('❌ 业务代码出现裸数字圆角 ${radiusViolations.length} 处：');
+    for (final v in radiusViolations) {
+      stderr.writeln('  ✗ $v');
+    }
+    stderr.writeln(
+      '  → 见 _checkBusinessRadiusLiterals；确属离屏/矢量几何的整文件例外加进 _radiusAllowlist 并写明理由。',
+    );
     exit(1);
   }
 

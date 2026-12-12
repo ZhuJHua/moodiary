@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clock/clock.dart';
 import 'package:intl/intl.dart';
 import 'package:moodiary_components/moodiary_components.dart';
@@ -174,9 +176,12 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
     final selected =
         moodPeriodBounds(widget.anchor, widget.scope).start == date;
     final enabled = ready && !date.isAfter(_today);
-    final colors = context.theme.colors;
+    final theme = context.theme;
+    final colors = theme.colors;
     final average = averages[date];
-    final radius = BorderRadius.circular(12);
+    final radius = BorderRadius.circular(
+      math.min(MuiRadius.forHeight(68), theme.containerRadius(.group)),
+    );
     final label = widget.scope == .month
         ? DateFormat.MMM(Localizations.localeOf(context).toLanguageTag())
               .format(date)
@@ -186,19 +191,19 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
       enabled: enabled,
       selected: selected,
       child: Opacity(
-        opacity: enabled ? 1 : context.theme.states.disabledOpacity,
+        opacity: enabled ? 1 : theme.states.disabledOpacity,
         child: MInkWell(
           semanticButton: false,
           key: ValueKey('period-${date.year}-${date.month}'),
           borderRadius: radius,
           onTap: enabled ? () => Navigator.of(context).pop(date) : null,
           child: Container(
-            decoration: BoxDecoration(
+            decoration: MuiShape.decoration(
               color: selected ? colors.selected : colors.fill,
               borderRadius: radius,
-              border: selected
-                  ? Border.all(color: colors.accentText, width: 1.5)
-                  : null,
+              side: selected
+                  ? BorderSide(color: colors.accentText, width: 1.5)
+                  : BorderSide.none,
             ),
             child: Column(
               mainAxisAlignment: .center,
@@ -243,7 +248,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
   Widget _week(BuildContext context, DateTime week, {required bool selected}) {
     final enabled = !week.isAfter(_today);
     final colors = context.theme.colors;
-    final radius = BorderRadius.circular(12);
+    final radius = BorderRadius.circular(MuiRadius.forHeight(44));
     final last = moodDayOffset(week, 6);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final format = week.year == last.year
@@ -270,12 +275,12 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
           borderRadius: radius,
           onTap: enabled ? select : null,
           child: DecoratedBox(
-            decoration: BoxDecoration(
+            decoration: MuiShape.decoration(
               color: selected ? colors.selected : null,
               borderRadius: radius,
-              border: selected
-                  ? Border.all(color: colors.accentText, width: 1.5)
-                  : null,
+              side: selected
+                  ? BorderSide(color: colors.accentText, width: 1.5)
+                  : BorderSide.none,
             ),
             child: Row(
               children: [

@@ -915,12 +915,7 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.theme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colors.fillSubtle,
-        borderRadius: .circular(theme.radii.lg),
-      ),
+    return MSurface(
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[

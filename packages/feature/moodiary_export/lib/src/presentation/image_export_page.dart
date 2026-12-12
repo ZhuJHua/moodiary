@@ -307,18 +307,19 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
                 minHeight: constraints.maxHeight - padding.vertical,
               ),
               child: Center(
-                child: ClipRRect(
-                  borderRadius: .circular(8),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      boxShadow: [
-                        BoxShadow(
-                          color: scheme.shadow.withValues(alpha: 0.22),
-                          blurRadius: 24,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
+                child: DecoratedBox(
+                  decoration: MuiShape.decoration(
+                    borderRadius: .circular(context.theme.radii.sm),
+                    shadows: [
+                      BoxShadow(
+                        color: scheme.shadow.withValues(alpha: 0.22),
+                        blurRadius: 24,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: MClip.circular(
+                    radius: context.theme.radii.sm,
                     child: Column(
                       mainAxisSize: .min,
                       children: [

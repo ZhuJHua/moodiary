@@ -19,7 +19,6 @@ class SyncPendingSummaryCard extends StatelessWidget {
     final scheme = context.theme.colors;
     return MSurface(
       color: scheme.fillSubtle,
-      radius: MuiRadius.md.topLeft.x,
       child: Padding(
         padding: const .symmetric(horizontal: 16, vertical: 12),
         child: Row(

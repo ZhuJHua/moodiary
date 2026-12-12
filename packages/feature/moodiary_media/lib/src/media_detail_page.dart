@@ -255,10 +255,10 @@ class _DetailScaffold extends StatelessWidget {
           width: 120,
           height: 120,
           alignment: .center,
-          decoration: BoxDecoration(
+          decoration: MuiShape.decoration(
             color: colors.fill,
-            border: Border.all(color: colors.divider),
-            borderRadius: AppBorderRadius.xLargeBorderRadius,
+            side: BorderSide(color: colors.divider),
+            borderRadius: context.theme.containerBorderRadius(.modal),
           ),
           child: icon,
         ),
@@ -270,7 +270,7 @@ class _DetailScaffold extends StatelessWidget {
           onTap: rename,
           child: MInkWell(
             semanticButton: false,
-            borderRadius: AppBorderRadius.mediumBorderRadius,
+            borderRadius: .circular(context.theme.radii.sm),
             onTap: rename,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),

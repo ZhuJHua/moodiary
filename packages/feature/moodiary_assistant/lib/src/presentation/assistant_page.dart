@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter/services.dart';
@@ -1910,7 +1911,6 @@ class _AssistantComposerState extends State<_AssistantComposer> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    const radius = MuiRadius.xl;
     final approval = widget.approval;
     final inputEnabled = !widget.sending || approval != null;
     return SafeArea(
@@ -1933,7 +1933,7 @@ class _AssistantComposerState extends State<_AssistantComposer> {
                   onSkip: widget.onSkip,
                 ),
               MGlassContainer.card(
-                borderRadius: radius.topLeft.x,
+                borderRadius: context.theme.containerRadius(.modal),
                 padding: const .all(_kComposerPadding),
                 child: Column(
                   mainAxisSize: .min,
@@ -2121,7 +2121,13 @@ class _ComposerImagePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
+    final theme = context.theme;
+    final scheme = theme.colors;
+    final outer = MuiRadius.of(context) ?? theme.containerBorderRadius(.modal);
+    final concentric = MuiRadius.inside(outer, _kComposerPadding);
+    final previewRadius = BorderRadius.circular(
+      math.min(theme.radii.sm, concentric.topLeft.x),
+    );
     return Padding(
       padding: const .fromLTRB(8, 6, 8, 2),
       child: Align(
@@ -2129,11 +2135,8 @@ class _ComposerImagePreview extends StatelessWidget {
         child: Stack(
           clipBehavior: .none,
           children: [
-            ClipRRect(
-              borderRadius: MuiRadius.inside(
-                MuiRadius.xl,
-                _kComposerPadding * 2,
-              ),
+            MClip(
+              borderRadius: previewRadius,
               child: Image.file(
                 File(AppFiles.getRealPath('image', imageName)),
                 width: 72,
@@ -2230,8 +2233,8 @@ class _UserBubble extends StatelessWidget {
       final limit = BoxConstraints(maxWidth: maxWidth, maxHeight: 260);
       final box = _imageBox(path, limit);
       parts.add(
-        ClipRRect(
-          borderRadius: .circular(14),
+        MClip(
+          borderRadius: context.theme.containerBorderRadius(.group),
           child: ColoredBox(
             color: scheme.fill,
             child: ConstrainedBox(
@@ -2250,17 +2253,21 @@ class _UserBubble extends StatelessWidget {
     }
     if (hasText) {
       if (hasImage) parts.add(const SizedBox(height: 6));
+      final bubbleCorner = Radius.circular(
+        context.theme.containerRadius(.group),
+      );
+      final tailCorner = Radius.circular(MuiRadius.forHeight(24));
       parts.add(
         Container(
           constraints: BoxConstraints(maxWidth: maxWidth),
           padding: const .symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
+          decoration: MuiShape.decoration(
             color: scheme.fill,
-            borderRadius: const .only(
-              topLeft: .circular(16),
-              topRight: .circular(16),
-              bottomLeft: .circular(16),
-              bottomRight: .circular(4),
+            borderRadius: BorderRadius.only(
+              topLeft: bubbleCorner,
+              topRight: bubbleCorner,
+              bottomLeft: bubbleCorner,
+              bottomRight: tailCorner,
             ),
           ),
           child: MSelectionArea(

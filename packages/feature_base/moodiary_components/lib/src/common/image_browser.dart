@@ -381,9 +381,9 @@ class _MImageBrowserState extends ConsumerState<MImageBrowser> {
             child: Opacity(
               opacity: _chrome,
               child: DecoratedBox(
-                decoration: BoxDecoration(
+                decoration: MuiShape.decoration(
                   color: MColors.black38,
-                  borderRadius: .circular(12),
+                  borderRadius: BorderRadius.circular(context.theme.radii.md),
                 ),
                 child: Padding(
                   padding: const .symmetric(horizontal: 10, vertical: 4),

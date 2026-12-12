@@ -119,7 +119,9 @@ class _StoragePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final bounds = Offset.zero & size;
     canvas.save();
-    canvas.clipRRect(RRect.fromRectAndRadius(bounds, const Radius.circular(6)));
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(bounds, Radius.circular(bounds.height / 2)),
+    );
     canvas.drawRect(bounds, Paint()..color = track);
     final total = values.fold(0.0, (a, b) => a + b);
     final denominator = math.max(math.max(scale, total), 1.0);

@@ -63,7 +63,7 @@ class PlaceBadge extends StatelessWidget {
     final color = placeIconColor(context, place.icon);
     return MetaBadge(
       size: size,
-      radius: size * 0.3,
+      radius: MuiRadius.forHeight(size),
       background: color,
       foreground: onCategoryColor(color),
       icon: placeIconOf(place.icon),
@@ -379,8 +379,8 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
     final lon = _draft.longitude;
     return SizedBox(
       height: 200,
-      child: ClipRRect(
-        borderRadius: .circular(theme.radii.lg),
+      child: MClip(
+        borderRadius: theme.containerBorderRadius(.group),
         child: Stack(
           children: [
             FlutterMap(
@@ -506,17 +506,18 @@ class _IconTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
     final color = placeIconColor(context, name);
+    final radius = BorderRadius.circular(MuiRadius.forHeight(40));
     return MInkWell(
       onTap: onTap,
-      borderRadius: .circular(12),
+      borderRadius: radius,
       child: AnimatedContainer(
         duration: context.theme.motion.enter,
         curve: context.theme.motion.emphasized,
         width: 40,
         height: 40,
-        decoration: BoxDecoration(
+        decoration: MuiShape.decoration(
           color: selected ? color : colors.fill,
-          borderRadius: .circular(12),
+          borderRadius: radius,
         ),
         child: Icon(
           placeIconOf(name),

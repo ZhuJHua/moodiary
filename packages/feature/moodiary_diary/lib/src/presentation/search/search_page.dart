@@ -434,7 +434,9 @@ class _SearchIndexBannerState extends ConsumerState<_SearchIndexBanner> {
           padding: const .fromLTRB(12, 8, 8, 8),
           decoration: ShapeDecoration(
             color: scheme.selected,
-            shape: RoundedRectangleBorder(borderRadius: .circular(12)),
+            shape: MuiShape.rounded(
+              context.theme.containerBorderRadius(.group),
+            ),
           ),
           child: Row(
             children: [

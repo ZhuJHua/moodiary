@@ -36,18 +36,22 @@ void main() {
     expect(borders, isNot(wider));
   });
   test('同心圆角：内层 = 外层 − 间距', () {
+    const outer = BorderRadius.all(Radius.circular(24));
     expect(
-      MuiRadius.inside(MuiRadius.xl, 8),
+      MuiRadius.inside(outer, 8),
       const BorderRadius.all(Radius.circular(16)),
     );
     expect(
-      MuiRadius.inside(MuiRadius.xl, 16),
+      MuiRadius.inside(outer, 16),
       const BorderRadius.all(Radius.circular(8)),
     );
   });
 
   test('间距大过外层半径时夹到直角，不给负数', () {
-    expect(MuiRadius.inside(MuiRadius.md, 20), BorderRadius.zero);
+    expect(
+      MuiRadius.inside(const BorderRadius.all(Radius.circular(12)), 20),
+      BorderRadius.zero,
+    );
   });
 
   test('逐角计算，不把非对称圆角抹平', () {

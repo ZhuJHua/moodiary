@@ -426,8 +426,11 @@ class _MapPageState extends ConsumerState<MapPage>
         final card = Offset(_kCardInset, headerBottom + 4) & _cardSize;
         return Positioned.fromRect(
           rect: Rect.lerp(card, Offset.zero & _screen, t)!,
-          child: ClipRRect(
-            borderRadius: .circular(lerpDouble(theme.radii.lg, 0, t)!),
+          child: ClipRSuperellipse(
+            borderRadius: BorderRadius.circular(
+              lerpDouble(theme.containerRadius(.group), 0, t)!,
+            ),
+            clipBehavior: t >= 1 ? Clip.none : Clip.antiAlias,
             child: Stack(
               children: [
                 Positioned.fill(
@@ -653,42 +656,46 @@ class _PlaceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
+    final radius = theme.containerBorderRadius(.group);
     return Padding(
       padding: const .only(bottom: 8),
       child: DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: MuiShape.decoration(
           color: theme.colors.fillSubtle,
-          borderRadius: .circular(14),
+          borderRadius: radius,
         ),
         child: MInkWell(
-          borderRadius: .circular(14),
+          borderRadius: radius,
           onTap: onTap,
-          child: Padding(
-            padding: const .fromLTRB(14, 12, 12, 12),
-            child: Row(
-              children: [
-                PlaceBadge(place: fp.place),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    fp.place.name,
-                    maxLines: 1,
-                    overflow: .ellipsis,
-                    style: theme.typography.titleMedium.text,
+          child: MuiRadiusScope(
+            radius: radius,
+            child: Padding(
+              padding: const .fromLTRB(14, 12, 12, 12),
+              child: Row(
+                children: [
+                  PlaceBadge(place: fp.place),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      fp.place.name,
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      style: theme.typography.titleMedium.text,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  context.l10n.diary.timelineMonthCount(count: fp.stat.count),
-                  style: theme.typography.labelLarge.textMuted,
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  LucideIcons.chevronRight,
-                  size: 18,
-                  color: theme.colors.textMuted,
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Text(
+                    context.l10n.diary.timelineMonthCount(count: fp.stat.count),
+                    style: theme.typography.labelLarge.textMuted,
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: 18,
+                    color: theme.colors.textMuted,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -803,9 +810,9 @@ class _Empty extends StatelessWidget {
           Container(
             width: 72,
             height: 72,
-            decoration: BoxDecoration(
+            decoration: MuiShape.decoration(
               color: theme.colors.fill,
-              borderRadius: .circular(theme.radii.xl),
+              borderRadius: theme.containerBorderRadius(.group),
             ),
             child: Icon(
               LucideIcons.mapPinned,

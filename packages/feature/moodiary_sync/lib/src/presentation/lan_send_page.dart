@@ -209,14 +209,9 @@ class _PeerList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
     if (peers.isEmpty) {
-      return Container(
+      return MSurface(
         padding: const .symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: scheme.fillSubtle,
-          borderRadius: .circular(16),
-        ),
         child: Row(
           children: [
             const MSpinner(size: MSpinner.sm),
@@ -265,71 +260,76 @@ class _PeerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    final typography = context.theme.typography;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      decoration: BoxDecoration(
-        color: selected ? scheme.selected : scheme.fillSubtle,
-        borderRadius: .circular(16),
-      ),
-      child: MInkWell(
-        borderRadius: .circular(16),
-        onTap: enabled && peer.compatible ? () => onPick(peer) : null,
-        child: Padding(
-          padding: const .all(12),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  shape: .circle,
-                  color: selected ? scheme.accent : scheme.fill,
+    final theme = context.theme;
+    final scheme = theme.colors;
+    final typography = theme.typography;
+    final radius = theme.containerBorderRadius(.group);
+    return MuiRadiusScope(
+      radius: radius,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        decoration: MuiShape.decoration(
+          color: selected ? scheme.selected : scheme.fillSubtle,
+          borderRadius: radius,
+        ),
+        child: MInkWell(
+          borderRadius: radius,
+          onTap: enabled && peer.compatible ? () => onPick(peer) : null,
+          child: Padding(
+            padding: const .all(12),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: .circle,
+                    color: selected ? scheme.accent : scheme.fill,
+                  ),
+                  child: Icon(
+                    LucideIcons.smartphone,
+                    size: 20,
+                    color: selected ? scheme.onAccent : scheme.textMuted,
+                  ),
                 ),
-                child: Icon(
-                  LucideIcons.smartphone,
-                  size: 20,
-                  color: selected ? scheme.onAccent : scheme.textMuted,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: .start,
-                  children: [
-                    Text(
-                      peer.name,
-                      maxLines: 1,
-                      overflow: .ellipsis,
-                      style: selected
-                          ? typography.titleSmall.onSelected
-                          : typography.titleSmall.text,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      address,
-                      style:
-                          (selected
-                                  ? typography.bodySmall.onSelected
-                                  : typography.bodySmall.textMuted)
-                              .copyWith(fontFamily: 'monospace'),
-                    ),
-                    if (!peer.compatible) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: .start,
+                    children: [
+                      Text(
+                        peer.name,
+                        maxLines: 1,
+                        overflow: .ellipsis,
+                        style: selected
+                            ? typography.titleSmall.onSelected
+                            : typography.titleSmall.text,
+                      ),
                       const SizedBox(height: 2),
                       Text(
-                        context.l10n.sync.lanPeerIncompatible(
-                          version: lanDisplayVersion(peer.version),
-                        ),
-                        style: typography.bodySmall.dangerText,
+                        address,
+                        style:
+                            (selected
+                                    ? typography.bodySmall.onSelected
+                                    : typography.bodySmall.textMuted)
+                                .copyWith(fontFamily: 'monospace'),
                       ),
+                      if (!peer.compatible) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          context.l10n.sync.lanPeerIncompatible(
+                            version: lanDisplayVersion(peer.version),
+                          ),
+                          style: typography.bodySmall.dangerText,
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              if (selected)
-                Icon(LucideIcons.circleCheck, color: scheme.onSelected),
-            ],
+                if (selected)
+                  Icon(LucideIcons.circleCheck, color: scheme.onSelected),
+              ],
+            ),
           ),
         ),
       ),
@@ -344,7 +344,6 @@ class _ProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
     final typography = context.theme.typography;
     final phase = progress?.phase ?? .connecting;
     final label = switch (phase) {
@@ -355,13 +354,9 @@ class _ProgressCard extends StatelessWidget {
     };
     final sent = progress?.sent ?? 0;
     final total = progress?.total;
-    return Container(
+    return MSurface(
       key: const ValueKey('progress'),
       padding: const .all(16),
-      decoration: BoxDecoration(
-        color: scheme.fillSubtle,
-        borderRadius: .circular(16),
-      ),
       child: Column(
         crossAxisAlignment: .start,
         children: [
@@ -416,10 +411,10 @@ class _ResultCard extends StatelessWidget {
     final style = success
         ? context.theme.typography.bodyMedium.withColor(ok.onSubtle)
         : context.theme.typography.bodyMedium.onDangerSubtle;
-    return Container(
+    return MSurface(
       key: ValueKey(success ? 'result' : 'error'),
+      color: background,
       padding: const .all(16),
-      decoration: BoxDecoration(color: background, borderRadius: .circular(16)),
       child: Row(
         crossAxisAlignment: .start,
         children: [

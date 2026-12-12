@@ -264,7 +264,7 @@ class _Tile extends StatelessWidget {
       child: Semantics(
         selected: selected,
         child: MInkWell(
-          borderRadius: MuiRadius.md,
+          borderRadius: BorderRadius.circular(MuiRadius.forHeight(height)),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: height),

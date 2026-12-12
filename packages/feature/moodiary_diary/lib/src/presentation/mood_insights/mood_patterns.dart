@@ -41,7 +41,9 @@ class MoodDistribution extends StatelessWidget {
                                   total,
                         decoration: BoxDecoration(
                           color: mood.colorOf(context),
-                          borderRadius: .horizontal(right: const .circular(4)),
+                          borderRadius: .horizontal(
+                            right: .circular(MuiRadius.forHeight(10)),
+                          ),
                         ),
                       ),
                     ),
@@ -155,7 +157,9 @@ class MoodWeekdayPattern extends StatelessWidget {
                                                   decoration: BoxDecoration(
                                                     color: moodLevel(value)!
                                                         .colorOf(context),
-                                                    borderRadius: .circular(4),
+                                                    borderRadius: .circular(
+                                                      MuiRadius.forHeight(18),
+                                                    ),
                                                   ),
                                                 ),
                                               ),

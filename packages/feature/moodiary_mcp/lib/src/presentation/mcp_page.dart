@@ -88,11 +88,7 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
     final l10n = context.l10n.app;
     final local = _localUri(state);
     final lanUri = lan ? _lanUri(state) : null;
-    return Container(
-      decoration: BoxDecoration(
-        color: context.theme.colors.fillSubtle,
-        borderRadius: .circular(context.theme.radii.lg),
-      ),
+    return MSurface(
       child: Column(
         crossAxisAlignment: .stretch,
         children: [
@@ -434,9 +430,9 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
         ],
         child: Container(
           padding: const .all(12),
-          decoration: BoxDecoration(
+          decoration: MuiShape.decoration(
             color: context.theme.colors.fill,
-            borderRadius: .circular(context.theme.radii.md),
+            borderRadius: context.theme.containerBorderRadius(.group),
           ),
           child: Text(
             token,

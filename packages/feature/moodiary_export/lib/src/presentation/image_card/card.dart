@@ -134,11 +134,11 @@ class ImageCard extends StatelessWidget {
         final color = mood.colorOf(context);
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
+          decoration: ShapeDecoration(
             color: color.withValues(
               alpha: style.brightness == Brightness.dark ? 0.18 : 0.15,
             ),
-            borderRadius: BorderRadius.circular(999),
+            shape: const StadiumBorder(),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

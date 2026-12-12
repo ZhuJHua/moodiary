@@ -114,7 +114,10 @@ void main() {
       for (final (rowLabel, rowFilter, _) in rows) {
         final row = find.widgetWithText(MInkWell, rowLabel);
         expect(t.getSize(row).height, rowFilter.isAll ? 48 : 44);
-        expect(t.widget<MInkWell>(row).borderRadius, MuiRadius.md);
+        expect(
+          t.widget<MInkWell>(row).borderRadius,
+          BorderRadius.circular(MuiRadius.forHeight(rowFilter.isAll ? 48 : 44)),
+        );
         expect(
           find.ancestor(of: row, matching: find.byType(MSurface)).evaluate(),
           orderedEquals(

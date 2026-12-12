@@ -31,105 +31,114 @@ class DiaryEntryTile extends ConsumerWidget {
     final attachments =
         diary.audioName.length + diary.videoName.length + diary.fileName.length;
 
+    final outerRadius = theme.containerBorderRadius(.group);
+    final pad = theme.density.mode == .pointer ? 4.0 : 8.0;
+    final coverRadius = MuiRadius.inside(outerRadius, pad);
+
     return Padding(
       padding: const .only(bottom: 8),
       child: DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: MuiShape.decoration(
           color: colors.fillSubtle,
-          borderRadius: .circular(14),
+          borderRadius: outerRadius,
         ),
         child: MInkWell(
-          borderRadius: .circular(14),
+          borderRadius: outerRadius,
           onTap: () => DiaryRoute(diaryId: diary.id).push(context),
-          child: Padding(
-            padding: const .all(10),
-            child: Row(
-              crossAxisAlignment: .start,
-              children: [
-                if (cover != null) ...[
-                  ClipRRect(
-                    borderRadius: .circular(9),
-                    child: Image(
-                      image: FastImage(
-                        AppFiles.getRealPath('image', cover),
-                        tier: .s,
-                        decodeWidth:
-                            (44 * MediaQuery.devicePixelRatioOf(context))
-                                .round(),
-                      ),
-                      width: 44,
-                      height: 44,
-                      fit: .cover,
-                      errorBuilder: (context, _, _) => SizedBox.square(
-                        dimension: 44,
-                        child: ColoredBox(color: colors.fill),
+          child: MuiRadiusScope(
+            radius: outerRadius,
+            child: Padding(
+              padding: .all(pad),
+              child: Row(
+                crossAxisAlignment: .start,
+                children: [
+                  if (cover != null) ...[
+                    MClip(
+                      borderRadius: coverRadius,
+                      child: Image(
+                        image: FastImage(
+                          AppFiles.getRealPath('image', cover),
+                          tier: .s,
+                          decodeWidth:
+                              (44 * MediaQuery.devicePixelRatioOf(context))
+                                  .round(),
+                        ),
+                        width: 44,
+                        height: 44,
+                        fit: .cover,
+                        errorBuilder: (context, _, _) => SizedBox.square(
+                          dimension: 44,
+                          child: ColoredBox(color: colors.fill),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: .start,
-                    mainAxisSize: .min,
-                    children: [
-                      if (hasText) ...[
-                        DiaryPreviewText(
-                          heading: heading,
-                          body: body,
-                          maxLines: 2,
-                        ),
-                        const SizedBox(height: 3),
-                      ],
-                      Row(
-                        children: [
-                          if (!hasText && cover == null && attachments > 0) ...[
-                            Icon(
-                              LucideIcons.paperclip,
-                              size: 12,
-                              color: colors.textMuted,
-                            ),
-                            Text(
-                              '$attachments',
-                              style: theme.typography.labelSmall.textMuted,
-                            ),
-                            const SizedBox(width: 6),
-                          ],
-                          if (category != null) ...[
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                shape: .circle,
-                                color: categoryColorOf(
-                                  colorValue: category.color,
-                                  id: category.id,
-                                ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: .start,
+                      mainAxisSize: .min,
+                      children: [
+                        if (hasText) ...[
+                          DiaryPreviewText(
+                            heading: heading,
+                            body: body,
+                            maxLines: 2,
+                          ),
+                          const SizedBox(height: 3),
+                        ],
+                        Row(
+                          children: [
+                            if (!hasText &&
+                                cover == null &&
+                                attachments > 0) ...[
+                              Icon(
+                                LucideIcons.paperclip,
+                                size: 12,
+                                color: colors.textMuted,
                               ),
-                            ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                category.categoryName,
-                                maxLines: 1,
-                                overflow: .ellipsis,
+                              Text(
+                                '$attachments',
                                 style: theme.typography.labelSmall.textMuted,
                               ),
+                              const SizedBox(width: 6),
+                            ],
+                            if (category != null) ...[
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  shape: .circle,
+                                  color: categoryColorOf(
+                                    colorValue: category.color,
+                                    id: category.id,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  category.categoryName,
+                                  maxLines: 1,
+                                  overflow: .ellipsis,
+                                  style: theme.typography.labelSmall.textMuted,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Text(
+                              showDate
+                                  ? TimeFormat.compactDateTime(diary.time)
+                                  : TimeFormat.clock(diary.time),
+                              style: theme.typography.labelSmall.textMuted,
                             ),
-                            const SizedBox(width: 6),
                           ],
-                          Text(
-                            showDate
-                                ? TimeFormat.compactDateTime(diary.time)
-                                : TimeFormat.clock(diary.time),
-                            style: theme.typography.labelSmall.textMuted,
-                          ),
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -142,9 +142,9 @@ class LanPinBoxes extends StatelessWidget {
               width: 44,
               height: 56,
               margin: .only(left: i == 0 || i == 3 ? 0 : 8),
-              decoration: BoxDecoration(
+              decoration: MuiShape.decoration(
                 color: context.theme.colors.fill,
-                borderRadius: .circular(14),
+                borderRadius: .circular(MuiRadius.forHeight(56)),
               ),
               child: Center(
                 child: Text(
@@ -258,10 +258,10 @@ class _LanPinInputState extends State<LanPinInput> {
                       width: 44,
                       height: 56,
                       margin: .only(left: i == 0 || i == 3 ? 0 : 8),
-                      decoration: BoxDecoration(
+                      decoration: MuiShape.decoration(
                         color: scheme.fill,
-                        borderRadius: .circular(14),
-                        border: .all(
+                        borderRadius: .circular(MuiRadius.forHeight(56)),
+                        side: BorderSide(
                           width: 2,
                           color: scheme.focus.withValues(
                             alpha:

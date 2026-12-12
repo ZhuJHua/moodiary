@@ -216,4 +216,32 @@ export 'package:cupertino_ui/cupertino_ui.dart';
       );
     },
   );
+
+  test('business radius guard flags numeric literals > 2', () {
+    final violations = layers.businessRadiusViolations('sample.dart', '''
+void build(dynamic theme) {
+  BorderRadius.circular(12);
+  const BorderRadius.all(Radius.circular(16));
+  BoxDecoration(borderRadius: .circular(8));
+  BoxDecoration(borderRadius: .circular(999));
+  MuiShape.circular(12);
+  MClip.circular(radius: 14, child: child);
+  // Allowed micro-radii and semantic tokens:
+  BorderRadius.circular(0);
+  BoxDecoration(borderRadius: .circular(2));
+  BorderRadius.all(const Radius.circular(1.5));
+  BorderRadius.circular(theme.containerRadius(.group));
+  BorderRadius.circular(MuiRadius.forHeight(40));
+  MuiShape.circular(theme.radii.sm);
+  MClip.circular(radius: theme.containerRadius(.group), child: child);
+}
+''');
+    expect(violations, hasLength(6));
+    expect(violations[0], contains('sample.dart:2'));
+    expect(violations[1], contains('sample.dart:3'));
+    expect(violations[2], contains('sample.dart:4'));
+    expect(violations[3], contains('sample.dart:5'));
+    expect(violations[4], contains('sample.dart:6'));
+    expect(violations[5], contains('sample.dart:7'));
+  });
 }

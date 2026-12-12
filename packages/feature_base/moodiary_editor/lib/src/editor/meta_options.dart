@@ -59,6 +59,7 @@ class _MetaOptions extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: SizedBox(height: 1, child: ColoredBox(color: colors.divider)),
     );
+    const popoverPadding = 6.0;
     Widget item(
       String label,
       IconData icon,
@@ -67,59 +68,74 @@ class _MetaOptions extends StatelessWidget {
       bool dim = false,
       bool danger = false,
       String? trail,
-    }) => Semantics(
-      selected: active,
-      child: MSurface(
-        color: active ? colors.selected : MColors.transparent,
-        onTap: () => choose(action),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 18,
-                  color: danger
-                      ? colors.danger.text
-                      : dim
-                      ? colors.textMuted
-                      : colors.text,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _textStyle(
+    }) => Builder(
+      builder: (context) {
+        final outer =
+            MuiRadius.of(context) ??
+            context.theme.containerBorderRadius(.group);
+        return Semantics(
+          selected: active,
+          child: MSurface(
+            radius: MuiRadius.insideValue(outer.topLeft.x, popoverPadding),
+            color: active ? colors.selected : MColors.transparent,
+            onTap: () => choose(action),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      icon,
+                      size: 18,
                       color: danger
                           ? colors.danger.text
                           : dim
                           ? colors.textMuted
                           : colors.text,
-                      size: 14,
-                      weight: active ? FontWeight.w600 : FontWeight.w400,
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _textStyle(
+                          color: danger
+                              ? colors.danger.text
+                              : dim
+                              ? colors.textMuted
+                              : colors.text,
+                          size: 14,
+                          weight: active ? FontWeight.w600 : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                    if (trail != null)
+                      Text(
+                        trail,
+                        style: _textStyle(color: colors.textMuted, size: 12),
+                      ),
+                  ],
                 ),
-                if (trail != null)
-                  Text(
-                    trail,
-                    style: _textStyle(color: colors.textMuted, size: 12),
-                  ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
     Widget grid(List<Map<String, dynamic>> options, {required bool mood}) =>
         LayoutBuilder(
           builder: (context, constraints) {
             final columns = mood ? 5 : 4,
                 width = (constraints.maxWidth - (columns - 1) * 2) / columns;
+            final outer =
+                MuiRadius.of(context) ??
+                context.theme.containerBorderRadius(.group);
+            final cellRadius = MuiRadius.insideValue(
+              outer.topLeft.x,
+              popoverPadding,
+            );
             return Wrap(
               spacing: 2,
               runSpacing: 2,
@@ -135,6 +151,7 @@ class _MetaOptions extends StatelessWidget {
                         selected: active,
                         button: true,
                         child: MSurface(
+                          radius: cellRadius,
                           color: active ? colors.selected : MColors.transparent,
                           onTap: () => choose(
                             () => mood
@@ -307,7 +324,7 @@ class _MetaOptions extends StatelessWidget {
               ? 288
               : 240,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(6),
+            padding: const EdgeInsets.all(popoverPadding),
             child: Column(mainAxisSize: MainAxisSize.min, children: children),
           ),
         ),

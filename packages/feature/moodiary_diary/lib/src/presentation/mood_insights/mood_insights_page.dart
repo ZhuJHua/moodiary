@@ -541,6 +541,8 @@ class _InsightsData {
 }
 
 class _Block extends StatelessWidget {
+  static const double _padding = 14.0;
+
   final String? title;
 
   // 子项的点按高亮向卡片内边距外扩出的宽度；子项自行把内容缩回同样的距离
@@ -553,7 +555,10 @@ class _Block extends StatelessWidget {
     padding: const .only(bottom: 12),
     child: MSurface(
       child: Padding(
-        padding: .symmetric(horizontal: 14 - inkBleed, vertical: 14),
+        padding: .symmetric(
+          horizontal: _padding - inkBleed,
+          vertical: _padding,
+        ),
         child: Column(
           crossAxisAlignment: .stretch,
           children: [
@@ -676,6 +681,9 @@ class _WeekEntries extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dates = days.keys.toList()..sort((a, b) => b.compareTo(a));
+    final outer =
+        MuiRadius.of(context) ?? context.theme.containerBorderRadius(.group);
+    final rowRadius = MuiRadius.inside(outer, _Block._padding - inkBleed);
     return Column(
       crossAxisAlignment: .stretch,
       children: [
@@ -696,7 +704,7 @@ class _WeekEntries extends StatelessWidget {
               in (days[day]!.entries.toList()
                 ..sort((a, b) => b.time.compareTo(a.time))))
             MInkWell(
-              borderRadius: .circular(context.theme.radii.sm),
+              borderRadius: rowRadius,
               onTap: () => DiaryRoute(diaryId: entry.id).push(context),
               child: Padding(
                 padding: const .symmetric(horizontal: inkBleed, vertical: 10),

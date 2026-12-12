@@ -5,7 +5,6 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
-import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 
 class FontPage extends ConsumerStatefulWidget {
@@ -138,7 +137,11 @@ class _FontCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
+    final theme = context.theme;
+    final scheme = theme.colors;
+    final radius = BorderRadius.circular(
+      MuiRadius.forHeight(theme.density.controlMd),
+    );
     return Column(
       mainAxisSize: .min,
       children: [
@@ -151,48 +154,47 @@ class _FontCard extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOut,
-            decoration: BoxDecoration(
-              borderRadius: AppBorderRadius.mediumBorderRadius,
+            decoration: MuiShape.decoration(
+              borderRadius: radius,
               color: selected ? scheme.selected : scheme.fill,
-              border: .all(
+              side: BorderSide(
                 color: scheme.accentText.withValues(alpha: selected ? 1 : 0),
                 width: 2,
               ),
             ),
             width: 72,
             height: 72,
-            child: Stack(
-              children: [
-                Center(
-                  child: Text(
-                    'Aa',
-                    style:
-                        (selected
-                                ? context
-                                      .theme
-                                      .typography
-                                      .headlineMedium
-                                      .onSelected
-                                : context.theme.typography.headlineMedium.text)
-                            .copyWith(
-                              fontFamily: family.isEmpty ? null : family,
-                            ),
-                  ),
-                ),
-                if (isVariable)
-                  Positioned(
-                    top: 4,
-                    left: 4,
-                    right: 4,
-                    child: Align(
-                      alignment: .centerRight,
-                      child: MTag(
-                        label: context.l10n.app.fontVariable,
-                        tone: .inverse,
-                      ),
+            child: MClip(
+              borderRadius: radius,
+              child: Stack(
+                children: [
+                  Center(
+                    child: Text(
+                      'Aa',
+                      style:
+                          (selected
+                                  ? theme.typography.headlineMedium.onSelected
+                                  : theme.typography.headlineMedium.text)
+                              .copyWith(
+                                fontFamily: family.isEmpty ? null : family,
+                              ),
                     ),
                   ),
-              ],
+                  if (isVariable)
+                    Positioned(
+                      top: 4,
+                      left: 4,
+                      right: 4,
+                      child: Align(
+                        alignment: .centerRight,
+                        child: MTag(
+                          label: context.l10n.app.fontVariable,
+                          tone: .inverse,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -221,7 +223,11 @@ class _AddFontCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
+    final theme = context.theme;
+    final scheme = theme.colors;
+    final radius = BorderRadius.circular(
+      MuiRadius.forHeight(theme.density.controlMd),
+    );
     return Column(
       mainAxisSize: .min,
       children: [
@@ -230,15 +236,19 @@ class _AddFontCard extends StatelessWidget {
             HapticFeedback.selectionClick();
             onTap();
           },
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: AppBorderRadius.mediumBorderRadius,
-              color: scheme.fill,
-            ),
-            width: 72,
-            height: 72,
-            child: Center(
-              child: Icon(LucideIcons.plus, color: scheme.textMuted),
+          child: SizedBox.square(
+            dimension: 72,
+            child: DecoratedBox(
+              decoration: MuiShape.decoration(
+                borderRadius: radius,
+                color: scheme.fill,
+              ),
+              child: MClip(
+                borderRadius: radius,
+                child: Center(
+                  child: Icon(LucideIcons.plus, color: scheme.textMuted),
+                ),
+              ),
             ),
           ),
         ),

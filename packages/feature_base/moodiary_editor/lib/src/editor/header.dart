@@ -97,46 +97,50 @@ class _DiaryHeader extends StatelessWidget {
       Color? iconColor,
       bool unset = false,
       String? semanticLabel,
-    }) => Semantics(
-      label: semanticLabel,
-      button: !readOnly && action != null,
-      child: Builder(
-        builder: (anchor) => MInkWell(
-          semanticButton: false,
-          onTap: readOnly || action == null ? null : () => action(anchor),
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: EdgeInsets.zero,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[
-                  Icon(
-                    icon,
-                    size: 14 * scale,
-                    color: iconColor ?? (unset ? colors.divider : metaIcon),
-                  ),
-                  const SizedBox(width: 4),
-                ],
-                SizedBox(
-                  height: size * scale * (emphasized ? 1.4 : 1.43),
-                  child: Text(
-                    text,
-                    style: _textStyle(
-                      family: font,
-                      size: size * scale,
-                      height: emphasized ? 1.4 : 1.43,
-                      weight: emphasized ? FontWeight.w600 : FontWeight.w400,
-                      color: color ?? (unset ? faint : colors.textMuted),
+    }) {
+      final height = size * scale * (emphasized ? 1.4 : 1.43);
+      return Semantics(
+        label: semanticLabel,
+        button: !readOnly && action != null,
+        child: Builder(
+          builder: (anchor) => MInkWell(
+            semanticButton: false,
+            onTap: readOnly || action == null ? null : () => action(anchor),
+            borderRadius: BorderRadius.circular(MuiRadius.forHeight(height)),
+            child: Padding(
+              padding: EdgeInsets.zero,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(
+                      icon,
+                      size: 14 * scale,
+                      color: iconColor ?? (unset ? colors.divider : metaIcon),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  SizedBox(
+                    height: height,
+                    child: Text(
+                      text,
+                      style: _textStyle(
+                        family: font,
+                        size: size * scale,
+                        height: emphasized ? 1.4 : 1.43,
+                        weight: emphasized ? FontWeight.w600 : FontWeight.w400,
+                        color: color ?? (unset ? faint : colors.textMuted),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
+    }
+
     final facts = <Widget>[
       if (!readOnly || weather.isNotEmpty)
         button(
@@ -250,12 +254,12 @@ class _DiaryHeader extends StatelessWidget {
                   onTap: readOnly
                       ? null
                       : () => unawaited(_popover(anchor, 'mood')),
-                  borderRadius: BorderRadius.circular(14),
+                  shape: const StadiumBorder(),
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 28),
                     padding: const EdgeInsets.fromLTRB(8, 0, 10, 0),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
+                    decoration: ShapeDecoration(
+                      shape: const StadiumBorder(),
                       color: mood == null
                           ? colors.fill
                           : _parseColor(
@@ -351,7 +355,9 @@ class _LinkedDiaries extends StatelessWidget {
         outgoing = _jsonList(links['outgoing']),
         incoming = _jsonList(links['incoming']);
     if (outgoing.isEmpty && incoming.isEmpty) return const SizedBox.shrink();
-    final colors = context.theme.colors;
+    final theme = context.theme;
+    final colors = theme.colors;
+    final pad = theme.density.mode == .pointer ? 4.0 : 8.0;
     TextStyle text(
       double size, {
       bool dim = false,
@@ -361,104 +367,117 @@ class _LinkedDiaries extends StatelessWidget {
       size: size * host._configuration.fontScale,
       weight: weight,
     );
-    return Container(
+    return MSurface(
       margin: const EdgeInsets.only(top: 8, bottom: 24),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: colors.fillSubtle,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
+      padding: EdgeInsets.all(pad),
+      child: Builder(
+        builder: (context) {
+          final outer =
+              MuiRadius.of(context) ?? theme.containerBorderRadius(.group);
+          final rowRadius = MuiRadius.inside(outer, pad);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(LucideIcons.link, size: 16, color: colors.textMuted),
-              const SizedBox(width: 8),
-              Text(
-                links['title'] as String? ?? '',
-                style: text(14, weight: FontWeight.w600),
-              ),
-              const SizedBox(width: 8),
-              MTag(label: '${outgoing.length + incoming.length}'),
-              const Spacer(),
-              SizedBox(
-                width: 36,
-                height: 36,
-                child: MIconButton(
-                  tooltip: links['graphTip'] as String?,
-                  onPressed: host._configuration.onOpenGraph,
-                  icon: const Icon(LucideIcons.waypoints, size: 18),
-                ),
-              ),
-            ],
-          ),
-          for (final (label, items, icon) in [
-            (links['outgoingLabel'], outgoing, LucideIcons.arrowUpRight),
-            (links['incomingLabel'], incoming, LucideIcons.cornerDownLeft),
-          ])
-            if (items.isNotEmpty) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 8, 4, 2),
-                child: Text(label as String? ?? '', style: text(12, dim: true)),
-              ),
-              for (final item in items)
-                MInkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => host._configuration.onOpenDiaryLink?.call(
-                    item['id'] as String,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 8,
-                      horizontal: 4,
+                padding: const EdgeInsets.only(left: 4, top: 4, right: 4),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.link, size: 16, color: colors.textMuted),
+                    const SizedBox(width: 8),
+                    Text(
+                      links['title'] as String? ?? '',
+                      style: text(14, weight: FontWeight.w600),
                     ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: colors.fill,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(icon, size: 18, color: colors.textMuted),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                item['title'] as String? ?? '',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text(14, weight: FontWeight.w500),
-                              ),
-                              if (item['subtitle'] is String &&
-                                  (item['subtitle'] as String).isNotEmpty)
-                                Text(
-                                  item['subtitle'] as String,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: text(12, dim: true),
-                                ),
-                            ],
-                          ),
-                        ),
-                        Icon(
-                          LucideIcons.chevronRight,
-                          size: 16,
-                          color: colors.textMuted.withValues(alpha: .4),
-                        ),
-                      ],
+                    const SizedBox(width: 8),
+                    MTag(label: '${outgoing.length + incoming.length}'),
+                    const Spacer(),
+                    SizedBox(
+                      width: 36,
+                      height: 36,
+                      child: MIconButton(
+                        tooltip: links['graphTip'] as String?,
+                        onPressed: host._configuration.onOpenGraph,
+                        icon: const Icon(LucideIcons.waypoints, size: 18),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
+              ),
+              for (final (label, items, icon) in [
+                (links['outgoingLabel'], outgoing, LucideIcons.arrowUpRight),
+                (links['incomingLabel'], incoming, LucideIcons.cornerDownLeft),
+              ])
+                if (items.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
+                    child: Text(
+                      label as String? ?? '',
+                      style: text(12, dim: true),
+                    ),
+                  ),
+                  for (final item in items)
+                    MInkWell(
+                      borderRadius: rowRadius,
+                      onTap: () => host._configuration.onOpenDiaryLink?.call(
+                        item['id'] as String,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 8,
+                          horizontal: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: colors.fill,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                icon,
+                                size: 18,
+                                color: colors.textMuted,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    item['title'] as String? ?? '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text(14, weight: FontWeight.w500),
+                                  ),
+                                  if (item['subtitle'] is String &&
+                                      (item['subtitle'] as String).isNotEmpty)
+                                    Text(
+                                      item['subtitle'] as String,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: text(12, dim: true),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              LucideIcons.chevronRight,
+                              size: 16,
+                              color: colors.textMuted.withValues(alpha: .4),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
             ],
-        ],
+          );
+        },
       ),
     );
   }

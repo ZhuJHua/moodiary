@@ -77,8 +77,11 @@ void main() {
     final colors = tester.element(find.byType(CalendarPage)).theme.colors;
     bool hasAccentSoft(Widget widget) =>
         widget is DecoratedBox &&
-        widget.decoration is BoxDecoration &&
-        (widget.decoration as BoxDecoration).color == colors.accentSoft;
+        switch (widget.decoration) {
+          BoxDecoration(:final color) ||
+          ShapeDecoration(:final color) => color == colors.accentSoft,
+          _ => false,
+        };
 
     final monthPill = find.byWidgetPredicate(hasAccentSoft);
     expect(monthPill, findsOneWidget);

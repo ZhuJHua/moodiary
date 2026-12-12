@@ -620,7 +620,7 @@ class _YearMonthCard extends StatelessWidget {
 
     return MInkWell(
       semanticButton: false,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: .circular(theme.radii.sm),
       onTap: onTap,
       child: Semantics(
         button: true,
@@ -721,11 +721,9 @@ class _YearMonthCard extends StatelessWidget {
                             return Expanded(
                               child: isToday
                                   ? DecoratedBox(
-                                      decoration: BoxDecoration(
+                                      decoration: ShapeDecoration(
                                         color: theme.colors.accentSoft,
-                                        borderRadius: .circular(
-                                          theme.radii.full,
-                                        ),
+                                        shape: const StadiumBorder(),
                                       ),
                                       child: Center(child: label),
                                     )
@@ -761,8 +759,9 @@ class _DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
-    final radius = BorderRadius.circular(9);
+    final theme = context.theme;
+    final colors = theme.colors;
+    final radius = BorderRadius.circular(theme.radii.sm);
     final w = writing;
 
     Widget content;
@@ -804,7 +803,7 @@ class _DayCell extends StatelessWidget {
       );
       if (isToday) {
         content = DecoratedBox(
-          decoration: BoxDecoration(
+          decoration: MuiShape.decoration(
             color: colors.accentSoft,
             borderRadius: radius,
           ),
@@ -839,9 +838,11 @@ class _DayCell extends StatelessWidget {
     BorderRadius radius,
   ) {
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: MuiShape.decoration(
         borderRadius: radius,
-        border: isSelected ? Border.all(color: colors.text, width: 2) : null,
+        side: isSelected
+            ? BorderSide(color: colors.text, width: 2)
+            : BorderSide.none,
       ),
       child: MInkWell(
         semanticButton: false,
@@ -889,7 +890,7 @@ class _CellHeader extends StatelessWidget {
       dateLabel = DecoratedBox(
         decoration: BoxDecoration(
           color: theme.colors.accentSoft,
-          borderRadius: .circular(4),
+          borderRadius: .circular(MuiRadius.forHeight(16)),
         ),
         child: Padding(
           padding: const .symmetric(horizontal: 3),

@@ -31,7 +31,6 @@ class ToolApprovalCard extends StatelessWidget {
     final fg = colors.textMuted;
 
     return MGlassContainer.card(
-      borderRadius: MuiRadius.xl.topLeft.x,
       padding: const .all(_kInset),
       child: Column(
         crossAxisAlignment: .stretch,

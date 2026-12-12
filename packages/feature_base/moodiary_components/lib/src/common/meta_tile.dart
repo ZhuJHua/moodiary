@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
@@ -93,23 +95,39 @@ class MetaBadge extends StatelessWidget {
     required this.background,
     required this.foreground,
     this.size = 42,
-    this.radius = 13,
+    this.radius,
   });
 
   final IconData icon;
   final Color background;
   final Color foreground;
   final double size;
-  final double radius;
+  final double? radius;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: background,
-      borderRadius: .circular(radius),
-    ),
-    child: Icon(icon, size: size / 2, color: foreground),
-  );
+  Widget build(BuildContext context) {
+    final outer = MuiRadius.of(context);
+    final controlRadius = MuiRadius.forHeight(size);
+    final effectiveRadius =
+        radius ??
+        (outer == null
+            ? controlRadius
+            : math.min(
+                controlRadius,
+                MuiRadius.insideValue(
+                  outer.topLeft.x,
+                  context.theme.spacing.xs,
+                ),
+              ));
+    return SizedBox.square(
+      dimension: size,
+      child: DecoratedBox(
+        decoration: MuiShape.decoration(
+          color: background,
+          borderRadius: BorderRadius.circular(effectiveRadius),
+        ),
+        child: Icon(icon, size: size / 2, color: foreground),
+      ),
+    );
+  }
 }

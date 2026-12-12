@@ -137,9 +137,9 @@ class _Tile extends StatelessWidget {
               width: 48,
               height: 48,
               alignment: .center,
-              decoration: BoxDecoration(
+              decoration: MuiShape.decoration(
                 color: colors.fill,
-                borderRadius: .circular(14),
+                borderRadius: .circular(MuiRadius.forHeight(48)),
               ),
               child: Icon(item.icon, size: 21, color: colors.text),
             ),

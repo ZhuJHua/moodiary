@@ -324,9 +324,9 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
       children: [
         Container(
           padding: const .symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
+          decoration: MuiShape.decoration(
             color: scheme.fill,
-            borderRadius: MuiRadius.lg,
+            borderRadius: context.theme.containerBorderRadius(.group),
           ),
           child: Row(
             crossAxisAlignment: .start,

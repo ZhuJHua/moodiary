@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
@@ -301,14 +303,9 @@ class _AddressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
     final typography = context.theme.typography;
-    return Container(
+    return MSurface(
       padding: const .all(16),
-      decoration: BoxDecoration(
-        color: scheme.fillSubtle,
-        borderRadius: .circular(16),
-      ),
       child: Column(
         crossAxisAlignment: .start,
         children: [
@@ -353,8 +350,15 @@ class _AddressChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
+    final theme = context.theme;
+    final scheme = theme.colors;
+    final outer = MuiRadius.of(context);
+    final controlRadius = MuiRadius.forHeight(theme.density.controlSm);
+    final chipRadius = outer == null
+        ? controlRadius
+        : math.min(controlRadius, MuiRadius.insideValue(outer.topLeft.x, 4));
     return MSurface(
+      radius: chipRadius,
       onTap: () => onCopy(address),
       child: Padding(
         padding: const .symmetric(horizontal: 12, vertical: 8),
@@ -363,7 +367,7 @@ class _AddressChip extends StatelessWidget {
           children: [
             Text(
               address,
-              style: context.theme.typography.bodyMedium.text.copyWith(
+              style: theme.typography.bodyMedium.text.copyWith(
                 fontFamily: 'monospace',
                 fontFeatures: const [.tabularFigures()],
               ),

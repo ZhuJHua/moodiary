@@ -135,7 +135,7 @@ class _Marker extends StatelessWidget {
                               : border,
                         )
                       : BoxDecoration(
-                          borderRadius: .circular(5),
+                          borderRadius: .circular(MuiRadius.forHeight(18)),
                           color: checked ? colors.text : null,
                           border: checked ? null : border,
                         ),

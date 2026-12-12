@@ -11,6 +11,7 @@ class ToolbarIconButton extends StatelessWidget {
   final ToolbarButtonTone tone;
   final double width;
   final double height;
+  final BorderRadius? borderRadius;
 
   const ToolbarIconButton({
     super.key,
@@ -20,11 +21,13 @@ class ToolbarIconButton extends StatelessWidget {
     this.tone = .plain,
     this.width = 36,
     this.height = 36,
+    this.borderRadius,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
+    final radius = borderRadius ?? .circular(MuiRadius.forHeight(height));
     final (background, foreground) = switch (tone) {
       _ when onTap == null => (
         null,
@@ -50,14 +53,14 @@ class ToolbarIconButton extends StatelessWidget {
           semanticButton: false,
           onTap: onTap,
           enabled: onTap != null,
-          borderRadius: .circular(context.theme.radii.sm),
+          borderRadius: radius,
           child: Container(
             width: width,
             height: height,
             alignment: .center,
-            decoration: BoxDecoration(
+            decoration: MuiShape.decoration(
               color: background,
-              borderRadius: .circular(context.theme.radii.sm),
+              borderRadius: radius,
             ),
             child: Icon(icon, size: 20, color: foreground),
           ),
@@ -72,6 +75,7 @@ class ToolbarLabelButton extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   final bool pressed;
+  final BorderRadius? borderRadius;
 
   const ToolbarLabelButton({
     super.key,
@@ -79,21 +83,23 @@ class ToolbarLabelButton extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.pressed = false,
+    this.borderRadius,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
     final foreground = pressed ? panelSelectedForeground(context) : colors.text;
+    final radius = borderRadius ?? .circular(MuiRadius.forHeight(36));
     return MInkWell(
       onTap: onTap,
-      borderRadius: .circular(context.theme.radii.sm),
+      borderRadius: radius,
       child: Container(
         height: 36,
         padding: const .only(left: 10, right: 12),
-        decoration: BoxDecoration(
+        decoration: MuiShape.decoration(
           color: pressed ? panelSelectedColor(context) : null,
-          borderRadius: .circular(context.theme.radii.sm),
+          borderRadius: radius,
         ),
         child: Row(
           mainAxisSize: .min,
@@ -136,6 +142,7 @@ class ToolbarNameChip extends StatelessWidget {
     final foreground = named
         ? panelSelectedForeground(context)
         : colors.textMuted;
+    final radius = BorderRadius.circular(MuiRadius.forHeight(36));
     return Semantics(
       button: true,
       label: named ? label : placeholder,
@@ -148,14 +155,14 @@ class ToolbarNameChip extends StatelessWidget {
         child: MInkWell(
           semanticButton: false,
           onTap: onTap,
-          borderRadius: .circular(context.theme.radii.sm),
+          borderRadius: radius,
           child: Container(
             height: 36,
             constraints: const BoxConstraints(maxWidth: 160),
             padding: const .symmetric(horizontal: 12),
-            decoration: BoxDecoration(
+            decoration: MuiShape.decoration(
               color: panelSelectedColor(context),
-              borderRadius: .circular(context.theme.radii.sm),
+              borderRadius: radius,
             ),
             child: Row(
               mainAxisSize: .min,
@@ -200,13 +207,23 @@ class ToolbarContextGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const .all(2),
-      decoration: BoxDecoration(
+    const pad = 2.0;
+    final radius = BorderRadius.circular(MuiRadius.forHeight(36) + pad);
+    return DecoratedBox(
+      decoration: MuiShape.decoration(
         color: context.theme.colors.fill,
-        borderRadius: .circular(context.theme.radii.md),
+        borderRadius: radius,
       ),
-      child: Row(mainAxisSize: .min, spacing: 2, children: children),
+      child: MClip(
+        borderRadius: radius,
+        child: MuiRadiusScope(
+          radius: radius,
+          child: Padding(
+            padding: const .all(pad),
+            child: Row(mainAxisSize: .min, spacing: 2, children: children),
+          ),
+        ),
+      ),
     );
   }
 }

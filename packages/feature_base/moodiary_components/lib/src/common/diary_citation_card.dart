@@ -132,9 +132,18 @@ class DiaryCitationCard extends StatelessWidget {
     );
   }
 
-  Widget _bar(MuiColors scheme, double width) => Container(
+  static const double _kSkeletonBarHeight = 10;
+
+  Widget _bar(MuiColors scheme, double width) => SizedBox(
     width: width,
-    height: 10,
-    decoration: BoxDecoration(color: scheme.fill, borderRadius: MuiRadius.sm),
+    height: _kSkeletonBarHeight,
+    child: DecoratedBox(
+      decoration: MuiShape.decoration(
+        color: scheme.fill,
+        borderRadius: BorderRadius.circular(
+          MuiRadius.forHeight(_kSkeletonBarHeight),
+        ),
+      ),
+    ),
   );
 }

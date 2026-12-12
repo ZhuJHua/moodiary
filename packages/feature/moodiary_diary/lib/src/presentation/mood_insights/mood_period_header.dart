@@ -91,7 +91,7 @@ class MoodPeriodHeader extends StatelessWidget {
           children: [
             MInkWell(
               key: const ValueKey('insights-period-picker'),
-              borderRadius: .circular(12),
+              borderRadius: .circular(context.theme.radii.md),
               onTap: onPickPeriod,
               child: Padding(
                 padding: const .all(4),

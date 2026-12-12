@@ -807,7 +807,7 @@ void main() {
         find.descendant(of: row, matching: find.byType(DecoratedBox)),
       );
       expect(
-        (highlight.decoration as BoxDecoration).color,
+        (highlight.decoration as ShapeDecoration).color,
         tester.element(row).theme.colors.selected,
       );
       final tomorrow = moodDayOffset(today, 1);

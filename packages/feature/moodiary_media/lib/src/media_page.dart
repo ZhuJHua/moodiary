@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fast_image/fast_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
@@ -307,14 +309,24 @@ class _AudioTile extends ConsumerWidget {
         : TimeFormat.mediaDuration(duration);
     return _ListTile(
       title: displayName,
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: scheme.fill,
-          borderRadius: AppBorderRadius.smallBorderRadius,
-        ),
-        child: Icon(LucideIcons.music, size: 20, color: scheme.textMuted),
+      leading: Builder(
+        builder: (context) {
+          final outer =
+              MuiRadius.of(context) ?? theme.containerBorderRadius(.group);
+          final inner = MuiRadius.inside(outer, 4);
+          final radius = BorderRadius.circular(
+            math.min(MuiRadius.forHeight(40), inner.topLeft.x),
+          );
+          return Container(
+            width: 40,
+            height: 40,
+            decoration: MuiShape.decoration(
+              color: scheme.fill,
+              borderRadius: radius,
+            ),
+            child: Icon(LucideIcons.music, size: 20, color: scheme.textMuted),
+          );
+        },
       ),
       trailing: durationLabel == null
           ? null
@@ -440,8 +452,8 @@ class _Thumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: AppBorderRadius.smallBorderRadius,
+    return MClip.circular(
+      radius: context.theme.radii.sm,
       child: Stack(
         fit: .expand,
         children: [

@@ -1253,6 +1253,9 @@ class _TocDrawer extends StatelessWidget {
                       (isActive ? weighted.onSelected : weighted.text).copyWith(
                         height: 1.3,
                       );
+                  final itemRadius = BorderRadius.circular(
+                    MuiRadius.forHeight(44),
+                  );
                   return Padding(
                     padding: .only(
                       left: (h.level - 1) * 14.0,
@@ -1260,7 +1263,7 @@ class _TocDrawer extends StatelessWidget {
                       bottom: 1,
                     ),
                     child: MInkWell(
-                      borderRadius: .circular(12),
+                      borderRadius: itemRadius,
                       onTap: () {
                         onTap(i);
                         MSidePanel.close(context);
@@ -1269,9 +1272,9 @@ class _TocDrawer extends StatelessWidget {
                         duration: const Duration(milliseconds: 180),
                         curve: Curves.easeOut,
                         padding: const .symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
+                        decoration: MuiShape.decoration(
                           color: isActive ? colors.selected : null,
-                          borderRadius: .circular(12),
+                          borderRadius: itemRadius,
                         ),
                         child: Row(
                           children: [

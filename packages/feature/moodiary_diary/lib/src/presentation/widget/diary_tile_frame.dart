@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
-import 'package:moodiary_utils/moodiary_utils.dart';
 
 enum DiaryCardSyncState { none, dirty, syncing }
 
@@ -63,7 +62,7 @@ class DiaryTileFrame extends StatelessWidget {
 
   final bool card;
 
-  final BorderRadius borderRadius;
+  final BorderRadius? borderRadius;
 
   final bool selecting;
   final bool selected;
@@ -80,7 +79,7 @@ class DiaryTileFrame extends StatelessWidget {
     this.padding = const .fromLTRB(8, 2, 8, 6),
     this.margin = .zero,
     this.card = false,
-    this.borderRadius = AppBorderRadius.mediumBorderRadius,
+    this.borderRadius,
     this.selecting = false,
     this.selected = false,
     this.markInset = 8,
@@ -93,14 +92,16 @@ class DiaryTileFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
+    final theme = context.theme;
+    final colors = theme.colors;
+    final radius = borderRadius ?? theme.containerBorderRadius(.group);
     return Padding(
       padding: margin,
       child: Semantics(
         container: true,
         selected: selecting ? selected : null,
         child: MInkWell(
-          borderRadius: borderRadius,
+          borderRadius: radius,
           backgroundColor: selected
               ? colors.accentSoft
               : card
@@ -110,20 +111,23 @@ class DiaryTileFrame extends StatelessWidget {
           pressedColor: selected ? colors.accentSoftPressed : colors.fillHover,
           onTap: onTap,
           onLongPress: onLongPress,
-          child: Stack(
-            children: [
-              Padding(padding: padding, child: child),
-              if (selecting)
-                Positioned(
-                  top: markInset,
-                  right: markInset,
-                  child: MSelectMark(
-                    selected: selected,
-                    size: _kMarkSize,
-                    onMedia: markOnMedia,
+          child: MuiRadiusScope(
+            radius: radius,
+            child: Stack(
+              children: [
+                Padding(padding: padding, child: child),
+                if (selecting)
+                  Positioned(
+                    top: markInset,
+                    right: markInset,
+                    child: MSelectMark(
+                      selected: selected,
+                      size: _kMarkSize,
+                      onMedia: markOnMedia,
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

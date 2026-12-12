@@ -365,9 +365,9 @@ class _Legend extends StatelessWidget {
     return Container(
       height: 26,
       padding: const .symmetric(horizontal: 10),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: theme.colors.fillSubtle.withValues(alpha: 0.85),
-        borderRadius: .circular(13),
+        shape: const StadiumBorder(),
       ),
       child: Row(
         mainAxisSize: .min,

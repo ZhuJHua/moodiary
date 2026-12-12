@@ -929,10 +929,13 @@ class _MVideoPlayerPageState extends ConsumerState<MVideoPlayerPage>
                   opacity: visible ? 1 : 0,
                   duration: context.theme.motion.fast,
                   child: DecoratedBox(
-                    decoration: BoxDecoration(
+                    decoration: MuiShape.decoration(
                       color: const Color(0xB80C0C0E),
-                      borderRadius: .circular(16),
-                      border: .all(color: const Color(0x1FFFFFFF), width: 0.5),
+                      borderRadius: context.theme.containerBorderRadius(.group),
+                      side: const BorderSide(
+                        color: Color(0x1FFFFFFF),
+                        width: 0.5,
+                      ),
                     ),
                     child: Padding(
                       padding: const .fromLTRB(14, 8, 16, 8),
@@ -1189,10 +1192,10 @@ class _ScrubHudCard extends StatelessWidget {
       child: Transform.translate(
         offset: const Offset(0, -34),
         child: DecoratedBox(
-          decoration: BoxDecoration(
+          decoration: MuiShape.decoration(
             color: const Color(0x9E0E0E10),
-            borderRadius: AppBorderRadius.mediumBorderRadius,
-            border: .all(color: const Color(0x1FFFFFFF), width: 0.5),
+            borderRadius: context.theme.containerBorderRadius(.group),
+            side: const BorderSide(color: Color(0x1FFFFFFF), width: 0.5),
           ),
           child: Padding(
             padding: const .fromLTRB(16, 9, 16, 10),

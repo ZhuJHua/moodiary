@@ -18,16 +18,28 @@ class FloatingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
+    final radius = theme.containerBorderRadius(.group);
     return ExcludeFocus(
-      child: Container(
-        padding: padding,
-        decoration: BoxDecoration(
+      child: DecoratedBox(
+        decoration: MuiShape.decoration(
           color: theme.colors.raised,
-          borderRadius: .circular(theme.radii.lg),
-          border: Border.all(color: theme.colors.border),
-          boxShadow: theme.elevations.low,
+          borderRadius: radius,
+          shadows: theme.elevations.low,
         ),
-        child: child,
+        child: MClip(
+          borderRadius: radius,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: MuiShape.decoration(
+              borderRadius: radius,
+              side: BorderSide(color: theme.colors.border),
+            ),
+            child: MuiRadiusScope(
+              radius: radius,
+              child: Padding(padding: padding, child: child),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -72,45 +84,58 @@ class LinkBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.l10n.editor.toolbar;
     final colors = context.theme.colors;
+    const buttonInset = 4.0;
     return FloatingCard(
-      padding: const .only(left: 12, right: 4),
-      child: SizedBox(
-        height: 44,
-        child: Row(
-          spacing: 4,
-          children: [
-            Icon(LucideIcons.link, size: 18, color: colors.textMuted),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                href.replaceFirst(RegExp(r'^[a-zA-Z][\w+.-]*://'), ''),
-                maxLines: 1,
-                overflow: .ellipsis,
-                style: context.theme.typography.bodyMedium.textMuted,
-              ),
+      padding: const .only(left: 12, right: buttonInset),
+      child: Builder(
+        builder: (context) {
+          final outer =
+              MuiRadius.of(context) ??
+              context.theme.containerBorderRadius(.group);
+          final buttonRadius = MuiRadius.inside(outer, buttonInset);
+          return SizedBox(
+            height: 44,
+            child: Row(
+              spacing: 4,
+              children: [
+                Icon(LucideIcons.link, size: 18, color: colors.textMuted),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    href.replaceFirst(RegExp(r'^[a-zA-Z][\w+.-]*://'), ''),
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: context.theme.typography.bodyMedium.textMuted,
+                  ),
+                ),
+                ToolbarIconButton(
+                  icon: LucideIcons.externalLink,
+                  tooltip: t.openLink,
+                  borderRadius: buttonRadius,
+                  onTap: onOpen,
+                ),
+                ToolbarIconButton(
+                  icon: LucideIcons.copy,
+                  tooltip: t.copyLink,
+                  borderRadius: buttonRadius,
+                  onTap: onCopy,
+                ),
+                ToolbarIconButton(
+                  icon: LucideIcons.pencil,
+                  tooltip: t.editLink,
+                  borderRadius: buttonRadius,
+                  onTap: onEdit,
+                ),
+                ToolbarIconButton(
+                  icon: LucideIcons.unlink,
+                  tooltip: t.removeLink,
+                  borderRadius: buttonRadius,
+                  onTap: onRemove,
+                ),
+              ],
             ),
-            ToolbarIconButton(
-              icon: LucideIcons.externalLink,
-              tooltip: t.openLink,
-              onTap: onOpen,
-            ),
-            ToolbarIconButton(
-              icon: LucideIcons.copy,
-              tooltip: t.copyLink,
-              onTap: onCopy,
-            ),
-            ToolbarIconButton(
-              icon: LucideIcons.pencil,
-              tooltip: t.editLink,
-              onTap: onEdit,
-            ),
-            ToolbarIconButton(
-              icon: LucideIcons.unlink,
-              tooltip: t.removeLink,
-              onTap: onRemove,
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -260,7 +285,7 @@ class _WidthPickerState extends State<WidthPicker> {
                 for (final percent in [..._widthPercents, null])
                   Expanded(
                     child: DecoratedBox(
-                      decoration: BoxDecoration(
+                      decoration: MuiShape.decoration(
                         color: colors.fillSubtle,
                         borderRadius: .circular(context.theme.radii.sm),
                       ),
@@ -289,23 +314,34 @@ class TableMenuBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.l10n.editor.toolbar;
+    const cardPadding = 4.0;
     return FloatingCard(
-      padding: const .all(4),
-      child: Row(
-        mainAxisSize: .min,
-        spacing: 4,
-        children: [
-          ToolbarLabelButton(
-            icon: LucideIcons.panelTop,
-            label: t.tableHeaderRow,
-            onTap: onToggleHeader,
-          ),
-          ToolbarLabelButton(
-            icon: LucideIcons.trash2,
-            label: t.tableDelete,
-            onTap: onDelete,
-          ),
-        ],
+      padding: const .all(cardPadding),
+      child: Builder(
+        builder: (context) {
+          final outer =
+              MuiRadius.of(context) ??
+              context.theme.containerBorderRadius(.group);
+          final buttonRadius = MuiRadius.inside(outer, cardPadding);
+          return Row(
+            mainAxisSize: .min,
+            spacing: 4,
+            children: [
+              ToolbarLabelButton(
+                icon: LucideIcons.panelTop,
+                label: t.tableHeaderRow,
+                borderRadius: buttonRadius,
+                onTap: onToggleHeader,
+              ),
+              ToolbarLabelButton(
+                icon: LucideIcons.trash2,
+                label: t.tableDelete,
+                borderRadius: buttonRadius,
+                onTap: onDelete,
+              ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -266,13 +266,16 @@ class _MediaNodeState extends State<_MediaNode> {
             size = _formatFileSize(widget.view.node.attrs['size']),
             scale = widget.host._configuration.fontScale,
             family = widget.host._configuration.fontResolver?.call()?.family;
+        final theme = context.theme;
+        final cardRadius = theme.containerBorderRadius(.group);
+        const cardPadding = 12.0;
         child = Container(
           width: widget.view.width,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: context.theme.colors.background,
-            border: Border.all(color: context.theme.colors.divider),
-            borderRadius: BorderRadius.circular(14),
+          padding: const EdgeInsets.all(cardPadding),
+          decoration: MuiShape.decoration(
+            color: theme.colors.background,
+            side: BorderSide(color: theme.colors.divider),
+            borderRadius: cardRadius,
           ),
           child: Row(
             children: [
@@ -280,9 +283,9 @@ class _MediaNodeState extends State<_MediaNode> {
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: context.theme.colors.fill,
-                  borderRadius: BorderRadius.circular(10),
+                decoration: MuiShape.decoration(
+                  color: theme.colors.fill,
+                  borderRadius: MuiRadius.inside(cardRadius, cardPadding),
                 ),
                 child: Text(
                   (_name.contains('.') ? _name.split('.').last : '?')
@@ -351,9 +354,11 @@ class _MediaNodeState extends State<_MediaNode> {
           ),
         );
       }
-      child = ClipRRect(borderRadius: BorderRadius.circular(12), child: child);
+      final cardRadius = context.theme.containerBorderRadius(.group);
+      child = MClip(borderRadius: cardRadius, child: child);
       if (type == 'image' && !_name.startsWith('data:')) {
         final card = child;
+        final flightRadius = context.theme.containerRadius(.group);
         child = Hero(
           tag: (widget.host, widget.view.position),
           flightShuttleBuilder:
@@ -371,6 +376,7 @@ class _MediaNodeState extends State<_MediaNode> {
                   frame: frame,
                   cardSize: (source.findRenderObject()! as RenderBox).size,
                   animation: routeAnimation ?? animation,
+                  radius: flightRadius,
                 );
               },
           child: child,
@@ -395,11 +401,13 @@ class _ImageFlight extends StatefulWidget {
     required this.frame,
     required this.cardSize,
     required this.animation,
+    required this.radius,
   });
 
   final ImageInfo frame;
   final Size cardSize;
   final Animation<double> animation;
+  final double radius;
 
   @override
   State<_ImageFlight> createState() => _ImageFlightState();
@@ -427,11 +435,9 @@ class _ImageFlightState extends State<_ImageFlight> {
           size: size,
           child: AnimatedBuilder(
             animation: widget.animation,
-            builder: (context, child) => ClipRRect(
-              borderRadius: BorderRadius.circular(
-                12 * (1 - widget.animation.value),
-              ),
-              child: child,
+            builder: (context, child) => MClip.circular(
+              radius: widget.radius * (1 - widget.animation.value),
+              child: child!,
             ),
             child: RawImage(
               image: _frame.image,
@@ -520,9 +526,12 @@ class _CodeHeaderState extends State<_CodeHeader> {
           fontSize: 12,
         ),
         language = widget.node.node.attrs['language'] as String?;
+    final chipRadius = BorderRadius.circular(
+      MuiRadius.forHeight(context.theme.density.controlSm),
+    );
     Widget chip(Widget child, VoidCallback? onTap, {FocusNode? focusNode}) =>
         MInkWell(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: chipRadius,
           focusNode: focusNode,
           onTap: onTap,
           child: Padding(

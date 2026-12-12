@@ -112,13 +112,8 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
   Widget _empty() {
     final l10n = context.l10n;
     final theme = context.theme;
-    return Container(
+    return MSurface.outlined(
       padding: const .symmetric(horizontal: 20, vertical: 24),
-      decoration: BoxDecoration(
-        color: theme.colors.fillSubtle,
-        borderRadius: .circular(16),
-        border: .all(color: theme.colors.divider),
-      ),
       child: Column(
         children: [
           Icon(LucideIcons.type, size: 30, color: theme.colors.textMuted),

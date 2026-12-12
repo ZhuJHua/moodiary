@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
@@ -122,14 +124,27 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
                   ),
                 ],
                 const SizedBox(height: 14),
-                Container(
-                  width: double.infinity,
-                  padding: const .symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: theme.colors.fill,
-                    borderRadius: .circular(10),
-                  ),
-                  child: Text(l10n.export.importSpecExample, style: mono),
+                Builder(
+                  builder: (context) {
+                    final outer =
+                        MuiRadius.of(context) ??
+                        theme.containerBorderRadius(.group);
+                    final codeRadius = BorderRadius.circular(
+                      math.min(
+                        theme.radii.sm,
+                        MuiRadius.insideValue(outer.topLeft.x, 4),
+                      ),
+                    );
+                    return Container(
+                      width: double.infinity,
+                      padding: const .symmetric(horizontal: 12, vertical: 10),
+                      decoration: MuiShape.decoration(
+                        color: theme.colors.fill,
+                        borderRadius: codeRadius,
+                      ),
+                      child: Text(l10n.export.importSpecExample, style: mono),
+                    );
+                  },
                 ),
               ],
             ),

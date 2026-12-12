@@ -142,4 +142,5 @@ class ImageCardStyle {
   static const double horizontalPadding = 24;
   static const double topPadding = 28;
   static const double bottomPadding = 20;
+  static const BorderRadius blockRadius = BorderRadius.all(Radius.circular(8));
 }

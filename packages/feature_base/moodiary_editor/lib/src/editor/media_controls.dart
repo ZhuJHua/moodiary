@@ -49,12 +49,13 @@ extension on _MediaNodeState {
       height: line,
       color: colors.textMuted,
     ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final cardRadius = context.theme.containerBorderRadius(.group);
     return Container(
       width: widget.view.width,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
+      decoration: MuiShape.decoration(
         color: colors.fill,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: cardRadius,
       ),
       child: Row(
         children: [

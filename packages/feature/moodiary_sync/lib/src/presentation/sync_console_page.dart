@@ -305,11 +305,7 @@ class _StatusPanel extends ConsumerWidget {
     };
     final autoOn = ref.watch(kvValueProvider(MoodiaryKVs.autoSync));
 
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.fillSubtle,
-        borderRadius: AppBorderRadius.largeBorderRadius,
-      ),
+    return MSurface(
       child: Column(
         crossAxisAlignment: .stretch,
         children: [
@@ -736,15 +732,18 @@ class _Pill extends StatelessWidget {
     final scheme = context.theme.colors;
     final typography = context.theme.typography;
     return MInkWell(
-      borderRadius: .circular(999),
+      shape: const StadiumBorder(),
       onTap: onTap,
       child: Container(
         height: 28,
         padding: const .symmetric(horizontal: 12),
-        decoration: BoxDecoration(
+        decoration: ShapeDecoration(
           color: selected ? scheme.selected : null,
-          border: selected ? null : Border.all(color: scheme.divider),
-          borderRadius: .circular(999),
+          shape: StadiumBorder(
+            side: selected
+                ? BorderSide.none
+                : BorderSide(color: scheme.divider),
+          ),
         ),
         alignment: .center,
         child: Text(
@@ -786,7 +785,7 @@ class _Line extends StatelessWidget {
     final scheme = context.theme.colors;
     final typography = context.theme.typography;
     return MInkWell(
-      borderRadius: .circular(8),
+      borderRadius: .circular(MuiRadius.forHeight(48)),
       onTap: onTap,
       child: Container(
         height: 48,
@@ -1013,7 +1012,7 @@ class _EventRow extends StatelessWidget {
       ?_subjectOf(l10n, event),
     ].where((s) => s.isNotEmpty).join(' · ');
     return MInkWell(
-      borderRadius: .circular(8),
+      borderRadius: .circular(context.theme.radii.sm),
       onTap: hasPayload ? () => _showPayloadSheet(context, event) : null,
       child: Padding(
         padding: const .symmetric(horizontal: 4, vertical: 7),
@@ -1088,7 +1087,7 @@ class _FoldTileState extends State<_FoldTile> {
       crossAxisAlignment: .stretch,
       children: [
         MInkWell(
-          borderRadius: .circular(8),
+          borderRadius: .circular(context.theme.radii.sm),
           onTap: () => setState(() => _expanded = !_expanded),
           child: Padding(
             padding: const .symmetric(horizontal: 4, vertical: 7),

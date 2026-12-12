@@ -15,6 +15,7 @@ const double _kBreakPad = 10.0;
 const double _kTopPad = 4.0;
 const double _kBottomPad = 10.0;
 // 选中底色要包住文字：内容上下各留一点，日期列和圆点一起下移
+const double _kFramePadH = 6.0;
 const double _kFramePadV = 5.0;
 const double _kSingleMediaMaxHeight = 148.0;
 const double _kGridCellMaxHeight = 84.0;
@@ -138,7 +139,12 @@ class DiaryTimelineTile extends StatelessWidget {
             const SizedBox(width: _kGap + _kAxisWidth + _kGap),
             Expanded(
               child: DiaryTileFrame(
-                padding: const .fromLTRB(6, _kFramePadV, 6, _kFramePadV),
+                padding: const .fromLTRB(
+                  _kFramePadH,
+                  _kFramePadV,
+                  _kFramePadH,
+                  _kFramePadV,
+                ),
                 selecting: selecting,
                 selected: selected,
                 onTap: onTap,
@@ -217,6 +223,7 @@ class _TimelineMedia extends StatelessWidget {
               media.first,
               width: cellWidth,
               pending: pending,
+              inset: _kFramePadH,
             ),
           );
         }
@@ -224,7 +231,12 @@ class _TimelineMedia extends StatelessWidget {
         return SizedBox(
           width: width,
           height: math.min(width / cellRatio, _kSingleMediaMaxHeight),
-          child: DiaryMediaCell(media.first, width: width, pending: pending),
+          child: DiaryMediaCell(
+            media.first,
+            width: width,
+            pending: pending,
+            inset: _kFramePadH,
+          ),
         );
       }
       const gap = 4.0;
@@ -243,6 +255,7 @@ class _TimelineMedia extends StatelessWidget {
                 width: colWidth,
                 pending: pending,
                 moreCount: index == 2 ? moreCount : 0,
+                inset: _kFramePadH,
               ),
             ),
         ],

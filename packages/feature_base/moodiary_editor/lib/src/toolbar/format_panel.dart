@@ -222,14 +222,15 @@ class _PanelButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
+    final radius = BorderRadius.circular(context.theme.radii.md);
     return MInkWell(
       onTap: onTap,
-      borderRadius: .circular(context.theme.radii.md),
+      borderRadius: radius,
       child: Container(
         alignment: .center,
-        decoration: BoxDecoration(
+        decoration: MuiShape.decoration(
           color: colors.fill,
-          borderRadius: .circular(context.theme.radii.md),
+          borderRadius: radius,
         ),
         child: IconTheme.merge(
           data: IconThemeData(color: colors.text),
