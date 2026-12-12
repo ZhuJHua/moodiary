@@ -37,4 +37,4 @@ Each axis decides one kind of thing; a branch reads only its own axis.
 
 ## Demo
 
-`example/` is the component demo. Its platform folders are not in git; recreate them with the command in its `.gitignore`.
+`example/` is the component demo. `example/macos/` is committed for out-of-the-box desktop runs, while `android/` and `ios/` are gitignored; recreate them with the command in `example/.gitignore`.
