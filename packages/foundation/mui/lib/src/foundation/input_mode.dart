@@ -78,6 +78,14 @@ class MInputScope extends StatefulWidget {
       )?.pointerKind ??
       _defaultPointerKind();
 
+  /// Reads the live [MPointerKind] without registering a rebuild dependency.
+  static MPointerKind readPointerKind(BuildContext context) =>
+      context
+          .getInheritedWidgetOfExactType<_InputScopeModel>()
+          ?.tracker
+          .pointerKind ??
+      _defaultPointerKind();
+
   @override
   State<MInputScope> createState() => _MInputScopeState();
 }

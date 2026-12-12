@@ -186,8 +186,8 @@ class _MediaNodeState extends State<_MediaNode> {
         ? widget.host.estimateNodeHeight(widget.view.node, widget.view.width)
         : widget.view.width * 2 / 3,
     child: ColoredBox(
-      color: context.theme.colors.surfaceContainer,
-      child: Icon(icon, color: context.theme.colors.onSurfaceVariant),
+      color: context.theme.colors.fill,
+      child: Icon(icon, color: context.theme.colors.textMuted),
     ),
   );
   @override
@@ -226,9 +226,7 @@ class _MediaNodeState extends State<_MediaNode> {
                 future: _poster,
                 initialData: widget.host._mediaSources.get((_name, true)),
                 builder: (context, poster) => poster.data == null
-                    ? ColoredBox(
-                        color: context.theme.colors.surfaceContainerHigh,
-                      )
+                    ? ColoredBox(color: context.theme.colors.fill)
                     : _image(poster.data!.path, fit: BoxFit.cover),
               ),
               if (port != null && video!.state.value.isInitialized)
@@ -268,13 +266,16 @@ class _MediaNodeState extends State<_MediaNode> {
             size = _formatFileSize(widget.view.node.attrs['size']),
             scale = widget.host._configuration.fontScale,
             family = widget.host._configuration.fontResolver?.call()?.family;
+        final theme = context.theme;
+        final cardRadius = theme.containerBorderRadius(.group);
+        const cardPadding = 12.0;
         child = Container(
           width: widget.view.width,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: context.theme.colors.surface,
-            border: Border.all(color: context.theme.colors.outlineVariant),
-            borderRadius: BorderRadius.circular(14),
+          padding: const EdgeInsets.all(cardPadding),
+          decoration: MuiShape.decoration(
+            color: theme.colors.background,
+            side: BorderSide(color: theme.colors.divider),
+            borderRadius: cardRadius,
           ),
           child: Row(
             children: [
@@ -282,9 +283,9 @@ class _MediaNodeState extends State<_MediaNode> {
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: context.theme.colors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(10),
+                decoration: MuiShape.decoration(
+                  color: theme.colors.fill,
+                  borderRadius: MuiRadius.inside(cardRadius, cardPadding),
                 ),
                 child: Text(
                   (_name.contains('.') ? _name.split('.').last : '?')
@@ -298,7 +299,7 @@ class _MediaNodeState extends State<_MediaNode> {
                     size: 11 * scale,
                     family: family,
                     weight: FontWeight.w700,
-                    color: context.theme.colors.onSurfaceVariant,
+                    color: context.theme.colors.textMuted,
                   ).copyWith(letterSpacing: 11 * scale * .02),
                 ),
               ),
@@ -319,7 +320,7 @@ class _MediaNodeState extends State<_MediaNode> {
                           size: 15 * scale,
                           height: 1.35,
                           weight: FontWeight.w500,
-                          color: context.theme.colors.onSurface,
+                          color: context.theme.colors.text,
                         ),
                       ),
                     ),
@@ -333,7 +334,7 @@ class _MediaNodeState extends State<_MediaNode> {
                             family: family,
                             size: 12 * scale,
                             height: 1.3,
-                            color: context.theme.colors.onSurfaceVariant,
+                            color: context.theme.colors.textMuted,
                           ),
                         ),
                       ),
@@ -346,16 +347,18 @@ class _MediaNodeState extends State<_MediaNode> {
                 Icon(
                   LucideIcons.arrowUpRight,
                   size: 18,
-                  color: context.theme.colors.onSurfaceVariant,
+                  color: context.theme.colors.textMuted,
                 ),
               ],
             ],
           ),
         );
       }
-      child = ClipRRect(borderRadius: BorderRadius.circular(12), child: child);
+      final cardRadius = context.theme.containerBorderRadius(.group);
+      child = MClip(borderRadius: cardRadius, child: child);
       if (type == 'image' && !_name.startsWith('data:')) {
         final card = child;
+        final flightRadius = context.theme.containerRadius(.group);
         child = Hero(
           tag: (widget.host, widget.view.position),
           flightShuttleBuilder:
@@ -373,6 +376,7 @@ class _MediaNodeState extends State<_MediaNode> {
                   frame: frame,
                   cardSize: (source.findRenderObject()! as RenderBox).size,
                   animation: routeAnimation ?? animation,
+                  radius: flightRadius,
                 );
               },
           child: child,
@@ -397,11 +401,13 @@ class _ImageFlight extends StatefulWidget {
     required this.frame,
     required this.cardSize,
     required this.animation,
+    required this.radius,
   });
 
   final ImageInfo frame;
   final Size cardSize;
   final Animation<double> animation;
+  final double radius;
 
   @override
   State<_ImageFlight> createState() => _ImageFlightState();
@@ -429,11 +435,9 @@ class _ImageFlightState extends State<_ImageFlight> {
           size: size,
           child: AnimatedBuilder(
             animation: widget.animation,
-            builder: (context, child) => ClipRRect(
-              borderRadius: BorderRadius.circular(
-                12 * (1 - widget.animation.value),
-              ),
-              child: child,
+            builder: (context, child) => MClip.circular(
+              radius: widget.radius * (1 - widget.animation.value),
+              child: child!,
             ),
             child: RawImage(
               image: _frame.image,
@@ -449,18 +453,50 @@ class _ImageFlightState extends State<_ImageFlight> {
 }
 
 class _CodeHeader extends StatefulWidget {
-  const _CodeHeader({required this.node, required this.readOnly});
+  const _CodeHeader({
+    required this.node,
+    required this.editor,
+    required this.readOnly,
+    required this.onMenuOpened,
+    required this.onMenuClosed,
+  });
   final ft.TiptapNodeView node;
+  final ft.TiptapController editor;
   final bool readOnly;
+  final ValueChanged<MMenuPanelController> onMenuOpened;
+  final void Function(MMenuPanelController menu, {bool disposing}) onMenuClosed;
   @override
   State<_CodeHeader> createState() => _CodeHeaderState();
 }
 
 class _CodeHeaderState extends State<_CodeHeader> {
+  final _menu = MMenuPanelController();
+  final _trigger = FocusNode(debugLabel: 'code language');
+  ({ft.Node doc, ft.Selection selection})? _beforeMouseDown;
   bool _copied = false;
   Timer? _timer;
+
+  void _toggleMenu() {
+    final before = _beforeMouseDown;
+    _beforeMouseDown = null;
+    final state = widget.editor.state;
+    if (before != null &&
+        identical(before.doc, state.doc) &&
+        before.selection != state.selection) {
+      widget.editor.setSelection(before.selection);
+    }
+    if (_menu.isOpen) return _menu.close();
+    // The menu takes keys from the focused editor body or from its trigger;
+    // a tap from elsewhere (say the title field) must not leave it unreachable.
+    final body = context.findAncestorWidgetOfExactType<ft.TiptapEditor>();
+    if (!(body?.focusNode?.hasPrimaryFocus ?? false)) _trigger.requestFocus();
+    _menu.open();
+  }
+
   @override
   void dispose() {
+    widget.onMenuClosed(_menu, disposing: true);
+    _trigger.dispose();
     _timer?.cancel();
     super.dispose();
   }
@@ -487,18 +523,23 @@ class _CodeHeaderState extends State<_CodeHeader> {
   @override
   Widget build(BuildContext context) {
     final labels = context.l10n.editor.content,
-        style = context.theme.typography.labelSmall.onSurfaceVariant.copyWith(
+        style = context.theme.typography.labelSmall.textMuted.copyWith(
           fontSize: 12,
         ),
         language = widget.node.node.attrs['language'] as String?;
-    Widget chip(Widget child, VoidCallback? onTap) => InkWell(
-      borderRadius: BorderRadius.circular(6),
-      onTap: onTap,
-      child: Padding(
-        padding: const .symmetric(horizontal: 4, vertical: 4),
-        child: child,
-      ),
+    final chipRadius = BorderRadius.circular(
+      MuiRadius.forHeight(context.theme.density.controlSm),
     );
+    Widget chip(Widget child, VoidCallback? onTap, {FocusNode? focusNode}) =>
+        MInkWell(
+          borderRadius: chipRadius,
+          focusNode: focusNode,
+          onTap: onTap,
+          child: Padding(
+            padding: const .symmetric(horizontal: 4, vertical: 4),
+            child: child,
+          ),
+        );
     final current = Text(
       _label(language),
       style: style,
@@ -507,37 +548,82 @@ class _CodeHeaderState extends State<_CodeHeader> {
     );
     final languagePicker = widget.readOnly
         ? Padding(padding: const .symmetric(horizontal: 4), child: current)
-        : MenuAnchor(
-            style: const MenuStyle(
-              maximumSize: WidgetStatePropertyAll(Size(220, 320)),
-            ),
-            menuChildren: [
-              for (final id in <String?>[
-                null,
-                'plaintext',
-                ...components.codeLanguageNames.keys,
-              ])
-                MenuItemButton(
-                  trailingIcon: id == language
-                      ? const Icon(LucideIcons.check, size: 16)
-                      : null,
-                  onPressed: () => widget.node.updateAttrs({'language': id}),
-                  child: Text(_label(id)),
+        : RawMenuAnchor(
+            controller: _menu,
+            onOpen: () => widget.onMenuOpened(_menu),
+            onClose: () => widget.onMenuClosed(_menu),
+            consumeOutsideTaps: true,
+            overlayBuilder: (context, info) => Stack(
+              children: [
+                const Positioned.fill(
+                  child: Listener(behavior: HitTestBehavior.opaque),
                 ),
-            ],
-            builder: (context, menu, _) => chip(
-              Row(
-                children: [
-                  Expanded(child: current),
-                  const SizedBox(width: 2),
-                  Icon(
-                    LucideIcons.chevronDown,
-                    size: 14,
-                    color: context.theme.colors.onSurfaceVariant,
+                CustomSingleChildLayout(
+                  delegate: _PopoverLayout(
+                    info.anchorRect,
+                    MediaQuery.viewInsetsOf(context).bottom,
                   ),
-                ],
+                  child: TapRegion(
+                    groupId: info.tapRegionGroupId,
+                    onTapOutside: (_) => _menu.close(),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: 220,
+                        maxHeight: 320,
+                      ),
+                      child: MMenu.panel<String?>(
+                        selected: language,
+                        controller: _menu,
+                        entries: [
+                          for (final id in <String?>[
+                            null,
+                            'plaintext',
+                            ...components.codeLanguageNames.keys,
+                          ])
+                            MMenuEntry(
+                              value: id,
+                              label: _label(id),
+                              onSelected: () =>
+                                  widget.node.updateAttrs({'language': id}),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            builder: (context, menu, _) => Listener(
+              onPointerDown: (event) {
+                final state = widget.editor.state;
+                _beforeMouseDown = event.kind == PointerDeviceKind.mouse
+                    ? (doc: state.doc, selection: state.selection)
+                    : null;
+              },
+              onPointerCancel: (_) => _beforeMouseDown = null,
+              child: Focus(
+                canRequestFocus: false,
+                includeSemantics: false,
+                onKeyEvent: (_, event) => _menu.handleKey(event),
+                child: MPointerFocus(
+                  enabled: false,
+                  child: chip(
+                    Row(
+                      children: [
+                        Expanded(child: current),
+                        const SizedBox(width: 2),
+                        Icon(
+                          LucideIcons.chevronDown,
+                          size: 14,
+                          color: context.theme.colors.textMuted,
+                        ),
+                      ],
+                    ),
+                    _toggleMenu,
+                    focusNode: _trigger,
+                  ),
+                ),
               ),
-              () => menu.isOpen ? menu.close() : menu.open(),
             ),
           );
     return LayoutBuilder(
@@ -554,7 +640,7 @@ class _CodeHeaderState extends State<_CodeHeader> {
                   Icon(
                     _copied ? LucideIcons.check : LucideIcons.copy,
                     size: 14,
-                    color: context.theme.colors.onSurfaceVariant,
+                    color: context.theme.colors.textMuted,
                   ),
                   const SizedBox(width: 4),
                   Flexible(

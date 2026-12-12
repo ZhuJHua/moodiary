@@ -14,6 +14,7 @@ import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
+import 'package:mui/testing.dart';
 
 class _PendingMoods implements MoodInsightsRepository {
   final pending = Completer<List<MoodInsightEntry>>();
@@ -93,32 +94,23 @@ final _emptyCatalog = tagCatalogProvider.overrideWithValue(
 
 GoRouter _host(Widget child) => GoRouter(
   routes: [
-    GoRoute(
+    moodiaryRoute(
       path: '/',
-      builder: (_, _) => Scaffold(body: child),
+      builder: (_, _) => MScaffold(body: child),
     ),
-    GoRoute(
+    moodiaryRoute(
       path: MoodInsightsRoute.path,
-      builder: (_, _) => const Scaffold(body: Text('insights-destination')),
+      builder: (_, _) => const MScaffold(body: Text('insights-destination')),
     ),
-    GoRoute(
+    moodiaryRoute(
       path: TagManagerRoute.path,
-      builder: (_, _) => const Scaffold(body: Text('tag-manager-destination')),
+      builder: (_, _) => const MScaffold(body: Text('tag-manager-destination')),
     ),
   ],
 );
 
 Widget _app(GoRouter router) => TranslationProvider(
-  child: MaterialApp.router(
-    theme: buildMuiTheme(brightness: .light),
-    routerConfig: router,
-    locale: const Locale('zh'),
-    supportedLocales: AppLocaleUtils.supportedLocales,
-    localizationsDelegates: const [
-      ...GlobalMaterialLocalizations.delegates,
-      GlobalMuiLocalizations.delegate,
-    ],
-  ),
+  child: MuiTestApp.router(routerConfig: router, locale: const Locale('zh')),
 );
 
 void main() {
@@ -155,10 +147,7 @@ void main() {
         child: _app(router),
       ),
     );
-    final tile = find.widgetWithText(
-      SettingListTile,
-      l10n.diary.tagManagerTitle,
-    );
+    final tile = find.widgetWithText(MListTile, l10n.diary.tagManagerTitle);
     await tester.scrollUntilVisible(
       tile,
       250,
@@ -265,7 +254,7 @@ void main() {
           ),
         );
         await tester.pump();
-        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.byType(MSpinner), findsNothing);
         final card = find.byType(MoodInsightsCard);
         expect(card, findsOneWidget);
         expect(find.byType(MSkeleton), findsNothing);
@@ -295,6 +284,10 @@ void main() {
         expect(find.byWidgetPredicate((w) => w is Bone), findsNothing);
         expect(tester.getSize(card).height, loadingHeight);
         if (recorded) {
+          expect(
+            find.descendant(of: card, matching: find.byType(MInkWell)),
+            findsOneWidget,
+          );
           expect(find.text('5.0'), findsOneWidget);
           expect(
             find.text(
@@ -417,6 +410,9 @@ void main() {
       );
       expect(find.byType(MoodGlyph), findsNWidgets(7));
       expect(find.text('+0.5'), findsOneWidget);
+      final card = tester.getSemantics(find.text(l10n.insights.title));
+      expect(card, isSemantics(isButton: true, hasTapAction: true));
+      expect(l10n.insights.title.allMatches(card.label), hasLength(1));
       await tester.tap(find.byType(MoodInsightsCard));
       await tester.pumpAndSettle();
       expect(find.text('insights-destination'), findsOneWidget);
@@ -434,9 +430,10 @@ void main() {
       MoodiaryKVs.pendingMoodNotice.set(true);
       final router = _host(
         Builder(
-          builder: (context) => TextButton(
+          builder: (context) => MButton(
+            variant: .plain,
             onPressed: () => showPendingMoodNotice(context),
-            child: const Text('open'),
+            label: 'open',
           ),
         ),
       );

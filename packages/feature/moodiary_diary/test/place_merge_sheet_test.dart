@@ -50,20 +50,19 @@ void main() {
 
   Finder nameField() => find.descendant(
     of: find.byType(MField),
-    matching: find.byType(TextField),
+    matching: find.byType(EditableText),
   );
-  Finder candidate(String id) => find.byWidgetPredicate(
-    (widget) => widget is MSheetOptionTile<String> && widget.option.value == id,
-  );
+  Finder candidate(String id) =>
+      find.byKey(ValueKey('place-merge-candidate-$id'));
 
   String nameText(WidgetTester tester) =>
-      tester.widget<TextField>(nameField()).controller!.text;
+      tester.widget<EditableText>(nameField()).controller.text;
 
   Future<void> pumpSheet(WidgetTester tester, {List<Place>? places}) async {
     await tester.pumpWidget(
       muiTestApp(
         Builder(
-          builder: (context) => FilledButton(
+          builder: (context) => MButton(
             onPressed: () async {
               outcome = await showPlaceMergeSheet(
                 context,
@@ -71,7 +70,7 @@ void main() {
               );
               closed = true;
             },
-            child: const Text('open'),
+            label: 'open',
           ),
         ),
         overrides: [
@@ -86,7 +85,7 @@ void main() {
 
   Future<void> confirmToDialog(WidgetTester tester) async {
     await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, '合并').last);
+    await tester.tap(find.text('合并').last);
     await pumpTransition(tester);
   }
 
@@ -102,7 +101,7 @@ void main() {
     final field = tester.widget<MField>(find.byType(MField));
     expect(field.label, '合并后的名称');
     expect(field.textInputAction, TextInputAction.done);
-    expect(find.widgetWithText(FilledButton, '合并'), findsOneWidget);
+    expect(find.text('合并'), findsOneWidget);
   });
 
   testWidgets('点选候选：选中态切换且未手动编辑时名称跟随', (tester) async {
@@ -110,14 +109,8 @@ void main() {
     await tester.tap(candidate('b'));
     await tester.pump();
     expect(nameText(tester), '家门口');
-    expect(
-      tester.widget<MSheetOptionTile<String>>(candidate('a')).selected,
-      isFalse,
-    );
-    expect(
-      tester.widget<MSheetOptionTile<String>>(candidate('b')).selected,
-      isTrue,
-    );
+    expect(tester.widget<MListTile>(candidate('a')).selected, isFalse);
+    expect(tester.widget<MListTile>(candidate('b')).selected, isTrue);
   });
 
   testWidgets('手动编辑过名称后，切换候选不再覆盖输入', (tester) async {
@@ -149,10 +142,10 @@ void main() {
     expect(find.text('确认合并地点？'), findsOneWidget);
     expect(find.text('「家」将合并 2 个地点，3 篇日记随之指向它，原地点会被删除。'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilledButton, '取消').last);
+    await tester.tap(find.text('取消').last);
     await tester.pumpAndSettle();
     expect(find.text('合并地点'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, '合并').last, findsOneWidget);
+    expect(find.text('合并').last, findsOneWidget);
     expect(outcome, isNull);
   });
 
@@ -161,7 +154,7 @@ void main() {
     await tester.tap(candidate('b'));
     await tester.enterText(nameField(), '  最终名称  ');
     await confirmToDialog(tester);
-    await tester.tap(find.widgetWithText(FilledButton, '合并').last);
+    await tester.tap(find.text('合并').last);
     await tester.pumpAndSettle();
 
     expect(closed, isTrue);
@@ -171,7 +164,7 @@ void main() {
 
   testWidgets('取消返回 null', (tester) async {
     await pumpSheet(tester);
-    await tester.tap(find.widgetWithText(FilledButton, '取消'));
+    await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
 
     expect(closed, isTrue);
@@ -181,11 +174,8 @@ void main() {
   testWidgets('候选显示日记数或空计数，距离相对保留地点', (tester) async {
     footprints.remove('b');
     await pumpSheet(tester);
-    final tiles = tester.widgetList<MSheetOptionTile<String>>(
-      find.byType(MSheetOptionTile<String>),
-    );
-    expect(tiles.map((tile) => tile.option.value), ['a', 'b']);
-    expect(tiles.map((tile) => tile.option.label), ['家', '家门口']);
+    final tiles = tester.widgetList<MListTile>(find.byType(MListTile));
+    expect(tiles.map((tile) => tile.title), ['家', '家门口']);
     expect(find.text('2 篇日记'), findsOneWidget);
     expect(find.text('暂无日记 · 距此 74 m'), findsOneWidget);
     await tester.tap(candidate('b'));

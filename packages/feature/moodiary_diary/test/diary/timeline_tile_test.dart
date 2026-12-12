@@ -10,6 +10,7 @@ import 'package:moodiary_diary/src/presentation/widget/diary_card_parts.dart';
 import 'package:moodiary_diary/src/presentation/widget/timeline_tile.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
+import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
 
@@ -47,11 +48,9 @@ Place place() => Place(
   lastModified: DateTime(2026),
 );
 
-Widget wrap(Widget child) => MuiTheme(
-  data: _mui,
-  child: MaterialApp(
-    home: Scaffold(body: ListView(children: [child])),
-  ),
+Widget wrap(Widget child) => MuiTestApp(
+  theme: _mui,
+  home: MScaffold(body: ListView(children: [child])),
 );
 
 DiaryTimelineTile tile({
@@ -306,7 +305,10 @@ void main() {
         final size = t.getSize(finder);
         final scheme = t.element(find.byType(DiaryTimelineTile)).theme.colors;
         final recorder = ui.PictureRecorder();
-        painter.paint(Canvas(recorder)..scale(4), size);
+        final canvas = Canvas(recorder)
+          ..drawColor(scheme.background, BlendMode.src)
+          ..scale(4);
+        painter.paint(canvas, size);
         final picture = recorder.endRecording();
         final image = await t.runAsync(
           () => picture.toImage(
@@ -332,9 +334,15 @@ void main() {
         final style = DiaryPreviewText.headingStyleOf(context);
         // 条目顶部留白 4 + 内容上内边距 5，再到标题首行中线
         final dotY = 4 + 5 + diaryScaledLineHeight(context, style) / 2;
-        expect(pixel(42, dotY).a, 0, reason: 'the center must stay hollow');
-        expect(pixel(42, dotY + (big ? 5 : 3.5)), scheme.outline);
-        expect(pixel(42, 1), scheme.outlineVariant);
+        expect(pixel(42, dotY), scheme.background, reason: 'hollow center');
+        expect(
+          pixel(42, dotY + (big ? 5 : 3.5)).toARGB32(),
+          Color.alphaBlend(scheme.border, scheme.background).toARGB32(),
+        );
+        expect(
+          pixel(42, 1).toARGB32(),
+          Color.alphaBlend(scheme.divider, scheme.background).toARGB32(),
+        );
         expect(
           pixel(42, size.height - 2),
           isSameColorAs(
@@ -353,7 +361,7 @@ void main() {
       for (final m in DiaryMood.values)
         MoodPalette.classic.color(
           m,
-          buildMuiTheme(brightness: Brightness.light).colorScheme,
+          buildMuiTheme(brightness: Brightness.light).colors,
         ),
     };
     expect(colors.length, DiaryMood.values.length);

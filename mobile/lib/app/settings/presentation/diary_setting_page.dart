@@ -11,8 +11,8 @@ class DiarySettingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.app.diarySettings)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.app.diarySettings)),
       body: Padding(
         padding: const .symmetric(horizontal: 8.0),
         child: CustomScrollView(
@@ -32,11 +32,11 @@ class DiarySettingPage extends StatelessWidget {
                   kv: .showWordCount,
                   title: context.l10n.app.showWordCount,
                 ),
-                SettingListTile(
+                MListTile(
                   title: context.l10n.editor.toolbar.settingsTitle,
                   trailing: Icon(
                     LucideIcons.chevronRight,
-                    color: context.theme.colors.onSurfaceVariant,
+                    color: context.theme.colors.textMuted,
                   ),
                   onTap: () => const EditorToolbarSettingRoute().push(context),
                 ),
@@ -80,7 +80,7 @@ class _KvSwitchTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final value = ref.watch(kvValueProvider(kv));
-    return SettingSwitchListTile(
+    return MListTile.switchTile(
       title: title,
       subtitle: subtitle,
       value: value,
@@ -110,10 +110,10 @@ class _GatedKvSwitchTile extends ConsumerWidget {
     if (ready) {
       return _KvSwitchTile(kv: kv, title: title, subtitle: subtitle);
     }
-    return SettingListTile(
+    return MListTile(
       title: title,
       subtitle: context.l10n.app.qweatherRequired,
-      trailing: const Switch(value: false, onChanged: null),
+      trailing: MSwitch(semanticLabel: title, value: false, onChanged: null),
       onTap: () => const ServicesRoute().push(context),
     );
   }

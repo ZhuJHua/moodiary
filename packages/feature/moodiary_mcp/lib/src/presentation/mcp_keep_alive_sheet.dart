@@ -41,10 +41,9 @@ class _McpKeepAliveSheetState extends ConsumerState<McpKeepAliveSheet>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n.app;
-    final colors = context.theme.colors;
     final tiles = [
       for (final status in _statuses) _permissionTile(context, status),
-      SettingListTile(
+      MListTile(
         title: l10n.mcpKeepAliveOpenSettings,
         leading: const Icon(LucideIcons.settings),
         trailing: const Icon(LucideIcons.externalLink, size: 20),
@@ -55,23 +54,7 @@ class _McpKeepAliveSheetState extends ConsumerState<McpKeepAliveSheet>
       title: l10n.mcpKeepAlivePermissionTitle,
       icon: LucideIcons.batteryCharging,
       actions: [MAction(label: l10n.mcpKeepAliveDone, isPrimary: true)],
-      child: Material(
-        color: colors.surfaceContainerHigh,
-        clipBehavior: .antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(context.theme.radii.lg),
-        ),
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .stretch,
-          children: [
-            for (var i = 0; i < tiles.length; i++) ...[
-              if (i > 0) const MSettingDivider(),
-              tiles[i],
-            ],
-          ],
-        ),
-      ),
+      child: MListGroup(children: tiles),
     );
   }
 
@@ -95,7 +78,7 @@ class _McpKeepAliveSheetState extends ConsumerState<McpKeepAliveSheet>
         l10n.mcpKeepAliveNotificationsTurnOn,
       ),
     };
-    return SettingListTile(
+    return MListTile(
       title: title,
       leading: Icon(icon),
       trailing: status.granted
@@ -104,12 +87,13 @@ class _McpKeepAliveSheetState extends ConsumerState<McpKeepAliveSheet>
               spacing: 4,
               children: [
                 const Icon(LucideIcons.check, size: 18),
-                Text(done, style: theme.typography.bodyMedium.onSurfaceVariant),
+                Text(done, style: theme.typography.bodyMedium.textMuted),
               ],
             )
-          : TextButton(
+          : MButton(
+              variant: .plain,
+              label: action,
               onPressed: _busy ? null : () => unawaited(_request(status)),
-              child: Text(action),
             ),
       onTap: status.granted ? null : () => unawaited(_request(status)),
     );

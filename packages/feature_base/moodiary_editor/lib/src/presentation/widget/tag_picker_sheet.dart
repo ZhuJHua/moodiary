@@ -66,9 +66,10 @@ abstract final class TagPickerSheet {
             context.l10n.editor.pickerMatches(count: count),
         selected: current,
         options: [
-          MSheetOption(value: null, label: context.l10n.diary.allTags),
+          MetaPickerOption(value: null, label: context.l10n.diary.allTags),
           for (final tag in catalog.usage)
-            if (tag.count > 0) MSheetOption(value: tag.name, label: tag.name),
+            if (tag.count > 0)
+              MetaPickerOption(value: tag.name, label: tag.name),
         ],
       ),
     );
@@ -116,7 +117,7 @@ abstract final class TagPickerSheet {
         normalizeName: Tag.normalize,
         initial: initial,
         options: [
-          for (final name in names) MSheetOption(value: name, label: name),
+          for (final name in names) MetaPickerOption(value: name, label: name),
         ],
       ),
     );

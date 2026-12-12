@@ -23,8 +23,8 @@ class _DiaryManagerPageState extends ConsumerState<DiaryManagerPage> {
     final async = ref.watch(provider);
     final categories = ref.watch(orderedCategoriesProvider);
 
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         title: Text(
           _selected.isEmpty
               ? context.l10n.diary.managerTitle
@@ -32,7 +32,7 @@ class _DiaryManagerPageState extends ConsumerState<DiaryManagerPage> {
         ),
         actions: [
           if (_selected.isNotEmpty)
-            IconButton(
+            MIconButton(
               tooltip: context.l10n.diary.managerBatchRecycle,
               icon: const Icon(LucideIcons.trash2),
               onPressed: () => _onBatchSoftDelete(provider),
@@ -65,17 +65,17 @@ class _DiaryManagerPageState extends ConsumerState<DiaryManagerPage> {
                     );
                     final date = TimeFormat.listDateTime(d.time);
                     final picked = _selected.contains(d.id);
-                    return CheckboxListTile(
+                    return MListTile.checkbox(
                       value: picked,
-                      title: Text(
+                      titleWidget: Text(
                         preview.isEmpty ? date : preview,
                         maxLines: 1,
                         overflow: .ellipsis,
                       ),
-                      subtitle: preview.isEmpty ? null : Text(date),
+                      subtitle: preview.isEmpty ? null : date,
                       onChanged: (v) {
                         setState(() {
-                          if (v == true) {
+                          if (v) {
                             _selected.add(d.id);
                           } else {
                             _selected.remove(d.id);
@@ -84,7 +84,7 @@ class _DiaryManagerPageState extends ConsumerState<DiaryManagerPage> {
                       },
                     );
                   },
-                  separatorBuilder: (_, _) => const Divider(height: 0),
+                  separatorBuilder: (_, _) => const MDivider(space: 0),
                   itemCount: diaries.length,
                 );
               },
@@ -134,17 +134,17 @@ class _FilterBar extends StatelessWidget {
           scrollDirection: .horizontal,
           padding: const .symmetric(horizontal: 12, vertical: 8),
           children: [
-            ChoiceChip(
-              label: Text(context.l10n.diary.managerAll),
+            MChip(
+              label: context.l10n.diary.managerAll,
               selected: current == null,
-              onSelected: (_) => onChanged(null),
+              onTap: () => onChanged(null),
             ),
             const SizedBox(width: 8),
             for (final c in cats) ...[
-              ChoiceChip(
-                label: Text(c.categoryName),
+              MChip(
+                label: c.categoryName,
                 selected: current == c.id,
-                onSelected: (_) => onChanged(c.id),
+                onTap: () => onChanged(c.id),
               ),
               const SizedBox(width: 8),
             ],

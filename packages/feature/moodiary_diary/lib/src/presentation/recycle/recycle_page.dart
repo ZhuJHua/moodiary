@@ -13,26 +13,26 @@ class RecyclePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(recycleBinDiariesProvider);
-    return Scaffold(
-      appBar: AppBar(
+    final count = async.maybeWhen(data: (list) => list.length, orElse: () => 0);
+    return MScaffold(
+      appBar: MAppBar(
         title: Text(context.l10n.diary.recycleTitle),
         actions: [
-          async.maybeWhen(
-            data: (list) => list.isEmpty
-                ? const SizedBox.shrink()
-                : IconButton(
-                    tooltip: context.l10n.diary.recycleClear,
-                    icon: const Icon(LucideIcons.eraser),
-                    onPressed: () => _onClear(context, ref, list.length),
-                  ),
-            orElse: () => const SizedBox.shrink(),
-          ),
+          if (count > 0)
+            MIconButton(
+              tooltip: context.l10n.diary.recycleClear,
+              icon: const Icon(LucideIcons.eraser),
+              onPressed: () => _onClear(context, ref, count),
+            ),
         ],
       ),
       body: async.buildLoading(
         data: (diaries) {
           if (diaries.isEmpty) {
-            return _Empty();
+            return MEmptyState(
+              icon: LucideIcons.trash2,
+              title: context.l10n.diary.recycleEmpty,
+            );
           }
           return ListView.separated(
             padding: const .all(12),
@@ -104,29 +104,6 @@ class RecyclePage extends ConsumerWidget {
   }
 }
 
-class _Empty extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: .min,
-        children: [
-          Icon(
-            LucideIcons.trash2,
-            size: 48,
-            color: context.theme.colors.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            context.l10n.diary.recycleEmpty,
-            style: context.theme.typography.titleMedium.onSurface,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _RecycleTile extends StatelessWidget {
   final Diary diary;
   final VoidCallback onRestore;
@@ -140,7 +117,6 @@ class _RecycleTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
     final typo = context.theme.typography;
     final heading = TiptapContent.extractLeadHeading(diary.content);
     final body = diaryPlainPreview(
@@ -149,8 +125,7 @@ class _RecycleTile extends StatelessWidget {
       maxLines: 3,
     );
     final hasText = heading.isNotEmpty || body.isNotEmpty;
-    return Card(
-      margin: .zero,
+    return MSurface(
       child: Padding(
         padding: const .all(12),
         child: Column(
@@ -165,29 +140,30 @@ class _RecycleTile extends StatelessWidget {
                 media,
                 maxLines: 1,
                 overflow: .ellipsis,
-                style: typo.bodySmall.onSurfaceVariant,
+                style: typo.bodySmall.textMuted,
               ),
               const SizedBox(height: 4),
             ],
             Text(
               TimeFormat.listDateTime(diary.time),
-              style: typo.labelSmall.onSurfaceVariant,
+              style: typo.labelSmall.textMuted,
             ),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: .end,
               children: [
-                TextButton.icon(
+                MButton(
+                  variant: .plain,
+                  label: context.l10n.diary.recycleRestore,
                   onPressed: onRestore,
                   icon: const Icon(LucideIcons.undo2),
-                  label: Text(context.l10n.diary.recycleRestore),
                 ),
                 const SizedBox(width: 4),
-                TextButton.icon(
+                MButton(
+                  variant: .danger,
+                  label: context.l10n.diary.recyclePurgeConfirm,
                   onPressed: onDelete,
-                  style: TextButton.styleFrom(foregroundColor: colors.error),
                   icon: const Icon(LucideIcons.trash2),
-                  label: Text(context.l10n.diary.recyclePurgeConfirm),
                 ),
               ],
             ),

@@ -89,9 +89,9 @@ class _StorageBarState extends State<StorageBar> with TickerProviderStateMixin {
             values: shown.take(widget.values.length).toList(),
             scale: shown.last,
             colors: widget.colors,
-            track: context.theme.colors.surfaceContainerHighest,
+            track: context.theme.colors.fill,
             sweep: widget.scanning && !_reduce ? _sweep.value : null,
-            light: context.theme.colors.surface,
+            light: context.theme.colors.background,
           ),
         ),
       );
@@ -119,7 +119,9 @@ class _StoragePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final bounds = Offset.zero & size;
     canvas.save();
-    canvas.clipRRect(RRect.fromRectAndRadius(bounds, const Radius.circular(6)));
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(bounds, Radius.circular(bounds.height / 2)),
+    );
     canvas.drawRect(bounds, Paint()..color = track);
     final total = values.fold(0.0, (a, b) => a + b);
     final denominator = math.max(math.max(scale, total), 1.0);

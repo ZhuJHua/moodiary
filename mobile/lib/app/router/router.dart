@@ -45,13 +45,20 @@ GoRouter createMobileRouter({
   routes: buildMobileRoutes(resumeStartup: resumeStartup),
   initialLocation: initialLocation,
   navigatorKey: navigatorKey,
-  observers: [FlutterSmartDialog.observer, moodiaryRouteObserver],
+  observers: [
+    MBlockingTaskObserver(
+      coversTasks: (route) => route.settings.name == LockRoute.path,
+    ),
+    moodiaryRouteObserver,
+  ],
   redirect: (context, state) => migrationGateRedirect(
     state.matchedLocation,
     canEnterHome: canEnterHome(),
   ),
-  errorBuilder: (context, state) =>
-      RouteErrorPage(uri: state.uri, error: state.error),
+  errorPageBuilder: (_, state) => moodiaryPage(
+    state,
+    builder: (_, state) => RouteErrorPage(uri: state.uri, error: state.error),
+  ),
 );
 
 bool isGateRoute(String path) =>
@@ -75,7 +82,7 @@ String? migrationGateRedirect(
 List<RouteBase> buildMobileRoutes({
   required Future<void> Function() resumeStartup,
 }) => [
-  GoRoute(
+  moodiaryRoute(
     path: DiaryHomeRoute.path,
     builder: (_, _) => const MobileRootShell(),
   ),

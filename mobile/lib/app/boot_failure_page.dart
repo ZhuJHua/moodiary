@@ -40,8 +40,9 @@ class _BootFailurePageState extends ConsumerState<BootFailurePage> {
 
   String get _details => 'Error: ${widget.error}\n\n${widget.stackTrace}';
 
-  Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: _details));
+  Future<void> _copy(String? logPath) async {
+    final text = logPath == null ? _details : '$_details\n\n日志 / Log: $logPath';
+    await Clipboard.setData(ClipboardData(text: text));
     if (mounted) setState(() => _copied = true);
   }
 
@@ -65,9 +66,11 @@ class _BootFailurePageState extends ConsumerState<BootFailurePage> {
   @override
   Widget build(BuildContext context) {
     final logPath = _logPath;
-    return MaterialApp(
+    final theme = buildMuiTheme(brightness: .light);
+    return MuiApp(
+      theme: theme,
       debugShowCheckedModeBanner: false,
-      home: Scaffold(
+      home: MScaffold(
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -104,7 +107,7 @@ class _BootFailurePageState extends ConsumerState<BootFailurePage> {
                           ),
                           child: SingleChildScrollView(
                             padding: const EdgeInsets.all(12),
-                            child: SelectableText(
+                            child: Text(
                               _details,
                               style: const TextStyle(
                                 fontSize: 12,
@@ -116,30 +119,25 @@ class _BootFailurePageState extends ConsumerState<BootFailurePage> {
                       ),
                       if (logPath != null) ...[
                         const SizedBox(height: 8),
-                        SelectableText(
+                        Text(
                           '日志 / Log: $logPath',
                           style: const TextStyle(fontSize: 12),
                         ),
                       ],
                       const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: _copy,
-                        child: Text(
-                          _copied ? '已复制 / Copied' : '复制错误信息 / Copy error',
-                        ),
+                      MButton(
+                        label: _copied ? '已复制 / Copied' : '复制错误信息 / Copy error',
+                        onPressed: () => _copy(logPath),
                       ),
                       const SizedBox(height: 8),
-                      TextButton(
+                      MButton(
+                        variant: .danger,
+                        label: _resetError != null
+                            ? '清空失败 / Reset failed: $_resetError'
+                            : _resetArmed
+                            ? '再点一次确认清空所有数据 / Tap again to confirm'
+                            : '清空所有数据（不可恢复） / Erase all data',
                         onPressed: _resetting ? null : _reset,
-                        child: Text(
-                          _resetError != null
-                              ? '清空失败 / Reset failed: $_resetError'
-                              : _resetArmed
-                              ? '再点一次确认清空所有数据 / Tap again to confirm'
-                              : '清空所有数据（不可恢复） / Erase all data',
-                          style: const TextStyle(color: Color(0xFFB3261E)),
-                          textAlign: TextAlign.center,
-                        ),
                       ),
                     ],
                   ),

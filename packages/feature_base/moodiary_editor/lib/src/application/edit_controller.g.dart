@@ -51,7 +51,7 @@ final class EditControllerProvider
   }
 }
 
-String _$editControllerHash() => r'4e8abffe3c013daa68f92bf9fc7198ed0a622536';
+String _$editControllerHash() => r'412b2f8e5a38ce026223a1e195f9f52d877d701e';
 
 final class EditControllerFamily extends $Family
     with
