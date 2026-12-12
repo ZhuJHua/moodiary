@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:fast_core/graph.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
@@ -143,7 +142,7 @@ class _DiaryEgoGraphPageState extends ConsumerState<DiaryEgoGraphPage>
 
   void _setCenter(String id) {
     if (id == _centerId) return;
-    HapticFeedback.selectionClick();
+    MHaptics.selection(context);
     setState(() {
       _centers.add(id);
       _selected = null;

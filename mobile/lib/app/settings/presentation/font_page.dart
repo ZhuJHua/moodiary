@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -105,7 +104,7 @@ class _FontPicker extends ConsumerWidget {
     WidgetRef ref,
     Font font,
   ) async {
-    HapticFeedback.selectionClick();
+    MHaptics.selection(context);
     final ok = await MAlert.confirm(
       context,
       title: l10n.app.fontDeleteTitle,
@@ -147,7 +146,7 @@ class _FontCard extends StatelessWidget {
       children: [
         GestureDetector(
           onTap: () {
-            HapticFeedback.selectionClick();
+            MHaptics.selection(context);
             onTap();
           },
           onLongPress: onLongPress,
@@ -233,7 +232,7 @@ class _AddFontCard extends StatelessWidget {
       children: [
         GestureDetector(
           onTap: () {
-            HapticFeedback.selectionClick();
+            MHaptics.selection(context);
             onTap();
           },
           child: SizedBox.square(

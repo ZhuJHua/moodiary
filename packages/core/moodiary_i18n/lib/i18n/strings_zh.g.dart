@@ -217,6 +217,12 @@ class Translations$app$zh {
 	/// zh: '字体样式'
 	String get fontStyle => '字体样式';
 
+	/// zh: '触感反馈'
+	String get hapticsTitle => '触感反馈';
+
+	/// zh: '交互与状态变化时的轻触震动'
+	String get hapticsSubtitle => '交互与状态变化时的轻触震动';
+
 	/// zh: '隐私'
 	String get sectionPrivacy => '隐私';
 

@@ -135,6 +135,11 @@ class MChip extends StatelessWidget {
       ),
     );
     if (removeLabel == null) return chip;
+    void handleRemove() {
+      MHaptics.light(context);
+      onRemove!();
+    }
+
     final removeSize = height - (pointer ? 6 : 8);
     return Stack(
       fit: StackFit.passthrough,
@@ -160,7 +165,7 @@ class MChip extends StatelessWidget {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 excludeFromSemantics: true,
-                onTap: onRemove,
+                onTap: handleRemove,
                 child: Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: Padding(
@@ -172,7 +177,7 @@ class MChip extends StatelessWidget {
                       child: MInkWell(
                         semanticButton: false,
                         shape: const CircleBorder(),
-                        onTap: onRemove,
+                        onTap: handleRemove,
                         child: Icon(
                           LucideIcons.x,
                           size: pointer ? 12 : 16,

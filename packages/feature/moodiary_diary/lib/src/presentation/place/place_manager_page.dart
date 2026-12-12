@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
@@ -158,7 +157,6 @@ class _PlaceManagerPageState extends ConsumerState<PlaceManagerPage> {
     ids.insert(newIndex, ids.removeAt(oldIndex));
     MoodiaryKVs.placeOrder.getNotifierOr(const []).updateFromStorage(ids);
     MoodiaryKVs.placeOrder.set(ids);
-    HapticFeedback.mediumImpact();
   }
 
   Future<void> _onAddPlace() async {
@@ -194,7 +192,7 @@ class _PlaceManagerPageState extends ConsumerState<PlaceManagerPage> {
   }
 
   void _enterSelection(String id) {
-    HapticFeedback.mediumImpact();
+    MHaptics.medium(context);
     // 隐藏搜索框时清除过滤，避免漏掉候选地点。
     setState(() {
       _query = '';
@@ -203,7 +201,7 @@ class _PlaceManagerPageState extends ConsumerState<PlaceManagerPage> {
   }
 
   void _toggleSelect(String id) {
-    HapticFeedback.selectionClick();
+    MHaptics.selection(context);
     setState(() {
       if (!_selected.remove(id)) _selected.add(id);
     });

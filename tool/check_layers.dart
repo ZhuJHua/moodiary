@@ -157,7 +157,7 @@ List<String> _checkPackageLayers() {
         continue;
       }
       if (layerOf[src] == 'foundation' &&
-          dst == 'rust_hook' &&
+          (dst == 'rust_hook' || dst == 'mhaptics') &&
           _nativePkgOwners[dst]!.contains(src)) {
         continue;
       }
@@ -186,6 +186,7 @@ const Map<String, Set<String>> _nativePkgOwners = {
   },
   'fast_press': {'moodiary_export'},
   'fast_zip': {'moodiary_export', 'moodiary_sync'},
+  'mhaptics': {'mui'},
 };
 
 List<String> _checkNativePkgOwners() {

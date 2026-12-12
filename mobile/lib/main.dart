@@ -127,10 +127,14 @@ class Moodiary extends ConsumerWidget {
       (Brightness.dark, true) => settings.highContrastDarkTheme,
     };
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
+    final hapticsEnabled = ref.watch(
+      kvValueProvider(MoodiaryKVs.hapticsEnabled),
+    );
     final router = ref.watch(appRouterProvider);
     return MuiApp.router(
       onGenerateTitle: (context) => context.l10n.common.appName,
       routerConfig: router,
+      hapticsEnabled: hapticsEnabled,
       builder: (context, child) {
         return MGlassPrivacyOverlay(
           isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,

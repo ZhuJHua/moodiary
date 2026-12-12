@@ -57,6 +57,21 @@ class _FeedbacksState extends State<Feedbacks> {
         ],
       ),
       Section(
+        '触感反馈',
+        children: [
+          Specimens([
+            for (final type in MHapticType.values)
+              MChip(
+                label: type.name,
+                onTap: () {
+                  MHaptics.trigger(context, type);
+                  say('haptic: ${type.name}');
+                },
+              ),
+          ]),
+        ],
+      ),
+      Section(
         'MCallout',
         children: [
           for (final level in MCalloutLevel.values)

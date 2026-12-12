@@ -1,5 +1,4 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
 class MChipData<T> {
@@ -237,7 +236,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
             ? scheme.chipSelectedPressed
             : scheme.fillPressed,
         onTap: () {
-          HapticFeedback.selectionClick();
+          MHaptics.selection(context);
           widget.onSelected(item.value);
         },
         child: Padding(

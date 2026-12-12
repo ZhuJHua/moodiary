@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:mui/src/components/shell/content_defaults.dart';
+import 'package:mui/src/foundation/haptics.dart';
 import 'package:mui/src/foundation/input_mode.dart';
 import 'package:mui/src/foundation/window_class.dart';
 import 'package:mui/src/i18n/localizations.dart';
@@ -30,6 +31,8 @@ class MuiApp extends StatefulWidget {
     this.restorationScopeId,
     this.scrollBehavior,
     this.themeAnimationStyle,
+    this.hapticsEnabled = true,
+    this.hapticsDriver,
     this.debugShowCheckedModeBanner = true,
   }) : routerConfig = null;
 
@@ -45,6 +48,8 @@ class MuiApp extends StatefulWidget {
     this.restorationScopeId,
     this.scrollBehavior,
     this.themeAnimationStyle,
+    this.hapticsEnabled = true,
+    this.hapticsDriver,
     this.debugShowCheckedModeBanner = true,
   }) : home = null,
        navigatorKey = null,
@@ -64,6 +69,8 @@ class MuiApp extends StatefulWidget {
   final bool debugShowCheckedModeBanner;
   final ScrollBehavior? scrollBehavior;
   final AnimationStyle? themeAnimationStyle;
+  final bool hapticsEnabled;
+  final MHapticsDriver? hapticsDriver;
 
   @override
   State<MuiApp> createState() => _MuiAppState();
@@ -89,13 +96,17 @@ class _MuiAppState extends State<MuiApp> {
     data: widget.theme,
     duration: widget.themeAnimationStyle?.duration,
     curve: widget.themeAnimationStyle?.curve ?? Curves.linear,
-    child: MInputScope(
-      child: MWindowClassScope(
-        child: ContentDefaults(
-          child: Builder(
-            builder: (context) => AnnotatedRegion(
-              value: systemOverlayStyleOf(context.theme.brightness),
-              child: widget.builder?.call(context, child) ?? child!,
+    child: MHapticsScope(
+      enabled: widget.hapticsEnabled,
+      driver: widget.hapticsDriver,
+      child: MInputScope(
+        child: MWindowClassScope(
+          child: ContentDefaults(
+            child: Builder(
+              builder: (context) => AnnotatedRegion(
+                value: systemOverlayStyleOf(context.theme.brightness),
+                child: widget.builder?.call(context, child) ?? child!,
+              ),
             ),
           ),
         ),

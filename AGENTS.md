@@ -29,7 +29,7 @@ fvm dart tool/task.dart build-apk -- --flavor alpha --release
 fvm dart tool/task.dart build-runner   # whole workspace
 fvm dart tool/task.dart gen-rust       # regenerate Rust FFI bindings after touching rust/src/api
 fvm dart tool/task.dart i18n           # slang codegen after editing i18n/flutter
-fvm dart tool/task.dart pigeon         # moodiary_native bindings after editing its pigeons/*.dart
+fvm dart tool/task.dart pigeon         # pigeon bindings after editing moodiary_native / mhaptics pigeons/*.dart
 fvm dart tool/task.dart migrations     # drift schema snapshot + step-by-step migration codegen, after bumping schemaVersion
 fvm dart tool/task.dart gen            # gen-rust + i18n + pigeon
 
@@ -63,7 +63,7 @@ Keep dependency versions pinned; match shared native pins across packages.
 
 ### Layout notes
 
-Package roles are each pubspec's `description`; layer = directory. `i18n/flutter` (slang) holds app translations. `moodiary_ml` is the sole owner of `flutter_onnxruntime`. `moodiary_native` is the only home for our own Kotlin / Swift code: every Flutter-to-native call is a pigeon API there, never an ad-hoc MethodChannel or code in `mobile/android` / `mobile/ios`. One pigeon file per feature, generating only the platforms it needs, all into one Kotlin package and one Swift module; each platform's error class comes from the first file that targets it (Kotlin and Swift: `html_clipboard.dart`), and every later file sets `includeErrorClass: false` for that platform.
+Package roles are each pubspec's `description`; layer = directory. `i18n/flutter` (slang) holds app translations. `moodiary_ml` is the sole owner of `flutter_onnxruntime`. `moodiary_native` is the home for our app-level Kotlin / Swift code (and `mhaptics` in `foundation` is `mui`'s dedicated tactile plugin, owned exclusively by `mui`): every Flutter-to-native call is a pigeon API there, never an ad-hoc MethodChannel or code in `mobile/android` / `mobile/ios`. One pigeon file per feature, generating only the platforms it needs, all into one Kotlin package and one Swift module; each platform's error class comes from the first file that targets it (in `moodiary_native`, Kotlin and Swift: `html_clipboard.dart`), and every later file sets `includeErrorClass: false` for that platform.
 
 Paths are relative to the repository root unless stated otherwise.
 
@@ -116,6 +116,7 @@ Routes carry no path or query parameters, because the app never targets the web.
 - Read fonts, color roles, density, radii and motion from `context.theme`; use `MuiTheme` for a local override.
 - Surfaces, overlays and non-pill controls (>4px) use G2 continuous corners via `MuiShape` (`RoundedSuperellipseBorder` / `ShapeDecoration`) and `MClip` (`ClipRSuperellipse`); circles, true pills (`StadiumBorder`) and micro-radii (<=4px) stay circular/stadium. Derive container radii from `theme.containerRadius(.group | .modal)`, control radii from `MuiRadius.forHeight(...)`, and nested inner radii concentrically with `MuiRadius.inside(outer, inset)` (reading the enclosing container's radius via `MuiRadius.of(context)` / `MSurface.radiusOf(context)` when inside `MSurface`, `MSheet`, `MPopover`, `MMenu`, `MListGroup` or `MGlassContainer`).
 - Density mode is the app's fixed component style (mobile touch, desktop pointer); every component still takes touch, mouse and keyboard, and live input only changes feedback (axes in [mui/AGENTS.md](packages/foundation/mui/AGENTS.md)).
+- Tactile feedback goes through `MHaptics` (controlled by `MuiApp.hapticsEnabled` / `MHapticsScope`, backed by `mhaptics` Android LRA / iOS Taptic Engine by default with a pluggable `MHapticsDriver`, silent on desktop and mouse input) instead of calling `HapticFeedback` directly.
 - Use `MField` for text input and search, with `errorText` for validation. The six-cell LAN PIN owns its hidden editor. Limit read-only selection to assistant messages, with one `MSelectionArea` per selectable message.
 - Use `MSheet` for forms and option lists, `MAlert` for confirmations, `MPopover` for anchored content, `MMenu` for actions and `MTooltip` for control hints. Use a toast for transient feedback. Build route pages with `MPage` and imperative routes with `MPageRoute`.
 - Business UI reads semantic tokens from `MuiColors`. `MuiAccent` offers only the 26 Radix presets, defaults to `gray`, and determines the paired gray scale. Raw Radix steps stay inside mui's theme engine and come from the official Radix 12-step tables. Accent and status solid fills and their contrast foregrounds use those values as-is. The high-contrast theme strengthens text and boundaries.

@@ -70,6 +70,7 @@ class _DemoState extends State<Demo> {
     builder: (context, value, _) => MuiApp(
       navigatorKey: rootNavigator,
       debugShowCheckedModeBanner: false,
+      hapticsEnabled: value.hapticsEnabled,
       locale: const Locale('zh'),
       supportedLocales: const [Locale('zh'), Locale('en')],
       theme: buildMuiTheme(

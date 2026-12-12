@@ -1,5 +1,4 @@
 import 'package:fast_image/fast_image.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
@@ -182,7 +181,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     _scope = scope;
     _pageCtl = PageController(initialPage: _pageForScope(scope));
     old.dispose();
-    HapticFeedback.selectionClick();
+    MHaptics.selection(context);
     setState(() {});
   }
 

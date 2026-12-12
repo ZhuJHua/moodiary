@@ -84,7 +84,19 @@ class _MSliderState extends State<MSlider> {
     if (widget.onChanged == null) _pressed = false;
   }
 
+  void _hapticForTransition(double previous, double next) {
+    final divisions = widget.divisions;
+    if (divisions != null) {
+      final prevIndex = ((previous - widget.min) / _range * divisions).round();
+      final nextIndex = ((next - widget.min) / _range * divisions).round();
+      if (prevIndex != nextIndex) MHaptics.tick(context);
+    } else if (next != previous && (next == widget.min || next == widget.max)) {
+      MHaptics.medium(context);
+    }
+  }
+
   void _commit(double value) {
+    _hapticForTransition(widget.value, value);
     widget.onChangeStart?.call(widget.value);
     widget.onChanged?.call(value);
     widget.onChangeEnd?.call(value);
@@ -255,7 +267,9 @@ class _MSliderState extends State<MSlider> {
         void update(Offset offset) {
           final value = at(offset);
           if (_dragValue == value) return;
+          final previous = _dragValue ?? widget.value;
           setState(() => _dragValue = value);
+          _hapticForTransition(previous, value);
           widget.onChanged?.call(value);
         }
 

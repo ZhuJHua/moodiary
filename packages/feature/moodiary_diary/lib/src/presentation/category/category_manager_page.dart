@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
@@ -116,7 +115,6 @@ class _CategoryManagerPageState extends ConsumerState<CategoryManagerPage> {
     ids.insert(newIndex, ids.removeAt(oldIndex));
     MoodiaryKVs.categoryOrder.getNotifierOr(const []).updateFromStorage(ids);
     MoodiaryKVs.categoryOrder.set(ids);
-    HapticFeedback.mediumImpact();
   }
 
   Future<void> _onAddCategory() async {

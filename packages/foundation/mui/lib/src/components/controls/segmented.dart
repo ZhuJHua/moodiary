@@ -84,7 +84,11 @@ class _MSegmentGroupState extends State<MSegmentGroup> {
       final target = available[next];
       target.requestFocus();
       if (widget._selectOnMove) {
-        (widget.children[_nodes.indexOf(target)] as MSegment).onTap?.call();
+        final segment = widget.children[_nodes.indexOf(target)] as MSegment;
+        if (segment.onTap != null) {
+          if (!segment.selected) MHaptics.selection(context);
+          segment.onTap!();
+        }
       }
     }
     return KeyEventResult.handled;
@@ -255,16 +259,22 @@ class MSegment extends StatelessWidget {
         ? colors.text
         : colors.textMuted;
     final selectedFill = single ? MColors.transparent : selectedColor(context);
+    final handleTap = onTap == null
+        ? null
+        : () {
+            if (!selected) MHaptics.selection(context);
+            onTap!();
+          };
     return Semantics(
       button: true,
       selected: selected,
       enabled: onTap != null,
       label: semanticLabel,
       excludeSemantics: true,
-      onTap: onTap,
+      onTap: handleTap,
       child: MInkWell(
         semanticButton: false,
-        onTap: onTap,
+        onTap: handleTap,
         enabled: onTap != null,
         focusNode: slot?.node,
         borderRadius: radius,

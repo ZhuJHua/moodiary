@@ -248,6 +248,7 @@ class _ReorderableGroupState<T extends Object>
 
   Drag? _start(int index, Offset position) {
     if (_drag != null || !mounted) return null;
+    MHaptics.medium(context);
     final stack = _stackBox;
     final heights = [
       for (final item in widget.items)
@@ -288,7 +289,10 @@ class _ReorderableGroupState<T extends Object>
     );
     _top.value = top;
     final target = drag.targetFor(top);
-    if (target != drag.target) setState(() => drag.target = target);
+    if (target != drag.target) {
+      MHaptics.selection(context);
+      setState(() => drag.target = target);
+    }
     _autoScroller?.startAutoScrollIfNecessary(
       stack.localToGlobal(Offset(0, top)) & Size(stack.size.width, drag.height),
     );
@@ -321,6 +325,7 @@ class _ReorderableGroupState<T extends Object>
   void _moveBy(int index, int delta) {
     final to = index + delta;
     if (_drag != null || to < 0 || to >= widget.items.length) return;
+    MHaptics.selection(context);
     widget.onReorder(index, to);
   }
 

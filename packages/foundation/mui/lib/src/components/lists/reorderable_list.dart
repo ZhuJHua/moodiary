@@ -40,6 +40,7 @@ class _MReorderableListState extends State<MReorderableList> {
     if (_moving || to < 0 || to >= widget.itemIds.length) return;
     final id = widget.itemIds[from];
     _moving = true;
+    MHaptics.selection(context);
     widget.onReorderItem(from, to);
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
@@ -57,7 +58,11 @@ class _MReorderableListState extends State<MReorderableList> {
     key: _listKey,
     padding: widget.padding,
     itemCount: widget.itemIds.length,
-    onReorderItem: widget.onReorderItem,
+    onReorderStart: (_) => MHaptics.medium(context),
+    onReorderItem: (oldIndex, newIndex) {
+      MHaptics.selection(context);
+      widget.onReorderItem(oldIndex, newIndex);
+    },
     proxyDecorator: (child, index, animation) => MouseRegion(
       cursor: SystemMouseCursors.grabbing,
       child: IgnorePointer(

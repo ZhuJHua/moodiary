@@ -79,16 +79,23 @@ class Toast {
   void success({String? message}) => _show(
     LucideIcons.circleCheck,
     (context) => message ?? context.muiL10n.toastSuccess,
+    haptic: MHapticType.success,
   );
 
   void error({String? message}) => _show(
     LucideIcons.circleAlert,
     (context) => message ?? context.muiL10n.toastError,
+    haptic: MHapticType.error,
   );
 
-  void _show(IconData icon, String Function(BuildContext) message) {
+  void _show(
+    IconData icon,
+    String Function(BuildContext) message, {
+    MHapticType? haptic,
+  }) {
     final context = _context;
     if (context == null) return;
+    if (haptic != null) MHaptics.trigger(context, haptic);
     MSnackbar.showToast(context, message: message(context), icon: icon);
   }
 

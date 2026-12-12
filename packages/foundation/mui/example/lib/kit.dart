@@ -13,6 +13,7 @@ class DemoSettings {
     this.density,
     this.textScale = 1,
     this.highContrast = false,
+    this.hapticsEnabled = true,
     this.textDirection = TextDirection.ltr,
   });
 
@@ -24,6 +25,7 @@ class DemoSettings {
   final MuiDensity? density;
   final double textScale;
   final bool highContrast;
+  final bool hapticsEnabled;
   final TextDirection textDirection;
 }
 

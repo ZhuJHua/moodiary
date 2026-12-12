@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'dart:ui' as ui show Vertices;
 
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 import 'package:moodiary_diary/src/presentation/graph/graph_scene.dart';
 import 'package:moodiary_diary/src/presentation/graph/graph_style.dart';
 import 'package:mui/mui.dart';
@@ -590,7 +589,7 @@ class _GraphCanvasState extends State<GraphCanvas>
           onScaleEnd: (d) => _startFling(d.velocity.pixelsPerSecond),
           onTapUp: (d) {
             final hit = _hitTest(d.localPosition);
-            if (hit != widget.selected) HapticFeedback.selectionClick();
+            if (hit != widget.selected) MHaptics.selection(context);
             widget.onSelect(hit);
           },
           child: RepaintBoundary(

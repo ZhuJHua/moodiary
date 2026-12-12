@@ -159,8 +159,8 @@ class MRefreshState extends State<MRefresh> {
     }
     if (!mounted || outcome == null) return;
     setState(() => _completeOutcome = outcome);
-    if (outcome.status == .error) unawaited(HapticFeedback.mediumImpact());
-    if (outcome.status == .success) unawaited(HapticFeedback.selectionClick());
+    if (outcome.status == .error) MHaptics.error(context);
+    if (outcome.status == .success) MHaptics.success(context);
     await Future<void>.delayed(
       MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -252,7 +252,7 @@ class MRefreshState extends State<MRefresh> {
                 }),
             onStateChanged: (change) {
               if (change.didChange(to: .armed)) {
-                unawaited(HapticFeedback.lightImpact());
+                MHaptics.light(context);
               }
               if (change.didChange(to: .idle)) {
                 _completeOutcome = null;

@@ -37,6 +37,11 @@ class MGlassNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final action = this.action;
+    void handleSelect(int index) {
+      if (index != selectedIndex) MHaptics.selection(context);
+      onDestinationSelected(index);
+    }
+
     if (usesLiquidGlass) {
       final tooltip = action?.tooltip;
       final colors = context.theme.colors;
@@ -55,7 +60,7 @@ class MGlassNavBar extends StatelessWidget {
               liquid.GlassTab(icon: destination.icon, label: destination.label),
           ],
           selectedIndex: selectedIndex,
-          onTabSelected: onDestinationSelected,
+          onTabSelected: handleSelect,
           extraButton: action == null
               ? null
               : liquid.GlassTabBarExtraButton(
@@ -82,7 +87,7 @@ class MGlassNavBar extends StatelessWidget {
     return _MGlassNavBarCommon(
       destinations: destinations,
       selectedIndex: selectedIndex,
-      onDestinationSelected: onDestinationSelected,
+      onDestinationSelected: handleSelect,
       action: action,
     );
   }

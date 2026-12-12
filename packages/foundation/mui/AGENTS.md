@@ -4,7 +4,7 @@ Rules for working inside `packages/foundation/mui`. What business UI uses is in 
 
 ## Theme
 
-- Mount `MuiApp` or `MuiApp.router` (which also mount `MInputScope` and `MWindowClassScope`). `buildMuiTheme()` creates `MuiThemeData` with `MuiColors` and typography. Use `MuiTheme` for a local override and `AnimatedMuiTheme` for an animated change.
+- Mount `MuiApp` or `MuiApp.router` (which also mount `MHapticsScope`, `MInputScope` and `MWindowClassScope`, configured via `hapticsEnabled` and `hapticsDriver`). `buildMuiTheme()` creates `MuiThemeData` with `MuiColors` and typography. Use `MuiTheme` for a local override and `AnimatedMuiTheme` for an animated change.
 - Surfaces, text and borders use the Radix gray scale paired with the accent (`gray`, `mauve`, `slate`, `sage`, `olive` or `sand`), with white light pages. Raw Radix steps stay inside the theme engine.
 - `MuiAccent` selects a Radix Themes preset and defaults to `gray`. Accent and status solid fills use official step 9 and the preset contrast foreground. Solid primary actions use `accent`/`onAccent`/`accentHover`/`accentPressed`. The `gray` preset uses Radix highContrast at every contrast level, with step 12 for the fill and step 1 for the foreground. Soft accent fills use a3/a4/a5 for every preset; selected chips and tags use `chipSelected`/`chipSelectedHover`/`chipSelectedPressed` with `onChipSelected` (solid under `gray`), and the switch's on-state thumb uses `switchThumb`. `lib/src/themes/color/radix_scales.dart` holds the hardcoded Radix Themes 3.3.0 12-step tables.
 
@@ -12,7 +12,7 @@ Rules for working inside `packages/foundation/mui`. What business UI uses is in 
 
 Internal layout under `lib/src/`:
 - `themes/` — Radix 12-step tables (`color/radix_scales.dart`), `MuiColors`, `MuiDensity`, `MuiTokens`, `MuiTypography`, `MuiTheme`.
-- `foundation/` — four-axis adaptive runtime (`input_mode`, `window_class`, `composing_text`, `shortcuts`, `back_gesture`).
+- `foundation/` — four-axis adaptive runtime (`input_mode`, `window_class`, `composing_text`, `shortcuts`, `back_gesture`) and semantic haptics (`haptics`).
 - `routes/` — `MPageRoute` and platform transitions.
 - `components/primitives/` — low-level interaction and layout building blocks (`shape`, `ink_well`, `button_surface`, `surface`, `divider`, `text`, `option_highlight`).
 - Non-pill rounded surfaces and clips (>4px) use G2 superellipses via `MuiShape` (`RoundedSuperellipseBorder` / `ShapeDecoration`), `MClip` (`ClipRSuperellipse`), and `@internal MSliverClipRSuperellipse` (never `Container(clipBehavior:)` with `ShapeDecoration`, and never `PhysicalModel`). Container shells publish their effective `BorderRadius` via `MuiRadiusScope` so descendants can compute concentric inner corners with `MuiRadius.of(context)` + `MuiRadius.inside`.
@@ -25,6 +25,7 @@ Internal layout under `lib/src/`:
 
 - `MField` includes IME composition protection. Wrap other text inputs that need it in `MComposingScope` and supply their live composition state.
 - Use `MInkWell` for hover, keyboard activation and the keyboard focus ring. Tappable controls expose button semantics by default. Set `semanticButton: false` when a parent supplies the role or the control has another role.
+- Internal controls trigger tactile feedback through `MHaptics` (never `HapticFeedback` directly); `MHaptics` defaults to `mhaptics` with a Flutter `HapticFeedback` fallback, respects nested `MHapticsScope` overrides, and suppresses triggers on desktop/web or mouse input via `MInputScope`.
 
 ## Adaptive axes
 

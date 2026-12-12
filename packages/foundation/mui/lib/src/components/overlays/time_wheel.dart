@@ -208,11 +208,13 @@ class _MTimeWheelState extends State<MTimeWheel> {
                 children: [
                   column(24, _ensureHours(), (hour) {
                     if (_pendingHour == null && hour != widget.hour) {
+                      MHaptics.tick(context);
                       widget.onChanged(hour, widget.minute);
                     }
                   }, alignment: .centerRight),
                   column(60, _ensureMinutes(), (minute) {
                     if (_pendingMinute == null && minute != widget.minute) {
+                      MHaptics.tick(context);
                       widget.onChanged(widget.hour, minute);
                     }
                   }, alignment: .centerLeft),

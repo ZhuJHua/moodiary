@@ -113,10 +113,12 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
     final action = widget.actions[index];
     final onPressed = action.onPressed;
     if (onPressed != null) {
+      if (action.isDestructive) MHaptics.heavy(context);
       onPressed();
       return;
     }
     if (action.onIntercept?.call() == false) return;
+    if (action.isDestructive) MHaptics.heavy(context);
     final route = ModalRoute.of(context);
     final submit = action.onSubmit;
     if (submit != null) {

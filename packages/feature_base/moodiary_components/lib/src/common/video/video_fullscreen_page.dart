@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/services.dart' show DeviceOrientation, HapticFeedback;
+import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -432,7 +432,7 @@ class _MVideoPlayerPageState extends ConsumerState<MVideoPlayerPage>
     _speedBeforeBoost = _player.settings.value.speed;
     _boost.value = true;
     _player.setSpeed(_kBoostSpeed);
-    HapticFeedback.lightImpact();
+    MHaptics.light(context);
   }
 
   void _endBoost() {

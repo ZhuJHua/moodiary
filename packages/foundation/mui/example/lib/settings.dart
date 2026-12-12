@@ -26,6 +26,7 @@ class _Settings extends StatelessWidget {
         MuiDensity? Function()? density,
         double? textScale,
         bool? highContrast,
+        bool? hapticsEnabled,
         TextDirection? textDirection,
       }) => settings.value = DemoSettings(
         brightness: brightness == null ? value.brightness : brightness(),
@@ -33,6 +34,7 @@ class _Settings extends StatelessWidget {
         density: density == null ? value.density : density(),
         textScale: textScale ?? value.textScale,
         highContrast: highContrast ?? value.highContrast,
+        hapticsEnabled: hapticsEnabled ?? value.hapticsEnabled,
         textDirection: textDirection ?? value.textDirection,
       );
       return Column(
@@ -89,6 +91,11 @@ class _Settings extends StatelessWidget {
             label: '高对比度（contrastLevel = 1）',
             value: value.highContrast,
             onChanged: (next) => set(highContrast: next),
+          ),
+          MSwitchField(
+            label: '触感反馈',
+            value: value.hapticsEnabled,
+            onChanged: (next) => set(hapticsEnabled: next),
           ),
           MSegmentedControl<TextDirection>(
             options: const [

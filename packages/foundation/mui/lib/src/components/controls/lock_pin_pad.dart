@@ -103,7 +103,8 @@ class _LockPinPadState extends State<LockPinPad>
   }
 
   void _reject() {
-    HapticFeedback.mediumImpact();
+    if (!mounted) return;
+    MHaptics.error(context);
     _shakeCtrl.forward(from: 0).whenComplete(() {
       if (mounted) _shakeCtrl.reverse();
     });
@@ -112,7 +113,7 @@ class _LockPinPadState extends State<LockPinPad>
 
   void _onDigit(String d) {
     if (!widget.enabled || _pin.length >= kPinLength) return;
-    HapticFeedback.selectionClick();
+    MHaptics.selection(context);
     setState(() => _pin += d);
     if (_pin.length == kPinLength) {
       final pin = _pin;
@@ -123,7 +124,7 @@ class _LockPinPadState extends State<LockPinPad>
   void _onBackspace() {
     if (!widget.enabled || _pin.isEmpty) return;
     _verification?.cancel();
-    HapticFeedback.selectionClick();
+    MHaptics.selection(context);
     setState(() => _pin = _pin.substring(0, _pin.length - 1));
   }
 

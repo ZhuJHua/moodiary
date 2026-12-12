@@ -166,6 +166,14 @@ class _DisplaySection extends ConsumerWidget {
           ),
           onTap: () => MoodPaletteSheet.show(context),
         ),
+        if (Platform.isAndroid || Platform.isIOS)
+          MListTile.switchTile(
+            title: context.l10n.app.hapticsTitle,
+            subtitle: context.l10n.app.hapticsSubtitle,
+            leading: _lead(context, LucideIcons.vibrate),
+            value: ref.watch(kvValueProvider(MoodiaryKVs.hapticsEnabled)),
+            onChanged: (v) => MoodiaryKVs.hapticsEnabled.set(v),
+          ),
       ],
     );
   }

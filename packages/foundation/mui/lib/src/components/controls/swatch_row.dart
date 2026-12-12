@@ -111,7 +111,12 @@ class _MSwatchRowState extends State<MSwatchRow> {
                     child: MInkWell(
                       borderRadius: radius,
                       focusNode: nodes[index],
-                      onTap: () => widget.onSelected(swatch),
+                      onTap: () {
+                        if (swatch.toARGB32() != selected.toARGB32()) {
+                          MHaptics.selection(context);
+                        }
+                        widget.onSelected(swatch);
+                      },
                       child: swatch.toARGB32() == selected.toARGB32()
                           ? Icon(
                               LucideIcons.check,

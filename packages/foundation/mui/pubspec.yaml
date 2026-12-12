@@ -21,6 +21,7 @@ dependencies:
   intl: 0.20.3 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   liquid_glass_widgets: 1.21.0
   lucide_icons_flutter: 4.0.3
+  mhaptics: 0.0.1
   skeletonizer: 3.0.0
   slang: 4.19.2 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   slang_flutter: 4.19.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml

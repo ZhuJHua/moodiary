@@ -110,6 +110,8 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get diarySettings => 'Entry preferences';
 	@override String get themeMode => 'Theme';
 	@override String get fontStyle => 'Font';
+	@override String get hapticsTitle => 'Haptic feedback';
+	@override String get hapticsSubtitle => 'Tactile feedback for controls and status changes';
 	@override String get sectionPrivacy => 'Privacy';
 	@override String get backgroundPrivacy => 'Hide content in the app switcher';
 	@override String get backgroundPrivacySubtitle => 'Blur the screen when the app goes to the background';

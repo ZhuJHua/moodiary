@@ -22,6 +22,8 @@ class MuiTestApp extends StatelessWidget {
     this.scrollBehavior,
     this.navigatorKey,
     this.navigatorObservers = const [],
+    this.hapticsEnabled = true,
+    this.hapticsDriver,
   });
 
   static Widget router({
@@ -64,6 +66,8 @@ class MuiTestApp extends StatelessWidget {
   final ScrollBehavior? scrollBehavior;
   final GlobalKey<NavigatorState>? navigatorKey;
   final List<NavigatorObserver> navigatorObservers;
+  final bool hapticsEnabled;
+  final MHapticsDriver? hapticsDriver;
 
   @override
   Widget build(BuildContext context) {
@@ -101,6 +105,8 @@ class MuiTestApp extends StatelessWidget {
       scrollBehavior: scrollBehavior,
       navigatorKey: navigatorKey,
       navigatorObservers: navigatorObservers,
+      hapticsEnabled: hapticsEnabled,
+      hapticsDriver: hapticsDriver,
     );
   }
 }

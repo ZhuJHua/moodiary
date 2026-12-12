@@ -315,4 +315,20 @@ void main() {
     expect(tester.element(root).theme.colors.background, isNot(intermediate));
     expectSystemBars();
   });
+
+  testWidgets('hapticsEnabled KV updates MHapticsScope on Moodiary', (
+    tester,
+  ) async {
+    await pumpApp(tester, const Text('page'));
+    final page = tester.element(find.text('page'));
+    expect(MHapticsScope.readEnabled(page), isTrue);
+
+    MoodiaryKVs.hapticsEnabled.set(false);
+    await tester.pump();
+    expect(MHapticsScope.readEnabled(page), isFalse);
+
+    MoodiaryKVs.hapticsEnabled.set(true);
+    await tester.pump();
+    expect(MHapticsScope.readEnabled(page), isTrue);
+  });
 }

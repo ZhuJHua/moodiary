@@ -216,6 +216,7 @@ class _CalendarState extends State<_Calendar> {
   }
 
   void _select(DateTime date) {
+    MHaptics.selection(context);
     setState(() {
       cursor = date;
       if (!widget.range ||
@@ -390,17 +391,25 @@ class _CalendarState extends State<_Calendar> {
     if (widget.range && (widget.initial != null || start != null)) {
       trailingAction = _QuietHeaderAction(
         label: strings.clearRange,
-        onTap: widget.initial != null
-            ? () => Navigator.pop(context, const MDateRangeResult(null))
-            : () => setState(() {
-                start = null;
-                end = null;
-              }),
+        onTap: () {
+          MHaptics.light(context);
+          if (widget.initial != null) {
+            Navigator.pop(context, const MDateRangeResult(null));
+          } else {
+            setState(() {
+              start = null;
+              end = null;
+            });
+          }
+        },
       );
     } else if (!widget.range && start != today && _allowed(today)) {
       trailingAction = _QuietHeaderAction(
         label: strings.today,
-        onTap: () => _jumpToday(today),
+        onTap: () {
+          MHaptics.light(context);
+          _jumpToday(today);
+        },
       );
     }
 
@@ -958,6 +967,7 @@ class _YearMonthPickerState extends State<_YearMonthPicker> {
                           hoverColor: selected ? colors.fillHover : colors.fill,
                           pressedColor: colors.fillPressed,
                           onTap: () {
+                            MHaptics.selection(context);
                             if (selected) {
                               widget.onSelect(_year, _bestMonthForYear(_year));
                             } else {
@@ -1055,7 +1065,12 @@ class _YearMonthPickerState extends State<_YearMonthPicker> {
       backgroundColor: active ? colors.accent : colors.fillSubtle,
       hoverColor: active ? colors.accentHover : colors.fill,
       pressedColor: active ? colors.accentPressed : colors.fillHover,
-      onTap: enabled ? () => widget.onSelect(_year, month) : null,
+      onTap: enabled
+          ? () {
+              MHaptics.selection(context);
+              widget.onSelect(_year, month);
+            }
+          : null,
       child: SizedBox(
         height: height,
         child: Center(

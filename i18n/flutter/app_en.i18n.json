@@ -51,6 +51,8 @@
   "diarySettings": "Entry preferences",
   "themeMode": "Theme",
   "fontStyle": "Font",
+  "hapticsTitle": "Haptic feedback",
+  "hapticsSubtitle": "Tactile feedback for controls and status changes",
   "sectionPrivacy": "Privacy",
   "backgroundPrivacy": "Hide content in the app switcher",
   "backgroundPrivacySubtitle": "Blur the screen when the app goes to the background",

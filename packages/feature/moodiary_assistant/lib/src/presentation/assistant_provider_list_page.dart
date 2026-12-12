@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_assistant/src/assistant_providers.dart';
 import 'package:moodiary_assistant/src/presentation/provider_logo.dart';
@@ -68,7 +67,6 @@ class _AssistantProviderListPageState
     final next = [..._providers];
     next.insert(newIndex, next.removeAt(oldIndex));
     setState(() => _providers = next);
-    HapticFeedback.mediumImpact();
     await _repo.reorderProviders([for (final p in next) p.id]);
   }
 

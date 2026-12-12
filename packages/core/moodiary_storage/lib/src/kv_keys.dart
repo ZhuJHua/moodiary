@@ -55,6 +55,8 @@ enum MoodiaryKVs<T extends Object> {
 
   themeMode<int>(defaultValue: 0),
 
+  hapticsEnabled<bool>(defaultValue: true),
+
   fontTheme<int>(defaultValue: 0),
 
   customFont<String>(defaultValue: ''),

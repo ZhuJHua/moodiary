@@ -6,6 +6,7 @@ export 'package:skeletonizer/skeletonizer.dart' show Skeleton, Bone;
 
 export 'src/components.dart';
 export 'src/foundation/composing_text.dart';
+export 'src/foundation/haptics.dart';
 export 'src/foundation/input_mode.dart';
 export 'src/foundation/offscreen_size.dart';
 export 'src/foundation/shortcuts.dart';

@@ -128,6 +128,7 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
       });
       binding.scheduleFrame();
     });
+    MHaptics.toggle(context, target);
     widget.onChanged!(target);
     binding.scheduleFrame();
   }
