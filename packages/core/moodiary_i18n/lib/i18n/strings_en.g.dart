@@ -775,6 +775,7 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get recycleTitle => 'Recycle bin';
 	@override String get recycleClear => 'Empty the bin';
 	@override String get recycleRestored => 'Restored';
+	@override String recycleRestorePartial({required Object restored, required Object failed}) => 'Restored ${restored}, ${failed} failed';
 	@override String get recycleRestoreFailed => 'Could not restore it';
 	@override String get recyclePurgeTitle => 'Delete for good?';
 	@override String get recyclePurgeMessage => 'This cannot be undone — the entry is gone for good.';

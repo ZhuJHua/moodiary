@@ -96,6 +96,7 @@ class DiaryController extends _$DiaryController
 
   late DiarySort _sort;
   Future<void>? _membership;
+  final _hiddenFromWindow = <String>{};
 
   @override
   FutureOr<DiaryListState> build({
@@ -103,6 +104,7 @@ class DiaryController extends _$DiaryController
     bool uncategorized = false,
     String? tagName,
   }) {
+    _hiddenFromWindow.clear();
     _repository = ref.watch(diaryRepositoryProvider);
     _sort = DiarySort.getType(
       ref.watch(kvValueProvider(MoodiaryKVs.homeSortMode)),
@@ -164,6 +166,7 @@ class DiaryController extends _$DiaryController
     required int limit,
     required int offset,
   }) async {
+    if (offset == 0) _hiddenFromWindow.clear();
     final operationRef = ref;
     final membership = _membership;
     if (membership != null) {
@@ -192,41 +195,99 @@ class DiaryController extends _$DiaryController
       return;
     }
     markPrefixMutated();
+    bool belongs(Diary d) =>
+        d.show &&
+        (tagName != null
+            ? d.tagIds.any(_tagIdsForName.contains)
+            : uncategorized
+            ? !_activeCategories.contains(d.categoryId)
+            : categoryId == null || d.categoryId == categoryId);
+    var restoredToWindow = false;
+    switch (event) {
+      case DiaryDeleted(:final id):
+        _hiddenFromWindow.remove(id);
+      case DiaryUpdated(:final diary) when !diary.show:
+        if (page.items.any((item) => item.id == diary.id)) {
+          _hiddenFromWindow.add(diary.id);
+        }
+      case DiaryUpdated(:final diary) when diary.show:
+        restoredToWindow = _hiddenFromWindow.remove(diary.id);
+      case DiaryCreated() || DiaryUpdated():
+        break;
+    }
     final items = _applyDiaryEvent(
       page.items,
       event,
-      belongs: (d) =>
-          d.show &&
-          (tagName != null
-              ? d.tagIds.any(_tagIdsForName.contains)
-              : uncategorized
-              ? !_activeCategories.contains(d.categoryId)
-              : categoryId == null || d.categoryId == categoryId),
+      belongs: belongs,
       idOf: (diary) => diary.id,
       project: diarySummaryFromDiary,
       compare: diarySummarySortComparator(page.sort),
-      mayHaveMore: page.hasMore,
+      mayHaveMore: page.hasMore && !restoredToWindow,
     );
+    // Any other visible diary excluded by the tail guard could fall before a
+    // hidden tail item; drop remembered IDs so restoring them cannot leave a gap.
+    switch (event) {
+      case (DiaryCreated(:final diary) || DiaryUpdated(:final diary))
+          when !restoredToWindow &&
+              belongs(diary) &&
+              !items.any((item) => item.id == diary.id):
+        _hiddenFromWindow.clear();
+      case DiaryDeleted() || DiaryCreated() || DiaryUpdated():
+        break;
+    }
     if (!identical(items, page.items)) {
       state = .data(page.copyWith(items: items));
     }
   }
 
-  Future<int> softDeleteByIds(Set<String> ids) async {
+  Future<List<String>> softDeleteByIds(Set<String> ids) async {
     final repository = _repository;
-    var count = 0;
+    final moved = <String>[];
     for (final id in ids) {
       try {
         final diary = await repository.getDiaryByBusinessId(id);
         if (diary == null || !diary.show) continue;
         await repository.setVisibility(diary, show: false);
-        count += 1;
+        moved.add(id);
       } catch (e, s) {
         logger.e('soft delete failed: $id', error: e, stackTrace: s);
       }
     }
-    return count;
+    return moved;
   }
+
+  Future<int> restoreByIds(Iterable<String> ids) async =>
+      (await restoreDiariesByIds(_repository, ids)).restored;
+}
+
+typedef RestoreBatchResult = ({int restored, int alreadyVisible, int failed});
+
+Future<RestoreBatchResult> restoreDiariesByIds(
+  DiaryRepository repository,
+  Iterable<String> ids,
+) async {
+  var restored = 0;
+  var alreadyVisible = 0;
+  var failed = 0;
+  for (final id in ids) {
+    try {
+      final diary = await repository.getDiaryByBusinessId(id);
+      if (diary == null) {
+        failed += 1;
+        continue;
+      }
+      if (diary.show) {
+        alreadyVisible += 1;
+        continue;
+      }
+      await repository.setVisibility(diary, show: true);
+      restored += 1;
+    } catch (e, s) {
+      failed += 1;
+      logger.e('restore diary failed: $id', error: e, stackTrace: s);
+    }
+  }
+  return (restored: restored, alreadyVisible: alreadyVisible, failed: failed);
 }
 
 @riverpod

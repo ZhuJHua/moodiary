@@ -16,6 +16,7 @@ class DiaryManagerPage extends ConsumerStatefulWidget {
 class _DiaryManagerPageState extends ConsumerState<DiaryManagerPage> {
   String? _categoryFilter;
   final _selected = <String>{};
+  bool _deleting = false;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +36,7 @@ class _DiaryManagerPageState extends ConsumerState<DiaryManagerPage> {
             MIconButton(
               tooltip: context.l10n.diary.managerBatchRecycle,
               icon: const Icon(LucideIcons.trash2),
-              onPressed: () => _onBatchSoftDelete(provider),
+              onPressed: _deleting ? null : () => _onBatchSoftDelete(provider),
             ),
         ],
       ),
@@ -96,20 +97,55 @@ class _DiaryManagerPageState extends ConsumerState<DiaryManagerPage> {
   }
 
   Future<void> _onBatchSoftDelete(DiaryControllerProvider provider) async {
+    if (_deleting) return;
     final picked = _selected.toSet();
-    final confirmed = await MAlert.confirm(
-      context,
-      title: l10n.diary.managerRecycleTitle,
-      message: l10n.diary.managerRecycleMessage(count: picked.length),
-      confirmLabel: l10n.diary.managerRecycleConfirm,
-      isDestructive: true,
-    );
-    if (!confirmed || !mounted) return;
-    final ok = await ref.read(provider.notifier).softDeleteByIds(picked);
+    if (picked.isEmpty) return;
+    final repository = ref.read(diaryRepositoryProvider);
+    setState(() => _deleting = true);
+    final List<String> moved;
+    try {
+      moved = await ref.read(provider.notifier).softDeleteByIds(picked);
+    } finally {
+      if (mounted) {
+        setState(() => _deleting = false);
+      } else {
+        _deleting = false;
+      }
+    }
     if (!mounted) return;
     setState(_selected.clear);
-    toast.success(
-      message: l10n.diary.managerRecycled(done: ok, total: picked.length),
+    if (moved.isEmpty) {
+      toast.info(
+        message: l10n.diary.managerRecycled(done: 0, total: picked.length),
+      );
+      return;
+    }
+    MSnackbar.show(
+      context,
+      message: l10n.diary.managerRecycled(
+        done: moved.length,
+        total: picked.length,
+      ),
+      icon: LucideIcons.trash2,
+      action: MSnackbarAction(
+        label: context.l10n.common.undo,
+        onPressed: () async {
+          final result = await restoreDiariesByIds(repository, moved);
+          if (result.failed == 0 &&
+              (result.restored > 0 || result.alreadyVisible > 0)) {
+            toast.success(message: l10n.diary.recycleRestored);
+          } else if (result.restored > 0) {
+            toast.error(
+              message: l10n.diary.recycleRestorePartial(
+                restored: result.restored,
+                failed: result.failed,
+              ),
+            );
+          } else {
+            toast.error(message: l10n.diary.recycleRestoreFailed);
+          }
+        },
+      ),
     );
   }
 }
