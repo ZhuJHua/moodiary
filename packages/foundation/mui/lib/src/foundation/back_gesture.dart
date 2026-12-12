@@ -1,20 +1,20 @@
 import 'package:flutter/services.dart' show PredictiveBackEvent;
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:mui/src/themes/theme.dart';
 import 'package:mui/src/themes/tokens.dart';
 
-const Duration kMuiCloseDuration = Duration(milliseconds: 220);
+const Duration _kMuiCloseDuration = Duration(milliseconds: 220);
 
 const double _kDropFloorMs = 70;
 
-Duration muiDropDuration(double distance) {
-  final full = kMuiCloseDuration.inMilliseconds.toDouble();
+Duration _muiDropDuration(double distance) {
+  final full = _kMuiCloseDuration.inMilliseconds.toDouble();
   final ms = (full * distance).clamp(_kDropFloorMs, full);
   return Duration(milliseconds: ms.round());
 }
 
-class MuiBackGesture {
-  MuiBackGesture(
+class _MuiBackGesture {
+  _MuiBackGesture(
     this.route,
     this.motion,
     TickerProvider vsync, {
@@ -91,7 +91,7 @@ class MuiBackGesture {
     _dropping = true;
     _drop.animateTo(
       target,
-      duration: muiDropDuration((target - from).abs()),
+      duration: _muiDropDuration((target - from).abs()),
       curve: _settleCurve,
     );
   }
@@ -155,7 +155,7 @@ class MPredictiveBack extends StatefulWidget {
 
 class _MPredictiveBackState extends State<MPredictiveBack>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
-  MuiBackGesture? _gesture;
+  _MuiBackGesture? _gesture;
 
   double _from = 1;
 
@@ -171,7 +171,7 @@ class _MPredictiveBackState extends State<MPredictiveBack>
     final route = widget.route ?? ModalRoute.of<dynamic>(context);
     if (route == null || route == _gesture?.route) return;
     _gesture?.dispose();
-    _gesture = MuiBackGesture(
+    _gesture = _MuiBackGesture(
       route,
       widget.motion ?? context.theme.motion,
       this,

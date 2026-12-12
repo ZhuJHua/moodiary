@@ -1,11 +1,15 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
 class PlatformService {
-  static final PlatformService _instance = ._internal();
+  static PlatformService _instance = ._internal();
 
   factory PlatformService.get() => _instance;
+
+  @visibleForTesting
+  static void resetForTesting() => _instance = ._internal();
 
   PlatformService._internal();
 

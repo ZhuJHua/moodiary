@@ -38,6 +38,14 @@ void main() {
     });
   });
 
+  test('旧 SharedPreferences 的强调色键原样进入 MMKV，供启动迁移使用', () {
+    final source = MemoryKVSource()
+      ..data.addAll({'themeAccentMode': 2, 'themeAccentColor': 0xFF2E59A7});
+    final target = MemoryKVStorage();
+    LegacyPrefsKVSource.copyLegacyAccent(source, target);
+    expect(target.data, source.data);
+  });
+
   test('每个 KV 的值类型都在后端支持的五种之内', () {
     const supported = {'int', 'bool', 'double', 'String', 'List<String>'};
     for (final kv in MoodiaryKVs.values) {

@@ -14,8 +14,8 @@ class RouteErrorPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final l10n = context.l10n;
-    return Scaffold(
-      appBar: AppBar(),
+    return MScaffold(
+      appBar: const MAppBar(),
       body: Center(
         child: Padding(
           padding: const .symmetric(horizontal: 24),
@@ -25,31 +25,31 @@ class RouteErrorPage extends StatelessWidget {
               Icon(
                 LucideIcons.compass,
                 size: 48,
-                color: theme.colors.onSurfaceVariant,
+                color: theme.colors.textMuted,
               ),
               const Gap(16),
               Text(
                 l10n.app.routeErrorTitle,
-                style: theme.typography.titleMedium.emphasized.onSurface,
+                style: theme.typography.titleMedium.emphasized.text,
               ),
               const Gap(8),
               Text(
                 uri.toString(),
                 textAlign: .center,
-                style: theme.typography.bodySmall.onSurfaceVariant,
+                style: theme.typography.bodySmall.textMuted,
               ),
               if (kDebugMode && error != null) ...[
                 const Gap(8),
                 Text(
                   '$error',
                   textAlign: .center,
-                  style: theme.typography.bodySmall.error,
+                  style: theme.typography.bodySmall.dangerText,
                 ),
               ],
               const Gap(24),
-              FilledButton(
+              MButton(
+                label: l10n.app.routeErrorBackHome,
                 onPressed: () => const DiaryHomeRoute().go(context),
-                child: Text(l10n.app.routeErrorBackHome),
               ),
             ],
           ),

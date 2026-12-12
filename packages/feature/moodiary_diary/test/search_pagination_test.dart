@@ -36,6 +36,36 @@ void main() {
     );
   });
 
+  test('custom same-day searches stop at the next local midnight', () async {
+    final repository = container.read(diaryRepositoryProvider);
+    final controller = container.read(diarySearchControllerProvider.notifier);
+    await controller.search('苹果');
+    for (final day in [DateTime(2024, 3, 10), DateTime(2024, 11, 3)]) {
+      final next = DateTime(day.year, day.month, day.day + 1);
+      for (final instant in [
+        day.subtract(const Duration(minutes: 1)),
+        day,
+        next.subtract(const Duration(minutes: 1)),
+        next,
+      ]) {
+        await repository.insertADiary(
+          Diary.empty(type: .tiptap).copyWith(
+            time: instant,
+            contentText: '苹果',
+            content: TiptapContent.wrapPlainText('苹果'),
+          ),
+        );
+      }
+      await controller.setCustomRange(day, day);
+      final state = container.read(diarySearchControllerProvider);
+      expect(
+        state.results.map((hit) => hit.diary.time.toLocal()),
+        unorderedEquals([day, next.subtract(const Duration(minutes: 1))]),
+      );
+      expect((state.customStart, state.customEnd), (day, day));
+    }
+  });
+
   test('换查询会作废在途的 loadMore，不会把分页卡死', () async {
     final controller = container.read(diarySearchControllerProvider.notifier);
     await controller.search('苹果');

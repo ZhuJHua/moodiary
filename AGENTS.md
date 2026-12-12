@@ -29,7 +29,7 @@ fvm dart tool/task.dart build-apk -- --flavor alpha --release
 fvm dart tool/task.dart build-runner   # whole workspace
 fvm dart tool/task.dart gen-rust       # regenerate Rust FFI bindings after touching rust/src/api
 fvm dart tool/task.dart i18n           # slang codegen after editing i18n/flutter
-fvm dart tool/task.dart pigeon         # moodiary_native bindings after editing its pigeons/*.dart
+fvm dart tool/task.dart pigeon         # pigeon bindings after editing moodiary_native / mhaptics pigeons/*.dart
 fvm dart tool/task.dart migrations     # drift schema snapshot + step-by-step migration codegen, after bumping schemaVersion
 fvm dart tool/task.dart gen            # gen-rust + i18n + pigeon
 
@@ -50,7 +50,7 @@ For full verification, use `test --all` alongside the analysis and Rust commands
 
 **Tests are one process**: one `flutter test` at the repo root over the affected packages' `test/` dirs, so hooks and the frontend compiler run once, not once per package.
 
-- The root dev-depends on `moodiary_data` (to pull `sqlite3_simple` / `sqlite3_vec` into the hook tree) and `mui` (to pull `material_ui` shaders and `mui` test assets into `build/unit_test_assets`): hooks and test assets only build for the cwd package's deps.
+- The root dev-depends on `moodiary_data` (to pull `sqlite3_simple` / `sqlite3_vec` into the hook tree) and `mui` (to pull its test assets into `build/unit_test_assets`): hooks and test assets only build for the cwd package's deps.
 - cwd is the repo root, so tests read repo files through `repoRoot` (`moodiary_lint/testing.dart`), never a relative path, and write only into their own `createTempSync` directory.
 
 **Melos**: `melos bootstrap` (`fvm dart run melos bs`) syncs shared dependencies and SDK constraints from `melos.command.bootstrap` in the root `pubspec.yaml`, runs `pub get`, and regenerates IDE module files; it runs no codegen. `melos list` / `melos run <script> --category <layer>` filter by layer.
@@ -63,7 +63,7 @@ Keep dependency versions pinned; match shared native pins across packages.
 
 ### Layout notes
 
-Package roles are each pubspec's `description`; layer = directory. `i18n/flutter` (slang) holds app translations. `moodiary_ml` is the sole owner of `flutter_onnxruntime`. `moodiary_native` is the only home for our own Kotlin / Swift code: every Flutter-to-native call is a pigeon API there, never an ad-hoc MethodChannel or code in `mobile/android` / `mobile/ios`. One pigeon file per feature, generating only the platforms it needs, all into one Kotlin package and one Swift module; each platform's error class comes from the first file that targets it (Kotlin and Swift: `html_clipboard.dart`), and every later file sets `includeErrorClass: false` for that platform.
+Package roles are each pubspec's `description`; layer = directory. `i18n/flutter` (slang) holds app translations. `moodiary_ml` is the sole owner of `flutter_onnxruntime`. `moodiary_native` is the home for our app-level Kotlin / Swift code (and `mhaptics` in `foundation` is `mui`'s dedicated tactile plugin, owned exclusively by `mui`): every Flutter-to-native call is a pigeon API there, never an ad-hoc MethodChannel or code in `mobile/android` / `mobile/ios`. One pigeon file per feature, generating only the platforms it needs, all into one Kotlin package and one Swift module; each platform's error class comes from the first file that targets it (in `moodiary_native`, Kotlin and Swift: `html_clipboard.dart`), and every later file sets `includeErrorClass: false` for that platform.
 
 Paths are relative to the repository root unless stated otherwise.
 
@@ -88,7 +88,7 @@ Within `core` and `feature_base`, dependencies may only point to an earlier tier
 
 ### Package barrels: bare exports, visibility in the file
 
-A barrel exports whole `src/` files without `show`. Anything a file does not need to share gets a `_` prefix; a symbol other files in the package use but nobody outside should is `@internal` plus a `hide` on the barrel (the analyzer demands the hide); a symbol only tests use is `@visibleForTesting`. `show` stays only where a file's public surface cannot be trimmed: FRB `frb_generated.dart`, third-party re-exports (`dynamic_color`, `re_highlight`) and the picker skin.
+A barrel exports whole `src/` files without `show`. Anything a file does not need to share gets a `_` prefix; a symbol other files in the package use but nobody outside should is `@internal` plus a `hide` on the barrel (the analyzer demands the hide); a symbol only tests use is `@visibleForTesting`. `show` stays only where a file's public surface cannot be trimmed: FRB `frb_generated.dart`, third-party re-exports (`re_highlight`) and the picker skin.
 
 ### Routing: go_router, parameters via `extra`
 
@@ -110,11 +110,19 @@ Routes carry no path or query parameters, because the app never targets the web.
 - **Handwritten `sealed class` (with `final class` leaves)**: use for exhaustive state machines, unions with polymorphic methods, or transient stream events / result unions that do not need `copyWith` or value equality; use `@freezed sealed class` when value equality + `copyWith` are needed.
 - **Keep handwritten / non-Freezed**: zero-codegen foundation packages (`mui`, `flutter_tiptap`), subclassable base classes (`PagedList<T>`), imperative controllers (`ChangeNotifier` / `ValueNotifier`), GPU or typed-data caches, release-validated constructors, and compact wire JSON.
 
-### mui: a supplement to material, not a replacement
+### mui: the widgets-layer component library (internals in [mui/AGENTS.md](packages/foundation/mui/AGENTS.md))
 
-- material is exported only through `package:mui/mui.dart`; business code imports mui, never material. `tool/check_layers.dart` guards it; the allowlist has one entry (`picker_theme.dart`, wechat_assets_picker needs a legacy ThemeData).
-- Use material_ui directly when it suffices; add to mui only when it does not, with an `M` prefix.
-- `ColorScheme` / `TextTheme` are the sources of truth; `buildMuiTheme()` is the only place that constructs `ThemeData`. Access via `context.theme.typography.titleSmall.emphasized.primary`; what `ThemeData` cannot hold goes in `MuiTokens` (token tables, `onMedia`, `success`, `MuiFontConfig` for variable-font weights).
+- Business UI imports `package:mui/mui.dart` for components and Flutter widgets. mui and the app import neither Material nor Cupertino; `tool/check_layers.dart` enforces it (`flutter_tiptap` keeps Cupertino's selection controls). Third-party packages that draw Material themselves get their colors from our side: `AssistantMarkdown` sets every gpt_markdown color, the picker delegate overrides wechat_assets_picker's theme, and `PickerScope` supplies the strings it reads. Use `MuiTestApp` from `package:mui/testing.dart` for widget tests.
+- Read fonts, color roles, density, radii and motion from `context.theme`; use `MuiTheme` for a local override.
+- Surfaces, overlays and non-pill controls (>4px) use G2 continuous corners via `MuiShape` (`RoundedSuperellipseBorder` / `ShapeDecoration`) and `MClip` (`ClipRSuperellipse`); circles, true pills (`StadiumBorder`) and micro-radii (<=4px) stay circular/stadium. Derive container radii from `theme.containerRadius(.group | .modal)`, control radii from `MuiRadius.forHeight(...)`, and nested inner radii concentrically with `MuiRadius.inside(outer, inset)` (reading the enclosing container's radius via `MuiRadius.of(context)` / `MSurface.radiusOf(context)` when inside `MSurface`, `MSheet`, `MPopover`, `MMenu`, `MListGroup` or `MGlassContainer`).
+- Density mode is the app's fixed component style (mobile touch, desktop pointer); every component still takes touch, mouse and keyboard, and live input only changes feedback (axes in [mui/AGENTS.md](packages/foundation/mui/AGENTS.md)).
+- Tactile feedback goes through `MHaptics` (controlled by `MuiApp.hapticsEnabled` / `MHapticsScope`, backed by `mhaptics` Android LRA / iOS Taptic Engine by default with a pluggable `MHapticsDriver`, silent on desktop and mouse input) instead of calling `HapticFeedback` directly.
+- Use `MField` for text input and search, with `errorText` for validation. The six-cell LAN PIN owns its hidden editor. Limit read-only selection to assistant messages, with one `MSelectionArea` per selectable message.
+- Use `MSheet` for forms and multi-field flows, `MSelect` / `MListTile.select` for single-choice values, `MMenu` (with `MMenuHeader` / `MMenu.showBuilder` for grouped live selection) for anchored actions and value menus, `MAlert` for confirmations (at most 2 actions), `MPopover` for anchored custom panels, and `MTooltip` for control hints. Value selection menus (`MSelect`, `MListTile.select`, filter/sort/view menus) are text-only with a trailing `accentText` check mark (`MSelectOption` carries no `icon`); command/action `MMenu`s may use semantic verb icons consistently across a group, never decorative or repeated icons. Use `toast` (mounted via `MToastHost`) for passive feedback and `MSnackbar` for actionable/undoable feedback. Build route pages with `MPage` and imperative routes with `MPageRoute`.
+- Business UI reads semantic tokens from `MuiColors`. `MuiAccent` offers only the 26 Radix presets, defaults to `gray`, and determines the paired gray scale. Raw Radix steps stay inside mui's theme engine and come from the official Radix 12-step tables. Accent and status solid fills and their contrast foregrounds use those values as-is. The high-contrast theme strengthens text and boundaries.
+- Use `background` for pages, `fillSubtle` for low surfaces, `fillTint` for faint neutral tints, and `fill`/`fillHover`/`fillPressed` for gray controls at rest, on hover and on press. Use `selected`/`onSelected` for neutral selection such as navigation, and `thumb` for the segmented control thumb. Use `raised` for floating surfaces, `divider` for separators, and `border`/`borderHover` for control and surface outlines. Use `textMuted` for secondary text and icons, and `text` at `states.disabledOpacity` for disabled content.
+- Use `accent`/`accentHover`/`accentPressed` with `onAccent` for solid primary actions, `accentSoft`/`accentSoftHover`/`accentSoftPressed` with `onAccentSoft` for secondary soft fills and search matches, `accentSoftSubtle` for faint accent tints, and `accentBorder`/`accentBorderHover` for accent outlines. Selected chips and tags use `chipSelected`/`chipSelectedHover`/`chipSelectedPressed` with `onChipSelected` (soft for colored presets, solid under `gray`), and the switch's on-state thumb uses `switchThumb`. Use accent for progress and selected or on states in controls such as chips and switches. Tool icons, desktop sidebar/rail navigation, unselected controls and inputs use gray; the mobile bottom tab bar (`MGlassNavBar`) keeps a neutral `selected` pill while tinting its active tab icon/label and primary action with `accentText`. Menu highlights use soft neutral fills (`fill` for selected / open submenu, `fillHover` for active hover or keyboard focus, and `danger.subtle` for destructive rows) with normal foreground text and an `accentText` check mark. Use `accentText` for links and emphasized text, `focus` for focus rings, and `selection` for text selection. The component that owns an interactive background supplies its rest, hover and pressed fills. Neutral ghost controls use `fill` on hover and `fillHover` on press. Reserve explicit interaction overlays for media and custom colors.
+- `colors.status(...)` exposes fixed Radix red (danger), grass (success), amber (warning) and blue (info), each with `solid`, `solidHover`, `solidPressed`, `onSolid`, `subtle`, `subtleHover`, `subtlePressed`, `onSubtle`, `text` and `border`. Heatmaps use `chartLow` and `chartHigh` as endpoints, and graph edges use `chartIncoming` and `chartOutgoing`.
 - mui has zero `moodiary_*` deps and ships its own slang strings.
 
 ### i18n: slang, not gen-l10n (both modes in [moodiary_i18n/AGENTS.md](packages/core/moodiary_i18n/AGENTS.md))
@@ -157,6 +165,6 @@ Principle: split freely, never duplicate dependencies. http / sync / llm share o
 - Use FRB for the in-repo native libraries.
 - New iOS native frameworks need a required-reason check; `mobile/ios/scripts/embed_framework_privacy_manifests.sh` writes manifests from `mobile/ios/PrivacyManifests/` (`fast*` get `rust.xcprivacy` automatically; add any other framework to the script).
 - No `[workspace.dependencies]`: the same crate is pinned per package, and `tool/check_generated.dart` fails on drift across Cargo.toml, toolchain channel and FRB / ffigen pins.
-- The license manifest `mobile/assets/licenses/third_party.json` is generated at build time by `mobile/hook/build.dart`; local machines and CI need `cargo-about` 0.9.2. It scans the in-repo crates and merges the root `third_party.json` shipped by each package in `_externalLicensePackages` (`sqlite3_simple`, `sqlite3_vec` — vendored C/C++ that cargo-about cannot see), resolved through `.dart_tool/package_config.json`.
+- The license manifest `mobile/assets/licenses/third_party.json` is generated at build time by `mobile/hook/build.dart`; local machines and CI need `cargo-about` 0.9.2. It scans the in-repo crates and merges the root `third_party.json` shipped by each package in `_externalLicensePackages` (`sqlite3_simple`, `sqlite3_vec`, `flutter_tiptap` and `mui`), resolved through `.dart_tool/package_config.json`.
 - Keep zip handling in Rust; LAN archives use entry-level AES-256 encryption.
 - `lanProtoVersion` is 5: `lan_receiver._admit` requires the `x-moodiary-proto` header to equal 5.

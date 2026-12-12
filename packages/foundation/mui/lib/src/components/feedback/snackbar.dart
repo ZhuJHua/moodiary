@@ -1,0 +1,891 @@
+import 'dart:collection';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show internal;
+import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:mui/mui.dart';
+
+class MSnackbarAction {
+  const MSnackbarAction({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+}
+
+class MSnackbarHost extends StatefulWidget {
+  const MSnackbarHost({
+    super.key,
+    required this.child,
+    this.bottomInset = 0,
+    this.obscured = false,
+  });
+
+  final Widget child;
+  final double bottomInset;
+  final bool obscured;
+
+  @override
+  State<MSnackbarHost> createState() => _MSnackbarHostState();
+}
+
+final class _ToastSlot {
+  _ToastSlot({required this.builder});
+
+  final Widget Function(bool compact) builder;
+}
+
+final class _SnackbarSlot {
+  _SnackbarSlot({
+    required this.builder,
+    required this.hasAction,
+    required this.bottom,
+  });
+
+  final Widget Function() builder;
+  final bool hasAction;
+  final double? bottom;
+}
+
+class _MSnackbarHostState extends State<MSnackbarHost> {
+  final _portal = OverlayPortalController();
+  final _pending = Queue<_SnackbarSlot>();
+  _ToastSlot? _toast;
+  _SnackbarSlot? _snackbar;
+
+  void showToast(_ToastSlot toast) {
+    _toast = toast;
+    _syncPortal();
+  }
+
+  void removeToast(_ToastSlot toast) {
+    if (_toast != toast) return;
+    _toast = null;
+    _syncPortal();
+  }
+
+  void showSnackbar(_SnackbarSlot snackbar) {
+    if (!snackbar.hasAction &&
+        ((_snackbar?.hasAction ?? false) || _pending.isNotEmpty)) {
+      _pending.add(snackbar);
+      return;
+    }
+    _snackbar = snackbar;
+    _syncPortal();
+  }
+
+  void removeSnackbar(_SnackbarSlot snackbar) {
+    if (_snackbar != snackbar) {
+      _pending.remove(snackbar);
+      return;
+    }
+    if (_pending.isEmpty) {
+      _snackbar = null;
+    } else {
+      _snackbar = _pending.removeFirst();
+    }
+    _syncPortal();
+  }
+
+  void _syncPortal() {
+    if (_toast == null && _snackbar == null) {
+      _portal.hide();
+    } else if (_portal.isShowing) {
+      setState(() {});
+    } else {
+      _portal.show();
+    }
+  }
+
+  Widget _buildOverlay(BuildContext context) {
+    final theme = context.theme;
+    final padding = MediaQuery.paddingOf(context);
+    final viewInsets = MediaQuery.viewInsetsOf(context);
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    final compact = MWindowClass.of(context) == MWindowClass.compact;
+    final toast = _toast;
+    final snackbar = _snackbar;
+
+    final List<Widget> children;
+    if (compact) {
+      children = [
+        if (toast != null)
+          Positioned(
+            top: viewPadding.top + 8,
+            left: viewPadding.left + 16,
+            right: viewPadding.right + 16,
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: 1,
+              child: toast.builder(true),
+            ),
+          ),
+        if (snackbar != null)
+          Positioned(
+            left: viewPadding.left + theme.spacing.md,
+            right: viewPadding.right + theme.spacing.md,
+            bottom:
+                snackbar.bottom ??
+                (padding.bottom + viewInsets.bottom + widget.bottomInset + 12),
+            child: Align(
+              alignment: Alignment.center,
+              heightFactor: 1,
+              child: snackbar.builder(),
+            ),
+          ),
+      ];
+    } else {
+      final margin = theme.spacing.xl;
+      final clearance = math.max(viewInsets.bottom, viewPadding.bottom);
+      final bottom = snackbar?.bottom ?? (clearance + margin);
+      children = [
+        if (toast != null || snackbar != null)
+          Positioned(
+            left: viewPadding.left + margin,
+            right: viewPadding.right + margin,
+            bottom: bottom,
+            child: Align(
+              alignment: AlignmentDirectional.bottomEnd,
+              heightFactor: 1,
+              child: Column(
+                mainAxisSize: .min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 8,
+                children: [
+                  if (toast != null) toast.builder(false),
+                  if (snackbar != null) snackbar.builder(),
+                ],
+              ),
+            ),
+          ),
+      ];
+    }
+
+    return Positioned.fill(
+      child: Offstage(
+        offstage: widget.obscured,
+        child: Stack(children: children),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Overlay.wrap(
+    child: OverlayPortal(
+      controller: _portal,
+      overlayChildBuilder: _buildOverlay,
+      child: widget.child,
+    ),
+  );
+}
+
+abstract final class MSnackbar {
+  static _Handle<_SnackbarState>? _currentSnackbar;
+  static _Handle<_ToastState>? _currentToast;
+
+  static void dismiss(BuildContext context) {
+    final host = context.findAncestorStateOfType<_MSnackbarHostState>();
+    if (host == null) {
+      if (_currentSnackbar != null) {
+        _currentSnackbar!.call();
+      } else {
+        _currentToast?.call();
+      }
+    } else if (host._snackbar != null) {
+      host.removeSnackbar(host._snackbar!);
+    } else if (host._toast != null) {
+      host.removeToast(host._toast!);
+    }
+  }
+
+  /// Shows [message] and returns a callback that dismisses this snackbar.
+  /// A host queues ordinary messages while an action is available.
+  ///
+  /// A null [duration] keeps it until it is closed. [bottom] overrides the
+  /// host's clearance.
+  static VoidCallback show(
+    BuildContext context, {
+    required String message,
+    MSnackbarAction? action,
+    IconData? icon,
+    Duration? duration = const Duration(seconds: 5),
+    double? bottom,
+  }) {
+    final host = context.findAncestorStateOfType<_MSnackbarHostState>();
+    if (host == null) {
+      _currentSnackbar?.remove();
+      final overlay = Overlay.of(context, rootOverlay: true);
+      final themes = InheritedTheme.capture(from: context, to: overlay.context);
+      final handle = _Handle<_SnackbarState>(
+        onClear: (h) {
+          if (identical(_currentSnackbar, h)) _currentSnackbar = null;
+        },
+        onClose: (state) => state.close(),
+      );
+      handle.entry = OverlayEntry(
+        builder: (_) => themes.wrap(
+          _UnhostedSnackbar(
+            bottom: bottom,
+            child: _Snackbar(
+              key: handle.key,
+              message: message,
+              action: action,
+              icon: icon,
+              duration: duration,
+              onClosed: handle.remove,
+            ),
+          ),
+        ),
+      );
+      overlay.insert(handle.entry);
+      _currentSnackbar = handle;
+      return handle.call;
+    }
+
+    final key = GlobalKey<_SnackbarState>();
+    final themes = InheritedTheme.capture(from: context, to: host.context);
+    late final VoidCallback remove;
+    late final _SnackbarSlot slot;
+    slot = _SnackbarSlot(
+      hasAction: action != null,
+      bottom: bottom,
+      builder: () => themes.wrap(
+        _Snackbar(
+          key: key,
+          message: message,
+          action: action,
+          icon: icon,
+          duration: duration,
+          hosted: true,
+          onClosed: () => remove(),
+        ),
+      ),
+    );
+    remove = () => _deferIfBuilding(() {
+      if (host.mounted) host.removeSnackbar(slot);
+    });
+    host.showSnackbar(slot);
+    return remove;
+  }
+
+  @internal
+  static void showToast(
+    BuildContext context, {
+    required String message,
+    required IconData icon,
+    Color Function(MuiColors)? iconColor,
+  }) {
+    final host = context.findAncestorStateOfType<_MSnackbarHostState>();
+    if (host == null) {
+      _currentToast?.remove();
+      final overlay = Overlay.of(context, rootOverlay: true);
+      final themes = InheritedTheme.capture(from: context, to: overlay.context);
+      final handle = _Handle<_ToastState>(
+        onClear: (h) {
+          if (identical(_currentToast, h)) _currentToast = null;
+        },
+        onClose: (state) => state.close(),
+      );
+      handle.entry = OverlayEntry(
+        builder: (_) => themes.wrap(
+          _UnhostedToast(
+            builder: (compact) => _Toast(
+              key: handle.key,
+              message: message,
+              icon: icon,
+              iconColor: iconColor,
+              compact: compact,
+              onClosed: handle.remove,
+            ),
+          ),
+        ),
+      );
+      overlay.insert(handle.entry);
+      _currentToast = handle;
+      return;
+    }
+
+    final key = GlobalKey<_ToastState>();
+    final themes = InheritedTheme.capture(from: context, to: host.context);
+    late final VoidCallback remove;
+    late final _ToastSlot slot;
+    slot = _ToastSlot(
+      builder: (compact) => themes.wrap(
+        _Toast(
+          key: key,
+          message: message,
+          icon: icon,
+          iconColor: iconColor,
+          compact: compact,
+          onClosed: () => remove(),
+        ),
+      ),
+    );
+    remove = () => _deferIfBuilding(() {
+      if (host.mounted) host.removeToast(slot);
+    });
+    host.showToast(slot);
+  }
+}
+
+void _deferIfBuilding(VoidCallback callback) {
+  if (SchedulerBinding.instance.schedulerPhase ==
+      SchedulerPhase.persistentCallbacks) {
+    SchedulerBinding.instance.addPostFrameCallback((_) => callback());
+  } else {
+    callback();
+  }
+}
+
+class _Handle<T extends State> {
+  _Handle({required this.onClear, required this.onClose});
+
+  final key = GlobalKey<T>();
+  late final OverlayEntry entry;
+  final void Function(_Handle<T>) onClear;
+  final void Function(T) onClose;
+
+  void call() {
+    final state = key.currentState;
+    if (state != null) onClose(state);
+  }
+
+  void remove() {
+    if (entry.mounted) entry.remove();
+    onClear(this);
+  }
+}
+
+class _UnhostedSnackbar extends StatelessWidget {
+  const _UnhostedSnackbar({required this.bottom, required this.child});
+
+  final double? bottom;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final viewInsets = MediaQuery.viewInsetsOf(context);
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    final clearance = math.max(viewInsets.bottom, viewPadding.bottom);
+    return Positioned(
+      left: 12,
+      right: 12,
+      bottom: bottom ?? (clearance + 12),
+      child: Align(alignment: Alignment.center, heightFactor: 1, child: child),
+    );
+  }
+}
+
+class _UnhostedToast extends StatelessWidget {
+  const _UnhostedToast({required this.builder});
+
+  final Widget Function(bool compact) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    // Unhosted toasts stay top-center so they never overlap unhosted bottom
+    // snackbars at any window width.
+    return Positioned(
+      top: viewPadding.top + 8,
+      left: viewPadding.left + 16,
+      right: viewPadding.right + 16,
+      child: Align(
+        alignment: Alignment.topCenter,
+        heightFactor: 1,
+        child: builder(true),
+      ),
+    );
+  }
+}
+
+class _Toast extends StatefulWidget {
+  const _Toast({
+    super.key,
+    required this.message,
+    required this.icon,
+    required this.iconColor,
+    required this.compact,
+    required this.onClosed,
+  });
+
+  final String message;
+  final IconData icon;
+  final Color Function(MuiColors)? iconColor;
+  final bool compact;
+  final VoidCallback onClosed;
+
+  @override
+  State<_Toast> createState() => _ToastState();
+}
+
+class _ToastState extends State<_Toast> with TickerProviderStateMixin {
+  static const _duration = Duration(seconds: 3);
+
+  late final _appearance = AnimationController(vsync: this);
+  late final _countdown = AnimationController(vsync: this, duration: _duration)
+    ..addStatusListener((status) {
+      if (status == .completed) close();
+    });
+  bool _closing = false, _started = false;
+  int _holds = 0;
+  double _dragOffset = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.disableAnimationsOf(context);
+    final motion = context.theme.motion;
+    _appearance
+      ..duration = still ? Duration.zero : motion.enter
+      ..reverseDuration = still ? Duration.zero : motion.exit;
+    if (_started) return;
+    _started = true;
+    _appearance.forward();
+    _resume();
+  }
+
+  void _resume() {
+    if (!_closing) _countdown.forward();
+  }
+
+  void _hold() {
+    if (_holds++ > 0 || _closing) return;
+    _countdown.stop();
+  }
+
+  void _release() {
+    if (--_holds > 0 || _closing) return;
+    _resume();
+  }
+
+  void close() {
+    if (_closing || !mounted) return;
+    _closing = true;
+    _countdown.stop();
+    _appearance.reverse().whenComplete(widget.onClosed);
+  }
+
+  void _onVerticalDragUpdate(DragUpdateDetails details) {
+    if (_closing) return;
+    final delta = details.primaryDelta ?? 0;
+    final next = widget.compact
+        ? math.min(0.0, _dragOffset + delta)
+        : math.max(0.0, _dragOffset + delta);
+    if (next != _dragOffset) {
+      setState(() => _dragOffset = next);
+    }
+  }
+
+  void _onVerticalDragEnd(DragEndDetails details) {
+    if (_closing) return;
+    final velocity = details.primaryVelocity ?? 0;
+    final dismiss = widget.compact
+        ? _dragOffset <= -20 || velocity <= -200
+        : _dragOffset >= 20 || velocity >= 200;
+    if (dismiss) {
+      close();
+    } else if (_dragOffset != 0) {
+      setState(() => _dragOffset = 0);
+    }
+  }
+
+  void _onVerticalDragCancel() {
+    if (!_closing && _dragOffset != 0) {
+      setState(() => _dragOffset = 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _appearance.dispose();
+    _countdown.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final colors = theme.colors;
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final maxWidth = widget.compact ? math.max(0.0, viewportWidth - 32) : 360.0;
+    final iconColor = widget.iconColor?.call(colors) ?? colors.textMuted;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: AnimatedBuilder(
+        animation: _appearance,
+        builder: (context, child) {
+          final t = theme.motion.enterCurve.transform(_appearance.value);
+          final slide = widget.compact ? -(1 - t) * 14 : (1 - t) * 14;
+          final scale = 0.96 + 0.04 * t;
+          return Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, slide + _dragOffset),
+              child: Transform.scale(scale: scale, child: child),
+            ),
+          );
+        },
+        child: ExcludeFocus(
+          child: Semantics(
+            container: true,
+            liveRegion: true,
+            onTap: close,
+            onTapHint: context.muiL10n.close,
+            onDismiss: close,
+            child: Listener(
+              onPointerDown: (_) => _hold(),
+              onPointerUp: (_) => _release(),
+              onPointerCancel: (_) => _release(),
+              child: MouseRegion(
+                onEnter: (event) {
+                  if (event.kind != PointerDeviceKind.mouse) return;
+                  _hold();
+                },
+                onExit: (event) {
+                  if (event.kind != PointerDeviceKind.mouse) return;
+                  _release();
+                },
+                child: GestureDetector(
+                  excludeFromSemantics: true,
+                  behavior: HitTestBehavior.opaque,
+                  onTap: close,
+                  onLongPress: () {},
+                  onVerticalDragUpdate: _onVerticalDragUpdate,
+                  onVerticalDragEnd: _onVerticalDragEnd,
+                  onVerticalDragCancel: _onVerticalDragCancel,
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: colors.raised,
+                      shadows: theme.elevations.high,
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: colors.divider,
+                          width: theme.borders.hairline,
+                        ),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const .symmetric(horizontal: 14, vertical: 9),
+                      child: Row(
+                        mainAxisSize: .min,
+                        spacing: 8,
+                        children: [
+                          Icon(widget.icon, size: 16, color: iconColor),
+                          Flexible(
+                            child: Text(
+                              widget.message,
+                              maxLines: 2,
+                              overflow: .ellipsis,
+                              style: theme.typography.labelLarge.text,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Snackbar extends StatefulWidget {
+  const _Snackbar({
+    super.key,
+    required this.message,
+    required this.action,
+    required this.icon,
+    required this.duration,
+    this.hosted = false,
+    required this.onClosed,
+  });
+
+  final String message;
+  final MSnackbarAction? action;
+  final IconData? icon;
+  final Duration? duration;
+  final bool hosted;
+  final VoidCallback onClosed;
+
+  @override
+  State<_Snackbar> createState() => _SnackbarState();
+}
+
+class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
+  late final _appearance = AnimationController(vsync: this);
+  late final _countdown =
+      AnimationController(vsync: this, duration: widget.duration)
+        ..addStatusListener((status) {
+          if (status == .completed) close();
+        });
+  bool _closing = false, _started = false, _closeFocused = false;
+  int _holds = 0;
+  int _hoveringMice = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.disableAnimationsOf(context);
+    final motion = context.theme.motion;
+    _appearance
+      ..duration = still ? Duration.zero : motion.enter
+      ..reverseDuration = still ? Duration.zero : motion.exit;
+    if (_started) return;
+    _started = true;
+    _appearance.forward();
+    _resume();
+  }
+
+  void _resume() {
+    if (widget.duration != null && !_closing) _countdown.forward();
+  }
+
+  void _hold() {
+    if (_holds++ > 0 || _closing) return;
+    _countdown.stop();
+    setState(() {});
+  }
+
+  void _release() {
+    if (--_holds > 0 || _closing) return;
+    _resume();
+    setState(() {});
+  }
+
+  void close() {
+    if (_closing || !mounted) return;
+    _closing = true;
+    _countdown.stop();
+    _appearance.reverse().whenComplete(widget.onClosed);
+  }
+
+  void _act() {
+    close();
+    widget.action!.onPressed();
+  }
+
+  @override
+  void dispose() {
+    _appearance.dispose();
+    _countdown.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final colors = theme.colors;
+    final radius = theme.containerBorderRadius(.group);
+    const double inset = 4;
+    final controlHeight = theme.density.controlMd;
+    final action = widget.action;
+    final hosted = widget.hosted;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: 420,
+        minHeight: controlHeight + inset * 2,
+      ),
+      child: AnimatedBuilder(
+        animation: _appearance,
+        builder: (context, child) {
+          final t = theme.motion.enterCurve.transform(_appearance.value);
+          return Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, (1 - t) * 16),
+              child: child,
+            ),
+          );
+        },
+        child: ExcludeFocus(
+          excluding: widget.duration != null,
+          child: Semantics(
+            container: true,
+            liveRegion: true,
+            child: Listener(
+              onPointerDown: (_) => _hold(),
+              onPointerUp: (_) => _release(),
+              onPointerCancel: (_) => _release(),
+              child: MouseRegion(
+                onEnter: (event) {
+                  if (hosted) {
+                    if (event.kind != PointerDeviceKind.mouse) return;
+                    setState(() => _hoveringMice++);
+                  }
+                  _hold();
+                },
+                onExit: (event) {
+                  if (hosted) {
+                    if (event.kind != PointerDeviceKind.mouse) return;
+                    setState(() => _hoveringMice--);
+                  }
+                  _release();
+                },
+                child: DecoratedBox(
+                  decoration: MuiShape.decoration(
+                    color: colors.raised,
+                    borderRadius: radius,
+                    side: BorderSide(
+                      color: colors.divider,
+                      width: theme.borders.hairline,
+                    ),
+                    shadows: theme.elevations.high,
+                  ),
+                  child: MClip(
+                    borderRadius: radius,
+                    child: MuiRadiusScope(
+                      radius: radius,
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          16,
+                          inset,
+                          inset,
+                          inset,
+                        ),
+                        child: Row(
+                          spacing: 4,
+                          children: [
+                            if (widget.icon case final icon?)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 8,
+                                ),
+                                child: Icon(icon, size: 20, color: colors.text),
+                              ),
+                            Expanded(
+                              child: Text(
+                                widget.message,
+                                maxLines: 2,
+                                overflow: .ellipsis,
+                                style: theme.typography.bodyMedium.text,
+                              ),
+                            ),
+                            if (action != null)
+                              MInkWell(
+                                onTap: _act,
+                                backgroundColor: colors.fill,
+                                hoverColor: colors.fillHover,
+                                pressedColor: colors.fillPressed,
+                                borderRadius: MuiRadius.inside(radius, inset),
+                                child: Container(
+                                  constraints: BoxConstraints(
+                                    minHeight: controlHeight,
+                                  ),
+                                  alignment: .center,
+                                  padding: const .symmetric(horizontal: 12),
+                                  child: Text(
+                                    action.label,
+                                    style: theme
+                                        .typography
+                                        .labelLarge
+                                        .emphasized
+                                        .text,
+                                  ),
+                                ),
+                              ),
+                            _closeButton(context, controlHeight),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _closeButton(BuildContext context, double controlHeight) {
+    final colors = context.theme.colors;
+    final persistent = widget.duration == null;
+    final showIcon =
+        !widget.hosted ||
+        MInputScope.pointerKindOf(context) == MPointerKind.touch ||
+        _hoveringMice > 0 ||
+        _closeFocused;
+    final interactive = showIcon || persistent;
+    final indicator = SizedBox.square(
+      dimension: controlHeight,
+      child: Stack(
+        alignment: .center,
+        children: [
+          if (widget.action != null && widget.duration != null)
+            CustomPaint(
+              key: const Key('snackbar countdown ring'),
+              size: Size.square(controlHeight - 8),
+              painter: _CountdownRing(
+                progress: _countdown,
+                track: colors.divider,
+                color: _holds > 0 ? colors.border : colors.accent,
+              ),
+            ),
+          if (showIcon) Icon(LucideIcons.x, size: 16, color: colors.textMuted),
+        ],
+      ),
+    );
+    if (!interactive) return indicator;
+    return Semantics(
+      button: true,
+      label: context.muiL10n.close,
+      excludeSemantics: true,
+      onTap: close,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        includeSemantics: false,
+        onFocusChange: (focused) {
+          if (_closeFocused != focused) setState(() => _closeFocused = focused);
+        },
+        child: MInkWell(
+          semanticButton: false,
+          onTap: close,
+          shape: const CircleBorder(),
+          child: indicator,
+        ),
+      ),
+    );
+  }
+}
+
+class _CountdownRing extends CustomPainter {
+  _CountdownRing({
+    required this.progress,
+    required this.track,
+    required this.color,
+  }) : super(repaint: progress);
+
+  final Animation<double> progress;
+  final Color track, color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 2.0;
+    final rect = (Offset.zero & size).deflate(stroke / 2);
+    final paint = Paint()
+      ..style = .stroke
+      ..strokeWidth = stroke
+      ..strokeCap = .round;
+    canvas.drawOval(rect, paint..color = track);
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      math.pi * 2 * (1 - progress.value),
+      false,
+      paint..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CountdownRing old) =>
+      old.track != track || old.color != color;
+}

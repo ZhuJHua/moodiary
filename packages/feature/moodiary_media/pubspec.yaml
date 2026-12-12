@@ -34,4 +34,5 @@ dev_dependencies:
     sdk: flutter
   moodiary_lint: 0.0.1
   moodiary_platform: 0.0.1
+  mui: 0.0.1
   riverpod_generator: 4.0.10 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml

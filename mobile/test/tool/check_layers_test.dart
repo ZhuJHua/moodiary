@@ -20,6 +20,96 @@ void main() {
     ]);
   });
 
+  test(
+    'UI boundaries inspect imports, exports and conditional alternatives',
+    () {
+      const path = 'mobile/integration_test/sample.dart';
+      const source = """
+// import 'package:flutter/material.dart';
+export 'package:flutter/widgets.dart' if (dart.library.io) 'package:flutter/cupertino.dart';
+import 'package:material_ui/src/theme.dart' as m;
+export 'package:cupertino_ui/cupertino_ui.dart';
+""";
+      expect(layers.checkUiBoundary(source, path), [
+        '$path:2: package:flutter/cupertino.dart',
+        '$path:3: package:material_ui/src/theme.dart',
+        '$path:4: package:cupertino_ui/cupertino_ui.dart',
+      ]);
+    },
+  );
+
+  test(
+    'mui and the picker have no Material access, the editor has Cupertino',
+    () {
+      for (final path in [
+        'packages/foundation/mui/lib/src/themes/theme.dart',
+        'packages/foundation/mui/test/a.dart',
+        'mobile/lib/app/picker/picker_scope.dart',
+      ]) {
+        for (final uri in [
+          'package:flutter/material.dart',
+          'package:material_ui/material_ui.dart',
+          'package:cupertino_ui/cupertino_ui.dart',
+        ]) {
+          expect(layers.checkUiBoundary("import '$uri';", path), isNotEmpty);
+        }
+      }
+      expect(
+        layers.checkUiBoundary(
+          "import 'package:cupertino_ui/cupertino_ui.dart';",
+          'packages/foundation/flutter_tiptap/test/a.dart',
+        ),
+        isEmpty,
+      );
+    },
+  );
+
+  test('SDK localization imports may expose widgets and Cupertino strings', () {
+    const uri = 'package:flutter_localizations/flutter_localizations.dart';
+    const path = 'mobile/tool/example.dart';
+    for (final directive in [
+      "import '$uri';",
+      "export '$uri' show GlobalMaterialLocalizations;",
+    ]) {
+      expect(layers.checkUiBoundary(directive, path), isNotEmpty);
+    }
+    expect(
+      layers.checkUiBoundary(
+        "import '$uri' show GlobalWidgetsLocalizations, GlobalCupertinoLocalizations;",
+        path,
+      ),
+      isEmpty,
+    );
+    expect(
+      layers.checkUiBoundary(
+        "import '$uri';",
+        'mobile/lib/app/picker/picker_scope.dart',
+      ),
+      isEmpty,
+    );
+  });
+
+  test('business widgets use mui text, selection and dialog primitives', () {
+    const source =
+        'void build() { EditableText(); SelectableRegion(); RawDialogRoute(); }';
+    expect(layers.checkUiBoundary(source, 'mobile/lib/app.dart'), hasLength(3));
+    expect(
+      layers.checkUiBoundary(source, 'packages/foundation/mui/lib/src/a.dart'),
+      isEmpty,
+    );
+    expect(
+      layers.checkUiBoundary(source, 'mobile/test/app_test.dart'),
+      isEmpty,
+    );
+    expect(
+      layers.checkUiBoundary(
+        'final type = EditableText;',
+        'packages/feature/moodiary_sync/lib/src/presentation/widget/lan_widgets.dart',
+      ),
+      isEmpty,
+    );
+  });
+
   test('commented package URIs do not count as Dart dependency usage', () {
     expect(
       layers.referencedDartPkgsInSource(
@@ -126,4 +216,32 @@ void main() {
       );
     },
   );
+
+  test('business radius guard flags numeric literals > 2', () {
+    final violations = layers.businessRadiusViolations('sample.dart', '''
+void build(dynamic theme) {
+  BorderRadius.circular(12);
+  const BorderRadius.all(Radius.circular(16));
+  BoxDecoration(borderRadius: .circular(8));
+  BoxDecoration(borderRadius: .circular(999));
+  MuiShape.circular(12);
+  MClip.circular(radius: 14, child: child);
+  // Allowed micro-radii and semantic tokens:
+  BorderRadius.circular(0);
+  BoxDecoration(borderRadius: .circular(2));
+  BorderRadius.all(const Radius.circular(1.5));
+  BorderRadius.circular(theme.containerRadius(.group));
+  BorderRadius.circular(MuiRadius.forHeight(40));
+  MuiShape.circular(theme.radii.sm);
+  MClip.circular(radius: theme.containerRadius(.group), child: child);
+}
+''');
+    expect(violations, hasLength(6));
+    expect(violations[0], contains('sample.dart:2'));
+    expect(violations[1], contains('sample.dart:3'));
+    expect(violations[2], contains('sample.dart:4'));
+    expect(violations[3], contains('sample.dart:5'));
+    expect(violations[4], contains('sample.dart:6'));
+    expect(violations[5], contains('sample.dart:7'));
+  });
 }

@@ -1,6 +1,7 @@
+import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -307,17 +308,22 @@ Future<bool> resolveDecryptedRemote({
     title: l10n.sync.keyRemoteDecryptedTitle,
     message: l10n.sync.keyRemoteDecryptedMessage,
     icon: LucideIcons.lockKeyholeOpen,
+    showCloseButton: true,
     actionsLayout: .vertical,
     actions: [
+      if (!remoteClaimed)
+        MAction(
+          label: l10n.sync.keyRemoteDecryptedTurnOff,
+          value: .turnOff,
+          isDestructive: true,
+        ),
       if (keyfile != null && dek != null)
         MAction(
           label: l10n.sync.keyRemoteDecryptedEncrypt,
+          role: .confirm,
           value: .encrypt,
           isPrimary: true,
         ),
-      if (!remoteClaimed)
-        MAction(label: l10n.sync.keyRemoteDecryptedTurnOff, value: .turnOff),
-      MAction(label: l10n.sync.keyNotNow),
     ],
   );
   SyncKeyManager.markKeyConflict(id);
@@ -484,7 +490,7 @@ Future<bool> resetRemote({
   final logger = ref.read(syncLoggerProvider);
   final configured = await ref.read(configuredCloudBackendIdsProvider.future);
   if (!context.mounted || canPrompt?.call() == false) return false;
-  final result = await _showProgress<RemoteWipeReport>(
+  final result = await showKeyProgress<RemoteWipeReport>(
     context,
     title: l10n.sync.keyWiping,
     start: (onProgress) => RemoteWipe.run(
@@ -527,7 +533,7 @@ Future<ReCipherReport?> _runWithProgress(
   required SyncCipher to,
   bool finishIfDismissed = false,
 }) async {
-  final result = await _showProgress<ReCipherReport?>(
+  final result = await showKeyProgress<ReCipherReport?>(
     context,
     title: l10n.sync.keyProcessing,
     finishIfDismissed: finishIfDismissed,
@@ -552,96 +558,43 @@ Future<ReCipherReport?> _runWithProgress(
   return result.value;
 }
 
-Future<_ProgressResult<T>?> _showProgress<T>(
+@visibleForTesting
+Future<({T? value, String? error})?> showKeyProgress<T>(
   BuildContext context, {
   required String title,
   required Future<T> Function(ReCipherProgress onProgress) start,
   bool finishIfDismissed = false,
 }) async {
-  Future<T>? work;
-  final result = await showDialog<_ProgressResult<T>>(
-    context: context,
-    barrierDismissible: false,
-    useRootNavigator: true,
-    builder: (_) => _ProgressDialog<T>(
-      title: title,
-      start: (progress) => work ??= Future.sync(() => start(progress)),
-    ),
-  );
-  if (result != null || (work == null && !finishIfDismissed)) return result;
-  try {
-    return _ProgressResult(value: await (work ?? start((_, _, _) {})));
-  } catch (error) {
-    return _ProgressResult(error: error.toString());
-  }
-}
-
-class _ProgressDialog<T> extends StatefulWidget {
-  final String title;
-  final Future<T> Function(ReCipherProgress onProgress) start;
-
-  const _ProgressDialog({required this.title, required this.start});
-
-  @override
-  State<_ProgressDialog<T>> createState() => _ProgressDialogState<T>();
-}
-
-class _ProgressDialogState<T> extends State<_ProgressDialog<T>> {
-  int _done = 0;
-  int _total = 0;
-  String _label = l10n.sync.keyPreparing;
-
-  @override
-  void initState() {
-    super.initState();
-    widget
-        .start((done, total, label) {
-          if (!mounted) return;
-          setState(() {
-            _done = done;
-            _total = total;
-            _label = label;
-          });
-        })
-        .then((value) {
-          if (!mounted) return;
-          Navigator.of(context).pop(_ProgressResult<T>(value: value));
-        })
-        .catchError((Object e) {
-          if (!mounted) return;
-          final msg = e is SyncException ? e.message : e.toString();
-          Navigator.of(context).pop(_ProgressResult<T>(error: msg));
-        });
+  Future<({T? value, String? error})> run(ReCipherProgress progress) async {
+    try {
+      return (value: await start(progress), error: null);
+    } catch (error) {
+      return (
+        value: null,
+        error: error is SyncException ? error.message : error.toString(),
+      );
+    }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final ratio = _total == 0 ? null : (_done / _total).clamp(0.0, 1.0);
-    return PopScope(
-      canPop: false,
-      child: AlertDialog(
-        title: Text(widget.title),
-        content: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .stretch,
-          children: [
-            LinearProgressIndicator(value: ratio),
-            const SizedBox(height: 12),
-            Text(
-              '$_done / ${_total == 0 ? '?' : _total} · $_label',
-              maxLines: 1,
-              overflow: .ellipsis,
-              style: context.theme.typography.bodySmall.onSurfaceVariant,
-            ),
-          ],
+  Future<({T? value, String? error})>? work;
+  late final MProgressHandle<({T? value, String? error})> handle;
+  handle = MAlert.progress(
+    context,
+    title: title,
+    label: '0 / ? · ${l10n.sync.keyPreparing}',
+    onShown: () {
+      work = run(
+        (done, total, label) => handle.update(
+          value: total == 0 ? null : done / total,
+          label: '$done / ${total == 0 ? '?' : total} · $label',
         ),
-      ),
-    );
-  }
-}
-
-class _ProgressResult<T> {
-  final T? value;
-  final String? error;
-  const _ProgressResult({this.value, this.error});
+      );
+      unawaited(work!.then(handle.close));
+    },
+  );
+  final result = await handle.result;
+  if (result != null) return result;
+  if (work != null) return await work;
+  if (finishIfDismissed) return run((_, _, _) {});
+  return null;
 }

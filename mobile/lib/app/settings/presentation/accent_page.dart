@@ -1,11 +1,53 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
-import 'package:moodiary_theme/moodiary_theme.dart';
-import 'package:moodiary_utils/moodiary_utils.dart';
-import 'package:mui/mui.dart';
+
+MuiAccent watchAccent(WidgetRef ref) {
+  return MuiAccent.fromName(
+    ref.watch(kvValueProvider(MoodiaryKVs.themeAccent)),
+  );
+}
+
+extension AccentLabel on MuiAccent {
+  String label(BuildContext context) => switch (this) {
+    .tomato => context.l10n.app.accentTomato,
+    .red => context.l10n.app.accentRed,
+    .ruby => context.l10n.app.accentRuby,
+    .crimson => context.l10n.app.accentCrimson,
+    .pink => context.l10n.app.accentPink,
+    .plum => context.l10n.app.accentPlum,
+    .purple => context.l10n.app.accentPurple,
+    .violet => context.l10n.app.accentViolet,
+    .iris => context.l10n.app.accentIris,
+    .indigo => context.l10n.app.accentIndigo,
+    .blue => context.l10n.app.accentBlue,
+    .cyan => context.l10n.app.accentCyan,
+    .teal => context.l10n.app.accentTeal,
+    .jade => context.l10n.app.accentJade,
+    .green => context.l10n.app.accentGreen,
+    .grass => context.l10n.app.accentGrass,
+    .brown => context.l10n.app.accentBrown,
+    .orange => context.l10n.app.accentOrange,
+    .sky => context.l10n.app.accentSky,
+    .mint => context.l10n.app.accentMint,
+    .lime => context.l10n.app.accentLime,
+    .yellow => context.l10n.app.accentYellow,
+    .amber => context.l10n.app.accentAmber,
+    .gold => context.l10n.app.accentGold,
+    .bronze => context.l10n.app.accentBronze,
+    .gray => context.l10n.app.accentGray,
+  };
+}
+
+final List<MuiAccent> _orderedAccents = [
+  MuiAccent.gray,
+  for (final accent in MuiAccent.values)
+    if (accent != MuiAccent.gray) accent,
+];
 
 class AccentPage extends ConsumerStatefulWidget {
   const AccentPage({super.key});
@@ -15,256 +57,248 @@ class AccentPage extends ConsumerStatefulWidget {
 }
 
 class _AccentPageState extends ConsumerState<AccentPage> {
-  late Color _seed = Color(MoodiaryKVs.themeAccentColor.get()!);
+  Brightness? _previewBrightness;
+  bool _previewSwitch = true;
 
-  Future<void> _pick() async {
-    final picked = await MColorPicker.show(context, initialColor: _seed);
-    if (picked != null) setState(() => _seed = picked);
+  void _select(MuiAccent accent) {
+    if (MoodiaryKVs.themeAccent.get() == accent.name) return;
+    MoodiaryKVs.themeAccent.set(accent.name);
+    unawaited(ref.read(appSettingsControllerProvider.notifier).bumpTheme());
   }
 
-  Future<void> _save() async {
-    final navigator = Navigator.of(context);
-    MoodiaryKVs.themeAccentColor.set(_seed.toARGB32());
-    MoodiaryKVs.themeAccentMode.set(ThemeAccentMode.custom.index);
-    await ref.read(appSettingsControllerProvider.notifier).bumpTheme();
-    navigator.pop();
+  void _togglePreviewBrightness(Brightness currentBrightness) {
+    final showing = _previewBrightness ?? currentBrightness;
+    final next = showing == Brightness.dark
+        ? Brightness.light
+        : Brightness.dark;
+    setState(() {
+      _previewBrightness = next == currentBrightness ? null : next;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = resolveColorScheme(
-      context.theme.brightness,
-      MuiAccent.seeded(_seed),
+    final theme = context.theme;
+    final selected = watchAccent(ref);
+    final pointer = theme.density.mode == MuiDensityMode.pointer;
+    final effectiveBrightness = _previewBrightness ?? theme.brightness;
+    final flipped = effectiveBrightness != theme.brightness;
+    final previewTheme = buildMuiTheme(
+      brightness: effectiveBrightness,
+      accent: selected,
+      font: theme.font,
+      density: theme.density,
+      platform: theme.platform,
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(context.l10n.app.accentCustomTitle),
-        actions: [
-          TextButton(onPressed: _save, child: Text(context.l10n.common.save)),
-          const SizedBox(width: 8),
+    final presets = {
+      for (final accent in _orderedAccents) accent.swatch: accent,
+    };
+    final paletteGrid = MSwatchGrid(
+      swatches: presets.keys.toList(),
+      selected: selected.swatch,
+      labelFor: (color) => presets[color]!.label(context),
+      onSelected: (color) => _select(presets[color]!),
+    );
+
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.app.accentTitle)),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + context.safeBottom),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                crossAxisAlignment: .stretch,
+                children: [
+                  AnimatedMuiTheme(
+                    data: previewTheme,
+                    child: _AccentPreviewCard(
+                      accent: selected,
+                      flipped: flipped,
+                      switchValue: _previewSwitch,
+                      onSwitchChanged: (value) =>
+                          setState(() => _previewSwitch = value),
+                      onToggleBrightness: () =>
+                          _togglePreviewBrightness(theme.brightness),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          context.l10n.app.accentTitle,
+                          style: theme.typography.labelLarge.textMuted,
+                        ),
+                        Text(
+                          selected.label(context),
+                          style: theme.typography.bodySmall.textMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (pointer)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: paletteGrid,
+                    )
+                  else
+                    MSurface(
+                      level: .low,
+                      padding: const EdgeInsets.all(14),
+                      child: paletteGrid,
+                    ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
-      body: SafeArea(
-        child: ListView(
-          padding: const .fromLTRB(20, 8, 20, 32),
+    );
+  }
+}
+
+class _AccentPreviewCard extends StatelessWidget {
+  const _AccentPreviewCard({
+    required this.accent,
+    required this.flipped,
+    required this.switchValue,
+    required this.onSwitchChanged,
+    required this.onToggleBrightness,
+  });
+
+  final MuiAccent accent;
+  final bool flipped;
+  final bool switchValue;
+  final ValueChanged<bool> onSwitchChanged;
+  final VoidCallback onToggleBrightness;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final colors = theme.colors;
+    final l10n = context.l10n.app;
+    final isDark = theme.isDark;
+
+    final body = Column(
+      crossAxisAlignment: .stretch,
+      spacing: 14,
+      children: [
+        Row(
           children: [
-            _SeedCard(seed: _seed, onTap: _pick),
-            const SizedBox(height: 20),
-            MSwatchRow(
-              selected: _seed,
-              onSelected: (color) => setState(() => _seed = color),
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(color: colors.accent, shape: .circle),
             ),
-            _GroupLabel(context.l10n.app.accentGroupAccent),
-            _TokenGrid(
-              columns: 2,
-              tokens: [
-                (label: 'primary', color: scheme.primary, on: scheme.onPrimary),
-                (
-                  label: 'primaryContainer',
-                  color: scheme.primaryContainer,
-                  on: scheme.onPrimaryContainer,
-                ),
-                (
-                  label: 'secondary',
-                  color: scheme.secondary,
-                  on: scheme.onSecondary,
-                ),
-                (
-                  label: 'secondaryContainer',
-                  color: scheme.secondaryContainer,
-                  on: scheme.onSecondaryContainer,
-                ),
-                (
-                  label: 'tertiary',
-                  color: scheme.tertiary,
-                  on: scheme.onTertiary,
-                ),
-                (
-                  label: 'tertiaryContainer',
-                  color: scheme.tertiaryContainer,
-                  on: scheme.onTertiaryContainer,
-                ),
-              ],
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                accent.label(context),
+                style: theme.typography.titleSmall.emphasized.text,
+              ),
             ),
-            _GroupLabel(context.l10n.app.accentGroupSurface),
-            _TokenGrid(
-              columns: 4,
-              tokens: [
-                (label: 'surface', color: scheme.surface, on: scheme.onSurface),
-                (
-                  label: 'low',
-                  color: scheme.surfaceContainerLow,
-                  on: scheme.onSurface,
-                ),
-                (
-                  label: 'container',
-                  color: scheme.surfaceContainer,
-                  on: scheme.onSurface,
-                ),
-                (
-                  label: 'highest',
-                  color: scheme.surfaceContainerHighest,
-                  on: scheme.onSurface,
-                ),
-              ],
+            MButton(
+              variant: .tonal,
+              size: .sm,
+              icon: Icon(isDark ? LucideIcons.sun : LucideIcons.moon, size: 14),
+              label: isDark ? l10n.accentPreviewLight : l10n.accentPreviewDark,
+              onPressed: onToggleBrightness,
             ),
-            _GroupLabel(context.l10n.app.accentGroupSemantic),
-            _TokenGrid(
-              columns: 2,
-              tokens: [
-                (label: 'error', color: scheme.error, on: scheme.onError),
-                (
-                  label: 'errorContainer',
-                  color: scheme.errorContainer,
-                  on: scheme.onErrorContainer,
-                ),
+          ],
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  MButton(
+                    variant: .filled,
+                    size: .sm,
+                    label: l10n.accentPreviewAction,
+                    onPressed: () {},
+                  ),
+                  MChip(
+                    label: l10n.accentPreviewTag,
+                    selected: true,
+                    onTap: () {},
+                  ),
+                  MChip(
+                    label: l10n.accentPreviewTagMuted,
+                    selected: false,
+                    onTap: () {},
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            MSwitch(value: switchValue, onChanged: onSwitchChanged),
+          ],
+        ),
+        Row(
+          spacing: 16,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: .stretch,
+                spacing: 6,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        l10n.accentPreviewProgress,
+                        style: theme.typography.labelSmall.textMuted,
+                      ),
+                      Text(
+                        '72%',
+                        style: theme.typography.labelSmall.emphasized.withColor(
+                          colors.accentText,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const MProgressBar(value: 0.72),
+                ],
+              ),
+            ),
+            Row(
+              spacing: 4,
+              children: [
+                for (final t in const [0.0, 0.25, 0.5, 0.75, 1.0])
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: Color.lerp(colors.chartLow, colors.chartHigh, t),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
               ],
             ),
           ],
         ),
-      ),
+      ],
     );
-  }
-}
 
-class _SeedCard extends StatelessWidget {
-  final Color seed;
-  final VoidCallback onTap;
-
-  const _SeedCard({required this.seed, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: RoundedRectangleBorder(
-          borderRadius: AppBorderRadius.largeBorderRadius,
-          side: BorderSide(color: scheme.outlineVariant),
-        ),
-      ),
-      child: MInkWell(
-        borderRadius: AppBorderRadius.largeBorderRadius,
-        onTap: onTap,
-        child: Padding(
-          padding: const .all(15),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: seed,
-                  borderRadius: AppBorderRadius.mediumBorderRadius,
-                  border: Border.all(color: scheme.outlineVariant),
-                ),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: .start,
-                  mainAxisSize: .min,
-                  children: [
-                    Text(
-                      context.l10n.app.accentSeed,
-                      style:
-                          context.theme.typography.labelSmall.onSurfaceVariant,
-                    ),
-                    Text(
-                      hexOfColor(seed),
-                      style: context.theme.typography.titleMedium.onSurface
-                          .copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                LucideIcons.pipette,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-typedef _Token = ({String label, Color color, Color on});
-
-class _TokenGrid extends StatelessWidget {
-  final int columns;
-  final List<_Token> tokens;
-
-  const _TokenGrid({required this.columns, required this.tokens});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: .zero,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        mainAxisSpacing: 6,
-        crossAxisSpacing: 6,
-        childAspectRatio: columns == 2 ? 2.6 : 1.15,
-      ),
-      itemCount: tokens.length,
-      itemBuilder: (context, index) {
-        final token = tokens[index];
-        return Container(
-          padding: const .all(9),
-          decoration: BoxDecoration(
-            color: token.color,
-            borderRadius: AppBorderRadius.smallBorderRadius,
-            border: Border.all(color: scheme.outlineVariant),
-          ),
-          child: Column(
-            crossAxisAlignment: .start,
-            mainAxisAlignment: .spaceBetween,
-            children: [
-              Text(
-                token.label,
-                maxLines: 2,
-                overflow: .ellipsis,
-                style: context.theme.typography.labelSmall.emphasized.onSurface
-                    .copyWith(color: token.on),
-              ),
-              Text(
-                hexOfColor(token.color),
-                style: context.theme.typography.labelSmall.onSurface.copyWith(
-                  color: token.on,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _GroupLabel extends StatelessWidget {
-  final String label;
-
-  const _GroupLabel(this.label);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const .only(top: 22, bottom: 8),
-      child: Text(
-        label,
-        style: context.theme.typography.labelMedium.emphasized.onSurfaceVariant
-            .copyWith(letterSpacing: 0.6),
-      ),
+    if (flipped) {
+      return MSurface.outlined(
+        color: colors.background,
+        padding: const EdgeInsets.all(16),
+        child: body,
+      );
+    }
+    return MSurface(
+      level: .low,
+      padding: const EdgeInsets.all(16),
+      child: body,
     );
   }
 }

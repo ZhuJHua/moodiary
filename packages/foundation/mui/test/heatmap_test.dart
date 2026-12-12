@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
+import 'package:mui/testing.dart';
 
 const int _kMinChannelGap = 25;
 
@@ -19,8 +21,9 @@ Future<List<Color>> _rampOf(
 ) async {
   late List<Color> ramp;
   await tester.pumpWidget(
-    MaterialApp(
-      theme: buildMuiTheme(brightness: brightness, accent: accent),
+    MuiTestApp(
+      brightness: brightness,
+      accent: accent,
       home: Builder(
         builder: (context) {
           ramp = [for (var i = 0; i < 5; i++) MHeatmap.levelColor(context, i)];
@@ -34,10 +37,10 @@ Future<List<Color>> _rampOf(
 
 void main() {
   const accents = [
-    ('灰度', MuiAccent.neutral()),
-    ('蓝', MuiAccent.seeded(Color(0xFF2E59A7))),
-    ('橄榄', MuiAccent.seeded(Color(0xFF6B7A3A))),
-    ('洋红', MuiAccent.seeded(Color(0xFFB33C86))),
+    ('灰度', MuiAccent.gray),
+    ('蓝', MuiAccent.blue),
+    ('草绿', MuiAccent.grass),
+    ('洋红', MuiAccent.crimson),
   ];
 
   for (final brightness in Brightness.values) {
@@ -51,9 +54,9 @@ void main() {
         ];
         for (final colors in [null, custom]) {
           await tester.pumpWidget(
-            MaterialApp(
-              theme: buildMuiTheme(brightness: brightness),
-              home: Scaffold(
+            MuiTestApp(
+              brightness: brightness,
+              home: MScaffold(
                 body: MHeatmapLegend(
                   lessLabel: 'Less',
                   moreLabel: 'More',
@@ -92,6 +95,15 @@ void main() {
       testWidgets('$brightness · $name 档五级色阶两两可分', (tester) async {
         final ramp = await _rampOf(tester, brightness, accent);
 
+        final palette = radixAccents[accent.index];
+        final gray = matchingGray(palette);
+        final low = (brightness == .dark ? gray.dark : gray.light).solid[3];
+        final high =
+            (brightness == .dark ? palette.dark : palette.light).solid[10];
+        expect(ramp, [
+          for (final t in [0.0, .30, .53, .77, 1.0]) Color.lerp(low, high, t),
+        ]);
+        expect(ramp.every((color) => color.a == 1), isTrue);
         expect(ramp.toSet().length, 5, reason: '五级不能有重复色');
         for (var i = 0; i < ramp.length - 1; i++) {
           expect(
@@ -117,9 +129,8 @@ void main() {
   testWidgets('网格铺满 weeks × 7，今天之后的格子留空占位', (tester) async {
     final today = DateTime(2026, 8, 17);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: Brightness.light),
-        home: Scaffold(
+      MuiTestApp(
+        home: MScaffold(
           body: SizedBox(
             width: 300,
             child: MHeatmap(
@@ -146,9 +157,8 @@ void main() {
       final visited = <DateTime>[];
       DateTime? selected;
       await tester.pumpWidget(
-        MaterialApp(
-          theme: buildMuiTheme(brightness: .light),
-          home: Scaffold(
+        MuiTestApp(
+          home: MScaffold(
             body: MHeatmap(
               endDate: end,
               weeks: 1,
@@ -180,7 +190,7 @@ void main() {
       expect(MHeatmap.emptyColor(context), MHeatmap.levelColor(context, 0));
       expect(
         first.border?.top.color,
-        tester.element(cells.first).theme.colors.onSurface,
+        tester.element(cells.first).theme.colors.text,
       );
       expect(visited, [colored, end]);
       await tester.tap(cells.last);
@@ -194,7 +204,7 @@ void main() {
       (tester) async {
         final theme = buildMuiTheme(brightness: brightness);
         await tester.pumpWidget(
-          MaterialApp(
+          MuiTestApp(
             theme: theme,
             home: const Center(child: MHeatmapDashedSwatch()),
           ),
@@ -212,10 +222,7 @@ void main() {
             if (method != #drawPath) return false;
             final path = arguments[0] as Path;
             final stroke = arguments[1] as Paint;
-            expect(
-              stroke.color.toARGB32(),
-              theme.colorScheme.outlineVariant.toARGB32(),
-            );
+            expect(stroke.color.toARGB32(), theme.colors.divider.toARGB32());
             expect(stroke.style, PaintingStyle.stroke);
             expect(stroke.strokeWidth, greaterThan(0));
             // Extracted paths use float32 coordinates.
@@ -241,9 +248,8 @@ void main() {
       final selected = DateTime(2020, 8, 16);
       DateTime? tapped;
       await tester.pumpWidget(
-        MaterialApp(
-          theme: buildMuiTheme(brightness: .light),
-          home: Scaffold(
+        MuiTestApp(
+          home: MScaffold(
             body: MHeatmap(
               startDate: selected,
               endDate: end,
@@ -273,8 +279,8 @@ void main() {
           .map((cell) => cell.decoration! as BoxDecoration)
           .toList();
       expect(decorations.map((decoration) => decoration.color), [null, null]);
-      expect(decorations.first.border?.top.color, colors.onSurface);
-      expect(decorations.last.border?.top.color, colors.outline);
+      expect(decorations.first.border?.top.color, colors.text);
+      expect(decorations.last.border?.top.color, colors.border);
       for (var i = 0; i < 2; i++) {
         expect(tester.getSize(cells.at(i)), tester.getSize(swatches.at(i)));
       }
@@ -292,9 +298,8 @@ void main() {
     final tomorrow = DateTime(now.year, now.month, now.day + 1);
     final yesterday = DateTime(now.year, now.month, now.day - 1);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: .light),
-        home: Scaffold(
+      MuiTestApp(
+        home: MScaffold(
           body: MHeatmap(
             startDate: yesterday,
             endDate: tomorrow,
@@ -328,9 +333,8 @@ void main() {
   testWidgets('levels mode ignores dashed empty style', (tester) async {
     final end = DateTime(2020, 8, 17);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: .light),
-        home: Scaffold(
+      MuiTestApp(
+        home: MScaffold(
           body: MHeatmap(
             endDate: end,
             weeks: 1,
@@ -357,13 +361,31 @@ void main() {
     ]);
   });
 
+  testWidgets('a month with too few columns drops its label', (tester) async {
+    await tester.pumpWidget(
+      MuiTestApp(
+        home: MScaffold(
+          body: MHeatmap(
+            endDate: DateTime(2026, 3, 31),
+            weeks: 10,
+            monthLabel: (month) => 'm${month.month}',
+            semanticsLabel: 'months',
+          ),
+        ),
+      ),
+    );
+    // The first column starts on 25 January; February begins one column later.
+    expect(find.text('m1'), findsNothing);
+    expect(find.text('m2'), findsOneWidget);
+    expect(find.text('m3'), findsOneWidget);
+  });
+
   testWidgets('month labels optionally select the first day of that month', (
     tester,
   ) async {
     DateTime? selected;
-    Widget heatmap(ValueChanged<DateTime>? callback) => MaterialApp(
-      theme: buildMuiTheme(brightness: .light),
-      home: Scaffold(
+    Widget heatmap(ValueChanged<DateTime>? callback) => MuiTestApp(
+      home: MScaffold(
         body: MHeatmap(
           endDate: DateTime(2026, 3, 31),
           weeks: 13,
@@ -390,9 +412,8 @@ void main() {
       final end = DateTime(2026, 1, 10);
       DateTime? selected;
       await tester.pumpWidget(
-        MaterialApp(
-          theme: buildMuiTheme(brightness: .light),
-          home: Scaffold(
+        MuiTestApp(
+          home: MScaffold(
             body: MHeatmap(
               startDate: start,
               endDate: end,
@@ -430,16 +451,18 @@ void main() {
 
   testWidgets('初始滚动位置贴最右（今天），不靠 post-frame 跳', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: Brightness.light),
-        home: Scaffold(
-          body: SizedBox(
-            width: 200,
-            child: MHeatmap(
-              endDate: DateTime(2026, 8, 17),
-              levels: const {},
-              monthLabel: (m) => '${m.month}',
-              semanticsLabel: 'heatmap',
+      MuiTestApp(
+        home: MScaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 200,
+              child: MHeatmap(
+                endDate: DateTime(2026, 8, 17),
+                levels: const {},
+                monthLabel: (m) => '${m.month}',
+                semanticsLabel: 'heatmap',
+              ),
             ),
           ),
         ),

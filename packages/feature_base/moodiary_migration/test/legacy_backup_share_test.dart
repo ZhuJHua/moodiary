@@ -10,6 +10,7 @@ import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 class _Exporter implements LegacyDataExporter {
   const _Exporter(this.archive);
@@ -70,35 +71,31 @@ void main() {
             legacyDataExporterProvider.overrideWithValue(_Exporter(archive)),
           ],
           child: TranslationProvider(
-            child: MaterialApp(
-              theme: buildMuiTheme(brightness: .light),
-              localizationsDelegates: const [
-                ...GlobalMaterialLocalizations.delegates,
-                GlobalMuiLocalizations.delegate,
-              ],
+            child: MuiTestApp(
               home: EditorMigrationPage(resumeStartup: () async {}),
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      final generate = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, l10n.editor.legacyExport),
+      Finder buttons(MButtonVariant variant, [String? label]) =>
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is MButton &&
+                widget.variant == variant &&
+                (label == null || widget.label == label),
+          );
+      final generate = tester.widget<MButton>(
+        buttons(.filled, l10n.editor.legacyExport),
       );
       await tester.runAsync(generate.onPressed! as Future<void> Function());
       await tester.pumpAndSettle();
-      final share = find.widgetWithText(FilledButton, l10n.editor.legacyShare);
-      final confirmation = find.widgetWithText(
-        FilledButton,
-        l10n.editor.legacyShareConfirmed,
-      );
-      expect(find.byType(FilledButton), findsOneWidget);
+      final share = buttons(.filled, l10n.editor.legacyShare);
+      final confirmation = buttons(.filled, l10n.editor.legacyShareConfirmed);
+      expect(buttons(.filled), findsOneWidget);
       // 唯一的描边按钮是"放弃旧数据"。
-      expect(
-        find.widgetWithText(OutlinedButton, l10n.editor.legacyAbandon),
-        findsOneWidget,
-      );
-      expect(find.byType(OutlinedButton), findsOneWidget);
+      expect(buttons(.outlined, l10n.editor.legacyAbandon), findsOneWidget);
+      expect(buttons(.outlined), findsOneWidget);
       expect(confirmation, findsNothing);
       await tester.tap(share);
       await tester.pump();
@@ -112,10 +109,7 @@ void main() {
       }
       expect(confirmation, findsOneWidget);
       // 分享过后分享降为描边按钮，可以再次分享。
-      expect(
-        find.widgetWithText(OutlinedButton, l10n.editor.legacyShare),
-        findsOneWidget,
-      );
+      expect(buttons(.outlined, l10n.editor.legacyShare), findsOneWidget);
       await tester.ensureVisible(confirmation);
       await tester.tap(confirmation);
       await tester.pumpAndSettle();

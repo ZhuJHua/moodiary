@@ -17,7 +17,7 @@ void main() {
         trailing: trailing,
         items: const [
           MChipData(value: null, label: 'All'),
-          MChipData(value: 'a', label: 'Work', accentColor: Colors.red),
+          MChipData(value: 'a', label: 'Work', accentColor: Color(0xFFF44336)),
           MChipData(value: 'b', label: 'Life'),
         ],
       ),

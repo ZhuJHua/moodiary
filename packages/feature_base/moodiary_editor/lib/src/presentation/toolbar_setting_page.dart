@@ -61,13 +61,13 @@ class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) setState(() => _removing = null);
       },
-      child: Scaffold(
+      child: MScaffold(
         appBar: removing == null
-            ? AppBar(
+            ? MAppBar(
                 title: Text(t.settingsTitle),
                 actions: [
                   if (_shown.isNotEmpty)
-                    IconButton(
+                    MIconButton(
                       tooltip: t.removeTools,
                       icon: const Icon(LucideIcons.trash2),
                       onPressed: () => setState(() => _removing = {}),
@@ -89,15 +89,18 @@ class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
                   ),
                 ],
               )
-            : AppBar(
-                leading: CloseButton(
+            : MAppBar(
+                leading: MIconButton(
+                  icon: const Icon(LucideIcons.x),
+                  tooltip: context.l10n.common.close,
                   onPressed: () => setState(() => _removing = null),
                 ),
                 title: Text(t.selectedCount(count: removing.length)),
                 actions: [
-                  TextButton(
+                  MButton(
+                    variant: .plain,
+                    label: t.remove,
                     onPressed: removing.isEmpty ? null : _removeSelected,
-                    child: Text(t.remove),
                   ),
                 ],
               ),
@@ -123,7 +126,8 @@ class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
                       child: Semantics(
                         checked: removing == null ? null : selected,
                         enabled: removing == null ? null : true,
-                        child: SettingListTile(
+                        child: MListTile(
+                          semanticButton: false,
                           leading: Icon(tool.icon),
                           title: tool.label(context),
                           onTap: removing == null ? null : () => _toggle(tool),
@@ -135,14 +139,7 @@ class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
                                 : SizedBox.square(
                                     dimension: 48,
                                     child: Center(
-                                      child: SizedBox.square(
-                                        dimension: 22,
-                                        child: ExcludeSemantics(
-                                          child: MSelectMark(
-                                            selected: selected,
-                                          ),
-                                        ),
-                                      ),
+                                      child: MSelectMark(selected: selected),
                                     ),
                                   ),
                           ),
@@ -157,10 +154,10 @@ class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
                   title: t.availableSection,
                   children: [
                     for (final tool in available)
-                      SettingListTile(
+                      MListTile(
                         leading: Icon(tool.icon),
                         title: tool.label(context),
-                        trailing: IconButton(
+                        trailing: MIconButton(
                           tooltip: t.addToToolbar,
                           icon: const Icon(LucideIcons.plus),
                           onPressed: () => _update([..._shown, tool]),
@@ -193,7 +190,7 @@ class _Preview extends StatelessWidget {
       child: AnimatedOpacity(
         opacity: dim ? 0.3 : 1,
         duration: const Duration(milliseconds: 150),
-        child: Icon(data, size: 20, color: colors.onSurface),
+        child: Icon(data, size: 20, color: colors.text),
       ),
     );
     return Padding(
@@ -216,7 +213,7 @@ class _Preview extends StatelessWidget {
               width: 1,
               height: 22,
               margin: const .symmetric(horizontal: 4),
-              color: colors.outlineVariant,
+              color: colors.divider,
             ),
           icon(LucideIcons.chevronDown),
         ],

@@ -1,5 +1,3 @@
-// ignore_for_file: deprecated_member_use
-
 import 'dart:ui' show CheckedState;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +7,7 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 void main() {
   setUp(() {
@@ -25,22 +24,13 @@ void main() {
         ProviderScope(
           retry: (_, _) => null,
           child: TranslationProvider(
-            child: MaterialApp(
-              theme: buildMuiTheme(brightness: .light),
-              localizationsDelegates: const [
-                ...GlobalMaterialLocalizations.delegates,
-                GlobalMuiLocalizations.delegate,
-              ],
-              builder: (context, child) =>
-                  MaterialUiCompatibilityBridge(child: child!),
-              home: const ToolbarSettingPage(),
-            ),
+            child: const MuiTestApp(home: ToolbarSettingPage()),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      final row = find.byType(SettingListTile).first;
-      final label = tester.widget<SettingListTile>(row).title as String;
+      final row = find.byType(MListTile).first;
+      final label = tester.widget<MListTile>(row).title;
       expect(
         tester.getSemantics(row).getSemanticsData().flagsCollection.isChecked,
         CheckedState.none,
@@ -71,7 +61,7 @@ void main() {
           hasTapAction: true,
         ),
       );
-      await tester.tap(find.byType(CloseButton));
+      await tester.tap(find.byTooltip(l10n.common.close));
       await tester.pumpAndSettle();
       expect(
         tester.getSemantics(row).getSemanticsData().flagsCollection.isChecked,

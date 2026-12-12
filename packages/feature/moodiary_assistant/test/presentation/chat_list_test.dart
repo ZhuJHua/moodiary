@@ -4,6 +4,7 @@ import 'package:moodiary_assistant/src/application/chat_items.dart';
 import 'package:moodiary_assistant/src/data/chat_repository.dart';
 import 'package:moodiary_assistant/src/presentation/chat_list.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 const double _kUnitHeight = 40;
 
@@ -72,8 +73,8 @@ void main() {
     bool nestedScroller = false,
     ValueNotifier<double>? viewport,
   }) {
-    return MaterialApp(
-      home: Scaffold(
+    return MuiTestApp(
+      home: MScaffold(
         body: Center(
           child: ValueListenableBuilder<double>(
             valueListenable: viewport ?? ValueNotifier(viewportHeight),

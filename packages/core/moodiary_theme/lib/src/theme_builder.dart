@@ -1,36 +1,41 @@
-import 'package:dynamic_color/dynamic_color.dart';
-import 'package:flutter/services.dart';
 import 'package:moodiary_files/moodiary_files.dart';
-import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 
-import 'app_color_scheme.dart';
 import 'font_manager.dart';
 
 class BuiltTheme {
   const BuiltTheme({
     required this.lightTheme,
     required this.darkTheme,
-    required this.systemAccentSeed,
+    required this.highContrastLightTheme,
+    required this.highContrastDarkTheme,
     required this.fontConfig,
     required this.editorFont,
   });
 
-  final ThemeData lightTheme;
-  final ThemeData darkTheme;
-  final Color? systemAccentSeed;
+  final MuiThemeData lightTheme;
+  final MuiThemeData darkTheme;
+  final MuiThemeData highContrastLightTheme;
+  final MuiThemeData highContrastDarkTheme;
   final MuiFontConfig fontConfig;
   final ({String family, String path})? editorFont;
 
-  bool get supportDynamic => systemAccentSeed != null;
-  ThemeData exportTheme(Brightness brightness) =>
-      buildMuiTheme(brightness: brightness, font: fontConfig);
+  /// Neutral monochrome ([MuiAccent.gray]) touch-density theme used for
+  /// exported share cards and documents so exports stay independent of the
+  /// user's UI accent and device density.
+  MuiThemeData exportTheme(Brightness brightness) => buildMuiTheme(
+    brightness: brightness,
+    font: fontConfig,
+    density: const MuiDensity.touch(),
+  );
 }
 
 class ThemeBuilder {
-  Future<Color?>? _systemSeed;
+  ThemeBuilder({MuiDensity? density})
+    : density = density ?? const MuiDensity.touch();
 
+  final MuiDensity density;
   Map<String, double> _unifyFontWeights(Map<String, double> fontWeights) {
     final regular = fontWeights['default'] ?? 400;
     const Map<String, String> nameMapping = {
@@ -77,7 +82,6 @@ class ThemeBuilder {
   }
 
   Future<BuiltTheme> buildTheme({ActiveFontDescriptor? customFont}) async {
-    final seed = await (_systemSeed ??= _findDynamicColor());
     final editorFont = customFont == null
         ? null
         : (
@@ -98,71 +102,38 @@ class ThemeBuilder {
               _unifyFontWeights(customFont.wghtAxis.cast<String, double>()),
             ),
     );
-    final accent = _resolveAccent(seed);
+    return _buildThemes(
+      accent: _resolveAccent(),
+      font: font,
+      editorFont: editorFont,
+    );
+  }
+
+  BuiltTheme buildFallbackTheme() => _buildThemes();
+
+  BuiltTheme _buildThemes({
+    MuiAccent accent = MuiAccent.gray,
+    MuiFontConfig font = const MuiFontConfig(),
+    ({String family, String path})? editorFont,
+  }) {
+    MuiThemeData theme(Brightness brightness, {double contrast = 0}) =>
+        buildMuiTheme(
+          brightness: brightness,
+          accent: accent,
+          font: font,
+          density: density,
+          contrastLevel: contrast,
+        );
     return BuiltTheme(
-      lightTheme: buildMuiTheme(
-        brightness: Brightness.light,
-        accent: accent,
-        font: font,
-      ),
-      darkTheme: buildMuiTheme(
-        brightness: Brightness.dark,
-        accent: accent,
-        font: font,
-      ),
-      systemAccentSeed: seed,
+      lightTheme: theme(.light),
+      darkTheme: theme(.dark),
+      highContrastLightTheme: theme(.light, contrast: 1),
+      highContrastDarkTheme: theme(.dark, contrast: 1),
       fontConfig: font,
       editorFont: editorFont,
     );
   }
 
-  MuiAccent _resolveAccent(Color? seed) {
-    final index = MoodiaryKVs.themeAccentMode.get()!;
-    final mode = index >= 0 && index < ThemeAccentMode.values.length
-        ? ThemeAccentMode.values[index]
-        : ThemeAccentMode.neutral;
-    return switch (mode) {
-      .neutral => const MuiAccent.neutral(),
-      .system => switch (seed) {
-        final seed? => MuiAccent.seeded(seed),
-        _ => const MuiAccent.neutral(),
-      },
-      .custom => MuiAccent.seeded(Color(MoodiaryKVs.themeAccentColor.get()!)),
-    };
-  }
-
-  Future<Color?> _findDynamicColor() async {
-    try {
-      final corePalette = await DynamicColorPlugin.getCorePalette();
-      if (corePalette != null) {
-        return Color(corePalette.primary.get(40));
-      }
-    } on PlatformException {
-      logger.d('dynamic_color: Failed to obtain core palette.');
-    }
-
-    try {
-      final accentColor = await DynamicColorPlugin.getAccentColor();
-      if (accentColor != null) {
-        return accentColor;
-      }
-    } on PlatformException {
-      logger.d('dynamic_color: Failed to obtain accent color.');
-    }
-
-    logger.d('dynamic_color: Dynamic color not detected on this device.');
-    return null;
-  }
-}
-
-extension ColorExt on Color {
-  Brightness get brightness {
-    final double relativeLuminance = computeLuminance();
-
-    const double kThreshold = 0.15;
-    if ((relativeLuminance + 0.05) * (relativeLuminance + 0.05) > kThreshold) {
-      return .light;
-    }
-    return .dark;
-  }
+  MuiAccent _resolveAccent() =>
+      MuiAccent.fromName(MoodiaryKVs.themeAccent.get());
 }

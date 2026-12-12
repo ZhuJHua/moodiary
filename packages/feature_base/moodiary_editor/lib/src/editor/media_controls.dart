@@ -7,8 +7,9 @@ extension on _MediaNodeState {
     VoidCallback? onTap, {
     double size = 44,
     bool filled = false,
-  }) => Tooltip(
+  }) => MTooltip(
     message: label,
+    excludeFromSemantics: true,
     child: Semantics(
       button: true,
       label: label,
@@ -16,15 +17,15 @@ extension on _MediaNodeState {
       child: SizedBox(
         width: size,
         height: size,
-        child: InkWell(
+        child: MInkWell(
+          semanticButton: false,
+          enabled: onTap != null,
           onTap: onTap,
-          customBorder: const CircleBorder(),
+          shape: const CircleBorder(),
           child: DecoratedBox(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: filled
-                  ? context.theme.colors.onSurface
-                  : Colors.transparent,
+              color: filled ? context.theme.colors.text : MColors.transparent,
             ),
             child: Center(child: icon),
           ),
@@ -46,14 +47,15 @@ extension on _MediaNodeState {
       family: family,
       size: 12 * scale,
       height: line,
-      color: colors.onSurfaceVariant,
+      color: colors.textMuted,
     ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final cardRadius = context.theme.containerBorderRadius(.group);
     return Container(
       width: widget.view.width,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(14),
+      decoration: MuiShape.decoration(
+        color: colors.fill,
+        borderRadius: cardRadius,
       ),
       child: Row(
         children: [
@@ -61,7 +63,7 @@ extension on _MediaNodeState {
             progress.playing ? context.l10n.ui.pause : context.l10n.ui.play,
             CustomPaint(
               size: const Size(18, 18),
-              painter: _MediaGlyph(colors.surface, progress.playing),
+              painter: _MediaGlyph(colors.background, progress.playing),
             ),
             path == null || audio == null
                 ? null
@@ -87,7 +89,7 @@ extension on _MediaNodeState {
                       size: 14 * scale,
                       height: 1.3,
                       weight: FontWeight.w500,
-                      color: colors.onSurface,
+                      color: colors.text,
                     ),
                   ),
                 ),
@@ -116,8 +118,8 @@ extension on _MediaNodeState {
                               label: context.l10n.editor.content.audioProgress,
                               description: time,
                               duration: progress.duration,
-                              color: colors.onSurface,
-                              rail: colors.surfaceContainerHighest,
+                              color: colors.text,
+                              rail: colors.fill,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -160,7 +162,7 @@ extension on _MediaNodeState {
         ),
       ),
       child: IconTheme(
-        data: IconThemeData(color: context.theme.onMedia, size: 20),
+        data: IconThemeData(color: context.theme.colors.onMedia, size: 20),
         child: Row(
           children: [
             _mediaButton(
@@ -168,7 +170,7 @@ extension on _MediaNodeState {
               CustomPaint(
                 size: const Size(20, 20),
                 painter: _MediaGlyph(
-                  context.theme.onMedia,
+                  context.theme.colors.onMedia,
                   playing,
                   filled: false,
                 ),
@@ -209,8 +211,8 @@ extension on _MediaNodeState {
                 description:
                     '${TimeFormat.mediaDuration(progress?.position ?? Duration.zero)} / ${TimeFormat.mediaDuration(progress?.duration ?? Duration.zero)}',
                 duration: progress?.duration ?? Duration.zero,
-                color: context.theme.onMedia,
-                rail: context.theme.onMedia.withValues(alpha: .12),
+                color: context.theme.colors.onMedia,
+                rail: context.theme.colors.onMedia.withValues(alpha: .12),
                 video: true,
               ),
             ),
@@ -225,7 +227,7 @@ extension on _MediaNodeState {
                     ),
                     style: _videoTimeStyle(
                       FontWeight.w600,
-                      context.theme.onMedia,
+                      context.theme.colors.onMedia,
                     ),
                   ),
                   const SizedBox(width: 3),
@@ -233,7 +235,7 @@ extension on _MediaNodeState {
                     '/',
                     style: _videoTimeStyle(
                       FontWeight.w400,
-                      context.theme.onMedia.withValues(alpha: .3),
+                      context.theme.colors.onMedia.withValues(alpha: .3),
                     ),
                   ),
                   const SizedBox(width: 3),
@@ -243,7 +245,7 @@ extension on _MediaNodeState {
                     ),
                     style: _videoTimeStyle(
                       FontWeight.w400,
-                      context.theme.onMedia.withValues(alpha: .62),
+                      context.theme.colors.onMedia.withValues(alpha: .62),
                     ),
                   ),
                 ],
@@ -259,7 +261,7 @@ extension on _MediaNodeState {
                       ? LucideIcons.volumeX
                       : LucideIcons.volume2,
                   size: 20,
-                  color: context.theme.onMedia,
+                  color: context.theme.colors.onMedia,
                 ),
                 video == null
                     ? null
@@ -276,7 +278,7 @@ extension on _MediaNodeState {
               Icon(
                 LucideIcons.maximize,
                 size: 20,
-                color: context.theme.onMedia,
+                color: context.theme.colors.onMedia,
               ),
               _fullscreen,
               size: math.min(44, math.max(16, (widget.view.width - 16) / 2)),
@@ -382,13 +384,8 @@ class _SeekBarState extends State<_SeekBar> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       void seek(Offset point) {
-        final inset = widget.video
-            ? 0.0
-            : math.min(7.0, constraints.maxWidth / 2);
-        final width = constraints.maxWidth - inset * 2;
-        if (width > 0) {
-          widget.onChanged?.call(((point.dx - inset) / width).clamp(0, 1));
-        }
+        final width = constraints.maxWidth;
+        if (width > 0) widget.onChanged?.call((point.dx / width).clamp(0, 1));
       }
 
       final increased = (widget.value + .05).clamp(0.0, 1.0),
@@ -430,86 +427,19 @@ class _SeekBarState extends State<_SeekBar> {
               : (d) => seek(d.localPosition),
           onHorizontalDragEnd: (_) => setState(() => _pressed = false),
           onHorizontalDragCancel: () => setState(() => _pressed = false),
-          child: CustomPaint(
-            size: Size(double.infinity, widget.video ? 28 : 20),
-            painter: _SeekPainter(
-              widget.value.clamp(0, 1),
-              widget.color,
-              widget.rail,
-              widget.video,
-              _pressed,
-              context.theme.colors.scrim,
-            ),
+          child: MSeekLine(
+            value: widget.value,
+            pressed: _pressed,
+            height: widget.video ? 28 : 20,
+            label: TimeFormat.mediaDuration(widget.duration * widget.value),
+            color: widget.color,
+            rail: widget.rail,
+            outline: widget.video
+                ? context.theme.colors.scrim.withValues(alpha: .55)
+                : null,
           ),
         ),
       );
     },
   );
-}
-
-class _SeekPainter extends CustomPainter {
-  const _SeekPainter(
-    this.value,
-    this.color,
-    this.rail,
-    this.video,
-    this.pressed,
-    this.shadow,
-  );
-  final double value;
-  final Color color, rail, shadow;
-  final bool video, pressed;
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 0) return;
-    final y = size.height / 2 - (video && pressed ? 2 : 0);
-    final height = video ? (pressed ? 6.0 : 3.0) : 4.0;
-    final inset = video ? 0.0 : math.min(7.0, size.width / 2);
-    final x = inset + (size.width - inset * 2) * value;
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(0, y - height / 2, size.width, height),
-      const Radius.circular(99),
-    );
-    if (video) {
-      canvas.drawRRect(
-        rect,
-        Paint()
-          ..color = shadow.withValues(alpha: .55)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1,
-      );
-    }
-    canvas.drawRRect(rect, Paint()..color = rail);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(0, y - height / 2, x, height),
-        const Radius.circular(99),
-      ),
-      Paint()..color = color,
-    );
-    final radius = video ? (pressed ? 7.0 : 4.0) : 7.0;
-    // Video thumbs always cast a shadow; audio thumbs only on iOS, more softly.
-    if (video || defaultTargetPlatform == TargetPlatform.iOS) {
-      canvas.drawCircle(
-        Offset(x, y + 1),
-        radius,
-        Paint()
-          ..color = shadow.withValues(alpha: video ? .5 : .2)
-          ..maskFilter = MaskFilter.blur(
-            BlurStyle.normal,
-            Shadow.convertRadiusToSigma(3),
-          ),
-      );
-    }
-    canvas.drawCircle(Offset(x, y), radius, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_SeekPainter old) =>
-      old.value != value ||
-      old.color != color ||
-      old.rail != rail ||
-      old.video != video ||
-      old.shadow != shadow ||
-      old.pressed != pressed;
 }

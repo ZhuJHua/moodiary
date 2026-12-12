@@ -1,5 +1,5 @@
 name: moodiary_theme
-description: "System color, accent tiers and custom fonts resolved into ThemeData."
+description: "Resolves accent presets and custom fonts into app themes."
 version: 0.0.1
 publish_to: none
 
@@ -10,12 +10,10 @@ environment:
   flutter: ">=3.50.0" # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
 
 dependencies:
-  dynamic_color: 2.1.0
   flutter:
     sdk: flutter
   flutter_riverpod: 3.5.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   moodiary_files: 0.0.1
-  moodiary_logging: 0.0.1
   moodiary_storage: 0.0.1
   mui: 0.0.1
   path: 1.9.1 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml

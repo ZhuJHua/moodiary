@@ -16,7 +16,7 @@ export 'src/version_migrator.dart';
 List<RouteBase> migrationRoutes({
   required Future<void> Function() resumeStartup,
 }) => [
-  GoRoute(
+  moodiaryRoute(
     path: EditorMigrationRoute.path,
     builder: (_, _) => EditorMigrationPage(resumeStartup: resumeStartup),
   ),

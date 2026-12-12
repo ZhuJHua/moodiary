@@ -2,6 +2,20 @@ import 'package:flutter/foundation.dart' show setEquals;
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
+class MetaPickerOption<T> {
+  const MetaPickerOption({
+    required this.value,
+    required this.label,
+    this.leading,
+    this.enabled = true,
+  });
+
+  final T value;
+  final String label;
+  final Widget? leading;
+  final bool enabled;
+}
+
 class MetaPickerSheet<T> extends StatefulWidget {
   const MetaPickerSheet.single({
     super.key,
@@ -50,7 +64,7 @@ class MetaPickerSheet<T> extends StatefulWidget {
   final String Function(int)? selectionSubtitle;
   final IconData icon;
   final String searchHint;
-  final List<MSheetOption<T>> options;
+  final List<MetaPickerOption<T>> options;
   final T? selected;
   final Set<T>? initial;
   final String Function(int) matchesLabel;
@@ -95,7 +109,7 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
     }
   }
 
-  Widget _option(MSheetOption<T> option) {
+  Widget _option(MetaPickerOption<T> option) {
     final multi = widget.initial != null;
     final selected = multi
         ? _selected.contains(option.value)
@@ -177,10 +191,11 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
           widget.subtitle,
       icon: widget.icon,
       actions: [
-        MAction(label: context.l10n.common.cancel),
+        MAction(label: context.l10n.common.cancel, role: .cancel),
         if (multi)
           MAction(
             label: context.l10n.picker.done,
+            role: .confirm,
             isPrimary: true,
             enabled:
                 _created.isNotEmpty || !setEquals(_selected, widget.initial),
@@ -194,7 +209,7 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
           if (multi ||
               _search.text.isNotEmpty ||
               options.where((option) => option.value != null).length >= 8)
-            SearchBar(
+            MField(
               controller: _search,
               hintText: widget.searchHint,
               leading: const Icon(LucideIcons.search),
@@ -202,12 +217,12 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
             ),
           if (selectedChips.isNotEmpty)
             Wrap(spacing: 8, runSpacing: 8, children: selectedChips),
-          if (multi) const Divider(height: 1),
+          if (multi) const MDivider(space: 1),
           if (multi && query.isEmpty && options.isEmpty) ...[
             Icon(
               LucideIcons.tag,
               size: 32,
-              color: context.theme.colors.outline,
+              color: context.theme.colors.textMuted,
             ),
             Text(context.l10n.diary.tagEmpty, textAlign: .center),
             Text(context.l10n.diary.tagEmptyBody, textAlign: .center),
@@ -219,7 +234,7 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
                         matches.length + pendingMatches.length,
                       )
                     : widget.recentLabel!,
-                style: context.theme.typography.labelMedium.onSurfaceVariant,
+                style: context.theme.typography.labelMedium.textMuted,
               ),
             Wrap(
               spacing: 8,

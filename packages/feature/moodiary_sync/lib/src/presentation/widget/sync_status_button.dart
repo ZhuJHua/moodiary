@@ -11,20 +11,14 @@ class SyncStatusButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(syncControllerProvider);
     final running = status.isRunning;
-    return IconButton(
+    return MIconButton(
       tooltip: running
           ? context.l10n.sync.statusRunning
           : context.l10n.sync.consoleTitle,
       icon: running
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Badge(
-              isLabelVisible: status.health.isBad,
-              smallSize: 7,
-              backgroundColor: context.theme.colors.error,
+          ? const MSpinner()
+          : MBadge(
+              isVisible: status.health.isBad,
               child: const Icon(LucideIcons.refreshCw),
             ),
       onPressed: () => const SyncLogRoute().push(context),

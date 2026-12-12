@@ -102,10 +102,8 @@ class AssistantToolDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final typography = context.theme.typography;
-    final label = typography.labelSmall.onSurfaceVariant.copyWith(
-      color: context.theme.colors.onSurfaceVariant.withValues(alpha: 0.7),
-    );
-    final body = typography.bodySmall.onSurfaceVariant;
+    final label = typography.labelSmall.textMuted;
+    final body = typography.bodySmall.textMuted;
     return Column(
       crossAxisAlignment: .start,
       mainAxisSize: .min,

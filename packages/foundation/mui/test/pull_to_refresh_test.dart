@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:custom_refresh_indicator/custom_refresh_indicator.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 Widget _host({
   MRefreshCallback? refresh,
@@ -11,17 +14,9 @@ Widget _host({
   Future<bool> Function()? loadMore,
   Object? paginationKey,
   int rows = 30,
-}) => MaterialApp(
-  theme: buildMuiTheme(brightness: .light),
-  builder: (context, child) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(disableAnimations: still),
-    child: child!,
-  ),
-  localizationsDelegates: const [
-    ...GlobalMaterialLocalizations.delegates,
-    GlobalMuiLocalizations.delegate,
-  ],
-  home: Scaffold(
+}) => MuiTestApp(
+  disableAnimations: still,
+  home: MScaffold(
     body: MRefresh(
       onRefresh: refresh,
       refreshEnabled: enabled,
@@ -321,5 +316,90 @@ void main() {
       await tester.pumpAndSettle();
       expect(calls, 1);
     },
+  );
+
+  testWidgets('touch density keeps pull refresh while a mouse is in use', (
+    tester,
+  ) async {
+    final key = GlobalKey<MRefreshState>();
+    var calls = 0;
+    await tester.pumpWidget(
+      MuiTestApp(
+        density: const MuiDensity.touch(),
+        home: MScaffold(
+          body: MRefresh(
+            key: key,
+            onRefresh: () async {
+              calls++;
+              return null;
+            },
+            child: ListView(children: const [SizedBox(height: 900)]),
+          ),
+        ),
+      ),
+    );
+    final list = find.byType(ListView);
+    final controller = _indicator(tester);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(list));
+    await mouse.moveBy(const Offset(1, 0));
+    await tester.pump();
+    expect(controller.isRefreshEnabled, isTrue);
+    final done = key.currentState!.refresh();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await done;
+    expect(calls, 1);
+    await mouse.removePointer();
+  });
+
+  testWidgets(
+    'pointer refresh ignores pulls and shares the indicator for F5 and callers',
+    (tester) async {
+      final key = GlobalKey<MRefreshState>();
+      final pending = Completer<MRefreshOutcome?>();
+      var calls = 0;
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: const MuiDensity.pointer(),
+          home: MScaffold(
+            body: MRefresh(
+              key: key,
+              onRefresh: () {
+                calls++;
+                return pending.future;
+              },
+              child: ListView(children: const [SizedBox(height: 900)]),
+            ),
+          ),
+        ),
+      );
+      await tester.drag(find.byType(ListView), const Offset(0, 180));
+      await tester.pumpAndSettle();
+      expect(calls, 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pump();
+      expect(calls, 1);
+      expect(find.byType(MSpinner), findsOneWidget);
+      var complete = false;
+      final refresh = key.currentState!.refresh().then((_) => complete = true);
+      expect(complete, isFalse);
+      pending.complete(null);
+      await tester.pump();
+      await tester.pumpAndSettle();
+      await refresh;
+      expect(calls, 1);
+      expect(complete, isTrue);
+      expect(find.byType(MSpinner), findsNothing);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 }

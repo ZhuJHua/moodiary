@@ -5,10 +5,7 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 
 class DataRepairTile extends ConsumerStatefulWidget {
-  final bool isFirst;
-  final bool isLast;
-
-  const DataRepairTile({super.key, this.isFirst = false, this.isLast = false});
+  const DataRepairTile({super.key});
 
   @override
   ConsumerState<DataRepairTile> createState() => _DataRepairTileState();
@@ -19,18 +16,12 @@ class _DataRepairTileState extends ConsumerState<DataRepairTile> {
 
   @override
   Widget build(BuildContext context) {
-    return SettingListTile(
-      isFirst: widget.isFirst,
-      isLast: widget.isLast,
+    return MListTile(
       leading: const Icon(LucideIcons.bandage),
       title: context.l10n.app.repairTitle,
       subtitle: context.l10n.app.repairSubtitle,
       trailing: _repairing
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const MSpinner()
           : const Icon(LucideIcons.chevronRight),
       onTap: _repairing ? null : _confirmAndRepair,
     );
@@ -49,14 +40,17 @@ class _DataRepairTileState extends ConsumerState<DataRepairTile> {
 
   Future<void> _repair() async {
     setState(() => _repairing = true);
-    toast.loading(message: l10n.app.repairRunning);
+    final task = MBlockingTask.run(context, label: l10n.app.repairRunning);
     try {
-      final report = await ref.read(diaryRepositoryProvider).repairData();
-      await toast.dismiss();
+      final DiaryRepairReport report;
+      try {
+        report = await ref.read(diaryRepositoryProvider).repairData();
+      } finally {
+        await task.done();
+      }
       if (!mounted) return;
       await _showResult(report);
     } catch (e, s) {
-      await toast.dismiss();
       logger.e('数据修复失败', error: e, stackTrace: s);
       if (mounted) toast.error(message: l10n.app.repairFailed);
     } finally {

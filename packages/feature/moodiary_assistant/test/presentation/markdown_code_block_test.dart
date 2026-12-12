@@ -2,23 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_assistant/src/presentation/markdown_code_block.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:mui/testing.dart';
 
 void main() {
   Widget host(Widget child, {Brightness brightness = Brightness.light}) {
     final data = buildMuiTheme(brightness: brightness);
     return TranslationProvider(
-      child: MuiTheme(
-        data: data,
-        child: MaterialApp(
-          theme: data,
-          locale: const Locale('zh'),
-          localizationsDelegates: const [
-            ...GlobalMaterialLocalizations.delegates,
-            GlobalMuiLocalizations.delegate,
-          ],
-          supportedLocales: AppLocaleUtils.supportedLocales,
-          home: Scaffold(body: child),
-        ),
+      child: MuiTestApp(
+        theme: data,
+        locale: const Locale('zh'),
+        home: MScaffold(body: child),
       ),
     );
   }

@@ -6,8 +6,7 @@ import 'package:moodiary_reminder/moodiary_reminder.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
-
-final _theme = buildMuiTheme(brightness: .light);
+import 'package:mui/testing.dart';
 
 Widget _host(Widget child) => ProviderScope(
   retry: (_, _) => null,
@@ -22,17 +21,9 @@ Widget _host(Widget child) => ProviderScope(
     )),
   ],
   child: TranslationProvider(
-    child: MuiTheme(
-      data: _theme,
-      child: MaterialApp(
-        theme: _theme,
-        locale: const Locale('zh'),
-        localizationsDelegates: const [
-          ...GlobalMaterialLocalizations.delegates,
-          GlobalMuiLocalizations.delegate,
-        ],
-        home: Scaffold(body: child),
-      ),
+    child: MuiTestApp(
+      locale: const Locale('zh'),
+      home: MScaffold(body: child),
     ),
   ),
 );
@@ -73,7 +64,8 @@ void main() {
     await tester.pumpWidget(
       _host(
         Builder(
-          builder: (context) => TextButton(
+          builder: (context) => MButton(
+            variant: .plain,
             onPressed: () async {
               result = await MSheet.show<ReminderEditResult>(
                 context,
@@ -89,7 +81,7 @@ void main() {
                 ),
               );
             },
-            child: const Text('open'),
+            label: 'open',
           ),
         ),
       ),
@@ -102,7 +94,7 @@ void main() {
     expect(_sheet(tester).subtitle, '周一、周三 23:59');
     await tester.tap(_segment('周二'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(result?.reminder?.toJson(), {
       'id': 1,
@@ -214,7 +206,8 @@ void main() {
       await tester.pumpWidget(
         _host(
           Builder(
-            builder: (context) => TextButton(
+            builder: (context) => MButton(
+              variant: .plain,
               onPressed: () async {
                 result = await MSheet.show<ReminderEditResult>(
                   context,
@@ -229,7 +222,7 @@ void main() {
                   ),
                 );
               },
-              child: const Text('open'),
+              label: 'open',
             ),
           ),
         ),
@@ -246,7 +239,7 @@ void main() {
       expect(result, isNull);
       await tester.tap(find.byType(MDangerRow));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, '删除提醒'));
+      await tester.tap(find.widgetWithText(MActionButton<bool>, '删除提醒'));
       await tester.pumpAndSettle();
       expect(result?.deleted, isTrue);
       expect(result?.reminder, isNull);
