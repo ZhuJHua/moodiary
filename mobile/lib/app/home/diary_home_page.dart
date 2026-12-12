@@ -39,6 +39,7 @@ class DiaryHomePage extends ConsumerStatefulWidget {
 
 class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
   Map<String, Tag> _lastTags = const {};
+  bool _deleting = false;
 
   Future<MRefreshOutcome?> _pullToSync() async {
     final result = await triggerManualSync(
@@ -225,39 +226,59 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
   }
 
   Future<void> _deleteSelected() async {
+    if (_deleting) return;
     final ids = ref.read(diarySelectionProvider);
     if (ids.isEmpty) return;
-    final confirmed = await MAlert.confirm(
-      context,
-      title: l10n.app.homeDeleteTitle,
-      message: l10n.app.homeDeleteMessage(count: ids.length),
-      confirmLabel: l10n.common.delete,
-      isDestructive: true,
-    );
-    if (!confirmed ||
-        !mounted ||
-        !identical(ref.read(diarySelectionProvider), ids)) {
-      return;
-    }
     final filter = ref.read(homeDiaryFilterProvider);
-    final n = await ref
-        .read(
-          diaryControllerProvider(
-            categoryId: filter.categoryId,
-            uncategorized: filter.uncategorized,
-            tagName: filter.tagName,
-          ).notifier,
-        )
-        .softDeleteByIds(ids);
+    final controllerProvider = diaryControllerProvider(
+      categoryId: filter.categoryId,
+      uncategorized: filter.uncategorized,
+      tagName: filter.tagName,
+    );
+    final repository = ref.read(diaryRepositoryProvider);
+    setState(() => _deleting = true);
+    final List<String> moved;
+    try {
+      moved = await ref.read(controllerProvider.notifier).softDeleteByIds(ids);
+    } finally {
+      if (mounted) {
+        setState(() => _deleting = false);
+      } else {
+        _deleting = false;
+      }
+    }
     if (!mounted) return;
     if (identical(ref.read(diarySelectionProvider), ids)) {
       ref.read(diarySelectionProvider.notifier).clear();
     }
-    if (n == 0) {
+    if (moved.isEmpty) {
       toast.info(message: l10n.app.homeNothingToDelete);
-    } else {
-      toast.success(message: l10n.app.homeMovedToRecycle(count: n));
+      return;
     }
+    MSnackbar.show(
+      context,
+      message: l10n.app.homeMovedToRecycle(count: moved.length),
+      icon: LucideIcons.trash2,
+      action: MSnackbarAction(
+        label: context.l10n.common.undo,
+        onPressed: () async {
+          final result = await restoreDiariesByIds(repository, moved);
+          if (result.failed == 0 &&
+              (result.restored > 0 || result.alreadyVisible > 0)) {
+            toast.success(message: l10n.diary.recycleRestored);
+          } else if (result.restored > 0) {
+            toast.error(
+              message: l10n.diary.recycleRestorePartial(
+                restored: result.restored,
+                failed: result.failed,
+              ),
+            );
+          } else {
+            toast.error(message: l10n.diary.recycleRestoreFailed);
+          }
+        },
+      ),
+    );
   }
 
   MAppBar _selectionAppBar(BuildContext context) {
@@ -273,7 +294,7 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
         MIconButton(
           tooltip: context.l10n.common.delete,
           icon: const Icon(LucideIcons.trash2),
-          onPressed: count == 0 ? null : _deleteSelected,
+          onPressed: count == 0 || _deleting ? null : _deleteSelected,
         ),
       ],
     );

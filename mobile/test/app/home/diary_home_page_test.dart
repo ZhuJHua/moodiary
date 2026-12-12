@@ -18,10 +18,30 @@ import 'package:mui/testing.dart';
 
 class _Diaries extends Fake implements DiaryRepository {
   final events = StreamController<DiaryEvent>.broadcast(sync: true);
+  final Map<String, Diary> stored;
   int categoryCountQueries = 0;
+  int setVisibilityCalls = 0;
+  Completer<void>? deleteGate;
+
+  _Diaries([Iterable<Diary> initial = const []])
+    : stored = {for (final d in initial) d.id: d};
 
   @override
   Stream<DiaryEvent> get diaryEvents => events.stream;
+
+  @override
+  Future<Diary?> getDiaryByBusinessId(String id) async => stored[id];
+
+  @override
+  Future<void> setVisibility(Diary diary, {required bool show}) async {
+    setVisibilityCalls++;
+    if (!show && deleteGate != null) {
+      await deleteGate!.future;
+    }
+    final updated = diary.copyWith(show: show);
+    stored[diary.id] = updated;
+    events.add(DiaryUpdated(updated));
+  }
 
   @override
   Future<List<DiarySummary>> getDiarySummariesByCategory({
@@ -31,7 +51,18 @@ class _Diaries extends Fake implements DiaryRepository {
     int? offset,
     int? limit,
     DiarySort sort = .timeDesc,
-  }) async => [];
+  }) async {
+    final visible = [
+      for (final d in stored.values)
+        if (d.show) diarySummaryFromDiary(d),
+    ]..sort(diarySummarySortComparator(sort));
+    final start = offset ?? 0;
+    if (start >= visible.length) return [];
+    final end = limit == null
+        ? visible.length
+        : (start + limit).clamp(0, visible.length);
+    return visible.sublist(start, end);
+  }
 
   @override
   Future<Map<DateTime, int>> diaryCountByMonth({
@@ -432,4 +463,120 @@ void main() {
     expect(sync.runs, 0);
     expect(tabBuilds, greaterThan(buildsBeforeTap));
   });
+
+  testWidgets(
+    'home batch delete guards re-entrancy and undo restores tail item without dropping loaded pages',
+    (tester) async {
+      KVStore.installForTesting(MemoryKVStorage());
+      addTearDown(KVStore.resetForTesting);
+      final base = DateTime(2026, 6, 1);
+      final seeded = [
+        for (var i = 0; i < 61; i++)
+          Diary.empty(type: .tiptap).copyWith(
+            id: 'd-${i.toString().padLeft(2, '0')}',
+            time: base.subtract(Duration(hours: i)),
+            content: TiptapContent.wrapPlainText('Entry $i'),
+            contentText: 'Entry $i',
+          ),
+      ];
+      final tailId = seeded[59].id;
+      final diaries = _Diaries(seeded);
+      final gate = Completer<void>();
+      diaries.deleteGate = gate;
+      addTearDown(diaries.events.close);
+
+      final navigatorKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [
+            diaryRepositoryProvider.overrideWithValue(diaries),
+            dashboardControllerProvider.overrideWithBuild(
+              (_, _) => Completer<Never>().future,
+            ),
+            moodInsightsControllerProvider.overrideWithBuild(
+              (_, _) => Completer<Never>().future,
+            ),
+            orderedCategoriesProvider.overrideWithValue(const AsyncData([])),
+            orderedPlacesProvider.overrideWithValue(const AsyncData([])),
+            categoryRepositoryProvider.overrideWithValue(_Categories()),
+            secretKvProvider(MoodiarySecureKVs.qweatherKey)
+                .overrideWith((_) async => null),
+            tagsByIdProvider.overrideWithValue(const AsyncData({})),
+            tagCatalogProvider.overrideWithValue(
+              const AsyncData((byId: {}, usage: [])),
+            ),
+            syncBackendReadyProvider.overrideWith((_) async => false),
+            activeSyncBackendProvider.overrideWithValue(_Backend()),
+            configuredCloudBackendIdsProvider.overrideWith((_) async => {}),
+            syncControllerProvider.overrideWith(_Sync.new),
+            syncOnlineCheckProvider.overrideWithValue(() async => true),
+            syncLoggerProvider.overrideWith((ref) {
+              final logger = SyncLogger.memory();
+              ref.onDispose(() => unawaited(logger.dispose()));
+              return logger;
+            }),
+          ],
+          child: TranslationProvider(
+            child: MuiTestApp(
+              navigatorKey: navigatorKey,
+              builder: (_, child) =>
+                  MToastHost(navigatorKey: navigatorKey, child: child!),
+              home: const DiaryHomePage(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(DiaryHomePage)),
+        listen: false,
+      );
+      final controllerProvider = diaryControllerProvider();
+      await container.read(controllerProvider.notifier).loadMore();
+      await tester.pumpAndSettle();
+      expect(container.read(controllerProvider).value!.hasMore, isTrue);
+      expect(container.read(controllerProvider).value!.items, hasLength(60));
+      expect(container.read(controllerProvider).value!.items.last.id, tailId);
+
+      container.read(diarySelectionProvider.notifier).toggle(tailId);
+      await tester.pumpAndSettle();
+
+      final deleteFinder = find.ancestor(
+        of: find.byTooltip(l10n.common.delete),
+        matching: find.byType(MIconButton),
+      );
+      expect(tester.widget<MIconButton>(deleteFinder).onPressed, isNotNull);
+
+      await tester.tap(deleteFinder);
+      await tester.pump();
+      expect(tester.widget<MIconButton>(deleteFinder).onPressed, isNull);
+      await tester.tap(deleteFinder, warnIfMissed: false);
+      await tester.pump();
+      expect(diaries.setVisibilityCalls, 1);
+
+      gate.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(container.read(diarySelectionProvider), isEmpty);
+      expect(
+        container
+            .read(controllerProvider)
+            .value!
+            .items
+            .any((item) => item.id == tailId),
+        isFalse,
+      );
+
+      await tester.tap(find.text(l10n.common.undo));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final restoredItems = container.read(controllerProvider).value!.items;
+      expect(restoredItems, hasLength(60));
+      expect(restoredItems.last.id, tailId);
+      expect(find.text(l10n.diary.recycleRestored), findsOneWidget);
+      await tester.pumpAndSettle();
+    },
+  );
 }

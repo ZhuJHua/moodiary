@@ -2123,6 +2123,9 @@ class Translations$diary$zh {
 	/// zh: '已恢复'
 	String get recycleRestored => '已恢复';
 
+	/// zh: '已恢复 {restored} 篇，{failed} 篇恢复失败'
+	String recycleRestorePartial({required Object restored, required Object failed}) => '已恢复 ${restored} 篇，${failed} 篇恢复失败';
+
 	/// zh: '恢复失败'
 	String get recycleRestoreFailed => '恢复失败';
 

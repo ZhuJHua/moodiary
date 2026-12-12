@@ -118,6 +118,7 @@
   "recycleTitle": "Recycle bin",
   "recycleClear": "Empty the bin",
   "recycleRestored": "Restored",
+  "recycleRestorePartial": "Restored {restored}, {failed} failed",
   "recycleRestoreFailed": "Could not restore it",
   "recyclePurgeTitle": "Delete for good?",
   "recyclePurgeMessage": "This cannot be undone — the entry is gone for good.",

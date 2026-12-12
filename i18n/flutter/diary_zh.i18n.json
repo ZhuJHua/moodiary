@@ -113,6 +113,7 @@
   "recycleTitle": "回收站",
   "recycleClear": "清空回收站",
   "recycleRestored": "已恢复",
+  "recycleRestorePartial": "已恢复 {restored} 篇，{failed} 篇恢复失败",
   "recycleRestoreFailed": "恢复失败",
   "recyclePurgeTitle": "彻底删除？",
   "recyclePurgeMessage": "此操作不可恢复，日记将永久消失。",

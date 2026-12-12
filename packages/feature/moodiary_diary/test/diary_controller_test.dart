@@ -150,14 +150,28 @@ void main() {
     final outside = {for (var index = 0; index < 32; index++) 'entry-$index'}
         .difference(visible);
     final selected = {visible.first, ...outside};
-    expect(
-      await container.read(provider.notifier).softDeleteByIds(selected),
-      3,
-    );
+    final moved = await container
+        .read(provider.notifier)
+        .softDeleteByIds(selected);
+    expect(moved, unorderedEquals(selected));
     expect(
       (await repo.getRecycleBinDiaries()).map((d) => d.id),
       unorderedEquals(selected),
     );
+    final restoreResult = await restoreDiariesByIds(repo, moved);
+    expect(restoreResult, (
+      restored: selected.length,
+      alreadyVisible: 0,
+      failed: 0,
+    ));
+    expect(await repo.getRecycleBinDiaries(), isEmpty);
+
+    // Restoring a mix of already-visible and missing IDs reports counts accurately.
+    final mixed = await restoreDiariesByIds(repo, [
+      selected.first,
+      'missing-id',
+    ]);
+    expect(mixed, (restored: 0, alreadyVisible: 1, failed: 1));
   });
 
   test(
@@ -204,6 +218,56 @@ void main() {
       expect(deletedIds, ['r1', 'r2', 'r3']);
     },
   );
+
+  test('intervening tail-excluded restore invalidates hidden-window bypass to keep pagination contiguous', () async {
+    final base = DateTime(2026, 6, 1);
+    final intervening = makeDiary(
+      'd-between',
+      'Between',
+    ).copyWith(time: base.subtract(const Duration(hours: 57)), show: false);
+    await repo.insertDiaries([
+      for (var i = 0; i < 35; i++)
+        makeDiary(
+          'd-$i',
+          'Entry $i',
+        ).copyWith(time: base.subtract(Duration(hours: i * 2))),
+      intervening,
+    ]);
+
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [diaryRepositoryProvider.overrideWithValue(repo)],
+    );
+    final provider = diaryControllerProvider();
+    container.listen(provider, (_, _) {});
+    final initial = await container.read(provider.future);
+    expect(initial.hasMore, isTrue);
+    expect(initial.items, hasLength(30));
+    expect(initial.items.last.id, 'd-29');
+
+    // Hide tail item d-29.
+    final moved = await container.read(provider.notifier).softDeleteByIds({
+      'd-29',
+    });
+    await container.pump();
+    expect(moved, ['d-29']);
+    expect(container.read(provider).value!.items, hasLength(29));
+
+    // Restore the intervening diary (excluded by tail guard) before restoring d-29.
+    await restoreDiariesByIds(repo, ['d-between']);
+    await restoreDiariesByIds(repo, ['d-29']);
+    await container.pump();
+
+    // Neither should jump over each other; loading next page must be contiguous
+    // without skipping d-between or duplicating d-29.
+    await container.read(provider.notifier).loadMore();
+    final ids = [
+      for (final item in container.read(provider).value!.items) item.id,
+    ];
+    expect(ids.toSet(), hasLength(ids.length));
+    expect(ids.indexOf('d-between'), greaterThan(ids.indexOf('d-28')));
+    expect(ids.indexOf('d-29'), greaterThan(ids.indexOf('d-between')));
+  });
 }
 
 class _DelayedDeleteRepo extends Fake implements DiaryRepository {
