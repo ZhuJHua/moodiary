@@ -76,29 +76,104 @@ class Translations$app$zh {
 	/// zh: '色盲友好'
 	String get moodPaletteColorblind => '色盲友好';
 
-	/// zh: '主题色'
-	String get accentTitle => '主题色';
+	/// zh: '强调色'
+	String get accentTitle => '强调色';
 
-	/// zh: '默认'
-	String get accentNeutral => '默认';
+	/// zh: '番茄红'
+	String get accentTomato => '番茄红';
 
-	/// zh: '壁纸取色'
-	String get accentSystem => '壁纸取色';
+	/// zh: '红色'
+	String get accentRed => '红色';
 
-	/// zh: '自定义配色'
-	String get accentCustomTitle => '自定义配色';
+	/// zh: '宝石红'
+	String get accentRuby => '宝石红';
 
-	/// zh: '强调'
-	String get accentGroupAccent => '强调';
+	/// zh: '绯红'
+	String get accentCrimson => '绯红';
 
-	/// zh: '表面'
-	String get accentGroupSurface => '表面';
+	/// zh: '粉色'
+	String get accentPink => '粉色';
 
-	/// zh: '语义'
-	String get accentGroupSemantic => '语义';
+	/// zh: '李紫'
+	String get accentPlum => '李紫';
 
-	/// zh: '选取的颜色'
-	String get accentSeed => '选取的颜色';
+	/// zh: '紫色'
+	String get accentPurple => '紫色';
+
+	/// zh: '紫罗兰'
+	String get accentViolet => '紫罗兰';
+
+	/// zh: '鸢尾紫'
+	String get accentIris => '鸢尾紫';
+
+	/// zh: '靛蓝'
+	String get accentIndigo => '靛蓝';
+
+	/// zh: '蓝色'
+	String get accentBlue => '蓝色';
+
+	/// zh: '青色'
+	String get accentCyan => '青色';
+
+	/// zh: '蓝绿'
+	String get accentTeal => '蓝绿';
+
+	/// zh: '翡翠绿'
+	String get accentJade => '翡翠绿';
+
+	/// zh: '绿色'
+	String get accentGreen => '绿色';
+
+	/// zh: '草绿'
+	String get accentGrass => '草绿';
+
+	/// zh: '棕色'
+	String get accentBrown => '棕色';
+
+	/// zh: '橙色'
+	String get accentOrange => '橙色';
+
+	/// zh: '天蓝'
+	String get accentSky => '天蓝';
+
+	/// zh: '薄荷绿'
+	String get accentMint => '薄荷绿';
+
+	/// zh: '青柠绿'
+	String get accentLime => '青柠绿';
+
+	/// zh: '黄色'
+	String get accentYellow => '黄色';
+
+	/// zh: '琥珀色'
+	String get accentAmber => '琥珀色';
+
+	/// zh: '金色'
+	String get accentGold => '金色';
+
+	/// zh: '古铜色'
+	String get accentBronze => '古铜色';
+
+	/// zh: '灰色'
+	String get accentGray => '灰色';
+
+	/// zh: '浅色预览'
+	String get accentPreviewLight => '浅色预览';
+
+	/// zh: '深色预览'
+	String get accentPreviewDark => '深色预览';
+
+	/// zh: '写一篇日记'
+	String get accentPreviewAction => '写一篇日记';
+
+	/// zh: '日常'
+	String get accentPreviewTag => '日常';
+
+	/// zh: '随笔'
+	String get accentPreviewTagMuted => '随笔';
+
+	/// zh: '本月记录'
+	String get accentPreviewProgress => '本月记录';
 
 	/// zh: '语言'
 	String get language => '语言';
@@ -160,6 +235,12 @@ class Translations$app$zh {
 	/// zh: '字体样式'
 	String get fontStyle => '字体样式';
 
+	/// zh: '触感反馈'
+	String get hapticsTitle => '触感反馈';
+
+	/// zh: '交互与状态变化时的轻触震动'
+	String get hapticsSubtitle => '交互与状态变化时的轻触震动';
+
 	/// zh: '隐私'
 	String get sectionPrivacy => '隐私';
 
@@ -219,6 +300,9 @@ class Translations$app$zh {
 
 	/// zh: '源码仓库'
 	String get aboutSource => '源码仓库';
+
+	/// zh: '暂无许可证'
+	String get noLicenses => '暂无许可证';
 
 	/// zh: '开源许可'
 	String get aboutLicenses => '开源许可';
@@ -1776,6 +1860,9 @@ class Translations$diary$zh {
 
 	/// zh: '暂无搜索历史'
 	String get searchHistoryEmpty => '暂无搜索历史';
+
+	/// zh: '视图'
+	String get viewModeTitle => '视图';
 
 	/// zh: '时间线'
 	String get viewModeTimeline => '时间线';

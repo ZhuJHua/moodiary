@@ -22,7 +22,7 @@ class MGlassApp extends StatelessWidget {
 
     return liquid.LiquidGlassWidgets.wrap(
       theme: liquid.GlassThemeData.simple(quality: liquid.GlassQuality.premium),
-      brightnessResolver: Theme.maybeBrightnessOf,
+      brightnessResolver: (context) => context.theme.brightness,
       child: child,
     );
   }

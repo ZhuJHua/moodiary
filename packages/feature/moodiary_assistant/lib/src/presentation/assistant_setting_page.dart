@@ -18,8 +18,8 @@ class AssistantSettingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.assistant.settingTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.assistant.settingTitle)),
       body: Padding(
         padding: const .symmetric(horizontal: 8.0),
         child: ValueListenableBuilder<bool>(
@@ -28,8 +28,8 @@ class AssistantSettingPage extends StatelessWidget {
             slivers: [
               MSliverSettingGroup(
                 children: [
-                  SettingSwitchListTile(
-                    secondary: const Icon(LucideIcons.bot),
+                  MListTile.switchTile(
+                    leading: const Icon(LucideIcons.bot),
                     title: context.l10n.assistant.enableAssistant,
                     subtitle: enabled
                         ? null
@@ -125,7 +125,7 @@ class _ProviderEntryTileState extends ConsumerState<_ProviderEntryTile> {
         : active == null
         ? l10n.assistant.providerEntryEmpty
         : '${active.name} · ${active.defaultModel}';
-    return SettingListTile(
+    return MListTile(
       title: l10n.assistant.modelProviderTitle,
       subtitle: subtitle,
       leading: const Icon(LucideIcons.cloud),
@@ -151,7 +151,7 @@ class _PersonalSectionState extends State<_PersonalSection> {
     return MSliverSettingGroup(
       title: l10n.assistant.personalSectionTitle,
       children: [
-        SettingListTile(
+        MListTile(
           title: l10n.assistant.notesTitle,
           subtitle: notes.isEmpty
               ? l10n.assistant.notesEmpty
@@ -163,11 +163,12 @@ class _PersonalSectionState extends State<_PersonalSection> {
             if (mounted) setState(() {});
           },
         ),
-        SettingListTile(
+        MListTile(
           title: l10n.assistant.memoryTitle,
           subtitle: l10n.assistant.memoryTileSubtitle,
           leading: const Icon(LucideIcons.brain),
-          trailing: Switch(
+          trailing: MSwitch(
+            semanticLabel: l10n.assistant.memoryTitle,
             value: memoryOn,
             onChanged: (v) {
               MoodiaryKVs.assistantMemoryEnabled.set(v);
@@ -194,13 +195,6 @@ class _ToolSectionState extends State<_ToolSection> {
   AssistantPermissionMode get _mode =>
       AssistantPermissionMode.fromId(MoodiaryKVs.assistantPermissionMode.get());
 
-  Future<void> _pickMode() async {
-    final mode = await showPermissionModePicker(context, selected: _mode);
-    if (mode == null) return;
-    MoodiaryKVs.assistantPermissionMode.set(mode.id);
-    if (mounted) setState(() {});
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -209,12 +203,22 @@ class _ToolSectionState extends State<_ToolSection> {
         MSliverSettingGroup(
           title: l10n.assistant.tool,
           children: [
-            SettingListTile(
+            MListTile.select<AssistantPermissionMode>(
               title: l10n.assistant.permissionTitle,
-              subtitle: permissionModeLabel(l10n, _mode),
               leading: const Icon(LucideIcons.shieldCheck),
-              trailing: const Icon(LucideIcons.chevronRight),
-              onTap: _pickMode,
+              value: _mode,
+              options: [
+                for (final mode in AssistantPermissionMode.values)
+                  MSelectOption(
+                    value: mode,
+                    label: permissionModeLabel(l10n, mode),
+                    subtitle: permissionModeDescription(l10n, mode),
+                  ),
+              ],
+              onChanged: (mode) {
+                MoodiaryKVs.assistantPermissionMode.set(mode.id);
+                setState(() {});
+              },
             ),
             for (final tool in AssistantTool.values) _toolTile(context, tool),
           ],
@@ -224,7 +228,7 @@ class _ToolSectionState extends State<_ToolSection> {
             padding: const .fromLTRB(16, 8, 16, 0),
             child: Text(
               l10n.assistant.toolSectionNote,
-              style: context.theme.typography.bodySmall.onSurfaceVariant,
+              style: context.theme.typography.bodySmall.textMuted,
             ),
           ),
         ),
@@ -234,7 +238,7 @@ class _ToolSectionState extends State<_ToolSection> {
 
   Widget _toolTile(BuildContext context, AssistantTool tool) {
     final display = assistantToolDisplay(context, tool);
-    return SettingListTile(
+    return MListTile(
       leading: Icon(display.icon),
       title: display.title,
       subtitle: display.description,

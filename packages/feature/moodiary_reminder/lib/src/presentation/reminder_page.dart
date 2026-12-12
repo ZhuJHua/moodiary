@@ -32,14 +32,14 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
-    _busy = true;
+    setState(() => _busy = true);
     try {
       await action();
     } catch (error, stack) {
       logger.e('Reminder action failed', error: error, stackTrace: stack);
       if (mounted) toast.error(message: context.l10n.reminder.failed);
     } finally {
-      _busy = false;
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -73,12 +73,10 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
     final theme = context.theme;
     final items = state.reminders;
     final canAdd = items.length < Reminder.maxCount;
-    final addColor = canAdd
-        ? theme.colors.primary
-        : theme.colors.onSurfaceVariant;
+    final addColor = canAdd ? theme.colors.accentText : theme.colors.textMuted;
     final summary = reminderStatusLabel(l10n, state);
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.reminder.title)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(l10n.reminder.title)),
       body: Padding(
         padding: const .symmetric(horizontal: 16),
         child: CustomScrollView(
@@ -101,11 +99,12 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
               ),
             MSliverSettingGroup(
               children: [
-                SettingSwitchListTile(
+                MListTile.switchTile(
                   title: l10n.reminder.enable,
                   subtitle: summary,
-                  secondary: const Icon(LucideIcons.bell),
+                  leading: const Icon(LucideIcons.bell),
                   value: state.enabled,
+                  busy: _busy,
                   onChanged: items.isEmpty
                       ? null
                       : (enabled) => _run(() async {
@@ -126,28 +125,30 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                 ...items.map((reminder) {
                   final days = reminderDaysLabel(l10n, reminder.weekdays);
                   final color = state.enabled && reminder.enabled
-                      ? theme.colors.onSurface
-                      : theme.colors.onSurfaceVariant;
-                  return SettingListTile(
+                      ? theme.colors.text
+                      : theme.colors.textMuted;
+                  return MListTile(
                     leading: Icon(LucideIcons.alarmClock, color: color),
-                    title: Text(
+                    titleWidget: Text(
                       reminder.time,
                       style: theme.typography.titleLarge
                           .withColor(color)
                           .tabular,
                     ),
                     subtitle: days,
-                    trailing: Switch(
+                    trailing: MSwitch(
+                      semanticLabel: '${reminder.time}, $days',
+                      busy: _busy,
                       value: reminder.enabled,
                       onChanged: (enabled) => _run(
                         () => _service.save(reminder.withEnabled(enabled)),
                       ),
                     ),
-                    onTap: () => _run(() => _edit(reminder)),
+                    onTap: _busy ? null : () => _run(() => _edit(reminder)),
                   );
                 }),
-                SettingListTile(
-                  title: Text(
+                MListTile(
+                  titleWidget: Text(
                     l10n.reminder.add,
                     style: theme.typography.bodyLarge.withColor(addColor),
                   ),
@@ -166,44 +167,26 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
             MSliverSettingGroup(
               title: l10n.reminder.notifications,
               children: [
-                SettingListTile(
+                MListTile.select<ReminderTapAction>(
                   title: l10n.reminder.tapAction,
                   leading: const Icon(LucideIcons.mousePointerClick),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        state.tapAction == ReminderTapAction.openApp
-                            ? l10n.reminder.openApp
-                            : l10n.reminder.newDiary,
-                        style: theme.typography.bodyMedium.withColor(
-                          theme.colors.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(LucideIcons.chevronRight, size: 20),
-                    ],
-                  ),
-                  onTap: () => _run(() async {
-                    final picked = await MSheet.picker<ReminderTapAction>(
-                      context,
-                      title: l10n.reminder.tapAction,
-                      selected: state.tapAction,
-                      options: [
-                        MSheetOption(
-                          value: ReminderTapAction.openApp,
-                          label: l10n.reminder.openApp,
-                        ),
-                        MSheetOption(
-                          value: ReminderTapAction.newDiary,
-                          label: l10n.reminder.newDiary,
-                        ),
-                      ],
-                    );
-                    if (picked != null) _service.setTapAction(picked);
-                  }),
+                  value: state.tapAction,
+                  options: [
+                    MSelectOption(
+                      value: ReminderTapAction.openApp,
+                      label: l10n.reminder.openApp,
+                    ),
+                    MSelectOption(
+                      value: ReminderTapAction.newDiary,
+                      label: l10n.reminder.newDiary,
+                    ),
+                  ],
+                  onChanged: _busy
+                      ? null
+                      : (picked) =>
+                            _run(() async => _service.setTapAction(picked)),
                 ),
-                SettingListTile(
+                MListTile(
                   title: l10n.reminder.test,
                   leading: const Icon(LucideIcons.send),
                   onTap: () => _run(() async {
@@ -216,7 +199,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                     }
                   }),
                 ),
-                SettingListTile(
+                MListTile(
                   title: l10n.reminder.notificationSettings,
                   leading: const Icon(LucideIcons.settings),
                   trailing: const Icon(LucideIcons.externalLink, size: 20),

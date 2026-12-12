@@ -9,8 +9,7 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:mui/mui.dart';
-
-final _mui = buildMuiTheme(brightness: Brightness.light);
+import 'package:mui/testing.dart';
 
 DiarySummary diary({
   String text = 'body',
@@ -49,12 +48,9 @@ Place place() => Place(
   lastModified: DateTime(2026),
 );
 
-Widget wrap(Widget child) => MuiTheme(
-  data: _mui,
-  child: TranslationProvider(
-    child: MaterialApp(
-      home: Scaffold(body: ListView(children: [child])),
-    ),
+Widget wrap(Widget child) => TranslationProvider(
+  child: MuiTestApp(
+    home: MScaffold(body: ListView(children: [child])),
   ),
 );
 
@@ -146,11 +142,30 @@ void main() {
       ),
     );
     expect(find.byType(MSelectMark), findsOneWidget);
+    expect(t.widget<MSelectMark>(find.byType(MSelectMark)).onMedia, isFalse);
     expect(find.byIcon(LucideIcons.check), findsOneWidget);
     expect(
       t.getTopRight(find.textContaining('A long preview')).dx,
       lessThan(t.getTopLeft(find.byType(MSelectMark)).dx),
     );
+  });
+
+  testWidgets('selection mark uses the media style over a photo', (t) async {
+    for (final text in ['', 'Photo caption']) {
+      await t.pumpWidget(
+        wrap(
+          DiaryFeedTile(
+            diary: diary(text: text, images: const ['cover.jpg']),
+            selecting: true,
+          ),
+        ),
+      );
+      final mark = find.byType(MSelectMark);
+      final bounds = t.getRect(find.byType(DiaryMediaCell));
+      expect(t.widget<MSelectMark>(mark).onMedia, isTrue);
+      expect(bounds.contains(t.getTopLeft(mark)), isTrue);
+      expect(bounds.contains(t.getBottomRight(mark)), isTrue);
+    }
   });
 
   testWidgets('audio-only entry shows a microphone', (t) async {

@@ -81,10 +81,8 @@ class _EditorFindBarState extends State<EditorFindBar> {
       child: Container(
         padding: const .fromLTRB(12, 4, 4, 8),
         decoration: BoxDecoration(
-          color: colors.surface,
-          border: Border(
-            bottom: BorderSide(color: colors.outlineVariant, width: 1),
-          ),
+          color: colors.background,
+          border: Border(bottom: BorderSide(color: colors.divider, width: 1)),
         ),
         child: Column(
           mainAxisSize: .min,
@@ -122,7 +120,7 @@ class _EditorFindBarState extends State<EditorFindBar> {
                                   .theme
                                   .typography
                                   .labelMedium
-                                  .onSurfaceVariant
+                                  .textMuted
                                   .tabular,
                             ),
                           ),
@@ -165,15 +163,17 @@ class _EditorFindBarState extends State<EditorFindBar> {
                       textInputAction: .done,
                     ),
                   ),
-                  TextButton(
+                  MButton(
+                    variant: .plain,
+                    label: t.replace,
                     onPressed: () =>
                         c.exec(.replace, {'text': _replacement.text}),
-                    child: Text(t.replace),
                   ),
-                  TextButton(
+                  MButton(
+                    variant: .plain,
+                    label: t.replaceAll,
                     onPressed: () =>
                         c.exec(.replaceAll, {'text': _replacement.text}),
-                    child: Text(t.replaceAll),
                   ),
                 ],
               ),

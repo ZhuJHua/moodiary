@@ -28,15 +28,42 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
   }
 
   ft.TiptapEditorStyle? _style;
-  ColorScheme? _colors;
+  MuiColors? _colors;
   (Brightness, String?, double, bool)? _styleKey;
   late final ft.TiptapCodeHighlighter _codeHighlight = _highlight;
   (String, String?)? _fontKey;
   (String?, double, String?, bool, bool)? _headerKey;
   Widget? _header;
   late final ft.TiptapNodeViewBuilder _codeBlockHeader = _buildCodeHeader;
+  MMenuPanelController? _languageMenu;
+  void _setLanguageMenu(MMenuPanelController? menu, {bool defer = false}) {
+    if (identical(_languageMenu, menu)) return;
+    _languageMenu = menu;
+    widget.controller?.panel.setKeyboardSuppressed(menu != null);
+    if (!mounted) return;
+    if (defer ||
+        WidgetsBinding.instance.schedulerPhase ==
+            SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+      return;
+    }
+    setState(() {});
+  }
+
   Widget _buildCodeHeader(BuildContext context, ft.TiptapNodeView node) =>
-      _CodeHeader(node: node, readOnly: host.readOnly);
+      _CodeHeader(
+        node: node,
+        editor: host.editor,
+        readOnly: host.readOnly,
+        onMenuOpened: _setLanguageMenu,
+        onMenuClosed: (menu, {bool disposing = false}) {
+          if (identical(_languageMenu, menu)) {
+            _setLanguageMenu(null, defer: disposing);
+          }
+        },
+      );
   @override
   void initState() {
     super.initState();
@@ -126,6 +153,10 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
 
   @override
   void dispose() {
+    if (_languageMenu != null) {
+      _languageMenu = null;
+      widget.controller?.panel.setKeyboardSuppressed(false);
+    }
     _closeRestore();
     WidgetsBinding.instance.removeObserver(this);
     moodiaryRouteObserver.unsubscribe(this);
@@ -141,15 +172,17 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
     BuildContext context,
     ft.TiptapContextMenuDetails details,
   ) {
-    final labels = MaterialLocalizations.of(context);
+    final labels = WidgetsLocalizations.of(context);
     final pos = host.editor.state.doc.resolve(host.editor.state.selection.from);
     final chip = pos.nodeAfter?.type == ft.referenceNodeType
         ? pos.nodeAfter
         : pos.nodeBefore?.type == ft.referenceNodeType
         ? pos.nodeBefore
         : null;
-    return _SelectionMenu(
-      details: details,
+    return MTextSelectionMenu(
+      anchorAbove: details.anchorAbove,
+      anchorBelow: details.anchorBelow,
+      onDismiss: details.hide,
       items: [
         if (chip != null)
           (
@@ -220,57 +253,66 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
         metaReady: widget.metaReady,
       );
     }
-    return Material(
-      color: context.theme.colors.surface,
+    return MSurface(
+      color: context.theme.colors.background,
+      radius: 0,
       child: MediaQuery.withNoTextScaling(
         child: Stack(
           fit: StackFit.expand,
           children: [
             Positioned.fill(
-              child: ft.TiptapEditor(
-                key: host.editorKey,
-                controller: host.editor,
-                focusNode: host.bodyFocus,
-                scrollController: host.scroll,
-                readOnly: host.readOnly,
-                keyboardEnabled: !host.panelMode,
-                style: _style!,
-                codeHighlighter: _codeHighlight,
-                placeholder: host._loading
-                    ? ''
-                    : context.l10n.editor.content.bodyPlaceholder,
-                // Room for the caret ring under the last line, and no more:
-                // a document that fits above the keyboard must not scroll.
-                caretBottomMargin: _linkBar && !host.readOnly ? 12 + 52 : 12,
-                onEditingTap: () => widget.controller?.panel.showKeyboard(),
-                onFind: widget.controller?.openSearch,
-                onEditLink: () =>
-                    unawaited(widget.controller?.editLink(context)),
-                onEscape: _escape,
-                header: _header,
-                footer: host.readOnly
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const SizedBox(height: 24),
-                          _LinkedDiaries(host: host),
-                          // Read mode runs under the gesture bar, like iOS.
-                          SizedBox(
-                            height: MediaQuery.viewPaddingOf(context).bottom,
-                          ),
-                        ],
-                      )
-                    : null,
-                nodeViews: host.nodeViews,
-                nodeHeightEstimator: host.estimateNodeHeight,
-                codeBlockHeader: _codeBlockHeader,
-                contextMenuBuilder: _contextMenu,
-                onLinkTap: widget.onUrlTap,
-                onReferenceTap: widget.onOpenDiaryLink,
-                onPasteText: parsePastedMarkdown,
-                onPasteImage: host.pasteImage,
-                onPasteClipboard: host.pasteClipboard,
-                onCopyClipboard: host.copyClipboard,
+              child: MComposingScope(
+                isComposing: () {
+                  final range = host.editor.composing;
+                  return range.isValid && !range.isCollapsed;
+                },
+                child: ft.TiptapEditor(
+                  key: host.editorKey,
+                  controller: host.editor,
+                  focusNode: host.bodyFocus,
+                  scrollController: host.scroll,
+                  readOnly: host.readOnly,
+                  keyboardEnabled: !host.panelMode && _languageMenu == null,
+                  style: _style!,
+                  codeHighlighter: _codeHighlight,
+                  placeholder: host._loading
+                      ? ''
+                      : context.l10n.editor.content.bodyPlaceholder,
+                  // Room for the caret ring under the last line, and no more:
+                  // a document that fits above the keyboard must not scroll.
+                  caretBottomMargin: _linkBar && !host.readOnly ? 12 + 52 : 12,
+                  onEditingTap: () => widget.controller?.panel.showKeyboard(),
+                  onFind: widget.controller?.openSearch,
+                  onEditLink: () =>
+                      unawaited(widget.controller?.editLink(context)),
+                  onEscape: _escape,
+                  onOverlayKey: (event) =>
+                      _languageMenu?.handleKey(event) ?? KeyEventResult.ignored,
+                  header: _header,
+                  footer: host.readOnly
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(height: 24),
+                            _LinkedDiaries(host: host),
+                            // Read mode runs under the gesture bar, like iOS.
+                            SizedBox(
+                              height: MediaQuery.viewPaddingOf(context).bottom,
+                            ),
+                          ],
+                        )
+                      : null,
+                  nodeViews: host.nodeViews,
+                  nodeHeightEstimator: host.estimateNodeHeight,
+                  codeBlockHeader: _codeBlockHeader,
+                  contextMenuBuilder: _contextMenu,
+                  onLinkTap: widget.onUrlTap,
+                  onReferenceTap: widget.onOpenDiaryLink,
+                  onPasteText: parsePastedMarkdown,
+                  onPasteImage: host.pasteImage,
+                  onPasteClipboard: host.pasteClipboard,
+                  onCopyClipboard: host.copyClipboard,
+                ),
               ),
             ),
             ValueListenableBuilder<ft.TiptapReferenceSuggestion?>(
@@ -283,9 +325,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
                   left: 16,
                   right: 16,
                   bottom: 8,
-                  child: Material(
-                    color: context.theme.colors.surfaceContainer,
-                    borderRadius: BorderRadius.circular(12),
+                  child: MSurface(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 180),
                       child: ListView(
@@ -294,12 +334,11 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
                           if (suggestion.loading)
                             const Padding(
                               padding: EdgeInsets.all(12),
-                              child: Center(child: CircularProgressIndicator()),
+                              child: Center(child: MSpinner(size: MSpinner.lg)),
                             ),
                           for (final item in suggestion.items)
-                            ListTile(
-                              dense: true,
-                              title: Text(item.label),
+                            MListTile(
+                              title: item.label,
                               onTap: () => host.editor.insertReference(item),
                             ),
                         ],
@@ -310,101 +349,6 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
               },
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-// A card raised above the page, one icon and label per action. It grows out
-// of the caret when it appears.
-class _SelectionMenu extends StatelessWidget {
-  const _SelectionMenu({required this.details, required this.items});
-
-  final ft.TiptapContextMenuDetails details;
-  final List<(IconData, String, VoidCallback)> items;
-
-  // Clears the range handles' knobs above and below the selection.
-  static const _gap = 18.0, _height = 68.0, _inset = 6.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.theme;
-    final colors = theme.colors,
-        foreground = colors.onSurface,
-        top = MediaQuery.paddingOf(context).top + 8,
-        above = details.anchorAbove - Offset(8, top + _gap),
-        below = details.anchorBelow - Offset(8, top - _gap),
-        fitsAbove = above.dy >= _height;
-    final style = theme.typography.labelSmall.withColor(foreground);
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      builder: (context, t, child) => Opacity(
-        opacity: t,
-        child: Transform.scale(
-          scale: .7 + .3 * t,
-          alignment: Alignment.topLeft,
-          origin: fitsAbove ? details.anchorAbove : details.anchorBelow,
-          child: child,
-        ),
-      ),
-      child: Padding(
-        padding: .fromLTRB(8, top, 8, 8),
-        child: CustomSingleChildLayout(
-          delegate: TextSelectionToolbarLayoutDelegate(
-            anchorAbove: above,
-            anchorBelow: below,
-            fitsAbove: fitsAbove,
-          ),
-          child: DecoratedBox(
-            decoration: ShapeDecoration(
-              color: colors.surfaceBright,
-              shape: const RoundedRectangleBorder(borderRadius: MuiRadius.xl),
-              shadows: theme.elevations.high,
-            ),
-            child: ClipRRect(
-              borderRadius: MuiRadius.xl,
-              child: SizedBox(
-                height: _height,
-                child: SingleChildScrollView(
-                  scrollDirection: .horizontal,
-                  padding: const .symmetric(horizontal: _inset),
-                  child: Row(
-                    mainAxisSize: .min,
-                    children: [
-                      for (final (icon, label, onPressed) in items)
-                        MInkWell(
-                          onTap: onPressed,
-                          borderRadius: MuiRadius.inside(MuiRadius.xl, _inset),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minWidth: 56,
-                              minHeight: _height - _inset * 2,
-                            ),
-                            child: Padding(
-                              padding: const .symmetric(horizontal: 6),
-                              child: Column(
-                                mainAxisSize: .min,
-                                mainAxisAlignment: .center,
-                                spacing: 4,
-                                children: [
-                                  Icon(icon, size: 20, color: foreground),
-                                  Text(label, style: style),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
         ),
       ),
     );

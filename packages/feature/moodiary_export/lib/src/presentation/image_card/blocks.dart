@@ -254,7 +254,7 @@ class IrBlockRenderer {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
         color: style.codeSurface,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: ImageCardStyle.blockRadius,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,7 +288,7 @@ class IrBlockRenderer {
     return Align(
       alignment: Alignment.center,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: ImageCardStyle.blockRadius,
         child: SizedBox(
           width: width,
           height: height,
@@ -313,7 +313,7 @@ class IrBlockRenderer {
       final width = style.contentWidth * ((widthPercent ?? 100) / 100);
       final height = width * cover.height / cover.width;
       final framed = ClipRRect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: ImageCardStyle.blockRadius,
         child: SizedBox(
           width: width,
           height: height,
@@ -357,7 +357,7 @@ class IrBlockRenderer {
     padding: EdgeInsets.symmetric(horizontal: 14, vertical: compact ? 12 : 24),
     decoration: BoxDecoration(
       color: style.placeholder,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: ImageCardStyle.blockRadius,
     ),
     child: Row(
       mainAxisAlignment: compact

@@ -93,5 +93,19 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
       expect(chrome.value, isFalse);
     });
+
+    testWidgets('dispose 后释放 pin 或调用控制方法不会起表或抛异常', (tester) async {
+      final chrome = VideoChromeController();
+      chrome.syncPlayIntent(true);
+      final release = chrome.pin();
+
+      chrome.dispose();
+      release();
+      chrome.keep();
+      chrome.toggle();
+      chrome.syncPlayIntent(false);
+      await tester.pump(const Duration(seconds: 4));
+      expect(tester.takeException(), isNull);
+    });
   });
 }

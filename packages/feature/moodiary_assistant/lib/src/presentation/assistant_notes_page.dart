@@ -30,11 +30,11 @@ class _AssistantNotesPageState extends State<AssistantNotesPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         title: Text(l10n.assistant.notesTitle),
         actions: [
-          TextButton(onPressed: _save, child: Text(l10n.common.save)),
+          MButton(variant: .plain, label: l10n.common.save, onPressed: _save),
           const SizedBox(width: 4),
         ],
       ),
@@ -43,7 +43,7 @@ class _AssistantNotesPageState extends State<AssistantNotesPage> {
         children: [
           Text(
             l10n.assistant.notesLede,
-            style: context.theme.typography.bodySmall.onSurfaceVariant,
+            style: context.theme.typography.bodySmall.textMuted,
           ),
           const SizedBox(height: 12),
           MField(

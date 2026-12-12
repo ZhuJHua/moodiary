@@ -206,27 +206,46 @@ void main() {
       expect(ctl.progress.value.position, const Duration(seconds: 40));
     });
 
-    testWidgets('一次拖动只发两次 state 通知（begin + settle）', (tester) async {
-      final ctl = build();
-      await ctl.initialize();
-      ports.first.ready(position: const Duration(seconds: 5));
-      await tester.pump();
+    testWidgets(
+      '一次拖动发三次 state 通知（begin + endScrub + settle），不随 updateScrub 刷屏',
+      (tester) async {
+        final ctl = build();
+        await ctl.initialize();
+        ports.first.ready(position: const Duration(seconds: 5));
+        await tester.pump();
 
-      var notifications = 0;
-      void count() => notifications += 1;
-      ctl.state.addListener(count);
+        var notifications = 0;
+        void count() => notifications += 1;
+        ctl.state.addListener(count);
 
-      ctl.beginScrub(const Duration(seconds: 10));
-      for (var i = 10; i < 40; i += 2) {
-        ctl.updateScrub(Duration(seconds: i));
-      }
-      await ctl.endScrub(const Duration(seconds: 40));
-      ports.first.ready(position: const Duration(seconds: 40));
-      await tester.pump();
+        ctl.beginScrub(const Duration(seconds: 10));
+        expect(
+          ctl.state.value,
+          const VideoSeeking(
+            target: Duration(seconds: 10),
+            resumeIntent: false,
+            scrubbing: true,
+          ),
+        );
+        for (var i = 10; i < 40; i += 2) {
+          ctl.updateScrub(Duration(seconds: i));
+        }
+        await ctl.endScrub(const Duration(seconds: 40));
+        expect(
+          ctl.state.value,
+          const VideoSeeking(
+            target: Duration(seconds: 40),
+            resumeIntent: false,
+            scrubbing: false,
+          ),
+        );
+        ports.first.ready(position: const Duration(seconds: 40));
+        await tester.pump();
 
-      ctl.state.removeListener(count);
-      expect(notifications, 2);
-    });
+        ctl.state.removeListener(count);
+        expect(notifications, 3);
+      },
+    );
 
     testWidgets('平台位置追上目标即落定，回到拖动前的意图', (tester) async {
       final ctl = build();
@@ -433,4 +452,168 @@ void main() {
       second.dispose();
     });
   });
+
+  group('竞态与参数同步', () {
+    testWidgets('_onInitialized 会同步用户预设的播放倍速', (tester) async {
+      final ctl = build();
+      await ctl.setSpeed(1.5);
+      await ctl.initialize();
+      ports.first.ready();
+      await tester.pump();
+      expect(ports.first.calls, contains('setSpeed:1.5'));
+    });
+
+    testWidgets(
+      'VideoCompleted 上 play() 等待 seek 期间若被 pause/error/dispose 中断则不再起播',
+      (tester) async {
+        for (final interrupt in ['pause', 'error', 'dispose']) {
+          final seekGate = Completer<void>();
+          late _DelayedSeekPort port;
+          final ctl = MVideoPlaybackController(
+            source: const .file('/tmp/c.mp4'),
+            autoPlay: true,
+            portFactory: (_) => port = _DelayedSeekPort(seekGate),
+          );
+          await ctl.initialize();
+          port.ready(playing: true, position: const Duration(seconds: 59));
+          await tester.pump();
+          port.ready(
+            playing: false,
+            completed: true,
+            position: const Duration(seconds: 60),
+          );
+          await tester.pump();
+          expect(ctl.state.value, isA<VideoCompleted>());
+          port.calls.clear();
+
+          final playFuture = ctl.play();
+          await tester.pump();
+
+          switch (interrupt) {
+            case 'pause':
+              await ctl.pause();
+            case 'error':
+              port.ready(error: 'seek boom');
+            case 'dispose':
+              ctl.dispose();
+          }
+          seekGate.complete();
+          await playFuture;
+          await tester.pump();
+
+          expect(port.calls, isNot(contains('play')), reason: interrupt);
+          if (interrupt == 'error') {
+            expect(ctl.state.value, isA<VideoError>());
+          }
+          if (interrupt != 'dispose') {
+            ctl.dispose();
+          }
+        }
+      },
+    );
+
+    testWidgets(
+      'stale playing seek-completion snapshot on paused video does not pause newly active video',
+      (tester) async {
+        final a = build(autoPlay: true);
+        final b = build(autoPlay: true);
+        addTearDown(() {
+          a.dispose();
+          b.dispose();
+        });
+
+        await a.initialize();
+        ports[0].ready(playing: true, position: const Duration(seconds: 5));
+        await tester.pump();
+        expect(a.state.value, isA<VideoPlaying>());
+
+        // Start a seek on A while it is playing.
+        unawaited(a.seekTo(const Duration(seconds: 20)));
+        await tester.pump();
+        expect(a.state.value, isA<VideoSeeking>());
+
+        // Start B; arbiter pauses A while A's seek is still in flight.
+        await b.initialize();
+        ports[1].ready(playing: true, position: const Duration(seconds: 1));
+        await tester.pump();
+        expect(b.state.value, isA<VideoPlaying>());
+        expect(ports[0].calls, contains('pause'));
+        ports[1].calls.clear();
+
+        // A delivers a stale seek-completion snapshot with isPlaying: true
+        // before acknowledging pause.
+        ports[0].ready(playing: true, position: const Duration(seconds: 20));
+        await tester.pump();
+
+        expect(a.state.value, isA<VideoPaused>());
+        expect(b.state.value, isA<VideoPlaying>());
+        expect(ports[1].calls, isNot(contains('pause')));
+      },
+    );
+
+    testWidgets(
+      'optimistic false snapshot during in-flight pause does not clear pause protection',
+      (tester) async {
+        final pauseGate = Completer<void>();
+        late _OptimisticPausePort portA;
+        final a = MVideoPlaybackController(
+          source: const .file('/tmp/a.mp4'),
+          autoPlay: true,
+          portFactory: (_) => portA = _OptimisticPausePort(pauseGate),
+        );
+        final b = build(autoPlay: true);
+        addTearDown(() {
+          a.dispose();
+          b.dispose();
+        });
+
+        await a.initialize();
+        portA.ready(playing: true, position: const Duration(seconds: 5));
+        await tester.pump();
+        expect(a.state.value, isA<VideoPlaying>());
+
+        await b.initialize();
+        ports.first.ready(playing: true, position: const Duration(seconds: 1));
+        await tester.pump();
+        expect(b.state.value, isA<VideoPlaying>());
+        ports.first.calls.clear();
+
+        // While portA.pause() is still awaiting native completion (after emitting
+        // an optimistic isPlaying: false snapshot), a stale native isPlaying: true
+        // snapshot arrives and must not reclaim arbitration or pause B.
+        portA.ready(playing: true, position: const Duration(seconds: 6));
+        await tester.pump();
+        expect(b.state.value, isA<VideoPlaying>());
+        expect(ports.first.calls, isNot(contains('pause')));
+
+        pauseGate.complete();
+        await tester.pump();
+      },
+    );
+  });
+}
+
+class _OptimisticPausePort extends FakePort {
+  _OptimisticPausePort(this.gate);
+
+  final Completer<void> gate;
+
+  @override
+  Future<void> pause() async {
+    calls.add('pause');
+    ready(playing: false, position: snapshot.position);
+    await gate.future;
+  }
+}
+
+class _DelayedSeekPort extends FakePort {
+  _DelayedSeekPort(this.gate);
+
+  final Completer<void> gate;
+
+  @override
+  Future<void> seekTo(Duration position) async {
+    calls.add('seekTo:${position.inMilliseconds}');
+    await gate.future;
+  }
 }

@@ -10,6 +10,7 @@ import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:mui/testing.dart';
 
 Future<ui.Image> _seedImage(WidgetTester tester, String path) async {
   final image = (await tester.runAsync(() async {
@@ -42,8 +43,8 @@ void _expectFlight(WidgetTester tester, Rect card, ui.Image image) {
   _expectRect(tester.getRect(flight), card);
   expect(tester.widget<RawImage>(flight).image!.isCloneOf(image), isTrue);
   expect(tester.widget<RawImage>(flight).filterQuality, FilterQuality.medium);
-  final clip = tester.widget<ClipRRect>(
-    find.ancestor(of: flight, matching: find.byType(ClipRRect)).first,
+  final clip = tester.widget<ClipRSuperellipse>(
+    find.ancestor(of: flight, matching: find.byType(ClipRSuperellipse)).first,
   );
   final radius = clip.borderRadius.resolve(TextDirection.ltr);
   for (final corner in [
@@ -52,8 +53,8 @@ void _expectFlight(WidgetTester tester, Rect card, ui.Image image) {
     radius.bottomLeft,
     radius.bottomRight,
   ]) {
-    expect(corner.x, closeTo(12, .5));
-    expect(corner.y, closeTo(12, .5));
+    expect(corner.x, closeTo(16, .5));
+    expect(corner.y, closeTo(16, .5));
   }
 }
 
@@ -136,15 +137,8 @@ void main() {
           });
           await tester.pumpWidget(
             TranslationProvider(
-              child: MaterialApp(
-                theme: buildMuiTheme(brightness: Brightness.light),
-                localizationsDelegates: const [
-                  ...GlobalMaterialLocalizations.delegates,
-                  GlobalMuiLocalizations.delegate,
-                ],
-                builder: (_, child) =>
-                    MaterialUiCompatibilityBridge(child: child!),
-                home: Scaffold(
+              child: MuiTestApp(
+                home: MScaffold(
                   body: Builder(
                     builder: (context) {
                       editorContext = context;
@@ -220,14 +214,17 @@ void main() {
             expect(galleryHero.child, isNot(isA<FastTileImageViewer>()));
             await tester.pump(const Duration(milliseconds: 100));
             final midFlight = find.byType(RawImage);
-            final midClip = tester.widget<ClipRRect>(
+            final midClip = tester.widget<ClipRSuperellipse>(
               find
-                  .ancestor(of: midFlight, matching: find.byType(ClipRRect))
+                  .ancestor(
+                    of: midFlight,
+                    matching: find.byType(ClipRSuperellipse),
+                  )
                   .first,
             );
             final midRadius = midClip.borderRadius.resolve(TextDirection.ltr);
             expect(midRadius.topLeft.x, greaterThan(0));
-            expect(midRadius.topLeft.x, lessThan(12));
+            expect(midRadius.topLeft.x, lessThan(16));
             if (!resolved) {
               final midRect = tester.getRect(midFlight);
               probe.complete(

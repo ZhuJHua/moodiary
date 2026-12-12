@@ -11,6 +11,5 @@ Composition-root details for dependency injection, bootstrap, and app mounting.
 
 ## App theme and localization
 
-- Keep `MaterialUiCompatibilityBridge` in `MaterialApp.builder`, outside `FlutterSmartDialog.init()`, so dialog overlays receive the compatibility theme.
-- Use `material_ui`'s `GlobalMaterialLocalizations.delegates` from the mui barrel, together with `GlobalMuiLocalizations.delegate`; do not substitute the same-named delegates from `flutter_localizations`.
-- Preserve both slang's `TranslationProvider` for app strings and Flutter's delegate chain for mui strings.
+- Mount `MuiApp.router` and keep the route's `MToastHost` in its builder. The app always uses touch density.
+- Pass `TranslationProvider.of(context).flutterLocale` and `AppLocaleUtils.supportedLocales` to `MuiApp.router`. `MuiApp` installs the `mui` and `Widgets` localization delegates; `PickerScope` installs third-party Material localizations.

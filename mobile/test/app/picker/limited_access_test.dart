@@ -1,8 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/picker/asset_picker.dart';
+import 'package:moodiary_mobile/app/picker/picker_delegate.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 import 'package:photo_manager/photo_manager.dart';
+import 'package:provider/provider.dart';
+import 'package:wechat_assets_picker/wechat_assets_picker.dart'
+    show AssetPicker, DefaultAssetPickerProvider;
 
 class _PhotoLibrary extends PhotoManagerPlugin {
   final permissionTypes = <RequestType>[];
@@ -51,27 +56,73 @@ void main() {
     PhotoManager.withPlugin(PhotoManagerPlugin());
   });
 
+  for (final maximum in [1, 3]) {
+    testWidgets('confirm returns current selection with limit $maximum', (
+      tester,
+    ) async {
+      final asset = AssetEntity(id: 'photo', typeInt: 1, width: 10, height: 10);
+      final previous = maximum > 1;
+      final provider = DefaultAssetPickerProvider.forTest(
+        maxAssets: maximum,
+        selectedAssets: [if (previous) asset],
+      );
+      addTearDown(provider.dispose);
+      await tester.pumpWidget(
+        TranslationProvider(child: const MuiTestApp(home: Text('home'))),
+      );
+      final home = tester.element(find.text('home'));
+      final delegate = MoodiaryPickerDelegate(
+        provider: provider,
+        initialPermission: .authorized,
+        mui: home.theme,
+        recentLabel: 'Recent',
+      );
+      final result = Navigator.of(home).push<List<AssetEntity>>(
+        MPageRoute(
+          builder: (context) => ChangeNotifierProvider.value(
+            value: provider,
+            child: delegate.confirmButton(context),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final done = find.widgetWithText(MButton, l10n.picker.done);
+      if (previous) {
+        expect(
+          find.text(l10n.picker.doneCount(count: 1, max: maximum)),
+          findsOneWidget,
+        );
+        provider.unSelectAsset(asset);
+      } else {
+        expect(tester.widget<MButton>(done).onPressed, isNull);
+        provider.selectAsset(asset);
+      }
+      await tester.pump();
+      expect(tester.widget<MButton>(done).onPressed, isNotNull);
+      await tester.tap(done);
+      await tester.pumpAndSettle();
+      expect(await result, [if (!previous) asset]);
+    });
+  }
+
   for (final type in [RequestType.image, RequestType.video]) {
     testWidgets('$type requests visual media access and filters by type', (
       tester,
     ) async {
-      final data = buildMuiTheme(brightness: Brightness.light);
+      final skin = buildMuiTheme(
+        brightness: .dark,
+        accent: MuiAccent.blue,
+        platform: .android,
+      );
       await tester.pumpWidget(
         TranslationProvider(
-          child: MaterialApp(
-            theme: data,
+          child: MuiTestApp(
             locale: const Locale('en'),
-            localizationsDelegates: const [
-              ...GlobalMaterialLocalizations.delegates,
-              GlobalMuiLocalizations.delegate,
-            ],
-            supportedLocales: AppLocaleUtils.supportedLocales,
-            builder: (context, child) =>
-                // ignore: deprecated_member_use
-                MaterialUiCompatibilityBridge(child: child!),
-            home: Scaffold(
+            theme: skin,
+            home: MScaffold(
               body: Builder(
-                builder: (context) => TextButton(
+                builder: (context) => MButton(
+                  variant: .plain,
                   onPressed: () async {
                     if (type == RequestType.video) {
                       await MAssetPicker.pickVideo(context);
@@ -79,7 +130,7 @@ void main() {
                       await MAssetPicker.pickImages(context);
                     }
                   },
-                  child: const Text('Open'),
+                  label: 'Open',
                 ),
               ),
             ),
@@ -101,11 +152,22 @@ void main() {
         ),
         findsOneWidget,
       );
-      final manage = find.widgetWithText(
-        FilledButton,
-        l10n.picker.limitedManage,
-      );
+      final manage = find.widgetWithText(MButton, l10n.picker.limitedManage);
       expect(manage.hitTestable(), findsOneWidget);
+      final delegate =
+          (tester.widget(
+                find.byWidgetPredicate((w) => w is AssetPicker),
+              ) as AssetPicker).builder
+              as MoodiaryPickerDelegate;
+      final colors = delegate.theme.colorScheme;
+      expect(colors.primary, skin.colors.accent);
+      expect(colors.surface, skin.colors.background);
+      expect(colors.brightness, skin.brightness);
+      final canvas = Color.alphaBlend(skin.colors.fill, skin.colors.background);
+      expect(delegate.theme.canvasColor, canvas);
+      expect(delegate.theme.bottomAppBarTheme.color, canvas);
+      expect(delegate.theme.focusColor, skin.colors.fillHover);
+      expect(delegate.theme.platform, skin.platform);
       await tester.tap(manage);
       await tester.pumpAndSettle();
       expect(library.managedTypes, [type]);

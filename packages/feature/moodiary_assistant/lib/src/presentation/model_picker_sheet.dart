@@ -89,11 +89,10 @@ class _GlobalModelPickerBody extends StatefulWidget {
   State<_GlobalModelPickerBody> createState() => _GlobalModelPickerBodyState();
 }
 
-typedef _Row = ({
-  LlmProvider provider,
-  bool hasKey,
-  ModelOption? option,
-  bool missing,
+typedef _ModelGroup = ({
+  ProviderModels group,
+  List<ModelOption> options,
+  String? missingId,
 });
 
 class _GlobalModelPickerBodyState extends State<_GlobalModelPickerBody> {
@@ -147,13 +146,13 @@ class _GlobalModelPickerBodyState extends State<_GlobalModelPickerBody> {
     return null;
   }
 
-  List<_Row> get _rows {
+  List<_ModelGroup> get _visibleGroups {
     final q = _query.trim().toLowerCase();
     bool matches(ModelOption o) =>
         q.isEmpty ||
         o.id.toLowerCase().contains(q) ||
         o.label.toLowerCase().contains(q);
-    final rows = <_Row>[];
+    final groups = <_ModelGroup>[];
     for (final g in _groups) {
       final isCurrentProvider = g.provider.id == widget.providerId;
       final matched = [
@@ -173,35 +172,24 @@ class _GlobalModelPickerBodyState extends State<_GlobalModelPickerBody> {
             ),
           );
       if (matched.isEmpty && !pinnedMissing && q.isNotEmpty) continue;
-      rows.add((
-        provider: g.provider,
-        hasKey: g.hasKey,
-        option: null,
-        missing: false,
-      ));
       if (pinnedMissing) {
-        rows.add((
-          provider: g.provider,
-          hasKey: g.hasKey,
-          option: ModelOption(
+        matched.insert(
+          0,
+          ModelOption(
             id: widget.modelId,
             label: widget.modelId,
             preset: null,
             levels: const [],
           ),
-          missing: true,
-        ));
+        );
       }
-      for (final o in matched) {
-        rows.add((
-          provider: g.provider,
-          hasKey: g.hasKey,
-          option: o,
-          missing: false,
-        ));
-      }
+      groups.add((
+        group: g,
+        options: matched,
+        missingId: pinnedMissing ? widget.modelId : null,
+      ));
     }
-    return rows;
+    return groups;
   }
 
   void _pick(LlmProvider provider, ModelOption option) {
@@ -247,130 +235,134 @@ class _GlobalModelPickerBodyState extends State<_GlobalModelPickerBody> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final typography = context.theme.typography;
-    final rows = _rows;
+    final groups = _visibleGroups;
     final levels = _optionOf(_providerId, _modelId)?.levels ?? const <String>[];
 
-    return MSheetScaffold<GlobalModelChoice>(
-      title: l10n.assistant.modelProviderPickModel,
-      icon: LucideIcons.cpu,
-      actions: [
-        MAction(label: l10n.common.cancel),
-        MAction(
-          label: l10n.common.ok,
-          isPrimary: true,
-          value: (providerId: _providerId, modelId: _modelId, level: _level),
-        ),
-      ],
-      child: Column(
-        crossAxisAlignment: .stretch,
-        mainAxisSize: .min,
-        children: [
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .62,
+      ),
+      child: MSheetScaffold<GlobalModelChoice>(
+        title: l10n.assistant.modelProviderPickModel,
+        icon: LucideIcons.cpu,
+        actions: [
+          MAction(label: l10n.common.cancel, role: .cancel),
+          MAction(
+            label: l10n.common.ok,
+            role: .confirm,
+            isPrimary: true,
+            value: (providerId: _providerId, modelId: _modelId, level: _level),
+          ),
+        ],
+        slivers: [
           if (_totalOptions > 6)
-            Padding(
-              padding: const .only(bottom: 8),
-              child: MField(
-                controller: _search,
-                hintText: l10n.assistant.modelProviderSearchModelHint,
-                onChanged: (v) => setState(() => _query = v),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const .only(bottom: 8),
+                child: MField(
+                  controller: _search,
+                  hintText: l10n.assistant.modelProviderSearchModelHint,
+                  onChanged: (v) => setState(() => _query = v),
+                ),
               ),
             ),
           if (_catalogMissing)
-            _CatalogRow(
-              busy: _downloading,
-              error: _downloadError,
-              onDownload: _download,
+            SliverToBoxAdapter(
+              child: _CatalogRow(
+                busy: _downloading,
+                error: _downloadError,
+                onDownload: _download,
+              ),
             ),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.62,
-            ),
-            child: rows.isEmpty
-                ? Padding(
-                    padding: const .symmetric(vertical: 32),
-                    child: Center(
+          if (groups.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const .symmetric(vertical: 32),
+                child: Center(
+                  child: Text(
+                    l10n.assistant.modelProviderNoModelMatch,
+                    style: typography.bodySmall.textMuted,
+                  ),
+                ),
+              ),
+            )
+          else
+            for (final (:group, :options, :missingId) in groups) ...[
+              SliverToBoxAdapter(
+                child: _ProviderHeader(
+                  provider: group.provider,
+                  hasKey: group.hasKey,
+                  empty: group.options.isEmpty,
+                  onFillKey: () =>
+                      _leave(() => widget.onFillKey(group.provider)),
+                ),
+              ),
+              if (options.isNotEmpty)
+                MSliverSettingGroup(
+                  color: context.theme.colors.fill,
+                  children: [
+                    for (final option in options)
+                      _ModelTile(
+                        key:
+                            option.id == widget.modelId &&
+                                group.provider.id == widget.providerId
+                            ? _currentKey
+                            : null,
+                        option: option,
+                        selected:
+                            group.provider.id == _providerId &&
+                            option.id == _modelId,
+                        missing: option.id == missingId,
+                        onTap: group.hasKey
+                            ? () => _pick(group.provider, option)
+                            : null,
+                        below:
+                            group.provider.id == _providerId &&
+                                option.id == _modelId &&
+                                levels.isNotEmpty
+                            ? _LevelChips(
+                                levels: levels,
+                                stored: _level,
+                                onChanged: _pickLevel,
+                              )
+                            : null,
+                      ),
+                  ],
+                ),
+            ],
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const .only(top: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _catalogUpdatedAt > 0
+                          ? l10n.assistant.modelCatalogUpdatedAt(
+                              time: TimeFormat.listDateTime(
+                                DateTime.fromMillisecondsSinceEpoch(
+                                  _catalogUpdatedAt,
+                                ),
+                              ),
+                            )
+                          : l10n.assistant.llmPickerDataSource,
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      style: typography.labelSmall.textMuted,
+                    ),
+                  ),
+                  MInkWell.fade(
+                    onTap: () => _leave(widget.onManageProviders),
+                    child: Padding(
+                      padding: const .symmetric(horizontal: 8, vertical: 6),
                       child: Text(
-                        l10n.assistant.modelProviderNoModelMatch,
-                        style: typography.bodySmall.onSurfaceVariant,
+                        '${l10n.assistant.modelProviderManage} →',
+                        style: typography.labelMedium.emphasized.accentText,
                       ),
                     ),
-                  )
-                : ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final row in rows)
-                        if (row.option case final option?)
-                          _ModelTile(
-                            key:
-                                option.id == widget.modelId &&
-                                    row.provider.id == widget.providerId
-                                ? _currentKey
-                                : null,
-                            option: option,
-                            selected:
-                                row.provider.id == _providerId &&
-                                option.id == _modelId,
-                            missing: row.missing,
-                            onTap: row.hasKey
-                                ? () => _pick(row.provider, option)
-                                : null,
-                            below:
-                                row.provider.id == _providerId &&
-                                    option.id == _modelId &&
-                                    levels.isNotEmpty
-                                ? _LevelChips(
-                                    levels: levels,
-                                    stored: _level,
-                                    onChanged: _pickLevel,
-                                  )
-                                : null,
-                          )
-                        else
-                          _ProviderHeader(
-                            provider: row.provider,
-                            hasKey: row.hasKey,
-                            empty: _groups
-                                .firstWhere(
-                                  (g) => g.provider.id == row.provider.id,
-                                )
-                                .options
-                                .isEmpty,
-                            onFillKey: () =>
-                                _leave(() => widget.onFillKey(row.provider)),
-                          ),
-                    ],
                   ),
-          ),
-          Padding(
-            padding: const .only(top: 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _catalogUpdatedAt > 0
-                        ? l10n.assistant.modelCatalogUpdatedAt(
-                            time: TimeFormat.listDateTime(
-                              DateTime.fromMillisecondsSinceEpoch(
-                                _catalogUpdatedAt,
-                              ),
-                            ),
-                          )
-                        : l10n.assistant.llmPickerDataSource,
-                    maxLines: 1,
-                    overflow: .ellipsis,
-                    style: typography.labelSmall.onSurfaceVariant,
-                  ),
-                ),
-                MInkWell.fade(
-                  onTap: () => _leave(widget.onManageProviders),
-                  child: Padding(
-                    padding: const .symmetric(horizontal: 8, vertical: 6),
-                    child: Text(
-                      '${l10n.assistant.modelProviderManage} →',
-                      style: typography.labelMedium.emphasized.primary,
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -397,53 +389,40 @@ class _CatalogRow extends StatelessWidget {
     final typography = context.theme.typography;
     return Padding(
       padding: const .only(bottom: 8),
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: MuiRadius.md,
-        clipBehavior: .antiAlias,
-        child: MInkWell(
-          onTap: busy ? null : onDownload,
-          child: Padding(
-            padding: const .symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                if (busy)
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  )
-                else
-                  Icon(
-                    LucideIcons.cloudDownload,
-                    size: 18,
-                    color: scheme.primary,
+      child: MSurface(
+        color: scheme.fill,
+        padding: const .symmetric(horizontal: 12, vertical: 10),
+        onTap: busy ? null : onDownload,
+        child: Row(
+          children: [
+            if (busy)
+              const MSpinner(size: MSpinner.sm)
+            else
+              Icon(
+                LucideIcons.cloudDownload,
+                size: 18,
+                color: scheme.accentText,
+              ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: .start,
+                mainAxisSize: .min,
+                children: [
+                  Text(
+                    l10n.assistant.modelCatalogDownload,
+                    style: typography.labelLarge.emphasized.text,
                   ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: .start,
-                    mainAxisSize: .min,
-                    children: [
-                      Text(
-                        l10n.assistant.modelCatalogDownload,
-                        style: typography.labelLarge.emphasized.onSurface,
-                      ),
-                      Text(
-                        error ?? l10n.assistant.modelCatalogMissing,
-                        style: error == null
-                            ? typography.bodySmall.onSurfaceVariant
-                            : typography.bodySmall.error,
-                      ),
-                    ],
+                  Text(
+                    error ?? l10n.assistant.modelCatalogMissing,
+                    style: error == null
+                        ? typography.bodySmall.textMuted
+                        : typography.bodySmall.dangerText,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -481,21 +460,21 @@ class _ProviderHeader extends StatelessWidget {
               provider.name,
               maxLines: 1,
               overflow: .ellipsis,
-              style: typography.labelLarge.emphasized.onSurfaceVariant,
+              style: typography.labelLarge.emphasized.textMuted,
             ),
           ),
           if (empty && !provider.isPreset) ...[
             const SizedBox(width: 6),
             Text(
               l10n.assistant.modelListEmpty,
-              style: typography.labelSmall.onSurfaceVariant,
+              style: typography.labelSmall.textMuted,
             ),
           ],
           if (!hasKey) ...[
             const SizedBox(width: 6),
-            _Badge(
+            MTag(
               icon: LucideIcons.keyRound,
-              text: l10n.assistant.modelProviderNoKey,
+              label: l10n.assistant.modelProviderNoKey,
             ),
             MInkWell.fade(
               onTap: onFillKey,
@@ -503,7 +482,7 @@ class _ProviderHeader extends StatelessWidget {
                 padding: const .symmetric(horizontal: 6, vertical: 4),
                 child: Text(
                   '${l10n.assistant.modelProviderFillKey} →',
-                  style: typography.labelSmall.emphasized.primary,
+                  style: typography.labelSmall.emphasized.accentText,
                 ),
               ),
             ),
@@ -537,52 +516,17 @@ class _LevelChips extends StatelessWidget {
         runSpacing: 6,
         children: [
           for (final level in levels)
-            _LevelChip(
+            MChip(
               label: reasoningLevelLabel(level, l10n),
               selected: !off && level == effective,
               onTap: () => onChanged(level),
             ),
-          _LevelChip(
+          MChip(
             label: l10n.assistant.reasoningOff,
             selected: off,
             onTap: () => onChanged(reasoningOffValue),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _LevelChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _LevelChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    final typography = context.theme.typography;
-    return Material(
-      color: selected ? scheme.primary : scheme.surfaceContainerHighest,
-      shape: const StadiumBorder(),
-      clipBehavior: .antiAlias,
-      child: MInkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const .symmetric(horizontal: 10, vertical: 5),
-          child: Text(
-            label,
-            style: selected
-                ? typography.labelMedium.emphasized.onPrimary
-                : typography.labelMedium.onSurfaceVariant,
-          ),
-        ),
       ),
     );
   }
@@ -629,53 +573,53 @@ class _ModelPickerBodyState extends State<_ModelPickerBody> {
     final typography = context.theme.typography;
     final visible = _visible;
 
-    return MSheetScaffold<String>(
-      title: l10n.assistant.modelProviderPickModel,
-      subtitle: widget.providerName,
-      icon: LucideIcons.cpu,
-      actions: [MAction(label: l10n.common.cancel)],
-      child: Column(
-        crossAxisAlignment: .stretch,
-        mainAxisSize: .min,
-        children: [
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .62,
+      ),
+      child: MSheetScaffold<String>(
+        title: l10n.assistant.modelProviderPickModel,
+        subtitle: widget.providerName,
+        icon: LucideIcons.cpu,
+        actions: [MAction(label: l10n.common.cancel, role: .cancel)],
+        slivers: [
           if (widget.options.length > 6)
-            Padding(
-              padding: const .only(bottom: 8),
-              child: MField(
-                controller: _search,
-                hintText: l10n.assistant.modelProviderSearchModelHint,
-                onChanged: (v) => setState(() => _query = v),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const .only(bottom: 8),
+                child: MField(
+                  controller: _search,
+                  hintText: l10n.assistant.modelProviderSearchModelHint,
+                  onChanged: (v) => setState(() => _query = v),
+                ),
               ),
             ),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.62,
-            ),
-            child: visible.isEmpty
-                ? Padding(
-                    padding: const .symmetric(vertical: 32),
-                    child: Center(
-                      child: Text(
-                        l10n.assistant.modelProviderNoModelMatch,
-                        style: typography.bodySmall.onSurfaceVariant,
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: visible.length,
-                    itemBuilder: (context, index) {
-                      final option = visible[index];
-                      return _ModelTile(
-                        option: option,
-                        selected: option.id == widget.modelId,
-                        missing: false,
-                        onTap: () => Navigator.of(context).pop(option.id),
-                        below: null,
-                      );
-                    },
+          if (visible.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const .symmetric(vertical: 32),
+                child: Center(
+                  child: Text(
+                    l10n.assistant.modelProviderNoModelMatch,
+                    style: typography.bodySmall.textMuted,
                   ),
-          ),
+                ),
+              ),
+            )
+          else
+            MSliverSettingGroup(
+              color: context.theme.colors.fill,
+              children: [
+                for (final option in visible)
+                  _ModelTile(
+                    option: option,
+                    selected: option.id == widget.modelId,
+                    missing: false,
+                    onTap: () => Navigator.of(context).pop(option.id),
+                    below: null,
+                  ),
+              ],
+            ),
         ],
       ),
     );
@@ -703,146 +647,79 @@ class _ModelTile extends StatelessWidget {
     final scheme = context.theme.colors;
     final typography = context.theme.typography;
     final l10n = context.l10n;
+    final secondary = selected ? scheme.onAccentSoft : scheme.textMuted;
     final preset = option.preset;
     final badges = <Widget>[
       if (preset != null) ...[
         if (preset.toolCall)
-          _Badge(icon: LucideIcons.wrench, text: l10n.assistant.tool),
+          MTag(icon: LucideIcons.wrench, label: l10n.assistant.tool),
         if (preset.reasoning)
-          _Badge(
+          MTag(
             icon: LucideIcons.brain,
-            text: l10n.assistant.modelProviderBadgeReasoning,
+            label: l10n.assistant.modelProviderBadgeReasoning,
           ),
         if (preset.acceptsImage)
-          _Badge(
+          MTag(
             icon: LucideIcons.image,
-            text: l10n.assistant.modelProviderBadgeVision,
+            label: l10n.assistant.modelProviderBadgeVision,
           ),
         if (_formatContext(preset.contextLimit) case final ctx?)
-          _Badge(icon: LucideIcons.chevronsUpDown, text: ctx),
+          MTag(icon: LucideIcons.chevronsUpDown, label: ctx),
         if (_formatPrice(preset.inputCost, preset.outputCost) case final price?)
-          _Badge(icon: LucideIcons.banknote, text: price),
+          MTag(icon: LucideIcons.banknote, label: price),
       ],
     ];
 
-    return Padding(
-      padding: const .only(bottom: 6),
-      child: Opacity(
-        opacity: onTap == null ? 0.45 : 1,
-        child: Material(
-          color: selected
-              ? scheme.secondaryContainer
-              : scheme.surfaceContainerLow,
-          borderRadius: MuiRadius.md,
-          clipBehavior: .antiAlias,
-          child: MInkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const .symmetric(horizontal: 12, vertical: 10),
-              child: Column(
-                crossAxisAlignment: .start,
-                mainAxisSize: .min,
-                children: [
-                  Row(
-                    crossAxisAlignment: .start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: .start,
-                          mainAxisSize: .min,
-                          children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    option.label,
-                                    maxLines: 1,
-                                    overflow: .ellipsis,
-                                    style: selected
-                                        ? typography
-                                              .titleSmall
-                                              .emphasized
-                                              .onSecondaryContainer
-                                        : typography.titleSmall.onSurface,
-                                  ),
-                                ),
-                                if (missing) ...[
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    l10n.assistant.modelNotInCatalog,
-                                    style: typography.labelSmall.error,
-                                  ),
-                                ] else if (option.deprecated) ...[
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    l10n.assistant.modelDeprecated,
-                                    style:
-                                        typography.labelSmall.onSurfaceVariant,
-                                  ),
-                                ],
-                              ],
-                            ),
-                            if (option.label != option.id)
-                              Text(
-                                option.id,
-                                maxLines: 1,
-                                overflow: .ellipsis,
-                                style: typography.labelSmall.onSurfaceVariant,
-                              ),
-                            if (badges.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Wrap(spacing: 6, runSpacing: 4, children: badges),
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (selected)
-                        Padding(
-                          padding: const .only(left: 8, top: 2),
-                          child: Icon(
-                            LucideIcons.circleCheck,
-                            size: 18,
-                            color: scheme.onSecondaryContainer,
-                          ),
-                        ),
-                    ],
+    return Opacity(
+      opacity: onTap == null ? context.theme.states.disabledOpacity : 1,
+      child: MListTile(
+        onTap: onTap,
+        selected: selected,
+        trailing: selected
+            ? const Icon(LucideIcons.circleCheck, size: 18)
+            : null,
+        titleWidget: Column(
+          mainAxisSize: .min,
+          crossAxisAlignment: .start,
+          children: [
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    option.label,
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: selected
+                        ? typography.titleSmall.emphasized.onAccentSoft
+                        : typography.titleSmall.text,
                   ),
-                  ?below,
+                ),
+                if (missing) ...[
+                  const SizedBox(width: 6),
+                  MTag(label: l10n.assistant.modelNotInCatalog, tone: .danger),
+                ] else if (option.deprecated) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    l10n.assistant.modelDeprecated,
+                    style: typography.labelSmall.withColor(secondary),
+                  ),
                 ],
-              ),
+              ],
             ),
-          ),
+            if (option.label != option.id)
+              Text(
+                option.id,
+                maxLines: 1,
+                overflow: .ellipsis,
+                style: typography.labelSmall.withColor(secondary),
+              ),
+            if (badges.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 4, children: badges),
+            ],
+            ?below,
+          ],
         ),
-      ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  final IconData icon;
-  final String text;
-
-  const _Badge({required this.icon, required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    return Container(
-      padding: const .symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: .circular(6),
-      ),
-      child: Row(
-        mainAxisSize: .min,
-        children: [
-          Icon(icon, size: 13, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 4),
-          Text(
-            text,
-            style: context.theme.typography.labelSmall.onSurfaceVariant,
-          ),
-        ],
       ),
     );
   }

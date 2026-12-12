@@ -36,8 +36,8 @@ class DiaryCitationCard extends StatelessWidget {
     final typography = context.theme.typography;
     final muted = state != .ready;
     final accent = muted
-        ? scheme.outlineVariant
-        : mood?.colorOf(context) ?? scheme.outlineVariant;
+        ? scheme.divider
+        : mood?.colorOf(context) ?? scheme.divider;
 
     final Widget body = switch (state) {
       .loading => Column(
@@ -53,7 +53,7 @@ class DiaryCitationCard extends StatelessWidget {
         l10n.diary.linkNotFound,
         maxLines: 1,
         overflow: .ellipsis,
-        style: typography.bodySmall.onSurfaceVariant,
+        style: typography.bodySmall.textMuted,
       ),
       .recycled || .ready => Column(
         crossAxisAlignment: .start,
@@ -68,17 +68,17 @@ class DiaryCitationCard extends StatelessWidget {
               if (time case final t?)
                 Text(
                   TimeFormat.monthDay(t),
-                  style: typography.labelSmall.onSurfaceVariant,
+                  style: typography.labelSmall.textMuted,
                 ),
               if (state == .recycled) ...[
                 const SizedBox(width: 6),
                 Text(
                   l10n.diary.citationRecycled,
-                  style: typography.labelSmall.onSurfaceVariant,
+                  style: typography.labelSmall.textMuted,
                 ),
               ] else if (qweatherIcon(weatherIcon) case final icon?) ...[
                 const SizedBox(width: 5),
-                Icon(icon, size: 12, color: scheme.onSurfaceVariant),
+                Icon(icon, size: 12, color: scheme.textMuted),
               ],
             ],
           ),
@@ -89,8 +89,8 @@ class DiaryCitationCard extends StatelessWidget {
               maxLines: 1,
               overflow: .ellipsis,
               style: muted
-                  ? typography.bodySmall.onSurfaceVariant
-                  : typography.bodySmall.onSurface,
+                  ? typography.bodySmall.textMuted
+                  : typography.bodySmall.text,
             ),
           ],
         ],
@@ -99,49 +99,51 @@ class DiaryCitationCard extends StatelessWidget {
 
     return SizedBox(
       width: width,
-      child: Material(
-        color: color ?? scheme.surfaceContainer,
-        borderRadius: MuiRadius.md,
-        clipBehavior: .antiAlias,
-        child: MInkWell(
-          onTap: state == .ready ? onTap : null,
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: .stretch,
-              children: [
-                ColoredBox(color: accent, child: const SizedBox(width: 3)),
-                Expanded(
-                  child: Padding(
-                    padding: const .fromLTRB(10, 8, 10, 8),
-                    child: body,
-                  ),
+      child: MSurface(
+        color: color,
+        onTap: state == .ready ? onTap : null,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: .stretch,
+            children: [
+              ColoredBox(color: accent, child: const SizedBox(width: 3)),
+              Expanded(
+                child: Padding(
+                  padding: const .fromLTRB(10, 8, 10, 8),
+                  child: body,
                 ),
-                if (onRemove case final remove?)
-                  MInkWell.fade(
-                    onTap: remove,
-                    child: Padding(
-                      padding: const .symmetric(horizontal: 10),
-                      child: Icon(
-                        LucideIcons.x,
-                        size: 16,
-                        color: scheme.onSurfaceVariant,
-                      ),
+              ),
+              if (onRemove case final remove?)
+                MInkWell.fade(
+                  onTap: remove,
+                  child: Padding(
+                    padding: const .symmetric(horizontal: 10),
+                    child: Icon(
+                      LucideIcons.x,
+                      size: 16,
+                      color: scheme.textMuted,
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _bar(ColorScheme scheme, double width) => Container(
+  static const double _kSkeletonBarHeight = 10;
+
+  Widget _bar(MuiColors scheme, double width) => SizedBox(
     width: width,
-    height: 10,
-    decoration: BoxDecoration(
-      color: scheme.surfaceContainerHighest,
-      borderRadius: MuiRadius.sm,
+    height: _kSkeletonBarHeight,
+    child: DecoratedBox(
+      decoration: MuiShape.decoration(
+        color: scheme.fill,
+        borderRadius: BorderRadius.circular(
+          MuiRadius.forHeight(_kSkeletonBarHeight),
+        ),
+      ),
     ),
   );
 }

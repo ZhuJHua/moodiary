@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:fast_crypto/src/rust/frb_generated.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -14,6 +14,7 @@ import 'package:moodiary_sync/src/data/remote_lease.dart';
 import 'package:moodiary_sync/src/data/sync_key_manager.dart';
 import 'package:moodiary_sync/src/presentation/widget/user_key_change_flow.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 class _Backend extends Fake implements IRemoteSyncBackend {
   final keyfile = Completer<Uint8List?>();
@@ -199,16 +200,14 @@ void main() {
       addTearDown(guard.dispose);
       late WidgetRef ref;
       late BuildContext context;
+      final navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [syncLoggerProvider.overrideWithValue(logger)],
-          child: MaterialApp(
-            theme: buildMuiTheme(brightness: .light),
-            builder: FlutterSmartDialog.init(),
-            localizationsDelegates: const [
-              ...GlobalMaterialLocalizations.delegates,
-              GlobalMuiLocalizations.delegate,
-            ],
+          child: MuiTestApp(
+            navigatorKey: navigatorKey,
+            builder: (_, child) =>
+                MToastHost(navigatorKey: navigatorKey, child: child!),
             home: Consumer(
               builder: (ctx, widgetRef, _) {
                 context = ctx;
@@ -235,9 +234,8 @@ void main() {
       await tester.tap(find.text(l10n.sync.keyContinue));
       await tester.pumpAndSettle();
       expect(backend.claiming, isTrue);
-      Navigator.of(context).push<void>(
-        MaterialPageRoute(builder: (_) => const Text('Other route')),
-      );
+      Navigator.of(context)
+          .push<void>(MPageRoute(builder: (_) => const Text('Other route')));
       await tester.pumpAndSettle();
       backend.claim.complete();
       await tester.pumpAndSettle();
@@ -316,16 +314,14 @@ void main() {
       addTearDown(guard.dispose);
       late WidgetRef ref;
       late BuildContext context;
+      final navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [syncLoggerProvider.overrideWithValue(logger)],
-          child: MaterialApp(
-            theme: buildMuiTheme(brightness: .light),
-            builder: FlutterSmartDialog.init(),
-            localizationsDelegates: const [
-              ...GlobalMaterialLocalizations.delegates,
-              GlobalMuiLocalizations.delegate,
-            ],
+          child: MuiTestApp(
+            navigatorKey: navigatorKey,
+            builder: (_, child) =>
+                MToastHost(navigatorKey: navigatorKey, child: child!),
             home: Consumer(
               builder: (ctx, widgetRef, _) {
                 context = ctx;
@@ -410,16 +406,14 @@ void main() {
       addTearDown(guard.dispose);
       late WidgetRef ref;
       late BuildContext context;
+      final navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [syncLoggerProvider.overrideWithValue(logger)],
-          child: MaterialApp(
-            theme: buildMuiTheme(brightness: .light),
-            builder: FlutterSmartDialog.init(),
-            localizationsDelegates: const [
-              ...GlobalMaterialLocalizations.delegates,
-              GlobalMuiLocalizations.delegate,
-            ],
+          child: MuiTestApp(
+            navigatorKey: navigatorKey,
+            builder: (_, child) =>
+                MToastHost(navigatorKey: navigatorKey, child: child!),
             home: Consumer(
               builder: (ctx, widgetRef, _) {
                 context = ctx;
@@ -456,6 +450,63 @@ void main() {
   );
 
   testWidgets(
+    'resolveDecryptedRemote without local keyfile does not focus turn-off and dismisses via close button',
+    (tester) async {
+      KVStore.installForTesting(MemoryKVStorage());
+      SecureKVStore.installForTesting(MemorySecureKVStorage());
+      SyncKeyManager.resetForTest();
+      final guard = SyncOperationGuard();
+      final logger = SyncLogger.memory();
+      addTearDown(KVStore.resetForTesting);
+      addTearDown(SecureKVStore.resetForTesting);
+      addTearDown(SyncKeyManager.resetForTest);
+      addTearDown(guard.dispose);
+      addTearDown(logger.dispose);
+      final backend = _ClaimBackend();
+      late WidgetRef ref;
+      late BuildContext context;
+      final navigatorKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [syncLoggerProvider.overrideWithValue(logger)],
+          child: MuiTestApp(
+            navigatorKey: navigatorKey,
+            builder: (_, child) =>
+                MToastHost(navigatorKey: navigatorKey, child: child!),
+            home: Consumer(
+              builder: (ctx, widgetRef, _) {
+                context = ctx;
+                ref = widgetRef;
+                return const SizedBox.expand();
+              },
+            ),
+          ),
+        ),
+      );
+      final repair = guard.tryWithOperation(
+        (operation) => resolveDecryptedRemote(
+          context: context,
+          ref: ref,
+          operation: operation,
+          backend: backend,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.sync.keyRemoteDecryptedEncrypt), findsNothing);
+      expect(find.text(l10n.sync.keyRemoteDecryptedTurnOff), findsOneWidget);
+      expect(
+        Focus.of(tester.element(find.text(l10n.sync.keyRemoteDecryptedTurnOff)))
+            .hasPrimaryFocus,
+        isFalse,
+      );
+      await tester.tap(find.byIcon(LucideIcons.x));
+      await tester.pumpAndSettle();
+      expect(await repair, isFalse);
+    },
+  );
+
+  testWidgets(
     'distinguishes contention, hidden or dismissed prompts, and preparation errors',
     (tester) async {
       SecureKVStore.installForTesting(MemorySecureKVStorage());
@@ -465,6 +516,7 @@ void main() {
       late WidgetRef ref;
       late BuildContext context;
       final backend = _Backend();
+      final navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
         ProviderScope(
           retry: (_, _) => null,
@@ -472,13 +524,10 @@ void main() {
             activeSyncBackendProvider.overrideWithValue(backend),
             configuredCloudBackendIdsProvider.overrideWith((_) async => {}),
           ],
-          child: MaterialApp(
-            theme: buildMuiTheme(brightness: .light),
-            builder: FlutterSmartDialog.init(),
-            localizationsDelegates: const [
-              ...GlobalMaterialLocalizations.delegates,
-              GlobalMuiLocalizations.delegate,
-            ],
+          child: MuiTestApp(
+            navigatorKey: navigatorKey,
+            builder: (_, child) =>
+                MToastHost(navigatorKey: navigatorKey, child: child!),
             home: Consumer(
               builder: (ctx, widgetRef, _) {
                 context = ctx;

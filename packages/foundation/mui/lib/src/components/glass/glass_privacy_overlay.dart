@@ -36,7 +36,7 @@ class _MGlassPrivacyOverlayState extends State<MGlassPrivacyOverlay>
   @override
   void didUpdateWidget(covariant MGlassPrivacyOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // OverlayEntry 的 builder 闭包捕获旧值，child 变化需显式 markNeedsBuild
+    // OverlayEntry's builder captures state, so mark it dirty when child changes.
     if (widget.child != oldWidget.child) _appEntry.markNeedsBuild();
   }
 
@@ -84,7 +84,7 @@ class _MGlassPrivacyOverlayState extends State<MGlassPrivacyOverlay>
 
   @override
   Widget build(BuildContext context) {
-    // OverlayEntry 列表顺序即层叠顺序，App 在下、遮罩在上
+    // OverlayEntry order defines stacking order: app below, privacy mask on top.
     return Overlay(initialEntries: [_appEntry, _maskEntry]);
   }
 }

@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
@@ -25,19 +24,28 @@ class _CategoryManagerPageState extends ConsumerState<CategoryManagerPage> {
     final counts =
         ref.watch(categoryDiaryCountsProvider).value?.byCategory ??
         const <String, int>{};
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.diary.categoryManagerTitle)),
-      floatingActionButton: (async.value?.isNotEmpty ?? false)
-          ? FloatingActionButton(
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.diary.categoryManagerTitle)),
+      fab: (async.value?.isNotEmpty ?? false)
+          ? MFab(
               heroTag: 'categoryManagerFab',
+              tooltip: context.l10n.diary.categoryNew,
               onPressed: _onAddCategory,
-              child: const Icon(LucideIcons.plus),
+              icon: const Icon(LucideIcons.plus),
             )
           : null,
       body: async.buildLoading(
         data: (categories) {
           if (categories.isEmpty) {
-            return _Empty(onAdd: _onAddCategory);
+            return MEmptyState(
+              icon: LucideIcons.folder,
+              title: context.l10n.diary.categoryEmpty,
+              action: MButton(
+                label: context.l10n.diary.categoryNew,
+                onPressed: _onAddCategory,
+                icon: const Icon(LucideIcons.plus),
+              ),
+            );
           }
           final q = _query.trim().toLowerCase();
           final filtered = q.isEmpty
@@ -83,52 +91,19 @@ class _CategoryManagerPageState extends ConsumerState<CategoryManagerPage> {
         },
       );
     }
-    return ReorderableListView.builder(
+    return MReorderableList(
       padding: padding,
-      buildDefaultDragHandles: false,
-      proxyDecorator: (child, index, animation) => AnimatedBuilder(
-        animation: animation,
-        builder: (context, _) {
-          final t = Curves.easeOut.transform(animation.value);
-          return Transform.scale(
-            scale: 1 + 0.03 * t,
-            child: Material(
-              color: Colors.transparent,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: .circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: context.theme.colors.shadow.withValues(
-                        alpha: 0.12 * t,
-                      ),
-                      blurRadius: 14,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: child,
-              ),
-            ),
-          );
-        },
-        child: child,
-      ),
       onReorderItem: (oldIndex, newIndex) =>
           _onReorder(categories, oldIndex, newIndex),
-      itemCount: categories.length,
+      itemIds: [for (final item in categories) item.id],
       itemBuilder: (context, index) {
         final c = categories[index];
-        return ReorderableDelayedDragStartListener(
-          key: ValueKey(c.id),
-          index: index,
-          child: _CategoryTile(
-            category: c,
-            count: counts[c.id] ?? 0,
-            dragIndex: index,
-            onRename: () => _onEditCategory(c),
-            onDelete: () => _onDelete(c, counts[c.id] ?? 0),
-          ),
+        return _CategoryTile(
+          category: c,
+          count: counts[c.id] ?? 0,
+          dragIndex: index,
+          onRename: () => _onEditCategory(c),
+          onDelete: () => _onDelete(c, counts[c.id] ?? 0),
         );
       },
     );
@@ -140,7 +115,6 @@ class _CategoryManagerPageState extends ConsumerState<CategoryManagerPage> {
     ids.insert(newIndex, ids.removeAt(oldIndex));
     MoodiaryKVs.categoryOrder.getNotifierOr(const []).updateFromStorage(ids);
     MoodiaryKVs.categoryOrder.set(ids);
-    HapticFeedback.mediumImpact();
   }
 
   Future<void> _onAddCategory() async {
@@ -225,39 +199,7 @@ class _NoMatch extends StatelessWidget {
     return Center(
       child: Text(
         context.l10n.diary.categoryNoMatch,
-        style: context.theme.typography.bodyMedium.onSurfaceVariant,
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  final VoidCallback onAdd;
-  const _Empty({required this.onAdd});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: .min,
-        children: [
-          Icon(
-            LucideIcons.folder,
-            size: 48,
-            color: context.theme.colors.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            context.l10n.diary.categoryEmpty,
-            style: context.theme.typography.titleMedium.onSurface,
-          ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: onAdd,
-            icon: const Icon(LucideIcons.plus),
-            label: Text(context.l10n.diary.categoryNew),
-          ),
-        ],
+        style: context.theme.typography.bodyMedium.textMuted,
       ),
     );
   }

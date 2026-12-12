@@ -9,6 +9,7 @@ import 'package:moodiary_diary/src/presentation/controllers/diary_selection.dart
 import 'package:moodiary_diary/src/presentation/widget/category_drawer.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 import '../support/pump.dart';
 
@@ -69,7 +70,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('无分类'), findsNothing);
     final container = ProviderScope.containerOf(
-      t.element(find.byType(MaterialApp)),
+      t.element(find.byType(MuiTestApp)),
       listen: false,
     );
     container
@@ -86,18 +87,18 @@ void main() {
     );
     await t.pumpAndSettle();
     final container = ProviderScope.containerOf(
-      t.element(find.byType(MaterialApp)),
+      t.element(find.byType(MuiTestApp)),
       listen: false,
     );
     final colors = t.element(find.text('全部日记')).theme.colors;
     final rows = [
-      ('全部日记', const DiaryFilter.all(), colors.onSurface),
+      ('全部日记', const DiaryFilter.all(), colors.text),
       (
         '旅行',
         const DiaryFilter.category('tr'),
         categoryColorOf(colorValue: three.first.color, id: three.first.id),
       ),
-      ('无分类', const DiaryFilter.uncategorized(), colors.onSurface),
+      ('无分类', const DiaryFilter.uncategorized(), colors.text),
     ];
     final bars = find.byWidgetPredicate(
       (widget) =>
@@ -106,9 +107,6 @@ void main() {
               const BoxConstraints.tightFor(width: 3, height: 20),
     );
     expect(t.widget<Icon>(find.byIcon(LucideIcons.bookOpen)).size, 18);
-    final drawerMaterial = find
-        .ancestor(of: find.byType(ListView), matching: find.byType(Material))
-        .first;
     for (final (label, filter, color) in rows) {
       container.read(homeDiaryFilterProvider.notifier).select(filter);
       await t.pumpAndSettle();
@@ -116,12 +114,20 @@ void main() {
       for (final (rowLabel, rowFilter, _) in rows) {
         final row = find.widgetWithText(MInkWell, rowLabel);
         expect(t.getSize(row).height, rowFilter.isAll ? 48 : 44);
-        expect(t.widget<MInkWell>(row).borderRadius, MuiRadius.md);
         expect(
-          t.element(
-            find.ancestor(of: row, matching: find.byType(Material)).first,
+          t.widget<MInkWell>(row).borderRadius,
+          BorderRadius.circular(MuiRadius.forHeight(rowFilter.isAll ? 48 : 44)),
+        );
+        expect(
+          find.ancestor(of: row, matching: find.byType(MSurface)).evaluate(),
+          orderedEquals(
+            find
+                .ancestor(
+                  of: find.byType(ListView),
+                  matching: find.byType(MSurface),
+                )
+                .evaluate(),
           ),
-          t.element(drawerMaterial),
         );
         final semantics = find
             .ancestor(of: row, matching: find.byType(Semantics))
@@ -197,7 +203,7 @@ void main() {
   testWidgets('picking a category writes the filter and closes the drawer', (
     t,
   ) async {
-    final key = GlobalKey<ScaffoldState>();
+    final key = GlobalKey<MScaffoldState>();
     await t.pumpWidget(
       muiTestApp(
         const SizedBox.expand(),
@@ -208,12 +214,12 @@ void main() {
             (ref) async => (byCategory: const {'tr': 2}, total: 8),
           ),
         ],
-        drawer: const CategoryDrawer(),
+        startPanel: const MSidePanel(child: CategoryDrawer()),
         scaffoldKey: key,
       ),
     );
     final container = ProviderScope.containerOf(
-      t.element(find.byType(MaterialApp)),
+      t.element(find.byType(MuiTestApp)),
       listen: false,
     );
 
@@ -221,7 +227,7 @@ void main() {
     container.read(diarySelectionProvider.notifier).enter('some-diary-id');
     expect(container.read(diarySelectionProvider), isNotEmpty);
 
-    key.currentState!.openDrawer();
+    key.currentState!.openStartPanel();
     await t.pumpAndSettle();
     await t.tap(find.text('旅行'));
     await t.pumpAndSettle();
@@ -230,9 +236,9 @@ void main() {
       const DiaryFilter.category('tr'),
     );
     expect(container.read(diarySelectionProvider), isEmpty);
-    expect(key.currentState!.isDrawerOpen, isFalse);
+    expect(key.currentState!.isStartPanelOpen, isFalse);
 
-    key.currentState!.openDrawer();
+    key.currentState!.openStartPanel();
     await t.pumpAndSettle();
     await t.tap(find.text('无分类'));
     await t.pumpAndSettle();
@@ -247,7 +253,7 @@ void main() {
   ) async {
     await t.binding.setSurfaceSize(const Size(600, 1100));
     addTearDown(() => t.binding.setSurfaceSize(null));
-    final key = GlobalKey<ScaffoldState>();
+    final key = GlobalKey<MScaffoldState>();
     final usage = [
       for (var i = 0; i <= 10; i++)
         (name: 'Tag $i', count: 10 - i, lastUsed: DateTime(2026)),
@@ -255,7 +261,7 @@ void main() {
     await t.pumpWidget(
       muiTestApp(
         const SizedBox.expand(),
-        drawer: const CategoryDrawer(),
+        startPanel: const MSidePanel(child: CategoryDrawer()),
         scaffoldKey: key,
         overrides: [
           orderedCategoriesProvider.overrideWithValue(const .data([])),
@@ -268,7 +274,7 @@ void main() {
         ],
       ),
     );
-    key.currentState!.openDrawer();
+    key.currentState!.openStartPanel();
     await t.pumpAndSettle();
     expect(find.text('标签'), findsOneWidget);
     expect(find.text('更多 2'), findsOneWidget);
@@ -281,7 +287,7 @@ void main() {
         .first;
     expect(find.descendant(of: top, matching: find.text('10')), findsOneWidget);
     expect(find.text('#Tag 8'), findsNothing);
-    await t.enterText(find.byType(SearchBar), 'tAG');
+    await t.enterText(find.byType(MField), 'tAG');
     await t.pumpAndSettle();
     expect(tags, findsNWidgets(10));
     expect(
@@ -296,21 +302,21 @@ void main() {
     await t.tap(find.text('#Tag 9'));
     await t.pumpAndSettle();
     final container = ProviderScope.containerOf(
-      t.element(find.byType(MaterialApp)),
+      t.element(find.byType(MuiTestApp)),
       listen: false,
     );
     expect(
       container.read(homeDiaryFilterProvider),
       const DiaryFilter.tag('Tag 9'),
     );
-    key.currentState!.openDrawer();
+    key.currentState!.openStartPanel();
     await t.pumpAndSettle();
     expect(find.text('#Tag 8'), findsNothing);
     expect(find.text('更多 1'), findsOneWidget);
     final chip = find.widgetWithText(MChip, '#Tag 9');
     expect(t.widget<MChip>(chip).selected, isTrue);
     expect(t.getSize(chip).height, 32);
-    await t.enterText(find.byType(SearchBar), 'tag 0');
+    await t.enterText(find.byType(MField), 'tag 0');
     await t.pumpAndSettle();
     expect(find.text('#Tag 0'), findsOneWidget);
     expect(chip, findsNothing);
@@ -341,7 +347,7 @@ void main() {
     expect(find.byType(MChip), findsNothing);
     expect(find.text('还没有标签，点右侧图标新建'), findsNothing);
     final container = ProviderScope.containerOf(
-      t.element(find.byType(MaterialApp)),
+      t.element(find.byType(MuiTestApp)),
       listen: false,
     );
     container.read(homeDiaryFilterProvider.notifier).select(.tag(tag.name));
@@ -375,7 +381,7 @@ void main() {
   testWidgets('search box only appears once categories pile up', (t) async {
     await t.pumpWidget(wrap(categories: three, byCategory: const {}, total: 0));
     await t.pumpAndSettle();
-    expect(find.byType(SearchBar), findsNothing);
+    expect(find.byType(MField), findsNothing);
 
     await t.pumpWidget(
       wrap(
@@ -385,9 +391,9 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(find.byType(SearchBar), findsOneWidget);
+    expect(find.byType(MField), findsOneWidget);
     final container = ProviderScope.containerOf(
-      t.element(find.byType(MaterialApp)),
+      t.element(find.byType(MuiTestApp)),
       listen: false,
     );
     container
@@ -401,7 +407,7 @@ void main() {
           newCategoryIds: {'new'},
           updateCategoryIds: {'c0'},
         );
-    await t.enterText(find.byType(SearchBar), '分类0');
+    await t.enterText(find.byType(MField), '分类0');
     await t.pump();
     expect(
       find.descendant(of: find.byType(ListView), matching: find.text('分类0')),
@@ -412,16 +418,20 @@ void main() {
     expect(find.text('正在同步分类…'), findsNothing);
     expect(find.text('全部日记'), findsNothing);
     expect(find.text('无分类'), findsNothing);
-    await t.enterText(find.byType(SearchBar), '无分类');
+    await t.enterText(find.byType(MField), '无分类');
     await t.pump();
     expect(
       find.descendant(of: find.byType(ListView), matching: find.text('无分类')),
       findsOneWidget,
     );
     expect(find.text('没有匹配的分类或标签'), findsNothing);
-    await t.enterText(find.byType(SearchBar), 'missing');
+    await t.enterText(find.byType(MField), 'missing');
     await t.pump();
     expect(find.text('没有匹配的分类或标签'), findsOneWidget);
     expect(find.text('无分类'), findsNothing);
+    await t.tap(find.byIcon(LucideIcons.x));
+    await t.pump();
+    expect(find.text('全部日记'), findsOneWidget);
+    expect(find.text('分类1'), findsOneWidget);
   });
 }

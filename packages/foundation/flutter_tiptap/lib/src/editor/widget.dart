@@ -16,6 +16,7 @@ class TiptapEditor extends StatefulWidget {
     this.onFind,
     this.onEditLink,
     this.onEscape,
+    this.onOverlayKey,
     this.onBoundaryNavigation,
     this.focusNode,
     this.autofocus = false,
@@ -78,6 +79,9 @@ class TiptapEditor extends StatefulWidget {
 
   /// Handles Escape; returns true when the host consumes it.
   final bool Function()? onEscape;
+
+  /// Offers keys to a host overlay while the editor retains input focus.
+  final KeyEventResult Function(KeyEvent)? onOverlayKey;
 
   /// Handles keyboard navigation beyond a document boundary.
   final bool Function(String direction)? onBoundaryNavigation;

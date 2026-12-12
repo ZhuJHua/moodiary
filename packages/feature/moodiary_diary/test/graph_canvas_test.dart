@@ -7,8 +7,8 @@ import 'package:moodiary_diary/src/presentation/graph/graph_canvas.dart';
 import 'package:moodiary_diary/src/presentation/graph/graph_scene.dart';
 import 'package:moodiary_diary/src/presentation/graph/graph_style.dart';
 import 'package:moodiary_models/moodiary_models.dart';
-import 'package:moodiary_theme/moodiary_theme.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 DiaryGraphData _graph({
   required int n,
@@ -61,7 +61,7 @@ GraphScene _scene(
 }) {
   final colors = resolveColorScheme(
     dark ? Brightness.dark : Brightness.light,
-    const MuiAccent.neutral(),
+    MuiAccent.gray,
   );
   return .build(
     data: data,
@@ -86,7 +86,7 @@ Future<void> _pumpCanvas(
   GraphCanvas canvas(int? selected) => GraphCanvas(
     scene: scene,
     frame: frame,
-    palette: .of(mui.colorScheme, edgeCount: scene.edgeCount),
+    palette: .of(mui.colors, edgeCount: scene.edgeCount),
     selected: selected,
     showLabels: showLabels,
     egoDirections: dirs,
@@ -94,10 +94,9 @@ Future<void> _pumpCanvas(
     onSelect: (_) {},
   );
   await tester.pumpWidget(
-    MaterialApp(
+    MuiTestApp(
       theme: mui,
-      builder: (context, child) => MuiTheme(data: mui, child: child!),
-      home: Scaffold(
+      home: MScaffold(
         body: selection == null
             ? canvas(selected)
             : ValueListenableBuilder<int?>(
@@ -187,25 +186,13 @@ void main() {
       expect(GraphTuning.maxInitialFit, lessThanOrEqualTo(1.0));
     });
 
-    test('分类色向主色 harmonize，无分类回落主题色', () {
-      final cs = resolveColorScheme(
-        Brightness.light,
-        const MuiAccent.neutral(),
-      );
+    test('节点使用原始分类色，无分类回落主题色', () {
+      final cs = resolveColorScheme(Brightness.light, MuiAccent.gray);
       final scene = _scene(_graph(n: 4, edges: [(0, 1), (2, 3)]));
-      expect(scene.colors[0], cs.primary);
-      expect(
-        scene.colors[1],
-        const Color(0xFF42A5F5).harmonizeWith(cs.primary),
-      );
-      expect(
-        scene.colors[2],
-        categoryColorOf(
-          colorValue: null,
-          id: 'cat-2',
-        ).harmonizeWith(cs.primary),
-      );
-      expect(scene.colors[1], isNot(cs.primary));
+      expect(scene.colors[0], cs.accent);
+      expect(scene.colors[1], const Color(0xFF42A5F5));
+      expect(scene.colors[2], categoryColorOf(colorValue: null, id: 'cat-2'));
+      expect(scene.colors[1], isNot(cs.accent));
       expect(scene.colors[1], isNot(scene.colors[2]));
     });
 
