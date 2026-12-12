@@ -90,6 +90,12 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get accentGold => 'Gold';
 	@override String get accentBronze => 'Bronze';
 	@override String get accentGray => 'Gray';
+	@override String get accentPreviewLight => 'Light preview';
+	@override String get accentPreviewDark => 'Dark preview';
+	@override String get accentPreviewAction => 'New entry';
+	@override String get accentPreviewTag => 'Daily';
+	@override String get accentPreviewTagMuted => 'Notes';
+	@override String get accentPreviewProgress => 'Monthly entries';
 	@override String get language => 'Language';
 	@override String get homeNavigatorDiary => 'Diary';
 	@override String get homeNavigatorAssistant => 'Assistant';

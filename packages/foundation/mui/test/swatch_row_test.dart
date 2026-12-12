@@ -124,4 +124,48 @@ void main() {
       expect(external.first.hasPrimaryFocus, isTrue);
     },
   );
+
+  testWidgets(
+    'MSwatchGrid aligns vertical keyboard navigation with rendered columns at 264px width',
+    (tester) async {
+      final swatches = List.generate(
+        10,
+        (i) => Color(0xFF203040 + i * 0x100804),
+      );
+      await tester.pumpWidget(
+        MuiTestApp(
+          home: MScaffold(
+            body: Center(
+              child: SizedBox(
+                width: 264,
+                child: MSwatchGrid(
+                  swatches: swatches,
+                  selected: swatches.first,
+                  onSelected: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final tiles = find.byType(MInkWell);
+      expect(tiles, findsNWidgets(10));
+      final firstRect = tester.getRect(tiles.at(0));
+      final belowIndex = [for (var i = 1; i < 10; i++) i].firstWhere(
+        (i) => (tester.getRect(tiles.at(i)).left - firstRect.left).abs() < 0.5,
+      );
+      expect(belowIndex, 5);
+
+      final nodes = tester
+          .widgetList<MInkWell>(tiles)
+          .map((w) => w.focusNode!)
+          .toList();
+      nodes[0].requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(nodes[belowIndex].hasPrimaryFocus, isTrue);
+    },
+  );
 }

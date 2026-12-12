@@ -8,7 +8,6 @@ import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/di/overrides.dart';
 import 'package:moodiary_mobile/app/router/router.dart';
-import 'package:moodiary_mobile/app/settings/presentation/widget/mood_palette_sheet.dart';
 import 'package:moodiary_mobile/app/settings/setting_routes.dart';
 import 'package:moodiary_mobile/main.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -145,11 +144,8 @@ void main() {
       expect(dark.lightTheme, same(initial.lightTheme));
       expect(dark.highContrastDarkTheme, same(initial.highContrastDarkTheme));
       expect(dark.highContrastLightTheme, same(initial.highContrastLightTheme));
-      final palette = MoodPaletteSheet.show(page);
+      MoodiaryKVs.moodPalette.set(MoodPalette.blueOrange.name);
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.app.moodPaletteBlueOrange));
-      await tester.pumpAndSettle();
-      await palette;
       expect(MoodPalette.of(page), MoodPalette.blueOrange);
       expect(container.read(appSettingsControllerProvider), same(dark));
     },

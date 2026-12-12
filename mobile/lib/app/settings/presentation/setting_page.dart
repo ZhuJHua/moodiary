@@ -8,10 +8,9 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_lock/moodiary_lock.dart';
 import 'package:moodiary_mcp/moodiary_mcp.dart';
 import 'package:moodiary_mobile/app/locale.dart';
-import 'package:moodiary_mobile/app/settings/presentation/widget/accent_sheet.dart';
+import 'package:moodiary_mobile/app/settings/presentation/accent_page.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/data_repair_tile.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/image_optimize_tile.dart';
-import 'package:moodiary_mobile/app/settings/presentation/widget/mood_palette_sheet.dart';
 import 'package:moodiary_mobile/app/settings/setting_routes.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
@@ -174,7 +173,7 @@ class _DisplaySection extends ConsumerWidget {
               _chevron(context),
             ],
           ),
-          onTap: () => AccentSheet.show(context),
+          onTap: () => _openSetting(context, const AccentRoute()),
         ),
         MListTile(
           title: context.l10n.app.fontStyle,
@@ -182,14 +181,22 @@ class _DisplaySection extends ConsumerWidget {
           trailing: _chevron(context),
           onTap: () => _openSetting(context, const FontRoute()),
         ),
-        MListTile(
+        MListTile.select<MoodPalette>(
           title: context.l10n.app.moodColors,
           leading: _lead(context, LucideIcons.smile),
-          trailing: _value(
-            context,
-            MoodPalette.fromName(palette).label(context),
-          ),
-          onTap: () => MoodPaletteSheet.show(context),
+          value: MoodPalette.fromName(palette),
+          options: [
+            for (final item in MoodPalette.values)
+              MSelectOption(
+                value: item,
+                label: item.label(context),
+                subtitle: switch (item) {
+                  .classic => context.l10n.app.moodPaletteDefault,
+                  .blueOrange => context.l10n.app.moodPaletteColorblind,
+                },
+              ),
+          ],
+          onChanged: (next) => MoodiaryKVs.moodPalette.set(next.name),
         ),
         if (Platform.isAndroid || Platform.isIOS)
           MListTile.switchTile(

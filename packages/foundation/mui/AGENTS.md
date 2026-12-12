@@ -16,7 +16,7 @@ Internal layout under `lib/src/`:
 - `routes/` — `MPageRoute` and platform transitions.
 - `components/primitives/` — low-level interaction and layout building blocks (`shape`, `ink_well`, `button_surface`, `surface`, `divider`, `text`, `option_highlight`).
 - Non-pill rounded surfaces and clips (>4px) use G2 superellipses via `MuiShape` (`RoundedSuperellipseBorder` / `ShapeDecoration`), `MClip` (`ClipRSuperellipse`), and `@internal MSliverClipRSuperellipse` (never `Container(clipBehavior:)` with `ShapeDecoration`, and never `PhysicalModel`). Container shells publish their effective `BorderRadius` via `MuiRadiusScope` so descendants can compute concentric inner corners with `MuiRadius.of(context)` + `MuiRadius.inside`.
-- `components/controls/` — buttons, inputs, chips, tags, badges, switches, sliders, segmented controls, selects (`MSelect`), swatches (`MSwatchRow`), PIN pad.
+- `components/controls/` — buttons, inputs, chips, tags, badges, switches, sliders, segmented controls, selects (`MSelect`), swatches (`MSwatchRow`, `MSwatchGrid`), PIN pad.
 - `components/overlays/` — `alert`, `sheet`, `dialog_presentation`, `action_bar`, `menu`, `popover`, `tooltip`, `pickers`, `time_wheel`.
 - `components/feedback/` — `snackbar`, `toast`, `blocking_task`, `callout`, `spinner`, `progress_bar`, `skeleton`, `empty_state`, `pull_to_refresh`.
 - `components/lists/` — `list_tile`, `reorderable_list`, sliver setting groups.

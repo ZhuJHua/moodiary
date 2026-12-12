@@ -159,3 +159,183 @@ class _MSwatchRowState extends State<MSwatchRow> {
     );
   }
 }
+
+/// A full-width multi-row grid of uniform square color swatches.
+class MSwatchGrid extends StatefulWidget {
+  const MSwatchGrid({
+    super.key,
+    required this.swatches,
+    required this.selected,
+    required this.onSelected,
+    this.labelFor,
+    this.maxSwatchSize,
+    this.spacing = 10,
+  });
+
+  final List<Color> swatches;
+  final Color selected;
+  final ValueChanged<Color> onSelected;
+  final String Function(Color)? labelFor;
+  final double? maxSwatchSize;
+  final double spacing;
+
+  @override
+  State<MSwatchGrid> createState() => _MSwatchGridState();
+}
+
+class _MSwatchGridState extends State<MSwatchGrid> {
+  final _nodes = <FocusNode>[];
+
+  void _syncNodes() {
+    final target = widget.swatches.length;
+    while (_nodes.length < target) {
+      _nodes.add(FocusNode());
+    }
+    if (_nodes.length > target) {
+      final obsolete = _nodes.sublist(target);
+      _nodes.length = target;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final node in obsolete) {
+          node.dispose();
+        }
+      });
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _syncNodes();
+  }
+
+  @override
+  void didUpdateWidget(covariant MSwatchGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.swatches.length != widget.swatches.length) {
+      _syncNodes();
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final node in _nodes) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void _focus(int index) {
+    final node = _nodes[index];
+    node.requestFocus();
+    if (node.context case final ctx?) {
+      Scrollable.ensureVisible(ctx);
+    }
+  }
+
+  void _moveHorizontal(int delta) {
+    final current = _nodes.indexWhere((node) => node.hasPrimaryFocus);
+    if (current < 0 || _nodes.isEmpty) return;
+    _focus((current + delta) % _nodes.length);
+  }
+
+  void _moveVertical(int rowDelta, int columns) {
+    final current = _nodes.indexWhere((node) => node.hasPrimaryFocus);
+    if (current < 0 || _nodes.isEmpty) return;
+    final total = _nodes.length;
+    final next = current + rowDelta * columns;
+    if (next >= 0 && next < total) {
+      _focus(next);
+    } else if (rowDelta > 0 && current ~/ columns < (total - 1) ~/ columns) {
+      _focus(total - 1);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final swatches = widget.swatches;
+    if (swatches.isEmpty) return const SizedBox.shrink();
+    final density = context.theme.density;
+    final pointer = density.mode == MuiDensityMode.pointer;
+    final maxExtent = widget.maxSwatchSize ?? (pointer ? 44.0 : 56.0);
+    final spacing = widget.spacing;
+    final selectedArgb = widget.selected.toARGB32();
+    final right = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final usableWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : maxExtent * swatches.length + spacing * (swatches.length - 1);
+        final columns = ((usableWidth + spacing) / (maxExtent + spacing))
+            .ceil()
+            .clamp(1, swatches.length);
+        final tileSize = (usableWidth - spacing * (columns - 1)) / columns;
+        final radius = BorderRadius.circular(MuiRadius.forHeight(tileSize));
+
+        return Shortcuts(
+          shortcuts: const {
+            SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+            SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+          },
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+                  _moveHorizontal(-right),
+              const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+                  _moveHorizontal(right),
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                  _moveVertical(-1, columns),
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  _moveVertical(1, columns),
+              const SingleActivator(LogicalKeyboardKey.home): () => _focus(0),
+              const SingleActivator(LogicalKeyboardKey.end): () =>
+                  _focus(_nodes.length - 1),
+            },
+            child: GridView.builder(
+              shrinkWrap: true,
+              primary: false,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              itemCount: swatches.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                mainAxisSpacing: spacing,
+                crossAxisSpacing: spacing,
+                childAspectRatio: 1,
+              ),
+              itemBuilder: (context, index) {
+                final swatch = swatches[index];
+                final isSelected = swatch.toARGB32() == selectedArgb;
+                return Semantics(
+                  label: widget.labelFor?.call(swatch),
+                  selected: isSelected,
+                  child: DecoratedBox(
+                    decoration: MuiShape.decoration(
+                      color: swatch,
+                      borderRadius: radius,
+                    ),
+                    child: MInkWell(
+                      borderRadius: radius,
+                      focusNode: _nodes[index],
+                      onTap: () {
+                        if (!isSelected) MHaptics.selection(context);
+                        widget.onSelected(swatch);
+                      },
+                      child: isSelected
+                          ? Icon(
+                              LucideIcons.check,
+                              size: pointer ? 15 : 18,
+                              color: MColors.readableOn(swatch),
+                            )
+                          : const SizedBox.expand(),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

@@ -157,6 +157,24 @@ class Translations$app$zh {
 	/// zh: '灰色'
 	String get accentGray => '灰色';
 
+	/// zh: '浅色预览'
+	String get accentPreviewLight => '浅色预览';
+
+	/// zh: '深色预览'
+	String get accentPreviewDark => '深色预览';
+
+	/// zh: '写一篇日记'
+	String get accentPreviewAction => '写一篇日记';
+
+	/// zh: '日常'
+	String get accentPreviewTag => '日常';
+
+	/// zh: '随笔'
+	String get accentPreviewTagMuted => '随笔';
+
+	/// zh: '本月记录'
+	String get accentPreviewProgress => '本月记录';
+
 	/// zh: '语言'
 	String get language => '语言';
 

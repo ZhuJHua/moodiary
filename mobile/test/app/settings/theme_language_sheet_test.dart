@@ -4,11 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_mobile/app/settings/presentation/accent_page.dart';
 import 'package:moodiary_mobile/app/settings/presentation/setting_page.dart';
-import 'package:moodiary_mobile/app/settings/presentation/widget/accent_sheet.dart';
+import 'package:moodiary_mobile/app/settings/setting_routes.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
+import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
@@ -77,6 +79,21 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 1600);
     addTearDown(tester.view.reset);
+    final router = GoRouter(
+      initialLocation: SettingRoute.path,
+      observers: [observer],
+      routes: [
+        moodiaryRoute(
+          path: SettingRoute.path,
+          builder: (_, _) => const SettingPage(),
+        ),
+        moodiaryRoute(
+          path: AccentRoute.path,
+          builder: (_, _) => const AccentPage(),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
@@ -97,13 +114,12 @@ void main() {
           child: Consumer(
             builder: (context, ref, _) {
               final theme = ref.watch(appSettingsControllerProvider);
-              return MuiTestApp(
-                theme: theme.lightTheme,
-                darkTheme: theme.darkTheme,
-                themeMode: theme.themeMode,
+              return MuiApp.router(
+                theme: theme.themeMode == .dark
+                    ? theme.darkTheme
+                    : theme.lightTheme,
                 locale: TranslationProvider.of(context).flutterLocale,
-                navigatorObservers: [observer],
-                home: const SettingPage(),
+                routerConfig: router,
               );
             },
           ),
@@ -111,25 +127,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-  }
-
-  Future<Route<dynamic>> openSheet(
-    WidgetTester tester,
-    String title,
-    IconData icon,
-  ) async {
-    final entry = find.text(title);
-    await tester.ensureVisible(entry);
-    final count = observer.pushed.length;
-    await tester.tap(entry);
-    await tester.pumpAndSettle();
-    expect(observer.pushed, hasLength(count + 1));
-    final sheet = tester.widget<MSheetScaffold<void>>(
-      find.byType(MSheetScaffold<void>),
-    );
-    expect(sheet.title, title);
-    expect(sheet.icon, icon);
-    return observer.pushed.last;
   }
 
   Future<Route<dynamic>> openSelect(WidgetTester tester, String title) async {
@@ -143,7 +140,7 @@ void main() {
   }
 
   testWidgets(
-    'accent picker applies presets live without dismissing and updates the swatch dot',
+    'accent page opens from settings, applies presets live, flips preview brightness, and updates swatch dot',
     (tester) async {
       store.data[MoodiaryKVs.themeAccent.name] = 'unknown';
       await showSettings(tester, 400);
@@ -169,80 +166,104 @@ void main() {
         tester.element(find.byType(SettingPage)).theme.colors.accent,
       );
 
-      final sheetRoute = await openSheet(
-        tester,
-        l10n.app.accentTitle,
-        LucideIcons.palette,
-      );
-      final rows = tester.widgetList<MSwatchRow>(find.byType(MSwatchRow));
-      expect(
-        rows.expand((row) => row.swatches),
-        MuiAccent.values.map((accent) => accent.swatch),
-      );
-      expect(
-        rows.every((row) => row.selected == MuiAccent.gray.swatch),
-        isTrue,
-      );
-
-      // Tapping a swatch applies immediately while keeping the sheet open.
-      tester.semantics.tap(find.semantics.byLabel(l10n.app.accentJade));
+      await tester.tap(find.text(l10n.app.accentTitle));
       await tester.pumpAndSettle();
-      expect(observer.popped, isEmpty);
-      expect(find.byType(MSheetScaffold<void>), findsOneWidget);
+      expect(find.byType(AccentPage), findsOneWidget);
+
+      final grid = tester.widget<MSwatchGrid>(find.byType(MSwatchGrid));
+      final orderedSwatches = [
+        MuiAccent.gray.swatch,
+        for (final accent in MuiAccent.values)
+          if (accent != MuiAccent.gray) accent.swatch,
+      ];
+      expect(grid.swatches, orderedSwatches);
+      expect(grid.selected, MuiAccent.gray.swatch);
+
+      // First row fills the full horizontal width flush from left to right edge.
+      final gridRect = tester.getRect(find.byType(MSwatchGrid));
+      final tiles = find.descendant(
+        of: find.byType(MSwatchGrid),
+        matching: find.byType(MInkWell),
+      );
+      final firstTile = tester.getRect(tiles.first);
+      final rowEnd = tester
+          .widgetList<MInkWell>(tiles)
+          .indexed
+          .map((e) => tester.getRect(tiles.at(e.$1)))
+          .where((r) => (r.top - firstTile.top).abs() < 1)
+          .map((r) => r.right)
+          .reduce((a, b) => a > b ? a : b);
+      expect(firstTile.left, closeTo(gridRect.left, 0.5));
+      expect(rowEnd, closeTo(gridRect.right, 0.5));
+
+      // Tapping a swatch applies immediately on AccentPage.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MSwatchGrid),
+          matching: find.bySemanticsLabel(l10n.app.accentJade),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AccentPage), findsOneWidget);
       expect(store.writes, [(MoodiaryKVs.themeAccent.name, 'jade')]);
       expect(
-        tester.element(find.byType(SettingPage)).theme.colors.accent,
+        tester.element(find.byType(AccentPage)).theme.colors.accent,
         MuiAccent.jade.swatch,
-      );
-      expect(
-        (findSwatchDot().decoration! as BoxDecoration).color,
-        MuiAccent.jade.swatch,
-      );
-      expect(
-        tester
-            .widgetList<MSwatchRow>(find.byType(MSwatchRow))
-            .every((row) => row.selected == MuiAccent.jade.swatch),
-        isTrue,
       );
 
       // Tapping the same swatch again does not duplicate KV writes.
       await tester.tap(
         find.descendant(
-          of: find.byType(MSwatchRow),
+          of: find.byType(MSwatchGrid),
           matching: find.bySemanticsLabel(l10n.app.accentJade),
         ),
       );
       await tester.pumpAndSettle();
       expect(store.writes, [(MoodiaryKVs.themeAccent.name, 'jade')]);
 
-      // Comparing another preset updates live without reopening the sheet.
-      tester.semantics.tap(find.semantics.byLabel(l10n.app.accentBlue));
+      // Preview brightness toggle flips only the local preview card, not the page.
+      expect(tester.element(find.byType(AccentPage)).theme.isDark, isFalse);
+      await tester.tap(find.text(l10n.app.accentPreviewDark));
       await tester.pumpAndSettle();
-      expect(observer.popped, isEmpty);
+      expect(tester.element(find.byType(AccentPage)).theme.isDark, isFalse);
+      expect(find.text(l10n.app.accentPreviewLight), findsOneWidget);
+
+      // Selecting Blue updates live and reflects on SettingPage after popping back.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MSwatchGrid),
+          matching: find.bySemanticsLabel(l10n.app.accentBlue),
+        ),
+      );
+      await tester.pumpAndSettle();
       expect(store.writes, [
         (MoodiaryKVs.themeAccent.name, 'jade'),
         (MoodiaryKVs.themeAccent.name, 'blue'),
       ]);
-      expect(
-        tester.element(find.byType(SettingPage)).theme.colors.accent,
-        MuiAccent.blue.swatch,
-      );
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(AccentPage), findsNothing);
+      expect(find.text(l10n.app.accentBlue), findsOneWidget);
       expect(
         (findSwatchDot().decoration! as BoxDecoration).color,
         MuiAccent.blue.swatch,
       );
-
-      // Dismissing via the Close action leaves the live selection in place.
-      final closeLabel = tester
-          .element(find.byType(MSheetScaffold<void>))
-          .muiL10n
-          .close;
-      await tester.tap(find.text(closeLabel));
-      await tester.pumpAndSettle();
-      expect(observer.popped, [sheetRoute]);
-      expect(find.text(l10n.app.accentBlue), findsOneWidget);
     },
   );
+
+  testWidgets('mood palette updates directly via MListTile.select', (
+    tester,
+  ) async {
+    await showSettings(tester, 400);
+    await openSelect(tester, l10n.app.moodColors);
+    expect(find.text(l10n.app.moodPaletteDefault), findsOneWidget);
+    expect(find.text(l10n.app.moodPaletteColorblind), findsOneWidget);
+    await tester.tap(find.text(l10n.app.moodPaletteBlueOrange).last);
+    await tester.pumpAndSettle();
+    expect(store.writes, [(MoodiaryKVs.moodPalette.name, 'blueOrange')]);
+    expect(find.text(l10n.app.moodPaletteBlueOrange), findsOneWidget);
+  });
 
   for (final (initial, target) in [
     (MThemeMode.system, MThemeMode.light),
@@ -318,43 +339,42 @@ void main() {
   }
 
   testWidgets(
-    'AccentSheet uses 32px desktop swatches, navigates across rows with arrow keys, and applies live',
+    'AccentPage fills desktop swatch grid width, navigates across rows with arrow keys, and applies live',
     (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           retry: (_, _) => null,
           overrides: [fontRepositoryProvider.overrideWithValue(_Fonts())],
           child: TranslationProvider(
-            child: MuiTestApp(
-              density: const MuiDensity.pointer(),
-              home: MScaffold(
-                body: Builder(
-                  builder: (context) => MButton(
-                    label: 'Open',
-                    onPressed: () => AccentSheet.show(context),
-                  ),
-                ),
-              ),
+            child: const MuiTestApp(
+              density: MuiDensity.pointer(),
+              home: AccentPage(),
             ),
           ),
         ),
       );
-      await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
 
-      final rows = tester
-          .widgetList<MSwatchRow>(find.byType(MSwatchRow))
-          .toList();
-      expect(rows.length, greaterThan(1));
-      final columns = rows.first.swatches.length;
-
       final swatches = find.descendant(
-        of: find.byType(MSwatchRow),
+        of: find.byType(MSwatchGrid),
         matching: find.byType(MInkWell),
       );
       expect(swatches, findsNWidgets(MuiAccent.values.length));
-      // Desktop pointer swatches keep full 32x32 size instead of shrinking to 24px.
-      expect(tester.getSize(swatches.first), const Size.square(32));
+
+      final firstRect = tester.getRect(swatches.first);
+      expect(firstRect.width, greaterThanOrEqualTo(32));
+      expect(firstRect.width, closeTo(firstRect.height, 0.5));
+      var columns = 0;
+      for (var i = 0; i < MuiAccent.values.length; i++) {
+        if ((tester.getRect(swatches.at(i)).top - firstRect.top).abs() < 1) {
+          columns++;
+        }
+      }
+      expect(columns, greaterThan(1));
+      expect(
+        tester.getRect(swatches.at(columns - 1)).right,
+        closeTo(tester.getRect(find.byType(MSwatchGrid)).right, 0.5),
+      );
 
       final nodes = tester
           .widgetList<MInkWell>(swatches)
@@ -379,13 +399,11 @@ void main() {
       await tester.pump();
       expect(nodes[1].hasPrimaryFocus, isTrue);
 
-      // Enter applies MuiAccent.values[1] (red) live without closing the sheet.
+      // Enter applies the second ordered preset (tomato) live on AccentPage.
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(store.writes, [
-        (MoodiaryKVs.themeAccent.name, MuiAccent.values[1].name),
-      ]);
-      expect(find.byType(AccentSheet), findsOneWidget);
+      expect(store.writes, [(MoodiaryKVs.themeAccent.name, 'tomato')]);
+      expect(find.byType(AccentPage), findsOneWidget);
     },
   );
 }

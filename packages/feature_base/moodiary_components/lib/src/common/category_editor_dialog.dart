@@ -100,23 +100,11 @@ class _CategoryEditorContentState extends State<_CategoryEditorContent> {
           style: context.theme.typography.labelMedium.textMuted,
         ),
         const SizedBox(height: 8),
-        Column(
-          mainAxisSize: .min,
-          spacing: 8,
-          children: [
-            for (var start = 0; start < kCategoryPalette.length; start += 5)
-              MSwatchRow(
-                swatches: kCategoryPalette.sublist(
-                  start,
-                  start + 5 > kCategoryPalette.length
-                      ? kCategoryPalette.length
-                      : start + 5,
-                ),
-                selected: selected,
-                onSelected: (color) =>
-                    setState(() => widget.draft.color = color.toARGB32()),
-              ),
-          ],
+        MSwatchGrid(
+          swatches: kCategoryPalette,
+          selected: selected,
+          onSelected: (color) =>
+              setState(() => widget.draft.color = color.toARGB32()),
         ),
       ],
     );

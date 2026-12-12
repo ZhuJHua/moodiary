@@ -103,7 +103,7 @@ void main() {
       await tester.tap(
         find
             .descendant(
-              of: find.byType(MSwatchRow),
+              of: find.byType(MSwatchGrid),
               matching: find.byType(MInkWell),
             )
             .at(2),

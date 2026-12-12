@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
-import 'package:moodiary_mobile/app/settings/presentation/widget/mood_palette_sheet.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
@@ -67,7 +66,23 @@ void main() {
                   brightness: brightness,
                   accent: value,
                   locale: const Locale('zh'),
-                  home: const MScaffold(body: MoodPaletteSheet()),
+                  home: MScaffold(
+                    body: Column(
+                      children: [
+                        for (final palette in MoodPalette.values)
+                          Row(
+                            children: [
+                              for (final mood in DiaryMood.values)
+                                MoodGlyph(
+                                  mood: mood,
+                                  size: 18,
+                                  palette: palette,
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
