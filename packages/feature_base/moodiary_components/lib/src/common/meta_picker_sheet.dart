@@ -2,6 +2,20 @@ import 'package:flutter/foundation.dart' show setEquals;
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
+class MetaPickerOption<T> {
+  const MetaPickerOption({
+    required this.value,
+    required this.label,
+    this.leading,
+    this.enabled = true,
+  });
+
+  final T value;
+  final String label;
+  final Widget? leading;
+  final bool enabled;
+}
+
 class MetaPickerSheet<T> extends StatefulWidget {
   const MetaPickerSheet.single({
     super.key,
@@ -50,7 +64,7 @@ class MetaPickerSheet<T> extends StatefulWidget {
   final String Function(int)? selectionSubtitle;
   final IconData icon;
   final String searchHint;
-  final List<MSheetOption<T>> options;
+  final List<MetaPickerOption<T>> options;
   final T? selected;
   final Set<T>? initial;
   final String Function(int) matchesLabel;
@@ -95,7 +109,7 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
     }
   }
 
-  Widget _option(MSheetOption<T> option) {
+  Widget _option(MetaPickerOption<T> option) {
     final multi = widget.initial != null;
     final selected = multi
         ? _selected.contains(option.value)

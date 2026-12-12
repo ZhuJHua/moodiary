@@ -9,12 +9,14 @@ String permissionModeLabel(Translations l10n, AssistantPermissionMode mode) =>
       .full => l10n.assistant.permissionFull,
     };
 
-String _permissionModeDes(Translations l10n, AssistantPermissionMode mode) =>
-    switch (mode) {
-      .confirm => l10n.assistant.permissionConfirmDes,
-      .auto => l10n.assistant.permissionAutoDes,
-      .full => l10n.assistant.permissionFullDes,
-    };
+String permissionModeDescription(
+  Translations l10n,
+  AssistantPermissionMode mode,
+) => switch (mode) {
+  .confirm => l10n.assistant.permissionConfirmDes,
+  .auto => l10n.assistant.permissionAutoDes,
+  .full => l10n.assistant.permissionFullDes,
+};
 
 Future<AssistantPermissionMode?> showPermissionModePicker(
   BuildContext context, {
@@ -22,18 +24,17 @@ Future<AssistantPermissionMode?> showPermissionModePicker(
   String? subtitle,
 }) {
   final l10n = context.l10n;
-  return MSheet.picker<AssistantPermissionMode>(
+  return MMenu.show<AssistantPermissionMode>(
     context,
-    title: l10n.assistant.permissionTitle,
-    subtitle: subtitle,
-    icon: LucideIcons.shieldCheck,
+    title: subtitle,
+    alignEnd: true,
     selected: selected,
-    options: [
+    entries: [
       for (final mode in AssistantPermissionMode.values)
-        MSheetOption(
+        MMenuEntry(
           value: mode,
           label: permissionModeLabel(l10n, mode),
-          subtitle: _permissionModeDes(l10n, mode),
+          subtitle: permissionModeDescription(l10n, mode),
         ),
     ],
   );

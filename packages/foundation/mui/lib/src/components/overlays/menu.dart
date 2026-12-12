@@ -58,20 +58,26 @@ sealed class MMenuEntry<T> {
   const factory MMenuEntry({
     required T value,
     required String label,
+    String? subtitle,
     IconData? icon,
     ShortcutActivator? shortcut,
     bool isDestructive,
     bool enabled,
+    bool? selected,
+    bool closeOnSelect,
     List<MMenuEntry<T>> submenu,
     VoidCallback? onSelected,
   }) = _Entry<T>;
   const MMenuEntry._();
   T get value;
   String get label => '';
+  String? get subtitle => null;
   IconData? get icon => null;
   ShortcutActivator? get shortcut => null;
   bool get enabled => false;
   bool get isDestructive => false;
+  bool? get selected => null;
+  bool get closeOnSelect => true;
   List<MMenuEntry<T>> get submenu => const [];
   VoidCallback? get onSelected => null;
 }
@@ -80,6 +86,15 @@ class MMenuDivider extends MMenuEntry<Never> {
   const MMenuDivider() : super._();
   @override
   Never get value => throw StateError('Divider has no value');
+}
+
+/// Non-interactive section caption rendered inside an [MMenu].
+class MMenuHeader extends MMenuEntry<Never> {
+  const MMenuHeader(this.label) : super._();
+  @override
+  final String label;
+  @override
+  Never get value => throw StateError('Header has no value');
 }
 
 class _Entry<T> extends MMenuEntry<T> {
@@ -92,6 +107,8 @@ class _Entry<T> extends MMenuEntry<T> {
   @override
   final String label;
   @override
+  final String? subtitle;
+  @override
   final IconData? icon;
   @override
   final ShortcutActivator? shortcut;
@@ -100,16 +117,23 @@ class _Entry<T> extends MMenuEntry<T> {
   final bool isDestructive;
   @override
   final bool enabled;
+  @override
+  final bool? selected;
+  @override
+  final bool closeOnSelect;
 
   const _Entry({
     required this.value,
     required this.label,
+    this.subtitle,
     this.icon,
     this.shortcut,
     this.submenu = const [],
     this.onSelected,
     this.isDestructive = false,
     this.enabled = true,
+    this.selected,
+    this.closeOnSelect = true,
   }) : super._();
 }
 
@@ -144,13 +168,56 @@ abstract final class MMenu {
     BuildContext context, {
     required List<MMenuEntry<T>> entries,
     T? selected,
+    String? title,
+    bool alignEnd = false,
   }) => _show(
     context,
     .widget(context),
     entries,
     selected,
     _MenuPurpose.dropdown,
+    title: title,
+    alignEnd: alignEnd,
   ).then(_complete<T>);
+
+  /// Opens a stateful anchored menu whose entries rebuild when `rebuild` is
+  /// called, useful for multi-group selection menus where entries set
+  /// `closeOnSelect: false` and explicit `selected` states.
+  static Future<T?> showBuilder<T>(
+    BuildContext context, {
+    required List<MMenuEntry<T>> Function(
+      BuildContext context,
+      VoidCallback rebuild,
+    )
+    builder,
+    T? selected,
+    String? title,
+    bool alignEnd = false,
+  }) {
+    final initial = _visible(
+      builder(context, _noop),
+      _MenuPurpose.dropdown,
+      false,
+    );
+    if (initial.isEmpty) return Future.value();
+    return showPopoverRoute<MMenuEntry<T>>(
+      context,
+      anchor: .widget(context),
+      alignEnd: alignEnd,
+      touchMenuAnchor: context.theme.density.mode == MuiDensityMode.touch,
+      springMenu: true,
+      builder: (_) => _MenuBody<T>(
+        entries: const [],
+        entriesBuilder: builder,
+        selected: selected,
+        title: title,
+        purpose: _MenuPurpose.dropdown,
+        submenu: null,
+      ),
+    ).then(_complete<T>);
+  }
+
+  static void _noop() {}
   static Future<T?> showAt<T>(
     BuildContext context,
     Offset globalPosition, {
@@ -176,9 +243,15 @@ abstract final class MMenu {
   ) {
     final result = <MMenuEntry<T>>[];
     var divider = false;
+    MMenuHeader? header;
     for (final entry in entries) {
       if (entry is MMenuDivider) {
+        header = null;
         divider = result.isNotEmpty;
+        continue;
+      }
+      if (entry is MMenuHeader) {
+        if (entry.label.isNotEmpty) header = entry;
         continue;
       }
       if (purpose == _MenuPurpose.context && !entry.enabled) continue;
@@ -187,7 +260,9 @@ abstract final class MMenu {
         continue;
       }
       if (divider) result.add(const MMenuDivider());
+      if (header != null) result.add(header);
       divider = false;
+      header = null;
       result.add(entry);
     }
     return result;
@@ -199,6 +274,8 @@ abstract final class MMenu {
     List<MMenuEntry<T>> entries,
     T? selected,
     _MenuPurpose purpose, {
+    String? title,
+    bool alignEnd = false,
     GlobalKey? submenu,
     VoidCallback? onBarrierTap,
   }) {
@@ -209,14 +286,17 @@ abstract final class MMenu {
       context,
       anchor: anchor,
       side: nested,
+      alignEnd: alignEnd,
       onBarrierTap: onBarrierTap,
       touchMenuAnchor:
           !nested &&
           purpose == _MenuPurpose.dropdown &&
           context.theme.density.mode == MuiDensityMode.touch,
+      springMenu: true,
       builder: (_) => _MenuBody(
         entries: visible,
         selected: selected,
+        title: title,
         purpose: purpose,
         submenu: submenu,
       ),
@@ -316,6 +396,12 @@ class _AnchoredPanelState<T> extends State<_AnchoredPanel<T>> {
         for (final (index, entry) in widget.entries.indexed)
           if (entry is MMenuDivider)
             const MDivider()
+          else if (entry is MMenuHeader)
+            MenuPanelHeader(
+              label: entry.label,
+              afterDivider:
+                  index > 0 && widget.entries[index - 1] is MMenuDivider,
+            )
           else
             MouseRegion(
               onHover: (event) {
@@ -383,12 +469,20 @@ class MMenuButton<T> extends StatelessWidget {
 class _MenuBody<T> extends StatefulWidget {
   const _MenuBody({
     required this.entries,
+    this.entriesBuilder,
     required this.selected,
+    this.title,
     required this.purpose,
     required this.submenu,
   });
   final List<MMenuEntry<T>> entries;
+  final List<MMenuEntry<T>> Function(
+    BuildContext context,
+    VoidCallback rebuild,
+  )?
+  entriesBuilder;
   final T? selected;
+  final String? title;
   final _MenuPurpose purpose;
 
   /// Keys the panel when a parent menu opened this one.
@@ -398,19 +492,9 @@ class _MenuBody<T> extends StatefulWidget {
 }
 
 class _MenuBodyState<T> extends State<_MenuBody<T>> {
-  late final nodes = List.generate(
-    widget.entries.length,
-    (_) => visibleFocusNode(),
-  );
-  late final selected = widget.entries.indexWhere(
-    (entry) => entry is! MMenuDivider && entry.value == widget.selected,
-  );
-  late final first =
-      widget.purpose == _MenuPurpose.dropdown &&
-          selected >= 0 &&
-          widget.entries[selected].enabled
-      ? selected
-      : widget.entries.indexWhere((entry) => entry.enabled);
+  final List<FocusNode> nodes = [];
+  List<MMenuEntry<T>> _entries = const [];
+  int _initialFocus = -1;
 
   /// A menu opened with the mouse starts with no active row, so Enter does
   /// nothing and the first arrow key lands on the first row.
@@ -425,11 +509,51 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
   Offset? down;
   bool dismissed = false;
 
+  bool _isEntrySelected(MMenuEntry<T> entry) =>
+      entry is _Entry<T> &&
+      (entry.selected ?? (entry.value == widget.selected));
+
+  void _syncNodes(int count) {
+    while (nodes.length < count) {
+      nodes.add(visibleFocusNode());
+    }
+    while (nodes.length > count) {
+      nodes.removeLast().dispose();
+    }
+  }
+
+  void _rebuild() {
+    if (!mounted) return;
+    hover?.cancel();
+    pending = null;
+    next = null;
+    setState(() {});
+  }
+
+  void _resolveEntries(BuildContext context) {
+    _entries = widget.entriesBuilder == null
+        ? widget.entries
+        : MMenu._visible(
+            widget.entriesBuilder!(context, _rebuild),
+            widget.purpose,
+            widget.submenu != null,
+          );
+    _syncNodes(_entries.length);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (ready) return;
     ready = true;
+    _resolveEntries(context);
+    final selectedIndex = _entries.indexWhere(_isEntrySelected);
+    _initialFocus =
+        widget.purpose == _MenuPurpose.dropdown &&
+            selectedIndex >= 0 &&
+            _entries[selectedIndex].enabled
+        ? selectedIndex
+        : _entries.indexWhere((entry) => entry.enabled);
     final input = MInputScope.maybeOf(context);
     byMouse =
         input != null &&
@@ -440,10 +564,10 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
         (input.pointerKind == MPointerKind.mouse || input.focusVisible) &&
         (widget.purpose != _MenuPurpose.context ||
             context.theme.platform != TargetPlatform.macOS);
-    if (byMouse && first >= 0 && first == selected) {
+    if (byMouse && _initialFocus >= 0 && _initialFocus == selectedIndex) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          nodes[first].context?.findRenderObject()?.showOnScreen();
+        if (mounted && _initialFocus < nodes.length) {
+          nodes[_initialFocus].context?.findRenderObject()?.showOnScreen();
         }
       });
     }
@@ -464,10 +588,16 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
   Future<void> _activateEntry(int index) async {
     hover?.cancel();
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-    final entry = widget.entries[index];
+    if (index < 0 || index >= _entries.length) return;
+    final entry = _entries[index];
     if (!entry.enabled || open != null) return;
     if (entry.submenu.isEmpty) {
-      Navigator.of(context).pop(entry);
+      MHaptics.selection(context);
+      if (entry.closeOnSelect) {
+        Navigator.of(context).pop(entry);
+      } else {
+        entry.onSelected?.call();
+      }
       return;
     }
     nodes[index].requestFocus();
@@ -514,7 +644,12 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
     down = null;
     if (position != null && _covers(context, position)) {
       final row = _rowAt(position);
-      if (row < 0 || row == open || !widget.entries[row].enabled) return;
+      if (row < 0 ||
+          row >= _entries.length ||
+          row == open ||
+          !_entries[row].enabled) {
+        return;
+      }
       next = row;
     } else {
       dismissed = true;
@@ -531,7 +666,11 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
     final over = _covers(submenu.currentContext, event.position)
         ? -1
         : _rowAt(event.position);
-    final target = over < 0 || over == open || !widget.entries[over].enabled
+    final target =
+        over < 0 ||
+            over >= _entries.length ||
+            over == open ||
+            !_entries[over].enabled
         ? null
         : over;
     if (target == pending) return;
@@ -546,7 +685,9 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
           ModalRoute.of(panel)?.isCurrent != true) {
         return;
       }
-      if (widget.entries[target].submenu.isNotEmpty) next = target;
+      if (target < _entries.length && _entries[target].submenu.isNotEmpty) {
+        next = target;
+      }
       Navigator.of(context).pop();
     });
   }
@@ -568,25 +709,35 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
     }
     if (key == openKey &&
         current >= 0 &&
-        widget.entries[current].submenu.isNotEmpty) {
+        current < _entries.length &&
+        _entries[current].submenu.isNotEmpty) {
       _activateEntry(current);
       return .handled;
     }
+    final selectedIndex = _entries.indexWhere(_isEntrySelected);
+    final initialWhenUnfocused =
+        widget.purpose == _MenuPurpose.dropdown &&
+            selectedIndex >= 0 &&
+            _entries[selectedIndex].enabled
+        ? selectedIndex
+        : null;
     final next = _nextMenuNavigationIndex(
-      widget.entries,
+      _entries,
       key: key,
       current: current,
-      initialWhenUnfocused: first == selected && first >= 0 ? first : null,
+      initialWhenUnfocused: initialWhenUnfocused,
     );
     if (next != null) {
       nodes[next].requestFocus();
       return .handled;
     }
     final letter = event.character?.toLowerCase();
-    if (letter == null || letter.trim().isEmpty) return .ignored;
+    if (nodes.isEmpty || letter == null || letter.trim().isEmpty) {
+      return .ignored;
+    }
     for (var step = 1; step <= nodes.length; step++) {
       final index = (current + step) % nodes.length;
-      final entry = widget.entries[index];
+      final entry = _entries[index];
       if (entry.enabled && entry.label.toLowerCase().startsWith(letter)) {
         nodes[index].requestFocus();
         return .handled;
@@ -597,8 +748,15 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final entries = widget.entries;
+    _resolveEntries(context);
+    final entries = _entries;
+    final pointer = context.theme.density.mode == MuiDensityMode.pointer;
     final icons = entries.any((entry) => entry.icon != null);
+    final showTrailingSlot = entries.any(
+      (entry) =>
+          entry is _Entry<T> &&
+          (entry.selected != null || entry.value == widget.selected),
+    );
     return Focus(
       canRequestFocus: byMouse,
       autofocus: byMouse,
@@ -606,10 +764,23 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
       onKeyEvent: key,
       child: MenuPanel(
         key: widget.submenu,
+        title: widget.title,
         children: [
           for (final (index, entry) in entries.indexed)
             if (entry is MMenuDivider)
-              const MDivider(space: 1)
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  vertical: pointer ? 4 : 5,
+                  horizontal: 8,
+                ),
+                child: const MDivider(),
+              )
+            else if (entry is MMenuHeader)
+              MenuPanelHeader(
+                label: entry.label,
+                hasLeadingSlot: icons,
+                afterDivider: index > 0 && entries[index - 1] is MMenuDivider,
+              )
             else
               MouseRegion(
                 // Only a pointer that moves opens a submenu: closing one puts
@@ -635,13 +806,13 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
                 },
                 child: MenuPanelRow(
                   entry: entry,
-                  selected: index == selected,
+                  selected: _isEntrySelected(entry),
                   submenuOpen: index == open,
                   highlighted: open == null ? null : false,
                   showLeadingSlot: icons,
                   showSubmenu: entry.submenu.isNotEmpty,
-                  showTrailingSlot: selected >= 0,
-                  autofocus: !byMouse && index == first,
+                  showTrailingSlot: showTrailingSlot,
+                  autofocus: !byMouse && index == _initialFocus,
                   focusNode: nodes[index],
                   showShortcut: showShortcut,
                   onTap: () => _activateEntry(index),

@@ -390,40 +390,39 @@ class _CatalogRow extends StatelessWidget {
     return Padding(
       padding: const .only(bottom: 8),
       child: MSurface(
+        color: scheme.fill,
+        padding: const .symmetric(horizontal: 12, vertical: 10),
         onTap: busy ? null : onDownload,
-        child: Padding(
-          padding: const .symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            children: [
-              if (busy)
-                const MSpinner(size: MSpinner.sm)
-              else
-                Icon(
-                  LucideIcons.cloudDownload,
-                  size: 18,
-                  color: scheme.accentText,
-                ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: .start,
-                  mainAxisSize: .min,
-                  children: [
-                    Text(
-                      l10n.assistant.modelCatalogDownload,
-                      style: typography.labelLarge.emphasized.text,
-                    ),
-                    Text(
-                      error ?? l10n.assistant.modelCatalogMissing,
-                      style: error == null
-                          ? typography.bodySmall.textMuted
-                          : typography.bodySmall.dangerText,
-                    ),
-                  ],
-                ),
+        child: Row(
+          children: [
+            if (busy)
+              const MSpinner(size: MSpinner.sm)
+            else
+              Icon(
+                LucideIcons.cloudDownload,
+                size: 18,
+                color: scheme.accentText,
               ),
-            ],
-          ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: .start,
+                mainAxisSize: .min,
+                children: [
+                  Text(
+                    l10n.assistant.modelCatalogDownload,
+                    style: typography.labelLarge.emphasized.text,
+                  ),
+                  Text(
+                    error ?? l10n.assistant.modelCatalogMissing,
+                    style: error == null
+                        ? typography.bodySmall.textMuted
+                        : typography.bodySmall.dangerText,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

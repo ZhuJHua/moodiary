@@ -128,14 +128,19 @@ void main() {
           ),
         ),
       );
-      expect(
-        tester
-            .widget<MSliverClipRSuperellipse>(
-              find.byType(MSliverClipRSuperellipse),
-            )
-            .borderRadius,
-        groupCorners,
-      );
+      final pointer = theme.density.mode == MuiDensityMode.pointer;
+      if (pointer) {
+        expect(find.byType(MSliverClipRSuperellipse), findsNothing);
+      } else {
+        expect(
+          tester
+              .widget<MSliverClipRSuperellipse>(
+                find.byType(MSliverClipRSuperellipse),
+              )
+              .borderRadius,
+          groupCorners,
+        );
+      }
       final first = BorderRadius.vertical(top: Radius.circular(group));
       final last = BorderRadius.vertical(bottom: Radius.circular(group));
       for (final (title, corners) in [
@@ -145,9 +150,7 @@ void main() {
       ]) {
         final tile = find.widgetWithText(MListTile, title);
         final ink = find.descendant(of: tile, matching: find.byType(MInkWell));
-        final pointer = theme.density.mode == MuiDensityMode.pointer;
-        // Pointer rows are inset 4 px on every side, so all four inner corners shrink by 4.
-        final inkCorners = pointer ? BorderRadius.circular(group - 4) : corners;
+        final inkCorners = pointer ? groupCorners : corners;
         expect(tester.widget<MInkWell>(ink).borderRadius, inkCorners);
         final inkClip = find.descendant(
           of: ink,
@@ -162,7 +165,7 @@ void main() {
           );
         }
         if (pointer) {
-          expect(tester.getRect(ink), tester.getRect(tile).deflate(4));
+          expect(tester.getRect(ink), tester.getRect(tile));
         }
       }
     });

@@ -107,61 +107,56 @@ class _AboutPageState extends ConsumerState<AboutPage> {
           spacing: 32,
           children: [
             _LogoTitle(appVersion: appVersion, systemVersion: _systemVersion),
-            MSurface(
-              child: Column(
-                children: [
-                  if (Platform.isAndroid)
-                    MListTile(
-                      isFirst: true,
-                      leading: Icon(
-                        LucideIcons.refreshCw,
-                        color: scheme.textMuted,
-                      ),
-                      title: context.l10n.app.aboutCheckUpdate,
-                      trailing: _checkingUpdate
-                          ? const MSpinner()
-                          : Icon(
-                              LucideIcons.chevronRight,
-                              color: scheme.textMuted,
-                            ),
-                      onTap: _checkingUpdate ? null : _checkUpdate,
-                    ),
+            MListGroup(
+              color: scheme.fillSubtle,
+              children: [
+                if (Platform.isAndroid)
                   MListTile(
-                    isFirst: !Platform.isAndroid,
-                    leading: Icon(LucideIcons.code, color: scheme.textMuted),
-                    title: context.l10n.app.aboutSource,
-                    trailing: Icon(
-                      LucideIcons.chevronRight,
+                    leading: Icon(
+                      LucideIcons.refreshCw,
                       color: scheme.textMuted,
                     ),
-                    onTap: () => _open('https://github.com/ZhuJHua/moodiary'),
+                    title: context.l10n.app.aboutCheckUpdate,
+                    trailing: _checkingUpdate
+                        ? const MSpinner()
+                        : Icon(
+                            LucideIcons.chevronRight,
+                            color: scheme.textMuted,
+                          ),
+                    onTap: _checkingUpdate ? null : _checkUpdate,
                   ),
-                  MListTile(
-                    leading: Icon(LucideIcons.scale, color: scheme.textMuted),
-                    title: context.l10n.app.aboutLicenses,
-                    trailing: Icon(
-                      LucideIcons.chevronRight,
-                      color: scheme.textMuted,
-                    ),
-                    onTap: () =>
-                        LicensesRoute(version: appVersion).push(context),
+                MListTile(
+                  leading: Icon(LucideIcons.code, color: scheme.textMuted),
+                  title: context.l10n.app.aboutSource,
+                  trailing: Icon(
+                    LucideIcons.chevronRight,
+                    color: scheme.textMuted,
                   ),
-                  MListTile(
-                    isLast: true,
-                    leading: Icon(LucideIcons.shield, color: scheme.textMuted),
-                    title: context.l10n.app.aboutPrivacy,
-                    trailing: Icon(
-                      LucideIcons.chevronRight,
-                      color: scheme.textMuted,
-                    ),
-                    onTap: () => _open(
-                      LocaleSettings.currentLocale == AppLocale.zh
-                          ? 'https://docs.moodiary.net/zh/privacy-policy.html'
-                          : 'https://docs.moodiary.net/privacy-policy.html',
-                    ),
+                  onTap: () => _open('https://github.com/ZhuJHua/moodiary'),
+                ),
+                MListTile(
+                  leading: Icon(LucideIcons.scale, color: scheme.textMuted),
+                  title: context.l10n.app.aboutLicenses,
+                  trailing: Icon(
+                    LucideIcons.chevronRight,
+                    color: scheme.textMuted,
                   ),
-                ],
-              ),
+                  onTap: () => LicensesRoute(version: appVersion).push(context),
+                ),
+                MListTile(
+                  leading: Icon(LucideIcons.shield, color: scheme.textMuted),
+                  title: context.l10n.app.aboutPrivacy,
+                  trailing: Icon(
+                    LucideIcons.chevronRight,
+                    color: scheme.textMuted,
+                  ),
+                  onTap: () => _open(
+                    LocaleSettings.currentLocale == AppLocale.zh
+                        ? 'https://docs.moodiary.net/zh/privacy-policy.html'
+                        : 'https://docs.moodiary.net/privacy-policy.html',
+                  ),
+                ),
+              ],
             ),
             const _IcpFiling(),
           ],

@@ -80,22 +80,36 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
 
   bool get _isImage => widget.format == ExportFormat.image;
 
+  static const List<Brightness?> _brightnessValues = [
+    null,
+    Brightness.light,
+    Brightness.dark,
+  ];
+  static const List<(double, int)> _imageSizeCombos = [
+    (360.0, 2),
+    (360.0, 3),
+    (480.0, 2),
+    (480.0, 3),
+  ];
+  static const List<double> _fontSizes = [9.0, 10.0, 11.0, 12.0, 14.0, 16.0];
+  static const List<double> _lineSpacings = [1.0, 1.15, 1.5, 1.75, 2.0];
+
   @override
   Widget build(BuildContext context) {
     return MScaffold(
       appBar: MAppBar(title: Text(_titleOf(context.l10n))),
-      body: ListView(
-        padding: const .symmetric(horizontal: 8, vertical: 8),
-        children: [
-          if (widget.lockedScope == null) ...[
-            _scopeSection(),
-            const SizedBox(height: 4),
+      body: Padding(
+        padding: const .symmetric(horizontal: 8),
+        child: CustomScrollView(
+          slivers: [
+            if (widget.lockedScope == null) _scopeSection(),
+            _contentSection(),
+            if (_isImage) _imageSection(),
+            if (widget.format == .docx || widget.format == .pdf)
+              _layoutSection(),
+            const SliverToBoxAdapter(child: SizedBox(height: 16)),
           ],
-          _contentSection(),
-          const SizedBox(height: 4),
-          if (_isImage) _imageSection(),
-          if (widget.format == .docx || widget.format == .pdf) _layoutSection(),
-        ],
+        ),
       ),
       bottomBar: _actionBar(),
     );
@@ -104,57 +118,47 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
   Widget _scopeSection() {
     final l10n = context.l10n;
     final theme = context.theme;
-    return Column(
-      crossAxisAlignment: .stretch,
+    return MSliverSettingGroup(
+      title: l10n.export.sectionScope,
       children: [
-        MListHeader(title: l10n.export.sectionScope),
-        MSurface(
-          child: Column(
+        MListTile(
+          title: l10n.export.selectDiaries,
+          subtitle: _scopeLabel(l10n),
+          leading: const Icon(LucideIcons.calendarRange),
+          trailing: Row(
+            mainAxisSize: .min,
             children: [
-              MListTile(
-                isFirst: true,
-                title: l10n.export.selectDiaries,
-                subtitle: _scopeLabel(l10n),
-                leading: const Icon(LucideIcons.calendarRange),
-                trailing: Row(
-                  mainAxisSize: .min,
-                  children: [
-                    Text(
-                      _scopeCount == null
-                          ? l10n.export.counting
-                          : l10n.export.entryCount(count: _scopeCount!),
-                      style: theme.typography.bodySmall.textMuted,
-                    ),
-                    const Icon(LucideIcons.chevronRight),
-                  ],
-                ),
-                onTap: _pickScope,
+              Text(
+                _scopeCount == null
+                    ? l10n.export.counting
+                    : l10n.export.entryCount(count: _scopeCount!),
+                style: theme.typography.bodySmall.textMuted,
               ),
-              MListTile.switchTile(
-                value: _common.merge,
-                title: _isImage
-                    ? l10n.export.imageMerge
-                    : l10n.export.mergeIntoOneFile,
-                subtitle: _isImage
-                    ? l10n.export.imageMergeSubtitle
-                    : l10n.export.mergeSubtitle,
-                leading: const Icon(LucideIcons.package),
-                onChanged: (v) => _update(
-                  _settings.copyWith(common: _common.copyWith(merge: v)),
-                ),
-              ),
-              if (!_common.merge)
-                MListTile(
-                  isLast: true,
-                  title: l10n.common.fileName,
-                  subtitle: _common.nameTemplate,
-                  leading: const Icon(LucideIcons.type),
-                  trailing: const Icon(LucideIcons.chevronRight),
-                  onTap: _editNameTemplate,
-                ),
+              const Icon(LucideIcons.chevronRight),
             ],
           ),
+          onTap: _pickScope,
         ),
+        MListTile.switchTile(
+          value: _common.merge,
+          title: _isImage
+              ? l10n.export.imageMerge
+              : l10n.export.mergeIntoOneFile,
+          subtitle: _isImage
+              ? l10n.export.imageMergeSubtitle
+              : l10n.export.mergeSubtitle,
+          leading: const Icon(LucideIcons.package),
+          onChanged: (v) =>
+              _update(_settings.copyWith(common: _common.copyWith(merge: v))),
+        ),
+        if (!_common.merge)
+          MListTile(
+            title: l10n.common.fileName,
+            subtitle: _common.nameTemplate,
+            leading: const Icon(LucideIcons.type),
+            trailing: const Icon(LucideIcons.chevronRight),
+            onTap: _editNameTemplate,
+          ),
       ],
     );
   }
@@ -190,41 +194,36 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
 
   Widget _contentSection() {
     final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: .stretch,
+    return MSliverSettingGroup(
+      title: l10n.export.sectionContent,
       children: [
-        MListHeader(title: l10n.export.sectionContent),
-        MSurface(
-          child: Column(
-            children: [
-              MListTile.switchTile(
-                value: _common.includeMeta,
-                title: l10n.export.includeMeta,
-                leading: const Icon(LucideIcons.info),
-                onChanged: (v) => _update(
-                  _settings.copyWith(common: _common.copyWith(includeMeta: v)),
-                ),
-              ),
-              MListTile.switchTile(
-                value: _common.includePosition,
-                title: l10n.export.includePosition,
-                subtitle: l10n.export.includePositionSubtitle,
-                leading: const Icon(LucideIcons.mapPin),
-                onChanged: (v) => _update(
-                  _settings.copyWith(
-                    common: _common.copyWith(includePosition: v),
-                  ),
-                ),
-              ),
-              MListTile(
-                isLast: true,
-                title: l10n.common.media,
-                subtitle: _mediaLabel(l10n, _common.media),
-                leading: const Icon(LucideIcons.image),
-                trailing: const Icon(LucideIcons.chevronRight),
-                onTap: _pickMedia,
-              ),
-            ],
+        MListTile.switchTile(
+          value: _common.includeMeta,
+          title: l10n.export.includeMeta,
+          leading: const Icon(LucideIcons.info),
+          onChanged: (v) => _update(
+            _settings.copyWith(common: _common.copyWith(includeMeta: v)),
+          ),
+        ),
+        MListTile.switchTile(
+          value: _common.includePosition,
+          title: l10n.export.includePosition,
+          subtitle: l10n.export.includePositionSubtitle,
+          leading: const Icon(LucideIcons.mapPin),
+          onChanged: (v) => _update(
+            _settings.copyWith(common: _common.copyWith(includePosition: v)),
+          ),
+        ),
+        MListTile.select<ExportMediaPolicy>(
+          title: l10n.common.media,
+          leading: const Icon(LucideIcons.image),
+          value: _common.media,
+          options: [
+            for (final policy in ExportMediaPolicy.values)
+              MSelectOption(value: policy, label: _mediaLabel(l10n, policy)),
+          ],
+          onChanged: (picked) => _update(
+            _settings.copyWith(common: _common.copyWith(media: picked)),
           ),
         ),
       ],
@@ -248,61 +247,56 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
     };
   }
 
-  Future<void> _pickMedia() async {
-    final l10n = context.l10n;
-    final picked = await MSheet.picker<ExportMediaPolicy>(
-      context,
-      title: l10n.common.media,
-      selected: _common.media,
-      options: [
-        for (final policy in ExportMediaPolicy.values)
-          MSheetOption(value: policy, label: _mediaLabel(l10n, policy)),
-      ],
-    );
-    if (picked == null) return;
-    _update(_settings.copyWith(common: _common.copyWith(media: picked)));
-  }
-
   Widget _imageSection() {
     final l10n = context.l10n;
     final image = _settings.image;
-    return Column(
-      crossAxisAlignment: .stretch,
+    return MSliverSettingGroup(
+      title: l10n.export.sectionImage,
       children: [
-        MListHeader(title: l10n.export.sectionImage),
-        MSurface(
-          child: Column(
-            children: [
-              MListTile(
-                isFirst: true,
-                title: l10n.export.imageBrightness,
-                subtitle: _brightnessLabel(l10n, image.brightness),
-                leading: const Icon(LucideIcons.sunMoon),
-                trailing: const Icon(LucideIcons.chevronRight),
-                onTap: _pickBrightness,
-              ),
-              MListTile(
-                title: l10n.export.imageSize,
-                subtitle: l10n.export.imageSizeValue(
-                  width: image.widthDp.toStringAsFixed(0),
-                  scale: image.scale,
-                  pixels: (image.widthDp * image.scale).round(),
-                ),
-                leading: const Icon(LucideIcons.ruler),
-                trailing: const Icon(LucideIcons.chevronRight),
-                onTap: _pickImageSize,
-              ),
-              MListTile.switchTile(
-                isLast: true,
-                value: image.watermark,
-                title: l10n.export.imageWatermark,
-                leading: const Icon(LucideIcons.bookOpen),
-                onChanged: (v) => _update(
-                  _settings.copyWith(image: image.copyWith(watermark: v)),
-                ),
-              ),
-            ],
+        MListTile.select<Brightness?>(
+          title: l10n.export.imageBrightness,
+          leading: const Icon(LucideIcons.sunMoon),
+          value: image.brightness,
+          options: [
+            for (final value in _brightnessValues)
+              MSelectOption(value: value, label: _brightnessLabel(l10n, value)),
+          ],
+          onChanged: (picked) => _update(
+            _settings.copyWith(image: image.copyWith(brightness: picked)),
           ),
+        ),
+        MListTile.select<(double, int)>(
+          title: l10n.export.imageSize,
+          leading: const Icon(LucideIcons.ruler),
+          value: (image.widthDp, image.scale),
+          placeholder: l10n.export.imageSizeValue(
+            width: image.widthDp.toStringAsFixed(0),
+            scale: image.scale,
+            pixels: (image.widthDp * image.scale).round(),
+          ),
+          options: [
+            for (final combo in _imageSizeCombos)
+              MSelectOption(
+                value: combo,
+                label: l10n.export.imageSizeValue(
+                  width: combo.$1.toStringAsFixed(0),
+                  scale: combo.$2,
+                  pixels: (combo.$1 * combo.$2).round(),
+                ),
+              ),
+          ],
+          onChanged: (picked) => _update(
+            _settings.copyWith(
+              image: image.copyWith(widthDp: picked.$1, scale: picked.$2),
+            ),
+          ),
+        ),
+        MListTile.switchTile(
+          value: image.watermark,
+          title: l10n.export.imageWatermark,
+          leading: const Icon(LucideIcons.bookOpen),
+          onChanged: (v) =>
+              _update(_settings.copyWith(image: image.copyWith(watermark: v))),
         ),
       ],
     );
@@ -315,127 +309,82 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
         Brightness.dark => l10n.export.imageBrightnessDark,
       };
 
-  Future<void> _pickBrightness() async {
-    final l10n = context.l10n;
-    const values = <Brightness?>[null, Brightness.light, Brightness.dark];
-    final current = values.indexOf(_settings.image.brightness);
-    final picked = await MSheet.picker<int>(
-      context,
-      title: l10n.export.imageBrightness,
-      selected: current >= 0 ? current : null,
-      options: [
-        for (var i = 0; i < values.length; i++)
-          MSheetOption(value: i, label: _brightnessLabel(l10n, values[i])),
-      ],
-    );
-    if (picked == null) return;
-    _update(
-      _settings.copyWith(
-        image: _settings.image.copyWith(brightness: values[picked]),
-      ),
-    );
-  }
-
-  Future<void> _pickImageSize() async {
-    final l10n = context.l10n;
-    const combos = [(360.0, 2), (360.0, 3), (480.0, 2), (480.0, 3)];
-    final current = combos.indexWhere(
-      (c) => c.$1 == _settings.image.widthDp && c.$2 == _settings.image.scale,
-    );
-    final picked = await MSheet.picker<int>(
-      context,
-      title: l10n.export.imageSize,
-      selected: current >= 0 ? current : null,
-      options: [
-        for (var i = 0; i < combos.length; i++)
-          MSheetOption(
-            value: i,
-            label: l10n.export.imageSizeValue(
-              width: combos[i].$1.toStringAsFixed(0),
-              scale: combos[i].$2,
-              pixels: (combos[i].$1 * combos[i].$2).round(),
-            ),
-          ),
-      ],
-    );
-    if (picked == null) return;
-    _update(
-      _settings.copyWith(
-        image: _settings.image.copyWith(
-          widthDp: combos[picked].$1,
-          scale: combos[picked].$2,
-        ),
-      ),
-    );
-  }
-
   Widget _layoutSection() {
     final l10n = context.l10n;
     final layout = _layout;
     final isPdf = widget.format == .pdf;
 
-    return Column(
-      crossAxisAlignment: .stretch,
+    return MSliverSettingGroup(
+      title: l10n.export.sectionLayout,
       children: [
-        MListHeader(title: l10n.export.sectionLayout),
-        MSurface(
-          child: Column(
-            children: [
-              MListTile(
-                isFirst: true,
-                title: isPdf ? l10n.export.font : l10n.export.eastAsiaFont,
-                subtitle: isPdf && layout.eastAsiaFont.isEmpty
-                    ? l10n.export.noFontSelected
-                    : layout.eastAsiaFont,
-                leading: const Icon(LucideIcons.type),
-                trailing: const Icon(LucideIcons.chevronRight),
-                onTap: isPdf
-                    ? _pickPdfFont
-                    : () => _editFontName(eastAsia: true),
-              ),
-              if (!isPdf)
-                MListTile(
-                  title: l10n.export.asciiFont,
-                  subtitle: layout.asciiFont,
-                  leading: const Icon(LucideIcons.type),
-                  trailing: const Icon(LucideIcons.chevronRight),
-                  onTap: () => _editFontName(eastAsia: false),
-                ),
-              MListTile(
-                title: l10n.export.fontSize,
-                subtitle: l10n.export.fontSizeValue(
-                  size: layout.fontSizePt.toStringAsFixed(0),
-                ),
-                leading: const Icon(LucideIcons.aLargeSmall),
-                trailing: const Icon(LucideIcons.chevronRight),
-                onTap: _pickFontSize,
-              ),
-              MListTile(
-                title: l10n.export.lineSpacing,
-                subtitle: l10n.export.lineSpacingValue(
-                  value: layout.lineSpacing.toStringAsFixed(1),
-                ),
-                leading: const Icon(LucideIcons.alignJustify),
-                trailing: const Icon(LucideIcons.chevronRight),
-                onTap: _pickLineSpacing,
-              ),
-              MListTile.switchTile(
-                value: layout.firstLineIndent,
-                title: l10n.export.firstLineIndent,
-                leading: const Icon(LucideIcons.indentIncrease),
-                onChanged: (v) =>
-                    _updateLayout(layout.copyWith(firstLineIndent: v)),
-              ),
-              MListTile(
-                isLast: true,
-                title: l10n.export.paper,
-                subtitle: layout.paper.label,
-                leading: const Icon(LucideIcons.layoutTemplate),
-                trailing: const Icon(LucideIcons.chevronRight),
-                onTap: _pickPaper,
-              ),
-            ],
+        MListTile(
+          title: isPdf ? l10n.export.font : l10n.export.eastAsiaFont,
+          subtitle: isPdf && layout.eastAsiaFont.isEmpty
+              ? l10n.export.noFontSelected
+              : layout.eastAsiaFont,
+          leading: const Icon(LucideIcons.type),
+          trailing: const Icon(LucideIcons.chevronRight),
+          onTap: isPdf ? _pickPdfFont : () => _editFontName(eastAsia: true),
+        ),
+        if (!isPdf)
+          MListTile(
+            title: l10n.export.asciiFont,
+            subtitle: layout.asciiFont,
+            leading: const Icon(LucideIcons.type),
+            trailing: const Icon(LucideIcons.chevronRight),
+            onTap: () => _editFontName(eastAsia: false),
           ),
+        MListTile.select<double>(
+          title: l10n.export.fontSize,
+          leading: const Icon(LucideIcons.aLargeSmall),
+          value: layout.fontSizePt,
+          placeholder: l10n.export.fontSizeValue(
+            size: layout.fontSizePt.toStringAsFixed(0),
+          ),
+          options: [
+            for (final size in _fontSizes)
+              MSelectOption(
+                value: size,
+                label: l10n.export.fontSizeValue(size: size.toStringAsFixed(0)),
+              ),
+          ],
+          onChanged: (picked) =>
+              _updateLayout(layout.copyWith(fontSizePt: picked)),
+        ),
+        MListTile.select<double>(
+          title: l10n.export.lineSpacing,
+          leading: const Icon(LucideIcons.alignJustify),
+          value: layout.lineSpacing,
+          placeholder: l10n.export.lineSpacingValue(
+            value: layout.lineSpacing.toStringAsFixed(2),
+          ),
+          options: [
+            for (final spacing in _lineSpacings)
+              MSelectOption(
+                value: spacing,
+                label: l10n.export.lineSpacingValue(
+                  value: spacing.toStringAsFixed(2),
+                ),
+              ),
+          ],
+          onChanged: (picked) =>
+              _updateLayout(layout.copyWith(lineSpacing: picked)),
+        ),
+        MListTile.switchTile(
+          value: layout.firstLineIndent,
+          title: l10n.export.firstLineIndent,
+          leading: const Icon(LucideIcons.indentIncrease),
+          onChanged: (v) => _updateLayout(layout.copyWith(firstLineIndent: v)),
+        ),
+        MListTile.select<ExportPaper>(
+          title: l10n.export.paper,
+          leading: const Icon(LucideIcons.layoutTemplate),
+          value: layout.paper,
+          options: [
+            for (final paper in ExportPaper.values)
+              MSelectOption(value: paper, label: paper.label),
+          ],
+          onChanged: (picked) => _updateLayout(layout.copyWith(paper: picked)),
         ),
       ],
     );
@@ -469,53 +418,6 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
       _settings.copyWith(pdf: _settings.pdf.copyWith(eastAsiaFont: picked)),
     );
   }
-
-  Future<void> _pickFontSize() async {
-    final l10n = context.l10n;
-    final picked = await _pickFrom<double>(
-      title: l10n.export.fontSize,
-      values: const [9.0, 10.0, 11.0, 12.0, 14.0, 16.0],
-      current: _layout.fontSizePt,
-      label: (v) => l10n.export.fontSizeValue(size: v.toStringAsFixed(0)),
-    );
-    if (picked != null) _updateLayout(_layout.copyWith(fontSizePt: picked));
-  }
-
-  Future<void> _pickLineSpacing() async {
-    final l10n = context.l10n;
-    final picked = await _pickFrom<double>(
-      title: l10n.export.lineSpacing,
-      values: const [1.0, 1.15, 1.5, 1.75, 2.0],
-      current: _layout.lineSpacing,
-      label: (v) => l10n.export.lineSpacingValue(value: v.toStringAsFixed(2)),
-    );
-    if (picked != null) _updateLayout(_layout.copyWith(lineSpacing: picked));
-  }
-
-  Future<void> _pickPaper() async {
-    final picked = await _pickFrom<ExportPaper>(
-      title: context.l10n.export.paper,
-      values: ExportPaper.values,
-      current: _layout.paper,
-      label: (v) => v.label,
-    );
-    if (picked != null) _updateLayout(_layout.copyWith(paper: picked));
-  }
-
-  Future<T?> _pickFrom<T>({
-    required String title,
-    required List<T> values,
-    required T current,
-    required String Function(T) label,
-  }) => MSheet.picker<T>(
-    context,
-    title: title,
-    selected: current,
-    options: [
-      for (final value in values)
-        MSheetOption(value: value, label: label(value)),
-    ],
-  );
 
   Widget _actionBar() {
     final l10n = context.l10n;
@@ -721,21 +623,14 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
       return;
     }
 
-    final choice = await MSheet.actions<int>(
+    final choice = await MAlert.show<int>(
       context,
       title: l10n.export.generated,
       icon: LucideIcons.image,
-      options: [
-        MSheetOption(
-          value: 0,
-          label: l10n.share.saveToAlbum,
-          icon: LucideIcons.image,
-        ),
-        MSheetOption(
-          value: 1,
-          label: l10n.share.share,
-          icon: LucideIcons.share2,
-        ),
+      showCloseButton: true,
+      actions: [
+        MAction(value: 0, label: l10n.share.saveToAlbum),
+        MAction(value: 1, label: l10n.share.share, isPrimary: true),
       ],
     );
     if (choice == null) return;

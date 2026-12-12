@@ -243,7 +243,7 @@ void main() {
     stub.affectedCount = 3;
     await pumpPage(tester);
     await openMerge(tester);
-    await tester.tap(find.widgetWithText(MSheetOptionTile<String>, '家门口'));
+    await tester.tap(find.byKey(const ValueKey('place-merge-candidate-b')));
     await tester.pump();
     await tester.tap(find.text('合并').last);
     await pumpTransition(tester);

@@ -70,6 +70,234 @@ void main() {
     expect(find.text('显示'), findsOneWidget);
   });
 
+  group('pointer Proposal B setting groups', () {
+    testWidgets(
+      'MSliverSettingGroup renders cardless with hairline header divider, 8px rail, and omits Icon leading unless showLeadingIcons is true',
+      (tester) async {
+        const swatchKey = ValueKey('swatch');
+        Widget buildGroup({bool showLeadingIcons = false}) => MuiTestApp(
+          density: const MuiDensity.pointer(),
+          home: MScaffold(
+            body: CustomScrollView(
+              slivers: [
+                MSliverSettingGroup(
+                  title: 'Appearance',
+                  showLeadingIcons: showLeadingIcons,
+                  children: [
+                    MListTile(
+                      leading: const Icon(LucideIcons.palette),
+                      title: 'Accent',
+                      onTap: () {},
+                    ),
+                    MListTile(
+                      leading: const SizedBox(
+                        key: swatchKey,
+                        width: 20,
+                        height: 20,
+                      ),
+                      title: 'Mood',
+                      onTap: () {},
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(buildGroup());
+
+        // Cardless: no outer clip, card fill, or row-to-row MListDivider.
+        expect(find.byType(MSliverClipRSuperellipse), findsNothing);
+        expect(find.byType(DecoratedSliver), findsNothing);
+        expect(find.byType(MListDivider), findsNothing);
+
+        // Single hairline header divider aligned to 8px rail.
+        expect(find.byType(MListHeader), findsOneWidget);
+        final divider = tester.widget<MDivider>(find.byType(MDivider));
+        expect(divider.space, 0);
+        expect(divider.indent, 8);
+        expect(divider.endIndent, 8);
+
+        // Header title, divider line, and row text all align at x = 8.
+        final groupLeft = tester.getTopLeft(find.byType(CustomScrollView)).dx;
+        expect(tester.getTopLeft(find.text('Appearance')).dx - groupLeft, 8);
+        expect(tester.getTopLeft(find.text('Accent')).dx - groupLeft, 8);
+
+        // Icon leading omitted; custom non-Icon leading preserved.
+        expect(find.byIcon(LucideIcons.palette), findsNothing);
+        expect(find.byKey(swatchKey), findsOneWidget);
+
+        // Opt-in showLeadingIcons keeps Icon leading visible.
+        await tester.pumpWidget(buildGroup(showLeadingIcons: true));
+        expect(find.byIcon(LucideIcons.palette), findsOneWidget);
+        expect(find.byKey(swatchKey), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'MListGroup renders cardless in pointer density and respects showLeadingIcons',
+      (tester) async {
+        const avatarKey = ValueKey('avatar');
+        Widget buildGroup({bool showLeadingIcons = false}) => MuiTestApp(
+          density: const MuiDensity.pointer(),
+          home: MScaffold(
+            body: MListGroup(
+              showLeadingIcons: showLeadingIcons,
+              children: [
+                MListTile(
+                  leading: const Icon(LucideIcons.moon),
+                  title: 'Theme',
+                  onTap: () {},
+                ),
+                MListTile(
+                  leading: const SizedBox(
+                    key: avatarKey,
+                    width: 24,
+                    height: 24,
+                  ),
+                  title: 'Profile',
+                  onTap: () {},
+                ),
+              ],
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(buildGroup());
+        expect(find.byType(MListDivider), findsNothing);
+        expect(find.byIcon(LucideIcons.moon), findsNothing);
+        expect(find.byKey(avatarKey), findsOneWidget);
+
+        await tester.pumpWidget(buildGroup(showLeadingIcons: true));
+        expect(find.byIcon(LucideIcons.moon), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'touch MSliverSettingGroup keeps fillSubtle card, MListDivider, and Icon leading',
+      (tester) async {
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.touch(),
+            home: MScaffold(
+              body: CustomScrollView(
+                slivers: [
+                  MSliverSettingGroup(
+                    title: 'Appearance',
+                    children: [
+                      MListTile(
+                        leading: const Icon(LucideIcons.palette),
+                        title: 'Accent',
+                        onTap: () {},
+                      ),
+                      MListTile(
+                        leading: const Icon(LucideIcons.moon),
+                        title: 'Theme',
+                        onTap: () {},
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byType(MSliverClipRSuperellipse), findsOneWidget);
+        expect(find.byType(DecoratedSliver), findsOneWidget);
+        final decorated = tester.widget<DecoratedSliver>(
+          find.byType(DecoratedSliver),
+        );
+        final theme = tester.element(find.byType(MSliverSettingGroup)).theme;
+        expect(
+          (decorated.decoration as BoxDecoration).color,
+          theme.colors.fillSubtle,
+        );
+        expect(find.byType(MListDivider), findsOneWidget);
+        expect(find.byIcon(LucideIcons.palette), findsOneWidget);
+        expect(find.byIcon(LucideIcons.moon), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'pointer switchTile inside setting group stays quiet on hover while retaining row tap',
+      (tester) async {
+        var enabled = false;
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.pointer(),
+            home: MScaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) => MListGroup(
+                  children: [
+                    MListTile.switchTile(
+                      leading: const Icon(LucideIcons.bell),
+                      title: 'Notifications',
+                      value: enabled,
+                      onChanged: (next) => setState(() => enabled = next),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byIcon(LucideIcons.bell), findsNothing);
+        final ink = tester.widget<MInkWell>(
+          find.ancestor(
+            of: find.text('Notifications'),
+            matching: find.byType(MInkWell),
+          ),
+        );
+        expect(ink.hoverColor, MColors.transparent);
+        expect(ink.pressedColor, MColors.transparent);
+
+        await tester.tap(find.text('Notifications'));
+        await tester.pumpAndSettle();
+        expect(enabled, isTrue);
+      },
+    );
+
+    testWidgets(
+      'pointer MSliverReorderableSettingGroup is cardless with header divider and keeps leading Icons',
+      (tester) async {
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.pointer(),
+            home: MScaffold(
+              body: CustomScrollView(
+                slivers: [
+                  MSliverReorderableSettingGroup<String>(
+                    title: 'Toolbar',
+                    items: const ['Bold', 'Italic'],
+                    onReorder: (_, _) {},
+                    itemBuilder: (_, item, handle) => MListTile(
+                      leading: Icon(
+                        item == 'Bold' ? LucideIcons.bold : LucideIcons.italic,
+                      ),
+                      title: item,
+                      trailing: handle,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byType(MListDivider), findsNothing);
+        final divider = tester.widget<MDivider>(find.byType(MDivider));
+        expect(divider.space, 0);
+        expect(divider.indent, 8);
+        expect(divider.endIndent, 8);
+        expect(find.byIcon(LucideIcons.bold), findsOneWidget);
+        expect(find.byIcon(LucideIcons.italic), findsOneWidget);
+      },
+    );
+  });
+
   group('可排序的组', () {
     final calls = <(int, int)>[];
     setUp(calls.clear);

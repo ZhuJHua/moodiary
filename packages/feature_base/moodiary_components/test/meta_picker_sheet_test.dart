@@ -6,16 +6,16 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'support/pump.dart';
 
 const _options = [
-  MSheetOption(value: 'a', label: 'Alpha'),
-  MSheetOption(value: 'b', label: 'Beta'),
-  MSheetOption(value: 'c', label: 'Charlie'),
+  MetaPickerOption(value: 'a', label: 'Alpha'),
+  MetaPickerOption(value: 'b', label: 'Beta'),
+  MetaPickerOption(value: 'c', label: 'Charlie'),
 ];
 
 Future<void> _open(
   WidgetTester tester,
   ValueChanged<List<String?>?> receive, {
   bool multi = true,
-  List<MSheetOption<String?>> options = _options,
+  List<MetaPickerOption<String?>> options = _options,
   Set<String?> initial = const {'c', 'a'},
   Future<String?> Function(String)? create,
 }) async {
@@ -205,7 +205,7 @@ void main() {
   ) async {
     final options = List.generate(
       15,
-      (index) => MSheetOption(value: '$index', label: '$index'),
+      (index) => MetaPickerOption(value: '$index', label: '$index'),
     );
     await _open(tester, (_) {}, options: options, initial: {});
     expect(_optionsMatching(), findsNWidgets(12));
@@ -248,9 +248,9 @@ void main() {
     'single picker excludes the null option from its search threshold',
     (tester) async {
       final options = [
-        const MSheetOption<String?>(value: null, label: 'None'),
+        const MetaPickerOption<String?>(value: null, label: 'None'),
         for (var index = 0; index < 8; index++)
-          MSheetOption(value: '$index', label: '$index'),
+          MetaPickerOption(value: '$index', label: '$index'),
       ];
       List<String?>? result;
       await _open(

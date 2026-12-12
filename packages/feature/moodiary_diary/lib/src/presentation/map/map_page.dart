@@ -287,7 +287,12 @@ class _MapPageState extends ConsumerState<MapPage>
       return Column(
         children: [
           header,
-          const Expanded(child: _Empty()),
+          Expanded(
+            child: MEmptyState(
+              icon: LucideIcons.mapPinned,
+              title: context.l10n.diary.mapEmpty,
+            ),
+          ),
         ],
       );
     }
@@ -321,10 +326,12 @@ class _MapPageState extends ConsumerState<MapPage>
       _ when !hasMap && keyAsync.hasValue => _MapCover(
         message: l10n.mapTiandituNoKey,
         actions: [
-          MButton(
-            variant: .tonal,
-            label: l10n.mapSource,
-            onPressed: () => showMapSourcePicker(context),
+          Builder(
+            builder: (buttonContext) => MButton(
+              variant: .tonal,
+              label: l10n.mapSource,
+              onPressed: () => showMapSourcePicker(buttonContext),
+            ),
           ),
         ],
       ),
@@ -565,19 +572,21 @@ class _ExpandedControls extends StatelessWidget {
                 onPressed: onBack,
               ),
               const Spacer(),
-              MCircleButtonGroup(
-                items: [
-                  MCircleButtonItem(
-                    icon: const Icon(LucideIcons.scan),
-                    tooltip: l10n.mapFitAll,
-                    onPressed: onFitAll,
-                  ),
-                  MCircleButtonItem(
-                    icon: const Icon(LucideIcons.layers),
-                    tooltip: l10n.mapSource,
-                    onPressed: () => showMapSourcePicker(context),
-                  ),
-                ],
+              Builder(
+                builder: (buttonContext) => MCircleButtonGroup(
+                  items: [
+                    MCircleButtonItem(
+                      icon: const Icon(LucideIcons.scan),
+                      tooltip: l10n.mapFitAll,
+                      onPressed: onFitAll,
+                    ),
+                    MCircleButtonItem(
+                      icon: const Icon(LucideIcons.layers),
+                      tooltip: l10n.mapSource,
+                      onPressed: () => showMapSourcePicker(buttonContext),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -789,41 +798,6 @@ class _MapCover extends StatelessWidget {
             runSpacing: 8,
             alignment: .center,
             children: actions,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.theme;
-    return Padding(
-      padding: .only(bottom: context.safeBottom + 96),
-      child: Column(
-        mainAxisAlignment: .center,
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: MuiShape.decoration(
-              color: theme.colors.fill,
-              borderRadius: theme.containerBorderRadius(.group),
-            ),
-            child: Icon(
-              LucideIcons.mapPinned,
-              size: 34,
-              color: theme.colors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            context.l10n.diary.mapEmpty,
-            style: theme.typography.titleMedium.emphasized.text,
           ),
         ],
       ),

@@ -130,14 +130,19 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
     return MSliverSettingGroup(
       title: context.l10n.sync.cloudSection,
       children: [
-        MListTile(
+        MListTile.select<SyncProviderType>(
           title: context.l10n.sync.method,
           leading: const Icon(LucideIcons.arrowRightLeft),
-          trailing: Text(
-            current.label,
-            style: context.theme.typography.bodySmall.textMuted,
-          ),
-          onTap: busy ? null : () => _pickProvider(context, current),
+          value: current,
+          options: [
+            for (final t in SyncProviderType.values)
+              MSelectOption(value: t, label: t.label),
+          ],
+          onChanged: busy
+              ? null
+              : (picked) => ref
+                    .read(activeSyncProviderTypeProvider.notifier)
+                    .select(picked),
         ),
         MListTile(
           title: context.l10n.sync.methodConfig(name: current.label),
@@ -220,26 +225,6 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
       ],
     );
   }
-
-  Future<void> _pickProvider(
-    BuildContext context,
-    SyncProviderType current,
-  ) async {
-    final picked = await MSheet.picker<SyncProviderType>(
-      context,
-      title: l10n.sync.method,
-      icon: LucideIcons.arrowRightLeft,
-      selected: current,
-      options: [
-        for (final t in SyncProviderType.values)
-          MSheetOption(value: t, label: t.label),
-      ],
-    );
-    if (picked == null || picked == current) return;
-    if (mounted) {
-      ref.read(activeSyncProviderTypeProvider.notifier).select(picked);
-    }
-  }
 }
 
 class _LanSection extends StatelessWidget {
@@ -293,7 +278,7 @@ class _AutoSyncSection extends ConsumerWidget {
 
   static const int _frequentThreshold = 30;
 
-  static String _fmtInterval(int seconds) {
+  static String _fmtInterval(Translations l10n, int seconds) {
     if (seconds < 60) return l10n.sync.seconds(count: seconds);
     final m = seconds ~/ 60;
     final s = seconds % 60;
@@ -304,85 +289,52 @@ class _AutoSyncSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final enabled = ref.watch(kvValueProvider(MoodiaryKVs.autoSync));
     final seconds = ref.watch(kvValueProvider(MoodiaryKVs.syncPollInterval));
-    return MSliverSettingGroup(
-      title: context.l10n.sync.autoSection,
-      children: [
-        MListTile.switchTile(
-          title: context.l10n.sync.autoSync,
-          subtitle: context.l10n.sync.autoSyncSubtitleDetail(
-            interval: _fmtInterval(seconds),
-          ),
-          leading: const Icon(LucideIcons.refreshCw),
-          value: enabled,
-          onChanged: (v) => MoodiaryKVs.autoSync.set(v),
+    return SliverMainAxisGroup(
+      slivers: [
+        MSliverSettingGroup(
+          title: l10n.sync.autoSection,
+          children: [
+            MListTile.switchTile(
+              title: l10n.sync.autoSync,
+              subtitle: l10n.sync.autoSyncSubtitleDetail(
+                interval: _fmtInterval(l10n, seconds),
+              ),
+              leading: const Icon(LucideIcons.refreshCw),
+              value: enabled,
+              onChanged: (v) => MoodiaryKVs.autoSync.set(v),
+            ),
+            MListTile.select<int>(
+              title: l10n.sync.pollInterval,
+              subtitle: l10n.sync.pollIntervalSubtitle,
+              leading: const Icon(LucideIcons.timer),
+              value: seconds,
+              placeholder: _fmtInterval(l10n, seconds),
+              options: [
+                for (final preset in _pollPresets)
+                  MSelectOption(
+                    value: preset,
+                    label: _fmtInterval(l10n, preset),
+                  ),
+              ],
+              onChanged: enabled ? MoodiaryKVs.syncPollInterval.set : null,
+            ),
+          ],
         ),
-        MListTile(
-          title: context.l10n.sync.pollInterval,
-          subtitle: context.l10n.sync.pollIntervalSubtitle,
-          leading: const Icon(LucideIcons.timer),
-          trailing: Text(
-            _fmtInterval(seconds),
-            style: context.theme.typography.bodyMedium.textMuted,
+        if (enabled)
+          SliverPadding(
+            padding: const EdgeInsets.only(top: 10),
+            sliver: SliverToBoxAdapter(
+              child: MCallout(
+                level: seconds < _frequentThreshold ? .warning : .info,
+                message: l10n.sync.pollIntervalNote,
+              ),
+            ),
           ),
-          onTap: enabled ? () => _editPollInterval(context, seconds) : null,
-        ),
       ],
     );
-  }
-
-  Future<void> _editPollInterval(BuildContext context, int current) async {
-    int index = 0;
-    for (var i = 0; i < _pollPresets.length; i++) {
-      if (_pollPresets[i] <= current) index = i;
-    }
-    final picked = await MSheet.show<int>(
-      context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final seconds = _pollPresets[index];
-          final tooFrequent = seconds < _frequentThreshold;
-          return MSheetScaffold<int>(
-            title: l10n.sync.pollInterval,
-            subtitle: _fmtInterval(seconds),
-            icon: LucideIcons.timer,
-            actions: [
-              MAction(label: ctx.l10n.common.cancel, role: .cancel),
-              MAction(
-                label: ctx.l10n.common.ok,
-                role: .confirm,
-                value: _pollPresets[index],
-                isPrimary: true,
-              ),
-            ],
-            child: Column(
-              mainAxisSize: .min,
-              crossAxisAlignment: .start,
-              children: [
-                Text(
-                  l10n.sync.pollIntervalNote,
-                  style: tooFrequent
-                      ? ctx.theme.typography.bodySmall.dangerText
-                      : ctx.theme.typography.bodySmall.textMuted,
-                ),
-                MSlider(
-                  value: index.toDouble(),
-                  min: 0,
-                  max: (_pollPresets.length - 1).toDouble(),
-                  divisions: _pollPresets.length - 1,
-                  tickLabel: (index) => _fmtInterval(_pollPresets[index]),
-                  semanticFormatter: (value) =>
-                      _fmtInterval(_pollPresets[value.round()]),
-                  onChanged: (v) => setSheetState(() => index = v.round()),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-    if (picked != null) MoodiaryKVs.syncPollInterval.set(picked);
   }
 }
 

@@ -6,7 +6,7 @@ Rules for working inside `packages/foundation/mui`. What business UI uses is in 
 
 - Mount `MuiApp` or `MuiApp.router` (which also mount `MHapticsScope`, `MInputScope` and `MWindowClassScope`, configured via `hapticsEnabled` and `hapticsDriver`). `buildMuiTheme()` creates `MuiThemeData` with `MuiColors` and typography. Use `MuiTheme` for a local override and `AnimatedMuiTheme` for an animated change.
 - Surfaces, text and borders use the Radix gray scale paired with the accent (`gray`, `mauve`, `slate`, `sage`, `olive` or `sand`), with white light pages. Raw Radix steps stay inside the theme engine.
-- `MuiAccent` selects a Radix Themes preset and defaults to `gray`. Accent and status solid fills use official step 9 and the preset contrast foreground. Solid primary actions use `accent`/`onAccent`/`accentHover`/`accentPressed`. The `gray` preset uses Radix highContrast at every contrast level, with step 12 for the fill and step 1 for the foreground. Soft accent fills use a3/a4/a5 for every preset; selected chips and tags use `chipSelected`/`chipSelectedHover`/`chipSelectedPressed` with `onChipSelected` (solid under `gray`), and the switch's on-state thumb uses `switchThumb`. `lib/src/themes/color/radix_scales.dart` holds the hardcoded Radix Themes 3.3.0 12-step tables.
+- `MuiAccent` selects a Radix Themes preset (default `gray`). Accent and status solid fills use official step 9 and the preset contrast foreground; `gray` uses Radix highContrast at every contrast level (step 12 fill, step 1 foreground). Soft accent fills use a3/a4/a5 for every preset; `chipSelected` maps to soft accents for colored presets and solid accent under `gray`; `switchThumb` is white except on dark `gray` or dark high-contrast tracks. `lib/src/themes/color/radix_scales.dart` holds the hardcoded Radix Themes 3.3.0 12-step tables (treat as read-only).
 
 ## Components
 
@@ -16,7 +16,7 @@ Internal layout under `lib/src/`:
 - `routes/` — `MPageRoute` and platform transitions.
 - `components/primitives/` — low-level interaction and layout building blocks (`shape`, `ink_well`, `button_surface`, `surface`, `divider`, `text`, `option_highlight`).
 - Non-pill rounded surfaces and clips (>4px) use G2 superellipses via `MuiShape` (`RoundedSuperellipseBorder` / `ShapeDecoration`), `MClip` (`ClipRSuperellipse`), and `@internal MSliverClipRSuperellipse` (never `Container(clipBehavior:)` with `ShapeDecoration`, and never `PhysicalModel`). Container shells publish their effective `BorderRadius` via `MuiRadiusScope` so descendants can compute concentric inner corners with `MuiRadius.of(context)` + `MuiRadius.inside`.
-- `components/controls/` — buttons, inputs, chips, tags, badges, switches, sliders, segmented controls, PIN pad.
+- `components/controls/` — buttons, inputs, chips, tags, badges, switches, sliders, segmented controls, selects (`MSelect`), swatches (`MSwatchRow`), PIN pad.
 - `components/overlays/` — `alert`, `sheet`, `dialog_presentation`, `action_bar`, `menu`, `popover`, `tooltip`, `pickers`, `time_wheel`.
 - `components/feedback/` — `snackbar`, `toast`, `blocking_task`, `callout`, `spinner`, `progress_bar`, `skeleton`, `empty_state`, `pull_to_refresh`.
 - `components/lists/` — `list_tile`, `reorderable_list`, sliver setting groups.
@@ -25,6 +25,7 @@ Internal layout under `lib/src/`:
 
 - `MField` includes IME composition protection. Wrap other text inputs that need it in `MComposingScope` and supply their live composition state.
 - Use `MInkWell` for hover, keyboard activation and the keyboard focus ring. Tappable controls expose button semantics by default. Set `semanticButton: false` when a parent supplies the role or the control has another role.
+- Keep `MSelectOption` icon-free (value menus are text-only; see root `AGENTS.md`). Multi-group live-applying menus use `MMenuHeader` and `MMenu.showBuilder` with `closeOnSelect: false` and explicit `selected`.
 - Internal controls trigger tactile feedback through `MHaptics` (never `HapticFeedback` directly); `MHaptics` defaults to `mhaptics` with a Flutter `HapticFeedback` fallback, respects nested `MHapticsScope` overrides, and suppresses triggers on desktop/web or mouse input via `MInputScope`.
 
 ## Adaptive axes

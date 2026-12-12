@@ -70,7 +70,9 @@ class _CategoryEditorContentState extends State<_CategoryEditorContent> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
+    final selected = widget.draft.color == null
+        ? MColors.transparent
+        : Color(widget.draft.color!);
     return Column(
       mainAxisSize: .min,
       crossAxisAlignment: .start,
@@ -98,28 +100,21 @@ class _CategoryEditorContentState extends State<_CategoryEditorContent> {
           style: context.theme.typography.labelMedium.textMuted,
         ),
         const SizedBox(height: 8),
-        Wrap(
+        Column(
+          mainAxisSize: .min,
           spacing: 8,
-          runSpacing: 8,
           children: [
-            for (final c in kCategoryPalette)
-              GestureDetector(
-                key: ValueKey('category-swatch-${c.toARGB32()}'),
-                onTap: () => setState(() => widget.draft.color = c.toARGB32()),
-                child: Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: c,
-                    shape: .circle,
-                    border: .all(
-                      color: widget.draft.color == c.toARGB32()
-                          ? colors.text
-                          : MColors.transparent,
-                      width: 2,
-                    ),
-                  ),
+            for (var start = 0; start < kCategoryPalette.length; start += 5)
+              MSwatchRow(
+                swatches: kCategoryPalette.sublist(
+                  start,
+                  start + 5 > kCategoryPalette.length
+                      ? kCategoryPalette.length
+                      : start + 5,
                 ),
+                selected: selected,
+                onSelected: (color) =>
+                    setState(() => widget.draft.color = color.toARGB32()),
               ),
           ],
         ),

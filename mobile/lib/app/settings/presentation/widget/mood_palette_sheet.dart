@@ -12,6 +12,7 @@ class MoodPaletteSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.theme.colors;
     final selected = MoodPalette.fromName(
       ref.watch(kvValueProvider(MoodiaryKVs.moodPalette)),
     );
@@ -23,26 +24,31 @@ class MoodPaletteSheet extends ConsumerWidget {
         crossAxisAlignment: .stretch,
         children: [
           MListGroup(
+            showLeadingIcons: true,
             children: [
               for (final palette in MoodPalette.values)
-                MSheetOptionTile<MoodPalette>(
-                  option: MSheetOption(
-                    value: palette,
-                    label: palette.label(context),
-                    subtitle: switch (palette) {
-                      .classic => context.l10n.app.moodPaletteDefault,
-                      .blueOrange => context.l10n.app.moodPaletteColorblind,
-                    },
-                    leading: Row(
-                      mainAxisSize: .min,
-                      spacing: 3,
-                      children: [
-                        for (final mood in DiaryMood.values)
-                          MoodGlyph(mood: mood, size: 18, palette: palette),
-                      ],
-                    ),
+                MListTile(
+                  title: palette.label(context),
+                  subtitle: switch (palette) {
+                    .classic => context.l10n.app.moodPaletteDefault,
+                    .blueOrange => context.l10n.app.moodPaletteColorblind,
+                  },
+                  leading: Row(
+                    mainAxisSize: .min,
+                    spacing: 3,
+                    children: [
+                      for (final mood in DiaryMood.values)
+                        MoodGlyph(mood: mood, size: 18, palette: palette),
+                    ],
                   ),
                   selected: palette == selected,
+                  trailing: palette == selected
+                      ? Icon(
+                          LucideIcons.check,
+                          size: 18,
+                          color: colors.accentText,
+                        )
+                      : null,
                   onTap: () {
                     MHaptics.selection(context);
                     MoodiaryKVs.moodPalette.set(palette.name);

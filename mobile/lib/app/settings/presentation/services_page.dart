@@ -65,49 +65,48 @@ class _ModelDownloadSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.app.servicesModelDownload,
       children: [
-        MListTile(
-          leading: Icon(
-            LucideIcons.download,
-            color: context.theme.colors.textMuted,
+        Builder(
+          builder: (tileContext) => MListTile(
+            leading: Icon(
+              LucideIcons.download,
+              color: context.theme.colors.textMuted,
+            ),
+            title: context.l10n.app.servicesHfEndpoint,
+            subtitle: subtitle,
+            trailing: const Icon(LucideIcons.chevronRight),
+            onTap: () => _pickEndpoint(tileContext, endpoint),
           ),
-          title: context.l10n.app.servicesHfEndpoint,
-          subtitle: subtitle,
-          trailing: const Icon(LucideIcons.chevronRight),
-          onTap: () => _pickEndpoint(context, endpoint),
         ),
       ],
     );
   }
 
-  Future<void> _pickEndpoint(BuildContext context, String endpoint) async {
-    final custom = await MSheet.picker<bool>(
-      context,
-      icon: LucideIcons.server,
-      title: context.l10n.app.servicesHfEndpoint,
+  Future<void> _pickEndpoint(BuildContext tileContext, String endpoint) async {
+    final custom = await MMenu.show<bool>(
+      tileContext,
+      alignEnd: true,
       selected: endpoint.isNotEmpty,
-      options: [
-        MSheetOption(
+      entries: [
+        MMenuEntry(
           value: false,
-          label: context.l10n.app.servicesHfOfficial,
+          label: tileContext.l10n.app.servicesHfOfficial,
           subtitle: Uri.parse(HfHub.officialEndpoint).host,
-          icon: LucideIcons.globe,
         ),
-        MSheetOption(
+        MMenuEntry(
           value: true,
-          label: context.l10n.app.servicesHfCustomAddress,
+          label: tileContext.l10n.app.servicesHfCustomAddress,
           subtitle: endpoint.isEmpty
-              ? context.l10n.app.servicesHfCustomHint
+              ? tileContext.l10n.app.servicesHfCustomHint
               : endpoint,
-          icon: LucideIcons.server,
         ),
       ],
     );
-    if (custom == null || !context.mounted) return;
+    if (custom == null || !tileContext.mounted) return;
     if (!custom) {
       MoodiaryKVs.modelDownloadEndpoint.set('');
     } else {
       final result = await MAlert.prompt(
-        context,
+        tileContext,
         title: l10n.app.servicesHfCustomAddress,
         message: l10n.app.servicesHfEndpointHelp,
         initialValue: endpoint,
@@ -207,6 +206,7 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
       title: context.l10n.app.semanticPickTitle,
       icon: LucideIcons.cpu,
       child: MListGroup(
+        showLeadingIcons: true,
         children: [
           for (final spec in embeddingModelCatalog)
             _modelTile(context, spec, isActive: spec.id == active?.id),
@@ -378,11 +378,16 @@ class _MapSection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.app.servicesMap,
       children: [
-        MListTile(
+        MListTile.select<MapTileSource>(
           leading: Icon(LucideIcons.layers, color: scheme.textMuted),
           title: context.l10n.diary.mapSource,
-          subtitle: source?.label ?? context.l10n.common.notConfigured,
-          onTap: () => showMapSourcePicker(context),
+          value: source,
+          placeholder: context.l10n.common.notConfigured,
+          options: [
+            for (final item in MapTileSource.values)
+              MSelectOption(value: item, label: item.label),
+          ],
+          onChanged: (next) => MoodiaryKVs.mapTileSource.set(next.name),
         ),
         if (source == .tianditu)
           _SecretKvTile(

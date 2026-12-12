@@ -1,9 +1,27 @@
 import 'package:flutter/foundation.dart' show internal;
+import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:flutter/rendering.dart';
 import 'package:mui/mui.dart';
 
 const double _kMenuScreenPadding = 12;
 const double _kMenuAnchorGap = 6;
+
+// Real spring physics tuned per density: touch menus bloom out of the anchor
+// with a restrained organic settle (~1.5% overshoot), while pointer menus stay
+// crisp and immediate.
+final SpringDescription _kTouchMenuSpring = SpringDescription.withDampingRatio(
+  mass: 1,
+  stiffness: 560,
+  ratio: 0.77,
+);
+final SpringDescription _kPointerMenuSpring =
+    SpringDescription.withDampingRatio(mass: 1, stiffness: 900, ratio: 0.92);
+final SpringDescription _kPopoverSpring = SpringDescription.withDampingRatio(
+  mass: 1,
+  stiffness: 760,
+  ratio: 0.90,
+);
+const Tolerance _kSpringTolerance = Tolerance(distance: 1e-3, velocity: 1e-2);
 
 /// The widget bounds or global rectangle used to position a popover or sheet.
 sealed class MOverlayAnchor {
@@ -74,19 +92,37 @@ Future<T?> showPopoverRoute<T>(
   VoidCallback? onBarrierTap,
   bool rootNavigator = false,
   bool side = false,
+  bool alignEnd = false,
   bool touchMenuAnchor = false,
+  bool springMenu = false,
   AnimationStyle? animationStyle,
 }) {
   final navigator = Navigator.of(context, rootNavigator: rootNavigator);
   final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
   final anchorRect = anchor._relativeTo(overlay);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
+  final touchDensity = context.theme.density.mode == MuiDensityMode.touch;
   final style = MediaQuery.disableAnimationsOf(context)
       ? AnimationStyle.noAnimation
       : animationStyle;
+  final Duration enterDuration;
+  final Duration exitDuration;
+  if (springMenu) {
+    enterDuration = touchDensity
+        ? const Duration(milliseconds: 320)
+        : const Duration(milliseconds: 170);
+    exitDuration = touchDensity
+        ? const Duration(milliseconds: 160)
+        : const Duration(milliseconds: 110);
+  } else {
+    enterDuration = const Duration(milliseconds: 200);
+    exitDuration = const Duration(milliseconds: 130);
+  }
   return navigator.push(
     _PopoverRoute<T>(
       style: style,
+      defaultDuration: enterDuration,
+      defaultReverseDuration: exitDuration,
       barrierDismissible: barrierDismissible,
       onBarrierTap: onBarrierTap,
       barrierLabel: MuiLocalizations.of(
@@ -96,7 +132,10 @@ Future<T?> showPopoverRoute<T>(
       pageBuilder: (context, animation, _) => _PopoverHost(
         anchorRect: anchorRect,
         side: side,
-        flipHorizontally: !touchMenuAnchor,
+        alignEnd: alignEnd,
+        flipHorizontally: !touchMenuAnchor || alignEnd,
+        springMenu: springMenu,
+        touchDensity: touchDensity,
         animation: animation,
         style: style,
         child: themes.wrap(Builder(builder: builder)),
@@ -109,7 +148,10 @@ class _PopoverHost extends StatefulWidget {
   const _PopoverHost({
     required this.anchorRect,
     required this.side,
+    required this.alignEnd,
     required this.flipHorizontally,
+    required this.springMenu,
+    required this.touchDensity,
     required this.animation,
     required this.style,
     required this.child,
@@ -117,7 +159,10 @@ class _PopoverHost extends StatefulWidget {
 
   final Rect anchorRect;
   final bool side;
+  final bool alignEnd;
   final bool flipHorizontally;
+  final bool springMenu;
+  final bool touchDensity;
   final Animation<double> animation;
   final AnimationStyle? style;
   final Widget child;
@@ -126,9 +171,105 @@ class _PopoverHost extends StatefulWidget {
   State<_PopoverHost> createState() => _PopoverHostState();
 }
 
-class _PopoverHostState extends State<_PopoverHost> {
+class _PopoverHostState extends State<_PopoverHost>
+    with TickerProviderStateMixin {
   Size? _lastMediaSize;
   bool _dismissScheduled = false;
+  late final AnimationController _scale;
+  late final AnimationController _opacity;
+
+  bool get _useSpring => widget.style == null;
+
+  double get _enterStartScale =>
+      widget.springMenu ? (widget.touchDensity ? 0.48 : 0.92) : 0.92;
+
+  double get _exitEndScale =>
+      widget.springMenu ? (widget.touchDensity ? 0.56 : 0.94) : 0.94;
+
+  SpringDescription get _spring => widget.springMenu
+      ? (widget.touchDensity ? _kTouchMenuSpring : _kPointerMenuSpring)
+      : _kPopoverSpring;
+
+  Duration get _fadeInDuration => widget.springMenu && !widget.touchDensity
+      ? const Duration(milliseconds: 90)
+      : const Duration(milliseconds: 110);
+
+  Duration get _exitDuration => widget.springMenu
+      ? (widget.touchDensity
+            ? const Duration(milliseconds: 155)
+            : const Duration(milliseconds: 105))
+      : const Duration(milliseconds: 120);
+
+  @override
+  void initState() {
+    super.initState();
+    _scale = AnimationController.unbounded(
+      vsync: this,
+      value: _useSpring ? _enterStartScale : 1.0,
+    );
+    _opacity = AnimationController(vsync: this, value: _useSpring ? 0.0 : 1.0);
+    if (_useSpring) {
+      _runEnter();
+      widget.animation.addStatusListener(_onRouteStatus);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _PopoverHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animation != widget.animation && _useSpring) {
+      oldWidget.animation.removeStatusListener(_onRouteStatus);
+      widget.animation.addStatusListener(_onRouteStatus);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_useSpring) {
+      widget.animation.removeStatusListener(_onRouteStatus);
+    }
+    _scale.dispose();
+    _opacity.dispose();
+    super.dispose();
+  }
+
+  void _runEnter() {
+    _scale
+        .animateWith(
+          SpringSimulation(
+            _spring,
+            _scale.value,
+            1.0,
+            0.0,
+            tolerance: _kSpringTolerance,
+          ),
+        )
+        .then((_) {
+          if (mounted && widget.animation.status != AnimationStatus.reverse) {
+            _scale.value = 1.0;
+          }
+        });
+    _opacity.animateTo(1.0, duration: _fadeInDuration, curve: Curves.easeOut);
+  }
+
+  void _onRouteStatus(AnimationStatus status) {
+    if (status == AnimationStatus.reverse) {
+      _scale.animateTo(
+        _exitEndScale,
+        duration: _exitDuration,
+        curve: Curves.easeInCubic,
+      );
+      _opacity.animateTo(
+        0.0,
+        duration: Duration(
+          milliseconds: (_exitDuration.inMilliseconds * 0.85).round(),
+        ),
+        curve: Curves.easeIn,
+      );
+    } else if (status == AnimationStatus.forward) {
+      _runEnter();
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -161,6 +302,22 @@ class _PopoverHostState extends State<_PopoverHost> {
     final screenPadding =
         MediaQuery.paddingOf(context) + MediaQuery.viewInsetsOf(context);
     final textDirection = Directionality.of(context);
+    if (_useSpring) {
+      return AnimatedBuilder(
+        animation: Listenable.merge([_scale, _opacity]),
+        builder: (context, child) => _AnchoredPopoverLayout(
+          anchorRect: widget.anchorRect,
+          side: widget.side,
+          alignEnd: widget.alignEnd,
+          flipHorizontally: widget.flipHorizontally,
+          screenPadding: screenPadding,
+          textDirection: textDirection,
+          scale: _scale.value,
+          child: Opacity(opacity: _opacity.value.clamp(0.0, 1.0), child: child),
+        ),
+        child: widget.child,
+      );
+    }
     return AnimatedBuilder(
       animation: widget.animation,
       builder: (context, child) {
@@ -171,6 +328,7 @@ class _PopoverHostState extends State<_PopoverHost> {
         return _AnchoredPopoverLayout(
           anchorRect: widget.anchorRect,
           side: widget.side,
+          alignEnd: widget.alignEnd,
           flipHorizontally: widget.flipHorizontally,
           screenPadding: screenPadding,
           textDirection: textDirection,
@@ -186,13 +344,14 @@ class _PopoverHostState extends State<_PopoverHost> {
 class _PopoverRoute<T> extends RawDialogRoute<T> {
   _PopoverRoute({
     required this.style,
+    required Duration defaultDuration,
+    required this.defaultReverseDuration,
     required this.onBarrierTap,
     required super.barrierDismissible,
     required super.barrierLabel,
     required super.pageBuilder,
   }) : super(
-         transitionDuration:
-             style?.duration ?? const Duration(milliseconds: 200),
+         transitionDuration: style?.duration ?? defaultDuration,
          barrierColor: MColors.transparent,
          requestFocus: true,
          traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
@@ -200,6 +359,7 @@ class _PopoverRoute<T> extends RawDialogRoute<T> {
        );
 
   final AnimationStyle? style;
+  final Duration defaultReverseDuration;
   final VoidCallback? onBarrierTap;
 
   @override
@@ -214,13 +374,14 @@ class _PopoverRoute<T> extends RawDialogRoute<T> {
 
   @override
   Duration get reverseTransitionDuration =>
-      style?.reverseDuration ?? transitionDuration;
+      style?.reverseDuration ?? style?.duration ?? defaultReverseDuration;
 }
 
 class _AnchoredPopoverLayout extends SingleChildRenderObjectWidget {
   const _AnchoredPopoverLayout({
     required this.anchorRect,
     required this.side,
+    required this.alignEnd,
     required this.flipHorizontally,
     required this.screenPadding,
     required this.textDirection,
@@ -230,6 +391,7 @@ class _AnchoredPopoverLayout extends SingleChildRenderObjectWidget {
 
   final Rect anchorRect;
   final bool side;
+  final bool alignEnd;
   final bool flipHorizontally;
   final EdgeInsets screenPadding;
   final TextDirection textDirection;
@@ -240,6 +402,7 @@ class _AnchoredPopoverLayout extends SingleChildRenderObjectWidget {
       _RenderAnchoredPopoverLayout(
         anchorRect: anchorRect,
         side: side,
+        alignEnd: alignEnd,
         flipHorizontally: flipHorizontally,
         screenPadding: screenPadding,
         textDirection: textDirection,
@@ -254,6 +417,7 @@ class _AnchoredPopoverLayout extends SingleChildRenderObjectWidget {
     renderObject
       ..anchorRect = anchorRect
       ..side = side
+      ..alignEnd = alignEnd
       ..flipHorizontally = flipHorizontally
       ..screenPadding = screenPadding
       ..textDirection = textDirection
@@ -265,6 +429,7 @@ class _RenderAnchoredPopoverLayout extends RenderShiftedBox {
   _RenderAnchoredPopoverLayout({
     required this._anchorRect,
     required this._side,
+    required this._alignEnd,
     required this._flipHorizontally,
     required this._screenPadding,
     required this._textDirection,
@@ -273,6 +438,7 @@ class _RenderAnchoredPopoverLayout extends RenderShiftedBox {
 
   Rect _anchorRect;
   bool _side;
+  bool _alignEnd;
   bool _flipHorizontally;
   EdgeInsets _screenPadding;
   TextDirection _textDirection;
@@ -288,6 +454,12 @@ class _RenderAnchoredPopoverLayout extends RenderShiftedBox {
   set side(bool value) {
     if (_side == value) return;
     _side = value;
+    markNeedsLayout();
+  }
+
+  set alignEnd(bool value) {
+    if (_alignEnd == value) return;
+    _alignEnd = value;
     markNeedsLayout();
   }
 
@@ -361,7 +533,10 @@ class _RenderAnchoredPopoverLayout extends RenderShiftedBox {
 
     final leftLimit = _kMenuScreenPadding + _screenPadding.left;
     final rightLimit = size.width - _kMenuScreenPadding - _screenPadding.right;
-    double rawX = _textDirection == .rtl
+    final anchorRight = _alignEnd
+        ? _textDirection == .ltr
+        : _textDirection == .rtl;
+    double rawX = anchorRight
         ? _anchorRect.right - childSize.width
         : _anchorRect.left;
     var sideUseRight = _textDirection == TextDirection.ltr;
@@ -378,7 +553,7 @@ class _RenderAnchoredPopoverLayout extends RenderShiftedBox {
     if (_flipHorizontally &&
         !_side &&
         (rawX < leftLimit || rawX + childSize.width > rightLimit)) {
-      final flipped = _textDirection == TextDirection.rtl
+      final flipped = anchorRight
           ? _anchorRect.left
           : _anchorRect.right - childSize.width;
       if (flipped >= leftLimit && flipped + childSize.width <= rightLimit) {
@@ -394,7 +569,10 @@ class _RenderAnchoredPopoverLayout extends RenderShiftedBox {
     if (_side) {
       alignment = sideUseRight ? Alignment.topLeft : Alignment.topRight;
     } else {
-      alignment = placeAbove ? Alignment.bottomCenter : Alignment.topCenter;
+      final relX = childSize.width > 0
+          ? ((_anchorRect.center.dx - x) / childSize.width).clamp(0.0, 1.0)
+          : 0.5;
+      alignment = Alignment(relX * 2 - 1, placeAbove ? 1.0 : -1.0);
     }
     return (offset: Offset(x, y), alignment: alignment);
   }

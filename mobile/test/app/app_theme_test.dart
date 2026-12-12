@@ -9,7 +9,6 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/di/overrides.dart';
 import 'package:moodiary_mobile/app/router/router.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/mood_palette_sheet.dart';
-import 'package:moodiary_mobile/app/settings/presentation/widget/theme_mode_dialog.dart';
 import 'package:moodiary_mobile/app/settings/setting_routes.dart';
 import 'package:moodiary_mobile/main.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -136,11 +135,10 @@ void main() {
       final container = await pumpApp(tester, const Text('page'), mode: 1);
       final page = tester.element(find.text('page'));
       final initial = container.read(appSettingsControllerProvider);
-      final mode = ThemeModeDialog.show(page);
+      container
+          .read(appSettingsControllerProvider.notifier)
+          .setThemeMode(.dark);
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.app.themeModeDark));
-      await tester.pumpAndSettle();
-      await mode;
       final dark = container.read(appSettingsControllerProvider);
       expect(page.theme.brightness, Brightness.dark);
       expect(dark.darkTheme, same(initial.darkTheme));

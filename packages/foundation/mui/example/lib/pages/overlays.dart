@@ -2,8 +2,17 @@ import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 import 'package:mui_example/kit.dart';
 
-class Overlays extends StatelessWidget {
+class Overlays extends StatefulWidget {
   const Overlays({super.key});
+
+  @override
+  State<Overlays> createState() => _OverlaysState();
+}
+
+class _OverlaysState extends State<Overlays> {
+  String _theme = 'system';
+  String _sort = 'newest';
+  String _mic = 'default';
 
   static final _entries = <MMenuEntry<String>>[
     MMenuEntry(
@@ -37,14 +46,107 @@ class Overlays extends StatelessWidget {
     ),
   ];
 
+  static const _shareEntries = <MMenuEntry<String>>[
+    MMenuEntry(
+      value: '长图',
+      label: '长图',
+      subtitle: '适合朋友圈与社交分享',
+      icon: LucideIcons.image,
+    ),
+    MMenuEntry(
+      value: 'Markdown',
+      label: 'Markdown',
+      subtitle: '纯文本便携格式',
+      icon: LucideIcons.fileCode,
+    ),
+    MMenuEntry(
+      value: 'PDF',
+      label: 'PDF 文档',
+      subtitle: '保留排版，适合打印存档',
+      icon: LucideIcons.fileText,
+    ),
+  ];
+
+  static const _themeOptions = <MSelectOption<String>>[
+    MSelectOption(value: 'system', label: '系统'),
+    MSelectOption(value: 'light', label: '浅色'),
+    MSelectOption(value: 'dark', label: '深色'),
+  ];
+
+  static const _sortOptions = <MSelectOption<String>>[
+    MSelectOption(value: 'newest', label: '最新在前', subtitle: '按记录时间倒序'),
+    MSelectOption(value: 'oldest', label: '最早在前', subtitle: '按记录时间正序'),
+    MSelectOption(value: 'edited', label: '最近编辑'),
+    MSelectOption(
+      value: 'custom',
+      label: '自定义顺序',
+      subtitle: '当前视图不可用',
+      enabled: false,
+    ),
+  ];
+
+  static const _micOptions = <MSelectOption<String>>[
+    MSelectOption(value: 'default', label: '系统默认'),
+    MSelectOption(value: 'usb', label: 'USB 桌面麦克风'),
+    MSelectOption(value: 'builtin', label: '内置麦克风'),
+  ];
+
   @override
   Widget build(BuildContext context) => DemoPage(
     sections: [
+      Section(
+        'MSelect 单选',
+        children: [
+          MListGroup(
+            children: [
+              MListTile.select<String>(
+                leading: const Icon(LucideIcons.moon),
+                title: '主题',
+                value: _theme,
+                options: _themeOptions,
+                onChanged: (value) => setState(() => _theme = value),
+              ),
+              MListTile.select<String>(
+                leading: const Icon(LucideIcons.arrowUpDown),
+                title: '排序方式',
+                subtitle: '支持带说明的菜单项与禁用项',
+                value: _sort,
+                options: _sortOptions,
+                onChanged: (value) => setState(() => _sort = value),
+              ),
+              MListTile.select<String>(
+                leading: const Icon(LucideIcons.mic),
+                title: '麦克风',
+                subtitle: '语音听写与输入设备',
+                value: _mic,
+                options: _micOptions,
+                onChanged: (value) => setState(() => _mic = value),
+              ),
+            ],
+          ),
+          Specimens([
+            MSelect<String>(
+              value: _theme,
+              options: _themeOptions,
+              onChanged: (value) => setState(() => _theme = value),
+            ),
+            MSelect<String>.inline(
+              value: _sort,
+              options: _sortOptions,
+              onChanged: (value) => setState(() => _sort = value),
+            ),
+          ]),
+        ],
+      ),
       Section(
         '菜单与浮层',
         children: [
           Specimens([
             Opener('菜单', (anchor) => MMenu.show(anchor, entries: _entries)),
+            Opener(
+              '操作菜单（带说明）',
+              (anchor) => MMenu.show(anchor, entries: _shareEntries),
+            ),
             Opener(
               '单选菜单',
               (anchor) => MMenu.show(
@@ -73,6 +175,26 @@ class Overlays extends StatelessWidget {
               child: const Text('MTooltip'),
             ),
           ]),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Builder(
+                builder: (anchor) => MIconButton(
+                  icon: const Icon(LucideIcons.listFilter),
+                  tooltip: '左侧锚点菜单',
+                  onPressed: () => MMenu.show(anchor, entries: _shareEntries),
+                ),
+              ),
+              Builder(
+                builder: (anchor) => MIconButton(
+                  icon: const Icon(LucideIcons.ellipsisVertical),
+                  tooltip: '右侧锚点菜单',
+                  onPressed: () =>
+                      MMenu.show(anchor, entries: _entries, alignEnd: true),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
       Section(
@@ -148,49 +270,6 @@ class Overlays extends StatelessWidget {
         'MSheet',
         children: [
           Specimens([
-            Opener(
-              '选项',
-              (c) => MSheet.picker<int>(
-                c,
-                title: '排序',
-                icon: LucideIcons.arrowUpDown,
-                selected: 0,
-                options: const [
-                  MSheetOption(
-                    value: 0,
-                    label: '最新在前',
-                    subtitle: '按记录时间',
-                    icon: LucideIcons.arrowDown,
-                  ),
-                  MSheetOption(
-                    value: 1,
-                    label: '最早在前',
-                    icon: LucideIcons.arrowUp,
-                  ),
-                  MSheetOption(value: 2, label: '禁用', enabled: false),
-                ],
-              ),
-            ),
-            Opener(
-              '操作',
-              (c) => MSheet.actions<String>(
-                c,
-                title: '分享为',
-                icon: LucideIcons.share2,
-                options: const [
-                  MSheetOption(
-                    value: 'image',
-                    label: '图片',
-                    icon: LucideIcons.image,
-                  ),
-                  MSheetOption(
-                    value: 'pdf',
-                    label: 'PDF',
-                    icon: LucideIcons.fileText,
-                  ),
-                ],
-              ),
-            ),
             Opener(
               '表单',
               (c) => MSheet.show<String>(

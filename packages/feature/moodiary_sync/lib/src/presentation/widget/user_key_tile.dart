@@ -300,14 +300,12 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
                   obscureText: true,
                   onSubmitted: (_) => _submit(),
                 ),
-                if (on) ...[
-                  const MDivider(space: 12),
+                if (on)
                   MDangerRow(
                     label: l10n.keyTurnOff,
                     icon: LucideIcons.shieldOff,
                     onPressed: widget.onRemove,
                   ),
-                ],
               ],
             ),
     );
@@ -315,32 +313,16 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
 
   Widget _buildLocked(BuildContext context) {
     final l10n = context.l10n.sync;
-    final scheme = context.theme.colors;
     final missing = widget.mode == .keyfileMissing;
     return Column(
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
       spacing: 12,
       children: [
-        Container(
-          padding: const .symmetric(horizontal: 16, vertical: 14),
-          decoration: MuiShape.decoration(
-            color: scheme.fill,
-            borderRadius: context.theme.containerBorderRadius(.group),
-          ),
-          child: Row(
-            crossAxisAlignment: .start,
-            spacing: 12,
-            children: [
-              Icon(LucideIcons.cloudAlert, size: 18, color: scheme.textMuted),
-              Expanded(
-                child: Text(
-                  missing ? l10n.keyGuardMissing : l10n.keyLockedNotice,
-                  style: context.theme.typography.bodyMedium.text,
-                ),
-              ),
-            ],
-          ),
+        MCallout(
+          level: missing ? .error : .warning,
+          icon: LucideIcons.cloudAlert,
+          message: missing ? l10n.keyGuardMissing : l10n.keyLockedNotice,
         ),
         if (!missing)
           MButton(
@@ -350,7 +332,6 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
             onPressed: widget.onUnlock,
             icon: const Icon(LucideIcons.lockKeyholeOpen, size: 18),
           ),
-        const MDivider(space: 12),
         MDangerRow(
           label: l10n.keyForgotReset,
           icon: LucideIcons.rotateCcw,

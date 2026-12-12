@@ -7,14 +7,7 @@ import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_media/moodiary_media.dart';
 
 class ImageOptimizeTile extends ConsumerStatefulWidget {
-  final bool isFirst;
-  final bool isLast;
-
-  const ImageOptimizeTile({
-    super.key,
-    this.isFirst = false,
-    this.isLast = false,
-  });
+  const ImageOptimizeTile({super.key});
 
   @override
   ConsumerState<ImageOptimizeTile> createState() => _ImageOptimizeTileState();
@@ -26,8 +19,6 @@ class _ImageOptimizeTileState extends ConsumerState<ImageOptimizeTile> {
   @override
   Widget build(BuildContext context) {
     return MListTile(
-      isFirst: widget.isFirst,
-      isLast: widget.isLast,
       leading: const Icon(LucideIcons.images),
       title: context.l10n.app.imageOptimizeTitle,
       subtitle: context.l10n.app.imageOptimizeSubtitle,

@@ -27,10 +27,8 @@ class _FontPageState extends ConsumerState<FontPage> {
             subtitle: context.l10n.app.fontImportSubtitle,
           ),
           MSurface(
-            child: Padding(
-              padding: const .symmetric(vertical: 16),
-              child: _FontPicker(currentFamily: currentFamily),
-            ),
+            padding: const .symmetric(vertical: 16),
+            child: _FontPicker(currentFamily: currentFamily),
           ),
           const SizedBox(height: 4),
           MListHeader(
@@ -38,10 +36,8 @@ class _FontPageState extends ConsumerState<FontPage> {
             subtitle: context.l10n.app.fontPreviewSubtitle,
           ),
           MSurface(
-            child: Padding(
-              padding: const .all(16),
-              child: _Preview(fontFamily: currentFamily),
-            ),
+            padding: const .all(16),
+            child: _Preview(fontFamily: currentFamily),
           ),
         ],
       ),

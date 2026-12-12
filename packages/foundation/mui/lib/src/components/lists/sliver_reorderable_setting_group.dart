@@ -6,6 +6,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/lists/sliver_setting_group.dart'
+    show SettingGroupScope;
 
 typedef MReorderableItemBuilder<T> = Widget Function(
   BuildContext context,
@@ -38,21 +40,39 @@ class MSliverReorderableSettingGroup<T extends Object> extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => SliverMainAxisGroup(
-    slivers: [
-      if (title case final label?)
-        SliverToBoxAdapter(child: MListHeader(title: label)),
-      SliverToBoxAdapter(
-        child: _ReorderableGroup<T>(
-          items: items,
-          itemBuilder: itemBuilder,
-          onReorder: onReorder,
-          color: color,
-          reorderable: reorderable,
-        ),
+  Widget build(BuildContext context) {
+    final pointer = context.theme.density.mode == MuiDensityMode.pointer;
+    return SettingGroupScope(
+      hideLeadingIcons: false,
+      child: SliverMainAxisGroup(
+        slivers: [
+          if (title case final label?)
+            SliverToBoxAdapter(
+              child: pointer
+                  ? Column(
+                      mainAxisSize: .min,
+                      crossAxisAlignment: .stretch,
+                      children: [
+                        MListHeader(title: label),
+                        const MDivider(space: 0, indent: 8, endIndent: 8),
+                        const SizedBox(height: 4),
+                      ],
+                    )
+                  : MListHeader(title: label),
+            ),
+          SliverToBoxAdapter(
+            child: _ReorderableGroup<T>(
+              items: items,
+              itemBuilder: itemBuilder,
+              onReorder: onReorder,
+              color: color,
+              reorderable: reorderable,
+            ),
+          ),
+        ],
       ),
-    ],
-  );
+    );
+  }
 }
 
 /// Each row keeps its own corners, so a lifted row stays rounded.
@@ -349,37 +369,43 @@ class _ReorderableGroupState<T extends Object>
       ),
     );
 
-    Widget row(int i, Widget divider) {
+    Widget row(int i, Widget? divider) {
       final item = items[i];
-      Widget buildRow(BuildContext context, Widget grip) => Semantics(
-        customSemanticsActions: {
-          if (widget.reorderable && i > 0)
-            CustomSemanticsAction(label: l10n.moveUp): () => _moveBy(i, -1),
-          if (widget.reorderable && i < last)
-            CustomSemanticsAction(label: l10n.moveDown): () => _moveBy(i, 1),
-        },
-        child: Listener(
-          behavior: .opaque,
-          onPointerDown: (e) => _pointerDownOnRow(e, i),
-          child: Stack(
-            fit: .passthrough,
-            children: [
-              KeyedSubtree(
-                key: _keyOf(item),
-                child: _groupItem(
-                  index: i,
-                  count: items.length,
-                  child: Builder(
-                    builder: (context) =>
-                        widget.itemBuilder(context, item, grip),
-                  ),
+      Widget buildRow(BuildContext context, Widget grip) {
+        final content = Builder(
+          builder: (context) => widget.itemBuilder(context, item, grip),
+        );
+        return Semantics(
+          customSemanticsActions: {
+            if (widget.reorderable && i > 0)
+              CustomSemanticsAction(label: l10n.moveUp): () => _moveBy(i, -1),
+            if (widget.reorderable && i < last)
+              CustomSemanticsAction(label: l10n.moveDown): () => _moveBy(i, 1),
+          },
+          child: Listener(
+            behavior: .opaque,
+            onPointerDown: (e) => _pointerDownOnRow(e, i),
+            child: Stack(
+              fit: .passthrough,
+              children: [
+                KeyedSubtree(
+                  key: _keyOf(item),
+                  child: pointer
+                      ? content
+                      : _groupItem(
+                          index: i,
+                          count: items.length,
+                          child: content,
+                        ),
                 ),
-              ),
-              Positioned(left: 0, right: 0, bottom: 0, child: divider),
-            ],
+                if (divider != null)
+                  Positioned(left: 0, right: 0, bottom: 0, child: divider),
+              ],
+            ),
           ),
-        ),
-      );
+        );
+      }
+
       if (!widget.reorderable) return buildRow(context, handle(i));
       return _ReorderRow(
         handle: handle(i),
@@ -406,11 +432,13 @@ class _ReorderableGroupState<T extends Object>
             Transform.translate(offset: Offset(0, dy), child: child),
         child: row(
           i,
-          AnimatedOpacity(
-            opacity: slot == last || aboveHole ? 0 : 1,
-            duration: _fade,
-            child: const MListDivider(),
-          ),
+          pointer
+              ? null
+              : AnimatedOpacity(
+                  opacity: slot == last || aboveHole ? 0 : 1,
+                  duration: _fade,
+                  child: const MListDivider(),
+                ),
         ),
       );
     }
@@ -419,8 +447,12 @@ class _ReorderableGroupState<T extends Object>
       final slot = drag.settling ? drag.target : drag.from;
       final landing = drag.slotTop(drag.target);
       // The dragged row passes over other rows and must cover their content.
-      final base = Color.alphaBlend(fill, theme.colors.background);
-      final pressed = Color.alphaBlend(theme.colors.fillPressed, base);
+      final base = pointer
+          ? theme.colors.background
+          : Color.alphaBlend(fill, theme.colors.background);
+      final lifted = pointer
+          ? Color.alphaBlend(theme.colors.fill, base)
+          : Color.alphaBlend(theme.colors.fillPressed, base);
       return AnimatedBuilder(
         animation: Listenable.merge([_lift, _settle, _top]),
         builder: (_, child) => Positioned(
@@ -433,50 +465,75 @@ class _ReorderableGroupState<T extends Object>
               : _top.value,
           left: 0,
           right: 0,
-          child: ColoredBox(
-            color: Color.lerp(base, pressed, _lift.value)!,
-            child: child,
-          ),
+          child: pointer
+              ? DecoratedBox(
+                  decoration: MuiShape.decoration(
+                    color: Color.lerp(base, lifted, _lift.value),
+                    borderRadius: radius,
+                    side: BorderSide.lerp(
+                      BorderSide.none,
+                      BorderSide(
+                        color: theme.colors.border,
+                        width: theme.borders.hairline,
+                      ),
+                      _lift.value,
+                    ),
+                    shadows: BoxShadow.lerpList(
+                      theme.elevations.none,
+                      theme.elevations.low,
+                      _lift.value,
+                    ),
+                  ),
+                  child: MClip(borderRadius: radius, child: child!),
+                )
+              : ColoredBox(
+                  color: Color.lerp(base, lifted, _lift.value)!,
+                  child: child,
+                ),
         ),
         child: row(
           drag.from,
-          FadeTransition(
-            opacity: slot == last
-                ? kAlwaysDismissedAnimation
-                : ReverseAnimation(_lift),
-            child: const MListDivider(),
-          ),
+          pointer
+              ? null
+              : FadeTransition(
+                  opacity: slot == last
+                      ? kAlwaysDismissedAnimation
+                      : ReverseAnimation(_lift),
+                  child: const MListDivider(),
+                ),
         ),
       );
     }
+
+    final stack = Stack(
+      key: _stackKey,
+      clipBehavior: pointer ? Clip.none : Clip.hardEdge,
+      children: [
+        Column(
+          mainAxisSize: .min,
+          crossAxisAlignment: .stretch,
+          children: [
+            for (var i = 0; i <= last; i++)
+              if (drag != null && i == drag.from)
+                SizedBox(
+                  key: ValueKey((_generation, items[i])),
+                  height: drag.height,
+                )
+              else
+                resting(i),
+          ],
+        ),
+        if (drag != null) floating(drag),
+      ],
+    );
+
+    if (pointer) return stack;
 
     return MuiRadiusScope(
       radius: radius,
       child: DecoratedBox(
         decoration: MuiShape.decoration(color: fill, borderRadius: radius),
-        child: MClip(
-          borderRadius: radius,
-          child: Stack(
-            key: _stackKey,
-            children: [
-              Column(
-                mainAxisSize: .min,
-                crossAxisAlignment: .stretch,
-                children: [
-                  for (var i = 0; i <= last; i++)
-                    if (drag != null && i == drag.from)
-                      SizedBox(
-                        key: ValueKey((_generation, items[i])),
-                        height: drag.height,
-                      )
-                    else
-                      resting(i),
-                ],
-              ),
-              if (drag != null) floating(drag),
-            ],
-          ),
-        ),
+        child: MClip(borderRadius: radius, child: stack),
       ),
     );
   }

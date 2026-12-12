@@ -210,13 +210,15 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
           onPressed: () => const DiarySearchRoute().push(context),
         ),
         const SyncStatusButton(),
-        MIconButton(
-          tooltip: context.l10n.diary.pageViewModeButton,
-          icon: Icon(switch (viewModeType) {
-            .timeline => LucideIcons.gitCommitVertical,
-            .feed => LucideIcons.layoutList,
-          }),
-          onPressed: () => ViewModeSheet.show(context),
+        Builder(
+          builder: (buttonContext) => MIconButton(
+            tooltip: context.l10n.diary.pageViewModeButton,
+            icon: Icon(switch (viewModeType) {
+              .timeline => LucideIcons.gitCommitVertical,
+              .feed => LucideIcons.layoutList,
+            }),
+            onPressed: () => ViewModeSheet.show(buttonContext),
+          ),
         ),
       ],
     );

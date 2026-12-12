@@ -3,18 +3,25 @@ import 'package:mui/mui.dart';
 
 import 'package:mui/src/components/primitives/option_highlight.dart';
 
-const double _kMenuRowVerticalPadding = 2;
+const double _kMenuRowVerticalPadding = 1.5;
+const double _kPointerMenuRadius = 12;
+const double _kTouchMenuRadius = 20;
 
 @internal
 class MenuPanel extends StatelessWidget {
-  const MenuPanel({super.key, required this.children});
+  const MenuPanel({super.key, this.title, required this.children});
+  final String? title;
   final List<Widget> children;
+
   @override
   Widget build(BuildContext context) {
-    final pointer = context.theme.density.mode == MuiDensityMode.pointer;
+    final theme = context.theme;
+    final pointer = theme.density.mode == MuiDensityMode.pointer;
     final double inset = pointer ? 4 : 6;
+    final double radius = pointer ? _kPointerMenuRadius : _kTouchMenuRadius;
+    final caption = title;
     final content = ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 168, maxWidth: 320),
+      constraints: BoxConstraints(minWidth: pointer ? 176 : 196, maxWidth: 340),
       child: IntrinsicWidth(
         child: SingleChildScrollView(
           padding: EdgeInsets.symmetric(
@@ -27,21 +34,65 @@ class MenuPanel extends StatelessWidget {
             child: Column(
               mainAxisSize: .min,
               crossAxisAlignment: .stretch,
-              children: children,
+              children: [
+                if (caption != null && caption.isNotEmpty)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      12,
+                      pointer ? 6 : 8,
+                      12,
+                      pointer ? 4 : 6,
+                    ),
+                    child: Text(
+                      caption,
+                      style: theme.typography.labelSmall.textMuted,
+                    ),
+                  ),
+                ...children,
+              ],
             ),
           ),
         ),
       ),
     );
-    return pointer
-        ? MSurface.floating(child: content)
-        : MSurface.outlined(
-            level: .raised,
-            elevation: 8,
-            borderWidth: context.theme.borders.hairline,
-            shadowColor: context.theme.colors.shadow.withValues(alpha: 0.24),
-            child: content,
-          );
+    return MSurface.floating(radius: radius, child: content);
+  }
+}
+
+@internal
+class MenuPanelHeader extends StatelessWidget {
+  const MenuPanelHeader({
+    super.key,
+    required this.label,
+    this.hasLeadingSlot = false,
+    this.afterDivider = false,
+  });
+
+  final String label;
+  final bool hasLeadingSlot;
+  final bool afterDivider;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final pointer = theme.density.mode == MuiDensityMode.pointer;
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          hasLeadingSlot ? 12 : 14,
+          afterDivider ? (pointer ? 3 : 4) : (pointer ? 6 : 8),
+          12,
+          pointer ? 3 : 4,
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: .ellipsis,
+          style: theme.typography.labelSmall.textMuted,
+        ),
+      ),
+    );
   }
 }
 
@@ -82,41 +133,72 @@ class MenuPanelRow<T> extends StatelessWidget {
   );
 
   Widget _buildRow(BuildContext context) {
-    final scheme = context.theme.colors;
-    final pointer = context.theme.density.mode == MuiDensityMode.pointer;
+    final theme = context.theme;
+    final scheme = theme.colors;
+    final pointer = theme.density.mode == MuiDensityMode.pointer;
     final double inset = pointer ? 4 : 6;
     final enabled = entry.enabled && onTap != null;
     final outerRadius =
-        MuiRadius.of(context) ?? context.theme.containerBorderRadius(.group);
+        MuiRadius.of(context) ??
+        BorderRadius.circular(
+          pointer ? _kPointerMenuRadius : _kTouchMenuRadius,
+        );
     final radius = MuiRadius.inside(outerRadius, inset);
     final active = OptionHighlight.of(context)!;
-    final solid = entry.isDestructive ? scheme.danger.solid : scheme.accent;
-    final background = active
-        ? solid
-        : submenuOpen
-        ? scheme.fill
-        : MColors.transparent;
+    final Color background;
+    if (active) {
+      background = entry.isDestructive
+          ? scheme.danger.subtle
+          : scheme.fillHover;
+    } else if (selected || submenuOpen) {
+      background = scheme.fill;
+    } else {
+      background = MColors.transparent;
+    }
+
     final Color fg;
     if (!enabled) {
-      fg = context.theme.disabledForeground;
-    } else if (active) {
-      fg = entry.isDestructive ? scheme.danger.onSolid : scheme.onAccent;
+      fg = theme.disabledForeground;
     } else if (entry.isDestructive) {
       fg = scheme.danger.text;
     } else {
       fg = scheme.text;
     }
 
+    final Color iconFg;
+    if (!enabled) {
+      iconFg = theme.disabledForeground;
+    } else if (entry.isDestructive) {
+      iconFg = scheme.danger.text;
+    } else if (selected || active) {
+      iconFg = scheme.text;
+    } else {
+      iconFg = scheme.textMuted;
+    }
+
+    final hasSubtitle = entry.subtitle != null && entry.subtitle!.isNotEmpty;
+    final baseLabelStyle = pointer
+        ? theme.typography.bodyMedium
+        : theme.typography.bodyLarge;
+    final labelStyle = (selected ? baseLabelStyle.emphasized : baseLabelStyle)
+        .withColor(fg);
+    final subtitleStyle = theme.typography.bodySmall.withColor(
+      enabled ? scheme.textMuted : theme.disabledForeground,
+    );
+
     return Padding(
       padding: const .symmetric(vertical: _kMenuRowVerticalPadding),
       child: Semantics(
         role: .menuItem,
         button: true,
+        selected: selected,
         enabled: enabled,
         child: MInkWell(
           backgroundColor: background,
           hoverColor: background,
-          pressedColor: active ? solid : scheme.fillHover,
+          pressedColor: entry.isDestructive
+              ? scheme.danger.subtlePressed
+              : scheme.fillPressed,
           semanticButton: false,
           enabled: enabled,
           autofocus: autofocus,
@@ -126,32 +208,52 @@ class MenuPanelRow<T> extends StatelessWidget {
           onTap: enabled ? onTap : null,
           child: Container(
             constraints: BoxConstraints(
-              minHeight: context.theme.density.menuItemMin,
+              minHeight: hasSubtitle
+                  ? theme.density.menuItemMin + (pointer ? 14 : 12)
+                  : theme.density.menuItemMin,
             ),
             padding: .fromLTRB(
               showLeadingSlot ? 12 : 14,
-              pointer ? 4 : 10,
+              pointer ? (hasSubtitle ? 6 : 5) : 10,
               12,
-              pointer ? 4 : 10,
+              pointer ? (hasSubtitle ? 6 : 5) : 10,
             ),
             child: Row(
               children: [
                 if (showLeadingSlot) ...[
                   SizedBox(
-                    width: 20,
+                    width: pointer ? 18 : 20,
                     child: entry.icon != null
-                        ? Icon(entry.icon, size: 19, color: fg)
+                        ? Icon(
+                            entry.icon,
+                            size: pointer ? 16 : 19,
+                            color: iconFg,
+                          )
                         : null,
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: pointer ? 10 : 12),
                 ],
                 Expanded(
-                  child: Text(
-                    entry.label,
-                    maxLines: 1,
-                    overflow: .ellipsis,
-                    style: context.theme.typography.bodyMedium.emphasized
-                        .withColor(fg),
+                  child: Column(
+                    mainAxisSize: .min,
+                    crossAxisAlignment: .start,
+                    children: [
+                      Text(
+                        entry.label,
+                        maxLines: 1,
+                        overflow: .ellipsis,
+                        style: labelStyle,
+                      ),
+                      if (hasSubtitle) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          entry.subtitle!,
+                          maxLines: 2,
+                          overflow: .ellipsis,
+                          style: subtitleStyle,
+                        ),
+                      ],
+                    ],
                   ),
                 ),
                 if (entry.shortcut case final shortcut? when showShortcut) ...[
@@ -159,19 +261,23 @@ class MenuPanelRow<T> extends StatelessWidget {
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 96),
                     child: Text(
-                      MKeys.label(shortcut, platform: context.theme.platform),
+                      MKeys.label(shortcut, platform: theme.platform),
                       maxLines: 1,
                       overflow: .ellipsis,
-                      style: context.theme.typography.bodySmall.withColor(
-                        enabled && !active && !submenuOpen
-                            ? scheme.textMuted
-                            : fg,
+                      style: theme.typography.bodySmall.withColor(
+                        enabled ? scheme.textMuted : theme.disabledForeground,
                       ),
                     ),
                   ),
                 ],
                 if (showSubmenu)
-                  Icon(LucideIcons.chevronRight, size: 16, color: fg),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: 16,
+                    color: enabled
+                        ? scheme.textMuted
+                        : theme.disabledForeground,
+                  ),
                 if (showTrailingSlot) ...[
                   const SizedBox(width: 12),
                   SizedBox(
@@ -179,8 +285,10 @@ class MenuPanelRow<T> extends StatelessWidget {
                     child: selected
                         ? Icon(
                             LucideIcons.check,
-                            size: 18,
-                            color: enabled && !active ? scheme.accentText : fg,
+                            size: pointer ? 16 : 18,
+                            color: enabled
+                                ? scheme.accentText
+                                : theme.disabledForeground,
                           )
                         : null,
                   ),

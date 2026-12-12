@@ -2,7 +2,6 @@ import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:moodiary_assistant/src/presentation/markdown_code_block.dart';
 import 'package:mui/mui.dart';
 
-/// Markdown drawn with mui colors and controls.
 class AssistantMarkdown extends StatelessWidget {
   const AssistantMarkdown(this.data, {super.key, required this.style});
 

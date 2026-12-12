@@ -146,38 +146,36 @@ class _HeatmapCard extends StatelessWidget {
     final data = stats;
 
     return MSurface(
-      child: Padding(
-        padding: const .all(14),
-        child: data == null || data.diaryCount == 0
-            ? SizedBox(
-                height: 96,
-                child: Center(
-                  child: Text(
-                    data == null ? '' : l10n.app.meHeatmapEmpty,
-                    style: typo.bodyMedium.textMuted,
-                  ),
+      padding: const .all(14),
+      child: data == null || data.diaryCount == 0
+          ? SizedBox(
+              height: 96,
+              child: Center(
+                child: Text(
+                  data == null ? '' : l10n.app.meHeatmapEmpty,
+                  style: typo.bodyMedium.textMuted,
                 ),
-              )
-            : Column(
-                crossAxisAlignment: .stretch,
-                children: [
-                  _Header(stats: data),
-                  const SizedBox(height: 14),
-                  MHeatmap(
-                    endDate: _today(),
-                    levels: {
-                      for (final e in data.byDay.entries) e.key: e.value.level,
-                    },
-                    selected: selected,
-                    onDaySelected: onSelect,
-                    monthLabel: TimeFormat.monthAbbr,
-                    semanticsLabel: l10n.app.meHeatmapSemantics,
-                  ),
-                  const SizedBox(height: 12),
-                  _Footer(stats: data, selected: selected),
-                ],
               ),
-      ),
+            )
+          : Column(
+              crossAxisAlignment: .stretch,
+              children: [
+                _Header(stats: data),
+                const SizedBox(height: 14),
+                MHeatmap(
+                  endDate: _today(),
+                  levels: {
+                    for (final e in data.byDay.entries) e.key: e.value.level,
+                  },
+                  selected: selected,
+                  onDaySelected: onSelect,
+                  monthLabel: TimeFormat.monthAbbr,
+                  semanticsLabel: l10n.app.meHeatmapSemantics,
+                ),
+                const SizedBox(height: 12),
+                _Footer(stats: data, selected: selected),
+              ],
+            ),
     );
   }
 
@@ -291,19 +289,17 @@ class _StatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return MSurface(
-      child: Padding(
-        padding: const .symmetric(horizontal: 8, vertical: 14),
-        child: Row(
-          children: [
-            _Metric(label: l10n.app.dashJournalDays, value: stats?.journalDays),
-            _Metric(label: l10n.app.dashWordCount, value: stats?.wordCount),
-            _Metric(
-              label: l10n.app.dashCategoryCount,
-              value: stats?.categoryCount,
-            ),
-            _Metric(label: l10n.app.dashTagCount, value: stats?.tagCount),
-          ],
-        ),
+      padding: const .symmetric(horizontal: 8, vertical: 14),
+      child: Row(
+        children: [
+          _Metric(label: l10n.app.dashJournalDays, value: stats?.journalDays),
+          _Metric(label: l10n.app.dashWordCount, value: stats?.wordCount),
+          _Metric(
+            label: l10n.app.dashCategoryCount,
+            value: stats?.categoryCount,
+          ),
+          _Metric(label: l10n.app.dashTagCount, value: stats?.tagCount),
+        ],
       ),
     );
   }
@@ -411,16 +407,14 @@ class _RecallTile extends StatelessWidget {
 
     return MSurface(
       onTap: onTap,
-      child: Padding(
-        padding: const .all(14),
-        child: Column(
-          crossAxisAlignment: .start,
-          children: [
-            Icon(icon, size: 20, color: enabled ? colors.textMuted : disabled),
-            const SizedBox(height: 20),
-            Text(label, style: typo.bodyMedium.text.copyWith(color: fg)),
-          ],
-        ),
+      padding: const .all(14),
+      child: Column(
+        crossAxisAlignment: .start,
+        children: [
+          Icon(icon, size: 20, color: enabled ? colors.textMuted : disabled),
+          const SizedBox(height: 20),
+          Text(label, style: typo.bodyMedium.text.copyWith(color: fg)),
+        ],
       ),
     );
   }
@@ -457,49 +451,46 @@ class _ManageRows extends StatelessWidget {
             ],
           );
 
-    return MSurface(
-      child: Column(
-        children: [
-          MListTile(
-            isFirst: true,
-            title: l10n.app.categoryManager,
-            leading: lead(LucideIcons.folders),
-            trailing: countChevron(categoryCount),
-            onTap: () => const CategoryManagerRoute().push(context),
-          ),
-          MListTile(
-            title: l10n.diary.tagManagerTitle,
-            leading: lead(LucideIcons.tags),
-            trailing: countChevron(tagCount),
-            onTap: () => const TagManagerRoute(manageOnly: true).push(context),
-          ),
-          MListTile(
-            title: l10n.app.placeManager,
-            leading: lead(LucideIcons.mapPinned),
-            trailing: countChevron(placeCount),
-            onTap: () => const PlaceManagerRoute().push(context),
-          ),
-          MListTile(
-            title: l10n.app.recycle,
-            leading: lead(LucideIcons.trash),
-            trailing: chevron(),
-            onTap: () => const RecycleRoute().push(context),
-          ),
-          MListTile(
-            title: l10n.export.pageTitle,
-            leading: lead(LucideIcons.fileOutput),
-            trailing: chevron(),
-            onTap: () => const ExportRoute().push(context),
-          ),
-          MListTile(
-            isLast: true,
-            title: l10n.app.syncBackup,
-            leading: lead(LucideIcons.refreshCw),
-            trailing: chevron(),
-            onTap: () => const BackupSyncRoute().push(context),
-          ),
-        ],
-      ),
+    return MListGroup(
+      color: colors.fillSubtle,
+      children: [
+        MListTile(
+          title: l10n.app.categoryManager,
+          leading: lead(LucideIcons.folders),
+          trailing: countChevron(categoryCount),
+          onTap: () => const CategoryManagerRoute().push(context),
+        ),
+        MListTile(
+          title: l10n.diary.tagManagerTitle,
+          leading: lead(LucideIcons.tags),
+          trailing: countChevron(tagCount),
+          onTap: () => const TagManagerRoute(manageOnly: true).push(context),
+        ),
+        MListTile(
+          title: l10n.app.placeManager,
+          leading: lead(LucideIcons.mapPinned),
+          trailing: countChevron(placeCount),
+          onTap: () => const PlaceManagerRoute().push(context),
+        ),
+        MListTile(
+          title: l10n.app.recycle,
+          leading: lead(LucideIcons.trash),
+          trailing: chevron(),
+          onTap: () => const RecycleRoute().push(context),
+        ),
+        MListTile(
+          title: l10n.export.pageTitle,
+          leading: lead(LucideIcons.fileOutput),
+          trailing: chevron(),
+          onTap: () => const ExportRoute().push(context),
+        ),
+        MListTile(
+          title: l10n.app.syncBackup,
+          leading: lead(LucideIcons.refreshCw),
+          trailing: chevron(),
+          onTap: () => const BackupSyncRoute().push(context),
+        ),
+      ],
     );
   }
 }

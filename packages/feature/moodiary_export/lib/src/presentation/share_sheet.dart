@@ -17,31 +17,29 @@ Future<void> showDiaryShareSheet(BuildContext context, String diaryId) async {
   );
   final needsFont = settings.pdf.eastAsiaFont.isEmpty;
 
-  final format = await MSheet.actions<ExportFormat>(
+  final format = await MMenu.show<ExportFormat>(
     context,
-    title: l10n.share.sheetTitle,
-    subtitle: l10n.share.sheetSubtitle,
-    icon: LucideIcons.share2,
-    options: [
-      MSheetOption(
+    alignEnd: true,
+    entries: [
+      MMenuEntry(
         value: .image,
         label: l10n.share.optionImage,
         subtitle: l10n.share.optionImageSubtitle,
         icon: LucideIcons.image,
       ),
-      MSheetOption(
+      MMenuEntry(
         value: .markdown,
         label: 'Markdown',
         subtitle: l10n.share.optionMarkdownSubtitle,
         icon: LucideIcons.fileText,
       ),
-      MSheetOption(
+      MMenuEntry(
         value: .docx,
         label: l10n.export.formatDocx,
         subtitle: l10n.share.optionDocxSubtitle,
         icon: LucideIcons.fileType,
       ),
-      MSheetOption(
+      MMenuEntry(
         value: .pdf,
         label: 'PDF',
         subtitle: needsFont

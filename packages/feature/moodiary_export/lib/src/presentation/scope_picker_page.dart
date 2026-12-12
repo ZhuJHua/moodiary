@@ -116,20 +116,19 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
           : ListView(
               padding: const .symmetric(horizontal: 8, vertical: 8),
               children: [
-                MSurface(
-                  child: RadioGroup<ExportScopeKind>(
-                    groupValue: _kind,
-                    onChanged: (v) => setState(() => _kind = v!),
-                    child: Column(
-                      children: [
-                        for (final kind in ExportScopeKind.values)
-                          MListTile.radio(
-                            value: kind,
-                            title: _kindLabel(l10n, kind),
-                            subtitleWidget: _kindHint(l10n, kind),
-                          ),
-                      ],
-                    ),
+                RadioGroup<ExportScopeKind>(
+                  groupValue: _kind,
+                  onChanged: (v) => setState(() => _kind = v!),
+                  child: MListGroup(
+                    color: context.theme.colors.fillSubtle,
+                    children: [
+                      for (final kind in ExportScopeKind.values)
+                        MListTile.radio(
+                          value: kind,
+                          title: _kindLabel(l10n, kind),
+                          subtitleWidget: _kindHint(l10n, kind),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -173,55 +172,53 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
         .where((d) => !active.contains(d.categoryId))
         .length;
 
-    return MSurface(
-      child: Column(
-        children: [
-          if (uncategorized > 0)
-            MListTile.checkbox(
-              value: _categoryIds.contains(null),
-              title: l10n.export.uncategorized,
-              subtitle: l10n.export.entryCount(count: uncategorized),
-              onChanged: (v) => setState(() {
-                v ? _categoryIds.add(null) : _categoryIds.remove(null);
-              }),
+    return MListGroup(
+      color: context.theme.colors.fillSubtle,
+      children: [
+        if (uncategorized > 0)
+          MListTile.checkbox(
+            value: _categoryIds.contains(null),
+            title: l10n.export.uncategorized,
+            subtitle: l10n.export.entryCount(count: uncategorized),
+            onChanged: (v) => setState(() {
+              v ? _categoryIds.add(null) : _categoryIds.remove(null);
+            }),
+          ),
+        for (final category in _categories)
+          MListTile.checkbox(
+            value: _categoryIds.contains(category.id),
+            title: category.categoryName,
+            subtitle: l10n.export.entryCount(
+              count: _diaries.where((d) => d.categoryId == category.id).length,
             ),
-          for (final category in _categories)
-            MListTile.checkbox(
-              value: _categoryIds.contains(category.id),
-              title: category.categoryName,
-              subtitle: l10n.export.entryCount(
-                count: _diaries
-                    .where((d) => d.categoryId == category.id)
-                    .length,
-              ),
-              onChanged: (v) => setState(() {
-                v
-                    ? _categoryIds.add(category.id)
-                    : _categoryIds.remove(category.id);
-              }),
-            ),
-        ],
-      ),
+            onChanged: (v) => setState(() {
+              v
+                  ? _categoryIds.add(category.id)
+                  : _categoryIds.remove(category.id);
+            }),
+          ),
+      ],
     );
   }
 
   Widget _rangeTile(BuildContext anchor, Translations l10n) {
     final range = _range;
-    return MSurface(
-      child: MListTile(
-        isFirst: true,
-        isLast: true,
-        title: l10n.export.dateRange,
-        subtitle: range == null
-            ? l10n.export.tapToPick
-            : l10n.export.dateRangeValue(
-                from: _date(range.start),
-                to: _date(range.end),
-              ),
-        leading: const Icon(LucideIcons.calendarRange),
-        trailing: const Icon(LucideIcons.chevronRight),
-        onTap: () => _pickRange(anchor),
-      ),
+    return MListGroup(
+      color: context.theme.colors.fillSubtle,
+      children: [
+        MListTile(
+          title: l10n.export.dateRange,
+          subtitle: range == null
+              ? l10n.export.tapToPick
+              : l10n.export.dateRangeValue(
+                  from: _date(range.start),
+                  to: _date(range.end),
+                ),
+          leading: const Icon(LucideIcons.calendarRange),
+          trailing: const Icon(LucideIcons.chevronRight),
+          onTap: () => _pickRange(anchor),
+        ),
+      ],
     );
   }
 
@@ -262,23 +259,21 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
   }
 
   Widget _diaryList(Translations l10n) {
-    return MSurface(
-      child: Column(
-        children: [
-          MListTile.checkbox(
-            value: _pickedIds.length == _diaries.length && _diaries.isNotEmpty,
-            title: l10n.export.selectAll,
-            onChanged: _diaries.isEmpty
-                ? null
-                : (selected) => setState(() {
-                    _pickedIds.clear();
-                    if (selected) _pickedIds.addAll(_diaries.map((d) => d.id));
-                  }),
-          ),
-          const MDivider(space: 1),
-          for (final diary in _diaries) _diaryTile(diary),
-        ],
-      ),
+    return MListGroup(
+      color: context.theme.colors.fillSubtle,
+      children: [
+        MListTile.checkbox(
+          value: _pickedIds.length == _diaries.length && _diaries.isNotEmpty,
+          title: l10n.export.selectAll,
+          onChanged: _diaries.isEmpty
+              ? null
+              : (selected) => setState(() {
+                  _pickedIds.clear();
+                  if (selected) _pickedIds.addAll(_diaries.map((d) => d.id));
+                }),
+        ),
+        for (final diary in _diaries) _diaryTile(diary),
+      ],
     );
   }
 }

@@ -100,7 +100,14 @@ void main() {
       expect(tester.widget<MField>(nameField).controller!.text, 'Travel');
       await tester.enterText(nameField, ' Trip ');
       final color = kCategoryPalette[2].toARGB32();
-      await tester.tap(find.byKey(ValueKey('category-swatch-$color')));
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(MSwatchRow),
+              matching: find.byType(MInkWell),
+            )
+            .at(2),
+      );
       await tester.tap(find.text(l10n.common.ok));
       await tester.pumpAndSettle();
       expect(repository.saved.single.categoryName, 'Trip');

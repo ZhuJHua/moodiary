@@ -294,9 +294,9 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     if (id != null) _approvalGate.resolve(id, approved);
   }
 
-  Future<void> _pickPermission() async {
+  Future<void> _pickPermission(BuildContext anchorContext) async {
     final mode = await showPermissionModePicker(
-      context,
+      anchorContext,
       selected: _permissionMode,
       subtitle: context.l10n.assistant.permissionSessionOnly,
     );
@@ -585,10 +585,13 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     }
   }
 
-  void _onConversationAction(_ConversationAction action) {
+  void _onConversationAction(
+    BuildContext anchorContext,
+    _ConversationAction action,
+  ) {
     switch (action) {
       case .permission:
-        unawaited(_pickPermission());
+        unawaited(_pickPermission(anchorContext));
       case .compact:
         unawaited(_compactNow());
       case .settings:
@@ -1532,33 +1535,36 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
       appBar: MAppBar(
         title: Text(_titleText(l10n), maxLines: 1, overflow: .ellipsis),
         actions: [
-          MMenuButton<_ConversationAction>(
-            tooltip: l10n.common.more,
-            entries: [
-              MMenuEntry(
-                value: .permission,
-                label: l10n.assistant.permissionTitle,
-                icon: LucideIcons.shieldCheck,
-                enabled: !_sending,
-              ),
-              MMenuEntry(
-                value: .compact,
-                label: l10n.assistant.menuCompactNow,
-                icon: LucideIcons.foldVertical,
-                enabled: _session != null && !_sending,
-              ),
-              MMenuEntry(
-                value: .settings,
-                label: l10n.assistant.menuSettings,
-                icon: LucideIcons.settings2,
-              ),
-            ],
-            onSelected: _onConversationAction,
-            child: Padding(
-              padding: const .all(12),
-              child: Icon(
-                LucideIcons.ellipsisVertical,
-                color: context.theme.colors.textMuted,
+          Builder(
+            builder: (anchorContext) => MMenuButton<_ConversationAction>(
+              tooltip: l10n.common.more,
+              entries: [
+                MMenuEntry(
+                  value: .permission,
+                  label: l10n.assistant.permissionTitle,
+                  icon: LucideIcons.shieldCheck,
+                  enabled: !_sending,
+                ),
+                MMenuEntry(
+                  value: .compact,
+                  label: l10n.assistant.menuCompactNow,
+                  icon: LucideIcons.foldVertical,
+                  enabled: _session != null && !_sending,
+                ),
+                MMenuEntry(
+                  value: .settings,
+                  label: l10n.assistant.menuSettings,
+                  icon: LucideIcons.settings2,
+                ),
+              ],
+              onSelected: (action) =>
+                  _onConversationAction(anchorContext, action),
+              child: Padding(
+                padding: const .all(12),
+                child: Icon(
+                  LucideIcons.ellipsisVertical,
+                  color: context.theme.colors.textMuted,
+                ),
               ),
             ),
           ),
@@ -2819,15 +2825,7 @@ class _EmptySessionsState extends ConsumerState<_EmptySessions> {
     });
   }
 
-  Future<void> _hideAssistant() async {
-    final confirmed = await MAlert.confirm(
-      context,
-      icon: LucideIcons.eyeOff,
-      title: context.l10n.assistant.hideAssistantTitle,
-      message: context.l10n.assistant.hideAssistantMessage,
-      confirmLabel: context.l10n.common.hide,
-    );
-    if (!confirmed || !mounted) return;
+  void _hideAssistant() {
     final bottom = MediaQuery.paddingOf(context).bottom + 12;
     MSnackbar.show(
       context,

@@ -1843,6 +1843,9 @@ class Translations$diary$zh {
 	/// zh: '暂无搜索历史'
 	String get searchHistoryEmpty => '暂无搜索历史';
 
+	/// zh: '视图'
+	String get viewModeTitle => '视图';
+
 	/// zh: '时间线'
 	String get viewModeTimeline => '时间线';
 

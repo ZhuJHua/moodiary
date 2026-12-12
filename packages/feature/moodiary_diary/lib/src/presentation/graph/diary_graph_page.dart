@@ -413,10 +413,12 @@ class _GraphViewState extends ConsumerState<_GraphView> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          _MiniFab(
-                            tooltip: l10n.diary.graphView,
-                            icon: LucideIcons.slidersHorizontal,
-                            onTap: _openViewSheet,
+                          Builder(
+                            builder: (buttonContext) => _MiniFab(
+                              tooltip: l10n.diary.graphView,
+                              icon: LucideIcons.slidersHorizontal,
+                              onTap: () => _openViewSheet(buttonContext),
+                            ),
                           ),
                         ],
                       ),
@@ -462,14 +464,15 @@ class _GraphViewState extends ConsumerState<_GraphView> {
     return c;
   }
 
-  Future<void> _openViewSheet() async {
+  Future<void> _openViewSheet(BuildContext anchorContext) async {
     final l10n = context.l10n;
-    await MSheet.show<void>(
-      context,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheet) {
+    await MPopover.show<void>(
+      anchorContext,
+      anchor: .widget(anchorContext),
+      builder: (popoverContext) => StatefulBuilder(
+        builder: (popoverContext, setPopover) {
           void apply(VoidCallback change, {bool relayout = false}) {
-            setSheet(change);
+            setPopover(change);
             if (relayout) {
               setState(_invalidate);
             } else {
@@ -480,102 +483,111 @@ class _GraphViewState extends ConsumerState<_GraphView> {
             }
           }
 
-          return MSheetScaffold<void>(
-            title: l10n.diary.graphStyle,
-            icon: LucideIcons.chartNetwork,
-            actions: [MAction(label: l10n.common.ok, isPrimary: true)],
-            child: Column(
-              mainAxisSize: .min,
-              crossAxisAlignment: .stretch,
-              children: [
-                _SheetGroup(
-                  label: l10n.diary.rangeAll,
-                  icon: LucideIcons.clock,
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final value in _TimeFilter.values)
-                        MChip(
-                          maxLines: 2,
-                          label: switch (value) {
-                            _TimeFilter.all => l10n.diary.rangeAll,
-                            _TimeFilter.last30 => l10n.diary.rangeLast30,
-                            _TimeFilter.thisYear => l10n.diary.rangeThisYear,
-                            _TimeFilter.last365 => l10n.diary.graphTimeLast365,
-                          },
-                          selected: _time == value,
-                          onTap: () {
-                            if (_time != value) {
-                              apply(() => _time = value, relayout: true);
-                            }
-                          },
-                        ),
-                    ],
-                  ),
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 300,
+              maxHeight: MediaQuery.sizeOf(popoverContext).height * 0.65,
+            ),
+            child: SizedBox(
+              width: double.infinity,
+              child: SingleChildScrollView(
+                padding: const .all(16),
+                child: Column(
+                  mainAxisSize: .min,
+                  crossAxisAlignment: .stretch,
+                  children: [
+                    _SheetGroup(
+                      label: l10n.diary.rangeAll,
+                      icon: LucideIcons.clock,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final value in _TimeFilter.values)
+                            MChip(
+                              maxLines: 2,
+                              label: switch (value) {
+                                _TimeFilter.all => l10n.diary.rangeAll,
+                                _TimeFilter.last30 => l10n.diary.rangeLast30,
+                                _TimeFilter.thisYear =>
+                                  l10n.diary.rangeThisYear,
+                                _TimeFilter.last365 =>
+                                  l10n.diary.graphTimeLast365,
+                              },
+                              selected: _time == value,
+                              onTap: () {
+                                if (_time != value) {
+                                  apply(() => _time = value, relayout: true);
+                                }
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _SheetGroup(
+                      label: l10n.diary.graphStyle,
+                      icon: LucideIcons.chartNetwork,
+                      child: MSegmentedControl<GraphDensity>(
+                        selected: _density,
+                        options: [
+                          MSegmentOption(
+                            value: GraphDensity.sparse,
+                            label: l10n.diary.graphStyleSparse,
+                          ),
+                          MSegmentOption(
+                            value: GraphDensity.normal,
+                            label: l10n.diary.graphStyleNormal,
+                          ),
+                          MSegmentOption(
+                            value: GraphDensity.dense,
+                            label: l10n.diary.graphStyleDense,
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (_density == value) return;
+                          apply(() {
+                            _density = value;
+                            _memory.clear();
+                          }, relayout: true);
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _SheetGroup(
+                      label: l10n.diary.graphColorBy,
+                      icon: LucideIcons.palette,
+                      child: MSegmentedControl<GraphColorMode>(
+                        selected: _colorMode,
+                        options: [
+                          MSegmentOption(
+                            value: GraphColorMode.category,
+                            label: l10n.common.category,
+                          ),
+                          MSegmentOption(
+                            value: GraphColorMode.time,
+                            label: l10n.diary.graphColorByTime,
+                          ),
+                          MSegmentOption(
+                            value: GraphColorMode.plain,
+                            label: l10n.diary.graphColorByPlain,
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (_colorMode == value) return;
+                          apply(() => _colorMode = value);
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    MSwitchField(
+                      label: l10n.diary.graphShowLabels,
+                      value: _showLabels,
+                      onChanged: (v) => apply(() => _showLabels = v),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 20),
-                _SheetGroup(
-                  label: l10n.diary.graphStyle,
-                  icon: LucideIcons.chartNetwork,
-                  child: MSegmentedControl<GraphDensity>(
-                    selected: _density,
-                    options: [
-                      MSegmentOption(
-                        value: GraphDensity.sparse,
-                        label: l10n.diary.graphStyleSparse,
-                      ),
-                      MSegmentOption(
-                        value: GraphDensity.normal,
-                        label: l10n.diary.graphStyleNormal,
-                      ),
-                      MSegmentOption(
-                        value: GraphDensity.dense,
-                        label: l10n.diary.graphStyleDense,
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (_density == value) return;
-                      apply(() {
-                        _density = value;
-                        _memory.clear();
-                      }, relayout: true);
-                    },
-                  ),
-                ),
-                const SizedBox(height: 20),
-                _SheetGroup(
-                  label: l10n.diary.graphColorBy,
-                  icon: LucideIcons.palette,
-                  child: MSegmentedControl<GraphColorMode>(
-                    selected: _colorMode,
-                    options: [
-                      MSegmentOption(
-                        value: GraphColorMode.category,
-                        label: l10n.common.category,
-                      ),
-                      MSegmentOption(
-                        value: GraphColorMode.time,
-                        label: l10n.diary.graphColorByTime,
-                      ),
-                      MSegmentOption(
-                        value: GraphColorMode.plain,
-                        label: l10n.diary.graphColorByPlain,
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (_colorMode == value) return;
-                      apply(() => _colorMode = value);
-                    },
-                  ),
-                ),
-                const SizedBox(height: 20),
-                MSwitchField(
-                  label: l10n.diary.graphShowLabels,
-                  value: _showLabels,
-                  onChanged: (v) => apply(() => _showLabels = v),
-                ),
-              ],
+              ),
             ),
           );
         },

@@ -19,14 +19,13 @@ bool mapAvailable(MapTileSource? source, String tiandituKey) =>
 
 Future<void> showMapSourcePicker(BuildContext context) async {
   final current = MapTileSource.of(MoodiaryKVs.mapTileSource.get()!);
-  final picked = await MSheet.picker<MapTileSource>(
+  final picked = await MMenu.show<MapTileSource>(
     context,
-    icon: LucideIcons.layers,
-    title: context.l10n.diary.mapSource,
+    alignEnd: true,
     selected: current,
-    options: [
+    entries: [
       for (final source in MapTileSource.values)
-        MSheetOption(value: source, label: source.label),
+        MMenuEntry(value: source, label: source.label),
     ],
   );
   if (picked != null) MoodiaryKVs.mapTileSource.set(picked.name);

@@ -5,10 +5,7 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 
 class DataRepairTile extends ConsumerStatefulWidget {
-  final bool isFirst;
-  final bool isLast;
-
-  const DataRepairTile({super.key, this.isFirst = false, this.isLast = false});
+  const DataRepairTile({super.key});
 
   @override
   ConsumerState<DataRepairTile> createState() => _DataRepairTileState();
@@ -20,8 +17,6 @@ class _DataRepairTileState extends ConsumerState<DataRepairTile> {
   @override
   Widget build(BuildContext context) {
     return MListTile(
-      isFirst: widget.isFirst,
-      isLast: widget.isLast,
       leading: const Icon(LucideIcons.bandage),
       title: context.l10n.app.repairTitle,
       subtitle: context.l10n.app.repairSubtitle,

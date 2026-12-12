@@ -53,35 +53,32 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
       crossAxisAlignment: .stretch,
       children: [
         MListHeader(title: l10n.export.importSectionFile),
-        MSurface(
-          child: Column(
-            children: [
-              MListTile(
-                isFirst: true,
-                isLast: true,
-                title: l10n.export.importPickFile,
-                subtitle: _fileName ?? l10n.export.importNoFile,
-                leading: const FileTypeIcon('MD'),
-                trailing: Row(
-                  mainAxisSize: .min,
-                  children: [
-                    if (_scanning)
-                      Text(
-                        l10n.export.importScanning,
-                        style: theme.typography.bodySmall.textMuted,
-                      )
-                    else if (count != null)
-                      Text(
-                        l10n.export.importDetected(count: count),
-                        style: theme.typography.bodySmall.textMuted,
-                      ),
-                    const Icon(LucideIcons.chevronRight),
-                  ],
-                ),
-                onTap: _running || _scanning ? null : _pickFile,
+        MListGroup(
+          color: theme.colors.fillSubtle,
+          children: [
+            MListTile(
+              title: l10n.export.importPickFile,
+              subtitle: _fileName ?? l10n.export.importNoFile,
+              leading: const FileTypeIcon('MD'),
+              trailing: Row(
+                mainAxisSize: .min,
+                children: [
+                  if (_scanning)
+                    Text(
+                      l10n.export.importScanning,
+                      style: theme.typography.bodySmall.textMuted,
+                    )
+                  else if (count != null)
+                    Text(
+                      l10n.export.importDetected(count: count),
+                      style: theme.typography.bodySmall.textMuted,
+                    ),
+                  const Icon(LucideIcons.chevronRight),
+                ],
               ),
-            ],
-          ),
+              onTap: _running || _scanning ? null : _pickFile,
+            ),
+          ],
         ),
       ],
     );
@@ -107,47 +104,45 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
       children: [
         MListHeader(title: l10n.export.importSpec),
         MSurface(
-          child: Padding(
-            padding: const .fromLTRB(16, 14, 16, 16),
-            child: Column(
-              crossAxisAlignment: .stretch,
-              children: [
-                for (final (i, line) in lines.indexed) ...[
-                  if (i > 0) const SizedBox(height: 8),
-                  Row(
-                    crossAxisAlignment: .start,
-                    children: [
-                      Text('${i + 1}.', style: body),
-                      const SizedBox(width: 6),
-                      Expanded(child: Text(line, style: body)),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 14),
-                Builder(
-                  builder: (context) {
-                    final outer =
-                        MuiRadius.of(context) ??
-                        theme.containerBorderRadius(.group);
-                    final codeRadius = BorderRadius.circular(
-                      math.min(
-                        theme.radii.sm,
-                        MuiRadius.insideValue(outer.topLeft.x, 4),
-                      ),
-                    );
-                    return Container(
-                      width: double.infinity,
-                      padding: const .symmetric(horizontal: 12, vertical: 10),
-                      decoration: MuiShape.decoration(
-                        color: theme.colors.fill,
-                        borderRadius: codeRadius,
-                      ),
-                      child: Text(l10n.export.importSpecExample, style: mono),
-                    );
-                  },
+          padding: const .fromLTRB(16, 14, 16, 16),
+          child: Column(
+            crossAxisAlignment: .stretch,
+            children: [
+              for (final (i, line) in lines.indexed) ...[
+                if (i > 0) const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: .start,
+                  children: [
+                    Text('${i + 1}.', style: body),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(line, style: body)),
+                  ],
                 ),
               ],
-            ),
+              const SizedBox(height: 14),
+              Builder(
+                builder: (context) {
+                  final outer =
+                      MuiRadius.of(context) ??
+                      theme.containerBorderRadius(.group);
+                  final codeRadius = BorderRadius.circular(
+                    math.min(
+                      theme.radii.sm,
+                      MuiRadius.insideValue(outer.topLeft.x, 4),
+                    ),
+                  );
+                  return Container(
+                    width: double.infinity,
+                    padding: const .symmetric(horizontal: 12, vertical: 10),
+                    decoration: MuiShape.decoration(
+                      color: theme.colors.fill,
+                      borderRadius: codeRadius,
+                    ),
+                    child: Text(l10n.export.importSpecExample, style: mono),
+                  );
+                },
+              ),
+            ],
           ),
         ),
       ],

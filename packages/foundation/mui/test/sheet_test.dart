@@ -1,13 +1,8 @@
-import 'dart:ui' show SemanticsAction, Tristate;
-
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/overlays/action_bar.dart' show MActionBar;
 import 'package:mui/src/components/primitives/icon_disc.dart';
-import 'package:mui/src/components/primitives/option_highlight.dart';
-import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/testing.dart';
 
 final _mui = buildMuiTheme(brightness: Brightness.light);
@@ -262,41 +257,33 @@ void main() {
       },
     );
 
-    testWidgets(
-      'pointer picker and actions use narrower default width and clamp cleanly',
-      (tester) async {
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(900, 700);
-        addTearDown(tester.view.reset);
-        for (final isPicker in [true, false]) {
-          await tester.pumpWidget(
-            host(
-              (context) => isPicker
-                  ? MSheet.picker<int>(
-                      context,
-                      title: 'Choose',
-                      options: const [MSheetOption(value: 1, label: 'One')],
-                    )
-                  : MSheet.actions<int>(
-                      context,
-                      title: 'Share',
-                      options: const [MSheetOption(value: 1, label: 'PDF')],
-                    ),
-              density: const MuiDensity.pointer(),
-            ),
-          );
-          await open(tester);
-          final surface = find.byType(MSurface).last;
-          expect(tester.getSize(surface).width, 400);
-          tester.view.physicalSize = const Size(360, 700);
-          await tester.pumpAndSettle();
-          expect(tester.getSize(surface).width, 304);
-          tester.view.physicalSize = const Size(900, 700);
-          await tester.tapAt(const Offset(4, 4));
-          await tester.pumpAndSettle();
-        }
-      },
-    );
+    testWidgets('pointer sheet respects custom width and clamps cleanly', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(900, 700);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        host(
+          (context) => MSheet.show<void>(
+            context,
+            width: 400,
+            builder: (_) =>
+                const MSheetScaffold<void>(title: 'Choose', child: Text('One')),
+          ),
+          density: const MuiDensity.pointer(),
+        ),
+      );
+      await open(tester);
+      final surface = find.byType(MSurface).last;
+      expect(tester.getSize(surface).width, 400);
+      tester.view.physicalSize = const Size(360, 700);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(surface).width, 304);
+      tester.view.physicalSize = const Size(900, 700);
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+    });
 
     testWidgets(
       'pointer MSheetScaffold avoids double top padding on untitled and folded headers',
@@ -433,11 +420,13 @@ void main() {
         ),
       );
       final context = tester.element(find.text('Page'));
-      MSheet.picker<int>(
+      MSheet.show<void>(
         context,
-        title: 'Mode',
-        cancelLabel: 'Cancel',
-        options: const [MSheetOption(value: 1, label: 'One')],
+        builder: (_) => const MSheetScaffold<void>(
+          title: 'Mode',
+          actions: [MAction(label: 'Cancel', role: .cancel)],
+          child: Text('One'),
+        ),
       ).ignore();
       await tester.pumpAndSettle();
       final panel = tester.getRect(
@@ -486,333 +475,6 @@ void main() {
     });
   });
 
-  group('无障碍', () {
-    testWidgets('选中的选项行带 isSelected 标志', (tester) async {
-      final handle = tester.ensureSemantics();
-      await tester.pumpWidget(
-        host(
-          (context) => MSheet.picker<int>(
-            context,
-            title: '同步方式',
-            selected: 1,
-            options: const [
-              MSheetOption(value: 1, label: 'WebDAV'),
-              MSheetOption(value: 2, label: 'S3 / MinIO'),
-            ],
-          ),
-        ),
-      );
-      await open(tester);
-
-      for (final (label, selected) in [
-        ('WebDAV', true),
-        ('S3 / MinIO', false),
-      ]) {
-        final node = tester.getSemantics(find.text(label));
-        expect(find.semantics.byLabel(label).evaluate().single.id, node.id);
-        expect(node.flagsCollection.isSelected == .isTrue, selected);
-        expect(node.flagsCollection.isChecked == .isTrue, selected);
-        expect(node.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
-        expect(node.flagsCollection.isButton, isFalse);
-      }
-      tester.semantics.tap(find.semantics.byLabel('WebDAV'));
-      await tester.pumpAndSettle();
-      expect(find.text('同步方式'), findsNothing);
-      handle.dispose();
-    });
-  });
-
-  for (final optionEnabled in [false, true]) {
-    for (final hasCallback in [false, true]) {
-      testWidgets('option enabled=$optionEnabled, callback=$hasCallback', (
-        tester,
-      ) async {
-        final enabled = optionEnabled && hasCallback;
-        var taps = 0;
-        await tester.pumpWidget(
-          MuiTestApp(
-            home: Center(
-              child: MSheetOptionTile<int>(
-                option: MSheetOption(
-                  value: 1,
-                  label: 'Option',
-                  enabled: optionEnabled,
-                ),
-                selected: true,
-                onTap: hasCallback ? () => taps++ : null,
-              ),
-            ),
-          ),
-        );
-        final label = find.text('Option');
-        final node = tester.getSemantics(label);
-        expect(
-          node.flagsCollection.isEnabled,
-          enabled ? Tristate.isTrue : Tristate.isFalse,
-        );
-        expect(node.getSemanticsData().hasAction(SemanticsAction.tap), enabled);
-        final opacity = tester.widget<Opacity>(
-          find
-              .ancestor(
-                of: find.byType(MListTile),
-                matching: find.byType(Opacity),
-              )
-              .first,
-        );
-        expect(
-          opacity.opacity,
-          enabled ? 1 : tester.element(label).theme.states.disabledOpacity,
-        );
-        expect(
-          tester.widget<Icon>(find.byIcon(LucideIcons.check)).color,
-          tester.element(label).theme.colors.accentText,
-        );
-        await tester.tap(label);
-        expect(taps, enabled ? 1 : 0);
-      });
-    }
-  }
-
-  testWidgets(
-    'picker switches one solid highlight between mouse and keyboard',
-    (tester) async {
-      await tester.pumpWidget(
-        MuiTestApp(
-          accent: MuiAccent.blue,
-          home: MSheetScaffold<void>(
-            child: Column(
-              mainAxisSize: .min,
-              children: [
-                for (final value in [1, 2])
-                  MSheetOptionTile<int>(
-                    option: MSheetOption(
-                      value: value,
-                      label: 'Option $value',
-                      subtitle: 'Detail $value',
-                      leading: const Icon(LucideIcons.cloud),
-                    ),
-                    selected: value == 1,
-                    onTap: () {},
-                  ),
-              ],
-            ),
-          ),
-        ),
-      );
-      final first = find.text('Option 1');
-      final colors = tester.element(first).theme.colors;
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer();
-      addTearDown(mouse.removePointer);
-      await mouse.moveTo(tester.getCenter(first));
-      await tester.pumpAndSettle();
-      void expectHighlight(int value) {
-        for (final i in [1, 2]) {
-          final label = find.text('Option $i');
-          final ink = tester.widget<MInkWell>(
-            find.ancestor(of: label, matching: find.byType(MInkWell)).first,
-          );
-          expect(ink.backgroundColor, i == value ? colors.accent : isNull);
-          expect(
-            tester.widget<Text>(label).style?.color,
-            i == value ? colors.onAccent : colors.text,
-          );
-          expect(
-            tester.widget<Text>(find.text('Detail $i')).style?.color,
-            i == value ? colors.onAccent : colors.textMuted,
-          );
-          final icon = find.descendant(
-            of: find.widgetWithText(MListTile, 'Option $i'),
-            matching: find.byIcon(LucideIcons.cloud),
-          );
-          expect(
-            IconTheme.of(tester.element(icon)).color,
-            i == value ? colors.onAccent : colors.textMuted,
-          );
-        }
-        expect(
-          tester.widget<Icon>(find.byIcon(LucideIcons.check)).color,
-          value == 1 ? colors.onAccent : colors.accentText,
-        );
-      }
-
-      expectHighlight(1);
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pumpAndSettle();
-      expectHighlight(2);
-      await mouse.moveBy(const Offset(1, 0));
-      await tester.pumpAndSettle();
-      expectHighlight(1);
-    },
-  );
-
-  for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
-    testWidgets('${key.keyLabel} activates the hovered option after Tab', (
-      tester,
-    ) async {
-      final activations = <int>[];
-      await tester.pumpWidget(
-        MuiTestApp(
-          accent: MuiAccent.blue,
-          home: Column(
-            children: [
-              for (final value in [1, 2])
-                MSheetOptionTile<int>(
-                  option: MSheetOption(value: value, label: 'Option $value'),
-                  onTap: () => activations.add(value),
-                ),
-            ],
-          ),
-        ),
-      );
-      final first = find.text('Option 1');
-      final second = find.text('Option 2');
-      final accent = tester.element(first).theme.colors.accent;
-      Color? fill(Finder label) => tester
-          .widget<MInkWell>(
-            find.ancestor(of: label, matching: find.byType(MInkWell)).first,
-          )
-          .backgroundColor;
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pumpAndSettle();
-      expect(fill(first), accent);
-      expect(fill(second), isNull);
-
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer();
-      addTearDown(mouse.removePointer);
-      await mouse.moveTo(tester.getCenter(second));
-      await tester.pumpAndSettle();
-      expect(fill(first), isNull);
-      expect(fill(second), accent);
-
-      await tester.sendKeyEvent(key);
-      await tester.pumpAndSettle();
-      expect(activations, [2]);
-      expect(fill(first), isNull);
-      expect(fill(second), accent);
-    });
-  }
-
-  group('MSheet.picker', () {
-    testWidgets('点中选项即返回其值，取消返回 null', (tester) async {
-      int? picked = -1;
-      await tester.pumpWidget(
-        host((context) async {
-          picked = await MSheet.picker<int>(
-            context,
-            title: '同步方式',
-            selected: 1,
-            options: const [
-              MSheetOption(value: 1, label: 'WebDAV'),
-              MSheetOption(value: 2, label: 'S3 / MinIO'),
-            ],
-          );
-        }),
-      );
-
-      await open(tester);
-      await tester.tap(find.text('S3 / MinIO'));
-      await tester.pumpAndSettle();
-      expect(picked, 2);
-
-      await open(tester);
-      await tester.tap(find.text('取消'));
-      await tester.pumpAndSettle();
-      expect(picked, isNull);
-    });
-
-    testWidgets('enabled: false 的选项点不动', (tester) async {
-      int? picked;
-      await tester.pumpWidget(
-        host((context) async {
-          picked = await MSheet.picker<int>(
-            context,
-            title: '同步方式',
-            options: const [
-              MSheetOption(value: 1, label: 'WebDAV', enabled: false),
-            ],
-          );
-        }),
-      );
-      await open(tester);
-      await tester.tap(find.text('WebDAV'));
-      await tester.pumpAndSettle();
-      expect(find.text('同步方式'), findsOneWidget);
-      expect(picked, isNull);
-    });
-  });
-
-  testWidgets('picker options form one group with a mark on every row', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      host(
-        (context) => MSheet.picker<int>(
-          context,
-          title: 'Theme',
-          selected: 2,
-          options: const [
-            MSheetOption(value: 1, label: 'System'),
-            MSheetOption(value: 2, label: 'Light'),
-            MSheetOption(value: 3, label: 'Dark'),
-          ],
-        ),
-      ),
-    );
-    await open(tester);
-    expect(find.byType(MListGroup), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(MListGroup),
-        matching: find.byType(MListDivider),
-      ),
-      findsNWidgets(2),
-    );
-    final marks = tester
-        .widgetList<OptionMark>(find.byType(OptionMark))
-        .map((mark) => mark.selected);
-    expect(marks, [false, true, false]);
-    final group = tester.widget<ColoredBox>(
-      find
-          .descendant(
-            of: find.byType(MListGroup),
-            matching: find.byType(ColoredBox),
-          )
-          .first,
-    );
-    expect(group.color, radixGray.light.alpha[2]);
-  });
-
-  testWidgets('action rows carry no mark and read as buttons', (tester) async {
-    final semantics = tester.ensureSemantics();
-    String? picked;
-    await tester.pumpWidget(
-      host((context) async {
-        picked = await MSheet.actions<String>(
-          context,
-          title: 'Share as',
-          options: const [
-            MSheetOption(value: 'image', label: 'Image'),
-            MSheetOption(value: 'pdf', label: 'PDF'),
-          ],
-        );
-      }),
-    );
-    await open(tester);
-    expect(find.byType(MListGroup), findsOneWidget);
-    expect(find.byType(OptionMark), findsNothing);
-    expect(
-      tester.getSemantics(find.text('PDF')),
-      isSemantics(isButton: true, isInMutuallyExclusiveGroup: false),
-    );
-    await tester.tap(find.text('PDF'));
-    await tester.pumpAndSettle();
-    expect(picked, 'pdf');
-    semantics.dispose();
-  });
-
   testWidgets('pointer sheets show the header icon without a disc', (
     tester,
   ) async {
@@ -827,11 +489,13 @@ void main() {
             body: Builder(
               builder: (context) => MButton(
                 label: 'open',
-                onPressed: () => MSheet.actions<int>(
+                onPressed: () => MSheet.show<void>(
                   context,
-                  title: 'Share as',
-                  icon: LucideIcons.share2,
-                  options: const [MSheetOption(value: 1, label: 'PDF')],
+                  builder: (_) => const MSheetScaffold<void>(
+                    title: 'Share as',
+                    icon: LucideIcons.share2,
+                    child: Text('PDF'),
+                  ),
                 ),
               ),
             ),
@@ -845,36 +509,6 @@ void main() {
       await tester.tapAt(const Offset(4, 300));
       await tester.pumpAndSettle();
     }
-  });
-
-  testWidgets('option leading replaces icon; icon remains the fallback', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      host(
-        (context) => MSheet.picker<int>(
-          context,
-          title: 'Options',
-          options: const [
-            MSheetOption(
-              value: 1,
-              label: 'Custom',
-              icon: LucideIcons.sun,
-              leading: SizedBox(
-                key: ValueKey('leading'),
-                width: 24,
-                height: 24,
-              ),
-            ),
-            MSheetOption(value: 2, label: 'Icon', icon: LucideIcons.moon),
-          ],
-        ),
-      ),
-    );
-    await open(tester);
-    expect(find.byKey(const ValueKey('leading')), findsOneWidget);
-    expect(find.byIcon(LucideIcons.sun), findsNothing);
-    expect(find.byIcon(LucideIcons.moon), findsOneWidget);
   });
 
   testWidgets(

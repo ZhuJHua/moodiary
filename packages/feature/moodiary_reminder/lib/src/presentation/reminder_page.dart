@@ -167,43 +167,24 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
             MSliverSettingGroup(
               title: l10n.reminder.notifications,
               children: [
-                MListTile(
+                MListTile.select<ReminderTapAction>(
                   title: l10n.reminder.tapAction,
                   leading: const Icon(LucideIcons.mousePointerClick),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        state.tapAction == ReminderTapAction.openApp
-                            ? l10n.reminder.openApp
-                            : l10n.reminder.newDiary,
-                        style: theme.typography.bodyMedium.withColor(
-                          theme.colors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(LucideIcons.chevronRight, size: 20),
-                    ],
-                  ),
-                  onTap: () => _run(() async {
-                    final picked = await MSheet.picker<ReminderTapAction>(
-                      context,
-                      icon: LucideIcons.mousePointerClick,
-                      title: l10n.reminder.tapAction,
-                      selected: state.tapAction,
-                      options: [
-                        MSheetOption(
-                          value: ReminderTapAction.openApp,
-                          label: l10n.reminder.openApp,
-                        ),
-                        MSheetOption(
-                          value: ReminderTapAction.newDiary,
-                          label: l10n.reminder.newDiary,
-                        ),
-                      ],
-                    );
-                    if (picked != null) _service.setTapAction(picked);
-                  }),
+                  value: state.tapAction,
+                  options: [
+                    MSelectOption(
+                      value: ReminderTapAction.openApp,
+                      label: l10n.reminder.openApp,
+                    ),
+                    MSelectOption(
+                      value: ReminderTapAction.newDiary,
+                      label: l10n.reminder.newDiary,
+                    ),
+                  ],
+                  onChanged: _busy
+                      ? null
+                      : (picked) =>
+                            _run(() async => _service.setTapAction(picked)),
                 ),
                 MListTile(
                   title: l10n.reminder.test,

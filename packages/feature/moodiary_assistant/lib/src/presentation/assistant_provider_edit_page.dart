@@ -344,32 +344,30 @@ class _AssistantProviderEditPageState
         _LabeledField(
           label: l10n.assistant.modelProviderDefaultModel,
           child: MSurface(
+            padding: const .symmetric(horizontal: 12, vertical: 14),
             onTap: _pickDefaultModel,
-            child: Padding(
-              padding: const .symmetric(horizontal: 12, vertical: 14),
-              child: Row(
-                children: [
-                  Icon(LucideIcons.cpu, size: 20, color: scheme.textMuted),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      _defaultModel.isEmpty
-                          ? l10n.assistant.modelProviderNeedModel
-                          : _defaultModel,
-                      maxLines: 1,
-                      overflow: .ellipsis,
-                      style: _defaultModel.isEmpty
-                          ? context.theme.typography.bodyMedium.textMuted
-                          : context.theme.typography.bodyMedium.text,
-                    ),
+            child: Row(
+              children: [
+                Icon(LucideIcons.cpu, size: 20, color: scheme.textMuted),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _defaultModel.isEmpty
+                        ? l10n.assistant.modelProviderNeedModel
+                        : _defaultModel,
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: _defaultModel.isEmpty
+                        ? context.theme.typography.bodyMedium.textMuted
+                        : context.theme.typography.bodyMedium.text,
                   ),
-                  Icon(
-                    LucideIcons.chevronRight,
-                    size: 18,
-                    color: scheme.textMuted,
-                  ),
-                ],
-              ),
+                ),
+                Icon(
+                  LucideIcons.chevronRight,
+                  size: 18,
+                  color: scheme.textMuted,
+                ),
+              ],
             ),
           ),
         ),

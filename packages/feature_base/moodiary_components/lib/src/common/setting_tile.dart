@@ -8,8 +8,6 @@ class SettingInputTile extends StatelessWidget {
     this.subtitle,
     this.leading,
     this.onValue,
-    this.isFirst = false,
-    this.isLast = false,
     this.hintText,
     this.obscureText = false,
   });
@@ -22,10 +20,6 @@ class SettingInputTile extends StatelessWidget {
 
   final Widget? leading;
 
-  final bool isFirst;
-
-  final bool isLast;
-
   final void Function(String value)? onValue;
 
   final String? hintText;
@@ -34,11 +28,8 @@ class SettingInputTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
     final hasValue = value.trim().isNotEmpty;
     return MListTile(
-      isFirst: isFirst,
-      isLast: isLast,
       title: title,
       leading: leading,
       subtitle:
@@ -46,12 +37,8 @@ class SettingInputTile extends StatelessWidget {
           (hasValue
               ? context.muiL10n.configured
               : context.muiL10n.notConfigured),
-      trailing: MIconButton(
-        tone: .filled,
-        tooltip: context.muiL10n.input,
-        icon: Icon(LucideIcons.squarePen, color: scheme.onAccent),
-        onPressed: () => _showInputDialog(context),
-      ),
+      trailing: const Icon(LucideIcons.chevronRight),
+      onTap: () => _showInputDialog(context),
     );
   }
 

@@ -195,13 +195,6 @@ class _ToolSectionState extends State<_ToolSection> {
   AssistantPermissionMode get _mode =>
       AssistantPermissionMode.fromId(MoodiaryKVs.assistantPermissionMode.get());
 
-  Future<void> _pickMode() async {
-    final mode = await showPermissionModePicker(context, selected: _mode);
-    if (mode == null) return;
-    MoodiaryKVs.assistantPermissionMode.set(mode.id);
-    if (mounted) setState(() {});
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -210,12 +203,22 @@ class _ToolSectionState extends State<_ToolSection> {
         MSliverSettingGroup(
           title: l10n.assistant.tool,
           children: [
-            MListTile(
+            MListTile.select<AssistantPermissionMode>(
               title: l10n.assistant.permissionTitle,
-              subtitle: permissionModeLabel(l10n, _mode),
               leading: const Icon(LucideIcons.shieldCheck),
-              trailing: const Icon(LucideIcons.chevronRight),
-              onTap: _pickMode,
+              value: _mode,
+              options: [
+                for (final mode in AssistantPermissionMode.values)
+                  MSelectOption(
+                    value: mode,
+                    label: permissionModeLabel(l10n, mode),
+                    subtitle: permissionModeDescription(l10n, mode),
+                  ),
+              ],
+              onChanged: (mode) {
+                MoodiaryKVs.assistantPermissionMode.set(mode.id);
+                setState(() {});
+              },
             ),
             for (final tool in AssistantTool.values) _toolTile(context, tool),
           ],

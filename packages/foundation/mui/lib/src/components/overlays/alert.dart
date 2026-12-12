@@ -67,7 +67,7 @@ abstract final class MAlert {
   }) {
     assert(
       actions.length <= 2,
-      'MAlert supports at most 2 actions; use MSheet.picker for option lists '
+      'MAlert supports at most 2 actions; use MSelect or MMenu for option lists '
       'or showCloseButton for a dismissible two-choice dialog.',
     );
     return _push<T>(

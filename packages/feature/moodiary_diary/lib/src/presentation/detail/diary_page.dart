@@ -741,11 +741,15 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
                             .push(context),
                   ),
                 ),
-                MIconButton(
-                  tooltip: context.l10n.diary.share,
-                  icon: const Icon(LucideIcons.share),
-                  onPressed: () =>
-                      ref.read(diaryShareHandlerProvider)(context, diary.id),
+                Builder(
+                  builder: (buttonContext) => MIconButton(
+                    tooltip: context.l10n.diary.share,
+                    icon: const Icon(LucideIcons.share),
+                    onPressed: () => ref.read(diaryShareHandlerProvider)(
+                      buttonContext,
+                      diary.id,
+                    ),
+                  ),
                 ),
               ],
               if (headings.isNotEmpty)

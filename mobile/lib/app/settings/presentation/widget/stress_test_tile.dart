@@ -11,10 +11,7 @@ import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
 class StressTestTile extends ConsumerStatefulWidget {
-  final bool isFirst;
-  final bool isLast;
-
-  const StressTestTile({super.key, this.isFirst = false, this.isLast = false});
+  const StressTestTile({super.key});
 
   @override
   ConsumerState<StressTestTile> createState() => _StressTestTileState();
@@ -35,8 +32,6 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
   @override
   Widget build(BuildContext context) {
     return MListTile(
-      isFirst: widget.isFirst,
-      isLast: widget.isLast,
       leading: const Icon(LucideIcons.gauge),
       title: context.l10n.app.stressTitle,
       subtitle: context.l10n.app.stressSubtitle,

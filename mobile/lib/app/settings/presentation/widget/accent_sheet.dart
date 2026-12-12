@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -47,18 +48,8 @@ extension AccentLabel on MuiAccent {
 class AccentSheet extends ConsumerStatefulWidget {
   const AccentSheet({super.key});
 
-  static Future<void> show(BuildContext context) async {
-    final accent = await MSheet.show<MuiAccent>(
-      context,
-      builder: (_) => const AccentSheet(),
-    );
-    if (accent == null || !context.mounted) return;
-    MoodiaryKVs.themeAccent.set(accent.name);
-    await ProviderScope.containerOf(
-      context,
-      listen: false,
-    ).read(appSettingsControllerProvider.notifier).bumpTheme();
-  }
+  static Future<void> show(BuildContext context) =>
+      MSheet.show<void>(context, builder: (_) => const AccentSheet());
 
   @override
   ConsumerState<AccentSheet> createState() => _AccentSheetState();
@@ -104,6 +95,12 @@ class _AccentSheetState extends ConsumerState<AccentSheet> {
     }
   }
 
+  void _select(MuiAccent accent) {
+    if (MoodiaryKVs.themeAccent.get() == accent.name) return;
+    MoodiaryKVs.themeAccent.set(accent.name);
+    unawaited(ref.read(appSettingsControllerProvider.notifier).bumpTheme());
+  }
+
   @override
   Widget build(BuildContext context) {
     final selected = watchAccent(ref);
@@ -111,11 +108,11 @@ class _AccentSheetState extends ConsumerState<AccentSheet> {
       for (final accent in MuiAccent.values) accent.swatch: accent,
     };
     final swatches = presets.keys.toList();
-    return MSheetScaffold<MuiAccent>(
+    return MSheetScaffold<void>(
       icon: LucideIcons.palette,
       title: context.l10n.app.accentTitle,
       subtitle: selected.label(context),
-      actions: [MAction(label: context.muiL10n.cancel, role: .cancel)],
+      actions: [MAction(label: context.muiL10n.close, role: .cancel)],
       child: LayoutBuilder(
         builder: (context, constraints) {
           const spacing = 8.0;
@@ -161,8 +158,7 @@ class _AccentSheetState extends ConsumerState<AccentSheet> {
                     handleArrows: false,
                     selected: selected.swatch,
                     labelFor: (color) => presets[color]!.label(context),
-                    onSelected: (color) =>
-                        Navigator.of(context).pop(presets[color]!),
+                    onSelected: (color) => _select(presets[color]!),
                   ),
               ],
             ),

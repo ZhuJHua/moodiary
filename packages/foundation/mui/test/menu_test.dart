@@ -310,18 +310,18 @@ void main() {
             .backgroundColor;
         await mouse.moveTo(tester.getCenter(find.text('First')));
         await tester.pumpAndSettle();
-        expect(background('First'), colors.accent);
+        expect(background('First'), colors.fillHover);
         expect(
           tester.widget<Text>(find.text('First')).style?.color,
-          colors.onAccent,
+          colors.text,
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.end);
         await tester.pumpAndSettle();
         expect(background('First'), MColors.transparent);
-        expect(background('Last'), colors.accent);
+        expect(background('Last'), colors.fillHover);
         await mouse.moveTo(tester.getCenter(find.text('More')));
         await tester.pump();
-        expect(background('More'), colors.accent);
+        expect(background('More'), colors.fillHover);
         expect(background('Last'), MColors.transparent);
         await tester.pump(const Duration(milliseconds: 200));
         await tester.pumpAndSettle();
@@ -407,8 +407,8 @@ void main() {
   });
 
   for (final (left, top, expected) in [
-    (264.0, 180.0, const Rect.fromLTWH(220, 226, 168, 52)),
-    (32.0, 760.0, const Rect.fromLTWH(32, 636, 168, 52)),
+    (264.0, 180.0, const Rect.fromLTWH(192, 226, 196, 56)),
+    (32.0, 760.0, const Rect.fromLTWH(32, 632, 196, 56)),
   ]) {
     testWidgets('touch menu placement for anchor at ($left, $top)', (
       tester,
@@ -547,21 +547,23 @@ void main() {
             .first;
         expect(
           tester.widget<MInkWell>(row).backgroundColor,
-          colors.danger.solid,
+          colors.danger.subtle,
         );
         final labels = tester.widgetList<Text>(
           find.descendant(of: row, matching: find.byType(Text)),
         );
         expect(labels.map((text) => text.style?.color), [
-          colors.danger.onSolid,
-          colors.danger.onSolid,
+          colors.danger.text,
+          colors.textMuted,
         ]);
-        for (final icon in [LucideIcons.trash2, LucideIcons.check]) {
-          expect(
-            tester.widget<Icon>(find.byIcon(icon)).color,
-            colors.danger.onSolid,
-          );
-        }
+        expect(
+          tester.widget<Icon>(find.byIcon(LucideIcons.trash2)).color,
+          colors.danger.text,
+        );
+        expect(
+          tester.widget<Icon>(find.byIcon(LucideIcons.check)).color,
+          colors.accentText,
+        );
         await tester.sendKeyEvent(LogicalKeyboardKey.end);
         await tester.pumpAndSettle();
         expect(tester.widget<Text>(label).style?.color, colors.danger.text);
@@ -576,7 +578,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           tester.widget<MInkWell>(row).backgroundColor,
-          colors.danger.solid,
+          colors.danger.subtle,
         );
         expect(
           tester.widget<Text>(find.text('Keep')).style?.color,
@@ -701,7 +703,8 @@ void main() {
         void expectActive(int index) {
           final active = find.byWidgetPredicate(
             (widget) =>
-                widget is MInkWell && widget.backgroundColor == colors.accent,
+                widget is MInkWell &&
+                widget.backgroundColor == colors.fillHover,
           );
           expect(active, findsOneWidget);
           expect(
@@ -1098,4 +1101,145 @@ void main() {
     await tester.pumpAndSettle();
     expect(await result, isNull);
   });
+
+  testWidgets(
+    'MMenuHeader renders section captions, skips empty sections, and is skipped by arrows',
+    (tester) async {
+      await tester.pumpWidget(
+        const MuiTestApp(
+          density: MuiDensity.pointer(),
+          home: Center(child: Text('anchor')),
+        ),
+      );
+      final result = MMenu.show<int>(
+        tester.element(find.text('anchor')),
+        entries: const [
+          MMenuHeader('Empty Top'),
+          MMenuDivider(),
+          MMenuHeader('View'),
+          MMenuEntry(value: 1, label: 'Timeline'),
+          MMenuEntry(value: 2, label: 'Feed'),
+          MMenuDivider(),
+          MMenuHeader('Sort'),
+          MMenuEntry(value: 3, label: 'Newest'),
+          MMenuDivider(),
+          MMenuHeader('Empty Bottom'),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Empty Top'), findsNothing);
+      expect(find.text('Empty Bottom'), findsNothing);
+      expect(find.text('View'), findsOneWidget);
+      expect(find.text('Sort'), findsOneWidget);
+
+      bool focused(String label) =>
+          Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
+
+      expect(focused('Timeline'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(focused('Feed'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(focused('Newest'), isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(await result, 3);
+    },
+  );
+
+  testWidgets(
+    'MMenu.showBuilder keeps menu open on closeOnSelect: false and rebuilds dynamic groups',
+    (tester) async {
+      var mode = 'timeline';
+      var sort = 'newest';
+      await tester.pumpWidget(
+        const MuiTestApp(home: Center(child: Text('anchor'))),
+      );
+
+      final closed = MMenu.showBuilder<void>(
+        tester.element(find.text('anchor')),
+        alignEnd: true,
+        builder: (context, rebuild) => [
+          const MMenuHeader('View'),
+          MMenuEntry<void>(
+            value: null,
+            label: 'Timeline',
+            selected: mode == 'timeline',
+            closeOnSelect: false,
+            onSelected: () {
+              mode = 'timeline';
+              if (sort == 'edited') sort = 'newest';
+              rebuild();
+            },
+          ),
+          MMenuEntry<void>(
+            value: null,
+            label: 'Feed',
+            selected: mode == 'feed',
+            closeOnSelect: false,
+            onSelected: () {
+              mode = 'feed';
+              rebuild();
+            },
+          ),
+          const MMenuDivider(),
+          const MMenuHeader('Sort'),
+          MMenuEntry<void>(
+            value: null,
+            label: 'Newest',
+            selected: sort == 'newest',
+            closeOnSelect: false,
+            onSelected: () {
+              sort = 'newest';
+              rebuild();
+            },
+          ),
+          if (mode == 'feed')
+            MMenuEntry<void>(
+              value: null,
+              label: 'Recently edited',
+              selected: sort == 'edited',
+              closeOnSelect: false,
+              onSelected: () {
+                sort = 'edited';
+                rebuild();
+              },
+            ),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      // Two checkmarks (one per group), feed-only option hidden initially.
+      expect(find.byIcon(LucideIcons.check), findsNWidgets(2));
+      expect(find.text('Recently edited'), findsNothing);
+
+      // Tapping Feed keeps menu open and appends dynamic option.
+      await tester.tap(find.text('Feed'));
+      await tester.pumpAndSettle();
+      expect(mode, 'feed');
+      expect(find.text('Recently edited'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.check), findsNWidgets(2));
+
+      // Tapping dynamic option updates selection without dismissing.
+      await tester.tap(find.text('Recently edited'));
+      await tester.pumpAndSettle();
+      expect(sort, 'edited');
+      expect(find.text('Timeline'), findsOneWidget);
+
+      // Switching back shrinks entries cleanly.
+      await tester.tap(find.text('Timeline'));
+      await tester.pumpAndSettle();
+      expect(sort, 'newest');
+      expect(find.text('Recently edited'), findsNothing);
+
+      // Dismiss by tapping outside.
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.text('Timeline'), findsNothing);
+      await closed;
+    },
+  );
 }

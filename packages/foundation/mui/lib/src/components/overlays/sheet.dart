@@ -3,14 +3,12 @@ import 'package:mui/mui.dart';
 import 'package:mui/src/components/overlays/action_bar.dart' show MActionBar;
 import 'package:mui/src/components/overlays/dialog_presentation.dart';
 import 'package:mui/src/components/primitives/icon_disc.dart';
-import 'package:mui/src/components/primitives/option_highlight.dart';
 import 'package:mui/src/foundation/back_gesture.dart';
 
 part 'sheet_routes.dart';
 part 'sheet_scroll.dart';
 
 const double _kSheetDefaultWidth = 560;
-const double _kSheetOptionsWidth = 400;
 const double _kSheetActionHeight = 52;
 const double _kSheetActionGap = 12;
 const double _kSheetPadding = 20;
@@ -115,174 +113,6 @@ abstract final class MSheet {
           ),
         );
       },
-    );
-  }
-
-  /// A choice list: every row carries a select mark and [selected] is marked.
-  static Future<T?> picker<T>(
-    BuildContext context, {
-    required String title,
-    String? subtitle,
-    IconData? icon,
-    required List<MSheetOption<T>> options,
-    T? selected,
-    String? cancelLabel,
-    Widget? footer,
-  }) => _options<T>(
-    context,
-    title: title,
-    subtitle: subtitle,
-    icon: icon,
-    options: options,
-    selectedOf: (option) => option.value == selected,
-    cancelLabel: cancelLabel,
-    footer: footer,
-  );
-
-  /// An action list (share as, open with): plain rows, no select marks.
-  static Future<T?> actions<T>(
-    BuildContext context, {
-    required String title,
-    String? subtitle,
-    IconData? icon,
-    required List<MSheetOption<T>> options,
-    String? cancelLabel,
-    Widget? footer,
-  }) => _options<T>(
-    context,
-    title: title,
-    subtitle: subtitle,
-    icon: icon,
-    options: options,
-    selectedOf: (_) => null,
-    cancelLabel: cancelLabel,
-    footer: footer,
-  );
-
-  static Future<T?> _options<T>(
-    BuildContext context, {
-    required String title,
-    required String? subtitle,
-    required IconData? icon,
-    required List<MSheetOption<T>> options,
-    required bool? Function(MSheetOption<T>) selectedOf,
-    required String? cancelLabel,
-    required Widget? footer,
-  }) {
-    return MSheet.show<T>(
-      context,
-      width: _kSheetOptionsWidth,
-      builder: (sheetContext) => MSheetScaffold<T>(
-        title: title,
-        subtitle: subtitle,
-        icon: icon,
-        actions: [
-          MAction(
-            label: cancelLabel ?? sheetContext.muiL10n.cancel,
-            role: .cancel,
-          ),
-        ],
-        child: Column(
-          crossAxisAlignment: .stretch,
-          mainAxisSize: .min,
-          children: [
-            MListGroup(
-              children: [
-                for (final option in options)
-                  MSheetOptionTile<T>(
-                    option: option,
-                    selected: selectedOf(option),
-                    onTap: () => Navigator.of(sheetContext).pop(option.value),
-                  ),
-              ],
-            ),
-            ?footer,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class MSheetOption<T> {
-  final T value;
-  final String label;
-  final String? subtitle;
-  final IconData? icon;
-  final Widget? leading;
-  final bool enabled;
-
-  const MSheetOption({
-    required this.value,
-    required this.label,
-    this.subtitle,
-    this.icon,
-    this.leading,
-    this.enabled = true,
-  });
-}
-
-class MSheetOptionTile<T> extends StatefulWidget {
-  final MSheetOption<T> option;
-
-  /// Whether this choice is the current one; null makes a plain action row
-  /// with no select mark.
-  final bool? selected;
-  final VoidCallback? onTap;
-
-  const MSheetOptionTile({
-    super.key,
-    required this.option,
-    this.selected,
-    this.onTap,
-  });
-
-  @override
-  State<MSheetOptionTile<T>> createState() => _MSheetOptionTileState<T>();
-}
-
-class _MSheetOptionTileState<T> extends State<MSheetOptionTile<T>> {
-  final _focus = FocusNode();
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.theme;
-    final option = widget.option;
-    final enabled = option.enabled && widget.onTap != null;
-    final leading =
-        option.leading ??
-        (option.icon == null ? null : Icon(option.icon, size: 20));
-    final selected = widget.selected;
-    final choice = selected != null;
-    return MergeSemantics(
-      child: Semantics(
-        selected: selected,
-        checked: selected,
-        inMutuallyExclusiveGroup: choice ? true : null,
-        enabled: enabled,
-        child: Opacity(
-          opacity: enabled ? 1 : theme.states.disabledOpacity,
-          child: OptionHighlight(
-            enabled: enabled,
-            focusNode: _focus,
-            child: MListTile(
-              focusNode: _focus,
-              semanticButton: !choice,
-              leading: leading,
-              title: option.label,
-              subtitle: option.subtitle,
-              onTap: enabled ? widget.onTap : null,
-              trailing: choice ? OptionMark(selected: selected) : null,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

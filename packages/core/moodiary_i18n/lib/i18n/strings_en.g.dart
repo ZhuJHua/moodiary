@@ -670,6 +670,7 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get searchHistory => 'Search history';
 	@override String get searchHistoryClear => 'Clear';
 	@override String get searchHistoryEmpty => 'No search history yet';
+	@override String get viewModeTitle => 'View';
 	@override String get viewModeTimeline => 'Timeline';
 	@override String get viewModeFeed => 'Feed';
 	@override String get linkNotFound => 'Diary not found or deleted';

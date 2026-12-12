@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,12 +7,11 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_lock/moodiary_lock.dart';
 import 'package:moodiary_mcp/moodiary_mcp.dart';
+import 'package:moodiary_mobile/app/locale.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/accent_sheet.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/data_repair_tile.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/image_optimize_tile.dart';
-import 'package:moodiary_mobile/app/settings/presentation/widget/language_dialog.dart';
 import 'package:moodiary_mobile/app/settings/presentation/widget/mood_palette_sheet.dart';
-import 'package:moodiary_mobile/app/settings/presentation/widget/theme_mode_dialog.dart';
 import 'package:moodiary_mobile/app/settings/setting_routes.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
@@ -135,20 +135,45 @@ class _DisplaySection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.app.sectionDisplay,
       children: [
-        MListTile(
+        MListTile.select<MThemeMode>(
           title: context.l10n.app.themeMode,
           leading: _lead(context, LucideIcons.contrast),
-          trailing: _value(context, switch (mode) {
-            .system => context.l10n.app.themeModeSystem,
-            .light => context.l10n.app.themeModeLight,
-            .dark => context.l10n.app.themeModeDark,
-          }),
-          onTap: () => ThemeModeDialog.show(context),
+          value: mode,
+          options: [
+            MSelectOption(
+              value: .system,
+              label: context.l10n.app.themeModeSystem,
+            ),
+            MSelectOption(
+              value: .light,
+              label: context.l10n.app.themeModeLight,
+            ),
+            MSelectOption(value: .dark, label: context.l10n.app.themeModeDark),
+          ],
+          onChanged: ref
+              .read(appSettingsControllerProvider.notifier)
+              .setThemeMode,
         ),
         MListTile(
           title: context.l10n.app.accentTitle,
           leading: _lead(context, LucideIcons.palette),
-          subtitle: accent.label(context),
+          trailing: Row(
+            mainAxisSize: .min,
+            spacing: 8,
+            children: [
+              Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: context.theme.colors.accent,
+                  shape: .circle,
+                  border: .all(color: context.theme.colors.border),
+                ),
+              ),
+              _value(context, accent.label(context)),
+              _chevron(context),
+            ],
+          ),
           onTap: () => AccentSheet.show(context),
         ),
         MListTile(
@@ -240,11 +265,18 @@ class _MoreSection extends ConsumerWidget {
           trailing: _chevron(context),
           onTap: () => _openSetting(context, const AboutRoute()),
         ),
-        MListTile(
+        MListTile.select<Language>(
           title: context.l10n.app.language,
           leading: _lead(context, LucideIcons.languages),
-          trailing: _value(context, lang.label(context)),
-          onTap: () => LanguageDialog.show(context),
+          value: lang,
+          options: [
+            for (final language in Language.values)
+              MSelectOption(value: language, label: language.label(context)),
+          ],
+          onChanged: (language) {
+            MoodiaryKVs.language.set(language.languageCode);
+            unawaited(applyStoredLanguage());
+          },
         ),
         MListTile(
           title: context.l10n.app.services,

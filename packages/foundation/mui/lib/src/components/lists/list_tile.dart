@@ -1,5 +1,8 @@
 import 'package:mui/mui.dart';
+import 'package:mui/src/components/controls/select.dart' show openSelectMenu;
 import 'package:mui/src/components/controls/switch.dart' show MSwitchState;
+import 'package:mui/src/components/lists/sliver_setting_group.dart'
+    show SettingGroupScope;
 import 'package:mui/src/components/primitives/option_highlight.dart';
 
 const double _kHorizontalPadding = 16;
@@ -16,8 +19,13 @@ class MListHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
+    final horizontal =
+        theme.density.mode == MuiDensityMode.pointer &&
+            SettingGroupScope.of(context)
+        ? 8.0
+        : _kHorizontalPadding;
     return Padding(
-      padding: const .fromLTRB(_kHorizontalPadding, 16, _kHorizontalPadding, 8),
+      padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 8),
       child: Column(
         crossAxisAlignment: .start,
         mainAxisSize: .min,
@@ -68,6 +76,33 @@ class MListTile extends StatelessWidget {
     title: title,
     subtitle: subtitleWidget,
     enabled: enabled,
+  );
+
+  /// A list row bound to a single-choice menu: desktop renders a trailing
+  /// filled [MSelect] trigger; mobile keeps the whole row tappable and anchors
+  /// the menu to the trailing value + chevrons indicator.
+  static Widget select<T>({
+    Key? key,
+    required String title,
+    String? subtitle,
+    Widget? leading,
+    required T? value,
+    required List<MSelectOption<T>> options,
+    required ValueChanged<T>? onChanged,
+    String? placeholder,
+    bool? isFirst,
+    bool? isLast,
+  }) => _SelectTile<T>(
+    key: key,
+    title: title,
+    subtitle: subtitle,
+    leading: leading,
+    value: value,
+    options: options,
+    onChanged: onChanged,
+    placeholder: placeholder,
+    isFirst: isFirst,
+    isLast: isLast,
   );
 
   const MListTile({
@@ -205,6 +240,14 @@ class MListTile extends StatelessWidget {
     final theme = context.theme;
     final density = theme.density;
     final pointer = density.mode == MuiDensityMode.pointer;
+    final settingGroup = SettingGroupScope.maybeOf(context);
+    final inPointerSettingGroup = pointer && settingGroup != null;
+    final effectiveLeading =
+        inPointerSettingGroup &&
+            settingGroup.hideLeadingIcons &&
+            leading is Icon
+        ? null
+        : leading;
     final rowValue = value;
     final callback = onChanged;
     final accessory = rowValue == null
@@ -254,19 +297,21 @@ class MListTile extends StatelessWidget {
     Widget row = Padding(
       padding:
           contentPadding ??
-          EdgeInsets.symmetric(
-            horizontal: pointer ? 12 : _kHorizontalPadding,
-            vertical: pointer ? 4 : 8,
-          ),
+          (inPointerSettingGroup
+              ? const EdgeInsets.symmetric(horizontal: 8, vertical: 9)
+              : EdgeInsets.symmetric(
+                  horizontal: pointer ? 12 : _kHorizontalPadding,
+                  vertical: pointer ? 4 : 8,
+                )),
       child: Row(
         children: [
-          if (leading != null) ...[
+          if (effectiveLeading != null) ...[
             IconTheme.merge(
               data: IconThemeData(
                 color: fg ?? theme.colors.textMuted,
                 size: density.iconLg,
               ),
-              child: leading!,
+              child: effectiveLeading,
             ),
             const SizedBox(width: _kSlotGap),
           ],
@@ -312,12 +357,15 @@ class MListTile extends StatelessWidget {
       );
     }
 
-    final radius = pointer
+    final radius = inPointerSettingGroup
+        ? theme.containerBorderRadius(.group)
+        : pointer
         ? MuiRadius.inside(
             BorderRadius.circular(theme.containerRadius(.group)),
             4,
           )
         : _groupRadius(context);
+    final quietRow = inPointerSettingGroup && _switch;
 
     if (tap != null || onLongPress != null || contextMenu.isNotEmpty) {
       row = MInkWell(
@@ -326,11 +374,15 @@ class MListTile extends StatelessWidget {
             ? colors.accent
             : selected
             ? colors.accentSoftHover
+            : quietRow
+            ? MColors.transparent
             : colors.fill,
         pressedColor: highlighted
             ? colors.accent
             : selected
             ? colors.accentSoftPressed
+            : quietRow
+            ? MColors.transparent
             : colors.fillHover,
         semanticButton: semanticButton,
         enabled: !busy,
@@ -362,7 +414,7 @@ class MListTile extends StatelessWidget {
       );
     }
     if (selected) row = Semantics(selected: true, child: row);
-    return pointer
+    return pointer && !inPointerSettingGroup
         ? Padding(padding: const EdgeInsets.all(4), child: row)
         : row;
   }
@@ -452,6 +504,139 @@ class _RadioTileState<T> extends State<_RadioTile<T>> {
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectTile<T> extends StatefulWidget {
+  const _SelectTile({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.leading,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.placeholder,
+    this.isFirst,
+    this.isLast,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? leading;
+  final T? value;
+  final List<MSelectOption<T>> options;
+  final ValueChanged<T>? onChanged;
+  final String? placeholder;
+  final bool? isFirst;
+  final bool? isLast;
+
+  @override
+  State<_SelectTile<T>> createState() => _SelectTileState<T>();
+}
+
+class _SelectTileState<T> extends State<_SelectTile<T>> {
+  final _anchorKey = GlobalKey();
+  bool _open = false;
+
+  bool get _enabled =>
+      widget.onChanged != null && widget.options.any((o) => o.enabled);
+
+  String get _displayLabel {
+    for (final option in widget.options) {
+      if (option.value == widget.value) return option.label;
+    }
+    return widget.placeholder ?? '';
+  }
+
+  Future<void> _openTouchMenu() async {
+    if (!_enabled || _open) return;
+    final anchorContext = _anchorKey.currentContext ?? context;
+    setState(() => _open = true);
+    MSelectOption<T>? picked;
+    try {
+      picked = await openSelectMenu<T>(
+        anchorContext: anchorContext,
+        value: widget.value,
+        options: widget.options,
+        alignEnd: true,
+      );
+    } finally {
+      if (mounted) setState(() => _open = false);
+    }
+    if (!mounted || picked == null || !_enabled) return;
+    final stillAllowed = widget.options.any(
+      (option) => option.enabled && option.value == picked!.value,
+    );
+    if (stillAllowed && picked.value != widget.value) {
+      widget.onChanged?.call(picked.value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final pointer = theme.density.mode == MuiDensityMode.pointer;
+    if (pointer) {
+      return MListTile(
+        title: widget.title,
+        subtitle: widget.subtitle,
+        leading: widget.leading,
+        isFirst: widget.isFirst,
+        isLast: widget.isLast,
+        canRequestFocus: false,
+        semanticButton: false,
+        trailing: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 220),
+          child: MSelect<T>(
+            value: widget.value,
+            options: widget.options,
+            onChanged: widget.onChanged,
+            placeholder: widget.placeholder,
+            variant: .filled,
+            alignEnd: true,
+            semanticLabel: widget.title,
+          ),
+        ),
+      );
+    }
+
+    final enabled = _enabled;
+    final colors = theme.colors;
+    final label = _displayLabel;
+    final color = enabled ? colors.textMuted : theme.disabledForeground;
+    return Semantics(
+      value: label,
+      child: MListTile(
+        title: widget.title,
+        subtitle: widget.subtitle,
+        leading: widget.leading,
+        isFirst: widget.isFirst,
+        isLast: widget.isLast,
+        onTap: enabled ? _openTouchMenu : null,
+        trailing: KeyedSubtree(
+          key: _anchorKey,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 160),
+            child: Row(
+              mainAxisSize: .min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: theme.typography.bodyMedium.withColor(color),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(LucideIcons.chevronsUpDown, size: 15, color: color),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -135,7 +135,9 @@ void main() {
       curve: Curves.linear,
     );
 
-    testWidgets('scales from topCenter when placed below', (tester) async {
+    testWidgets('scales from anchor center on top edge when placed below', (
+      tester,
+    ) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(400, 600);
       addTearDown(tester.view.reset);
@@ -169,16 +171,21 @@ void main() {
       await tester.pumpAndSettle();
       final settled = tester.getRect(find.byType(MPopover));
 
+      // Anchor center x = 80, popover width = 120 starting at x = 40 -> relX = 1/3.
+      // At mid (scale = 0.95), left = 80 - 40*0.95 = 42, right = 80 + 80*0.95 = 156.
       expect(mid.top, closeTo(settled.top, 0.01));
       expect(mid.bottom, lessThan(settled.bottom));
-      expect(mid.center.dx, closeTo(settled.center.dx, 0.01));
+      expect(mid.left, closeTo(42.0, 0.1));
+      expect(mid.right, closeTo(156.0, 0.1));
 
       Navigator.pop(anchor);
       await tester.pumpAndSettle();
       await closed;
     });
 
-    testWidgets('scales from bottomCenter when flipped above', (tester) async {
+    testWidgets('scales from anchor center on bottom edge when flipped above', (
+      tester,
+    ) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(400, 600);
       addTearDown(tester.view.reset);
@@ -214,7 +221,50 @@ void main() {
 
       expect(mid.bottom, closeTo(settled.bottom, 0.01));
       expect(mid.top, greaterThan(settled.top));
-      expect(mid.center.dx, closeTo(settled.center.dx, 0.01));
+      expect(mid.left, closeTo(42.0, 0.1));
+      expect(mid.right, closeTo(156.0, 0.1));
+
+      Navigator.pop(anchor);
+      await tester.pumpAndSettle();
+      await closed;
+    });
+
+    testWidgets('alignEnd flushes trailing edge with anchor right edge', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 600);
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        const MuiTestApp(
+          home: Stack(
+            children: [
+              Positioned(
+                left: 260,
+                top: 100,
+                width: 100,
+                height: 36,
+                child: Text('Trigger'),
+              ),
+            ],
+          ),
+        ),
+      );
+      final anchor = tester.element(find.text('Trigger'));
+      const panelKey = Key('aligned-end');
+      final closed = showPopoverRoute<void>(
+        anchor,
+        anchor: .widget(anchor),
+        alignEnd: true,
+        builder: (_) => const SizedBox(key: panelKey, width: 180, height: 120),
+      );
+      await tester.pumpAndSettle();
+
+      final rect = tester.getRect(find.byKey(panelKey));
+      expect(rect.right, closeTo(360.0, 0.01));
+      expect(rect.left, closeTo(180.0, 0.01));
+      expect(rect.top, closeTo(142.0, 0.01));
 
       Navigator.pop(anchor);
       await tester.pumpAndSettle();

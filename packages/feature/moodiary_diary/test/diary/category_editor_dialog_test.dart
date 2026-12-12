@@ -50,7 +50,12 @@ void main() {
     await t.pump();
     expect(error, findsNothing);
     await t.tap(
-      find.byKey(ValueKey('category-swatch-${kCategoryPalette[2].toARGB32()}')),
+      find
+          .descendant(
+            of: find.byType(MSwatchRow),
+            matching: find.byType(MInkWell),
+          )
+          .at(2),
     );
     await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pumpAndSettle();

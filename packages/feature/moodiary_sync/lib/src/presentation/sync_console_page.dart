@@ -84,30 +84,25 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
     super.dispose();
   }
 
-  Future<void> _pickDay() async {
+  Future<void> _pickDay(BuildContext anchorContext) async {
     final days = await ref.read(syncLoggerProvider).availableDays();
     final today = DateTime.now();
     if (!days.any((d) => _sameDay(d, today))) days.insert(0, today);
-    if (!mounted) return;
+    if (!anchorContext.mounted) return;
     DateTime? selected;
     for (final day in days) {
       if (_sameDay(day, _selectedDay)) selected = day;
     }
-    final picked = await MSheet.picker<DateTime>(
-      context,
-      title: l10n.sync.logPickDate,
-      icon: LucideIcons.calendarDays,
+    final picked = await MMenu.show<DateTime>(
+      anchorContext,
       selected: selected,
-      options: [
+      entries: [
         for (final day in days)
-          MSheetOption(
+          MMenuEntry(
             value: day,
             label:
                 TimeFormat.isoDate(day) +
                 (_sameDay(day, today) ? l10n.sync.logTodaySuffix : ''),
-            icon: _sameDay(day, today)
-                ? LucideIcons.calendarCheck
-                : LucideIcons.calendarDays,
           ),
       ],
     );
@@ -187,32 +182,38 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
             sliver: SliverToBoxAdapter(
               child: Row(
                 children: [
-                  MInkWell.fade(
-                    onTap: _pickDay,
-                    child: Padding(
-                      padding: const .symmetric(horizontal: 4, vertical: 4),
-                      child: Row(
-                        mainAxisSize: .min,
-                        children: [
-                          Text(
-                            _viewingToday
-                                ? context.l10n.sync.logToday
-                                : TimeFormat.isoDate(_selectedDay),
-                            style: context.theme.typography.labelSmall.textMuted
-                                .copyWith(letterSpacing: 0.8),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            LucideIcons.chevronDown,
-                            size: 14,
-                            color: context.theme.colors.textMuted,
-                          ),
-                        ],
+                  Builder(
+                    builder: (anchorContext) => MInkWell.fade(
+                      onTap: () => _pickDay(anchorContext),
+                      child: Padding(
+                        padding: const .symmetric(horizontal: 4, vertical: 4),
+                        child: Row(
+                          mainAxisSize: .min,
+                          children: [
+                            Text(
+                              _viewingToday
+                                  ? context.l10n.sync.logToday
+                                  : TimeFormat.isoDate(_selectedDay),
+                              style: context
+                                  .theme
+                                  .typography
+                                  .labelSmall
+                                  .textMuted
+                                  .copyWith(letterSpacing: 0.8),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              LucideIcons.chevronDown,
+                              size: 14,
+                              color: context.theme.colors.textMuted,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                   const Spacer(),
-                  _Pill(
+                  MChip(
                     label: context.l10n.sync.logFilterProblems,
                     selected: _problemsOnly,
                     onTap: () => setState(() => _problemsOnly = !_problemsOnly),
@@ -386,7 +387,7 @@ class _StatusPanel extends ConsumerWidget {
                     remote: value?.remoteDiaries,
                   ),
                 ),
-                _divider(context),
+                _divider(),
                 Expanded(
                   child: _Counter(
                     label: l10n.sync.rowCategory,
@@ -394,7 +395,7 @@ class _StatusPanel extends ConsumerWidget {
                     remote: value?.remoteCategories,
                   ),
                 ),
-                _divider(context),
+                _divider(),
                 Expanded(
                   child: _Counter(
                     label: l10n.sync.rowTag,
@@ -402,7 +403,7 @@ class _StatusPanel extends ConsumerWidget {
                     remote: value?.remoteTags,
                   ),
                 ),
-                _divider(context),
+                _divider(),
                 Expanded(
                   child: _Counter(
                     label: l10n.sync.rowMedia,
@@ -561,8 +562,8 @@ class _StatusPanel extends ConsumerWidget {
         : l10n.sync.minutesSeconds(minutes: m, seconds: s);
   }
 
-  Widget _divider(BuildContext context) =>
-      Container(width: 1, height: 40, color: context.theme.colors.divider);
+  Widget _divider() =>
+      const SizedBox(height: 40, child: MDivider.vertical(space: 1));
 }
 
 class _PollCountdown extends StatefulWidget {
@@ -711,47 +712,6 @@ class _Counter extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _Pill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    final typography = context.theme.typography;
-    return MInkWell(
-      shape: const StadiumBorder(),
-      onTap: onTap,
-      child: Container(
-        height: 28,
-        padding: const .symmetric(horizontal: 12),
-        decoration: ShapeDecoration(
-          color: selected ? scheme.selected : null,
-          shape: StadiumBorder(
-            side: selected
-                ? BorderSide.none
-                : BorderSide(color: scheme.divider),
-          ),
-        ),
-        alignment: .center,
-        child: Text(
-          label,
-          style: selected
-              ? typography.labelMedium.text
-              : typography.labelMedium.textMuted,
-        ),
       ),
     );
   }

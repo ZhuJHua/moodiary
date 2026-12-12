@@ -128,6 +128,7 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
   }
 
   Widget _buildChoices(MapTileSource? source, String tiandituKey) {
+    final colors = context.theme.colors;
     final showMap = mapAvailable(source, tiandituKey);
     final footprints = ref.watch(placeFootprintsProvider).value ?? const {};
     final kept = widget.candidates.firstWhere((place) => place.id == _keptId);
@@ -144,18 +145,23 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
         MListGroup(
           children: [
             for (final place in widget.candidates)
-              MSheetOptionTile<String>(
-                option: MSheetOption(
-                  value: place.id,
-                  leading: PlaceBadge(place: place, size: 32),
-                  label: place.name,
-                  subtitle: _candidateSubtitle(
-                    place,
-                    kept,
-                    footprints[place.id]?.count ?? 0,
-                  ),
+              MListTile(
+                key: ValueKey('place-merge-candidate-${place.id}'),
+                leading: PlaceBadge(place: place, size: 32),
+                title: place.name,
+                subtitle: _candidateSubtitle(
+                  place,
+                  kept,
+                  footprints[place.id]?.count ?? 0,
                 ),
                 selected: place.id == _keptId,
+                trailing: place.id == _keptId
+                    ? Icon(
+                        LucideIcons.check,
+                        size: 18,
+                        color: colors.accentText,
+                      )
+                    : null,
                 onTap: () => _select(place),
               ),
           ],

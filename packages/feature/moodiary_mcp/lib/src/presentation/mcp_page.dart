@@ -106,9 +106,12 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
             padding: const .fromLTRB(12, 6, 12, 12),
             child: SizedBox(
               height: 44,
-              child: MButton(
-                label: l10n.mcpCopyConfig,
-                onPressed: () => unawaited(_copyConfig(local, lanUri)),
+              child: Builder(
+                builder: (anchorContext) => MButton(
+                  label: l10n.mcpCopyConfig,
+                  onPressed: () =>
+                      unawaited(_copyConfig(anchorContext, local, lanUri)),
+                ),
               ),
             ),
           ),
@@ -332,22 +335,25 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
   }
 
   /// With a LAN address the user picks which one the config points at.
-  Future<void> _copyConfig(Uri local, Uri? lan) async {
+  Future<void> _copyConfig(
+    BuildContext anchorContext,
+    Uri local,
+    Uri? lan,
+  ) async {
     final l10n = context.l10n.app;
     var address = local;
     if (lan != null) {
-      final picked = await MSheet.actions<Uri>(
-        context,
-        title: l10n.mcpConfigPickTitle,
-        icon: LucideIcons.clipboardCopy,
-        options: [
-          MSheetOption(
+      final picked = await MMenu.show<Uri>(
+        anchorContext,
+        alignEnd: true,
+        entries: [
+          MMenuEntry(
             value: local,
             label: l10n.mcpAddressLocal,
             subtitle: local.authority,
             icon: LucideIcons.smartphone,
           ),
-          MSheetOption(
+          MMenuEntry(
             value: lan,
             label: l10n.mcpAddressLan,
             subtitle: lan.authority,
@@ -428,12 +434,9 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
             isPrimary: true,
           ),
         ],
-        child: Container(
+        child: MSurface(
+          color: context.theme.colors.fill,
           padding: const .all(12),
-          decoration: MuiShape.decoration(
-            color: context.theme.colors.fill,
-            borderRadius: context.theme.containerBorderRadius(.group),
-          ),
           child: Text(
             token,
             style: context.theme.typography.bodyMedium.text.tabular,

@@ -113,7 +113,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<Route<dynamic>> open<T>(
+  Future<Route<dynamic>> openSheet(
     WidgetTester tester,
     String title,
     IconData icon,
@@ -124,39 +124,56 @@ void main() {
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(observer.pushed, hasLength(count + 1));
-    final sheet = tester.widget<MSheetScaffold<T>>(
-      find.byType(MSheetScaffold<T>),
+    final sheet = tester.widget<MSheetScaffold<void>>(
+      find.byType(MSheetScaffold<void>),
     );
     expect(sheet.title, title);
     expect(sheet.icon, icon);
     return observer.pushed.last;
   }
 
-  void checkOptions(List<String> labels, int selected) {
-    for (final (index, label) in labels.indexed) {
-      final option = find.semantics.byLabel(
-        RegExp('^${RegExp.escape(label)}\$'),
-      );
-      expect(
-        option.evaluate().single,
-        isSemantics(
-          isSelected: index == selected,
-          hasSelectedState: true,
-          hasTapAction: true,
-        ),
-      );
-    }
+  Future<Route<dynamic>> openSelect(WidgetTester tester, String title) async {
+    final entry = find.text(title);
+    await tester.ensureVisible(entry);
+    final count = observer.pushed.length;
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(observer.pushed, hasLength(count + 1));
+    return observer.pushed.last;
   }
 
   testWidgets(
-    'accent picker persists the preset and displays its localized name',
+    'accent picker applies presets live without dismissing and updates the swatch dot',
     (tester) async {
       store.data[MoodiaryKVs.themeAccent.name] = 'unknown';
       await showSettings(tester, 400);
       expect(find.text(l10n.app.accentGray), findsOneWidget);
-      Future<Route<dynamic>> openAccents() =>
-          open<MuiAccent>(tester, l10n.app.accentTitle, LucideIcons.palette);
-      final first = await openAccents();
+
+      final accentRow = find.ancestor(
+        of: find.text(l10n.app.accentTitle),
+        matching: find.byType(MListTile),
+      );
+      Container findSwatchDot() => tester.widget<Container>(
+        find.descendant(
+          of: accentRow,
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is Container &&
+                w.decoration is BoxDecoration &&
+                (w.decoration! as BoxDecoration).shape == BoxShape.circle,
+          ),
+        ),
+      );
+      expect(
+        (findSwatchDot().decoration! as BoxDecoration).color,
+        tester.element(find.byType(SettingPage)).theme.colors.accent,
+      );
+
+      final sheetRoute = await openSheet(
+        tester,
+        l10n.app.accentTitle,
+        LucideIcons.palette,
+      );
       final rows = tester.widgetList<MSwatchRow>(find.byType(MSwatchRow));
       expect(
         rows.expand((row) => row.swatches),
@@ -166,114 +183,147 @@ void main() {
         rows.every((row) => row.selected == MuiAccent.gray.swatch),
         isTrue,
       );
+
+      // Tapping a swatch applies immediately while keeping the sheet open.
       tester.semantics.tap(find.semantics.byLabel(l10n.app.accentJade));
       await tester.pumpAndSettle();
-      expect(observer.popped, [first]);
+      expect(observer.popped, isEmpty);
+      expect(find.byType(MSheetScaffold<void>), findsOneWidget);
       expect(store.writes, [(MoodiaryKVs.themeAccent.name, 'jade')]);
-      expect(find.text(l10n.app.accentJade), findsOneWidget);
       expect(
         tester.element(find.byType(SettingPage)).theme.colors.accent,
         MuiAccent.jade.swatch,
       );
-      await openAccents();
+      expect(
+        (findSwatchDot().decoration! as BoxDecoration).color,
+        MuiAccent.jade.swatch,
+      );
       expect(
         tester
             .widgetList<MSwatchRow>(find.byType(MSwatchRow))
             .every((row) => row.selected == MuiAccent.jade.swatch),
         isTrue,
       );
+
+      // Tapping the same swatch again does not duplicate KV writes.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MSwatchRow),
+          matching: find.bySemanticsLabel(l10n.app.accentJade),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(store.writes, [(MoodiaryKVs.themeAccent.name, 'jade')]);
+
+      // Comparing another preset updates live without reopening the sheet.
+      tester.semantics.tap(find.semantics.byLabel(l10n.app.accentBlue));
+      await tester.pumpAndSettle();
+      expect(observer.popped, isEmpty);
+      expect(store.writes, [
+        (MoodiaryKVs.themeAccent.name, 'jade'),
+        (MoodiaryKVs.themeAccent.name, 'blue'),
+      ]);
+      expect(
+        tester.element(find.byType(SettingPage)).theme.colors.accent,
+        MuiAccent.blue.swatch,
+      );
+      expect(
+        (findSwatchDot().decoration! as BoxDecoration).color,
+        MuiAccent.blue.swatch,
+      );
+
+      // Dismissing via the Close action leaves the live selection in place.
+      final closeLabel = tester
+          .element(find.byType(MSheetScaffold<void>))
+          .muiL10n
+          .close;
+      await tester.tap(find.text(closeLabel));
+      await tester.pumpAndSettle();
+      expect(observer.popped, [sheetRoute]);
+      expect(find.text(l10n.app.accentBlue), findsOneWidget);
     },
   );
 
-  for (final mode in MThemeMode.values) {
-    testWidgets('theme ${mode.name} cancels cleanly and applies once', (
+  for (final (initial, target) in [
+    (MThemeMode.system, MThemeMode.light),
+    (MThemeMode.system, MThemeMode.dark),
+    (MThemeMode.dark, MThemeMode.system),
+  ]) {
+    testWidgets('theme ${target.name} cancels cleanly and applies via select', (
       tester,
     ) async {
+      store.data[MoodiaryKVs.themeMode.name] = initial.index;
       await showSettings(tester, 400);
       final labels = [
         l10n.app.themeModeSystem,
         l10n.app.themeModeLight,
         l10n.app.themeModeDark,
       ];
-      final first = await open<MThemeMode>(
-        tester,
-        l10n.app.themeMode,
-        LucideIcons.sunMoon,
-      );
-      checkOptions(labels, 0);
+      final first = await openSelect(tester, l10n.app.themeMode);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(observer.popped, [first]);
       expect(store.writes, isEmpty);
-      final second = await open<MThemeMode>(
-        tester,
-        l10n.app.themeMode,
-        LucideIcons.sunMoon,
-      );
-      tester.semantics.tap(find.semantics.byLabel(labels[mode.index]));
+
+      final second = await openSelect(tester, l10n.app.themeMode);
+      await tester.tap(find.text(labels[target.index]).last);
       await tester.pumpAndSettle();
-      expect(store.writes, [(MoodiaryKVs.themeMode.name, mode.index)]);
+      expect(store.writes, [(MoodiaryKVs.themeMode.name, target.index)]);
       expect(observer.popped, [first, second]);
-      expect(find.text(labels[mode.index]), findsOneWidget);
+      expect(find.text(labels[target.index]), findsOneWidget);
     });
   }
 
-  for (final language in Language.values) {
-    testWidgets('language ${language.name} replaces an unknown stored code', (
-      tester,
-    ) async {
-      store.data[MoodiaryKVs.language.name] = 'unknown';
-      await showSettings(tester, 800);
-      final labels = [
-        l10n.app.languageSystem,
-        l10n.app.languageSimplifiedChinese,
-        l10n.app.languageEnglish,
-      ];
-      final first = await open<Language>(
-        tester,
-        l10n.app.language,
-        LucideIcons.languages,
-      );
-      checkOptions(labels, 0);
-      final sheet = find.byType(MSheetScaffold<Language>);
-      await tester.tap(find.text(tester.element(sheet).muiL10n.cancel));
-      await tester.pumpAndSettle();
-      expect(observer.popped, [first]);
-      expect(store.writes, isEmpty);
-      final second = await open<Language>(
-        tester,
-        l10n.app.language,
-        LucideIcons.languages,
-      );
-      await tester.tap(
-        find.descendant(of: sheet, matching: find.text(labels[language.index])),
-      );
-      await tester.pumpAndSettle();
-      expect(store.writes, [
-        (MoodiaryKVs.language.name, language.languageCode),
-      ]);
-      expect(observer.popped, [first, second]);
-      final expected = language == Language.system
-          ? (Intl.systemLocale.split('_').first == 'zh' ? 'zh' : 'en')
-          : language.languageCode;
-      expect(LocaleSettings.currentLocale.languageCode, expected);
-      expect(Intl.defaultLocale, expected);
-      expect(
-        find.text(language.label(tester.element(find.byType(SettingPage)))),
-        findsOneWidget,
-      );
-      await LocaleSettings.setLocale(AppLocale.en);
-      await tester.pumpAndSettle();
-    });
+  for (final (initialCode, language) in [
+    ('unknown', Language.chinese),
+    ('unknown', Language.english),
+    (Language.english.languageCode, Language.system),
+  ]) {
+    testWidgets(
+      'language ${language.name} applies from $initialCode via select',
+      (tester) async {
+        store.data[MoodiaryKVs.language.name] = initialCode;
+        await showSettings(tester, 800);
+        final labels = [
+          l10n.app.languageSystem,
+          l10n.app.languageSimplifiedChinese,
+          l10n.app.languageEnglish,
+        ];
+        final first = await openSelect(tester, l10n.app.language);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(observer.popped, [first]);
+        expect(store.writes, isEmpty);
+
+        final second = await openSelect(tester, l10n.app.language);
+        await tester.tap(find.text(labels[language.index]).last);
+        await tester.pumpAndSettle();
+        expect(store.writes, [
+          (MoodiaryKVs.language.name, language.languageCode),
+        ]);
+        expect(observer.popped, [first, second]);
+        final expected = language == Language.system
+            ? (Intl.systemLocale.split('_').first == 'zh' ? 'zh' : 'en')
+            : language.languageCode;
+        expect(LocaleSettings.currentLocale.languageCode, expected);
+        expect(Intl.defaultLocale, expected);
+        expect(
+          find.text(language.label(tester.element(find.byType(SettingPage)))),
+          findsOneWidget,
+        );
+        await LocaleSettings.setLocale(AppLocale.en);
+        await tester.pumpAndSettle();
+      },
+    );
   }
 
   testWidgets(
-    'AccentSheet uses 32px desktop swatches and navigates across rows with arrow keys',
+    'AccentSheet uses 32px desktop swatches, navigates across rows with arrow keys, and applies live',
     (tester) async {
-      MuiAccent? picked;
       await tester.pumpWidget(
         ProviderScope(
           retry: (_, _) => null,
+          overrides: [fontRepositoryProvider.overrideWithValue(_Fonts())],
           child: TranslationProvider(
             child: MuiTestApp(
               density: const MuiDensity.pointer(),
@@ -281,12 +331,7 @@ void main() {
                 body: Builder(
                   builder: (context) => MButton(
                     label: 'Open',
-                    onPressed: () async {
-                      picked = await MSheet.show<MuiAccent>(
-                        context,
-                        builder: (_) => const AccentSheet(),
-                      );
-                    },
+                    onPressed: () => AccentSheet.show(context),
                   ),
                 ),
               ),
@@ -334,10 +379,13 @@ void main() {
       await tester.pump();
       expect(nodes[1].hasPrimaryFocus, isTrue);
 
-      // Enter selects MuiAccent.values[1] (red).
+      // Enter applies MuiAccent.values[1] (red) live without closing the sheet.
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(picked, MuiAccent.values[1]);
+      expect(store.writes, [
+        (MoodiaryKVs.themeAccent.name, MuiAccent.values[1].name),
+      ]);
+      expect(find.byType(AccentSheet), findsOneWidget);
     },
   );
 }
