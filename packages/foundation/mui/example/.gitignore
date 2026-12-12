@@ -1,0 +1,9 @@
+# macOS runner is committed for out-of-the-box desktop runs (`fvm flutter run -d macos`).
+# Recreate mobile runners with: fvm flutter create --empty --platforms=android,ios --project-name mui_example .
+/android/
+/ios/
+/test/
+/README.md
+/analysis_options.yaml
+/.metadata
+/build/

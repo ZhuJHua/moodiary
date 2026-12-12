@@ -8,6 +8,7 @@ environment:
 workspace:
   - mobile
   - packages/*/*
+  - packages/foundation/mui/example
 
 melos:
   categories:
