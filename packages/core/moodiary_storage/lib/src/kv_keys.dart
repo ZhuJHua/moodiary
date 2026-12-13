@@ -63,6 +63,7 @@ enum MoodiaryKVs<T extends Object> {
 
   homeViewMode<int>(defaultValue: 3 /* ViewModeType.timeline.number */),
   homeSortMode<int>(defaultValue: 0 /* DiarySort.timeDesc.number */),
+  homeReadingState<String>(defaultValue: ''),
 
   categoryOrder<List<String>>(),
 

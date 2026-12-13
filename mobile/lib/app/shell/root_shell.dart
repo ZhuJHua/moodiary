@@ -1,8 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_assistant/moodiary_assistant.dart'
     show AssistantSessionListPage;
+import 'package:moodiary_data/moodiary_data.dart' show categoryByIdProvider;
 import 'package:moodiary_diary/moodiary_diary.dart'
-    show CategoryDrawer, diarySelectionProvider, homeDiaryFilterProvider;
+    show
+        CategoryDrawer,
+        diarySelectionProvider,
+        homeReadingStateControllerProvider;
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/home/diary_home_page.dart'
     show DiaryHomePage;
@@ -52,9 +56,17 @@ class _MobileRootShellState extends ConsumerState<MobileRootShell> {
   }
 
   final _scaffoldKey = GlobalKey<ScaffoldState>();
+  final _returnToTop = ValueNotifier(0);
+
+  @override
+  void dispose() {
+    _returnToTop.dispose();
+    super.dispose();
+  }
 
   late final List<Widget> _pages = [
     DiaryHomePage(
+      returnToTopSignal: _returnToTop,
       isActiveTab: () => _tab == .diary,
       onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
     ),
@@ -63,8 +75,13 @@ class _MobileRootShellState extends ConsumerState<MobileRootShell> {
   ];
 
   Future<void> _newDiary() async {
-    final categoryId = _tab == .diary
-        ? ref.read(homeDiaryFilterProvider).categoryId
+    final reading = ref.read(homeReadingStateControllerProvider);
+    final selectedId = _tab == .diary && reading.filterValidated
+        ? reading.filter.categoryId
+        : null;
+    final categoryId =
+        selectedId != null && ref.read(categoryByIdProvider(selectedId)) != null
+        ? selectedId
         : null;
     await NewDiaryRoute(categoryId: categoryId).push(context);
   }
@@ -110,7 +127,13 @@ class _MobileRootShellState extends ConsumerState<MobileRootShell> {
       body: MLazyIndexedStack(index: _tab.index, children: _pages),
       bottomNavigationBar: MGlassNavBar(
         selectedIndex: tabs.indexOf(_tab),
-        onDestinationSelected: (index) => setState(() => _tab = tabs[index]),
+        onDestinationSelected: (index) {
+          if (tabs[index] == .diary && _tab == .diary) {
+            _returnToTop.value++;
+          } else {
+            setState(() => _tab = tabs[index]);
+          }
+        },
         destinations: [for (final tab in tabs) _navDestination(context, tab)],
         action: _navAction(context),
       ),

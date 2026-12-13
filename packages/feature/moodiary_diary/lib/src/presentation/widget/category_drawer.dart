@@ -3,6 +3,7 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/src/presentation/controllers/diary_filter.dart';
 import 'package:moodiary_diary/src/presentation/controllers/diary_selection.dart';
+import 'package:moodiary_diary/src/presentation/controllers/home_reading_state.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:mui/mui.dart';
@@ -21,10 +22,12 @@ class CategoryDrawer extends ConsumerStatefulWidget {
 class _CategoryDrawerState extends ConsumerState<CategoryDrawer> {
   String _query = '';
 
-  void _pick(DiaryFilter filter) {
+  void _pick(DiaryFilter filter, {Iterable<String> tagIds = const []}) {
     // 跨筛选存活的选中 id 会让 softDeleteByIds 匹配不上，删除变成静默空操作
     ref.read(diarySelectionProvider.notifier).clear();
-    ref.read(homeDiaryFilterProvider.notifier).select(filter);
+    ref
+        .read(homeReadingStateControllerProvider.notifier)
+        .selectFilter(filter, tagIds: tagIds);
     Navigator.of(context).pop();
   }
 
@@ -167,7 +170,14 @@ class _CategoryDrawerState extends ConsumerState<CategoryDrawer> {
                               semanticLabel: '#${tag.name}, ${tag.count}',
                               trailing: Text('${tag.count}'),
                               selected: filter.tagName == tag.name,
-                              onTap: () => _pick(.tag(tag.name)),
+                              onTap: () => _pick(
+                                .tag(tag.name),
+                                tagIds: [
+                                  for (final live in catalog!.byId.values)
+                                    if (!live.deleted && live.name == tag.name)
+                                      live.id,
+                                ],
+                              ),
                             ),
                           if (query.isEmpty && more > 0)
                             MChip(

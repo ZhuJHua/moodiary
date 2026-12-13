@@ -1,4 +1,6 @@
 {
+  "resumeReadingPosition": "Resume · {date}",
+  "dismissResumePosition": "Dismiss",
   "tabViewEmpty": "Nothing here yet",
   "pageViewModeButton": "View mode",
   "categoryNoCategory": "No category",

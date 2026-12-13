@@ -1,9 +1,12 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
-class ViewModeSheet extends StatefulWidget {
+import '../controllers/home_reading_state.dart';
+
+class ViewModeSheet extends ConsumerStatefulWidget {
   const ViewModeSheet({super.key});
 
   static Future<void> show(BuildContext context) {
@@ -13,10 +16,10 @@ class ViewModeSheet extends StatefulWidget {
   static bool get _showModes => ViewModeType.values.length > 1;
 
   @override
-  State<ViewModeSheet> createState() => _ViewModeSheetState();
+  ConsumerState<ViewModeSheet> createState() => _ViewModeSheetState();
 }
 
-class _ViewModeSheetState extends State<ViewModeSheet> {
+class _ViewModeSheetState extends ConsumerState<ViewModeSheet> {
   late int _mode =
       MoodiaryKVs.homeViewMode.get() ?? ViewModeType.timeline.number;
   late int _sort = MoodiaryKVs.homeSortMode.get() ?? DiarySort.timeDesc.number;
@@ -65,6 +68,11 @@ class _ViewModeSheetState extends State<ViewModeSheet> {
   }
 
   void _apply() {
+    if (ref.read(kvValueProvider(MoodiaryKVs.homeSortMode)) != _sort) {
+      ref
+          .read(homeReadingStateControllerProvider.notifier)
+          .onSortChanged(DiarySort.getType(_sort));
+    }
     MoodiaryKVs.homeViewMode.set(_mode);
     MoodiaryKVs.homeSortMode.set(_sort);
     if (mounted) Navigator.of(context).pop();

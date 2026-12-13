@@ -65,6 +65,24 @@ class _PagedDiaries extends Fake implements DiaryRepository {
   }
 
   @override
+  Future<({List<DiarySummary> items, bool hasMore})> getDiarySummariesAfter({
+    required DiarySummary boundary,
+    String? categoryId,
+    bool uncategorized = false,
+    String? tagName,
+    DiarySort sort = .timeDesc,
+    int limit = 30,
+  }) async {
+    final ordered = rows.toList()..sort(diarySortComparator(sort));
+    requests.add((
+      sort,
+      ordered.indexWhere((row) => row.id == boundary.id) + 1,
+    ));
+    final items = await secondPage.future;
+    return (items: items, hasMore: false);
+  }
+
+  @override
   Future<Map<DateTime, int>> diaryCountByMonth({
     String? categoryId,
     bool uncategorized = false,
@@ -346,7 +364,7 @@ void main() {
       tester.element(find.byType(DiaryFeedView)),
       listen: false,
     );
-    final provider = diaryControllerProvider();
+    final provider = homeDiaryControllerProvider();
     expect(container.read(provider).requireValue.items.first.id, 'entry-31');
     final scroll = tester
         .state<ScrollableState>(find.byType(Scrollable))
@@ -484,10 +502,10 @@ void main() {
         );
         position.jumpTo(320);
         await tester.pump();
-        final provider = diaryControllerProvider();
+        final provider = homeDiaryControllerProvider();
         final pending = container.read(provider.notifier).loadMore();
         await tester.pump();
-        expect(container.read(provider).requireValue.isLoadingMore, isTrue);
+        expect(container.read(provider).requireValue.isLoadingAfter, isTrue);
         expect(find.byType(MLoading), findsNothing);
         final summary = container.read(syncPendingStateProvider.notifier);
         summary.begin(

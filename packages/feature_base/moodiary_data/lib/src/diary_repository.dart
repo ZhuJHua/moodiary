@@ -18,6 +18,23 @@ import 'media_item.dart';
 
 enum IndexMode { inline, skip }
 
+@immutable
+class DiaryWindowPage {
+  DiaryWindowPage({
+    required List<DiarySummary> items,
+    required this.hasMoreBefore,
+    required this.hasMoreAfter,
+    required this.resolvedAnchorId,
+  }) : items = List.unmodifiable(items);
+
+  final List<DiarySummary> items;
+  final bool hasMoreBefore;
+  final bool hasMoreAfter;
+  final String? resolvedAnchorId;
+}
+
+typedef _DiaryCursor = ({int stamp, String id});
+
 typedef PlaceFootprint = ({int count, DateTime first, DateTime last});
 
 DiarySummary diarySummaryFromDiary(Diary diary) {
@@ -482,16 +499,21 @@ class DiaryRepository {
   SimpleSelectStatement<Diaries, DiaryRow> _visible() =>
       _db.select(_db.diaries)..where((d) => d.show.equals(1));
 
-  List<OrderClauseGenerator<Diaries>> _diaryOrdering(DiarySort sort) => [
-    (diary) => switch (sort) {
-      .timeDesc => OrderingTerm.desc(diary.time),
-      .timeAsc => OrderingTerm.asc(diary.time),
-      .lastModifiedDesc => OrderingTerm.desc(diary.lastModified),
-    },
-    (diary) => sort == .timeAsc
-        ? OrderingTerm.asc(diary.id)
-        : OrderingTerm.desc(diary.id),
-  ];
+  List<OrderClauseGenerator<Diaries>> _diaryOrdering(
+    DiarySort sort, {
+    bool reverse = false,
+  }) {
+    final mode = (sort == .timeAsc) != reverse
+        ? OrderingMode.asc
+        : OrderingMode.desc;
+    return [
+      (diary) => OrderingTerm(
+        expression: sort == .lastModifiedDesc ? diary.lastModified : diary.time,
+        mode: mode,
+      ),
+      (diary) => OrderingTerm(expression: diary.id, mode: mode),
+    ];
+  }
 
   void _orderBy(SimpleSelectStatement<Diaries, DiaryRow> q, DiarySort sort) =>
       q.orderBy(_diaryOrdering(sort));
@@ -549,17 +571,39 @@ class DiaryRepository {
     int? limit,
     DiarySort sort = .timeDesc,
   }) async {
+    final rows = await _summaryRows(
+      sort,
+      _homeFilter(categoryId, uncategorized, tagName),
+      limit: limit,
+      offset: offset,
+    );
+    return _buildDiarySummaries(rows);
+  }
+
+  late final _excerpt = _db.diaries.contentText.substr(
+    1,
+    MediaMarkup.previewRawLimit,
+  );
+  late final _hasMoreContent = _db.diaries.contentText
+      .substr(MediaMarkup.previewRawLimit + 1, 1)
+      .isNotValue('');
+
+  Future<List<TypedResult>> _summaryRows(
+    DiarySort sort,
+    Expression<bool>? filter, {
+    int? limit,
+    int? offset,
+    String? exactId,
+    _DiaryCursor? cursor,
+    bool before = false,
+  }) {
     final diary = _db.diaries;
-    final excerpt = diary.contentText.substr(1, MediaMarkup.previewRawLimit);
-    final hasMoreContent = diary.contentText
-        .substr(MediaMarkup.previewRawLimit + 1, 1)
-        .isNotValue('');
     final query = _db.selectOnly(diary)
       ..addColumns([
         diary.id,
         diary.heading,
-        excerpt,
-        hasMoreContent,
+        _excerpt,
+        _hasMoreContent,
         diary.time,
         diary.lastModified,
         diary.moodLevel,
@@ -569,13 +613,31 @@ class DiaryRepository {
         diary.weatherTemp,
       ])
       ..where(diary.show.equals(1))
-      ..orderBy([for (final order in _diaryOrdering(sort)) order(diary)]);
-    final filter = _homeFilter(categoryId, uncategorized, tagName);
+      ..orderBy([
+        for (final order in _diaryOrdering(sort, reverse: before)) order(diary),
+      ]);
     if (filter != null) query.where(filter);
+    if (exactId != null) query.where(diary.id.equals(exactId));
+    if (cursor != null) {
+      final stamp = sort == .lastModifiedDesc ? diary.lastModified : diary.time;
+      final greater = (sort == .timeAsc) != before;
+      final range = greater
+          ? stamp.isBiggerOrEqualValue(cursor.stamp)
+          : stamp.isSmallerOrEqualValue(cursor.stamp);
+      final tiedId = greater
+          ? diary.id.isBiggerThanValue(cursor.id)
+          : diary.id.isSmallerThanValue(cursor.id);
+      query.where(range & (stamp.isNotValue(cursor.stamp) | tiedId));
+    }
     if (limit != null) query.limit(limit, offset: offset);
-    final rows = await query.get();
-    if (rows.isEmpty) return const [];
+    return query.get();
+  }
 
+  Future<List<DiarySummary>> _buildDiarySummaries(
+    List<TypedResult> rows,
+  ) async {
+    if (rows.isEmpty) return const [];
+    final diary = _db.diaries;
     final ids = [for (final row in rows) row.read(diary.id)!];
     final media = _db.diaryMedia;
     final mediaById = <String, Map<String, List<String>>>{};
@@ -598,9 +660,9 @@ class DiaryRepository {
       final weatherIcon = row.read(diary.weatherIcon);
       final heading = row.read(diary.heading)!;
       final preview = diaryPlainPreview(
-        row.read(excerpt) ?? '',
+        row.read(_excerpt) ?? '',
         heading: heading,
-        hasMore: row.read(hasMoreContent) ?? false,
+        hasMore: row.read(_hasMoreContent) ?? false,
       );
       return _diarySummary(
         id: id,
@@ -620,6 +682,140 @@ class DiaryRepository {
       );
     }).toList();
   }
+
+  Future<DiaryWindowPage> getDiarySummaryWindowAround({
+    required String diaryId,
+    DateTime? fallbackStamp,
+    String? categoryId,
+    bool uncategorized = false,
+    String? tagName,
+    DiarySort sort = .timeDesc,
+    int beforeLimit = 15,
+    int afterLimit = 30,
+  }) => _db.transaction(() async {
+    RangeError.checkNotNegative(beforeLimit, 'beforeLimit');
+    RangeError.checkNotNegative(afterLimit, 'afterLimit');
+    final filter = _homeFilter(categoryId, uncategorized, tagName);
+    var target = (await _summaryRows(
+      sort,
+      filter,
+      exactId: diaryId,
+      limit: 1,
+    )).firstOrNull;
+    if (target == null && fallbackStamp != null) {
+      final cursor = (stamp: dbTime(fallbackStamp), id: diaryId);
+      target =
+          (await _summaryRows(
+            sort,
+            filter,
+            cursor: cursor,
+            limit: 1,
+          )).firstOrNull ??
+          (await _summaryRows(
+            sort,
+            filter,
+            cursor: cursor,
+            before: true,
+            limit: 1,
+          )).firstOrNull;
+    }
+    if (target == null) {
+      return DiaryWindowPage(
+        items: const [],
+        hasMoreBefore: false,
+        hasMoreAfter: false,
+        resolvedAnchorId: null,
+      );
+    }
+    final diary = _db.diaries;
+    final cursor = (
+      id: target.read(diary.id)!,
+      stamp: target.read(
+        sort == .lastModifiedDesc ? diary.lastModified : diary.time,
+      )!,
+    );
+    final before = await _summaryRows(
+      sort,
+      filter,
+      cursor: cursor,
+      before: true,
+      limit: beforeLimit + 1,
+    );
+    final after = await _summaryRows(
+      sort,
+      filter,
+      cursor: cursor,
+      limit: afterLimit + 1,
+    );
+    return DiaryWindowPage(
+      items: await _buildDiarySummaries([
+        ...before.take(beforeLimit).toList().reversed,
+        target,
+        ...after.take(afterLimit),
+      ]),
+      hasMoreBefore: before.length > beforeLimit,
+      hasMoreAfter: after.length > afterLimit,
+      resolvedAnchorId: cursor.id,
+    );
+  });
+
+  Future<({List<DiarySummary> items, bool hasMore})> getDiarySummariesBefore({
+    required DiarySummary boundary,
+    String? categoryId,
+    bool uncategorized = false,
+    String? tagName,
+    DiarySort sort = .timeDesc,
+    int limit = 30,
+  }) => _adjacentSummaries(
+    boundary,
+    _homeFilter(categoryId, uncategorized, tagName),
+    sort,
+    limit,
+    before: true,
+  );
+
+  Future<({List<DiarySummary> items, bool hasMore})> getDiarySummariesAfter({
+    required DiarySummary boundary,
+    String? categoryId,
+    bool uncategorized = false,
+    String? tagName,
+    DiarySort sort = .timeDesc,
+    int limit = 30,
+  }) => _adjacentSummaries(
+    boundary,
+    _homeFilter(categoryId, uncategorized, tagName),
+    sort,
+    limit,
+    before: false,
+  );
+
+  Future<({List<DiarySummary> items, bool hasMore})> _adjacentSummaries(
+    DiarySummary boundary,
+    Expression<bool>? filter,
+    DiarySort sort,
+    int limit, {
+    required bool before,
+  }) => _db.transaction(() async {
+    RangeError.checkNotNegative(limit, 'limit');
+    final cursor = (
+      id: boundary.id,
+      stamp: dbTime(
+        sort == .lastModifiedDesc ? boundary.lastModified : boundary.time,
+      ),
+    );
+    final rows = await _summaryRows(
+      sort,
+      filter,
+      cursor: cursor,
+      before: before,
+      limit: limit + 1,
+    );
+    final page = rows.take(limit).toList();
+    return (
+      items: await _buildDiarySummaries(before ? page.reversed.toList() : page),
+      hasMore: rows.length > limit,
+    );
+  });
 
   Future<Map<DateTime, int>> diaryCountByMonth({
     String? categoryId,

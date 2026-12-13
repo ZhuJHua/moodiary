@@ -1,4 +1,6 @@
 {
+  "resumeReadingPosition": "回到上次位置 · {date}",
+  "dismissResumePosition": "关闭提示",
   "tabViewEmpty": "这里一片荒芜",
   "pageViewModeButton": "视图模式",
   "categoryNoCategory": "无分类",

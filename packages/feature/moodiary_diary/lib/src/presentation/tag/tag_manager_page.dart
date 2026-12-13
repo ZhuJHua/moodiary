@@ -7,8 +7,8 @@ import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 
-import '../controllers/diary_filter.dart';
 import '../controllers/diary_selection.dart';
+import '../controllers/home_reading_state.dart';
 import '../widget/manager_search_field.dart';
 
 class TagManagerPage extends ConsumerStatefulWidget {
@@ -94,7 +94,7 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
                         padding: const .fromLTRB(12, 4, 12, 88),
                         itemCount: tags.length,
                         itemBuilder: (context, index) =>
-                            _tile(tags[index], locale),
+                            _tile(tags[index], locale, catalog.byId),
                       ),
               ),
             ],
@@ -104,7 +104,7 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
     );
   }
 
-  Widget _tile(TagUsage tag, String locale) {
+  Widget _tile(TagUsage tag, String locale, Map<String, Tag> byId) {
     final colors = context.theme.colors;
     return MetaTile<String>(
       leading: MetaBadge(
@@ -126,7 +126,15 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
       onTap: widget.manageOnly
           ? null
           : () {
-              ref.read(homeDiaryFilterProvider.notifier).select(.tag(tag.name));
+              ref
+                  .read(homeReadingStateControllerProvider.notifier)
+                  .selectFilter(
+                    .tag(tag.name),
+                    tagIds: [
+                      for (final live in byId.values)
+                        if (!live.deleted && live.name == tag.name) live.id,
+                    ],
+                  );
               ref.read(diarySelectionProvider.notifier).clear();
               Navigator.of(context).pop();
             },
@@ -199,8 +207,28 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
         toast.error(message: failure);
         return;
       }
-      if (ref.read(homeDiaryFilterProvider).tagName == source.name) {
-        ref.read(homeDiaryFilterProvider.notifier).select(.tag(name));
+      if (ref.read(homeReadingStateControllerProvider).filter.tagName ==
+          source.name) {
+        try {
+          final tags = await _repo.getAllTags();
+          if (!mounted) return;
+          ref
+              .read(homeReadingStateControllerProvider.notifier)
+              .onLocalTagRenamed(
+                oldName: source.name,
+                newName: name,
+                liveTagIdsForNewName: [
+                  for (final tag in tags)
+                    if (!tag.deleted && tag.name == name) tag.id,
+                ],
+              );
+        } catch (error, stack) {
+          logger.e(
+            'Refresh Home tag filter after rename failed',
+            error: error,
+            stackTrace: stack,
+          );
+        }
       }
       toast.success(message: l10n.diary.categoryRenamed(name: name));
     } catch (error, stack) {

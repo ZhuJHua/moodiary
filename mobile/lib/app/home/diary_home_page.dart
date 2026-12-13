@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
@@ -7,38 +8,80 @@ import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
+import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 
-@visibleForTesting
-String? resolveSelectedTagName(
-  String name,
-  Map<String, Tag> previous,
-  Map<String, Tag> current,
-) {
-  if (current.values.any((tag) => !tag.deleted && tag.name == name)) {
-    return name;
-  }
-  for (final tag in previous.values) {
-    if (tag.deleted || tag.name != name) continue;
-    if (current[tag.id] case Tag(deleted: false, name: final newName)) {
-      return newName;
-    }
-  }
-  return null;
-}
+import 'home_catalog_reconciler.dart';
 
 class DiaryHomePage extends ConsumerStatefulWidget {
   final VoidCallback? onOpenDrawer;
   final bool Function()? isActiveTab;
+  final ValueListenable<int>? returnToTopSignal;
 
-  const DiaryHomePage({super.key, this.onOpenDrawer, this.isActiveTab});
+  const DiaryHomePage({
+    super.key,
+    this.onOpenDrawer,
+    this.isActiveTab,
+    this.returnToTopSignal,
+  });
 
   @override
   ConsumerState<DiaryHomePage> createState() => _DiaryHomePageState();
 }
 
 class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
-  Map<String, Tag> _lastTags = const {};
+  final _view = HomeDiaryViewController();
+  HomeCatalogReconciler? _reconciler;
+  ProviderSubscription<void>? _reconcilerSub;
+
+  bool _canShowCatalogToast() =>
+      mounted &&
+      (widget.isActiveTab?.call() ?? true) &&
+      (ModalRoute.of(context)?.isCurrent ?? false);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.returnToTopSignal?.addListener(_returnToTop);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_reconcilerSub == null) {
+      final container = ProviderScope.containerOf(context, listen: false);
+      _reconcilerSub = container.listen(
+        homeCatalogReconcilerProvider,
+        (_, _) {},
+      );
+      final reconciler = container.read(homeCatalogReconcilerProvider.notifier);
+      _reconciler = reconciler;
+      reconciler.attachToastGate(_canShowCatalogToast);
+    }
+  }
+
+  @override
+  void didUpdateWidget(DiaryHomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.returnToTopSignal != widget.returnToTopSignal) {
+      oldWidget.returnToTopSignal?.removeListener(_returnToTop);
+      widget.returnToTopSignal?.addListener(_returnToTop);
+    }
+  }
+
+  void _returnToTop() {
+    ref.read(homeReadingStateControllerProvider.notifier).clearReadingAnchor();
+    _view.returnToTop();
+  }
+
+  @override
+  void dispose() {
+    _reconciler?.detachToastGate(_canShowCatalogToast);
+    _reconcilerSub?.close();
+    widget.returnToTopSignal?.removeListener(_returnToTop);
+    _view.dispose();
+    super.dispose();
+  }
 
   Future<MRefreshOutcome?> _pullToSync() async {
     final result = await triggerManualSync(
@@ -110,16 +153,19 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
       loading: context.l10n.sync.statusRunning,
       complete: context.l10n.sync.pullUpToDate,
     );
+    _view.activate(ViewModeType.getType(mode));
     return AnimatedSwitcher(
       duration: Durations.short3,
       child: switch (ViewModeType.getType(mode)) {
         .timeline => DiaryTimelineView(
+          controller: _view,
           filter: filter,
           onRefresh: onRefresh,
           refreshEnabled: enabled,
           refreshLabels: labels,
         ),
         .feed => DiaryFeedView(
+          controller: _view,
           filter: filter,
           onRefresh: onRefresh,
           refreshEnabled: enabled,
@@ -139,44 +185,14 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
       homeDiaryFilterProvider,
       (_, _) => ref.read(diarySelectionProvider.notifier).clear(),
     );
-    ref.listen(
-      kvValueProvider(MoodiaryKVs.homeSortMode),
-      (_, _) => ref.read(diarySelectionProvider.notifier).clear(),
-    );
+    ref.listen(kvValueProvider(MoodiaryKVs.homeSortMode), (_, _) {
+      ref.read(diarySelectionProvider.notifier).clear();
+    });
 
     // Keep editor metadata warm while the home route remains mounted.
     ref.listen(orderedPlacesProvider, (_, _) {});
     ref.listen(tagsByIdProvider, (_, _) {});
     ref.listen(secretKvProvider(MoodiarySecureKVs.qweatherKey), (_, _) {});
-
-    ref.listen(orderedCategoriesProvider, (_, next) {
-      final id = ref.read(homeDiaryFilterProvider).categoryId;
-      final categories = next.value;
-      if (id == null || categories == null) return;
-      if (!categories.any((c) => c.id == id)) {
-        ref.read(homeDiaryFilterProvider.notifier).reset();
-        toast.info(message: l10n.app.categoryDeletedReset);
-      }
-    });
-
-    if (filter.tagName != null) {
-      _lastTags = ref.read(tagCatalogProvider).value?.byId ?? _lastTags;
-      ref.listen(tagCatalogProvider, (_, next) {
-        final name = ref.read(homeDiaryFilterProvider).tagName;
-        if (name == null) return;
-        if (next case AsyncData(:final value)) {
-          final resolved = resolveSelectedTagName(name, _lastTags, value.byId);
-          _lastTags = value.byId;
-          if (resolved == name) return;
-          if (resolved != null) {
-            ref.read(homeDiaryFilterProvider.notifier).select(.tag(resolved));
-            return;
-          }
-          ref.read(homeDiaryFilterProvider.notifier).reset();
-          toast.info(message: l10n.app.tagFilterReset);
-        }
-      });
-    }
 
     final body = _buildDiaryView(filter);
     return PopScope(
@@ -189,7 +205,19 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
         appBar: selecting
             ? _SelectionAppBar(onDelete: _deleteSelected)
             : _normalAppBar(context, filter),
-        body: body,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            body,
+            if (!selecting)
+              Positioned(
+                bottom: MediaQuery.paddingOf(context).bottom + 12,
+                left: 12,
+                right: 12,
+                child: Center(child: _ResumePill(controller: _view)),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -240,7 +268,7 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
     final filter = ref.read(homeDiaryFilterProvider);
     final n = await ref
         .read(
-          diaryControllerProvider(
+          homeDiaryControllerProvider(
             categoryId: filter.categoryId,
             uncategorized: filter.uncategorized,
             tagName: filter.tagName,
@@ -256,6 +284,172 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
     } else {
       toast.success(message: l10n.app.homeMovedToRecycle(count: n));
     }
+  }
+}
+
+class _ResumePill extends ConsumerWidget {
+  const _ResumePill({required this.controller});
+  final HomeDiaryViewController controller;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pending = ref.watch(
+      homeReadingStateControllerProvider.select(
+        (state) => state.filterValidated ? state.pendingResumeAnchor : null,
+      ),
+    );
+    final sort = DiarySort.getType(
+      ref.watch(kvValueProvider(MoodiaryKVs.homeSortMode)),
+    );
+    final activePending = pending != null && pending.sort == sort
+        ? pending
+        : null;
+    final still = MediaQuery.disableAnimationsOf(context);
+    return ValueListenableBuilder(
+      valueListenable: controller.resumeCandidate,
+      builder: (context, candidate, _) {
+        final anchor = activePending != null && candidate == activePending
+            ? activePending
+            : null;
+        return AnimatedSwitcher(
+          duration: still ? Duration.zero : Durations.short4,
+          reverseDuration: still ? Duration.zero : Durations.short3,
+          switchInCurve: Easing.standard,
+          switchOutCurve: Easing.standard,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.45),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          ),
+          child: anchor == null
+              ? const SizedBox.shrink()
+              : _GlassResumePill(
+                  key: ValueKey(anchor.diaryId),
+                  anchor: anchor,
+                  controller: controller,
+                ),
+        );
+      },
+    );
+  }
+}
+
+class _GlassResumePill extends ConsumerWidget {
+  const _GlassResumePill({
+    super.key,
+    required this.anchor,
+    required this.controller,
+  });
+
+  final HomeReadingAnchor anchor;
+  final HomeDiaryViewController controller;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.theme.colors;
+    final typo = context.theme.typography;
+    final strings = context.l10n.diary;
+    final date = TimeFormat.anchorDate(dbToTime(anchor.stampMicros));
+    final reading = ref.read(homeReadingStateControllerProvider.notifier);
+
+    return MGlassContainer(
+      borderRadius: 20,
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: const BorderRadius.all(Radius.circular(20)),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 38),
+          child: IntrinsicHeight(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: MInkWell(
+                    borderRadius: const BorderRadius.horizontal(
+                      left: Radius.circular(20),
+                    ),
+                    onTap: () async {
+                      if (ref
+                              .read(homeReadingStateControllerProvider)
+                              .pendingResumeAnchor !=
+                          anchor) {
+                        return;
+                      }
+                      final ok = await controller.jumpToResumeAnchor(anchor);
+                      if (ok &&
+                          context.mounted &&
+                          ref
+                                  .read(homeReadingStateControllerProvider)
+                                  .pendingResumeAnchor ==
+                              anchor) {
+                        reading.consumeResumePrompt();
+                      }
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 8, 12, 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.history,
+                            size: 15,
+                            color: colors.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              strings.resumeReadingPosition(date: date),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: typo.labelMedium.emphasized.onSurface
+                                  .copyWith(
+                                    fontFeatures: const [.tabularFigures()],
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                VerticalDivider(
+                  width: 1,
+                  thickness: 1,
+                  indent: 10,
+                  endIndent: 10,
+                  color: colors.outlineVariant.withValues(alpha: 0.6),
+                ),
+                IconButton(
+                  tooltip: strings.dismissResumePosition,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 36,
+                    height: 38,
+                  ),
+                  style: const ButtonStyle(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  iconSize: 15,
+                  color: colors.onSurfaceVariant,
+                  icon: const Icon(LucideIcons.x),
+                  onPressed: () {
+                    controller.cancelResumeJump();
+                    reading.dismissResumePrompt();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
