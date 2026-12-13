@@ -1,21 +1,12 @@
-// ignore_for_file: deprecated_member_use
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 Widget _app(Widget child) => TranslationProvider(
-  child: MaterialApp(
-    theme: buildMuiTheme(brightness: Brightness.light),
-    localizationsDelegates: const [
-      ...GlobalMaterialLocalizations.delegates,
-      GlobalMuiLocalizations.delegate,
-    ],
-    builder: (context, child) => MaterialUiCompatibilityBridge(child: child!),
-    home: Scaffold(body: child),
-  ),
+  child: MuiTestApp(home: MScaffold(body: child)),
 );
 
 void main() {

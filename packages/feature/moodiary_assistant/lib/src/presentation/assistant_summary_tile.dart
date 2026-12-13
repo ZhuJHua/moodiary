@@ -56,7 +56,7 @@ class _AssistantSummaryTileState extends ConsumerState<AssistantSummaryTile> {
         ? context.l10n.assistant.summaryNoProvider
         : '${active.name} · ${active.defaultModel} · '
               '${_keyConfigured ? context.l10n.assistant.summaryKeySet : context.l10n.assistant.summaryKeyUnset}';
-    return SettingListTile(
+    return MListTile(
       title: context.l10n.assistant.summaryTitle,
       subtitle: subtitle,
       leading: const Icon(LucideIcons.bot),

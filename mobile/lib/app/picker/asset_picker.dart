@@ -8,7 +8,7 @@ import 'package:moodiary_mobile/app/picker/camera.dart';
 import 'package:moodiary_mobile/app/picker/capture_tile.dart';
 import 'package:moodiary_mobile/app/picker/picker_delegate.dart';
 import 'package:moodiary_mobile/app/picker/picker_route.dart';
-import 'package:moodiary_mobile/app/picker/picker_theme.dart';
+import 'package:moodiary_mobile/app/picker/picker_scope.dart';
 import 'package:mui/mui.dart';
 import 'package:wechat_assets_picker/wechat_assets_picker.dart';
 
@@ -54,13 +54,13 @@ abstract final class MAssetPicker {
       maxAssets: maxAssets,
       requestType: type,
     );
+    final theme = context.theme;
     final video = type == RequestType.video;
     final delegate = MoodiaryPickerDelegate(
       provider: provider,
       initialPermission: permission,
-      mui: context.theme,
+      mui: theme,
       recentLabel: context.l10n.picker.recentAlbum,
-      pickerTheme: buildPickerTheme(context.theme),
       textDelegate: assetPickerTextDelegateFromLocale(
         Localizations.maybeLocaleOf(context),
       ),
@@ -81,8 +81,6 @@ abstract final class MAssetPicker {
     );
 
     final navigator = Navigator.of(context, rootNavigator: true);
-    final motion = context.theme.motion;
-    final scrim = context.theme.colors.scrim;
     unawaited(
       MoodiaryCamera.retrieveLost().then((lost) {
         if (lost != null) _prepend(provider, lost);
@@ -90,13 +88,18 @@ abstract final class MAssetPicker {
     );
     return navigator.push<List<AssetEntity>>(
       PickerPageRoute<List<AssetEntity>>(
-        motion: motion,
-        scrim: scrim,
-        builder: (_) =>
-            AssetPicker<AssetEntity, AssetPathEntity, MoodiaryPickerDelegate>(
-              permissionRequestOption: requestOption,
-              builder: delegate,
-            ),
+        motion: theme.motion,
+        barrierColor: theme.colors.scrim.withValues(
+          alpha: theme.states.barrierOpacity,
+        ),
+        builder: (_) => PickerScope(
+          theme: delegate.mui,
+          child:
+              AssetPicker<AssetEntity, AssetPathEntity, MoodiaryPickerDelegate>(
+                permissionRequestOption: requestOption,
+                builder: delegate,
+              ),
+        ),
       ),
     );
   }
@@ -150,11 +153,11 @@ abstract final class MAssetPicker {
   }
 
   static Future<List<XFile>> _materialize(List<AssetEntity> assets) async {
-    toast.loading();
+    final task = toast.block();
     try {
       return await assetsToFiles(assets);
     } finally {
-      await toast.dismiss();
+      await task.done();
     }
   }
 }

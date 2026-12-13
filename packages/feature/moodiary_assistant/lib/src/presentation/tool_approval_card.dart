@@ -28,13 +28,9 @@ class ToolApprovalCard extends StatelessWidget {
     final display = assistantToolDisplay(context, request.tool);
     final destructive = request.tier == .destructive;
     final preview = this.preview;
-    final fg = colors.onSurfaceVariant;
-    final buttonShape = RoundedRectangleBorder(
-      borderRadius: MuiRadius.inside(MuiRadius.xl, _kInset),
-    );
+    final fg = colors.textMuted;
 
     return MGlassContainer.card(
-      borderRadius: MuiRadius.xl.topLeft.x,
       padding: const .all(_kInset),
       child: Column(
         crossAxisAlignment: .stretch,
@@ -52,12 +48,12 @@ class ToolApprovalCard extends StatelessWidget {
                     const SizedBox(width: 7),
                     Text(
                       display.title,
-                      style: typography.labelMedium.emphasized.onSurfaceVariant,
+                      style: typography.labelMedium.emphasized.textMuted,
                     ),
                     if (preview != null && preview.subtitle.isNotEmpty) ...[
                       Text(
                         ' · ',
-                        style: typography.labelMedium.onSurfaceVariant.copyWith(
+                        style: typography.labelMedium.textMuted.copyWith(
                           color: fg.withValues(alpha: 0.5),
                         ),
                       ),
@@ -66,7 +62,7 @@ class ToolApprovalCard extends StatelessWidget {
                           preview.subtitle,
                           maxLines: 1,
                           overflow: .ellipsis,
-                          style: typography.labelMedium.onSurfaceVariant,
+                          style: typography.labelMedium.textMuted,
                         ),
                       ),
                     ],
@@ -75,11 +71,7 @@ class ToolApprovalCard extends StatelessWidget {
                 if (preview == null)
                   const Padding(
                     padding: .symmetric(vertical: 10),
-                    child: SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+                    child: MSpinner(size: MSpinner.lg),
                   )
                 else ...[
                   if (preview.lines.isNotEmpty) const SizedBox(height: 8),
@@ -94,7 +86,7 @@ class ToolApprovalCard extends StatelessWidget {
                               width: 40,
                               child: Text(
                                 line.label,
-                                style: typography.bodyMedium.onSurfaceVariant,
+                                style: typography.bodyMedium.textMuted,
                               ),
                             ),
                           Expanded(
@@ -102,7 +94,7 @@ class ToolApprovalCard extends StatelessWidget {
                               line.value,
                               maxLines: 2,
                               overflow: .ellipsis,
-                              style: typography.bodyMedium.onSurface,
+                              style: typography.bodyMedium.text,
                             ),
                           ),
                         ],
@@ -111,7 +103,10 @@ class ToolApprovalCard extends StatelessWidget {
                   if (preview.warning case final warning?)
                     Padding(
                       padding: const .only(top: 2),
-                      child: Text(warning, style: typography.labelSmall.error),
+                      child: Text(
+                        warning,
+                        style: typography.labelSmall.dangerText,
+                      ),
                     ),
                 ],
               ],
@@ -123,24 +118,20 @@ class ToolApprovalCard extends StatelessWidget {
                 padding: const .only(left: 8),
                 child: Text(
                   l10n.assistant.approvalOrReply,
-                  style: typography.labelSmall.onSurfaceVariant,
+                  style: typography.labelSmall.textMuted,
                 ),
               ),
               const Spacer(),
-              TextButton(
+              MButton(
+                variant: .plain,
+                label: l10n.assistant.approvalSkip,
                 onPressed: onSkip,
-                style: TextButton.styleFrom(shape: buttonShape),
-                child: Text(l10n.assistant.approvalSkip),
               ),
               const SizedBox(width: 4),
-              FilledButton(
+              MButton(
+                variant: destructive ? .dangerFilled : .filled,
+                label: preview?.confirmLabel ?? l10n.common.ok,
                 onPressed: preview == null ? null : onApprove,
-                style: FilledButton.styleFrom(
-                  shape: buttonShape,
-                  backgroundColor: destructive ? colors.error : null,
-                  foregroundColor: destructive ? colors.onError : null,
-                ),
-                child: Text(preview?.confirmLabel ?? l10n.common.ok),
               ),
             ],
           ),

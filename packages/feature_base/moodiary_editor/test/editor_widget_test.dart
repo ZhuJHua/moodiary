@@ -1,5 +1,3 @@
-// ignore_for_file: deprecated_member_use
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -20,6 +18,7 @@ import 'package:moodiary_native/moodiary_native.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 import 'support/nodes.dart';
 import 'support/settle.dart';
@@ -32,15 +31,9 @@ Widget _app(Widget child, {Brightness brightness = Brightness.light}) =>
     ProviderScope(
       retry: (_, _) => null,
       child: TranslationProvider(
-        child: MaterialApp(
-          theme: buildMuiTheme(brightness: brightness),
-          localizationsDelegates: const [
-            ...GlobalMaterialLocalizations.delegates,
-            GlobalMuiLocalizations.delegate,
-          ],
-          builder: (context, child) =>
-              MaterialUiCompatibilityBridge(child: child!),
-          home: Scaffold(body: child),
+        child: MuiTestApp(
+          brightness: brightness,
+          home: MScaffold(body: child),
         ),
       ),
     );
@@ -306,7 +299,8 @@ void main() {
 
   test('style parameters preserve document tokens', () {
     final style = buildEditorStyle(
-      colors: const ColorScheme.light(primary: Color(0xff123456)),
+      colors: buildMuiTheme(brightness: .light).colors
+          .copyWith(selection: const Color(0x47123456)),
       brightness: Brightness.light,
       fontFamily: 'Custom',
       fontScale: 1.2,
@@ -318,10 +312,7 @@ void main() {
     expect(style.blockSpacing, closeTo(style.paragraph.fontSize! * .75, .001));
     expect(style.firstLineIndent, style.paragraph.fontSize! * 2);
     expect(style.headings.first.fontSize, style.paragraph.fontSize! * 1.5);
-    expect(
-      style.selectionColor,
-      const Color(0xff123456).withValues(alpha: .28),
-    );
+    expect(style.selectionColor, const Color(0x47123456));
     final dark = buildEditorStyle(brightness: Brightness.dark);
     expect(dark.marks['highlight']!.backgroundColor, const Color(0xff5c4b14));
     expect(dark.marks['highlight']!.color, const Color(0xfff6ebc8));
@@ -473,6 +464,54 @@ void main() {
     await controller.blur();
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'diary editor gives Escape to the IME and keeps save during composition',
+    (tester) async {
+      final controller = MoodiaryEditorController();
+      var saves = 0;
+      await tester.pumpWidget(
+        _app(
+          CallbackShortcuts(
+            bindings: {MKeys.primary(LogicalKeyboardKey.keyS): () => saves++},
+            child: MoodiaryEditor(
+              controller: controller,
+              initialContent: _json([_p('')]),
+            ),
+          ),
+        ),
+      );
+      await settleEditor(tester);
+      await controller.focus();
+      await tester.pump();
+      const editing = TextEditingValue(
+        text: '\u200bn',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 1, end: 2),
+      );
+      tester.testTextInput.updateEditingValue(editing);
+      await tester.pump();
+      expect(
+        await KeyEventSimulator.simulateKeyDownEvent(LogicalKeyboardKey.escape),
+        isFalse,
+      );
+      await KeyEventSimulator.simulateKeyUpEvent(LogicalKeyboardKey.escape);
+      final modifier = defaultTargetPlatform == TargetPlatform.macOS
+          ? LogicalKeyboardKey.metaLeft
+          : LogicalKeyboardKey.controlLeft;
+      await tester.sendKeyDownEvent(modifier);
+      // Modified shortcuts stay with the app and leave the composition alone.
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyS), isTrue);
+      expect(saves, 1);
+      expect(_editor(tester).controller.composing, editing.composing);
+      await tester.sendKeyUpEvent(modifier);
+      await controller.flush();
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    }),
+  );
 
   testWidgets(
     'autosave between Pinyin keystrokes preserves the IME marked range',
@@ -673,7 +712,12 @@ void main() {
       _app(MoodiaryEditor(initialContent: _json([doc, _p('')]))),
     );
     await settleEditor(tester);
-    expect(find.byTooltip(l10n.ui.play), findsNWidgets(2));
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is MTooltip && widget.message == l10n.ui.play,
+      ),
+      findsNWidgets(2),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -796,6 +840,7 @@ void main() {
       meta.value = {
         ...meta.value,
         'places': [
+          {'id': 'home', 'name': 'Home', 'icon': 'house'},
           {
             'id': 'cafe',
             'name': 'Nearby cafe',
@@ -1001,7 +1046,7 @@ void main() {
             controller: controller,
             initialContent: _json(nodes),
             metaJson: meta,
-            onPickDate: () => dates++,
+            onPickDate: (_) => dates++,
             onPickCategory: () => categories++,
             onAddTag: () => tags++,
           ),
@@ -1107,7 +1152,7 @@ void main() {
       }
       final heroes = tester.widgetList<Hero>(find.byType(Hero)).toList();
       for (final hero in heroes) {
-        expect(hero.child, isA<ClipRRect>());
+        expect(hero.child, isA<MClip>());
         expect(hero.flightShuttleBuilder, isNotNull);
       }
       final tags = heroes.map((hero) => hero.tag).toList();
@@ -1223,7 +1268,7 @@ void main() {
             }),
             onOpenDiaryLink: opened.add,
             onOpenGraph: () => graph++,
-            onPickDate: () => dates++,
+            onPickDate: (_) => dates++,
             onImageTap: (images, at, heroTags) {
               gallery.addAll(images);
               index = at;
@@ -1307,6 +1352,11 @@ void main() {
         );
         final label = tester.widget<Text>(find.text(language));
         expect(label.maxLines, 1);
+        if (readOnly) {
+          await tester.tap(find.text(language));
+          await tester.pump();
+          expect(find.text(l10n.editor.content.codeAutoDetect), findsNothing);
+        }
         expect(label.overflow, TextOverflow.ellipsis);
         expect(
           tester
@@ -1436,7 +1486,8 @@ void main() {
     tester,
   ) async {
     final style = buildEditorStyle(
-      colors: const ColorScheme.light(onSurface: Color(0xff000000)),
+      colors: buildMuiTheme(brightness: .light).colors
+          .copyWith(text: const Color(0xff000000)),
       brightness: Brightness.light,
     );
     final controller = ft.TiptapController(
@@ -1454,7 +1505,7 @@ void main() {
                 width: 400,
                 height: 100,
                 child: ColoredBox(
-                  color: Colors.white,
+                  color: MColors.white,
                   child: ft.TiptapEditor(
                     controller: controller,
                     readOnly: true,
@@ -1468,13 +1519,13 @@ void main() {
               child: Container(
                 width: 400,
                 height: 100,
-                color: Colors.white,
+                color: MColors.white,
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: const Text(
                   'Heading bold mark 中文 family',
                   style: TextStyle(
                     inherit: false,
-                    color: Colors.black,
+                    color: MColors.black,
                     fontSize: 17,
                     height: 1.65,
                     leadingDistribution: TextLeadingDistribution.even,
@@ -1503,4 +1554,57 @@ void main() {
     );
     expect(images![0], images[1]);
   });
+
+  testWidgets(
+    'code language menu suppresses soft keyboard, updates language, and disposes cleanly',
+    (tester) async {
+      final controller = MoodiaryEditorController();
+      await tester.pumpWidget(
+        _app(
+          MoodiaryEditor(
+            controller: controller,
+            initialContent: _json([
+              _p('Body text'),
+              _schema.node(
+                'codeBlock',
+                attrs: {'language': 'dart'},
+                content: [_schema.node('text', text: 'const x = 1;')],
+              ),
+            ]),
+          ),
+        ),
+      );
+      await settleEditor(tester);
+      await controller.focus();
+      final editor = _editor(tester);
+      const selection = ft.TextSelection(2, 5);
+      editor.controller.setSelection(selection);
+      await tester.pump();
+      expect(_editor(tester).keyboardEnabled, isTrue);
+
+      await tester.tap(find.text('dart'));
+      await tester.pump();
+      expect(find.text(l10n.editor.content.codeAutoDetect), findsOneWidget);
+      expect(_editor(tester).keyboardEnabled, isFalse);
+      expect(editor.controller.state.selection, selection);
+
+      await tester.tap(find.text(l10n.editor.content.plainText));
+      await tester.pump();
+      expect(
+        editor.controller.state.doc.child(1).attrs['language'],
+        'plaintext',
+      );
+      expect(editor.controller.state.selection, selection);
+      expect(_editor(tester).keyboardEnabled, isTrue);
+
+      // Removing the code block or disposing while open restores cleanly.
+      await tester.tap(find.text(l10n.editor.content.plainText));
+      await tester.pump();
+      expect(_editor(tester).keyboardEnabled, isFalse);
+      await controller.swapDocument(content: _json([_p('plain')]));
+      await settleEditor(tester);
+      expect(_editor(tester).keyboardEnabled, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

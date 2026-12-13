@@ -5,6 +5,7 @@ import 'package:moodiary_assistant/src/presentation/model_picker_sheet.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+import 'package:mui/testing.dart';
 
 LlmProvider _provider(String name) => LlmProvider.create(
   name: name,
@@ -35,53 +36,44 @@ void main() {
     String? level,
     List<ProviderModels>? groups,
   }) {
-    final data = buildMuiTheme(brightness: Brightness.light);
     return TranslationProvider(
-      child: MuiTheme(
-        data: data,
-        child: MaterialApp(
-          theme: data,
-          locale: const Locale('zh'),
-          localizationsDelegates: const [
-            ...GlobalMaterialLocalizations.delegates,
-            GlobalMuiLocalizations.delegate,
-          ],
-          supportedLocales: AppLocaleUtils.supportedLocales,
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () async {
-                  opened = true;
-                  choice = await showGlobalModelPicker(
-                    context,
-                    groups:
-                        groups ??
-                        [
-                          (
-                            provider: alpha,
-                            options: [
-                              _option('a', levels: ['low', 'high']),
-                              _option('b'),
-                            ],
-                            hasKey: true,
-                          ),
-                          (
-                            provider: beta,
-                            options: [_option('c')],
-                            hasKey: false,
-                          ),
-                        ],
-                    providerId: alpha.id,
-                    modelId: modelId,
-                    level: level,
-                    catalogUpdatedAt: 0,
-                    onDownloadCatalog: () async => const [],
-                    onManageProviders: () {},
-                    onFillKey: (_) {},
-                  );
-                },
-                child: const Text('open'),
-              ),
+      child: MuiTestApp(
+        locale: const Locale('zh'),
+        home: MScaffold(
+          body: Builder(
+            builder: (context) => MButton(
+              variant: .plain,
+              onPressed: () async {
+                opened = true;
+                choice = await showGlobalModelPicker(
+                  context,
+                  groups:
+                      groups ??
+                      [
+                        (
+                          provider: alpha,
+                          options: [
+                            _option('a', levels: ['low', 'high']),
+                            _option('b'),
+                          ],
+                          hasKey: true,
+                        ),
+                        (
+                          provider: beta,
+                          options: [_option('c')],
+                          hasKey: false,
+                        ),
+                      ],
+                  providerId: alpha.id,
+                  modelId: modelId,
+                  level: level,
+                  catalogUpdatedAt: 0,
+                  onDownloadCatalog: () async => const [],
+                  onManageProviders: () {},
+                  onFillKey: (_) {},
+                );
+              },
+              label: 'open',
             ),
           ),
         ),

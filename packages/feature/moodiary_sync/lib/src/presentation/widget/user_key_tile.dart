@@ -179,24 +179,14 @@ class _UserKeyTileState extends ConsumerState<UserKeyTile> {
     final async = ref.watch(syncDekControllerProvider);
     final dekB64 = async.maybeWhen(data: (v) => v, orElse: () => null);
     final hasKey = dekB64 != null && dekB64.isNotEmpty;
-    final scheme = context.theme.colors;
-
-    return SettingListTile(
+    return MListTile(
       title: context.l10n.sync.e2eTitle,
       leading: const Icon(LucideIcons.key),
       subtitle: hasKey ? context.l10n.sync.e2eOn : context.l10n.sync.e2eOff,
-      trailing: IconButton.filled(
+      trailing: MIconButton(
+        tone: .filled,
         tooltip: context.l10n.sync.e2eManage,
-        icon: _probing
-            ? SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: scheme.onPrimary,
-                ),
-              )
-            : Icon(LucideIcons.settings, color: scheme.onPrimary),
+        icon: _probing ? const MSpinner() : const Icon(LucideIcons.settings),
         onPressed: _probing || ref.watch(syncOperationBusyProvider)
             ? null
             : _open,
@@ -261,7 +251,6 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n.sync;
-    final scheme = context.theme.colors;
     final on = widget.mode == .on;
 
     return MSheetScaffold<String>(
@@ -274,13 +263,18 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
       icon: _locked ? LucideIcons.lockKeyhole : LucideIcons.key,
       isDestructive: _locked,
       actions: _locked
-          ? [MAction(label: context.l10n.common.close)]
+          ? [MAction(label: context.l10n.common.close, role: .cancel)]
           : [
               widget.forReset
-                  ? MAction(label: l10n.keySkipEncryption, value: '')
-                  : MAction(label: context.l10n.common.cancel),
+                  ? MAction(
+                      label: l10n.keySkipEncryption,
+                      role: .cancel,
+                      value: '',
+                    )
+                  : MAction(label: context.l10n.common.cancel, role: .cancel),
               MAction(
                 label: on ? l10n.keyChangeAction : l10n.keyEnableAction,
+                role: .confirm,
                 isPrimary: true,
                 onPressed: _submit,
               ),
@@ -306,17 +300,12 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
                   obscureText: true,
                   onSubmitted: (_) => _submit(),
                 ),
-                if (on) ...[
-                  Divider(
-                    height: 12,
-                    color: scheme.outlineVariant.withValues(alpha: 0.6),
-                  ),
+                if (on)
                   MDangerRow(
                     label: l10n.keyTurnOff,
                     icon: LucideIcons.shieldOff,
                     onPressed: widget.onRemove,
                   ),
-                ],
               ],
             ),
     );
@@ -324,50 +313,25 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
 
   Widget _buildLocked(BuildContext context) {
     final l10n = context.l10n.sync;
-    final scheme = context.theme.colors;
     final missing = widget.mode == .keyfileMissing;
     return Column(
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
       spacing: 12,
       children: [
-        Container(
-          padding: const .symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHighest,
-            borderRadius: MuiRadius.lg,
-          ),
-          child: Row(
-            crossAxisAlignment: .start,
-            spacing: 12,
-            children: [
-              Icon(
-                LucideIcons.cloudAlert,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
-              Expanded(
-                child: Text(
-                  missing ? l10n.keyGuardMissing : l10n.keyLockedNotice,
-                  style: context.theme.typography.bodyMedium.onSurface,
-                ),
-              ),
-            ],
-          ),
+        MCallout(
+          level: missing ? .error : .warning,
+          icon: LucideIcons.cloudAlert,
+          message: missing ? l10n.keyGuardMissing : l10n.keyLockedNotice,
         ),
         if (!missing)
-          FilledButton.icon(
+          MButton(
+            expand: true,
+            size: .lg,
+            label: l10n.keyUnlockAction,
             onPressed: widget.onUnlock,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-            ),
             icon: const Icon(LucideIcons.lockKeyholeOpen, size: 18),
-            label: Text(l10n.keyUnlockAction),
           ),
-        Divider(
-          height: 12,
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
-        ),
         MDangerRow(
           label: l10n.keyForgotReset,
           icon: LucideIcons.rotateCcw,

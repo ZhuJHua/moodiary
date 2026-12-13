@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 import 'support/nodes.dart';
 
@@ -178,7 +179,7 @@ void main() {
           resolver.dispose();
         });
         await tester.pumpWidget(
-          MaterialApp(
+          MuiTestApp(
             home: ft.TiptapEditor(
               key: key,
               controller: controller,
@@ -250,7 +251,7 @@ void main() {
           resolver.dispose();
         });
         await tester.pumpWidget(
-          MaterialApp(
+          MuiTestApp(
             home: ft.TiptapEditor(
               key: key,
               controller: controller,

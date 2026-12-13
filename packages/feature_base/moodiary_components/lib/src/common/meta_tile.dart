@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
@@ -30,24 +32,26 @@ class MetaTile<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
-    return Card.filled(
+    return MSurface(
       margin: const .symmetric(vertical: 4),
-      color: selected ? colors.secondaryContainer : colors.surfaceContainerLow,
-      clipBehavior: .antiAlias,
-      child: ListTile(
+      child: MListTile(
         selected: selected,
         onTap: onTap,
         onLongPress: onLongPress,
         leading: leading,
-        title: Text(
+        titleWidget: Text(
           title,
           maxLines: 1,
           overflow: .ellipsis,
-          style: context.theme.typography.titleMedium.onSurface,
+          style: selected
+              ? context.theme.typography.titleMedium.onAccentSoft
+              : context.theme.typography.titleMedium.text,
         ),
-        subtitle: Text(
+        subtitleWidget: Text(
           subtitle,
-          style: context.theme.typography.labelSmall.onSurfaceVariant,
+          style: selected
+              ? context.theme.typography.labelSmall.onAccentSoft
+              : context.theme.typography.labelSmall.textMuted,
         ),
         trailing:
             trailing ??
@@ -62,18 +66,18 @@ class MetaTile<T> extends StatelessWidget {
                     padding: const .all(12),
                     child: Icon(
                       LucideIcons.ellipsisVertical,
-                      color: colors.onSurfaceVariant,
+                      color: colors.textMuted,
                     ),
                   ),
                 ),
                 if (dragIndex != null)
-                  ReorderableDragStartListener(
+                  MReorderHandle(
                     index: dragIndex!,
                     child: Padding(
                       padding: const .only(left: 4),
                       child: Icon(
                         LucideIcons.gripHorizontal,
-                        color: colors.onSurfaceVariant,
+                        color: colors.textMuted,
                       ),
                     ),
                   ),
@@ -91,23 +95,39 @@ class MetaBadge extends StatelessWidget {
     required this.background,
     required this.foreground,
     this.size = 42,
-    this.radius = 13,
+    this.radius,
   });
 
   final IconData icon;
   final Color background;
   final Color foreground;
   final double size;
-  final double radius;
+  final double? radius;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: background,
-      borderRadius: .circular(radius),
-    ),
-    child: Icon(icon, size: size / 2, color: foreground),
-  );
+  Widget build(BuildContext context) {
+    final outer = MuiRadius.of(context);
+    final controlRadius = MuiRadius.forHeight(size);
+    final effectiveRadius =
+        radius ??
+        (outer == null
+            ? controlRadius
+            : math.min(
+                controlRadius,
+                MuiRadius.insideValue(
+                  outer.topLeft.x,
+                  context.theme.spacing.xs,
+                ),
+              ));
+    return SizedBox.square(
+      dimension: size,
+      child: DecoratedBox(
+        decoration: MuiShape.decoration(
+          color: background,
+          borderRadius: BorderRadius.circular(effectiveRadius),
+        ),
+        child: Icon(icon, size: size / 2, color: foreground),
+      ),
+    );
+  }
 }

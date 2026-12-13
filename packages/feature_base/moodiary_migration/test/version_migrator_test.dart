@@ -139,6 +139,70 @@ void main() {
     }
   });
 
+  group('强调色预设迁移', () {
+    late MemoryKVStorage storage;
+    const preset = 'themeAccent';
+
+    setUp(() => storage = MemoryKVStorage());
+
+    for (final (mode, color, expected) in <(int?, int?, String)>[
+      (0, 0xFFFF0000, 'gray'),
+      (1, 0xFFFF0000, 'gray'),
+      // RGB distance would pick gray for this seed. OKLab picks gold.
+      (2, 0xFF777777, 'gold'),
+      (2, 0xFF8D8D8D, 'gray'),
+      (2, null, 'indigo'),
+      (null, 0xFFFF0000, 'gray'),
+    ]) {
+      test('mode=$mode color=$color → $expected', () {
+        if (mode != null) storage.set('themeAccentMode', mode);
+        if (color != null) storage.set('themeAccentColor', color);
+        VersionMigrator.migrateThemeAccent(storage);
+        expect(storage.data, {preset: expected});
+        VersionMigrator.migrateThemeAccent(storage);
+        expect(storage.data, {preset: expected});
+      });
+    }
+
+    test('缺少旧键时使用默认预设，无需写入', () {
+      VersionMigrator.migrateThemeAccent(storage);
+      expect(storage.data, isEmpty);
+      expect(MoodiaryKVs.themeAccent.defaultValue, 'gray');
+    });
+
+    test('迁移中断后保留已写入的预设，并清理残余旧键', () {
+      storage.set(preset, 'indigo');
+      storage.set('themeAccentColor', 0xFF777777);
+      VersionMigrator.migrateThemeAccent(storage);
+      expect(storage.data, {preset: 'indigo'});
+    });
+
+    test('写入静默失败时保留两个旧键，成功重试后才清理', () {
+      final storage = _UnreliableStorage()
+        ..set('themeAccentMode', 2)
+        ..set('themeAccentColor', 0xFF777777);
+
+      VersionMigrator.migrateThemeAccent(storage);
+      expect(storage.get<String>(preset), isNull);
+      expect(storage.get<int>('themeAccentMode'), 2);
+      expect(storage.get<int>('themeAccentColor'), 0xFF777777);
+
+      storage.failPresetWrites = false;
+      VersionMigrator.migrateThemeAccent(storage);
+      expect(storage.get<String>(preset), 'gold');
+      expect(storage.get<int>('themeAccentMode'), isNull);
+      expect(storage.get<int>('themeAccentColor'), isNull);
+    });
+
+    test('当前版本没有变化时 apply 仍迁移旧键', () async {
+      storage.set(MoodiaryKVs.appVersion.name, '2.10.0');
+      storage.set('themeAccentMode', 1);
+      await VersionMigrator.apply(currentVersion: '2.10.0', storage: storage);
+      expect(storage.get<String>(preset), 'gray');
+      expect(storage.data.containsKey('themeAccentMode'), isFalse);
+    });
+  });
+
   group('内容 schema v2 闸门', () {
     setUp(() {
       KVStore.installForTesting(MemoryKVStorage());
@@ -172,4 +236,29 @@ void main() {
       expect(MoodiaryKVs.appVersion.get(), '2.9.0+120');
     });
   });
+}
+
+class _UnreliableStorage extends IKVStorage {
+  final _storage = MemoryKVStorage();
+  bool failPresetWrites = true;
+
+  @override
+  Future<void> init() => _storage.init();
+
+  @override
+  T? get<T extends Object>(String key) => _storage.get<T>(key);
+
+  @override
+  void set<T extends Object>(String key, T value) {
+    if (!failPresetWrites || key != MoodiaryKVs.themeAccent.name) {
+      _storage.set(key, value);
+    }
+    super.set(key, value);
+  }
+
+  @override
+  void remove(String key) {
+    _storage.remove(key);
+    super.remove(key);
+  }
 }

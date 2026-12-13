@@ -5,6 +5,7 @@ import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 class _Categories extends Fake implements CategoryRepository {
   final saved = <Category>[];
@@ -63,22 +64,18 @@ void main() {
             ),
           ],
           child: TranslationProvider(
-            child: MaterialApp(
-              theme: buildMuiTheme(brightness: .light),
-              localizationsDelegates: const [
-                ...GlobalMaterialLocalizations.delegates,
-                GlobalMuiLocalizations.delegate,
-              ],
-              home: Scaffold(
+            child: MuiTestApp(
+              home: MScaffold(
                 body: Builder(
-                  builder: (context) => TextButton(
+                  builder: (context) => MButton(
+                    variant: .plain,
                     onPressed: () async {
                       result = await CategoryPickerSheet.show(
                         context: context,
                         currentCategoryId: null,
                       );
                     },
-                    child: const Text('Open'),
+                    label: 'Open',
                   ),
                 ),
               ),
@@ -98,14 +95,20 @@ void main() {
       await tester.pumpAndSettle();
       final nameField = find.byWidgetPredicate(
         (widget) =>
-            widget is TextField &&
-            widget.decoration?.hintText == l10n.diary.categoryNameHint,
+            widget is MField && widget.hintText == l10n.diary.categoryNameHint,
       );
-      expect(tester.widget<TextField>(nameField).controller!.text, 'Travel');
+      expect(tester.widget<MField>(nameField).controller!.text, 'Travel');
       await tester.enterText(nameField, ' Trip ');
       final color = kCategoryPalette[2].toARGB32();
-      await tester.tap(find.byKey(ValueKey('category-swatch-$color')));
-      await tester.tap(find.widgetWithText(FilledButton, l10n.common.ok));
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(MSwatchGrid),
+              matching: find.byType(MInkWell),
+            )
+            .at(2),
+      );
+      await tester.tap(find.text(l10n.common.ok));
       await tester.pumpAndSettle();
       expect(repository.saved.single.categoryName, 'Trip');
       expect(repository.saved.single.color, color);

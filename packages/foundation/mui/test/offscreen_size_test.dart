@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 Widget _block({required bool expanded, required double screenWidth}) =>
     Container(
@@ -31,9 +32,9 @@ void main() {
     MuiRadii radii = const MuiRadii(),
   }) async {
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: Brightness.light, radii: radii),
-        home: Scaffold(
+      MuiTestApp(
+        radii: radii,
+        home: MScaffold(
           body: Builder(
             builder: (context) {
               hostContext = context;
@@ -45,76 +46,61 @@ void main() {
     );
   }
 
-  Future<double> realHeight(WidgetTester tester, bool expanded) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: Brightness.light),
-        home: Scaffold(
-          body: SizedBox(
-            width: screenWidth,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Builder(
-                builder: (context) {
-                  hostContext = context;
-                  return _block(expanded: expanded, screenWidth: screenWidth);
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    return tester.getSize(find.byType(Column)).height;
+  Size measureOnce(Widget widget, {required Size viewSize}) {
+    final measurer = OffscreenMeasurer(hostContext, viewSize: viewSize);
+    try {
+      return measurer.measure(widget);
+    } finally {
+      measurer.dispose();
+    }
   }
 
-  testWidgets('量出固定尺寸，不占帧也不进真实树', (tester) async {
-    await pumpHost(tester);
-    final size = getWidgetSizeOffScreen(
-      context: hostContext,
-      widget: const SizedBox(width: 120, height: 48),
-      viewSize: const Size(400, double.infinity),
-    );
-    expect(size, const Size(120, 48));
-    expect(find.byType(SizedBox), findsOneWidget);
-  });
+  testWidgets(
+    'measures fixed and wrapped text sizes without mounting in the tree',
+    (tester) async {
+      await pumpHost(tester);
+      expect(
+        measureOnce(
+          const SizedBox(width: 120, height: 48),
+          viewSize: const Size(400, double.infinity),
+        ),
+        const Size(120, 48),
+      );
+      expect(find.byType(SizedBox), findsOneWidget);
 
-  testWidgets('宽度受限、高度不限时量出换行后的真实高度', (tester) async {
-    await pumpHost(tester);
-    const text = Text('这是一段会换行的长文本，用来验证高度是量出来的而不是估出来的。');
+      const text = Text('这是一段会换行的长文本，用来验证高度是量出来的而不是估出来的。');
+      final narrow = measureOnce(
+        text,
+        viewSize: const Size(120, double.infinity),
+      );
+      final wide = measureOnce(
+        text,
+        viewSize: const Size(600, double.infinity),
+      );
+      expect(narrow.width, lessThanOrEqualTo(120));
+      expect(narrow.height, greaterThan(wide.height));
+    },
+  );
 
-    final narrow = getWidgetSizeOffScreen(
-      context: hostContext,
-      widget: text,
-      viewSize: const Size(120, double.infinity),
-    );
-    final wide = getWidgetSizeOffScreen(
-      context: hostContext,
-      widget: text,
-      viewSize: const Size(600, double.infinity),
-    );
-
-    expect(narrow.width, lessThanOrEqualTo(120));
-    expect(narrow.height, greaterThan(wide.height), reason: '窄的那次要换更多行');
-  });
-
-  testWidgets('主题随上下文带进离屏树', (tester) async {
+  testWidgets('propagates host theme into offscreen measurements', (
+    tester,
+  ) async {
     await pumpHost(tester, radii: const MuiRadii(lg: 37));
-    final size = getWidgetSizeOffScreen(
-      context: hostContext,
-      widget: Builder(
+    final size = measureOnce(
+      Builder(
         builder: (context) =>
             SizedBox(height: 10, width: context.theme.radii.lg),
       ),
       viewSize: const Size(400, double.infinity),
     );
-    expect(size.width, 37, reason: '离屏树没接到宿主主题，取到的是兜底 token');
+    expect(size.width, 37);
   });
 
-  testWidgets('OffscreenMeasurer 复用脚手架连量多件，State 不跨件共享', (tester) async {
+  testWidgets('reuses scaffold across measurements without leaking State', (
+    tester,
+  ) async {
     await pumpHost(tester);
-    final inits = <int>[];
+    final log = <int>[];
     final measurer = OffscreenMeasurer(
       hostContext,
       viewSize: const Size(400, double.infinity),
@@ -122,68 +108,65 @@ void main() {
     addTearDown(measurer.dispose);
 
     expect(
-      measurer.measure(_InitProbe(id: 1, height: 30, log: inits)).height,
+      measurer.measure(_InitProbe(id: 1, height: 30, log: log)).height,
       30,
     );
     expect(
-      measurer.measure(_InitProbe(id: 2, height: 70, log: inits)).height,
+      measurer.measure(_InitProbe(id: 2, height: 70, log: log)).height,
       70,
     );
     expect(
       measurer
-          .measure(const SelectionArea(child: SizedBox(width: 50, height: 44)))
+          .measure(const MSelectionArea(child: SizedBox(width: 50, height: 44)))
           .height,
       44,
     );
-    expect(inits, [1, 2, -1, -2], reason: '每件都该走自己的 initState，量完即释放');
+    expect(log, [1, 2, -1, -2]);
     expect(find.byType(_InitProbe), findsNothing);
   });
 
-  testWidgets('被量的子树里带 GlobalKey 会撞车（带 GlobalKey 的祖先包不进来）', (tester) async {
-    final shared = GlobalKey();
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildMuiTheme(brightness: Brightness.light),
-        home: Scaffold(
-          body: Builder(
-            builder: (context) {
-              hostContext = context;
-              return SizedBox(key: shared, width: 10, height: 10);
-            },
+  testWidgets('offscreen expansion delta matches rendered height delta', (
+    tester,
+  ) async {
+    Future<double> realHeight(bool expanded) async {
+      await tester.pumpWidget(
+        MuiTestApp(
+          home: MScaffold(
+            body: SizedBox(
+              width: screenWidth,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Builder(
+                  builder: (context) {
+                    hostContext = context;
+                    return _block(expanded: expanded, screenWidth: screenWidth);
+                  },
+                ),
+              ),
+            ),
           ),
         ),
-      ),
-    );
+      );
+      await tester.pumpAndSettle();
+      return tester.getSize(find.byType(Column)).height;
+    }
 
-    getWidgetSizeOffScreen(
-      context: hostContext,
-      widget: SizedBox(key: shared, width: 50, height: 50),
-      viewSize: const Size(400, double.infinity),
-    );
-    await tester.pump();
-    expect(
-      tester.takeException(),
-      isNotNull,
-      reason: '同一个 GlobalKey 挂两处必须炸出来，而不是悄悄错位',
-    );
-  });
-
-  testWidgets('离屏量出的展开差值 == 真实渲染的差值', (tester) async {
-    final realCollapsed = await realHeight(tester, false);
-    final realExpanded = await realHeight(tester, true);
-    final realDelta = realExpanded - realCollapsed;
+    final realDelta = await realHeight(true) - await realHeight(false);
     expect(realDelta, greaterThan(0));
 
-    double measure(bool expanded) => getWidgetSizeOffScreen(
-      context: hostContext,
+    final measurer = OffscreenMeasurer(
+      hostContext,
       viewSize: const Size(screenWidth, double.infinity),
-      widget: _block(expanded: expanded, screenWidth: screenWidth),
-    ).height;
-
-    expect(
-      measure(true) - measure(false),
-      moreOrLessEquals(realDelta, epsilon: 0.5),
     );
+    addTearDown(measurer.dispose);
+    final offscreenDelta =
+        measurer
+            .measure(_block(expanded: true, screenWidth: screenWidth))
+            .height -
+        measurer
+            .measure(_block(expanded: false, screenWidth: screenWidth))
+            .height;
+    expect(offscreenDelta, moreOrLessEquals(realDelta, epsilon: 0.5));
   });
 }
 

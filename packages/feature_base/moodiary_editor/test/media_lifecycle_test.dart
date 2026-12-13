@@ -10,6 +10,7 @@ import 'package:moodiary_components/moodiary_components.dart' as components;
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 import 'support/nodes.dart';
 import 'support/settle.dart';
@@ -173,15 +174,8 @@ class _Harness {
       ),
     ],
     child: TranslationProvider(
-      child: MaterialApp(
-        theme: buildMuiTheme(brightness: Brightness.light),
-        localizationsDelegates: const [
-          ...GlobalMaterialLocalizations.delegates,
-          GlobalMuiLocalizations.delegate,
-        ],
-        builder: (context, child) =>
-            MaterialUiCompatibilityBridge(child: child!),
-        home: Scaffold(
+      child: MuiTestApp(
+        home: MScaffold(
           body: Center(
             child: SizedBox(
               width: 400,
@@ -239,6 +233,10 @@ class _Harness {
   }
 }
 
+Finder _mediaTooltip(String label) => find.byWidgetPredicate(
+  (widget) => widget is MTooltip && widget.message == label,
+);
+
 void main() {
   for (final type in ['audio', 'video']) {
     testWidgets('playing $type survives scrolling out and back', (
@@ -249,7 +247,7 @@ void main() {
       await harness.play(type);
       await tester.pump();
       await harness.away(tester);
-      expect(find.byTooltip(l10n.ui.pause), findsNothing);
+      expect(_mediaTooltip(l10n.ui.pause), findsNothing);
       if (type == 'audio') {
         final audio = harness.audios.single;
         expect(audio.disposals, 0);
@@ -272,7 +270,9 @@ void main() {
         expect(video.seeks, hasLength(seeks));
         expect(video.snapshot.position, const Duration(seconds: 9));
       }
-      expect(find.byTooltip(l10n.ui.pause), findsOneWidget);
+      expect(_mediaTooltip(l10n.ui.pause), findsOneWidget);
+      final pause = find.semantics.byLabel(l10n.ui.pause).evaluate().single;
+      expect(pause.tooltip, isEmpty);
     });
 
     testWidgets('pauseMedia pauses offscreen $type and keeps it', (
@@ -297,7 +297,7 @@ void main() {
         expect(video.disposals, 0);
       }
       await harness.back(tester);
-      expect(find.byTooltip(l10n.ui.play), findsOneWidget);
+      expect(_mediaTooltip(l10n.ui.play), findsOneWidget);
     });
 
     testWidgets('paused $type with progress survives unmount', (tester) async {
@@ -322,7 +322,7 @@ void main() {
           const Duration(seconds: 5),
         );
       }
-      expect(find.byTooltip(l10n.ui.play), findsOneWidget);
+      expect(_mediaTooltip(l10n.ui.play), findsOneWidget);
     });
 
     testWidgets('idle $type has no offscreen cache', (tester) async {
@@ -344,7 +344,7 @@ void main() {
         final live = type == 'audio'
             ? harness.audios.where((entry) => entry.disposals == 0).length
             : harness.videos.where((entry) => entry.disposals == 0).length;
-        expect(live, find.byTooltip(l10n.ui.play).evaluate().length);
+        expect(live, _mediaTooltip(l10n.ui.play).evaluate().length);
       }
       await harness.away(tester);
       if (type == 'audio') {
@@ -628,10 +628,10 @@ void main() {
     );
     await harness.mount(tester);
     final first = harness.videos.first, second = harness.videos.last;
-    await tester.tap(find.byTooltip(l10n.ui.play).first);
+    await tester.tap(_mediaTooltip(l10n.ui.play).first);
     first.tick(const Duration(seconds: 5));
     await tester.pump();
-    await tester.tap(find.byTooltip(l10n.editor.content.fullscreen).first);
+    await tester.tap(_mediaTooltip(l10n.editor.content.fullscreen).first);
     await tester.pump();
     expect(requests, [
       ('https://example.com/same', const Duration(seconds: 5)),
@@ -668,7 +668,7 @@ void main() {
       );
       await harness.mount(tester);
       final video = harness.videos.single;
-      await tester.tap(find.byTooltip(l10n.editor.content.fullscreen));
+      await tester.tap(_mediaTooltip(l10n.editor.content.fullscreen));
       await tester.pump(const Duration(milliseconds: 400));
       await harness.host.swapDocument(content: _document([_paragraph('new')]));
       final seeks = video.seeks.length;
@@ -693,7 +693,7 @@ void main() {
     );
     await harness.mount(tester);
     final video = harness.videos.single;
-    await tester.tap(find.byTooltip(l10n.editor.content.fullscreen));
+    await tester.tap(_mediaTooltip(l10n.editor.content.fullscreen));
     await tester.pump(const Duration(milliseconds: 400));
     await harness.away(tester);
     expect(video.disposals, 0);

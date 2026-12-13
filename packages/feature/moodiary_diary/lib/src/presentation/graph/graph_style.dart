@@ -116,22 +116,22 @@ class GraphPalette {
     required this.incoming,
   });
 
-  factory GraphPalette.of(ColorScheme cs, {required int edgeCount}) {
+  factory GraphPalette.of(MuiColors cs, {required int edgeCount}) {
     final dark = cs.brightness == .dark;
     final dense = edgeCount > 3000;
     final edgeAlpha = dense ? (dark ? 0.08 : 0.09) : (dark ? 0.16 : 0.18);
     return GraphPalette._(
       isDark: dark,
-      surface: cs.surface,
-      dot: cs.onSurface.withValues(alpha: dark ? 0.055 : 0.045),
-      spotlight: cs.primary.withValues(alpha: dark ? 0.07 : 0.045),
-      vignette: dark ? cs.scrim.withValues(alpha: 0.30) : Colors.transparent,
-      edge: cs.onSurface.withValues(alpha: edgeAlpha),
-      label: cs.onSurface.withValues(alpha: dark ? 0.90 : 0.88),
-      labelHalo: cs.surface,
-      fallbackNode: cs.primary,
-      outgoing: cs.primary,
-      incoming: cs.tertiary,
+      surface: cs.background,
+      dot: cs.text.withValues(alpha: dark ? 0.055 : 0.045),
+      spotlight: cs.accent.withValues(alpha: dark ? 0.07 : 0.045),
+      vignette: dark ? cs.scrim.withValues(alpha: 0.30) : MColors.transparent,
+      edge: cs.text.withValues(alpha: edgeAlpha),
+      label: cs.text.withValues(alpha: dark ? 0.90 : 0.88),
+      labelHalo: cs.background,
+      fallbackNode: cs.accent,
+      outgoing: cs.chartOutgoing,
+      incoming: cs.chartIncoming,
     );
   }
 

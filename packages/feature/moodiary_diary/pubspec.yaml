@@ -32,7 +32,6 @@ dependencies:
   moodiary_platform: 0.0.1
   moodiary_router: 0.0.1
   moodiary_storage: 0.0.1
-  moodiary_theme: 0.0.1
   moodiary_utils: 0.0.1
   mui: 0.0.1
   riverpod_annotation: 4.0.8 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml

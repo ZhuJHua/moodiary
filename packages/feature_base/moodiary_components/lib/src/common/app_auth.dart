@@ -205,6 +205,7 @@ class _PasscodeGateState extends State<PasscodeGate> {
       title: widget.title,
       error: _error,
       enabled: !_verifying && !_lockedOut && !_done,
+      autofocus: true,
       showBiometric: _biometric && !_lockedOut,
       onBiometric: _tryBiometric,
       biometricIcon: _bioIcon,

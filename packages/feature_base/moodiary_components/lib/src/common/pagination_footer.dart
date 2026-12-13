@@ -11,13 +11,11 @@ class PaginationFooter extends StatelessWidget {
     height: 48,
     child: Center(
       child: onRetry == null
-          ? const SizedBox.square(
-              dimension: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : TextButton(
+          ? const MSpinner()
+          : MButton(
+              variant: .plain,
+              label: context.l10n.common.retry,
               onPressed: onRetry,
-              child: Text(context.l10n.common.retry),
             ),
     ),
   );

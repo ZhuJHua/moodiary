@@ -1,4 +1,3 @@
-import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 
 class ManagerSearchField extends StatelessWidget {
@@ -15,19 +14,11 @@ class ManagerSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const .fromLTRB(12, 12, 12, 6),
-      child: TextField(
+      child: MField(
         onChanged: onChanged,
         textInputAction: .search,
-        decoration: InputDecoration(
-          hintText: hint,
-          prefixIcon: const Icon(LucideIcons.search),
-          filled: true,
-          isDense: true,
-          border: const OutlineInputBorder(
-            borderRadius: AppBorderRadius.mediumBorderRadius,
-            borderSide: .none,
-          ),
-        ),
+        hintText: hint,
+        leading: const Icon(LucideIcons.search),
       ),
     );
   }

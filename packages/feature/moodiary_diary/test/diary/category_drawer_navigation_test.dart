@@ -11,15 +11,19 @@ void main() {
   testWidgets('drawer entries close the drawer and open their routes', (
     tester,
   ) async {
-    final key = GlobalKey<ScaffoldState>();
+    final key = GlobalKey<MScaffoldState>();
     final router = GoRouter(
       routes: [
-        GoRoute(
+        moodiaryRoute(
           path: '/',
-          builder: (_, _) => Scaffold(key: key, drawer: const CategoryDrawer()),
+          builder: (_, _) => MScaffold(
+            key: key,
+            body: const SizedBox.expand(),
+            startPanel: const MSidePanel(child: CategoryDrawer()),
+          ),
         ),
         for (final route in const [CategoryManagerRoute(), TagManagerRoute()])
-          GoRoute(
+          moodiaryRoute(
             path: route.location,
             builder: (_, _) => Text(route.location),
           ),
@@ -53,7 +57,7 @@ void main() {
       (find.byTooltip('管理标签'), const TagManagerRoute()),
       (find.text('更多 1'), const TagManagerRoute()),
     ]) {
-      key.currentState!.openDrawer();
+      key.currentState!.openStartPanel();
       await tester.pumpAndSettle();
       expect(find.byIcon(LucideIcons.settings), findsNothing);
       await tester.ensureVisible(entry);
@@ -61,7 +65,7 @@ void main() {
       await tester.tap(entry);
       await tester.pumpAndSettle();
       expect(find.text(route.location), findsOneWidget);
-      expect(key.currentState!.isDrawerOpen, isFalse);
+      expect(key.currentState!.isStartPanelOpen, isFalse);
       router.pop();
       await tester.pumpAndSettle();
     }

@@ -7,6 +7,7 @@ import 'package:moodiary_diary/src/presentation/widget/diary_tile_frame.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 
+const double _kCardPad = 10.0;
 const double _kSingleThumbSize = 76.0;
 const double _kPhotoOnlySingleMaxHeight = 176.0;
 const double _kPhotoOnlyPairMaxHeight = 144.0;
@@ -66,6 +67,7 @@ class DiaryFeedTile extends StatelessWidget {
                 media.first,
                 width: _kSingleThumbSize,
                 pending: pending,
+                inset: _kCardPad,
               ),
             ),
           ],
@@ -79,6 +81,7 @@ class DiaryFeedTile extends StatelessWidget {
             aspect: diary.aspect,
             pending: pending,
             photoOnly: !hasText,
+            inset: _kCardPad,
           ),
       ],
       DiaryCardMeta(
@@ -99,10 +102,10 @@ class DiaryFeedTile extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       card: true,
-      borderRadius: AppBorderRadius.largeBorderRadius,
       margin: const .symmetric(horizontal: 8),
-      padding: const .all(10),
+      padding: const .all(_kCardPad),
       markInset: markOnMedia ? 14 : 10,
+      markOnMedia: markOnMedia,
       child: Column(crossAxisAlignment: .start, spacing: 8, children: rows),
     );
   }
@@ -114,6 +117,7 @@ class _FeedMedia extends StatelessWidget {
   final bool pending;
   final double? aspect;
   final bool photoOnly;
+  final double inset;
 
   const _FeedMedia({
     required this.media,
@@ -121,6 +125,7 @@ class _FeedMedia extends StatelessWidget {
     required this.aspect,
     required this.pending,
     required this.photoOnly,
+    required this.inset,
   });
 
   @override
@@ -128,7 +133,7 @@ class _FeedMedia extends StatelessWidget {
     builder: (context, constraints) {
       final width = constraints.maxWidth;
       if (width <= 0) return const SizedBox.shrink();
-      if (photoOnly) return _buildPhotoOnly(width);
+      if (photoOnly) return _buildPhotoOnly(context, width);
       const gap = 4.0;
       final count = media.length;
       final colWidth = (width - gap * (count - 1)) / count;
@@ -149,6 +154,7 @@ class _FeedMedia extends StatelessWidget {
                 width: colWidth,
                 pending: pending,
                 moreCount: index == 2 ? moreCount : 0,
+                inset: inset,
               ),
             ),
         ],
@@ -156,14 +162,19 @@ class _FeedMedia extends StatelessWidget {
     },
   );
 
-  Widget _buildPhotoOnly(double width) {
+  Widget _buildPhotoOnly(BuildContext context, double width) {
     if (media.length == 1) {
       final ratio = (media.first.isVideo ? 1.6 : aspect ?? 1.6).clamp(1.5, 2.0);
       final height = math.min(width / ratio, _kPhotoOnlySingleMaxHeight);
       return SizedBox(
         width: width,
         height: height,
-        child: DiaryMediaCell(media.first, width: width, pending: pending),
+        child: DiaryMediaCell(
+          media.first,
+          width: width,
+          pending: pending,
+          inset: inset,
+        ),
       );
     }
     if (media.length == 2) {
@@ -180,7 +191,12 @@ class _FeedMedia extends StatelessWidget {
           children: [
             for (final item in media)
               Expanded(
-                child: DiaryMediaCell(item, width: colWidth, pending: pending),
+                child: DiaryMediaCell(
+                  item,
+                  width: colWidth,
+                  pending: pending,
+                  inset: inset,
+                ),
               ),
           ],
         ),
@@ -191,8 +207,12 @@ class _FeedMedia extends StatelessWidget {
     final rightWidth = (width - gap) / 3;
     if (rightWidth <= 0) return const SizedBox.shrink();
     final height = math.min(width * 0.48, _kPhotoOnlyMosaicMaxHeight);
-    return ClipRRect(
-      borderRadius: AppBorderRadius.mediumBorderRadius,
+    final mosaicRadius = MuiRadius.inside(
+      MuiRadius.of(context) ?? context.theme.containerBorderRadius(.group),
+      inset,
+    );
+    return MClip(
+      borderRadius: mosaicRadius,
       child: SizedBox(
         width: width,
         height: height,
@@ -206,6 +226,7 @@ class _FeedMedia extends StatelessWidget {
                 media.first,
                 width: leftWidth,
                 pending: pending,
+                borderRadius: .zero,
               ),
             ),
             Expanded(
@@ -218,6 +239,7 @@ class _FeedMedia extends StatelessWidget {
                       media[1],
                       width: rightWidth,
                       pending: pending,
+                      borderRadius: .zero,
                     ),
                   ),
                   Expanded(
@@ -226,6 +248,7 @@ class _FeedMedia extends StatelessWidget {
                       width: rightWidth,
                       pending: pending,
                       moreCount: moreCount,
+                      borderRadius: .zero,
                     ),
                   ),
                 ],

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
@@ -88,20 +90,20 @@ class _LanReceivePageState extends ConsumerState<LanReceivePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.sync.lanReceiveTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.sync.lanReceiveTitle)),
       body: _startError != null
           ? Center(
               child: Padding(
                 padding: const .all(24),
                 child: Text(
                   _startError!,
-                  style: context.theme.typography.bodyMedium.error,
+                  style: context.theme.typography.bodyMedium.dangerText,
                 ),
               ),
             )
           : !_ready
-          ? const Center(child: CircularProgressIndicator())
+          ? const MSpinner.page()
           : ListView(
               padding: const .fromLTRB(20, 8, 20, 32),
               children: [
@@ -112,7 +114,7 @@ class _LanReceivePageState extends ConsumerState<LanReceivePage> {
                 Center(
                   child: Text(
                     context.l10n.sync.lanPin,
-                    style: context.theme.typography.labelLarge.onSurfaceVariant,
+                    style: context.theme.typography.labelLarge.textMuted,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -125,7 +127,7 @@ class _LanReceivePageState extends ConsumerState<LanReceivePage> {
                 Center(
                   child: Text(
                     context.l10n.sync.lanPinHelp,
-                    style: context.theme.typography.bodySmall.outline,
+                    style: context.theme.typography.bodySmall.textMuted,
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -149,18 +151,26 @@ class _StatusHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    final (icon, color, active) = switch (state) {
-      LanReceiveWaiting() => (LucideIcons.radioTower, scheme.primary, true),
-      LanReceiveReceiving() => (LucideIcons.download, scheme.primary, true),
-      LanReceiveImporting() => (LucideIcons.refreshCw, scheme.primary, true),
-      LanReceiveDone() => (LucideIcons.check, scheme.primary, false),
-      LanReceiveFailed() => (LucideIcons.x, scheme.error, false),
+    final (icon, active) = switch (state) {
+      LanReceiveWaiting() => (LucideIcons.radioTower, true),
+      LanReceiveReceiving() => (LucideIcons.download, true),
+      LanReceiveImporting() => (LucideIcons.refreshCw, true),
+      LanReceiveDone() => (LucideIcons.check, false),
+      LanReceiveFailed() => (LucideIcons.x, false),
     };
     return LanRipple(
       size: 168,
       active: active,
-      color: color,
-      child: Icon(icon, size: 34, color: color),
+      backgroundColor: state is LanReceiveFailed
+          ? scheme.danger.subtle
+          : scheme.accentSoft,
+      child: Icon(
+        icon,
+        size: 34,
+        color: state is LanReceiveFailed
+            ? scheme.danger.onSubtle
+            : scheme.onAccentSoft,
+      ),
     );
   }
 }
@@ -195,22 +205,21 @@ class _StatusLine extends StatelessWidget {
       LanReceiveWaiting() => Text(
         context.l10n.sync.lanWaiting,
         key: const ValueKey('waiting'),
-        style: typography.titleMedium.onSurface,
+        style: typography.titleMedium.text,
       ),
       LanReceiveReceiving(:final received, :final total) => Column(
         key: const ValueKey('receiving'),
         children: [
           Text(
             context.l10n.sync.lanReceiving,
-            style: typography.titleMedium.onSurface,
+            style: typography.titleMedium.text,
           ),
           const SizedBox(height: 12),
           SizedBox(
             width: 220,
-            child: LinearProgressIndicator(
+            child: MProgressBar(
               value: (total != null && total > 0) ? received / total : null,
-              minHeight: 8,
-              borderRadius: .circular(999),
+              height: MProgressBar.thick,
             ),
           ),
           const SizedBox(height: 8),
@@ -218,29 +227,26 @@ class _StatusLine extends StatelessWidget {
             total != null
                 ? '${lanFmtBytes(received)} / ${lanFmtBytes(total)}'
                 : lanFmtBytes(received),
-            style: typography.bodySmall.onSurfaceVariant,
+            style: typography.bodySmall.textMuted,
           ),
         ],
       ),
       LanReceiveImporting() => Text(
         context.l10n.sync.lanSaving,
         key: const ValueKey('importing'),
-        style: typography.titleMedium.onSurface,
+        style: typography.titleMedium.text,
       ),
       LanReceiveDone(:final report) => Column(
         key: const ValueKey('done'),
         children: [
-          Text(
-            context.l10n.sync.lanDone,
-            style: typography.titleMedium.onSurface,
-          ),
+          Text(context.l10n.sync.lanDone, style: typography.titleMedium.text),
           const SizedBox(height: 6),
           Text(
             _summary(report),
             textAlign: .center,
             style: report.failed > 0 || report.cancelled
-                ? typography.bodyMedium.error
-                : typography.bodyMedium.onSurfaceVariant,
+                ? typography.bodyMedium.dangerText
+                : typography.bodyMedium.textMuted,
           ),
           const SizedBox(height: 4),
           Text(
@@ -248,8 +254,8 @@ class _StatusLine extends StatelessWidget {
                 ? context.l10n.sync.lanDonePartialHint
                 : context.l10n.sync.lanDoneHint,
             style: report.failed > 0 || report.cancelled
-                ? typography.bodySmall.error
-                : typography.bodySmall.outline,
+                ? typography.bodySmall.dangerText
+                : typography.bodySmall.textMuted,
           ),
         ],
       ),
@@ -259,19 +265,19 @@ class _StatusLine extends StatelessWidget {
           children: [
             Text(
               context.l10n.sync.lanFailed,
-              style: typography.titleMedium.error,
+              style: typography.titleMedium.dangerText,
             ),
             const SizedBox(height: 6),
             Text(
               message,
               textAlign: .center,
-              style: typography.bodySmall.error,
+              style: typography.bodySmall.dangerText,
             ),
             if (!locked && !incompatible) ...[
               const SizedBox(height: 4),
               Text(
                 context.l10n.sync.lanFailedHint,
-                style: typography.bodySmall.outline,
+                style: typography.bodySmall.textMuted,
               ),
             ],
           ],
@@ -297,26 +303,21 @@ class _AddressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
     final typography = context.theme.typography;
-    return Container(
+    return MSurface(
       padding: const .all(16),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: .circular(16),
-      ),
       child: Column(
         crossAxisAlignment: .start,
         children: [
           Text(
             context.l10n.sync.lanLocalAddress,
-            style: typography.labelLarge.onSurfaceVariant,
+            style: typography.labelLarge.textMuted,
           ),
           const SizedBox(height: 10),
           if (ips.isEmpty)
             Text(
               context.l10n.sync.lanNoWifi,
-              style: typography.bodyMedium.error,
+              style: typography.bodyMedium.dangerText,
             )
           else
             Wrap(
@@ -333,7 +334,7 @@ class _AddressCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             context.l10n.sync.lanReceiveHint,
-            style: typography.bodySmall.outline,
+            style: typography.bodySmall.textMuted,
           ),
         ],
       ),
@@ -349,29 +350,31 @@ class _AddressChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      borderRadius: .circular(10),
-      child: MInkWell(
-        borderRadius: .circular(10),
-        onTap: () => onCopy(address),
-        child: Padding(
-          padding: const .symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: .min,
-            children: [
-              Text(
-                address,
-                style: context.theme.typography.bodyMedium.onSurface.copyWith(
-                  fontFamily: 'monospace',
-                  fontFeatures: const [.tabularFigures()],
-                ),
+    final theme = context.theme;
+    final scheme = theme.colors;
+    final outer = MuiRadius.of(context);
+    final controlRadius = MuiRadius.forHeight(theme.density.controlSm);
+    final chipRadius = outer == null
+        ? controlRadius
+        : math.min(controlRadius, MuiRadius.insideValue(outer.topLeft.x, 4));
+    return MSurface(
+      radius: chipRadius,
+      onTap: () => onCopy(address),
+      child: Padding(
+        padding: const .symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          mainAxisSize: .min,
+          children: [
+            Text(
+              address,
+              style: theme.typography.bodyMedium.text.copyWith(
+                fontFamily: 'monospace',
+                fontFeatures: const [.tabularFigures()],
               ),
-              const SizedBox(width: 6),
-              Icon(LucideIcons.copy, size: 14, color: scheme.onSurfaceVariant),
-            ],
-          ),
+            ),
+            const SizedBox(width: 6),
+            Icon(LucideIcons.copy, size: 14, color: scheme.textMuted),
+          ],
         ),
       ),
     );

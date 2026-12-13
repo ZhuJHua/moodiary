@@ -13,6 +13,7 @@ dependencies:
   flutter:
     sdk: flutter
   go_router: 18.1.4
+  mui: 0.0.1
 
 dev_dependencies:
   flutter_test:

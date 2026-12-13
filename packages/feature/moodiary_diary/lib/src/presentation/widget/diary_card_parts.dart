@@ -3,13 +3,14 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_tile_frame.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_models/moodiary_models.dart';
-import 'package:moodiary_utils/moodiary_utils.dart';
 
 class DiaryMediaCell extends StatelessWidget {
   final DiaryVisualMedia media;
   final double width;
   final bool pending;
   final int moreCount;
+  final BorderRadius? borderRadius;
+  final double inset;
 
   const DiaryMediaCell(
     this.media, {
@@ -17,6 +18,8 @@ class DiaryMediaCell extends StatelessWidget {
     required this.width,
     required this.pending,
     this.moreCount = 0,
+    this.borderRadius,
+    this.inset = 0,
   });
 
   @override
@@ -29,55 +32,60 @@ class DiaryMediaCell extends StatelessWidget {
       media.name,
     );
     final decodeWidth = (width * dpr).round();
-    return ClipRRect(
-      borderRadius: AppBorderRadius.mediumBorderRadius,
-      child: Stack(
-        fit: .expand,
-        children: [
-          ColoredBox(color: colors.surfaceContainerHighest),
-          Image(
-            key: ValueKey('$path#$pending'),
-            image: FastImage(
-              path,
-              tier: isVideo ? null : FastImageTier.fit(decodeWidth),
-              decodeWidth: isVideo ? decodeWidth : null,
-            ),
-            fit: .cover,
-            gaplessPlayback: true,
-            errorBuilder: (context, _, _) => pending
-                ? const SizedBox.shrink()
-                : Icon(LucideIcons.imageOff, color: colors.onSurfaceVariant),
+    final radius =
+        borderRadius ??
+        MuiRadius.inside(
+          MuiRadius.of(context) ?? context.theme.containerBorderRadius(.group),
+          inset,
+        );
+    final content = Stack(
+      fit: .expand,
+      children: [
+        ColoredBox(color: colors.fill),
+        Image(
+          key: ValueKey('$path#$pending'),
+          image: FastImage(
+            path,
+            tier: isVideo ? null : FastImageTier.fit(decodeWidth),
+            decodeWidth: isVideo ? decodeWidth : null,
           ),
-          if (isVideo)
-            Positioned(
-              left: 6,
-              bottom: 6,
-              // 只标出类型：不加底板，靠阴影压住浅色封面
-              child: Icon(
-                LucideIcons.video,
-                size: 16,
-                color: context.theme.onMedia,
-                shadows: [
-                  Shadow(
-                    color: colors.scrim.withValues(alpha: 0.5),
-                    blurRadius: 6,
-                  ),
-                ],
-              ),
-            ),
-          if (moreCount > 0)
-            ColoredBox(
-              color: colors.scrim.withValues(alpha: 0.44),
-              child: Center(
-                child: Text(
-                  '+$moreCount',
-                  style: context.theme.typography.labelLarge.emphasized.onMedia,
+          fit: .cover,
+          gaplessPlayback: true,
+          errorBuilder: (context, _, _) => pending
+              ? const SizedBox.shrink()
+              : Icon(LucideIcons.imageOff, color: colors.textMuted),
+        ),
+        if (isVideo)
+          Positioned(
+            left: 6,
+            bottom: 6,
+            // 只标出类型：不加底板，靠阴影压住浅色封面
+            child: Icon(
+              LucideIcons.video,
+              size: 16,
+              color: context.theme.colors.onMedia,
+              shadows: [
+                Shadow(
+                  color: colors.scrim.withValues(alpha: 0.5),
+                  blurRadius: 6,
                 ),
+              ],
+            ),
+          ),
+        if (moreCount > 0)
+          ColoredBox(
+            color: colors.scrim.withValues(alpha: 0.44),
+            child: Center(
+              child: Text(
+                '+$moreCount',
+                style: context.theme.typography.labelLarge.emphasized.onMedia,
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
+    if (radius == BorderRadius.zero) return content;
+    return MClip(borderRadius: radius, child: content);
   }
 }
 
@@ -99,8 +107,8 @@ class DiaryCardMeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = context.theme.colors.onSurfaceVariant;
-    final style = context.theme.typography.labelSmall.onSurfaceVariant;
+    final color = context.theme.colors.textMuted;
+    final style = context.theme.typography.labelSmall.textMuted;
     final icon = diary.weatherIcon;
     // 天气文案是写入时的快照（语言、长短都不定），卡片只给图标 + 温度
     final temp = diary.weatherTemp?.trim() ?? '';
@@ -184,12 +192,12 @@ class DiaryPreviewText extends StatelessWidget {
   }) : assert(maxLines > 0);
 
   static TextStyle headingStyleOf(BuildContext context) =>
-      context.theme.typography.titleSmall.emphasized.onSurface;
+      context.theme.typography.titleSmall.emphasized.text;
 
   static TextStyle bodyStyleOf(BuildContext context, {bool dimmed = false}) =>
       dimmed
-      ? context.theme.typography.bodyMedium.onSurfaceVariant
-      : context.theme.typography.bodyMedium.onSurface;
+      ? context.theme.typography.bodyMedium.textMuted
+      : context.theme.typography.bodyMedium.text;
 
   @override
   Widget build(BuildContext context) {

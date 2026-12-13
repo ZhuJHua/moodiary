@@ -18,6 +18,8 @@ typedef PlaceResult = ({Place? place, GeoFailure? failure});
 class EditController extends _$EditController {
   bool _persisted = false;
 
+  bool get isPersisted => _persisted;
+
   bool _wasNewDraft = false;
 
   Diary? _latest;
@@ -108,7 +110,7 @@ class EditController extends _$EditController {
     });
   }
 
-  void changeTime(TimeOfDay time) {
+  void changeTime(({int hour, int minute}) time) {
     state = state.whenData((current) {
       final t = current.time.toLocal();
       return current.copyWith(

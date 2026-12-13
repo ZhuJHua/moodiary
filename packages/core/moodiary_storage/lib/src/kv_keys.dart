@@ -47,15 +47,15 @@ enum MoodiaryKVs<T extends Object> {
 
   lanSendTarget<String>(defaultValue: ''),
 
-  themeAccentMode<int>(defaultValue: 0),
-
-  themeAccentColor<int>(defaultValue: 0xFF2E59A7),
+  themeAccent<String>(defaultValue: 'gray'),
 
   moodPalette<String>(defaultValue: 'classic'),
 
   pendingMoodNotice<bool>(defaultValue: false),
 
   themeMode<int>(defaultValue: 0),
+
+  hapticsEnabled<bool>(defaultValue: true),
 
   fontTheme<int>(defaultValue: 0),
 

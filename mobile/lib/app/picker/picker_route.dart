@@ -5,7 +5,7 @@ class PickerPageRoute<T> extends PageRouteBuilder<T> {
   PickerPageRoute({
     required WidgetBuilder builder,
     required this.motion,
-    required this.scrim,
+    required Color super.barrierColor,
   }) : super(
          pageBuilder: (context, _, _) => builder(context),
          transitionDuration: motion.normal,
@@ -13,11 +13,6 @@ class PickerPageRoute<T> extends PageRouteBuilder<T> {
        );
 
   final MuiMotion motion;
-
-  final Color scrim;
-
-  @override
-  Color? get barrierColor => scrim.withValues(alpha: 0.32);
 
   @override
   bool get barrierDismissible => false;

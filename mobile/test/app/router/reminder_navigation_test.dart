@@ -6,6 +6,7 @@ import 'package:moodiary_mobile/app/lifecycle/reminder_navigation.dart';
 import 'package:moodiary_mobile/app/router/router.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 class _ReminderService extends Fake implements ReminderService {
   final events = StreamController<void>.broadcast();
@@ -43,22 +44,22 @@ void main() {
     router = GoRouter(
       initialLocation: LockRoute.path,
       routes: [
-        GoRoute(
+        moodiaryRoute(
           path: '/',
-          builder: (_, _) => const Scaffold(body: Text('home')),
+          builder: (_, _) => const MScaffold(body: Text('home')),
         ),
-        GoRoute(
+        moodiaryRoute(
           path: LockRoute.path,
-          builder: (_, _) => const Scaffold(body: Text('locked')),
+          builder: (_, _) => const MScaffold(body: Text('locked')),
         ),
-        GoRoute(
+        moodiaryRoute(
           path: NewDiaryRoute.path,
           builder: (_, state) =>
-              Scaffold(body: Text('new diary: ${state.params['edit']}')),
+              MScaffold(body: Text('new diary: ${state.params['edit']}')),
         ),
-        GoRoute(
+        moodiaryRoute(
           path: '/details',
-          builder: (_, _) => const Scaffold(body: Text('details')),
+          builder: (_, _) => const MScaffold(body: Text('details')),
         ),
       ],
     );
@@ -71,7 +72,7 @@ void main() {
       appRouterProvider.overrideWithValue(router),
       reminderServiceProvider.overrideWithValue(service),
     ],
-    child: MaterialApp.router(
+    child: MuiTestApp.router(
       routerConfig: router,
       builder: (_, child) => ReminderNavigation(child: child!),
     ),

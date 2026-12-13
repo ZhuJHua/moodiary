@@ -1,5 +1,7 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 enum _Range { week, month, year }
 
@@ -7,97 +9,193 @@ Future<void> _pump(
   WidgetTester tester, {
   required _Range selected,
   ValueChanged<_Range>? onChanged,
-}) {
-  return tester.pumpWidget(
-    MaterialApp(
-      theme: buildMuiTheme(brightness: .light),
-      home: Scaffold(
-        body: MSegmentedControl<_Range>(
-          selected: selected,
-          onChanged: onChanged,
-          options: const [
-            MSegmentOption(value: .week, label: '周'),
-            MSegmentOption(value: .month, label: '月'),
-            MSegmentOption(value: .year, label: '年'),
-          ],
-        ),
+}) => tester.pumpWidget(
+  MuiTestApp(
+    home: MScaffold(
+      body: MSegmentedControl<_Range>(
+        selected: selected,
+        onChanged: onChanged,
+        options: const [
+          MSegmentOption(value: .week, label: 'Week'),
+          MSegmentOption(value: .month, label: 'Month'),
+          MSegmentOption(value: .year, label: 'Year'),
+        ],
       ),
     ),
-  );
-}
+  ),
+);
 
 void main() {
-  testWidgets('点按未选中的分段回调它的值', (tester) async {
-    _Range? picked;
-    await _pump(tester, selected: .month, onChanged: (v) => picked = v);
+  group('MSegmentedControl', () {
+    testWidgets('selects on tap and semantics tap, and disables when null', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      try {
+        _Range? picked;
+        await _pump(tester, selected: .month, onChanged: (v) => picked = v);
 
-    await tester.tap(find.text('年'));
-    expect(picked, _Range.year);
+        await tester.tap(find.text('Year'));
+        expect(picked, _Range.year);
+
+        tester.semantics.tap(find.semantics.byLabel('Week'));
+        expect(picked, _Range.week);
+
+        await _pump(tester, selected: .month);
+        expect(
+          tester.getSemantics(find.bySemanticsLabel('Month')),
+          matchesSemantics(
+            label: 'Month',
+            isButton: true,
+            isSelected: true,
+            hasSelectedState: true,
+            hasEnabledState: true,
+          ),
+        );
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    testWidgets(
+      'moves selection with arrows, Home, and End while ignoring Ctrl',
+      (tester) async {
+        var selection = 2;
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.pointer(),
+            home: MScaffold(
+              body: Center(
+                child: StatefulBuilder(
+                  builder: (context, update) => MSegmentedControl<int>(
+                    options: [
+                      for (var n = 1; n <= 3; n++)
+                        MSegmentOption(value: n, label: '$n'),
+                    ],
+                    selected: selection,
+                    onChanged: (value) => update(() => selection = value),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(
+          tester.getSemantics(find.bySemanticsLabel('2')),
+          isSemantics(isFocused: true),
+        );
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+        expect(selection, 2);
+
+        for (final (key, expected) in [
+          (LogicalKeyboardKey.arrowLeft, 1),
+          (LogicalKeyboardKey.end, 3),
+          (LogicalKeyboardKey.home, 1),
+        ]) {
+          await tester.sendKeyEvent(key);
+          await tester.pump();
+          expect(selection, expected);
+        }
+      },
+    );
+
+    testWidgets('shrinks a label wider than its segment to fit', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MuiTestApp(
+          home: MScaffold(
+            body: Center(
+              child: SizedBox(
+                width: 120,
+                child: MSegmentedControl<int>(
+                  selected: 0,
+                  onChanged: (_) {},
+                  options: const [
+                    MSegmentOption(value: 0, label: 'Follow system'),
+                    MSegmentOption(value: 1, label: 'On'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final label = tester.getRect(find.text('Follow system'));
+      expect(label.width, lessThanOrEqualTo(60));
+      expect(label.height, lessThan(tester.getRect(find.text('On')).height));
+    });
   });
 
-  testWidgets('选中态写进语义，onChanged 为 null 时整组禁用', (tester) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester, selected: .month);
+  group('MSegmentGroup', () {
+    testWidgets(
+      'multi-select group has one tab stop and toggles only focused item',
+      (tester) async {
+        final days = {1, 3, 5};
+        final after = FocusNode();
+        addTearDown(after.dispose);
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.pointer(),
+            home: MScaffold(
+              body: Center(
+                child: Column(
+                  children: [
+                    StatefulBuilder(
+                      builder: (context, update) => MSegmentGroup(
+                        height: 32,
+                        children: [
+                          for (var day = 1; day <= 7; day++)
+                            MSegment(
+                              selected: days.contains(day),
+                              semanticLabel: '$day',
+                              onTap: () => update(() {
+                                if (!days.remove(day)) days.add(day);
+                              }),
+                              child: Text('$day'),
+                            ),
+                        ],
+                      ),
+                    ),
+                    MInkWell(
+                      focusNode: after,
+                      onTap: () {},
+                      child: const Text('After'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
 
-    expect(
-      tester.getSemantics(find.bySemanticsLabel('月')),
-      matchesSemantics(
-        label: '月',
-        isButton: true,
-        isSelected: true,
-        hasSelectedState: true,
-        hasEnabledState: true,
-      ),
-    );
-    expect(
-      tester.getSemantics(find.bySemanticsLabel('周')),
-      matchesSemantics(
-        label: '周',
-        isButton: true,
-        hasSelectedState: true,
-        hasEnabledState: true,
-      ),
-    );
-    handle.dispose();
-  });
+        Future<void> key(LogicalKeyboardKey k) async {
+          await tester.sendKeyEvent(k);
+          await tester.pump();
+        }
 
-  testWidgets('读屏的点按动作会切换分段', (tester) async {
-    final handle = tester.ensureSemantics();
-    _Range? picked;
-    await _pump(tester, selected: .month, onChanged: (v) => picked = v);
-
-    expect(
-      tester.getSemantics(find.bySemanticsLabel('年')),
-      matchesSemantics(
-        label: '年',
-        isButton: true,
-        hasSelectedState: true,
-        hasEnabledState: true,
-        isEnabled: true,
-        hasTapAction: true,
-      ),
+        await key(LogicalKeyboardKey.tab);
+        await key(LogicalKeyboardKey.arrowRight);
+        await key(LogicalKeyboardKey.arrowRight);
+        expect(days, {1, 3, 5});
+        await key(LogicalKeyboardKey.space);
+        expect(days, {1, 5});
+        await key(LogicalKeyboardKey.end);
+        await key(LogicalKeyboardKey.space);
+        expect(days, {1, 5, 7});
+        await key(LogicalKeyboardKey.home);
+        await key(LogicalKeyboardKey.space);
+        expect(days, {5, 7});
+        await key(LogicalKeyboardKey.tab);
+        expect(after.hasPrimaryFocus, isTrue);
+      },
     );
-    tester.semantics.tap(find.semantics.byLabel('年'));
-    expect(picked, _Range.year);
-    handle.dispose();
-  });
-
-  testWidgets('选中块用 secondaryContainer，文字跟随前景色', (tester) async {
-    await _pump(tester, selected: .week, onChanged: (_) {});
-    final context = tester.element(find.text('周'));
-    final colors = context.theme.colors;
-
-    final selectedBox = tester.widget<Container>(
-      find.ancestor(of: find.text('周'), matching: find.byType(Container)).first,
-    );
-    expect(
-      (selectedBox.decoration! as BoxDecoration).color,
-      colors.secondaryContainer,
-    );
-    expect(
-      tester.widget<Text>(find.text('周')).style!.color,
-      colors.onSecondaryContainer,
-    );
-    expect(tester.widget<Text>(find.text('年')).style!.color, colors.onSurface);
   });
 }

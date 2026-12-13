@@ -1,5 +1,3 @@
-// ignore_for_file: deprecated_member_use
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -7,6 +5,7 @@ import 'package:moodiary_mcp/moodiary_mcp.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 class _McpService extends Fake implements McpService {}
 
@@ -55,16 +54,8 @@ void main() {
             mcpServerStateProvider.overrideWith(() => state),
           ],
           child: TranslationProvider(
-            child: MaterialApp(
-              theme: buildMuiTheme(brightness: .light),
+            child: MuiTestApp(
               locale: locale.flutterLocale,
-              supportedLocales: AppLocaleUtils.supportedLocales,
-              localizationsDelegates: const [
-                ...GlobalMaterialLocalizations.delegates,
-                GlobalMuiLocalizations.delegate,
-              ],
-              builder: (context, child) =>
-                  MaterialUiCompatibilityBridge(child: child!),
               home: const McpPage(),
             ),
           ),

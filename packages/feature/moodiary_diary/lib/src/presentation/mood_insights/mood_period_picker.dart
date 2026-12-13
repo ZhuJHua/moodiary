@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clock/clock.dart';
 import 'package:intl/intl.dart';
 import 'package:moodiary_components/moodiary_components.dart';
@@ -76,9 +78,10 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
           return Column(
             children: [
               Text(context.l10n.insights.loadError),
-              TextButton(
+              MButton(
+                variant: .plain,
+                label: context.l10n.insights.retry,
                 onPressed: () => setState(() => _future = _load()),
-                child: Text(context.l10n.insights.retry),
               ),
             ],
           );
@@ -139,7 +142,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
         : _month.isBefore(DateTime(_today.year, _today.month));
     return Row(
       children: [
-        IconButton(
+        MIconButton(
           tooltip: context.l10n.insights.previousPeriod,
           onPressed: ready && canBack ? () => _move(-1) : null,
           icon: const Icon(LucideIcons.chevronLeft),
@@ -152,10 +155,10 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
                     Localizations.localeOf(context).toLanguageTag(),
                   ).format(_month),
             textAlign: .center,
-            style: context.theme.typography.titleMedium.onSurface,
+            style: context.theme.typography.titleMedium.text,
           ),
         ),
-        IconButton(
+        MIconButton(
           tooltip: context.l10n.insights.nextPeriod,
           onPressed: ready && canForward ? () => _move(1) : null,
           icon: const Icon(LucideIcons.chevronRight),
@@ -173,9 +176,12 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
     final selected =
         moodPeriodBounds(widget.anchor, widget.scope).start == date;
     final enabled = ready && !date.isAfter(_today);
-    final colors = context.theme.colors;
+    final theme = context.theme;
+    final colors = theme.colors;
     final average = averages[date];
-    final radius = BorderRadius.circular(12);
+    final radius = BorderRadius.circular(
+      math.min(MuiRadius.forHeight(68), theme.containerRadius(.group)),
+    );
     final label = widget.scope == .month
         ? DateFormat.MMM(Localizations.localeOf(context).toLanguageTag())
               .format(date)
@@ -185,20 +191,19 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
       enabled: enabled,
       selected: selected,
       child: Opacity(
-        opacity: enabled ? 1 : .38,
+        opacity: enabled ? 1 : theme.states.disabledOpacity,
         child: MInkWell(
+          semanticButton: false,
           key: ValueKey('period-${date.year}-${date.month}'),
           borderRadius: radius,
           onTap: enabled ? () => Navigator.of(context).pop(date) : null,
           child: Container(
-            decoration: BoxDecoration(
-              color: selected
-                  ? colors.primaryContainer
-                  : colors.surfaceContainerHigh,
+            decoration: MuiShape.decoration(
+              color: selected ? colors.selected : colors.fill,
               borderRadius: radius,
-              border: selected
-                  ? Border.all(color: colors.primary, width: 1.5)
-                  : null,
+              side: selected
+                  ? BorderSide(color: colors.accentText, width: 1.5)
+                  : BorderSide.none,
             ),
             child: Column(
               mainAxisAlignment: .center,
@@ -211,9 +216,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
                 Text(
                   label,
                   style: context.theme.typography.labelLarge
-                      .withColor(
-                        selected ? colors.onPrimaryContainer : colors.onSurface,
-                      )
+                      .withColor(selected ? colors.onSelected : colors.text)
                       .copyWith(fontSize: 13),
                 ),
               ],
@@ -245,7 +248,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
   Widget _week(BuildContext context, DateTime week, {required bool selected}) {
     final enabled = !week.isAfter(_today);
     final colors = context.theme.colors;
-    final radius = BorderRadius.circular(12);
+    final radius = BorderRadius.circular(MuiRadius.forHeight(44));
     final last = moodDayOffset(week, 6);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final format = week.year == last.year
@@ -265,15 +268,19 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
       enabled: enabled,
       onTap: enabled ? select : null,
       child: Opacity(
-        opacity: enabled ? 1 : .38,
+        opacity: enabled ? 1 : context.theme.states.disabledOpacity,
         child: MInkWell(
+          semanticButton: false,
           enabled: enabled,
           borderRadius: radius,
           onTap: enabled ? select : null,
           child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: selected ? colors.primaryContainer : null,
+            decoration: MuiShape.decoration(
+              color: selected ? colors.selected : null,
               borderRadius: radius,
+              side: selected
+                  ? BorderSide(color: colors.accentText, width: 1.5)
+                  : BorderSide.none,
             ),
             child: Row(
               children: [
@@ -309,7 +316,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
         opacity: !rowEnabled
             ? 1
             : day.isAfter(_today)
-            ? .38
+            ? context.theme.states.disabledOpacity
             : day.month == _month.month
             ? 1
             : .6,
@@ -317,7 +324,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
           child: Text(
             '${day.day}',
             style: context.theme.typography.labelLarge.withColor(
-              selected ? colors.onPrimaryContainer : colors.onSurface,
+              selected ? colors.onSelected : colors.text,
             ),
           ),
         ),

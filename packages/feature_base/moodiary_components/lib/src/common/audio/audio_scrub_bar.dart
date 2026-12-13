@@ -1,15 +1,16 @@
-import 'dart:math' as math;
-
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 
 class MAudioScrubBar extends StatefulWidget {
   final double fraction;
+  final Duration duration;
   final ValueChanged<double> onSeek;
 
   const MAudioScrubBar({
     super.key,
     required this.fraction,
+    this.duration = Duration.zero,
     required this.onSeek,
   });
 
@@ -25,7 +26,6 @@ class _MAudioScrubBarState extends State<MAudioScrubBar> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
     final fraction = _draft ?? widget.fraction;
     return Semantics(
       label: context.l10n.ui.playbackProgress,
@@ -45,59 +45,15 @@ class _MAudioScrubBarState extends State<MAudioScrubBar> {
         },
         child: SizedBox(
           height: 44,
-          child: Center(
-            child: CustomPaint(
-              size: Size(double.infinity, _draft == null ? 3 : 6),
-              painter: _ScrubPainter(
-                fraction: fraction,
-                track: colors.surfaceContainerHighest,
-                fill: colors.primary,
-                thumbRadius: _draft == null ? 5 : 7,
-              ),
-            ),
+          child: MSeekLine(
+            value: fraction,
+            pressed: _draft != null,
+            label: widget.duration > Duration.zero
+                ? TimeFormat.mediaDuration(widget.duration * fraction)
+                : null,
           ),
         ),
       ),
     );
   }
-}
-
-class _ScrubPainter extends CustomPainter {
-  final double fraction;
-  final Color track;
-  final Color fill;
-  final double thumbRadius;
-
-  _ScrubPainter({
-    required this.fraction,
-    required this.track,
-    required this.fill,
-    required this.thumbRadius,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final radius = Radius.circular(size.height / 2);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, radius),
-      Paint()..color = track,
-    );
-    final w = math.max(size.width * fraction, size.height);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, w, size.height), radius),
-      Paint()..color = fill,
-    );
-    canvas.drawCircle(
-      Offset(size.width * fraction, size.height / 2),
-      thumbRadius,
-      Paint()..color = fill,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ScrubPainter old) =>
-      old.fraction != fraction ||
-      old.track != track ||
-      old.fill != fill ||
-      old.thumbRadius != thumbRadius;
 }

@@ -235,7 +235,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
     if (_legacyGate || !gate.canStartData) {
       return _LegacyDataGate(resumeStartup: _resumeStartup);
     }
-    return Scaffold(
+    return MScaffold(
       body: SafeArea(
         child: Padding(
           padding: const .symmetric(horizontal: 24),
@@ -274,7 +274,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
       children: [
         _Header(
           icon: LucideIcons.database,
-          color: theme.colors.primary,
+          color: theme.colors.accentText,
           title: l10n.editor.migrationTitle,
           subtitle: l10n.editor.migrationContentIntro,
         ),
@@ -292,17 +292,15 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
         const Spacer(),
         SizedBox(
           height: 48,
-          child: FilledButton(
-            onPressed: _run,
-            child: Text(l10n.editor.migrationStart),
-          ),
+          child: MButton(label: l10n.editor.migrationStart, onPressed: _run),
         ),
         const SizedBox(height: 8),
         SizedBox(
           height: 48,
-          child: TextButton(
+          child: MButton(
+            variant: .plain,
+            label: l10n.editor.migrationExit,
             onPressed: SystemNavigator.pop,
-            child: Text(l10n.editor.migrationExit),
           ),
         ),
         _Footnote(text: l10n.editor.migrationLandingNote),
@@ -318,7 +316,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
       children: [
         _Header(
           icon: LucideIcons.refreshCw,
-          color: theme.colors.primary,
+          color: theme.colors.accentText,
           title: l10n.editor.migrationRunningTitle,
           subtitle: l10n.editor.migrationRunningSubtitle,
         ),
@@ -362,7 +360,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
       children: [
         _Header(
           icon: LucideIcons.circleAlert,
-          color: theme.colors.error,
+          color: theme.colors.danger.text,
           title: _editorFailed > 0
               ? l10n.editor.migrationFailedTitle
               : l10n.editor.migrationErrorTitle,
@@ -377,7 +375,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
               if (stage == _failedStage)
                 _StepRow(
                   icon: LucideIcons.circleAlert,
-                  iconColor: theme.colors.error,
+                  iconColor: theme.colors.danger.text,
                   title: _stageTitle(context, stage),
                   trailing: stage == .editor && _editorFailed > 0
                       ? l10n.editor.migrationStageFailedCount(
@@ -403,28 +401,27 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
         const Spacer(),
         SizedBox(
           height: 48,
-          child: FilledButton(
-            onPressed: _run,
-            child: Text(l10n.editor.migrationRetry),
-          ),
+          child: MButton(label: l10n.editor.migrationRetry, onPressed: _run),
         ),
         if (_logPath != null) ...[
           const SizedBox(height: 8),
           SizedBox(
             height: 48,
-            child: OutlinedButton.icon(
+            child: MButton(
+              variant: .outlined,
+              label: l10n.editor.migrationShareLog,
               onPressed: _shareLog,
               icon: const Icon(LucideIcons.share2, size: 18),
-              label: Text(l10n.editor.migrationShareLog),
             ),
           ),
         ],
         const SizedBox(height: 8),
         SizedBox(
           height: 48,
-          child: TextButton(
+          child: MButton(
+            variant: .plain,
+            label: l10n.editor.migrationExit,
             onPressed: SystemNavigator.pop,
-            child: Text(l10n.editor.migrationExit),
           ),
         ),
         _Footnote(text: l10n.editor.migrationFailedNote),
@@ -440,7 +437,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
       children: [
         _Header(
           icon: LucideIcons.circleCheck,
-          color: theme.colors.primary,
+          color: theme.colors.accentText,
           title: l10n.editor.migrationDoneTitle,
           subtitle: l10n.editor.migrationContentDoneSubtitle,
         ),
@@ -464,9 +461,9 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
         const Spacer(),
         SizedBox(
           height: 48,
-          child: FilledButton(
+          child: MButton(
+            label: l10n.editor.migrationEnter,
             onPressed: () => const DiaryHomeRoute().go(context),
-            child: Text(l10n.editor.migrationEnter),
           ),
         ),
         const SizedBox(height: 24),
@@ -698,24 +695,23 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
     final l10n = context.l10n;
     final version = LegacyDatabaseGuard.sourceVersion;
     final archiveName = _archive == null ? '' : p.basename(_archive!);
-    final error = context.theme.colors.error;
-    final abandon = OutlinedButton(
+    final error = context.theme.colors.danger.text;
+    final abandon = MButton(
+      variant: .outlined,
+      foregroundColor: error,
+      label: l10n.editor.legacyAbandon,
       onPressed: _busy ? null : _abandon,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: error,
-        side: BorderSide(color: error),
-      ),
-      child: Text(l10n.editor.legacyAbandon),
     );
-    final exit = TextButton(
+    final exit = MButton(
+      variant: .plain,
+      label: l10n.editor.migrationExit,
       onPressed: _busy ? null : SystemNavigator.pop,
-      child: Text(l10n.editor.migrationExit),
     );
     final children = switch (_phase) {
       _LegacyPhase.landing => <Widget>[
         _Header(
           icon: LucideIcons.circleAlert,
-          color: context.theme.colors.error,
+          color: context.theme.colors.danger.text,
           title: l10n.editor.legacyTitle,
           subtitle: version == null
               ? l10n.editor.legacyIntroUnknown
@@ -738,10 +734,10 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
             ],
           )
         else
-          const LinearProgressIndicator(),
-        FilledButton(
+          const MProgressBar(),
+        MButton(
+          label: l10n.editor.legacyExport,
           onPressed: _busy ? null : _export,
-          child: Text(l10n.editor.legacyExport),
         ),
         abandon,
         exit,
@@ -749,25 +745,24 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
       _LegacyPhase.exporting => <Widget>[
         _Header(
           icon: LucideIcons.database,
-          color: context.theme.colors.primary,
+          color: context.theme.colors.accentText,
           title: l10n.editor.legacyExporting,
           subtitle: l10n.editor.legacyProgress(done: _completed, total: _total),
         ),
-        LinearProgressIndicator(
-          value: _total == 0 ? null : _completed / _total,
-        ),
+        MProgressBar(value: _total == 0 ? null : _completed / _total),
         _Footnote(text: l10n.editor.legacyKeepOpen),
-        TextButton(
+        MButton(
+          variant: .plain,
+          label: l10n.common.cancel,
           onPressed: _cancelRequested
               ? null
               : () => setState(() => _cancelRequested = true),
-          child: Text(l10n.common.cancel),
         ),
       ],
       _LegacyPhase.generated => <Widget>[
         _Header(
           icon: LucideIcons.fileText,
-          color: context.theme.colors.primary,
+          color: context.theme.colors.accentText,
           title: l10n.editor.legacyGenerated,
           subtitle: l10n.editor.legacyGeneratedNote,
         ),
@@ -782,25 +777,26 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
         ),
         // 分享回来后，"我已保存"成为主操作，分享降为次要（可再次分享）。
         if (_shared) ...[
-          FilledButton(
+          MButton(
+            label: l10n.editor.legacyShareConfirmed,
             onPressed: _busy ? null : () => setState(() => _phase = .saved),
-            child: Text(l10n.editor.legacyShareConfirmed),
           ),
-          OutlinedButton(
+          MButton(
+            variant: .outlined,
+            label: l10n.editor.legacyShare,
             onPressed: _busy ? null : _share,
-            child: Text(l10n.editor.legacyShare),
           ),
         ] else
-          FilledButton(
+          MButton(
+            label: l10n.editor.legacyShare,
             onPressed: _busy ? null : _share,
-            child: Text(l10n.editor.legacyShare),
           ),
         abandon,
       ],
       _LegacyPhase.saved => <Widget>[
         _Header(
           icon: LucideIcons.circleCheck,
-          color: context.theme.colors.primary,
+          color: context.theme.colors.accentText,
           title: l10n.editor.legacySaved,
           subtitle: l10n.editor.legacySharedVerified(name: archiveName),
         ),
@@ -815,20 +811,21 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
               _StepRow(icon: LucideIcons.fileText, title: step),
           ],
         ),
-        OutlinedButton(
+        MButton(
+          variant: .outlined,
+          label: l10n.editor.legacyOpenReleases,
           onPressed: _openReleases,
-          child: Text(l10n.editor.legacyOpenReleases),
         ),
-        FilledButton(
+        MButton(
+          label: l10n.editor.legacyFinishExit,
           onPressed: _busy ? null : SystemNavigator.pop,
-          child: Text(l10n.editor.legacyFinishExit),
         ),
         abandon,
       ],
       _LegacyPhase.exportFailed => <Widget>[
         _Header(
           icon: LucideIcons.circleAlert,
-          color: context.theme.colors.error,
+          color: context.theme.colors.danger.text,
           title: l10n.editor.legacyExportFailed,
           subtitle: switch (_error) {
             LegacyExportInsufficientSpace() => l10n.editor.legacySpaceError,
@@ -837,9 +834,9 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
             _ => l10n.editor.legacyExportError,
           },
         ),
-        FilledButton(
+        MButton(
+          label: l10n.editor.migrationRetry,
           onPressed: _busy ? null : _export,
-          child: Text(l10n.editor.migrationRetry),
         ),
         abandon,
         exit,
@@ -847,20 +844,20 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
       _LegacyPhase.probeFailed => <Widget>[
         _Header(
           icon: LucideIcons.circleAlert,
-          color: context.theme.colors.error,
+          color: context.theme.colors.danger.text,
           title: l10n.editor.legacyProbeFailed,
           subtitle: l10n.editor.legacyProbeNote,
         ),
-        FilledButton(
+        MButton(
+          label: l10n.editor.migrationRetry,
           onPressed: _busy ? null : _retryGuard,
-          child: Text(l10n.editor.migrationRetry),
         ),
         exit,
       ],
     };
     return PopScope(
       canPop: false,
-      child: Scaffold(
+      child: MScaffold(
         body: SafeArea(
           child: ListView.separated(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -897,13 +894,13 @@ class _Header extends StatelessWidget {
         const SizedBox(height: 20),
         Text(
           title,
-          style: theme.typography.titleLarge.onSurface,
+          style: theme.typography.titleLarge.text,
           textAlign: .center,
         ),
         const SizedBox(height: 20),
         Text(
           subtitle,
-          style: theme.typography.bodyMedium.secondary,
+          style: theme.typography.bodyMedium.textMuted,
           textAlign: .center,
         ),
       ],
@@ -918,17 +915,11 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.theme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colors.surfaceContainerLow,
-        borderRadius: .circular(theme.radii.lg),
-      ),
+    return MSurface(
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0)
-              const Divider(thickness: 0, height: 1, indent: 16, endIndent: 16),
+            if (i > 0) const MDivider(space: 1, indent: 16, endIndent: 16),
             children[i],
           ],
         ],
@@ -970,18 +961,18 @@ class _StepRow extends StatelessWidget {
           Row(
             crossAxisAlignment: subtitle == null ? .center : .start,
             children: [
-              Icon(icon, size: 20, color: iconColor ?? theme.colors.onSurface),
+              Icon(icon, size: 20, color: iconColor ?? theme.colors.text),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: .start,
                   children: [
-                    Text(title, style: theme.typography.titleSmall.onSurface),
+                    Text(title, style: theme.typography.titleSmall.text),
                     if (subtitle != null) ...[
                       const SizedBox(height: 4),
                       Text(
                         subtitle!,
-                        style: theme.typography.bodySmall.secondary,
+                        style: theme.typography.bodySmall.textMuted,
                       ),
                     ],
                   ],
@@ -992,15 +983,15 @@ class _StepRow extends StatelessWidget {
                 Text(
                   trailing!,
                   style: trailingError
-                      ? theme.typography.bodySmall.error
-                      : theme.typography.bodySmall.secondary,
+                      ? theme.typography.bodySmall.dangerText
+                      : theme.typography.bodySmall.textMuted,
                 ),
               ],
             ],
           ),
           if (showProgress) ...[
             const SizedBox(height: 12),
-            LinearProgressIndicator(value: progress),
+            MProgressBar(value: progress),
           ],
         ],
       ),
@@ -1021,10 +1012,8 @@ class _SummaryRow extends StatelessWidget {
       padding: const .all(16),
       child: Row(
         children: [
-          Expanded(
-            child: Text(label, style: theme.typography.bodyMedium.onSurface),
-          ),
-          Text(value, style: theme.typography.bodyMedium.secondary),
+          Expanded(child: Text(label, style: theme.typography.bodyMedium.text)),
+          Text(value, style: theme.typography.bodyMedium.textMuted),
         ],
       ),
     );
@@ -1042,7 +1031,7 @@ class _Footnote extends StatelessWidget {
       padding: const .only(top: 16, bottom: 24),
       child: Text(
         text,
-        style: context.theme.typography.bodySmall.secondary,
+        style: context.theme.typography.bodySmall.textMuted,
         textAlign: .center,
       ),
     );

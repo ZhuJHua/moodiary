@@ -94,6 +94,7 @@ hooks:
       path: third_party/sqlite3/sqlite3.c
 
 dev_dependencies:
+  analyzer: 14.7.0
   flutter_test:
     sdk: flutter
   melos: 8.10.1

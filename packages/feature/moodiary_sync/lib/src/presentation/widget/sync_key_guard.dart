@@ -138,7 +138,7 @@ Future<bool> ensureSyncKeyReady({
             padding: const .fromLTRB(8, 6, 2, 6),
             child: Text(
               l10n.sync.keyForgot,
-              style: ctx.theme.typography.labelMedium.onSurfaceVariant,
+              style: ctx.theme.typography.labelMedium.textMuted,
             ),
           ),
         ),

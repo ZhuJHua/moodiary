@@ -11,11 +11,11 @@ export 'src/media_page.dart';
 export 'src/media_video_viewer.dart';
 
 List<RouteBase> mediaRoutes() => [
-  GoRoute(
+  moodiaryRoute(
     path: MediaDetailRoute.path,
     builder: (_, state) => MediaDetailPage.fromRoute(state),
   ),
-  GoRoute(
+  moodiaryRoute(
     path: MediaRoute.path,
     builder: (_, state) => MediaPage.fromRoute(state),
   ),

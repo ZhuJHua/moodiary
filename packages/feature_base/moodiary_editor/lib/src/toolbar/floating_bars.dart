@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
-import 'panel_parts.dart';
 import 'toolbar_button.dart';
 
 const _minPercent = 25;
@@ -19,16 +18,28 @@ class FloatingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
+    final radius = theme.containerBorderRadius(.group);
     return ExcludeFocus(
-      child: Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          color: panelGroupColor(context),
-          borderRadius: .circular(theme.radii.lg),
-          border: Border.all(color: theme.colors.surfaceContainerHighest),
-          boxShadow: theme.elevations.low,
+      child: DecoratedBox(
+        decoration: MuiShape.decoration(
+          color: theme.colors.raised,
+          borderRadius: radius,
+          shadows: theme.elevations.low,
         ),
-        child: child,
+        child: MClip(
+          borderRadius: radius,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: MuiShape.decoration(
+              borderRadius: radius,
+              side: BorderSide(color: theme.colors.border),
+            ),
+            child: MuiRadiusScope(
+              radius: radius,
+              child: Padding(padding: padding, child: child),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -46,8 +57,8 @@ class PopoverHeader extends StatelessWidget {
     final role = context.theme.typography.labelLarge;
     return Row(
       children: [
-        Expanded(child: Text(title, style: role.withColor(colors.onSurface))),
-        Text(value, style: role.withColor(colors.onSurfaceVariant).tabular),
+        Expanded(child: Text(title, style: role.withColor(colors.text))),
+        Text(value, style: role.withColor(colors.textMuted).tabular),
       ],
     );
   }
@@ -73,45 +84,58 @@ class LinkBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.l10n.editor.toolbar;
     final colors = context.theme.colors;
+    const buttonInset = 4.0;
     return FloatingCard(
-      padding: const .only(left: 12, right: 4),
-      child: SizedBox(
-        height: 44,
-        child: Row(
-          spacing: 4,
-          children: [
-            Icon(LucideIcons.link, size: 18, color: colors.onSurfaceVariant),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                href.replaceFirst(RegExp(r'^[a-zA-Z][\w+.-]*://'), ''),
-                maxLines: 1,
-                overflow: .ellipsis,
-                style: context.theme.typography.bodyMedium.onSurfaceVariant,
-              ),
+      padding: const .only(left: 12, right: buttonInset),
+      child: Builder(
+        builder: (context) {
+          final outer =
+              MuiRadius.of(context) ??
+              context.theme.containerBorderRadius(.group);
+          final buttonRadius = MuiRadius.inside(outer, buttonInset);
+          return SizedBox(
+            height: 44,
+            child: Row(
+              spacing: 4,
+              children: [
+                Icon(LucideIcons.link, size: 18, color: colors.textMuted),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    href.replaceFirst(RegExp(r'^[a-zA-Z][\w+.-]*://'), ''),
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: context.theme.typography.bodyMedium.textMuted,
+                  ),
+                ),
+                ToolbarIconButton(
+                  icon: LucideIcons.externalLink,
+                  tooltip: t.openLink,
+                  borderRadius: buttonRadius,
+                  onTap: onOpen,
+                ),
+                ToolbarIconButton(
+                  icon: LucideIcons.copy,
+                  tooltip: t.copyLink,
+                  borderRadius: buttonRadius,
+                  onTap: onCopy,
+                ),
+                ToolbarIconButton(
+                  icon: LucideIcons.pencil,
+                  tooltip: t.editLink,
+                  borderRadius: buttonRadius,
+                  onTap: onEdit,
+                ),
+                ToolbarIconButton(
+                  icon: LucideIcons.unlink,
+                  tooltip: t.removeLink,
+                  borderRadius: buttonRadius,
+                  onTap: onRemove,
+                ),
+              ],
             ),
-            ToolbarIconButton(
-              icon: LucideIcons.externalLink,
-              tooltip: t.openLink,
-              onTap: onOpen,
-            ),
-            ToolbarIconButton(
-              icon: LucideIcons.copy,
-              tooltip: t.copyLink,
-              onTap: onCopy,
-            ),
-            ToolbarIconButton(
-              icon: LucideIcons.pencil,
-              tooltip: t.editLink,
-              onTap: onEdit,
-            ),
-            ToolbarIconButton(
-              icon: LucideIcons.unlink,
-              tooltip: t.removeLink,
-              onTap: onRemove,
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -192,7 +216,7 @@ class _WidthPickerState extends State<WidthPicker> {
         selected: shown == percent,
         onTap: () => _pick(percent),
         semanticLabel: percent == null ? t.originalSize : label,
-        child: MSegmentText(label, style: typo.labelLarge.onSurface),
+        child: MSegmentText(label, style: typo.labelLarge.text),
       );
     }
 
@@ -212,6 +236,7 @@ class _WidthPickerState extends State<WidthPicker> {
           onIncrease: () => _step(1),
           onDecrease: () => _step(-1),
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: .opaque,
             onTapUp: (d) {
               _preview(at(d.localPosition));
@@ -227,31 +252,10 @@ class _WidthPickerState extends State<WidthPicker> {
             child: SizedBox(
               height: 40,
               child: Center(
-                child: IgnorePointer(
-                  child: ExcludeSemantics(
-                    child: SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        trackHeight: 3,
-                        activeTrackColor: colors.primary,
-                        inactiveTrackColor: colors.surfaceContainerHighest,
-                        thumbColor: colors.primary,
-                        trackShape: const RoundedRectSliderTrackShape(),
-                        thumbShape: const RoundSliderThumbShape(
-                          enabledThumbRadius: 7,
-                          elevation: 0,
-                          pressedElevation: 0,
-                        ),
-                        overlayShape: SliderComponentShape.noOverlay,
-                      ),
-                      child: Slider(
-                        value: value.toDouble(),
-                        min: _minPercent.toDouble(),
-                        max: _maxPercent.toDouble(),
-                        padding: .zero,
-                        onChanged: (_) {},
-                      ),
-                    ),
-                  ),
+                child: MSlider.compact(
+                  value: value.toDouble(),
+                  min: _minPercent.toDouble(),
+                  max: _maxPercent.toDouble(),
                 ),
               ),
             ),
@@ -281,8 +285,8 @@ class _WidthPickerState extends State<WidthPicker> {
                 for (final percent in [..._widthPercents, null])
                   Expanded(
                     child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainerLow,
+                      decoration: MuiShape.decoration(
+                        color: colors.fillSubtle,
                         borderRadius: .circular(context.theme.radii.sm),
                       ),
                       child: segment(percent),
@@ -310,23 +314,34 @@ class TableMenuBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.l10n.editor.toolbar;
+    const cardPadding = 4.0;
     return FloatingCard(
-      padding: const .all(4),
-      child: Row(
-        mainAxisSize: .min,
-        spacing: 4,
-        children: [
-          ToolbarLabelButton(
-            icon: LucideIcons.panelTop,
-            label: t.tableHeaderRow,
-            onTap: onToggleHeader,
-          ),
-          ToolbarLabelButton(
-            icon: LucideIcons.trash2,
-            label: t.tableDelete,
-            onTap: onDelete,
-          ),
-        ],
+      padding: const .all(cardPadding),
+      child: Builder(
+        builder: (context) {
+          final outer =
+              MuiRadius.of(context) ??
+              context.theme.containerBorderRadius(.group);
+          final buttonRadius = MuiRadius.inside(outer, cardPadding);
+          return Row(
+            mainAxisSize: .min,
+            spacing: 4,
+            children: [
+              ToolbarLabelButton(
+                icon: LucideIcons.panelTop,
+                label: t.tableHeaderRow,
+                borderRadius: buttonRadius,
+                onTap: onToggleHeader,
+              ),
+              ToolbarLabelButton(
+                icon: LucideIcons.trash2,
+                label: t.tableDelete,
+                borderRadius: buttonRadius,
+                onTap: onDelete,
+              ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -100,8 +100,8 @@ class _MemoryListPageState extends ConsumerState<MemoryListPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final all = _all;
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         title: Text(l10n.assistant.memoryTitle),
         actions: [
           if (all != null && all.isNotEmpty)
@@ -124,18 +124,27 @@ class _MemoryListPageState extends ConsumerState<MemoryListPage> {
         ],
       ),
       body: all == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const MSpinner.page()
           : Column(
               children: [
                 Padding(
                   padding: const .fromLTRB(16, 0, 16, 10),
                   child: Text(
                     l10n.assistant.memoryLede,
-                    style: context.theme.typography.bodySmall.onSurfaceVariant,
+                    style: context.theme.typography.bodySmall.textMuted,
                   ),
                 ),
                 if (all.isEmpty)
-                  const Expanded(child: _Empty())
+                  Expanded(
+                    child: Padding(
+                      padding: const .symmetric(horizontal: 40),
+                      child: MEmptyState(
+                        icon: LucideIcons.brain,
+                        title: l10n.assistant.memoryEmpty,
+                        description: l10n.assistant.memoryEmptyDes,
+                      ),
+                    ),
+                  )
                 else ...[
                   if (all.length > _kSearchThreshold)
                     Padding(
@@ -161,7 +170,7 @@ class _MemoryListPageState extends ConsumerState<MemoryListPage> {
       return Center(
         child: Text(
           l10n.assistant.memoryNoMatch,
-          style: context.theme.typography.bodyMedium.onSurfaceVariant,
+          style: context.theme.typography.bodyMedium.textMuted,
         ),
       );
     }
@@ -191,79 +200,77 @@ class _MemoryTile extends StatelessWidget {
     final l10n = context.l10n;
     final colors = context.theme.colors;
     final typography = context.theme.typography;
-    return Card.filled(
+    return MSurface(
       margin: const .symmetric(vertical: 4),
-      color: colors.surfaceContainerLow,
-      clipBehavior: .antiAlias,
-      child: MInkWell(
-        onTap: onEdit,
-        child: Padding(
-          padding: const .fromLTRB(16, 14, 8, 12),
-          child: Row(
-            crossAxisAlignment: .start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: .start,
-                  children: [
-                    Text(entry.text, style: typography.bodyMedium.onSurface),
-                    const SizedBox(height: 7),
-                    Row(
-                      children: [
-                        _KindChip(category: entry.category),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            switch (_sourceLabel(l10n, entry.source)) {
-                              final source? => l10n.assistant.memoryMeta(
-                                date: TimeFormat.monthDay(entry.updatedAt),
-                                source: source,
-                              ),
-                              null => TimeFormat.monthDay(entry.updatedAt),
-                            },
-                            maxLines: 1,
-                            overflow: .ellipsis,
-                            style: typography.labelSmall.onSurfaceVariant,
-                          ),
+      onTap: onEdit,
+      child: Padding(
+        padding: const .fromLTRB(16, 14, 8, 12),
+        child: Row(
+          crossAxisAlignment: .start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: .start,
+                children: [
+                  Text(entry.text, style: typography.bodyMedium.text),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      MTag(
+                        label: _memoryCategoryLabel(context, entry.category),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          switch (_sourceLabel(l10n, entry.source)) {
+                            final source? => l10n.assistant.memoryMeta(
+                              date: TimeFormat.monthDay(entry.updatedAt),
+                              source: source,
+                            ),
+                            null => TimeFormat.monthDay(entry.updatedAt),
+                          },
+                          maxLines: 1,
+                          overflow: .ellipsis,
+                          style: typography.labelSmall.textMuted,
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              MMenuButton<String>(
-                tooltip: l10n.common.more,
-                onSelected: (key) {
-                  switch (key) {
-                    case 'edit':
-                      onEdit();
-                    case 'forget':
-                      onForget();
-                  }
-                },
-                entries: [
-                  MMenuEntry(
-                    value: 'edit',
-                    label: l10n.assistant.memoryEdit,
-                    icon: LucideIcons.squarePen,
-                  ),
-                  MMenuEntry(
-                    value: 'forget',
-                    label: l10n.common.delete,
-                    icon: LucideIcons.trash2,
-                    isDestructive: true,
+                      ),
+                    ],
                   ),
                 ],
-                child: Padding(
-                  padding: const .all(12),
-                  child: Icon(
-                    LucideIcons.ellipsisVertical,
-                    color: colors.onSurfaceVariant,
-                  ),
+              ),
+            ),
+            MMenuButton<String>(
+              tooltip: l10n.common.more,
+              onSelected: (key) {
+                switch (key) {
+                  case 'edit':
+                    onEdit();
+                  case 'forget':
+                    onForget();
+                }
+              },
+              entries: [
+                MMenuEntry(
+                  value: 'edit',
+                  label: l10n.assistant.memoryEdit,
+                  icon: LucideIcons.squarePen,
+                ),
+                MMenuEntry(
+                  value: 'forget',
+                  label: l10n.common.delete,
+                  icon: LucideIcons.trash2,
+                  isDestructive: true,
+                ),
+              ],
+              child: Padding(
+                padding: const .all(12),
+                child: Icon(
+                  LucideIcons.ellipsisVertical,
+                  color: colors.textMuted,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -277,28 +284,6 @@ class _MemoryTile extends StatelessWidget {
       };
 }
 
-class _KindChip extends StatelessWidget {
-  final String category;
-
-  const _KindChip({required this.category});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.theme.colors;
-    return Container(
-      padding: const .symmetric(horizontal: 9, vertical: 2),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHigh,
-        borderRadius: .circular(999),
-      ),
-      child: Text(
-        _memoryCategoryLabel(context, category),
-        style: context.theme.typography.labelSmall.onSurfaceVariant,
-      ),
-    );
-  }
-}
-
 String _memoryCategoryLabel(BuildContext context, String category) {
   final l10n = context.l10n;
   return switch (category) {
@@ -307,38 +292,6 @@ String _memoryCategoryLabel(BuildContext context, String category) {
     'goal' => l10n.assistant.memoryKindGoal,
     _ => l10n.assistant.memoryKindFact,
   };
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.theme.colors;
-    return Center(
-      child: Padding(
-        padding: const .symmetric(horizontal: 40),
-        child: Column(
-          mainAxisSize: .min,
-          children: [
-            Icon(LucideIcons.brain, size: 48, color: colors.onSurfaceVariant),
-            const SizedBox(height: 12),
-            Text(
-              l10n.assistant.memoryEmpty,
-              style: context.theme.typography.titleMedium.onSurface,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              l10n.assistant.memoryEmptyDes,
-              textAlign: .center,
-              style: context.theme.typography.bodySmall.onSurfaceVariant,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _MemoryEditSheet extends ConsumerStatefulWidget {
@@ -368,9 +321,10 @@ class _MemoryEditSheetState extends ConsumerState<_MemoryEditSheet> {
       title: l10n.assistant.memoryEditTitle,
       icon: LucideIcons.squarePen,
       actions: [
-        MAction(label: l10n.common.cancel),
+        MAction(label: l10n.common.cancel, role: .cancel),
         MAction(
           label: l10n.common.save,
+          role: .confirm,
           isPrimary: true,
           enabled: text.isNotEmpty,
           onPressed: () =>
@@ -391,7 +345,7 @@ class _MemoryEditSheetState extends ConsumerState<_MemoryEditSheet> {
           const SizedBox(height: 16),
           Text(
             l10n.assistant.memoryFieldKind,
-            style: context.theme.typography.labelSmall.onSurfaceVariant,
+            style: context.theme.typography.labelSmall.textMuted,
           ),
           const SizedBox(height: 8),
           MChipBar<String>(

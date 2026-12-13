@@ -28,10 +28,15 @@ class ImePanelController<T> extends ChangeNotifier {
 
   ImePanelType _type = .none;
   T? _panel;
+  bool _keyboardSuppressed = false;
 
   ImePanelType get type => _type;
 
   T? get panel => _panel;
+
+  void setKeyboardSuppressed(bool suppressed) {
+    _keyboardSuppressed = suppressed;
+  }
 
   void showPanel(T panel) => _state?._switchTo(.custom, panel: panel);
 
@@ -218,6 +223,7 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
   }
 
   void _keyboardHidden() {
+    if (widget.controller._keyboardSuppressed) return;
     final userHide =
         _android &&
         _shownSinceResume &&
@@ -393,7 +399,7 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
       _ => (max(_insets, _safeBottom), null),
     };
     return ColoredBox(
-      color: widget.backgroundColor ?? Colors.transparent,
+      color: widget.backgroundColor ?? MColors.transparent,
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: height),
         duration: _animate ? const Duration(milliseconds: 200) : Duration.zero,
