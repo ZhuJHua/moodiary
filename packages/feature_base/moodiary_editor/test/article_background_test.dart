@@ -9,35 +9,37 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
-/// 不依赖任何素材的解码器：背景层只关心「有没有画上」。
-class _PaintedImage extends ImageProvider<_PaintedImage> {
-  const _PaintedImage();
+/// 单色素材：用来在像素层面证明「画面上没有压任何颜色层」。
+class _SolidImage extends ImageProvider<_SolidImage> {
+  const _SolidImage();
 
-  static final ui.Image _pixel = () {
+  /// 刻意选一个和两种主题底色都不接近的蓝色。
+  static const Color color = Color(0xFF336699);
+
+  static final ui.Image _image = () {
     final recorder = ui.PictureRecorder();
-    ui.Canvas(recorder).drawRect(
-      const ui.Rect.fromLTWH(0, 0, 4, 4),
-      ui.Paint()..color = const ui.Color(0xFF336699),
-    );
+    ui.Canvas(
+      recorder,
+    ).drawRect(const ui.Rect.fromLTWH(0, 0, 8, 8), ui.Paint()..color = color);
     final picture = recorder.endRecording();
-    final image = picture.toImageSync(4, 4);
+    final image = picture.toImageSync(8, 8);
     picture.dispose();
     return image;
   }();
 
   @override
-  Future<_PaintedImage> obtainKey(ImageConfiguration configuration) =>
+  Future<_SolidImage> obtainKey(ImageConfiguration configuration) =>
       SynchronousFuture(this);
 
   @override
   ImageStreamCompleter loadImage(
-    _PaintedImage key,
+    _SolidImage key,
     ImageDecoderCallback decode,
   ) =>
-      OneFrameImageStreamCompleter(SynchronousFuture(ImageInfo(image: _pixel)));
+      OneFrameImageStreamCompleter(SynchronousFuture(ImageInfo(image: _image)));
 
   @override
-  bool operator ==(Object other) => other is _PaintedImage;
+  bool operator ==(Object other) => other is _SolidImage;
 
   @override
   int get hashCode => 0;
@@ -136,33 +138,76 @@ Widget _app(Widget child, {Brightness brightness = Brightness.light}) {
   );
 }
 
+Widget _framed(Key key, Widget child, {double width = 100, double? height}) {
+  return _app(
+    Center(
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: RepaintBoundary(key: key, child: child),
+      ),
+    ),
+  );
+}
+
+/// 读回 RepaintBoundary 的原始像素，并给出取色器。
+Future<({int width, int height, Color Function(int x, int y) at})> _pixels(
+  WidgetTester tester,
+  GlobalKey key,
+) async {
+  final pixels = (await tester.runAsync(() async {
+    final layer =
+        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await layer.toImage();
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    image.dispose();
+    return data!;
+  }))!;
+  final width = key.currentContext!.size!.width.round();
+  final height = key.currentContext!.size!.height.round();
+  Color at(int x, int y) {
+    final offset = (y * width + x) * 4;
+    return Color.fromARGB(
+      pixels.getUint8(offset + 3),
+      pixels.getUint8(offset),
+      pixels.getUint8(offset + 1),
+      pixels.getUint8(offset + 2),
+    );
+  }
+
+  return (width: width, height: height, at: at);
+}
+
 void main() {
-  testWidgets('背景图铺在正文之下，遮罩就是主题底色', (tester) async {
-    await tester.pumpWidget(
-      _app(
-        const ArticleBackgroundLayer(
-          background: ArticleBackground(
-            image: _PaintedImage(),
-            scrim: .84,
+  testWidgets('素材像素原样显示：浅色与深色主题都不叠任何颜色层', (tester) async {
+    for (final brightness in Brightness.values) {
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        _framed(
+          key,
+          const ArticleBackgroundLayer(
+            background: ArticleBackground(
+              image: _SolidImage(),
+              child: SizedBox.shrink(),
+            ),
             child: SizedBox.shrink(),
           ),
-          child: Text('body text'),
+          height: 60,
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('body text'), findsOneWidget);
-    expect(find.byType(Image), findsOneWidget);
-    // 遮罩 = 主题底色 × 预设不透明度，正文颜色因此保持主题既有对比度。
-    final colors = MuiTheme.of(tester.element(find.text('body text'))).colors;
-    final scrim = colors.background.withValues(alpha: .84);
-    expect(
-      tester
-          .widgetList<ColoredBox>(find.byType(ColoredBox))
-          .where((box) => box.color == scrim),
-      isNotEmpty,
-    );
+      final shot = await _pixels(tester, key);
+      // 如果恢复成「主题底色 × 不透明度」的遮罩，中心像素必然被拉向主题底色，
+      // 这里的等值断言就会失败——这就是「只显示背景本身」的回归守卫。
+      for (final (x, y) in [(10, 10), (50, 30), (90, 50)]) {
+        expect(
+          shot.at(x, y),
+          _SolidImage.color,
+          reason: '亮度 $brightness 下 ($x,$y) 被叠了颜色',
+        );
+      }
+    }
   });
 
   testWidgets('素材缺失时只留主题底色，正文照常可读', (tester) async {
@@ -171,7 +216,6 @@ void main() {
         const ArticleBackgroundLayer(
           background: ArticleBackground(
             image: _BrokenImage(),
-            scrim: .78,
             child: SizedBox.shrink(),
           ),
           child: Text('fallback text'),
@@ -228,11 +272,10 @@ void main() {
     await tester.pumpWidget(
       _app(
         const ArticleBackground(
-          image: _PaintedImage(),
+          image: _SolidImage(),
           child: ArticleBackgroundLayer(
             background: ArticleBackground(
-              image: _PaintedImage(),
-              scrim: .8,
+              image: _SolidImage(),
               child: SizedBox.shrink(),
             ),
             child: _Counter(),
@@ -247,75 +290,44 @@ void main() {
   });
 
   testWidgets('ArticleBackground 向下传递，未提供时为 null', (tester) async {
+    ArticleBackground? seen;
     Widget probe() => Builder(
-      builder: (context) =>
-          Text('scrim: ${ArticleBackground.maybeOf(context)?.scrim}'),
+      builder: (context) {
+        seen = ArticleBackground.maybeOf(context);
+        return const SizedBox.shrink();
+      },
     );
 
     await tester.pumpWidget(_app(probe()));
-    expect(find.text('scrim: null'), findsOneWidget);
+    expect(seen, isNull);
 
     await tester.pumpWidget(
-      _app(
-        ArticleBackground(
-          image: const _PaintedImage(),
-          scrim: .78,
-          child: probe(),
-        ),
-      ),
+      _app(ArticleBackground(image: const _SolidImage(), child: probe())),
     );
-    expect(find.text('scrim: 0.78'), findsOneWidget);
+    expect(seen?.image, const _SolidImage());
   });
 
   testWidgets('视口比素材矮时保留底部、裁掉顶部（像素证明）', (tester) async {
-    final boundary = GlobalKey();
-
     Future<(Color, Color)> sample(double height) async {
+      final key = GlobalKey();
       await tester.pumpWidget(
-        _app(
-          Center(
-            child: SizedBox(
-              width: 100,
-              height: height,
-              child: RepaintBoundary(
-                key: boundary,
-                child: const ArticleBackgroundLayer(
-                  background: ArticleBackground(
-                    image: _TwoToneImage(),
-                    scrim: 0,
-                    child: SizedBox.shrink(),
-                  ),
-                  child: SizedBox.shrink(),
-                ),
-              ),
+        _framed(
+          key,
+          const ArticleBackgroundLayer(
+            background: ArticleBackground(
+              image: _TwoToneImage(),
+              child: SizedBox.shrink(),
             ),
+            child: SizedBox.shrink(),
           ),
+          height: height,
         ),
       );
       await tester.pumpAndSettle();
 
-      final pixels = (await tester.runAsync(() async {
-        final layer =
-            boundary.currentContext!.findRenderObject()!
-                as RenderRepaintBoundary;
-        final image = await layer.toImage();
-        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-        image.dispose();
-        return data!;
-      }))!;
-      const width = 100;
-      Color at(int x, int y) {
-        final offset = (y * width + x) * 4;
-        return Color.fromARGB(
-          pixels.getUint8(offset + 3),
-          pixels.getUint8(offset),
-          pixels.getUint8(offset + 1),
-          pixels.getUint8(offset + 2),
-        );
-      }
-
+      final shot = await _pixels(tester, key);
       // 取行内靠中间、远离边缘的像素，避开重采样与抗锯齿。
-      return (at(50, 2), at(50, height.round() - 3));
+      return (shot.at(50, 2), shot.at(50, shot.height - 3));
     }
 
     // 无裁切：整张素材都在，上红下绿——同时验证像素采样方向没搞反。

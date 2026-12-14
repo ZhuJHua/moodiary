@@ -9,12 +9,6 @@ import 'package:mui/mui.dart';
 
 import 'support/pump.dart';
 
-double _contrast(double first, double second) {
-  final hi = first > second ? first : second;
-  final lo = first > second ? second : first;
-  return (hi + .05) / (lo + .05);
-}
-
 void main() {
   group('文章背景预设表', () {
     test('id 唯一、落库值稳定，素材路径跟着 id 走', () {
@@ -39,46 +33,6 @@ void main() {
       expect(ArticleBackgroundPreset.fromId(null), isNull);
       expect(ArticleBackgroundPreset.fromId(''), isNull);
       expect(ArticleBackgroundPreset.fromId('retired_preset'), isNull);
-    });
-
-    test('遮罩始终是部分透明', () {
-      for (final preset in ArticleBackgroundPreset.values) {
-        expect(preset.scrimFor(Brightness.light), inExclusiveRange(0, 1));
-        expect(preset.scrimFor(Brightness.dark), inExclusiveRange(0, 1));
-      }
-    });
-
-    test('合成的极端灰度下正文对比度仍达 WCAG AA（4.5:1）——保守下限守卫', () {
-      // 这是一条**保守下限**守卫，不是素材规格：8% / 75% 是刻意取的合成灰度，
-      // 比实际 24 张素材的实测区间（均值 1.1%–86.2%）更窄、更居中。真实素材里
-      // 最坏的像素实测浅色主题 10.2:1、深色主题 9.8:1；这里把更苛刻的中点灰塞进
-      // 遮罩下面，仍然要求 ≥ 4.5:1，任何改遮罩/改配色的改动都会先在这里翻车。
-      const bounds = [.08, .75];
-      for (final brightness in Brightness.values) {
-        final colors = resolveColorScheme(brightness, MuiAccent.gray);
-        final textLuminance = colors.text.computeLuminance();
-        for (final preset in ArticleBackgroundPreset.values) {
-          final scrim = preset.scrimFor(brightness);
-          for (final value in bounds) {
-            // 用 sRGB 通道等于亮度下限/上限的灰块做最坏像素（比按亮度换算更严）。
-            final worst = Color.from(
-              alpha: 1,
-              red: value,
-              green: value,
-              blue: value,
-            );
-            final composite = Color.alphaBlend(
-              colors.background.withValues(alpha: scrim),
-              worst,
-            );
-            expect(
-              _contrast(textLuminance, composite.computeLuminance()),
-              greaterThanOrEqualTo(4.5),
-              reason: '${preset.id} / $brightness / 灰度 $value',
-            );
-          }
-        }
-      }
     });
 
     test('二十四个预设：十九个浅色 + 五个夜色系', () {
@@ -173,6 +127,25 @@ void main() {
       await tester.tap(find.text('极光'));
       await tester.pumpAndSettle();
       expect(result, (changed: true, id: 'aurora_night'));
+    });
+
+    testWidgets('缩略图只显示素材本身：网格里没有盖在图上的颜色层', (tester) async {
+      await tester.pumpWidget(host());
+      await open(tester);
+
+      final colors = MuiTheme.of(tester.element(find.text('薄雾'))).colors;
+      // 「无」那一格用主题底色表示空背景，是唯一允许的主题底色块；
+      // 如果重新给缩略图加遮罩，这里会立刻变成 25 个并失败。
+      expect(
+        find.descendant(
+          of: find.byType(SliverGrid),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is ColoredBox && widget.color == colors.background,
+          ),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('「无」明确清空背景，和取消区分开', (tester) async {

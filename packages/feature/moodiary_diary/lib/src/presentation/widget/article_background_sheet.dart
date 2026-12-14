@@ -107,7 +107,6 @@ class _Sheet extends StatelessWidget {
                       width: 360,
                       allowUpscaling: false,
                     ),
-                    scrim: preset.scrimFor(context.theme.brightness),
                     onTap: () => Navigator.of(context).pop(preset.id),
                   ),
               ]),
@@ -125,7 +124,6 @@ class _Tile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.image,
-    this.scrim = 0,
     this.placeholder,
   });
 
@@ -135,7 +133,6 @@ class _Tile extends StatelessWidget {
 
   /// null 时只画当前主题底色（即「无背景」）。
   final ImageProvider? image;
-  final double scrim;
   final Widget? placeholder;
 
   @override
@@ -153,34 +150,33 @@ class _Tile extends StatelessWidget {
         color: colors.fillSubtle,
         clipBehavior: Clip.antiAlias,
         onTap: onTap,
-        child: Stack(
-          fit: StackFit.expand,
+        // 缩略图就是素材本身：上面不压任何颜色层（没有遮罩、没有提亮/压暗），
+        // 名称放在图下方的图注里，而不是盖在画面上。
+        child: Column(
           children: [
-            if (image == null)
-              ColoredBox(
-                color: colors.background,
-                child: Center(child: placeholder),
-              )
-            else ...[
-              Image(
-                image: image,
-                fit: BoxFit.cover,
-                // 与正文里一致：缩略图也按底部对齐裁切，缩略图里看到的就是
-                // 实际显示的下半部分（文字区域的裁切方向不会「跳」）。
-                alignment: Alignment.bottomCenter,
-                excludeFromSemantics: true,
-                errorBuilder: (context, error, stack) =>
-                    ColoredBox(color: colors.fillSubtle),
-              ),
-              ColoredBox(color: colors.background.withValues(alpha: scrim)),
-            ],
-            Positioned(
-              left: 8,
-              right: 8,
-              bottom: 8,
+            Expanded(
+              child: image == null
+                  ? ColoredBox(
+                      color: colors.background,
+                      child: Center(child: placeholder),
+                    )
+                  : Image(
+                      image: image,
+                      fit: BoxFit.cover,
+                      // 与正文里一致：缩略图也按底部对齐裁切，缩略图里看到的
+                      // 就是实际显示的下半部分。
+                      alignment: Alignment.bottomCenter,
+                      excludeFromSemantics: true,
+                      errorBuilder: (context, error, stack) =>
+                          ColoredBox(color: colors.fillSubtle),
+                    ),
+            ),
+            SizedBox(
+              height: 22,
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Expanded(
+                  Flexible(
                     child: Text(
                       label,
                       maxLines: 1,

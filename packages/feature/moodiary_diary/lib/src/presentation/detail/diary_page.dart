@@ -985,11 +985,8 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     // 这一层始终存在（无背景时 image 为 null）：增删祖先会让正文 Element 重建，
     // 撤销栈、滚动位置和编辑焦点都会丢。
     final background = ArticleBackgroundPreset.fromId(diary.background);
-    return ArticleBackground(
-      image: background?.image,
-      scrim: background?.scrimFor(context.theme.brightness) ?? .8,
-      child: body,
-    );
+    // 背景图原样显示（无遮罩），可读性取舍见 ArticleBackgroundPreset 的注释。
+    return ArticleBackground(image: background?.image, child: body);
   }
 
   Future<void> _pickBackground(Diary diary) async {
