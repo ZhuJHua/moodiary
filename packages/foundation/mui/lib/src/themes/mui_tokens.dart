@@ -95,7 +95,7 @@ class MuiTokens with MuiValue {
       motion: const MuiMotion(),
       borders: const MuiBorders(),
       elevations: MuiElevations.of(brightness),
-      states: const MuiStateTokens(),
+      states: MuiStateTokens.of(brightness),
     );
   }
 }

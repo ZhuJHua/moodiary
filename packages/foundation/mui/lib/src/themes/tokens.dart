@@ -190,8 +190,12 @@ class MuiStateTokens with MuiValue {
     this.hoverOpacity = 0.05,
     this.pressedOpacity = 0.08,
     this.pressedContentOpacity = 0.55,
-    this.barrierOpacity = 0.32,
+    this.barrierOpacity = 0.4,
   });
+
+  /// Radix Themes `--color-overlay`: black-a6 in light, black-a8 in dark.
+  const MuiStateTokens.of(Brightness brightness)
+    : this(barrierOpacity: brightness == .dark ? 0.6 : 0.4);
 
   final double disabledOpacity;
   final double disabledContainerOpacity;

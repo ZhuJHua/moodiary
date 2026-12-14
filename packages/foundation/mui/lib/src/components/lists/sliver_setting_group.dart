@@ -10,10 +10,12 @@ class SettingGroupScope extends InheritedWidget {
   const SettingGroupScope({
     super.key,
     this.hideLeadingIcons = true,
+    this.dividerIndent,
     required super.child,
   });
 
   final bool hideLeadingIcons;
+  final double? dividerIndent;
 
   static SettingGroupScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SettingGroupScope>();
@@ -22,11 +24,14 @@ class SettingGroupScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(SettingGroupScope oldWidget) =>
-      hideLeadingIcons != oldWidget.hideLeadingIcons;
+      hideLeadingIcons != oldWidget.hideLeadingIcons ||
+      dividerIndent != oldWidget.dividerIndent;
 }
 
 class MSliverSettingGroup extends StatelessWidget {
   final String? title;
+  final bool first;
+  final Widget? trailing;
 
   final List<Widget> children;
 
@@ -36,12 +41,18 @@ class MSliverSettingGroup extends StatelessWidget {
   /// semantic state rather than decorative section chrome.
   final bool showLeadingIcons;
 
+  /// Pointer row separator inset, e.g. [MListTile.leadingTextInsetOf].
+  final double? dividerIndent;
+
   const MSliverSettingGroup({
     super.key,
     this.title,
+    this.first = false,
+    this.trailing,
     required this.children,
     this.color,
     this.showLeadingIcons = false,
+    this.dividerIndent,
   });
 
   @override
@@ -50,23 +61,21 @@ class MSliverSettingGroup extends StatelessWidget {
     if (theme.density.mode == MuiDensityMode.pointer) {
       return SettingGroupScope(
         hideLeadingIcons: !showLeadingIcons,
+        dividerIndent: dividerIndent,
         child: SliverMainAxisGroup(
           slivers: [
             if (title case final label?)
               SliverToBoxAdapter(
-                child: Column(
-                  mainAxisSize: .min,
-                  crossAxisAlignment: .stretch,
-                  children: [
-                    MListHeader(title: label),
-                    const MDivider(space: 0, indent: 8, endIndent: 8),
-                    const SizedBox(height: 4),
-                  ],
+                child: MListHeader(
+                  title: label,
+                  first: first,
+                  trailing: trailing,
                 ),
               ),
-            SliverList.builder(
+            SliverList.separated(
               itemCount: children.length,
               itemBuilder: (_, index) => children[index],
+              separatorBuilder: (_, _) => const MListDivider(),
             ),
           ],
         ),
@@ -78,7 +87,13 @@ class MSliverSettingGroup extends StatelessWidget {
       child: SliverMainAxisGroup(
         slivers: [
           if (title case final label?)
-            SliverToBoxAdapter(child: MListHeader(title: label)),
+            SliverToBoxAdapter(
+              child: MListHeader(
+                title: label,
+                first: first,
+                trailing: trailing,
+              ),
+            ),
           MuiRadiusScope(
             radius: radius,
             child: MSliverClipRSuperellipse(
@@ -104,7 +119,7 @@ class MSliverSettingGroup extends StatelessWidget {
 
 /// The box form of [MSliverSettingGroup] for short lists inside sheets and
 /// forms. Touch density shares a rounded fill with inset dividers; pointer
-/// density renders flat and cardless.
+/// density renders flat and cardless, rows still split by inset dividers.
 class MListGroup extends StatelessWidget {
   final List<Widget> children;
   final Color? color;
@@ -113,11 +128,15 @@ class MListGroup extends StatelessWidget {
   /// semantic state rather than decorative chrome.
   final bool showLeadingIcons;
 
+  /// Pointer row separator inset, e.g. [MListTile.leadingTextInsetOf].
+  final double? dividerIndent;
+
   const MListGroup({
     super.key,
     required this.children,
     this.color,
     this.showLeadingIcons = false,
+    this.dividerIndent,
   });
 
   @override
@@ -126,10 +145,19 @@ class MListGroup extends StatelessWidget {
     if (theme.density.mode == MuiDensityMode.pointer) {
       return SettingGroupScope(
         hideLeadingIcons: !showLeadingIcons,
+        dividerIndent: dividerIndent,
         child: Column(
           mainAxisSize: .min,
           crossAxisAlignment: .stretch,
-          children: children,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0 &&
+                  children[i - 1] is! MListHeader &&
+                  children[i] is! MListHeader)
+                const MListDivider(),
+              children[i],
+            ],
+          ],
         ),
       );
     }

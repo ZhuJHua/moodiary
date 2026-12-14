@@ -11,10 +11,11 @@ class MSplitter extends StatefulWidget {
     this.semanticValue,
     this.semanticIncreasedValue,
     this.semanticDecreasedValue,
+    this.reverseSemantics = false,
   });
   static const hitWidth = 20.0;
   static const _coreHitWidth = 8.0;
-  static const _keyboardStep = 8.0;
+  static const keyboardStep = 8.0;
   static const _touchDevices = {
     PointerDeviceKind.touch,
     PointerDeviceKind.stylus,
@@ -26,6 +27,7 @@ class MSplitter extends StatefulWidget {
   final String? semanticValue;
   final String? semanticIncreasedValue;
   final String? semanticDecreasedValue;
+  final bool reverseSemantics;
 
   @override
   State<MSplitter> createState() => _MSplitterState();
@@ -40,6 +42,9 @@ class _MSplitterState extends State<MSplitter> {
     final theme = context.theme;
     final colors = theme.colors;
     final rtl = Directionality.of(context) == TextDirection.rtl;
+    final semanticStep = (rtl != widget.reverseSemantics)
+        ? -MSplitter.keyboardStep
+        : MSplitter.keyboardStep;
     final showFocusRing = _focused && MInputScope.focusVisibleOf(context);
     final value = widget.semanticValue;
     return Semantics(
@@ -54,19 +59,15 @@ class _MSplitterState extends State<MSplitter> {
       decreasedValue: value == null
           ? null
           : widget.semanticDecreasedValue ?? value,
-      onIncrease: () => widget.onDelta(
-        rtl ? -MSplitter._keyboardStep : MSplitter._keyboardStep,
-      ),
-      onDecrease: () => widget.onDelta(
-        rtl ? MSplitter._keyboardStep : -MSplitter._keyboardStep,
-      ),
+      onIncrease: () => widget.onDelta(semanticStep),
+      onDecrease: () => widget.onDelta(-semanticStep),
       child: Focus(
         onFocusChange: (value) => setState(() => _focused = value),
         onKeyEvent: (node, event) {
           if (event is KeyUpEvent) return KeyEventResult.ignored;
           final delta = switch (event.logicalKey) {
-            LogicalKeyboardKey.arrowLeft => -MSplitter._keyboardStep,
-            LogicalKeyboardKey.arrowRight => MSplitter._keyboardStep,
+            LogicalKeyboardKey.arrowLeft => -MSplitter.keyboardStep,
+            LogicalKeyboardKey.arrowRight => MSplitter.keyboardStep,
             _ => 0.0,
           };
           if (delta == 0) return KeyEventResult.ignored;
@@ -125,12 +126,12 @@ class _MSplitterState extends State<MSplitter> {
                           : const BoxDecoration(),
                       child: Center(
                         child: Container(
-                          width: 1 / MediaQuery.devicePixelRatioOf(context),
+                          width: MDivider.strokeOf(context),
                           color: showFocusRing
                               ? colors.focus
                               : _hovered || _focused
                               ? colors.border
-                              : colors.divider,
+                              : MDivider.colorOf(context),
                         ),
                       ),
                     ),
@@ -274,10 +275,10 @@ class _MListDetailState extends State<MListDetail> {
                       ? '${(width / constraints.maxWidth * 100).round()}%'
                       : null,
                   semanticIncreasedValue: constraints.maxWidth > 0
-                      ? '${((width + MSplitter._keyboardStep).clamp(MListDetail._minListWidth, maximum) / constraints.maxWidth * 100).round()}%'
+                      ? '${((width + MSplitter.keyboardStep).clamp(MListDetail._minListWidth, maximum) / constraints.maxWidth * 100).round()}%'
                       : null,
                   semanticDecreasedValue: constraints.maxWidth > 0
-                      ? '${((width - MSplitter._keyboardStep).clamp(MListDetail._minListWidth, maximum) / constraints.maxWidth * 100).round()}%'
+                      ? '${((width - MSplitter.keyboardStep).clamp(MListDetail._minListWidth, maximum) / constraints.maxWidth * 100).round()}%'
                       : null,
                   onDelta: (delta) =>
                       resize(currentWidth() + (rtl ? -delta : delta)),

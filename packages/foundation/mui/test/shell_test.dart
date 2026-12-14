@@ -280,7 +280,10 @@ void main() {
             onDragStart: (_) => drags++,
             onDoubleTap: () => doubles++,
           );
-          expect(bar.preferredSize, const Size.fromHeight(MWindowBar.height));
+          expect(
+            bar.preferredSize,
+            const Size.fromHeight(MWindowBar.defaultHeight),
+          );
           await tester.pumpWidget(
             MuiTestApp(
               platform: platform,
@@ -305,6 +308,135 @@ void main() {
         await tester.tapAt(blank);
         await tester.pump(const Duration(milliseconds: 300));
         expect(doubles, 1);
+      },
+    );
+
+    testWidgets(
+      'supports custom 48px height, leading region, macOS inset absorption, Windows right inset, and drag hit-testing',
+      (tester) async {
+        var drags = 0;
+        var doubles = 0;
+        var regionButtonTaps = 0;
+        const leading = SizedBox(width: 30, child: Text('L'));
+        const action = SizedBox(width: 50, child: Text('A'));
+
+        MWindowBar buildBar({
+          double regionWidth = 240,
+          Widget? regionChild,
+          Color? regionColor,
+        }) => MWindowBar(
+          height: 48,
+          leadingRegion: MWindowBarLeadingRegion(
+            width: regionWidth,
+            color: regionColor,
+            child: regionChild,
+          ),
+          leading: leading,
+          title: const MField(),
+          actions: const [action],
+          onDragStart: (_) => drags++,
+          onDoubleTap: () => doubles++,
+        );
+
+        final bar = buildBar(
+          regionChild: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: MIconButton(
+              icon: const Icon(LucideIcons.panelLeft),
+              onPressed: () => regionButtonTaps++,
+            ),
+          ),
+        );
+        expect(bar.preferredSize, const Size.fromHeight(48));
+
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.pointer(),
+            platform: TargetPlatform.macOS,
+            themeAnimationStyle: AnimationStyle.noAnimation,
+            home: MScaffold(appBar: bar, body: const SizedBox.expand()),
+          ),
+        );
+        expect(tester.getSize(find.byType(MWindowBar)).height, 48);
+        // Leading region absorbs macOS 72px traffic-light inset; bar content starts at 240.
+        expect(tester.getTopLeft(find.byWidget(leading)).dx, 240);
+        expect(tester.getTopRight(find.byWidget(action)).dx, 800);
+
+        final theme = MuiTheme.of(tester.element(find.byType(MWindowBar)));
+        final regionBoxes = tester
+            .widgetList<ColoredBox>(
+              find.descendant(
+                of: find.byType(MWindowBar),
+                matching: find.byType(ColoredBox),
+              ),
+            )
+            .where((box) => box.color == theme.colors.fillSubtle);
+        expect(regionBoxes, isNotEmpty);
+
+        // Drag and double-tap work in the leading region blank space (including traffic-light area).
+        const regionBlank = Offset(100, 24);
+        await tester.dragFrom(regionBlank, const Offset(40, 0));
+        expect(drags, 1);
+        await tester.tapAt(regionBlank);
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.tapAt(regionBlank);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(doubles, 1);
+
+        // Drag and double-tap also work in the main bar blank space.
+        const mainBlank = Offset(640, 24);
+        await tester.dragFrom(mainBlank, const Offset(40, 0));
+        expect(drags, 2);
+        await tester.tapAt(mainBlank);
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.tapAt(mainBlank);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(doubles, 2);
+
+        // Interactive button inside leading region handles tap and blocks window drag/double-tap.
+        final regionButton = find.byIcon(LucideIcons.panelLeft);
+        await tester.tap(regionButton);
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.tap(regionButton);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(regionButtonTaps, 2);
+        expect(doubles, 2);
+        await tester.drag(regionButton, const Offset(-30, 0));
+        expect(drags, 2);
+
+        // Leading region narrower than macOS 72px still keeps bar content clear of traffic lights.
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.pointer(),
+            platform: TargetPlatform.macOS,
+            themeAnimationStyle: AnimationStyle.noAnimation,
+            home: MScaffold(
+              appBar: buildBar(regionWidth: 48),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(tester.getTopLeft(find.byWidget(leading)).dx, 72);
+
+        // Windows preserves the 138px caption-button right inset alongside the leading region.
+        const brand = Align(
+          alignment: Alignment.centerLeft,
+          child: Text('Moodiary'),
+        );
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.pointer(),
+            platform: TargetPlatform.windows,
+            themeAnimationStyle: AnimationStyle.noAnimation,
+            home: MScaffold(
+              appBar: buildBar(regionWidth: 240, regionChild: brand),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(tester.getTopLeft(find.text('Moodiary')).dx, 0);
+        expect(tester.getTopLeft(find.byWidget(leading)).dx, 240);
+        expect(tester.getTopRight(find.byWidget(action)).dx, 800 - 138);
       },
     );
   });

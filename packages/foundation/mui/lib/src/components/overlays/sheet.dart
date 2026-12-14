@@ -25,6 +25,7 @@ abstract final class MSheet {
     required WidgetBuilder builder,
     bool showHandle = true,
     double width = _kSheetDefaultWidth,
+    EdgeInsets? dialogInsets,
     AnimationStyle? animationStyle,
     bool barrierDismissible = true,
     bool enableDrag = true,
@@ -49,6 +50,7 @@ abstract final class MSheet {
           style: style,
           builder: builder,
           width: width,
+          dialogInsets: dialogInsets,
         ),
       );
     }

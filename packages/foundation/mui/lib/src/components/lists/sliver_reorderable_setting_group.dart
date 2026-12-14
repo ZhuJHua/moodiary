@@ -18,6 +18,9 @@ typedef MReorderableItemBuilder<T> = Widget Function(
 
 class MSliverReorderableSettingGroup<T extends Object> extends StatelessWidget {
   final String? title;
+  final bool first;
+  final Widget? trailing;
+  final double? dividerIndent;
 
   final List<T> items;
 
@@ -33,6 +36,9 @@ class MSliverReorderableSettingGroup<T extends Object> extends StatelessWidget {
   const MSliverReorderableSettingGroup({
     super.key,
     this.title,
+    this.first = false,
+    this.trailing,
+    this.dividerIndent,
     required this.items,
     required this.itemBuilder,
     required this.onReorder,
@@ -42,24 +48,18 @@ class MSliverReorderableSettingGroup<T extends Object> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pointer = context.theme.density.mode == MuiDensityMode.pointer;
     return SettingGroupScope(
       hideLeadingIcons: false,
+      dividerIndent: dividerIndent,
       child: SliverMainAxisGroup(
         slivers: [
           if (title case final label?)
             SliverToBoxAdapter(
-              child: pointer
-                  ? Column(
-                      mainAxisSize: .min,
-                      crossAxisAlignment: .stretch,
-                      children: [
-                        MListHeader(title: label),
-                        const MDivider(space: 0, indent: 8, endIndent: 8),
-                        const SizedBox(height: 4),
-                      ],
-                    )
-                  : MListHeader(title: label),
+              child: MListHeader(
+                title: label,
+                first: first,
+                trailing: trailing,
+              ),
             ),
           SliverToBoxAdapter(
             child: _ReorderableGroup<T>(
@@ -471,7 +471,7 @@ class _ReorderableGroupState<T extends Object>
             Transform.translate(offset: Offset(0, dy), child: child),
         child: row(
           i,
-          pointer
+          pointer && slot == last
               ? null
               : AnimatedOpacity(
                   opacity: slot == last || aboveHole ? 0 : 1,
@@ -540,7 +540,7 @@ class _ReorderableGroupState<T extends Object>
                   ),
             child: row(
               drag.from,
-              pointer
+              pointer && slot == last
                   ? null
                   : FadeTransition(
                       opacity: slot == last

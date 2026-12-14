@@ -3,6 +3,7 @@ import 'package:mui/mui.dart';
 class MDivider extends StatelessWidget {
   const MDivider({
     super.key,
+    this.color,
     this.thickness,
     this.space,
     this.indent = 0,
@@ -11,6 +12,7 @@ class MDivider extends StatelessWidget {
   }) : _vertical = false;
   const MDivider.vertical({
     super.key,
+    this.color,
     this.thickness,
     this.space,
     this.indent = 0,
@@ -18,6 +20,25 @@ class MDivider extends StatelessWidget {
     this.label,
   }) : _vertical = true;
 
+  /// Pane and list dividers: one logical pixel under pointer density, one
+  /// physical pixel under touch density.
+  static double strokeOf(BuildContext context) =>
+      context.theme.density.mode == .pointer
+      ? 1
+      : 1 / MediaQuery.devicePixelRatioOf(context);
+
+  /// Divider color. Under pointer density the translucent token is flattened
+  /// onto the page background, so a line keeps one tone whether it crosses
+  /// the page, a tinted pane or the seam between them.
+  static Color colorOf(BuildContext context) {
+    final theme = context.theme;
+    final colors = theme.colors;
+    return theme.density.mode == .pointer
+        ? Color.alphaBlend(colors.divider, colors.background)
+        : colors.divider;
+  }
+
+  final Color? color;
   final double? thickness, space;
   final double indent, endIndent;
   final String? label;
@@ -25,11 +46,11 @@ class MDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stroke = thickness ?? 1 / MediaQuery.devicePixelRatioOf(context);
+    final stroke = thickness ?? strokeOf(context);
     final line = SizedBox(
       width: _vertical ? stroke : double.infinity,
       height: _vertical ? double.infinity : stroke,
-      child: ColoredBox(color: context.theme.colors.divider),
+      child: ColoredBox(color: color ?? colorOf(context)),
     );
     Widget body = line;
     if (label case final text?) {

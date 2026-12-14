@@ -7,6 +7,8 @@ void main() {
       const states = MuiStateTokens(pressedOpacity: 0.2);
       const darker = MuiStateTokens(pressedOpacity: 0.2, barrierOpacity: 0.64);
       expect(darker, isNot(states));
+      expect(buildMuiTheme(brightness: .light).states.barrierOpacity, 0.4);
+      expect(buildMuiTheme(brightness: .dark).states.barrierOpacity, 0.6);
 
       const motion = MuiMotion();
       final equivalentMotion = MuiMotion(
