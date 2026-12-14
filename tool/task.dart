@@ -296,22 +296,27 @@ const _slangPkgDirs = [
   'packages/foundation/mui',
 ];
 
-const _pigeonPkgDir = 'packages/core/moodiary_native';
+const _pigeonPkgDirs = [
+  'packages/core/moodiary_native',
+  'packages/foundation/mhaptics',
+];
 
 Future<void> _pigeon() async {
-  final inputs =
-      Directory('$_pigeonPkgDir/pigeons').listSync().whereType<File>().toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
-  for (final input in inputs) {
-    await _run('fvm', [
-      'dart',
-      'run',
-      'pigeon',
-      '--input',
-      'pigeons/${input.uri.pathSegments.last}',
-    ], cwd: _pigeonPkgDir);
+  for (final dir in _pigeonPkgDirs) {
+    final inputs =
+        Directory('$dir/pigeons').listSync().whereType<File>().toList()
+          ..sort((a, b) => a.path.compareTo(b.path));
+    for (final input in inputs) {
+      await _run('fvm', [
+        'dart',
+        'run',
+        'pigeon',
+        '--input',
+        'pigeons/${input.uri.pathSegments.last}',
+      ], cwd: dir);
+    }
+    await _run('fvm', ['dart', 'format', '$dir/lib']);
   }
-  await _run('fvm', ['dart', 'format', '$_pigeonPkgDir/lib']);
 }
 
 Future<void> _i18n() async {
