@@ -4,6 +4,31 @@ import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
 void main() {
+  testWidgets('side popovers flip left at the right edge', (tester) async {
+    await tester.pumpWidget(
+      const MuiTestApp(
+        density: MuiDensity.pointer(),
+        home: Align(alignment: Alignment.centerRight, child: Text('Mood')),
+      ),
+    );
+    final trigger = find.text('Mood');
+    final context = tester.element(trigger);
+    final closed = MPopover.show<void>(
+      context,
+      anchor: MOverlayAnchor.widget(context),
+      side: true,
+      builder: (_) => const Text('Options'),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopRight(find.byType(MPopover)).dx,
+      tester.getTopLeft(trigger).dx,
+    );
+    Navigator.pop(tester.element(find.text('Options')));
+    await tester.pumpAndSettle();
+    await closed;
+  });
+
   group('placement and clamping', () {
     testWidgets(
       'opens anchored below trigger for widget and global rect anchors',

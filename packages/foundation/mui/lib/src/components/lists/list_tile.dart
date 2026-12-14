@@ -10,34 +10,58 @@ const double _kHorizontalPadding = 16;
 const double _kSlotGap = 16;
 
 class MListHeader extends StatelessWidget {
-  const MListHeader({super.key, required this.title, this.subtitle});
+  const MListHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.first = false,
+  });
 
   final String title;
 
   final String? subtitle;
+  final Widget? trailing;
+
+  /// The page supplies the top spacing for its first pointer group.
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final horizontal =
+    final inPointerSettingGroup =
         theme.density.mode == MuiDensityMode.pointer &&
-            SettingGroupScope.of(context)
-        ? 8.0
-        : _kHorizontalPadding;
+        SettingGroupScope.of(context);
+    final titleRole = theme.density.mode == .pointer
+        ? theme.typography.titleMedium
+        : theme.typography.titleLarge;
+    final heading = Text(
+      title,
+      style: inPointerSettingGroup ? titleRole.emphasized.text : titleRole.text,
+    );
     return Padding(
-      padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 8),
+      padding: inPointerSettingGroup
+          ? EdgeInsets.fromLTRB(8, first ? 0 : 32, 8, 6)
+          : const EdgeInsets.fromLTRB(
+              _kHorizontalPadding,
+              16,
+              _kHorizontalPadding,
+              8,
+            ),
       child: Column(
         crossAxisAlignment: .start,
         mainAxisSize: .min,
         children: [
-          Text(
-            title,
-            style:
-                (theme.density.mode == MuiDensityMode.pointer
-                        ? theme.typography.titleMedium
-                        : theme.typography.titleLarge)
-                    .text,
-          ),
+          if (trailing case final action?)
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(child: heading),
+                action,
+              ],
+            )
+          else
+            heading,
           if (subtitle case final detail?)
             Text(detail, style: theme.typography.bodyMedium.textMuted),
         ],
@@ -52,18 +76,37 @@ Widget? _asText(String? text, Widget? widget, TextStyle style) =>
       _ => DefaultTextStyle.merge(style: style, child: widget),
     };
 
+/// A zero-space hairline between adjacent rows.
 class MListDivider extends StatelessWidget {
-  const MListDivider({super.key});
+  const MListDivider({super.key, this.indent});
+
+  final double? indent;
 
   @override
-  Widget build(BuildContext context) => const MDivider(
-    space: 0,
-    indent: _kHorizontalPadding,
-    endIndent: _kHorizontalPadding,
-  );
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final pointer = theme.density.mode == .pointer;
+    final inset = pointer ? 8.0 : _kHorizontalPadding;
+    final colors = theme.colors;
+    return MDivider(
+      space: 0,
+      indent:
+          indent ??
+          (pointer
+              ? SettingGroupScope.maybeOf(context)?.dividerIndent
+              : null) ??
+          inset,
+      endIndent: inset,
+      color: pointer ? Color.alphaBlend(colors.fill, colors.background) : null,
+    );
+  }
 }
 
 class MListTile extends StatelessWidget {
+  /// Start of the text column in pointer groups with standard leading icons.
+  static double leadingTextInsetOf(BuildContext context) =>
+      8 + context.theme.density.iconLg + _kSlotGap;
+
   static Widget radio<T>({
     Key? key,
     required T value,
@@ -287,13 +330,16 @@ class MListTile extends StatelessWidget {
         : selected
         ? colors.accentSoft
         : null;
-    final titleRole = theme.typography.bodyLarge;
+    final titleRole = inPointerSettingGroup
+        ? theme.typography.bodyMedium
+        : theme.typography.bodyLarge;
     final titleStyle = (selected ? titleRole.emphasized : titleRole).withColor(
       fg ?? colors.text,
     );
-    final subtitleStyle = theme.typography.bodyMedium.withColor(
-      fg ?? colors.textMuted,
-    );
+    final subtitleRole = inPointerSettingGroup
+        ? theme.typography.bodySmall
+        : theme.typography.bodyMedium;
+    final subtitleStyle = subtitleRole.withColor(fg ?? colors.textMuted);
 
     final heading = _asText(title, titleWidget, titleStyle)!;
     final detail = _asText(subtitle, subtitleWidget, subtitleStyle);
@@ -302,7 +348,7 @@ class MListTile extends StatelessWidget {
       padding:
           contentPadding ??
           (inPointerSettingGroup
-              ? const EdgeInsets.symmetric(horizontal: 8, vertical: 9)
+              ? const EdgeInsets.symmetric(horizontal: 8, vertical: 12)
               : EdgeInsets.symmetric(
                   horizontal: pointer ? 12 : _kHorizontalPadding,
                   vertical: pointer ? 4 : 8,
@@ -349,7 +395,9 @@ class MListTile extends StatelessWidget {
 
     row = ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: detail == null
+        minHeight: inPointerSettingGroup
+            ? (detail == null ? 56 : 64)
+            : detail == null
             ? density.rowOneLineMin
             : density.rowTwoLineMin,
       ),

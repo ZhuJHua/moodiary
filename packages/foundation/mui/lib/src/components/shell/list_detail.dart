@@ -11,10 +11,11 @@ class MSplitter extends StatefulWidget {
     this.semanticValue,
     this.semanticIncreasedValue,
     this.semanticDecreasedValue,
+    this.reverseSemantics = false,
   });
   static const hitWidth = 20.0;
   static const _coreHitWidth = 8.0;
-  static const _keyboardStep = 8.0;
+  static const keyboardStep = 8.0;
   static const _touchDevices = {
     PointerDeviceKind.touch,
     PointerDeviceKind.stylus,
@@ -26,6 +27,7 @@ class MSplitter extends StatefulWidget {
   final String? semanticValue;
   final String? semanticIncreasedValue;
   final String? semanticDecreasedValue;
+  final bool reverseSemantics;
 
   @override
   State<MSplitter> createState() => _MSplitterState();
@@ -40,6 +42,9 @@ class _MSplitterState extends State<MSplitter> {
     final theme = context.theme;
     final colors = theme.colors;
     final rtl = Directionality.of(context) == TextDirection.rtl;
+    final semanticStep = (rtl != widget.reverseSemantics)
+        ? -MSplitter.keyboardStep
+        : MSplitter.keyboardStep;
     final showFocusRing = _focused && MInputScope.focusVisibleOf(context);
     final value = widget.semanticValue;
     return Semantics(
@@ -54,19 +59,15 @@ class _MSplitterState extends State<MSplitter> {
       decreasedValue: value == null
           ? null
           : widget.semanticDecreasedValue ?? value,
-      onIncrease: () => widget.onDelta(
-        rtl ? -MSplitter._keyboardStep : MSplitter._keyboardStep,
-      ),
-      onDecrease: () => widget.onDelta(
-        rtl ? MSplitter._keyboardStep : -MSplitter._keyboardStep,
-      ),
+      onIncrease: () => widget.onDelta(semanticStep),
+      onDecrease: () => widget.onDelta(-semanticStep),
       child: Focus(
         onFocusChange: (value) => setState(() => _focused = value),
         onKeyEvent: (node, event) {
           if (event is KeyUpEvent) return KeyEventResult.ignored;
           final delta = switch (event.logicalKey) {
-            LogicalKeyboardKey.arrowLeft => -MSplitter._keyboardStep,
-            LogicalKeyboardKey.arrowRight => MSplitter._keyboardStep,
+            LogicalKeyboardKey.arrowLeft => -MSplitter.keyboardStep,
+            LogicalKeyboardKey.arrowRight => MSplitter.keyboardStep,
             _ => 0.0,
           };
           if (delta == 0) return KeyEventResult.ignored;
@@ -125,12 +126,12 @@ class _MSplitterState extends State<MSplitter> {
                           : const BoxDecoration(),
                       child: Center(
                         child: Container(
-                          width: 1 / MediaQuery.devicePixelRatioOf(context),
+                          width: MDivider.strokeOf(context),
                           color: showFocusRing
                               ? colors.focus
                               : _hovered || _focused
                               ? colors.border
-                              : colors.divider,
+                              : MDivider.colorOf(context),
                         ),
                       ),
                     ),
@@ -160,14 +161,23 @@ class MListDetail extends StatefulWidget {
     required this.list,
     required this.detail,
     this.listWidth,
+    this.defaultListWidth,
+    this.maxListWidth = double.infinity,
     this.minDetailWidth = _defaultMinDetailWidth,
     this.onListWidthChanged,
     this.onNeedsCompact,
     this.singlePane = MSinglePane.list,
-  }) : assert(minDetailWidth >= 0);
+  }) : assert(minDetailWidth >= 0),
+       assert(maxListWidth >= _minListWidth),
+       assert(
+         defaultListWidth == null ||
+             (defaultListWidth >= _minListWidth &&
+                 defaultListWidth <= maxListWidth),
+       );
   final Widget list;
   final Widget detail;
-  final double? listWidth;
+  final double? listWidth, defaultListWidth;
+  final double maxListWidth;
   final double minDetailWidth;
   final ValueChanged<double>? onListWidthChanged;
   final VoidCallback? onNeedsCompact;
@@ -189,13 +199,18 @@ class _MListDetailState extends State<MListDetail> {
 
   @override
   Widget build(BuildContext context) {
-    final defaultWidth = MWindowClass.of(context).isAtLeast(MWindowClass.large)
-        ? 360.0
-        : 320.0;
+    final defaultWidth =
+        widget.defaultListWidth ??
+        (MWindowClass.of(context).isAtLeast(MWindowClass.large)
+            ? 360.0
+            : 320.0);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maximum = constraints.maxWidth - widget.minDetailWidth;
+        final maximum = (constraints.maxWidth - widget.minDetailWidth).clamp(
+          0.0,
+          widget.maxListWidth,
+        );
         final fits = MListDetail.fitsWidth(
           constraints.maxWidth,
           minDetailWidth: widget.minDetailWidth,
@@ -274,10 +289,10 @@ class _MListDetailState extends State<MListDetail> {
                       ? '${(width / constraints.maxWidth * 100).round()}%'
                       : null,
                   semanticIncreasedValue: constraints.maxWidth > 0
-                      ? '${((width + MSplitter._keyboardStep).clamp(MListDetail._minListWidth, maximum) / constraints.maxWidth * 100).round()}%'
+                      ? '${((width + MSplitter.keyboardStep).clamp(MListDetail._minListWidth, maximum) / constraints.maxWidth * 100).round()}%'
                       : null,
                   semanticDecreasedValue: constraints.maxWidth > 0
-                      ? '${((width - MSplitter._keyboardStep).clamp(MListDetail._minListWidth, maximum) / constraints.maxWidth * 100).round()}%'
+                      ? '${((width - MSplitter.keyboardStep).clamp(MListDetail._minListWidth, maximum) / constraints.maxWidth * 100).round()}%'
                       : null,
                   onDelta: (delta) =>
                       resize(currentWidth() + (rtl ? -delta : delta)),

@@ -85,4 +85,6 @@ class MuiLocalizationsDataEn extends MuiLocalizationsData with BaseTranslations<
 	@override String get dialogLabel => 'Dialog';
 	@override String get modalBarrierDismissLabel => 'Dismiss';
 	@override String get bottomSheetLabel => 'Bottom sheet';
+	@override String pinCode({required int count}) => '${count}-digit PIN';
+	@override String get resizePane => 'Resize pane';
 }

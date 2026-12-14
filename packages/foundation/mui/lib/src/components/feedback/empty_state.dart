@@ -17,18 +17,21 @@ class MEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
+    final pointer = theme.density.mode == .pointer;
     return Center(
       child: Column(
         mainAxisSize: .min,
         children: [
           if (icon case final glyph?) ...[
-            Icon(glyph, size: 48, color: theme.colors.textMuted),
+            Icon(glyph, size: pointer ? 32 : 48, color: theme.colors.textMuted),
             SizedBox(height: theme.spacing.md),
           ],
           Text(
             title,
             textAlign: .center,
-            style: theme.typography.titleMedium.text,
+            style: pointer
+                ? theme.typography.titleMedium.emphasized.text
+                : theme.typography.titleMedium.text,
           ),
           if (description case final detail?) ...[
             SizedBox(height: theme.spacing.xs),

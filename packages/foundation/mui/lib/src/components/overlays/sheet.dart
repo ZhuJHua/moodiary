@@ -25,6 +25,7 @@ abstract final class MSheet {
     required WidgetBuilder builder,
     bool showHandle = true,
     double width = _kSheetDefaultWidth,
+    EdgeInsets? dialogInsets,
     AnimationStyle? animationStyle,
     bool barrierDismissible = true,
     bool enableDrag = true,
@@ -49,6 +50,7 @@ abstract final class MSheet {
           style: style,
           builder: builder,
           width: width,
+          dialogInsets: dialogInsets,
         ),
       );
     }
@@ -128,6 +130,11 @@ class MSheetScaffold<T> extends StatelessWidget {
   final List<MAction<T>> actions;
   final MActionsLayout actionsLayout;
 
+  /// Optional controls for a pointer dialog. Touch sheets keep their usual
+  /// drag handle and full-width actions.
+  final bool showCloseButton;
+  final Widget? leadingAction;
+
   const MSheetScaffold({
     super.key,
     this.title,
@@ -138,6 +145,8 @@ class MSheetScaffold<T> extends StatelessWidget {
     this.slivers,
     this.actions = const [],
     this.actionsLayout = .auto,
+    this.showCloseButton = false,
+    this.leadingAction,
   }) : assert((child == null) != (slivers == null));
 
   static const double _kFoldHeaderBelow = 240;
@@ -209,11 +218,25 @@ class MSheetScaffold<T> extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (pointer && showCloseButton)
+                  MIconButton(
+                    diameter: 28,
+                    icon: const Icon(LucideIcons.x, size: 16),
+                    tooltip: context.muiL10n.close,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
               ],
             ),
           )
         : null;
 
+    final actionBar = MActionBar<T>(
+      actions: actions,
+      layout: actionsLayout,
+      trailing: pointer,
+      height: pointer ? context.theme.density.controlMd : _kSheetActionHeight,
+      gap: _kSheetActionGap,
+    );
     final padding = EdgeInsets.fromLTRB(
       _kSheetPadding,
       hasHeader && !foldHeader
@@ -270,15 +293,15 @@ class MSheetScaffold<T> extends StatelessWidget {
         if (actions.isNotEmpty)
           Padding(
             padding: const .fromLTRB(_kSheetPadding, 16, _kSheetPadding, 16),
-            child: MActionBar<T>(
-              actions: actions,
-              layout: actionsLayout,
-              trailing: pointer,
-              height: pointer
-                  ? context.theme.density.controlMd
-                  : _kSheetActionHeight,
-              gap: _kSheetActionGap,
-            ),
+            child: pointer && leadingAction != null
+                ? Row(
+                    spacing: 8,
+                    children: [
+                      leadingAction!,
+                      Expanded(child: actionBar),
+                    ],
+                  )
+                : actionBar,
           ),
       ],
     );

@@ -67,6 +67,41 @@ Future<List<T?>> _openSheet<T>(
 }
 
 void main() {
+  testWidgets(
+    'optional dialog controls flank pointer content and leave touch sheets unchanged',
+    (tester) async {
+      for (final pointer in [false, true]) {
+        await _openSheet<void>(
+          tester,
+          density: pointer
+              ? const MuiDensity.pointer()
+              : const MuiDensity.touch(),
+          builder: (_) => const MSheetScaffold<void>(
+            title: 'Edit',
+            showCloseButton: true,
+            leadingAction: Text('Delete'),
+            actions: [MAction(label: 'Save')],
+            child: _defaultContent,
+          ),
+        );
+        expect(
+          find.byIcon(LucideIcons.x),
+          pointer ? findsOneWidget : findsNothing,
+        );
+        expect(find.text('Delete'), pointer ? findsOneWidget : findsNothing);
+        if (pointer) {
+          expect(
+            tester.getCenter(find.text('Delete')).dx,
+            lessThan(tester.getCenter(find.text('Save')).dx),
+          );
+          await tester.tap(find.byIcon(LucideIcons.x));
+          await tester.pumpAndSettle();
+          expect(find.text('Edit'), findsNothing);
+        }
+      }
+    },
+  );
+
   final panel = find.byKey(_panelKey);
 
   group('presentation and dismissal', () {
