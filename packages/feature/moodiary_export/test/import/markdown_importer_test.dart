@@ -207,6 +207,54 @@ tags: ["a"]
     );
   });
 
+  test('文章背景经 Markdown 导出→导入仍保留，旧文件缺键为无背景', () async {
+    final exported = TiptapToIr.convert(
+      id: 'diary-bg',
+      fileNameSnippet: '正文',
+      time: DateTime(2026, 9, 1, 8),
+      content: jsonEncode({
+        'type': 'doc',
+        'attrs': {'v': 3},
+        'content': [
+          {
+            'type': 'paragraph',
+            'content': [
+              {'type': 'text', 'text': '带背景'},
+            ],
+          },
+        ],
+      }),
+      resolvePath: (kind, name) => '/data/$kind/$name',
+      background: 'mist_gray',
+    );
+    // 真的走一遍写盘：writer 的输出就是导入端的输入。
+    write('2026-09-01-bg.md', MarkdownWriter.write(exported));
+    write(
+      '2026-09-02-legacy.md',
+      '---\ntime: "2026-09-02T08:00:00.000Z"\n---\n\n老文件',
+    );
+    write(
+      '2026-09-03-unknown.md',
+      '---\ntime: "2026-09-03T08:00:00.000Z"\n'
+          'background: from_a_newer_version\n---\n\n未知预设',
+    );
+
+    final report = await importer.run(source());
+    expect(report.diaries, 3);
+    expect(report.failed, 0);
+
+    final backgrounds = [
+      for (final diary in await diaries.getAllDiaries()) diary.background,
+    ];
+    // 顺序取决于排序规则，这里只关心三条各自落到位。
+    expect(
+      backgrounds,
+      // 未知 id 原样落库，渲染时由预设表回退成无背景。
+      containsAll(<String?>['mist_gray', null, 'from_a_newer_version']),
+    );
+    expect(backgrounds, hasLength(3));
+  });
+
   test('单篇失败不中止，取消后已转换的落库', () async {
     write('1.md', '一');
     write('2.md', '二');

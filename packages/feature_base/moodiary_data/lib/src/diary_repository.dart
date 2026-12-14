@@ -125,6 +125,7 @@ class DiaryRepository {
       placeId: r.placeId,
       type: r.type,
       aspect: r.aspect,
+      background: r.background,
     );
   }
 
@@ -144,6 +145,7 @@ class DiaryRepository {
     weatherIcon: Value(d.weather?.icon),
     weatherTemp: Value(d.weather?.temp),
     weatherText: Value(d.weather?.text),
+    background: Value(d.background),
   );
 
   Future<List<Diary>> _assemble(List<DiaryRow> rows) async {

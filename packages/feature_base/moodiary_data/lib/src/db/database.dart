@@ -81,7 +81,7 @@ class MoodiaryDatabase extends _$MoodiaryDatabase {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -244,6 +244,10 @@ ON CONFLICT(id) DO UPDATE SET deleted = 1, last_modified = excluded.last_modifie
                 'INSERT OR REPLACE INTO embed_queue (diary_id, enqueued_at) SELECT id, ? FROM diaries',
                 [dbTime(DateTime.timestamp())],
               );
+            },
+            from4To5: (m, schema) async {
+              // 文章背景：纯展示属性，不参与任何索引 / FTS 触发器，可空。
+              await m.addColumn(schema.diaries, schema.diaries.background);
             },
           ),
         ),

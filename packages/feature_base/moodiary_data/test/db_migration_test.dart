@@ -16,6 +16,7 @@ import 'drift/moodiary/generated/schema.dart';
 import 'drift/moodiary/generated/schema_v1.dart' as v1;
 import 'drift/moodiary/generated/schema_v2.dart' as v2;
 import 'drift/moodiary/generated/schema_v3.dart' as v3;
+import 'drift/moodiary/generated/schema_v4.dart' as v4;
 
 String marked(String word) => '$searchHitStart$word$searchHitEnd';
 
@@ -64,14 +65,14 @@ void main() {
     placeName: Value(placeName),
   );
 
-  test('新库直接建到 v4，且与 v4 快照一致', () async {
+  test('新库直接建到 v5，且与 v5 快照一致', () async {
     final db = MoodiaryDatabase.forTesting(
       NativeDatabase.memory(
         setup: (raw) => raw.execute('PRAGMA foreign_keys = ON'),
       ),
     );
-    await verifier.migrateAndValidate(db, 4);
-    expect(await userVersion(db), 4);
+    await verifier.migrateAndValidate(db, 5);
+    expect(await userVersion(db), 5);
     await expectCategoryLastModifiedIndex(db);
     await db.close();
   });
@@ -128,7 +129,7 @@ void main() {
     await old.close();
 
     final db = MoodiaryDatabase.forTesting(schema.newConnection());
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, 5);
     final message = await db
         .customSelect("SELECT provider_id FROM chat_messages WHERE id = 'm1'")
         .getSingle();
@@ -163,7 +164,7 @@ void main() {
     await old.close();
 
     final db = MoodiaryDatabase.forTesting(schema.newConnection());
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, 5);
     final places = await PlaceRepository(
       db,
       DiaryRepository(db),
@@ -207,7 +208,7 @@ void main() {
     await old.close();
 
     final db = MoodiaryDatabase.forTesting(schema.newConnection());
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, 5);
     final hit = (await DiaryRepository(db).searchDiaries(query: '苹果')).single;
     expect(hit.diary.id, 'd1', reason: "'rebuild' 从 diaries 重灌了整个索引");
     expect(hit.excerpt, contains(marked('苹果')));
@@ -285,7 +286,7 @@ void main() {
     await old.close();
 
     final db = MoodiaryDatabase.forTesting(schema.newConnection());
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, 5);
     final row = await db
         .customSelect(
           "SELECT content, last_modified FROM diaries WHERE id = 'd1'",
@@ -369,7 +370,7 @@ void main() {
           );
       await old.close();
       final db = MoodiaryDatabase.forTesting(schema.newConnection());
-      await verifier.migrateAndValidate(db, 4);
+      await verifier.migrateAndValidate(db, 5);
       final columns = await db.customSelect('PRAGMA table_info(diaries)').get();
       expect(
         columns.map((r) => r.read<String>('name')),
@@ -506,7 +507,7 @@ void main() {
       await old.close();
       final db = MoodiaryDatabase.forTesting(schema.newConnection());
       addTearDown(db.close);
-      await verifier.migrateAndValidate(db, 4);
+      await verifier.migrateAndValidate(db, 5);
       final migrated = {
         for (final row in await db.select(db.diaries).get()) row.id: row,
       };
@@ -621,7 +622,7 @@ void main() {
     await old.close();
     final db = MoodiaryDatabase.forTesting(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, 5);
     expect(
       await TagRepository(db).getAllTags(),
       unorderedEquals([Tag.legacy('Voyager'), Tag.legacy('two words')]),
@@ -667,6 +668,36 @@ void main() {
       [('Keep', true, 1234000), ('', true, 1234000)],
     );
     expect((await TombstoneRepository(db).getAll()).single.key, 'd:other');
+  });
+
+  test('v4 → v5：新增 background 列且默认为空，老日记一字不变', () async {
+    final schema = await verifier.schemaAt(4);
+    final old = v4.DatabaseAtV4(schema.newConnection());
+    await old
+        .into(old.diaries)
+        .insert(
+          v4.DiariesCompanion.insert(
+            id: 'bg',
+            content: '{"type":"doc","attrs":{"v":3},"content":[]}',
+            contentText: '老的正文',
+            time: 1,
+            lastModified: 1,
+            show: 1,
+            type: 'tiptap',
+          ),
+        );
+    await old.close();
+
+    final db = MoodiaryDatabase.forTesting(schema.newConnection());
+    await verifier.migrateAndValidate(db, 5);
+    final row = await db
+        .customSelect(
+          "SELECT content_text, background FROM diaries WHERE id = 'bg'",
+        )
+        .getSingle();
+    expect(row.read<String>('content_text'), '老的正文');
+    expect(row.readNullable<String>('background'), isNull);
+    await db.close();
   });
 
   group('逐档迁移', () {

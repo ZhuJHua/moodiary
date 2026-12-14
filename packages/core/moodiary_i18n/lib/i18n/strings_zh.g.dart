@@ -2413,6 +2413,87 @@ class Translations$diary$zh {
 
 	/// zh: '月视图'
 	String get calendarMonthView => '月视图';
+
+	/// zh: '背景'
+	String get background => '背景';
+
+	/// zh: '文章背景'
+	String get backgroundTitle => '文章背景';
+
+	/// zh: '文字后面铺一张柔和背景图，文字颜色仍由主题决定。'
+	String get backgroundHint => '文字后面铺一张柔和背景图，文字颜色仍由主题决定。';
+
+	/// zh: '无'
+	String get backgroundNone => '无';
+
+	/// zh: '薄雾'
+	String get backgroundMistGray => '薄雾';
+
+	/// zh: '晨曦'
+	String get backgroundDawnBlush => '晨曦';
+
+	/// zh: '暮色'
+	String get backgroundDuskViolet => '暮色';
+
+	/// zh: '森林'
+	String get backgroundForestTeal => '森林';
+
+	/// zh: '海洋'
+	String get backgroundOceanBlue => '海洋';
+
+	/// zh: '夜色'
+	String get backgroundNightInk => '夜色';
+
+	/// zh: '夜色纸页'
+	String get backgroundNightParchment => '夜色纸页';
+
+	/// zh: '秋色'
+	String get backgroundAutumnAmber => '秋色';
+
+	/// zh: '春花'
+	String get backgroundSpringBloom => '春花';
+
+	/// zh: '夏日'
+	String get backgroundSummerGlow => '夏日';
+
+	/// zh: '冬霜'
+	String get backgroundWinterFrost => '冬霜';
+
+	/// zh: '棉纸'
+	String get backgroundCottonPaper => '棉纸';
+
+	/// zh: '牛皮纸'
+	String get backgroundKraftPaper => '牛皮纸';
+
+	/// zh: '横线本'
+	String get backgroundRuledNotebook => '横线本';
+
+	/// zh: '方格本'
+	String get backgroundGridNotebook => '方格本';
+
+	/// zh: '点阵本'
+	String get backgroundDottedNotebook => '点阵本';
+
+	/// zh: '书页'
+	String get backgroundBookPage => '书页';
+
+	/// zh: '做旧书页'
+	String get backgroundBookVintage => '做旧书页';
+
+	/// zh: '童话绘本'
+	String get backgroundChildStorybook => '童话绘本';
+
+	/// zh: '婴儿奶白'
+	String get backgroundBabyCream => '婴儿奶白';
+
+	/// zh: '星空'
+	String get backgroundStarryNight => '星空';
+
+	/// zh: '极光'
+	String get backgroundAuroraNight => '极光';
+
+	/// zh: '婴儿粉霞'
+	String get backgroundBabyBlush => '婴儿粉霞';
 }
 
 // Path: editor

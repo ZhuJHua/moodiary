@@ -154,6 +154,14 @@ class EditController extends _$EditController {
     state = state.whenData((current) => current.copyWith(weather: weather));
   }
 
+  /// 文章背景预设 id；null = 无背景。素材与预设表都由宿主页面（moodiary_diary）
+  /// 拥有，编辑层只负责把落库值搬进 state。
+  void changeBackground(String? background) {
+    state = state.whenData(
+      (current) => current.copyWith(background: background),
+    );
+  }
+
   Future<CoordinatesResult> locate() =>
       ref.read(geoRepositoryProvider).currentCoordinates();
 

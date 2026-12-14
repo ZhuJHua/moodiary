@@ -24,6 +24,7 @@ class TiptapToIr {
     Place? place,
     List<String> tags = const [],
     String? categoryName,
+    String? background,
   }) {
     final unsupported = <String>{};
     final blocks = <IrBlock>[];
@@ -49,6 +50,7 @@ class TiptapToIr {
       place: place,
       tags: tags,
       categoryName: categoryName,
+      background: background,
       blocks: blocks,
       unsupportedNodes: unsupported,
     );

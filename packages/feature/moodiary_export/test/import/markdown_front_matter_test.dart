@@ -76,6 +76,35 @@ tags: ["a", "b"]
       expect(parsed.body.trim(), '正文第一行');
     });
 
+    test('background：缺键为 null，空值为 null，未知 id 原样保留', () {
+      expect(
+        MarkdownFrontMatter.parse('---\ntitle: "x"\n---\n').meta.background,
+        isNull,
+      );
+      expect(
+        MarkdownFrontMatter.parse('---\nbackground: "night_ink"\n---\n')
+            .meta
+            .background,
+        'night_ink',
+      );
+      // 导出它的版本可能比本机新：导入层不查预设表。
+      expect(
+        MarkdownFrontMatter.parse(
+          '---\nbackground: from_a_newer_version\n---\n',
+        ).meta.background,
+        'from_a_newer_version',
+      );
+      expect(
+        MarkdownFrontMatter.parse('---\nbackground: ""\n---\n').meta.background,
+        isNull,
+      );
+      // 非字符串标量按 id / category 的同一约定字符串化。
+      expect(
+        MarkdownFrontMatter.parse('---\nbackground: 42\n---\n').meta.background,
+        '42',
+      );
+    });
+
     test('没有 front matter 时正文原样', () {
       final parsed = MarkdownFrontMatter.parse('# 标题\n\n正文');
       expect(parsed.meta.title, isNull);

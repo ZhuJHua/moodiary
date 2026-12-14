@@ -20,7 +20,9 @@ CREATE TABLE diaries (
   weather_temp  TEXT,
   weather_text  TEXT,
   heading       TEXT NOT NULL DEFAULT '',
-  tags_text     TEXT NOT NULL DEFAULT ''
+  tags_text     TEXT NOT NULL DEFAULT '',
+  -- 文章背景预设 id（moodiary_diary 的 ArticleBackgrounds），NULL = 无背景
+  background    TEXT
 ) AS DiaryRow;
 
 -- 第二排序键 id 与 Dart 侧 diarySortComparator 逐字段一致（uuid v7 按创建时刻

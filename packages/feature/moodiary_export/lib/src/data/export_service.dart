@@ -260,6 +260,7 @@ class ExportService {
         for (final entry in resolveTagNames(diary.tagIds, tags)) entry.name,
       ],
       categoryName: categories[diary.categoryId],
+      background: diary.background,
       resolvePath: AppFiles.getRealPath,
     );
 
@@ -832,6 +833,7 @@ class _MediaStage {
     place: doc.place,
     tags: doc.tags,
     categoryName: doc.categoryName,
+    background: doc.background,
     blocks: blocks,
     unsupportedNodes: doc.unsupportedNodes,
   );

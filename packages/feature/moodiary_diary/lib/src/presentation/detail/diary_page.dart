@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
+import 'package:moodiary_diary/src/application/article_backgrounds.dart';
 import 'package:moodiary_diary/src/application/diary_meta_references.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -16,6 +17,7 @@ import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 
 import '../place/place_editor.dart';
+import '../widget/article_background_sheet.dart';
 import 'hop_history.dart';
 
 enum _Mode { read, edit }
@@ -730,6 +732,12 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
                   icon: const Icon(LucideIcons.squarePen),
                   onPressed: _enterEdit,
                 ),
+              if (diary != null)
+                MIconButton(
+                  tooltip: context.l10n.diary.background,
+                  icon: const Icon(LucideIcons.palette),
+                  onPressed: () => _pickBackground(diary),
+                ),
               if (diary != null && _mode == .read) ...[
                 ValueListenableBuilder<bool>(
                   valueListenable: MoodiaryKVs.assistantEnabled.getNotifier(),
@@ -925,7 +933,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         placeId: diary.placeId,
       ),
     );
-    return EditorBody(
+    final body = EditorBody(
       key: const ValueKey('diary-editor'),
       type: .fromValue(diary.type),
       initialContent: diary.content,
@@ -973,6 +981,31 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
       ),
       statusBar: _mode == .edit ? _statusBar() : null,
     );
+    // 文章背景：由日记自己的预设决定，编辑器只负责在正文底色之下铺图 + 主题遮罩。
+    // 这一层始终存在（无背景时 image 为 null）：增删祖先会让正文 Element 重建，
+    // 撤销栈、滚动位置和编辑焦点都会丢。
+    final background = ArticleBackgroundPreset.fromId(diary.background);
+    // 背景图原样显示（无遮罩），可读性取舍见 ArticleBackgroundPreset 的注释。
+    return ArticleBackground(image: background?.image, child: body);
+  }
+
+  Future<void> _pickBackground(Diary diary) async {
+    // 编辑态弹面板会抢焦点、顶掉输入法；和其它 meta 面板一样挂起输入。
+    final result = await _editorController.withInputSuspended(
+      () => ArticleBackgroundSheet.pick(context, current: diary.background),
+    );
+    if (!mounted || !result.changed) return;
+    ref.read(_provider.notifier).changeBackground(result.id);
+    _markDirty();
+    if (_mode == .read) {
+      // 阅读态没有编辑中的正文，自动保存定时器不会启动：直接落盘，
+      // 否则换背景后立即返回会丢。
+      await _flushAutoSave();
+      if (!mounted) return;
+      if (_saveStatus == 'failed') toast.error(message: l10n.diary.saveFailed);
+      return;
+    }
+    _scheduleAutoSave();
   }
 
   void _onChangeMoodName(String name) {

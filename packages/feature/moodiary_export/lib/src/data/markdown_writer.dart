@@ -75,6 +75,10 @@ class MarkdownWriter {
       buf.writeln('position: ${_yamlList(tuple)}');
     }
     if (doc.tags.isNotEmpty) buf.writeln('tags: ${_yamlList(doc.tags)}');
+    // 没有背景就不写这个键：旧版本导入时缺键 = 无背景，兼容老文件。
+    if (doc.background case final background?) {
+      buf.writeln('background: ${_yamlString(background)}');
+    }
     buf.writeln('---');
     buf.writeln();
   }

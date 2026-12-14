@@ -32,6 +32,10 @@ class ExportDoc {
   final Place? place;
   final List<String> tags;
   final String? categoryName;
+
+  /// 文章背景预设 id；null = 无背景。这里只是一个不透明的落库值：导出层不认识
+  /// 具体预设（那是 moodiary_diary 的事），只负责原样写进 front matter。
+  final String? background;
   final List<IrBlock> blocks;
 
   final Set<String> unsupportedNodes;
@@ -46,6 +50,7 @@ class ExportDoc {
     this.place,
     this.tags = const [],
     this.categoryName,
+    this.background,
     this.unsupportedNodes = const {},
   });
 
