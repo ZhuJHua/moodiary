@@ -2413,6 +2413,48 @@ class Translations$diary$zh {
 
 	/// zh: '月视图'
 	String get calendarMonthView => '月视图';
+
+	/// zh: '背景'
+	String get background => '背景';
+
+	/// zh: '文章背景'
+	String get backgroundTitle => '文章背景';
+
+	/// zh: '文字后面铺一张柔和背景图，文字颜色仍由主题决定。'
+	String get backgroundHint => '文字后面铺一张柔和背景图，文字颜色仍由主题决定。';
+
+	/// zh: '无'
+	String get backgroundNone => '无';
+
+	/// zh: '薄雾'
+	String get backgroundMistGray => '薄雾';
+
+	/// zh: '晨曦'
+	String get backgroundDawnBlush => '晨曦';
+
+	/// zh: '暮色'
+	String get backgroundDuskViolet => '暮色';
+
+	/// zh: '森林'
+	String get backgroundForestTeal => '森林';
+
+	/// zh: '海洋'
+	String get backgroundOceanBlue => '海洋';
+
+	/// zh: '夜色'
+	String get backgroundNightInk => '夜色';
+
+	/// zh: '秋色'
+	String get backgroundAutumnAmber => '秋色';
+
+	/// zh: '春花'
+	String get backgroundSpringBloom => '春花';
+
+	/// zh: '夏日'
+	String get backgroundSummerGlow => '夏日';
+
+	/// zh: '冬霜'
+	String get backgroundWinterFrost => '冬霜';
 }
 
 // Path: editor

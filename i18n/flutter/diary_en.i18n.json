@@ -216,5 +216,19 @@
   "calendarBackToToday": "Today",
   "calendarEmptyDay": "Nothing written that day",
   "calendarYearView": "Year view",
-  "calendarMonthView": "Month view"
+  "calendarMonthView": "Month view",
+  "background": "Background",
+  "backgroundTitle": "Article background",
+  "backgroundHint": "A soft image sits behind the text; your theme keeps the text colours.",
+  "backgroundNone": "None",
+  "backgroundMistGray": "Mist",
+  "backgroundDawnBlush": "Dawn",
+  "backgroundDuskViolet": "Dusk",
+  "backgroundForestTeal": "Forest",
+  "backgroundOceanBlue": "Ocean",
+  "backgroundNightInk": "Night",
+  "backgroundAutumnAmber": "Autumn",
+  "backgroundSpringBloom": "Blossom",
+  "backgroundSummerGlow": "Summer",
+  "backgroundWinterFrost": "Frost"
 }

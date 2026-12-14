@@ -253,104 +253,108 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
         metaReady: widget.metaReady,
       );
     }
-    return MSurface(
-      color: context.theme.colors.background,
-      radius: 0,
-      child: MediaQuery.withNoTextScaling(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned.fill(
-              child: MComposingScope(
-                isComposing: () {
-                  final range = host.editor.composing;
-                  return range.isValid && !range.isCollapsed;
-                },
-                child: ft.TiptapEditor(
-                  key: host.editorKey,
-                  controller: host.editor,
-                  focusNode: host.bodyFocus,
-                  scrollController: host.scroll,
-                  readOnly: host.readOnly,
-                  keyboardEnabled: !host.panelMode && _languageMenu == null,
-                  style: _style!,
-                  codeHighlighter: _codeHighlight,
-                  placeholder: host._loading
-                      ? ''
-                      : context.l10n.editor.content.bodyPlaceholder,
-                  // Room for the caret ring under the last line, and no more:
-                  // a document that fits above the keyboard must not scroll.
-                  caretBottomMargin: _linkBar && !host.readOnly ? 12 + 52 : 12,
-                  onEditingTap: () => widget.controller?.panel.showKeyboard(),
-                  onFind: widget.controller?.openSearch,
-                  onEditLink: () =>
-                      unawaited(widget.controller?.editLink(context)),
-                  onEscape: _escape,
-                  onOverlayKey: (event) =>
-                      _languageMenu?.handleKey(event) ?? KeyEventResult.ignored,
-                  header: _header,
-                  footer: host.readOnly
-                      ? Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const SizedBox(height: 24),
-                            _LinkedDiaries(host: host),
-                            // Read mode runs under the gesture bar, like iOS.
-                            SizedBox(
-                              height: MediaQuery.viewPaddingOf(context).bottom,
-                            ),
-                          ],
-                        )
-                      : null,
-                  nodeViews: host.nodeViews,
-                  nodeHeightEstimator: host.estimateNodeHeight,
-                  codeBlockHeader: _codeBlockHeader,
-                  contextMenuBuilder: _contextMenu,
-                  onLinkTap: widget.onUrlTap,
-                  onReferenceTap: widget.onOpenDiaryLink,
-                  onPasteText: parsePastedMarkdown,
-                  onPasteImage: host.pasteImage,
-                  onPasteClipboard: host.pasteClipboard,
-                  onCopyClipboard: host.copyClipboard,
-                ),
+    // 文章背景（若有）铺在正文底色之下，正文颜色继续只由主题决定。
+    final background = ArticleBackground.maybeOf(context);
+    final content = MediaQuery.withNoTextScaling(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: MComposingScope(
+              isComposing: () {
+                final range = host.editor.composing;
+                return range.isValid && !range.isCollapsed;
+              },
+              child: ft.TiptapEditor(
+                key: host.editorKey,
+                controller: host.editor,
+                focusNode: host.bodyFocus,
+                scrollController: host.scroll,
+                readOnly: host.readOnly,
+                keyboardEnabled: !host.panelMode && _languageMenu == null,
+                style: _style!,
+                codeHighlighter: _codeHighlight,
+                placeholder: host._loading
+                    ? ''
+                    : context.l10n.editor.content.bodyPlaceholder,
+                // Room for the caret ring under the last line, and no more:
+                // a document that fits above the keyboard must not scroll.
+                caretBottomMargin: _linkBar && !host.readOnly ? 12 + 52 : 12,
+                onEditingTap: () => widget.controller?.panel.showKeyboard(),
+                onFind: widget.controller?.openSearch,
+                onEditLink: () =>
+                    unawaited(widget.controller?.editLink(context)),
+                onEscape: _escape,
+                onOverlayKey: (event) =>
+                    _languageMenu?.handleKey(event) ?? KeyEventResult.ignored,
+                header: _header,
+                footer: host.readOnly
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const SizedBox(height: 24),
+                          _LinkedDiaries(host: host),
+                          // Read mode runs under the gesture bar, like iOS.
+                          SizedBox(
+                            height: MediaQuery.viewPaddingOf(context).bottom,
+                          ),
+                        ],
+                      )
+                    : null,
+                nodeViews: host.nodeViews,
+                nodeHeightEstimator: host.estimateNodeHeight,
+                codeBlockHeader: _codeBlockHeader,
+                contextMenuBuilder: _contextMenu,
+                onLinkTap: widget.onUrlTap,
+                onReferenceTap: widget.onOpenDiaryLink,
+                onPasteText: parsePastedMarkdown,
+                onPasteImage: host.pasteImage,
+                onPasteClipboard: host.pasteClipboard,
+                onCopyClipboard: host.copyClipboard,
               ),
             ),
-            ValueListenableBuilder<ft.TiptapReferenceSuggestion?>(
-              valueListenable: host.editor.suggestion,
-              builder: (context, suggestion, _) {
-                if (suggestion == null || host.readOnly) {
-                  return const SizedBox.shrink();
-                }
-                return Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 8,
-                  child: MSurface(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 180),
-                      child: ListView(
-                        shrinkWrap: true,
-                        children: [
-                          if (suggestion.loading)
-                            const Padding(
-                              padding: EdgeInsets.all(12),
-                              child: Center(child: MSpinner(size: MSpinner.lg)),
-                            ),
-                          for (final item in suggestion.items)
-                            MListTile(
-                              title: item.label,
-                              onTap: () => host.editor.insertReference(item),
-                            ),
-                        ],
-                      ),
+          ),
+          ValueListenableBuilder<ft.TiptapReferenceSuggestion?>(
+            valueListenable: host.editor.suggestion,
+            builder: (context, suggestion, _) {
+              if (suggestion == null || host.readOnly) {
+                return const SizedBox.shrink();
+              }
+              return Positioned(
+                left: 16,
+                right: 16,
+                bottom: 8,
+                child: MSurface(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 180),
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        if (suggestion.loading)
+                          const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: Center(child: MSpinner(size: MSpinner.lg)),
+                          ),
+                        for (final item in suggestion.items)
+                          MListTile(
+                            title: item.label,
+                            onTap: () => host.editor.insertReference(item),
+                          ),
+                      ],
                     ),
                   ),
-                );
-              },
-            ),
-          ],
-        ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
+    );
+    // 结构恒定（无背景也走同一层），换预设不会重建正文、丢编辑状态。
+    return MSurface(
+      color: MColors.transparent,
+      radius: 0,
+      child: ArticleBackgroundLayer(background: background, child: content),
     );
   }
 }

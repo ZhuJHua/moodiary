@@ -15,6 +15,10 @@ class MarkdownEntryMeta {
   final MarkdownPosition? position;
   final List<String> tags;
 
+  /// 文章背景预设 id；缺键或空值 = 无背景。导入层不校验预设表：导出它的版本可能
+  /// 比本机新，未知 id 原样落库，渲染时由预设表回退成无背景。
+  final String? background;
+
   const MarkdownEntryMeta({
     this.id,
     this.title,
@@ -24,6 +28,7 @@ class MarkdownEntryMeta {
     this.weather,
     this.position,
     this.tags = const [],
+    this.background,
   });
 
   static const empty = MarkdownEntryMeta();
@@ -111,6 +116,7 @@ abstract final class MarkdownFrontMatter {
       weather: _weather(map['weather']),
       position: _position(map['position']),
       tags: tags,
+      background: _string(map['background']),
     );
   }
 

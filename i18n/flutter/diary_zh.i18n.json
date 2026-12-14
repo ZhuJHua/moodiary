@@ -211,5 +211,19 @@
   "calendarBackToToday": "回到今天",
   "calendarEmptyDay": "这天没有写",
   "calendarYearView": "年视图",
-  "calendarMonthView": "月视图"
+  "calendarMonthView": "月视图",
+  "background": "背景",
+  "backgroundTitle": "文章背景",
+  "backgroundHint": "文字后面铺一张柔和背景图，文字颜色仍由主题决定。",
+  "backgroundNone": "无",
+  "backgroundMistGray": "薄雾",
+  "backgroundDawnBlush": "晨曦",
+  "backgroundDuskViolet": "暮色",
+  "backgroundForestTeal": "森林",
+  "backgroundOceanBlue": "海洋",
+  "backgroundNightInk": "夜色",
+  "backgroundAutumnAmber": "秋色",
+  "backgroundSpringBloom": "春花",
+  "backgroundSummerGlow": "夏日",
+  "backgroundWinterFrost": "冬霜"
 }

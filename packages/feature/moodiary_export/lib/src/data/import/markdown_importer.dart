@@ -176,6 +176,7 @@ class MarkdownImporter {
                   : await _tags.ensureTags(meta.tags),
               placeId: placeId,
               type: DiaryType.tiptap.value,
+              background: meta.background,
             ),
           ),
         );

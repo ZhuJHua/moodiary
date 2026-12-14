@@ -872,6 +872,20 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get calendarEmptyDay => 'Nothing written that day';
 	@override String get calendarYearView => 'Year view';
 	@override String get calendarMonthView => 'Month view';
+	@override String get background => 'Background';
+	@override String get backgroundTitle => 'Article background';
+	@override String get backgroundHint => 'A soft image sits behind the text; your theme keeps the text colours.';
+	@override String get backgroundNone => 'None';
+	@override String get backgroundMistGray => 'Mist';
+	@override String get backgroundDawnBlush => 'Dawn';
+	@override String get backgroundDuskViolet => 'Dusk';
+	@override String get backgroundForestTeal => 'Forest';
+	@override String get backgroundOceanBlue => 'Ocean';
+	@override String get backgroundNightInk => 'Night';
+	@override String get backgroundAutumnAmber => 'Autumn';
+	@override String get backgroundSpringBloom => 'Blossom';
+	@override String get backgroundSummerGlow => 'Summer';
+	@override String get backgroundWinterFrost => 'Frost';
 }
 
 // Path: editor

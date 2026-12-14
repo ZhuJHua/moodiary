@@ -30,6 +30,9 @@ abstract class Diary with _$Diary {
     String? placeId,
     required String type,
     double? aspect,
+
+    /// 文章背景预设 id（见 moodiary_diary 的 ArticleBackgrounds）；null 表示无背景。
+    String? background,
   }) = _Diary;
 
   const Diary._();

@@ -45,3 +45,8 @@ dev_dependencies:
   freezed: 4.0.3 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   moodiary_lint: 0.0.1
   riverpod_generator: 4.0.10 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
+
+flutter:
+  assets:
+    # ignore: asset_directory_does_not_exist
+    - assets/backgrounds/

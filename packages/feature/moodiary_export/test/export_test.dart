@@ -14,14 +14,18 @@ import 'package:moodiary_storage/testing.dart';
 
 String _resolve(String kind, String name) => '/data/$kind/$name';
 
-ExportDoc _convert(Map<String, dynamic> doc, {String fileNameSnippet = ''}) =>
-    TiptapToIr.convert(
-      id: 'diary-1',
-      fileNameSnippet: fileNameSnippet,
-      time: DateTime(2026, 8, 4, 9, 30),
-      content: jsonEncode(doc),
-      resolvePath: _resolve,
-    );
+ExportDoc _convert(
+  Map<String, dynamic> doc, {
+  String fileNameSnippet = '',
+  String? background,
+}) => TiptapToIr.convert(
+  id: 'diary-1',
+  fileNameSnippet: fileNameSnippet,
+  time: DateTime(2026, 8, 4, 9, 30),
+  content: jsonEncode(doc),
+  resolvePath: _resolve,
+  background: background,
+);
 
 Map<String, dynamic> _doc(List<Map<String, dynamic>> content) => {
   'type': 'doc',
@@ -401,6 +405,24 @@ void main() {
       expect(md, isNot(contains('标题')));
       expect(md, isNot(contains('title:')));
       expect(md, contains('id: diary-1'));
+    });
+
+    test('文章背景 id 原样进 front matter，没有背景就不写这个键', () {
+      expect(
+        MarkdownWriter.write(_convert(_doc([]), background: 'mist_gray')),
+        contains('background: "mist_gray"'),
+      );
+      // 未知预设（未来版本新增）也要原样带走，导入端只当数据。
+      expect(
+        MarkdownWriter.write(
+          _convert(_doc([]), background: 'from_a_newer_version'),
+        ),
+        contains('background: "from_a_newer_version"'),
+      );
+      expect(
+        MarkdownWriter.write(_convert(_doc([]))),
+        isNot(contains('background:')),
+      );
     });
 
     test('正文里的 markdown 特殊字符被转义', () {

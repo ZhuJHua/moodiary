@@ -29,6 +29,7 @@ import 'toolbar/editor_state.dart';
 import 'toolbar/link_sheet.dart';
 
 part 'editor/apple_tracking.dart';
+part 'editor/background.dart';
 part 'editor/header.dart';
 part 'editor/host.dart';
 part 'editor/document_load.dart';

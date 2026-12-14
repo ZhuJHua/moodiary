@@ -38,6 +38,7 @@ _Diary _$DiaryFromJson(Map<String, dynamic> json) => _Diary(
   placeId: json['placeId'] as String?,
   type: json['type'] as String,
   aspect: (json['aspect'] as num?)?.toDouble(),
+  background: json['background'] as String?,
 );
 
 Map<String, dynamic> _$DiaryToJson(_Diary instance) => <String, dynamic>{
@@ -58,6 +59,7 @@ Map<String, dynamic> _$DiaryToJson(_Diary instance) => <String, dynamic>{
   'placeId': instance.placeId,
   'type': instance.type,
   'aspect': instance.aspect,
+  'background': instance.background,
 };
 
 const _$DiaryMoodEnumMap = {
