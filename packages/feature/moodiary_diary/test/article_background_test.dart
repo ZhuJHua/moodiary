@@ -35,8 +35,8 @@ void main() {
       expect(ArticleBackgroundPreset.fromId('retired_preset'), isNull);
     });
 
-    test('二十四个预设：十九个浅色 + 五个夜色系', () {
-      expect(ArticleBackgroundPreset.values.length, 24);
+    test('二十三个预设：十九个浅色 + 四个夜色系', () {
+      expect(ArticleBackgroundPreset.values.length, 23);
       expect(
         ArticleBackgroundPreset.values.where(
           (preset) => preset.lean == Brightness.dark,
@@ -45,13 +45,12 @@ void main() {
           ArticleBackgroundPreset.nightInk,
           ArticleBackgroundPreset.nightParchment,
           ArticleBackgroundPreset.starryNight,
-          ArticleBackgroundPreset.moonlitClouds,
           ArticleBackgroundPreset.auroraNight,
         ],
       );
     });
 
-    test('每个预设都有真实素材文件（24 张 WebP 全部随包发布）', () {
+    test('每个预设都有真实素材文件（23 张 WebP 全部随包发布）', () {
       final dir = Directory(
         '$repoRoot/packages/feature/moodiary_diary/assets/backgrounds',
       );
@@ -77,6 +76,20 @@ void main() {
         reason: '素材目录里不应有未登记的 WebP（会白占 APK 体积）',
       );
     });
+  });
+
+  test('被移除的预设 id 安全回退：不识别、不改写，只是没有背景', () {
+    // moonlit_clouds 已随用户要求下线；旧日记 / 其他设备同步来的值必须无害。
+    expect(ArticleBackgroundPreset.fromId('moonlit_clouds'), isNull);
+    expect(
+      ArticleBackgroundPreset.values.any(
+        (preset) => preset.id == 'moonlit_clouds',
+      ),
+      isFalse,
+    );
+    // 落库值本身不动：调用方拿到 null 只决定「不画图」，并不触发删除或改写。
+    const stored = 'moonlit_clouds';
+    expect(ArticleBackgroundPreset.fromId(stored), isNull);
   });
 
   group('文章背景选择器', () {
@@ -115,7 +128,7 @@ void main() {
       expect(result, (changed: true, id: 'mist_gray'));
     });
 
-    testWidgets('滚动到最后一格也能选中（极光 = 第 24 张）', (tester) async {
+    testWidgets('滚动到最后一格也能选中（极光 = 第 23 张）', (tester) async {
       await tester.pumpWidget(host());
       await open(tester);
 

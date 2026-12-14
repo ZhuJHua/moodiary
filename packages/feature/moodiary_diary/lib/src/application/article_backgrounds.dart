@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart' show Brightness;
 /// [id] 是落库值：写入 `diaries.background`、随日记 JSON 同步与备份，**只增不改**，
 /// 否则旧日记的背景会在新版本里丢失。素材由本包的
 /// `assets/backgrounds/<id>.webp` 提供（见 pubspec 的 assets 声明），
-/// 尺寸 1080×2340、不透明 WebP。24 张全部实测过：SRGB 相对亮度均值
+/// 尺寸 1080×2340、不透明 WebP，最终随包 23 张。全部实测过：SRGB 相对亮度均值
 /// 1.1%（starry_night）–86.2%（dotted_notebook），p01 最低 0.4%，p99 最高 89.2%。
 ///
 /// **图像原样显示**：绘制时不再压任何遮罩 / 着色层（用户明确要求「只显示背景
@@ -41,7 +41,6 @@ enum ArticleBackgroundPreset {
   nightInk('night_ink', .dark),
   nightParchment('night_parchment', .dark),
   starryNight('starry_night', .dark),
-  moonlitClouds('moonlit_clouds', .dark),
   auroraNight('aurora_night', .dark);
 
   const ArticleBackgroundPreset(this.id, this.lean);
@@ -50,7 +49,7 @@ enum ArticleBackgroundPreset {
 
   /// 素材色调倾向（浅色纸质感 / 深色夜色）。只是元数据：绘制不看它，
   /// 选择器也不分组，测试用它保证深色预设就是 (night_ink, night_parchment,
-  /// starry_night, moonlit_clouds, aurora_night) 这一组。
+  /// starry_night, aurora_night) 这一组。
   final Brightness lean;
 
   /// 素材所在包（Flutter 会把包内 assets 打成 `packages/<包名>/...`）。
@@ -60,7 +59,11 @@ enum ArticleBackgroundPreset {
 
   ImageProvider get image => AssetImage(assetName, package: assetPackage);
 
-  /// 落库值 -> 预设；未知 / 空值（例如未来版本新增、或素材被移除）一律视为无背景。
+  /// 落库值 -> 预设；未知 / 空值一律视为无背景。
+  ///
+  /// 这是一条数据安全底线：预设被移除（例如 moonlit_clouds）、旧版本残留或跨设备
+  /// 同步来的新 id，都只会让那篇日记回到主题底色，**不会**报错，也不会改写已经
+  /// 存下来的 id —— 反悔或降级时原文还在。
   static ArticleBackgroundPreset? fromId(String? id) {
     if (id == null || id.isEmpty) return null;
     for (final preset in values) {

@@ -50,7 +50,6 @@ abstract final class ArticleBackgroundSheet {
         .nightInk => context.l10n.diary.backgroundNightInk,
         .nightParchment => context.l10n.diary.backgroundNightParchment,
         .starryNight => context.l10n.diary.backgroundStarryNight,
-        .moonlitClouds => context.l10n.diary.backgroundMoonlitClouds,
         .auroraNight => context.l10n.diary.backgroundAuroraNight,
       };
 }

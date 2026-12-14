@@ -2489,9 +2489,6 @@ class Translations$diary$zh {
 	/// zh: '星空'
 	String get backgroundStarryNight => '星空';
 
-	/// zh: '月云'
-	String get backgroundMoonlitClouds => '月云';
-
 	/// zh: '极光'
 	String get backgroundAuroraNight => '极光';
 

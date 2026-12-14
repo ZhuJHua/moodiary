@@ -897,7 +897,6 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get backgroundChildStorybook => 'Storybook';
 	@override String get backgroundBabyCream => 'Baby cream';
 	@override String get backgroundStarryNight => 'Starlit';
-	@override String get backgroundMoonlitClouds => 'Moonlit';
 	@override String get backgroundAuroraNight => 'Aurora';
 	@override String get backgroundBabyBlush => 'Baby blush';
 }
