@@ -222,8 +222,22 @@
   "backgroundForestTeal": "森林",
   "backgroundOceanBlue": "海洋",
   "backgroundNightInk": "夜色",
+  "backgroundNightParchment": "夜色纸页",
   "backgroundAutumnAmber": "秋色",
   "backgroundSpringBloom": "春花",
   "backgroundSummerGlow": "夏日",
-  "backgroundWinterFrost": "冬霜"
+  "backgroundWinterFrost": "冬霜",
+  "backgroundCottonPaper": "棉纸",
+  "backgroundKraftPaper": "牛皮纸",
+  "backgroundRuledNotebook": "横线本",
+  "backgroundGridNotebook": "方格本",
+  "backgroundDottedNotebook": "点阵本",
+  "backgroundBookPage": "书页",
+  "backgroundBookVintage": "做旧书页",
+  "backgroundChildStorybook": "童话绘本",
+  "backgroundBabyCream": "婴儿奶白",
+  "backgroundStarryNight": "星空",
+  "backgroundMoonlitClouds": "月云",
+  "backgroundAuroraNight": "极光",
+  "backgroundBabyBlush": "婴儿粉霞"
 }

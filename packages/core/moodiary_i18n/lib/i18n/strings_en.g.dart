@@ -882,10 +882,24 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get backgroundForestTeal => 'Forest';
 	@override String get backgroundOceanBlue => 'Ocean';
 	@override String get backgroundNightInk => 'Night';
+	@override String get backgroundNightParchment => 'Night parchment';
 	@override String get backgroundAutumnAmber => 'Autumn';
 	@override String get backgroundSpringBloom => 'Blossom';
 	@override String get backgroundSummerGlow => 'Summer';
 	@override String get backgroundWinterFrost => 'Frost';
+	@override String get backgroundCottonPaper => 'Cotton';
+	@override String get backgroundKraftPaper => 'Kraft';
+	@override String get backgroundRuledNotebook => 'Ruled';
+	@override String get backgroundGridNotebook => 'Grid';
+	@override String get backgroundDottedNotebook => 'Dotted';
+	@override String get backgroundBookPage => 'Book page';
+	@override String get backgroundBookVintage => 'Aged page';
+	@override String get backgroundChildStorybook => 'Storybook';
+	@override String get backgroundBabyCream => 'Baby cream';
+	@override String get backgroundStarryNight => 'Starlit';
+	@override String get backgroundMoonlitClouds => 'Moonlit';
+	@override String get backgroundAuroraNight => 'Aurora';
+	@override String get backgroundBabyBlush => 'Baby blush';
 }
 
 // Path: editor

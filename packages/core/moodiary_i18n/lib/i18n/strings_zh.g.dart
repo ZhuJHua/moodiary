@@ -2444,6 +2444,9 @@ class Translations$diary$zh {
 	/// zh: '夜色'
 	String get backgroundNightInk => '夜色';
 
+	/// zh: '夜色纸页'
+	String get backgroundNightParchment => '夜色纸页';
+
 	/// zh: '秋色'
 	String get backgroundAutumnAmber => '秋色';
 
@@ -2455,6 +2458,45 @@ class Translations$diary$zh {
 
 	/// zh: '冬霜'
 	String get backgroundWinterFrost => '冬霜';
+
+	/// zh: '棉纸'
+	String get backgroundCottonPaper => '棉纸';
+
+	/// zh: '牛皮纸'
+	String get backgroundKraftPaper => '牛皮纸';
+
+	/// zh: '横线本'
+	String get backgroundRuledNotebook => '横线本';
+
+	/// zh: '方格本'
+	String get backgroundGridNotebook => '方格本';
+
+	/// zh: '点阵本'
+	String get backgroundDottedNotebook => '点阵本';
+
+	/// zh: '书页'
+	String get backgroundBookPage => '书页';
+
+	/// zh: '做旧书页'
+	String get backgroundBookVintage => '做旧书页';
+
+	/// zh: '童话绘本'
+	String get backgroundChildStorybook => '童话绘本';
+
+	/// zh: '婴儿奶白'
+	String get backgroundBabyCream => '婴儿奶白';
+
+	/// zh: '星空'
+	String get backgroundStarryNight => '星空';
+
+	/// zh: '月云'
+	String get backgroundMoonlitClouds => '月云';
+
+	/// zh: '极光'
+	String get backgroundAuroraNight => '极光';
+
+	/// zh: '婴儿粉霞'
+	String get backgroundBabyBlush => '婴儿粉霞';
 }
 
 // Path: editor

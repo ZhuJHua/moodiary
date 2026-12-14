@@ -37,7 +37,21 @@ abstract final class ArticleBackgroundSheet {
         .springBloom => context.l10n.diary.backgroundSpringBloom,
         .summerGlow => context.l10n.diary.backgroundSummerGlow,
         .winterFrost => context.l10n.diary.backgroundWinterFrost,
+        .cottonPaper => context.l10n.diary.backgroundCottonPaper,
+        .kraftPaper => context.l10n.diary.backgroundKraftPaper,
+        .ruledNotebook => context.l10n.diary.backgroundRuledNotebook,
+        .gridNotebook => context.l10n.diary.backgroundGridNotebook,
+        .dottedNotebook => context.l10n.diary.backgroundDottedNotebook,
+        .bookPage => context.l10n.diary.backgroundBookPage,
+        .bookVintage => context.l10n.diary.backgroundBookVintage,
+        .childStorybook => context.l10n.diary.backgroundChildStorybook,
+        .babyCream => context.l10n.diary.backgroundBabyCream,
+        .babyBlush => context.l10n.diary.backgroundBabyBlush,
         .nightInk => context.l10n.diary.backgroundNightInk,
+        .nightParchment => context.l10n.diary.backgroundNightParchment,
+        .starryNight => context.l10n.diary.backgroundStarryNight,
+        .moonlitClouds => context.l10n.diary.backgroundMoonlitClouds,
+        .auroraNight => context.l10n.diary.backgroundAuroraNight,
       };
 }
 
@@ -151,6 +165,9 @@ class _Tile extends StatelessWidget {
               Image(
                 image: image,
                 fit: BoxFit.cover,
+                // 与正文里一致：缩略图也按底部对齐裁切，缩略图里看到的就是
+                // 实际显示的下半部分（文字区域的裁切方向不会「跳」）。
+                alignment: Alignment.bottomCenter,
                 excludeFromSemantics: true,
                 errorBuilder: (context, error, stack) =>
                     ColoredBox(color: colors.fillSubtle),

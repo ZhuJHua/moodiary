@@ -227,8 +227,22 @@
   "backgroundForestTeal": "Forest",
   "backgroundOceanBlue": "Ocean",
   "backgroundNightInk": "Night",
+  "backgroundNightParchment": "Night parchment",
   "backgroundAutumnAmber": "Autumn",
   "backgroundSpringBloom": "Blossom",
   "backgroundSummerGlow": "Summer",
-  "backgroundWinterFrost": "Frost"
+  "backgroundWinterFrost": "Frost",
+  "backgroundCottonPaper": "Cotton",
+  "backgroundKraftPaper": "Kraft",
+  "backgroundRuledNotebook": "Ruled",
+  "backgroundGridNotebook": "Grid",
+  "backgroundDottedNotebook": "Dotted",
+  "backgroundBookPage": "Book page",
+  "backgroundBookVintage": "Aged page",
+  "backgroundChildStorybook": "Storybook",
+  "backgroundBabyCream": "Baby cream",
+  "backgroundStarryNight": "Starlit",
+  "backgroundMoonlitClouds": "Moonlit",
+  "backgroundAuroraNight": "Aurora",
+  "backgroundBabyBlush": "Baby blush"
 }
