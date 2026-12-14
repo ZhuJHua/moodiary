@@ -57,10 +57,8 @@ class EditorToolbar extends StatelessWidget {
         height: 52,
         padding: const .symmetric(horizontal: 6),
         decoration: BoxDecoration(
-          color: colors.surface,
-          border: Border(
-            top: BorderSide(color: colors.outlineVariant, width: 1),
-          ),
+          color: colors.background,
+          border: Border(top: BorderSide(color: colors.divider, width: 1)),
         ),
         child: Row(
           children: [
@@ -108,7 +106,7 @@ class _EdgeFadeScrollState extends State<EdgeFadeScroll> {
 
   @override
   Widget build(BuildContext context) {
-    final solid = context.theme.colors.onSurface;
+    final solid = context.theme.colors.text;
     final clear = solid.withValues(alpha: 0);
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: (n) {

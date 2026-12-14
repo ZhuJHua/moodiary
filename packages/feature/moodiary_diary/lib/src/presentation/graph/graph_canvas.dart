@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'dart:ui' as ui show Vertices;
 
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 import 'package:moodiary_diary/src/presentation/graph/graph_scene.dart';
 import 'package:moodiary_diary/src/presentation/graph/graph_style.dart';
 import 'package:mui/mui.dart';
@@ -529,12 +528,12 @@ class _GraphCanvasState extends State<GraphCanvas>
     _spotShader = RadialGradient(
       center: const Alignment(0, -0.15),
       radius: 0.95,
-      colors: [widget.palette.spotlight, Colors.transparent],
+      colors: [widget.palette.spotlight, MColors.transparent],
     ).createShader(rect);
     _vignetteShader = widget.palette.vignette.a > 0
         ? RadialGradient(
             radius: 0.78,
-            colors: [Colors.transparent, widget.palette.vignette],
+            colors: [MColors.transparent, widget.palette.vignette],
           ).createShader(rect)
         : null;
   }
@@ -542,7 +541,7 @@ class _GraphCanvasState extends State<GraphCanvas>
   @override
   Widget build(BuildContext context) {
     final dir = Directionality.of(context);
-    final template = context.theme.typography.labelSmall.onSurface;
+    final template = context.theme.typography.labelSmall.text;
     final factor = MediaQuery.textScalerOf(context).scale(11) / 11;
     if (_labelColor != widget.palette.label ||
         _labelDir != dir ||
@@ -590,7 +589,7 @@ class _GraphCanvasState extends State<GraphCanvas>
           onScaleEnd: (d) => _startFling(d.velocity.pixelsPerSecond),
           onTapUp: (d) {
             final hit = _hitTest(d.localPosition);
-            if (hit != widget.selected) HapticFeedback.selectionClick();
+            if (hit != widget.selected) MHaptics.selection(context);
             widget.onSelect(hit);
           },
           child: RepaintBoundary(

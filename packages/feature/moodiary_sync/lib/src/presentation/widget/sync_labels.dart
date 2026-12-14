@@ -1,6 +1,13 @@
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_sync/src/application/sync_runner.dart';
 import 'package:moodiary_sync/src/data/model/sync_event.dart';
+import 'package:mui/mui.dart';
+
+Color syncHealthColor(MuiColors colors, SyncHealth health) => switch (health) {
+  .reachable => colors.success.text,
+  .unreachable || .authFailed || .keyConflict => colors.danger.text,
+  .unknown || .notConfigured => colors.border,
+};
 
 String syncTriggerLabel(Translations l10n, SyncTrigger trigger) =>
     switch (trigger) {

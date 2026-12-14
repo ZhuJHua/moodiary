@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_lint/testing.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/i18n/strings.g.dart';
+import 'package:mui/testing.dart';
 
 void main() {
   const delegate = GlobalMuiLocalizations.delegate;
@@ -34,17 +35,12 @@ void main() {
   });
 
   group('取串', () {
-    Widget host(Locale locale, {bool withDelegate = true}) => MaterialApp(
+    Widget host(Locale locale) => MuiTestApp(
       locale: locale,
-      supportedLocales: const [Locale('zh'), Locale('en')],
-      localizationsDelegates: [
-        ...GlobalMaterialLocalizations.delegates,
-        if (withDelegate) delegate,
-      ],
       home: Builder(builder: (context) => Text(context.muiL10n.cancel)),
     );
 
-    testWidgets('跟随 MaterialApp.locale', (tester) async {
+    testWidgets('跟随 MuiTestApp.locale', (tester) async {
       await tester.pumpWidget(host(const Locale('zh')));
       expect(find.text('取消'), findsOneWidget);
 
@@ -54,7 +50,9 @@ void main() {
     });
 
     testWidgets('宿主漏挂 delegate：debug 断言', (tester) async {
-      await tester.pumpWidget(host(const Locale('en'), withDelegate: false));
+      await tester.pumpWidget(
+        Builder(builder: (context) => Text(context.muiL10n.cancel)),
+      );
       expect(tester.takeException(), isA<AssertionError>());
     });
   });

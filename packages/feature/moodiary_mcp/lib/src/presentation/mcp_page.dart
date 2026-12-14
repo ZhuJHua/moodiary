@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
+import 'package:moodiary_components/moodiary_components.dart' show StatusDot;
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -31,6 +32,8 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
   late final McpService _service = ref.read(mcpServiceProvider);
   late final McpKeepAlive _keepAlive = ref.read(mcpKeepAliveProvider);
 
+  bool _enabledBusy = false;
+  bool _lanBusy = false;
   String? _lanHost;
   List<KeepAlivePermissionStatus> _permissions = const [];
 
@@ -60,8 +63,8 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final state = ref.watch(mcpServerStateProvider);
     final lan = ref.watch(kvValueProvider(MoodiaryKVs.mcpAllowLan));
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.app.mcpPageTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.app.mcpPageTitle)),
       body: CustomScrollView(
         slivers: [
           SliverPadding(
@@ -85,16 +88,12 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
     final l10n = context.l10n.app;
     final local = _localUri(state);
     final lanUri = lan ? _lanUri(state) : null;
-    return Container(
-      decoration: BoxDecoration(
-        color: context.theme.colors.surfaceContainerLow,
-        borderRadius: .circular(context.theme.radii.lg),
-      ),
+    return MSurface(
       child: Column(
         crossAxisAlignment: .stretch,
         children: [
           _header(context, state, lan),
-          _hair(context),
+          const MDivider(space: 1, indent: 18, endIndent: 18),
           const Gap(6),
           _addressRow(context, l10n.mcpAddressLocal, local),
           _addressRow(
@@ -107,9 +106,12 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
             padding: const .fromLTRB(12, 6, 12, 12),
             child: SizedBox(
               height: 44,
-              child: FilledButton(
-                onPressed: () => unawaited(_copyConfig(local, lanUri)),
-                child: Text(l10n.mcpCopyConfig),
+              child: Builder(
+                builder: (anchorContext) => MButton(
+                  label: l10n.mcpCopyConfig,
+                  onPressed: () =>
+                      unawaited(_copyConfig(anchorContext, local, lanUri)),
+                ),
               ),
             ),
           ),
@@ -123,9 +125,9 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
     final typography = context.theme.typography;
     final l10n = context.l10n.app;
     final led = switch (state.status) {
-      .running => context.theme.success,
-      .failed => colors.error,
-      .starting || .stopped => colors.outline,
+      .running => colors.success.text,
+      .failed => colors.danger.text,
+      .starting || .stopped => colors.border,
     };
     final title = switch (state.status) {
       .running => l10n.mcpStatusRunning,
@@ -138,71 +140,45 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
       lan ? l10n.mcpAddressLan : l10n.mcpMicroLocal,
       l10n.mcpMicroPort(port: _port(state)),
     ].join(' · ');
-    return Padding(
-      padding: const .fromLTRB(18, 18, 12, 16),
-      child: Row(
+    return MListTile.switchTile(
+      value: ref.watch(kvValueProvider(MoodiaryKVs.mcpEnabled)),
+      busy: _enabledBusy,
+      onChanged: _setEnabled,
+      titleWidget: Column(
         crossAxisAlignment: .start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: .start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        shape: .circle,
-                        color: led,
-                        boxShadow: [
-                          BoxShadow(
-                            color: led.withValues(alpha: 0.6),
-                            blurRadius: 8,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Gap(8),
-                    Expanded(
-                      child: Text(
-                        micro,
-                        maxLines: 1,
-                        overflow: .ellipsis,
-                        style: typography.labelSmall.onSurfaceVariant.copyWith(
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const Gap(6),
-                Text(
-                  title,
-                  style: state.status == .failed
-                      ? typography.headlineSmall.error
-                      : typography.headlineSmall.onSurface,
-                ),
-                if (state.status == .failed && state.failure == .portInUse) ...[
-                  const Gap(4),
-                  Text(
-                    l10n.mcpPortInUse(port: _port(state)),
-                    maxLines: 2,
-                    overflow: .ellipsis,
-                    style: typography.bodySmall.outline,
+          Row(
+            children: [
+              StatusDot(color: led),
+              const Gap(8),
+              Expanded(
+                child: Text(
+                  micro,
+                  maxLines: 1,
+                  overflow: .ellipsis,
+                  style: typography.labelSmall.textMuted.copyWith(
+                    letterSpacing: 0.8,
                   ),
-                ],
-              ],
-            ),
+                ),
+              ),
+            ],
           ),
-          const Gap(4),
-          Padding(
-            padding: const .only(top: 6),
-            child: Switch(
-              value: ref.watch(kvValueProvider(MoodiaryKVs.mcpEnabled)),
-              onChanged: (on) => unawaited(_setEnabled(on)),
-            ),
+          const Gap(6),
+          Text(
+            title,
+            style: state.status == .failed
+                ? typography.headlineSmall.dangerText
+                : typography.headlineSmall.text,
           ),
+          if (state.status == .failed && state.failure == .portInUse) ...[
+            const Gap(4),
+            Text(
+              l10n.mcpPortInUse(port: _port(state)),
+              maxLines: 2,
+              overflow: .ellipsis,
+              style: typography.bodySmall.textMuted,
+            ),
+          ],
         ],
       ),
     );
@@ -226,7 +202,7 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
               children: [
                 Text(
                   label,
-                  style: typography.labelSmall.onSurfaceVariant.copyWith(
+                  style: typography.labelSmall.textMuted.copyWith(
                     letterSpacing: 0.8,
                   ),
                 ),
@@ -236,8 +212,8 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
                   maxLines: 1,
                   overflow: .ellipsis,
                   style: uri == null
-                      ? typography.titleMedium.outline
-                      : typography.titleMedium.emphasized.onSurface.tabular,
+                      ? typography.titleMedium.textMuted
+                      : typography.titleMedium.emphasized.text.tabular,
                 ),
               ],
             ),
@@ -246,12 +222,12 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
             dimension: 48,
             child: uri == null
                 ? null
-                : IconButton(
+                : MIconButton(
                     tooltip: l10n.mcpCopyAddress,
                     icon: Icon(
                       LucideIcons.copy,
                       size: 20,
-                      color: context.theme.colors.onSurfaceVariant,
+                      color: context.theme.colors.textMuted,
                     ),
                     onPressed: () => _copy('$uri', l10n.mcpEndpointCopied),
                   ),
@@ -268,26 +244,27 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
   ) {
     final l10n = context.l10n.app;
     return [
-      SettingSwitchListTile(
+      MListTile.switchTile(
         title: l10n.mcpLanTitle,
-        secondary: const Icon(LucideIcons.wifi),
+        leading: const Icon(LucideIcons.wifi),
         value: lan,
+        busy: _lanBusy,
         onChanged: (on) => unawaited(_setLan(on)),
       ),
-      SettingListTile(
+      MListTile(
         title: l10n.mcpPortTitle,
         leading: const Icon(LucideIcons.plug),
         trailing: _value(context, '${_port(state)}'),
         onTap: () => unawaited(_editPort(state)),
       ),
-      SettingListTile(
+      MListTile(
         title: l10n.mcpTokenTitle,
         leading: const Icon(LucideIcons.key),
         trailing: const Icon(LucideIcons.chevronRight),
         onTap: () => unawaited(_openToken()),
       ),
       if (Platform.isAndroid)
-        SettingListTile(
+        MListTile(
           title: l10n.mcpKeepAlivePermissionTitle,
           leading: const Icon(LucideIcons.batteryCharging),
           trailing: Row(
@@ -303,15 +280,6 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
         ),
     ];
   }
-
-  Widget _hair(BuildContext context) => Padding(
-    padding: const .symmetric(horizontal: 18),
-    child: Divider(
-      height: 1,
-      thickness: 0,
-      color: context.theme.colors.outlineVariant,
-    ),
-  );
 
   int _port(McpServerState state) => state.port ?? McpService.configuredPort;
 
@@ -338,7 +306,7 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
   }
 
   Widget _value(BuildContext context, String text) =>
-      Text(text, style: context.theme.typography.bodyMedium.onSurfaceVariant);
+      Text(text, style: context.theme.typography.bodyMedium.textMuted);
 
   void _copy(String text, String tip) {
     Clipboard.setData(ClipboardData(text: text));
@@ -367,22 +335,25 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
   }
 
   /// With a LAN address the user picks which one the config points at.
-  Future<void> _copyConfig(Uri local, Uri? lan) async {
+  Future<void> _copyConfig(
+    BuildContext anchorContext,
+    Uri local,
+    Uri? lan,
+  ) async {
     final l10n = context.l10n.app;
     var address = local;
     if (lan != null) {
-      final picked = await MSheet.picker<Uri>(
-        context,
-        title: l10n.mcpConfigPickTitle,
-        icon: LucideIcons.clipboardCopy,
-        options: [
-          MSheetOption(
+      final picked = await MMenu.show<Uri>(
+        anchorContext,
+        alignEnd: true,
+        entries: [
+          MMenuEntry(
             value: local,
             label: l10n.mcpAddressLocal,
             subtitle: local.authority,
             icon: LucideIcons.smartphone,
           ),
-          MSheetOption(
+          MMenuEntry(
             value: lan,
             label: l10n.mcpAddressLan,
             subtitle: lan.authority,
@@ -407,6 +378,8 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
   }
 
   Future<void> _setEnabled(bool on) async {
+    if (_enabledBusy) return;
+    setState(() => _enabledBusy = true);
     try {
       if (on) {
         await _service.enable();
@@ -417,21 +390,29 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
       logger.e('切换 MCP 服务失败', error: e, stackTrace: s);
       if (!mounted) return;
       toast.error(message: context.l10n.common.loadFailed);
+    } finally {
+      if (mounted) setState(() => _enabledBusy = false);
     }
   }
 
   Future<void> _setLan(bool lan) async {
-    if (lan) {
-      final confirmed = await MAlert.confirm(
-        context,
-        title: context.l10n.app.mcpLanConfirmTitle,
-        message: context.l10n.app.mcpLanConfirmMessage,
-        confirmLabel: context.l10n.app.mcpLanConfirm,
-      );
-      if (!confirmed || !mounted) return;
+    if (_lanBusy) return;
+    setState(() => _lanBusy = true);
+    try {
+      if (lan) {
+        final confirmed = await MAlert.confirm(
+          context,
+          title: context.l10n.app.mcpLanConfirmTitle,
+          message: context.l10n.app.mcpLanConfirmMessage,
+          confirmLabel: context.l10n.app.mcpLanConfirm,
+        );
+        if (!confirmed || !mounted) return;
+      }
+      await _service.updateConfig(lan: lan);
+      if (mounted) _onStateChanged();
+    } finally {
+      if (mounted) setState(() => _lanBusy = false);
     }
-    await _service.updateConfig(lan: lan);
-    if (mounted) _onStateChanged();
   }
 
   Future<void> _openToken() async {
@@ -446,17 +427,19 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
         icon: LucideIcons.key,
         actions: [
           MAction(label: l10n.mcpTokenRegenerate, value: .regenerate),
-          MAction(label: l10n.mcpCopy, value: .copy, isPrimary: true),
-        ],
-        child: Container(
-          padding: const .all(12),
-          decoration: BoxDecoration(
-            color: context.theme.colors.surfaceContainerHigh,
-            borderRadius: .circular(context.theme.radii.md),
+          MAction(
+            label: l10n.mcpCopy,
+            role: .confirm,
+            value: .copy,
+            isPrimary: true,
           ),
-          child: SelectableText(
+        ],
+        child: MSurface(
+          color: context.theme.colors.fill,
+          padding: const .all(12),
+          child: Text(
             token,
-            style: context.theme.typography.bodyMedium.onSurface.tabular,
+            style: context.theme.typography.bodyMedium.text.tabular,
           ),
         ),
       ),

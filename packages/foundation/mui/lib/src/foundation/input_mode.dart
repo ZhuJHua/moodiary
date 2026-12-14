@@ -1,7 +1,7 @@
 import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform;
+    show TargetPlatform, defaultTargetPlatform, internal;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -50,6 +50,20 @@ class MInputTracker extends ChangeNotifier {
   }
 }
 
+@internal
+bool isEditableTextFocus(BuildContext? focusContext) =>
+    focusContext != null &&
+    (focusContext.widget is EditableText ||
+        focusContext.findAncestorStateOfType<EditableTextState>() != null);
+
+@internal
+void showInputFocus(BuildContext context) {
+  final tracker = context
+      .getInheritedWidgetOfExactType<_InputScopeModel>()
+      ?.tracker;
+  tracker?._update(tracker.pointerKind, true);
+}
+
 enum _InputAspect { pointerKind, focusVisible }
 
 class MInputScope extends StatefulWidget {
@@ -76,6 +90,14 @@ class MInputScope extends StatefulWidget {
         context,
         aspect: _InputAspect.pointerKind,
       )?.pointerKind ??
+      _defaultPointerKind();
+
+  /// Reads the live [MPointerKind] without registering a rebuild dependency.
+  static MPointerKind readPointerKind(BuildContext context) =>
+      context
+          .getInheritedWidgetOfExactType<_InputScopeModel>()
+          ?.tracker
+          .pointerKind ??
       _defaultPointerKind();
 
   @override
@@ -153,16 +175,11 @@ class _MInputScopeState extends State<MInputScope> with WidgetsBindingObserver {
     if (event.viewId == _viewId) _tracker._pointer(event);
   }
 
-  static bool _isEditableTextFocus(BuildContext? focusContext) =>
-      focusContext != null &&
-      (focusContext.widget is EditableText ||
-          focusContext.findAncestorStateOfType<EditableTextState>() != null);
-
   bool _key(KeyEvent event) {
     if (event is KeyDownEvent && _navigationKeys.contains(event.logicalKey)) {
       final focusContext = FocusManager.instance.primaryFocus?.context;
       if (event.logicalKey != LogicalKeyboardKey.tab &&
-          _isEditableTextFocus(focusContext)) {
+          isEditableTextFocus(focusContext)) {
         return false;
       }
       final focusView = focusContext == null

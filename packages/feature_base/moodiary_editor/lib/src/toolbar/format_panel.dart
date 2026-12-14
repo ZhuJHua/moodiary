@@ -22,7 +22,7 @@ class FormatPanel extends StatelessWidget {
       semanticLabel: 'H$level',
       child: MSegmentText(
         'H$level',
-        style: typo.titleMedium.emphasized.onSurface.copyWith(fontSize: size),
+        style: typo.titleMedium.emphasized.text.copyWith(fontSize: size),
       ),
     );
     Widget mark(
@@ -58,10 +58,7 @@ class FormatPanel extends StatelessWidget {
               selected: state.block == .paragraph,
               onTap: () => exec(.setParagraph),
               semanticLabel: t.paragraph,
-              child: MSegmentText(
-                t.paragraph,
-                style: typo.labelLarge.onSurface,
-              ),
+              child: MSegmentText(t.paragraph, style: typo.labelLarge.text),
             ),
             heading(1, 19),
             heading(2, 17),
@@ -225,17 +222,18 @@ class _PanelButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
+    final radius = BorderRadius.circular(context.theme.radii.md);
     return MInkWell(
       onTap: onTap,
-      borderRadius: .circular(context.theme.radii.md),
+      borderRadius: radius,
       child: Container(
         alignment: .center,
-        decoration: BoxDecoration(
-          color: panelGroupColor(context),
-          borderRadius: .circular(context.theme.radii.md),
+        decoration: MuiShape.decoration(
+          color: colors.fill,
+          borderRadius: radius,
         ),
         child: IconTheme.merge(
-          data: IconThemeData(color: colors.onSurface),
+          data: IconThemeData(color: colors.text),
           child: child,
         ),
       ),
@@ -259,7 +257,7 @@ class _IconLabel extends StatelessWidget {
     final typo = context.theme.typography;
     final text = MSegmentText(
       label,
-      style: vertical ? typo.labelSmall.onSurface : typo.labelLarge.onSurface,
+      style: vertical ? typo.labelSmall.text : typo.labelLarge.text,
     );
     return vertical
         ? Column(

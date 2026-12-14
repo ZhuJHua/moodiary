@@ -87,14 +87,17 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
       child: _buildChoices(source, tiandituKey),
       builder: (context, child) =>
           MSheetScaffold<({String keptId, String name})>(
+            icon: LucideIcons.merge,
+            isDestructive: true,
             title: context.l10n.diary.placeMergeSheetTitle,
             subtitle: context.l10n.diary.placeMergeSheetSubtitle(
               count: widget.candidates.length - 1,
             ),
             actions: [
-              MAction(label: context.l10n.common.cancel),
+              MAction(label: context.l10n.common.cancel, role: .cancel),
               MAction(
                 label: context.l10n.diary.placeMerge,
+                role: .confirm,
                 isPrimary: true,
                 value: (keptId: _keptId, name: _finalName),
                 onSubmit: _confirm,
@@ -125,6 +128,7 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
   }
 
   Widget _buildChoices(MapTileSource? source, String tiandituKey) {
+    final colors = context.theme.colors;
     final showMap = mapAvailable(source, tiandituKey);
     final footprints = ref.watch(placeFootprintsProvider).value ?? const {};
     final kept = widget.candidates.firstWhere((place) => place.id == _keptId);
@@ -138,21 +142,30 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
         ],
         MFormSection(context.l10n.diary.placeMergeKeepLabel),
         const SizedBox(height: 6),
-        for (final place in widget.candidates)
-          MSheetOptionTile<String>(
-            option: MSheetOption(
-              value: place.id,
-              leading: PlaceBadge(place: place, size: 32),
-              label: place.name,
-              subtitle: _candidateSubtitle(
-                place,
-                kept,
-                footprints[place.id]?.count ?? 0,
+        MListGroup(
+          children: [
+            for (final place in widget.candidates)
+              MListTile(
+                key: ValueKey('place-merge-candidate-${place.id}'),
+                leading: PlaceBadge(place: place, size: 32),
+                title: place.name,
+                subtitle: _candidateSubtitle(
+                  place,
+                  kept,
+                  footprints[place.id]?.count ?? 0,
+                ),
+                selected: place.id == _keptId,
+                trailing: place.id == _keptId
+                    ? Icon(
+                        LucideIcons.check,
+                        size: 18,
+                        color: colors.accentText,
+                      )
+                    : null,
+                onTap: () => _select(place),
               ),
-            ),
-            selected: place.id == _keptId,
-            onTap: () => _select(place),
-          ),
+          ],
+        ),
       ],
     );
   }
@@ -176,8 +189,8 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
     final theme = context.theme;
     return SizedBox(
       height: 160,
-      child: ClipRRect(
-        borderRadius: .circular(theme.radii.lg),
+      child: MClip(
+        borderRadius: theme.containerBorderRadius(.group),
         child: Stack(
           children: [
             FlutterMap(
@@ -192,7 +205,7 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
                 ),
                 minZoom: 3,
                 maxZoom: 18,
-                backgroundColor: theme.colors.surfaceContainerHighest,
+                backgroundColor: theme.colors.fillSubtle,
                 interactionOptions: const InteractionOptions(
                   flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                 ),

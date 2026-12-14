@@ -1,6 +1,8 @@
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/picker/asset_thumb_image.dart';
 import 'package:moodiary_mobile/app/picker/picker_route.dart';
+import 'package:moodiary_mobile/app/picker/picker_scope.dart';
+import 'package:moodiary_mobile/app/picker/picker_viewer_delegate.dart';
 import 'package:mui/mui.dart';
 import 'package:provider/provider.dart';
 import 'package:wechat_assets_picker/wechat_assets_picker.dart';
@@ -13,12 +15,18 @@ class MoodiaryPickerDelegate
     required super.initialPermission,
     required this.mui,
     required this.recentLabel,
-    super.pickerTheme,
     super.textDelegate,
     super.specialItems,
     super.shouldRevertGrid = false,
   }) : super(
+         themeColor: mui.colors.accent,
          pathNameBuilder: _pathName(recentLabel),
+         viewerPageRouteBuilder: (viewer) {
+           final preview = MoodiaryPickerViewerDelegate.wrap(viewer);
+           return AssetPickerViewerPageRoute(
+             builder: (_) => PickerScope(theme: mui, child: preview),
+           );
+         },
          limitedPermissionOverlayPredicate: (_) => false,
        );
 
@@ -29,6 +37,43 @@ class MoodiaryPickerDelegate
       (path) => path.isAll ? recent : path.name;
 
   MuiThemeData get _t => mui;
+
+  @override
+  late final theme = () {
+    final colors = mui.colors;
+    final canvas = Color.alphaBlend(colors.fill, colors.background);
+    final base = AssetPicker.themeData(
+      colors.accent,
+      light: mui.brightness == Brightness.light,
+    );
+    return base.copyWith(
+      platform: mui.platform,
+      colorScheme: base.colorScheme.copyWith(
+        primary: colors.accent,
+        onPrimary: colors.onAccent,
+        secondary: colors.accent,
+        onSecondary: colors.onAccent,
+        surface: colors.background,
+        onSurface: colors.text,
+        error: colors.danger.text,
+      ),
+      primaryColor: colors.background,
+      canvasColor: canvas,
+      scaffoldBackgroundColor: colors.background,
+      cardColor: colors.background,
+      dividerColor: colors.divider,
+      unselectedWidgetColor: colors.textMuted,
+      focusColor: colors.fillHover,
+      splashColor: colors.text.withValues(alpha: 0.12),
+      iconTheme: IconThemeData(color: colors.text),
+      appBarTheme: base.appBarTheme.copyWith(
+        backgroundColor: colors.background,
+        foregroundColor: colors.text,
+        iconTheme: IconThemeData(color: colors.text),
+      ),
+      bottomAppBarTheme: base.bottomAppBarTheme.copyWith(color: canvas),
+    );
+  }();
 
   static const double _badgeSize = 20;
 
@@ -63,13 +108,13 @@ class MoodiaryPickerDelegate
                       ? l10n.picker.limitedEmptyVideos
                       : l10n.picker.limitedEmptyImages)
                 : textDelegate.emptyList,
-            style: _t.typography.bodyLarge.onSurfaceVariant,
+            style: _t.typography.bodyLarge.textMuted,
             textAlign: .center,
           ),
           if (isPermissionLimited)
-            FilledButton(
+            MButton(
+              label: l10n.picker.limitedManage,
               onPressed: _manageLimited,
-              child: Text(l10n.picker.limitedManage),
             ),
         ],
       ),
@@ -91,7 +136,7 @@ class MoodiaryPickerDelegate
       builder: (context, asset) => Stack(
         fit: .expand,
         children: [
-          ColoredBox(color: _t.colors.surfaceContainerHighest),
+          ColoredBox(color: _t.colors.fill),
           RepaintBoundary(
             child: Image(
               image: AssetThumbImage(
@@ -105,7 +150,7 @@ class MoodiaryPickerDelegate
                 child: Icon(
                   LucideIcons.imageOff,
                   size: 20,
-                  color: _t.colors.outline,
+                  color: _t.colors.textMuted,
                 ),
               ),
             ),
@@ -146,22 +191,25 @@ class MoodiaryPickerDelegate
           decoration: BoxDecoration(
             shape: .circle,
             color: selected
-                ? _t.colors.primary
+                ? _t.colors.accent
                 : _t.colors.scrim.withValues(alpha: 0.26),
             border: selected
                 ? null
-                : .all(color: _t.onMedia.withValues(alpha: 0.92), width: 1.4),
+                : .all(
+                    color: _t.colors.onMedia.withValues(alpha: 0.92),
+                    width: 1.4,
+                  ),
           ),
           child: selected
               ? (isSingleAssetMode
                     ? Icon(
                         LucideIcons.check,
                         size: 13,
-                        color: _t.colors.onPrimary,
+                        color: _t.colors.onAccent,
                       )
                     : Text(
                         '$order',
-                        style: _t.typography.labelSmall.emphasized.onPrimary,
+                        style: _t.typography.labelSmall.emphasized.onAccent,
                         maxLines: 1,
                       ))
               : null,
@@ -175,7 +223,7 @@ class MoodiaryPickerDelegate
             label: selected
                 ? context.l10n.picker.a11yUnselect
                 : context.l10n.picker.a11ySelect,
-            child: ExpandTapWidget(
+            child: MHitTarget(
               onTap: () => selectAsset(context, asset, index, selected),
               tapPadding: const .only(left: 24, bottom: 24, top: 4, right: 4),
               child: inner,
@@ -205,7 +253,7 @@ class MoodiaryPickerDelegate
         ),
         child: Row(
           children: [
-            Icon(LucideIcons.video, size: 13, color: _t.onMedia),
+            Icon(LucideIcons.video, size: 13, color: _t.colors.onMedia),
             const Spacer(),
             Text(
               formatAssetDuration(Duration(seconds: asset.duration)),
@@ -222,7 +270,7 @@ class MoodiaryPickerDelegate
   Widget backButton(BuildContext context) {
     return Padding(
       padding: const .symmetric(vertical: 4),
-      child: IconButton(
+      child: MIconButton(
         onPressed: () => Navigator.maybeOf(context)?.maybePop(),
         tooltip: context.muiL10n.cancel,
         icon: const Icon(LucideIcons.x),
@@ -251,7 +299,7 @@ class MoodiaryPickerDelegate
             padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
             decoration: ShapeDecoration(
               shape: const StadiumBorder(),
-              color: _t.colors.surfaceContainerHigh,
+              color: _t.colors.fill,
             ),
             child:
                 Selector<
@@ -278,8 +326,7 @@ class MoodiaryPickerDelegate
                           Flexible(
                             child: Text(
                               name,
-                              style:
-                                  _t.typography.labelLarge.emphasized.onSurface,
+                              style: _t.typography.labelLarge.emphasized.text,
                               maxLines: 1,
                               overflow: .ellipsis,
                             ),
@@ -298,7 +345,7 @@ class MoodiaryPickerDelegate
                     child: Icon(
                       LucideIcons.chevronDown,
                       size: 20,
-                      color: _t.colors.onSurfaceVariant,
+                      color: _t.colors.textMuted,
                     ),
                   ),
                 ),
@@ -345,18 +392,18 @@ class MoodiaryPickerDelegate
                     height: 48,
                     child: data != null
                         ? Image.memory(data, fit: .cover)
-                        : ColoredBox(color: _t.colors.surfaceContainerHighest),
+                        : ColoredBox(color: _t.colors.fill),
                   ),
                   Expanded(
                     child: Text.rich(
                       TextSpan(
                         text: name,
-                        style: _t.typography.bodyLarge.onSurface,
+                        style: _t.typography.bodyLarge.text,
                         children: [
                           if (count != null)
                             TextSpan(
                               text: '  $count',
-                              style: _t.typography.labelSmall.onSurfaceVariant,
+                              style: _t.typography.labelSmall.textMuted,
                             ),
                         ],
                       ),
@@ -365,7 +412,11 @@ class MoodiaryPickerDelegate
                     ),
                   ),
                   if (selected)
-                    Icon(LucideIcons.check, color: _t.colors.primary, size: 20),
+                    Icon(
+                      LucideIcons.check,
+                      color: _t.colors.accentText,
+                      size: 20,
+                    ),
                 ],
               ),
             ),
@@ -382,19 +433,17 @@ class MoodiaryPickerDelegate
         final enabled =
             p.isSelectedNotEmpty || p.previousSelectedAssets.isNotEmpty;
         final l10n = context.l10n;
-        return FilledButton(
-          style: MButtonSize.small.style(context),
+        return MButton(
+          size: .sm,
+          label: p.isSelectedNotEmpty && !isSingleAssetMode
+              ? l10n.picker.doneCount(
+                  count: p.selectedAssets.length,
+                  max: p.maxAssets,
+                )
+              : l10n.picker.done,
           onPressed: enabled
               ? () => Navigator.maybeOf(context)?.maybePop(p.selectedAssets)
               : null,
-          child: Text(
-            p.isSelectedNotEmpty && !isSingleAssetMode
-                ? l10n.picker.doneCount(
-                    count: p.selectedAssets.length,
-                    max: p.maxAssets,
-                  )
-                : l10n.picker.done,
-          ),
         );
       },
     );
@@ -412,29 +461,25 @@ class MoodiaryPickerDelegate
         padding: const EdgeInsets.symmetric(horizontal: 14)
             .add(EdgeInsets.only(bottom: bottomPadding)),
         height: permissionLimitedBarHeight + bottomPadding,
-        color: _t.colors.surfaceContainerHigh,
+        color: _t.colors.fillSubtle,
         child: Row(
           spacing: 10,
           children: [
-            Icon(
-              LucideIcons.triangleAlert,
-              size: 18,
-              color: _t.colors.tertiary,
-            ),
+            Icon(LucideIcons.triangleAlert, size: 18, color: _t.warning),
             Expanded(
               child: Text(
                 l10n.picker.limitedTip,
-                style: _t.typography.bodySmall.onSurfaceVariant,
+                style: _t.typography.bodySmall.textMuted,
               ),
             ),
             Text(
               l10n.picker.limitedManage,
-              style: _t.typography.labelMedium.emphasized.primary,
+              style: _t.typography.labelMedium.emphasized.accentText,
             ),
             Icon(
               LucideIcons.chevronRight,
               size: 16,
-              color: _t.colors.onSurfaceVariant,
+              color: _t.colors.textMuted,
             ),
           ],
         ),

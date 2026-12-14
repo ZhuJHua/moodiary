@@ -166,8 +166,8 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
   Widget build(BuildContext context) {
     final type = widget.type;
     if (type == null) {
-      return Scaffold(
-        appBar: AppBar(),
+      return MScaffold(
+        appBar: const MAppBar(),
         body: Center(child: Text(widget.name)),
       );
     }
@@ -205,8 +205,8 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
     return _DetailScaffold(
       share: (anchor) => _shareFrom(anchor, title),
       icon: _audio
-          ? Icon(LucideIcons.music, size: 48, color: colors.onSurfaceVariant)
-          : FileTypeIcon(extension, size: 64, color: colors.onSurfaceVariant),
+          ? Icon(LucideIcons.music, size: 48, color: colors.textMuted)
+          : FileTypeIcon(extension, size: 64, color: colors.textMuted),
       title: title,
       rename: () => _rename(context, ref, type, widget.name, label),
       meta: meta,
@@ -218,11 +218,10 @@ class _MediaDetailPageState extends ConsumerState<MediaDetailPage> {
             )
           : SizedBox(
               width: 220,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+              child: MButton(
+                label: context.l10n.media.openWith,
                 onPressed: () => _open(title),
                 icon: const Icon(LucideIcons.externalLink),
-                label: Text(context.l10n.media.openWith, textAlign: .center),
               ),
             ),
     );
@@ -256,10 +255,10 @@ class _DetailScaffold extends StatelessWidget {
           width: 120,
           height: 120,
           alignment: .center,
-          decoration: BoxDecoration(
-            color: colors.surfaceContainer,
-            border: Border.all(color: colors.outlineVariant),
-            borderRadius: AppBorderRadius.xLargeBorderRadius,
+          decoration: MuiShape.decoration(
+            color: colors.fill,
+            side: BorderSide(color: colors.divider),
+            borderRadius: context.theme.containerBorderRadius(.modal),
           ),
           child: icon,
         ),
@@ -270,7 +269,8 @@ class _DetailScaffold extends StatelessWidget {
           excludeSemantics: true,
           onTap: rename,
           child: MInkWell(
-            borderRadius: AppBorderRadius.mediumBorderRadius,
+            semanticButton: false,
+            borderRadius: .circular(context.theme.radii.sm),
             onTap: rename,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -284,19 +284,15 @@ class _DetailScaffold extends StatelessWidget {
                       maxLines: 2,
                       overflow: .ellipsis,
                       textAlign: .center,
-                      style: context
-                          .theme
-                          .typography
-                          .titleLarge
-                          .emphasized
-                          .onSurface,
+                      style:
+                          context.theme.typography.titleLarge.emphasized.text,
                     ),
                   ),
                   const SizedBox(width: 8),
                   Icon(
                     LucideIcons.pencilLine,
                     size: 16,
-                    color: colors.onSurfaceVariant,
+                    color: colors.textMuted,
                   ),
                 ],
               ),
@@ -306,7 +302,7 @@ class _DetailScaffold extends StatelessWidget {
         Text(
           meta,
           textAlign: .center,
-          style: context.theme.typography.bodyMedium.onSurfaceVariant.tabular,
+          style: context.theme.typography.bodyMedium.textMuted.tabular,
         ),
         const SizedBox(height: 32),
         const Spacer(flex: 3),
@@ -314,11 +310,11 @@ class _DetailScaffold extends StatelessWidget {
         const Spacer(),
       ],
     );
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         actions: [
           Builder(
-            builder: (anchor) => IconButton(
+            builder: (anchor) => MIconButton(
               icon: const Icon(LucideIcons.share2),
               tooltip: context.l10n.share.share,
               onPressed: () => share(anchor),
@@ -455,7 +451,7 @@ class _AudioActionState extends State<_AudioAction>
             0.0,
             1.0,
           );
-    final style = context.theme.typography.labelMedium.onSurfaceVariant.tabular;
+    final style = context.theme.typography.labelMedium.textMuted.tabular;
     return Column(
       mainAxisSize: .min,
       children: [
@@ -464,25 +460,25 @@ class _AudioActionState extends State<_AudioAction>
             Text(TimeFormat.mediaDuration(progress.position), style: style),
             const SizedBox(width: 12),
             Expanded(
-              child: MAudioScrubBar(fraction: fraction, onSeek: _enqueue),
+              child: MAudioScrubBar(
+                fraction: fraction,
+                duration: total,
+                onSeek: _enqueue,
+              ),
             ),
             const SizedBox(width: 12),
             Text(TimeFormat.mediaDuration(total), style: style),
           ],
         ),
         const SizedBox(height: 8),
-        IconButton.filled(
-          style: IconButton.styleFrom(
-            fixedSize: const Size.square(64),
-            shape: const CircleBorder(),
-          ),
+        MIconButton(
+          tone: .filled,
+          diameter: 64,
+          shape: .circle,
           tooltip: progress.playing
               ? context.l10n.ui.pause
               : context.l10n.ui.play,
-          icon: Icon(
-            progress.playing ? LucideIcons.pause : LucideIcons.play,
-            color: context.theme.colors.onPrimary,
-          ),
+          icon: Icon(progress.playing ? LucideIcons.pause : LucideIcons.play),
           onPressed: () => _enqueue(),
         ),
       ],

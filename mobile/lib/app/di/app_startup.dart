@@ -43,6 +43,9 @@ Future<void> appStartup(Ref ref) async {
       secureKv: secureKv,
     );
     KVStore.install(kv);
+    if (!MmkvKVStorage.legacyMigrationPending) {
+      VersionMigrator.migrateThemeAccent(kv);
+    }
     await AppLockPin.load();
     await _initLocaleSafely();
 
@@ -92,7 +95,7 @@ Future<void> _initLocaleSafely() async {
 
 Future<void> _initTheme(Ref ref) async {
   final settings = ref.read(appSettingsControllerProvider.notifier);
-  final mode = ThemeMode.values[MoodiaryKVs.themeMode.get()!];
+  final mode = themeModeFromIndex(MoodiaryKVs.themeMode.get());
   final builder = ref.read(themeBuilderProvider);
   try {
     final font = await ref.read(fontRepositoryProvider).getActiveFont();
@@ -121,7 +124,7 @@ void _configureSystemUi() {
   unawaited(SystemChrome.setEnabledSystemUIMode(.edgeToEdge));
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
-      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarColor: MColors.transparent,
       systemNavigationBarContrastEnforced: false,
     ),
   );

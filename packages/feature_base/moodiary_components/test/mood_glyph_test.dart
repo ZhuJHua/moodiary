@@ -146,7 +146,7 @@ void main() {
       fill,
       MoodPalette.classic.color(
         .awful,
-        buildMuiTheme(brightness: .light).colorScheme,
+        buildMuiTheme(brightness: .light).colors,
       ),
     );
     MoodiaryKVs.moodPalette.set('blueOrange');
@@ -155,14 +155,14 @@ void main() {
       fill,
       MoodPalette.blueOrange.color(
         .awful,
-        buildMuiTheme(brightness: .light).colorScheme,
+        buildMuiTheme(brightness: .light).colors,
       ),
     );
     expect(
       on,
       MoodPalette.blueOrange.onColor(
         .awful,
-        buildMuiTheme(brightness: .light).colorScheme,
+        buildMuiTheme(brightness: .light).colors,
       ),
     );
     brightness.value = .dark;
@@ -171,14 +171,14 @@ void main() {
       fill,
       MoodPalette.blueOrange.color(
         .awful,
-        buildMuiTheme(brightness: .dark).colorScheme,
+        buildMuiTheme(brightness: .dark).colors,
       ),
     );
     expect(
       on,
       MoodPalette.blueOrange.onColor(
         .awful,
-        buildMuiTheme(brightness: .dark).colorScheme,
+        buildMuiTheme(brightness: .dark).colors,
       ),
     );
   });

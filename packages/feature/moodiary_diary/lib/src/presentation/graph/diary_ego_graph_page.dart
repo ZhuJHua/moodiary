@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:fast_core/graph.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
@@ -143,7 +142,7 @@ class _DiaryEgoGraphPageState extends ConsumerState<DiaryEgoGraphPage>
 
   void _setCenter(String id) {
     if (id == _centerId) return;
-    HapticFeedback.selectionClick();
+    MHaptics.selection(context);
     setState(() {
       _centers.add(id);
       _selected = null;
@@ -191,9 +190,12 @@ class _DiaryEgoGraphPageState extends ConsumerState<DiaryEgoGraphPage>
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _popCenter();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
+      child: MScaffold(
+        appBar: MAppBar(
+          leading: MIconButton(
+            tooltip: _centers.length > 1
+                ? l10n.diary.goBack
+                : l10n.common.close,
             icon: Icon(
               _centers.length > 1 ? LucideIcons.arrowLeft : LucideIcons.x,
             ),
@@ -209,7 +211,7 @@ class _DiaryEgoGraphPageState extends ConsumerState<DiaryEgoGraphPage>
               return Center(
                 child: Text(
                   l10n.diary.graphNoLocalLinks,
-                  style: theme.typography.bodyMedium.onSurfaceVariant,
+                  style: theme.typography.bodyMedium.textMuted,
                 ),
               );
             }
@@ -219,7 +221,7 @@ class _DiaryEgoGraphPageState extends ConsumerState<DiaryEgoGraphPage>
               return Center(
                 child: Text(
                   l10n.diary.graphNoLocalLinks,
-                  style: theme.typography.bodyMedium.onSurfaceVariant,
+                  style: theme.typography.bodyMedium.textMuted,
                 ),
               );
             }
@@ -286,13 +288,13 @@ class _DiaryEgoGraphPageState extends ConsumerState<DiaryEgoGraphPage>
             mainAxisAlignment: .spaceBetween,
             children: [
               _Legend(
-                color: cs.tertiary,
+                color: cs.chartIncoming,
                 label: l10n.diary.graphIncomingCount(
                   count: _countAtCenter(scene, out: false),
                 ),
               ),
               _Legend(
-                color: cs.primary,
+                color: cs.chartOutgoing,
                 label: l10n.diary.graphOutgoingCount(
                   count: _countAtCenter(scene, out: true),
                 ),
@@ -309,14 +311,13 @@ class _DiaryEgoGraphPageState extends ConsumerState<DiaryEgoGraphPage>
               scale: _canvas.userMoved ? 1 : 0,
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOut,
-              child: FloatingActionButton.small(
+              child: MFab(
+                size: .small,
                 heroTag: null,
                 tooltip: l10n.diary.graphBackToCenter,
-                elevation: 2,
-                backgroundColor: cs.surfaceContainerHigh,
-                foregroundColor: cs.onSurfaceVariant,
+                tone: .surface,
                 onPressed: _canvas.fit,
-                child: const Icon(LucideIcons.focus),
+                icon: const Icon(LucideIcons.focus),
               ),
             ),
           ),
@@ -363,9 +364,9 @@ class _Legend extends StatelessWidget {
     return Container(
       height: 26,
       padding: const .symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: theme.colors.surfaceContainerHigh.withValues(alpha: 0.85),
-        borderRadius: .circular(13),
+      decoration: ShapeDecoration(
+        color: theme.colors.fillSubtle.withValues(alpha: 0.85),
+        shape: const StadiumBorder(),
       ),
       child: Row(
         mainAxisSize: .min,
@@ -376,7 +377,7 @@ class _Legend extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: .circle),
           ),
           const SizedBox(width: 6),
-          Text(label, style: theme.typography.labelSmall.onSurfaceVariant),
+          Text(label, style: theme.typography.labelSmall.textMuted),
         ],
       ),
     );

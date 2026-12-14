@@ -44,12 +44,12 @@ class CategoryPickerSheet extends ConsumerWidget {
     }
     return async.buildLoading(
       data: (categories) {
-        final options = <MSheetOption<Category?>>[];
+        final options = <MetaPickerOption<Category?>>[];
         Category? selected;
         for (final category in <Category?>[null, ...categories]) {
           if (category?.id == currentCategoryId) selected = category;
           options.add(
-            MSheetOption(
+            MetaPickerOption(
               value: category,
               label: category?.categoryName ?? context.l10n.editor.noCategory,
               leading: Container(
@@ -65,7 +65,7 @@ class CategoryPickerSheet extends ConsumerWidget {
                         ),
                   border: category == null
                       ? Border.all(
-                          color: context.theme.colors.outline,
+                          color: context.theme.colors.border,
                           width: 1.4,
                         )
                       : null,

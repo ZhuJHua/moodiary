@@ -1,320 +1,297 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_color_utilities/material_color_utilities.dart' as mcu;
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/color/radix_scales.dart';
 
-Map<String, int> _structuralOf(ColorScheme s) => {
-  'surface': s.surface.toARGB32(),
-  'surfaceBright': s.surfaceBright.toARGB32(),
-  'surfaceDim': s.surfaceDim.toARGB32(),
-  'surfaceContainerLowest': s.surfaceContainerLowest.toARGB32(),
-  'surfaceContainerLow': s.surfaceContainerLow.toARGB32(),
-  'surfaceContainer': s.surfaceContainer.toARGB32(),
-  'surfaceContainerHigh': s.surfaceContainerHigh.toARGB32(),
-  'surfaceContainerHighest': s.surfaceContainerHighest.toARGB32(),
-  'onSurface': s.onSurface.toARGB32(),
-  'onSurfaceVariant': s.onSurfaceVariant.toARGB32(),
-  'outline': s.outline.toARGB32(),
-  'outlineVariant': s.outlineVariant.toARGB32(),
-  'inverseSurface': s.inverseSurface.toARGB32(),
-  'onInverseSurface': s.onInverseSurface.toARGB32(),
-};
+import 'support/contrast.dart';
 
-bool _isGray(Color color) {
-  final argb = color.toARGB32();
-  final r = (argb >> 16) & 0xFF;
-  final g = (argb >> 8) & 0xFF;
-  final b = argb & 0xFF;
-  return r == g && g == b;
+double _ratio(MuiColors c, Color fg, Color surface) {
+  final base = Color.alphaBlend(surface, c.background);
+  return contrastRatio(Color.alphaBlend(fg, base).toARGB32(), base.toARGB32());
 }
 
 void main() {
-  test('harmonize uses Blend with the primary and leaves low chroma alone', () {
-    const fill = Color(0xFFD4382F);
-    for (final brightness in Brightness.values) {
-      final neutral = buildMuiTheme(brightness: brightness).colorScheme;
-      expect(neutral.harmonize(fill), fill);
-      final muted = neutral.copyWith(
-        primary: Color(mcu.Hct.from(240, 4, 40).toInt()),
-      );
-      expect(mcu.Hct.fromInt(muted.primary.toARGB32()).chroma, lessThan(6));
-      expect(muted.harmonize(fill), fill);
-      for (final seed in [
-        0xFF2E59A7,
-        0xFF6B7A3A,
-        0xFFB33C86,
-        0xFF6750A4,
-        0xFF00897B,
-      ]) {
-        final colors = buildMuiTheme(
-          brightness: brightness,
-          accent: MuiAccent.seeded(Color(seed)),
-        ).colorScheme;
-        expect(
-          colors.harmonize(fill),
-          Color(
-            mcu.Blend.harmonize(fill.toARGB32(), colors.primary.toARGB32()),
-          ),
-        );
-      }
-    }
-  });
-
   group('resolveColorScheme', () {
-    for (final brightness in Brightness.values) {
-      final neutral = resolveColorScheme(brightness, const MuiAccent.neutral());
-
-      test('$brightness 无彩档除 error 家族外全部是灰', () {
-        final chromatic = {
-          neutral.error.toARGB32(),
-          neutral.onError.toARGB32(),
-          neutral.errorContainer.toARGB32(),
-          neutral.onErrorContainer.toARGB32(),
-        };
-        for (final entry in _structuralOf(neutral).entries) {
-          expect(
-            _isGray(Color(entry.value)),
-            isTrue,
-            reason: '${entry.key} 不是灰',
-          );
-        }
-        expect(_isGray(neutral.primary), isTrue);
-        expect(_isGray(neutral.secondary), isTrue);
-        expect(_isGray(neutral.tertiary), isTrue);
-        final cursor = buildMuiTheme(brightness: brightness)
-            .textSelectionTheme
-            .cursorColor!;
-        expect(_isGray(cursor), isTrue);
-        expect(chromatic.length, greaterThan(1));
-      });
-
-      test('$brightness 强调色确实改变了 primary', () {
-        final accented = resolveColorScheme(
-          brightness,
-          const MuiAccent.seeded(Color(0xFF2E59A7)),
+    test(
+      'defaults to gray and differentiates monochrome vs colored accents',
+      () {
+        expect(
+          MuiAccent.values.map((a) => a.name),
+          radixAccents.map((s) => s.name),
         );
-        expect(accented.primary.toARGB32(), isNot(neutral.primary.toARGB32()));
-        expect(_isGray(accented.primary), isFalse);
-      });
-
-      test('$brightness ring 与 selection 有定义且 selection 半透明', () {
-        for (final accent in [
-          const MuiAccent.neutral(),
-          const MuiAccent.seeded(Color(0xFF2E59A7)),
-        ]) {
-          final t = buildMuiTheme(brightness: brightness, accent: accent);
-          expect(t.textSelectionTheme.cursorColor!.a, 1.0, reason: '光标必须不透明');
+        for (final b in Brightness.values) {
+          final gray = resolveColorScheme(b, .gray);
+          final blue = resolveColorScheme(b, .blue);
+          final blueHc = resolveColorScheme(b, .blue, contrastLevel: 1);
+          expect(buildMuiTheme(brightness: b).colors, gray);
+          expect((gray.accentSoft, gray.accentText), (gray.fill, gray.text));
           expect(
-            t.textSelectionTheme.selectionColor!.a,
-            lessThan(1.0),
-            reason: '选中底色必须半透明',
+            (gray.chipSelected, gray.onChipSelected),
+            (gray.accent, gray.onAccent),
           );
-        }
-      });
-    }
-
-    group('有彩档（系统与自定义共用）', () {
-      const seed = Color(0xFF2E59A7);
-
-      mcu.TonalPalette primaryPaletteOf(Brightness brightness) =>
-          mcu.SchemeTonalSpot(
-            sourceColorHct: mcu.Hct.fromInt(seed.toARGB32()),
-            isDark: brightness == Brightness.dark,
-            contrastLevel: 0,
-          ).primaryPalette;
-
-      test('on*Container 走 Tone 30/90，不是 legacy 的 Tone 10', () {
-        for (final brightness in Brightness.values) {
-          final scheme = resolveColorScheme(
-            brightness,
-            const MuiAccent.seeded(seed),
-          );
-          final palette = primaryPaletteOf(brightness);
-          final legacyTone = palette.get(brightness == .dark ? 90 : 10);
-          final modernTone = palette.get(brightness == .dark ? 90 : 30);
           expect(
-            scheme.onPrimaryContainer.toARGB32(),
-            modernTone,
-            reason: '$brightness 的 onPrimaryContainer 不是 tone 30/90',
+            (blue.chipSelected, blue.onChipSelected),
+            (blue.accentSoft, blue.onAccentSoft),
           );
-          if (brightness == .light) {
-            expect(scheme.onPrimaryContainer.toARGB32(), isNot(legacyTone));
+          expect(
+            gray.accentPressed,
+            isNot(anyOf(gray.accent, gray.accentHover)),
+          );
+          expect(blue.fillSubtle, isNot(gray.fillSubtle));
+          expect(
+            (gray.switchThumb, blue.switchThumb, blueHc.switchThumb),
+            (
+              b == Brightness.dark ? gray.onAccent : MColors.white,
+              MColors.white,
+              b == Brightness.dark ? blueHc.onAccent : MColors.white,
+            ),
+          );
+          for (final s in MuiStatus.values) {
+            expect(blue.status(s), gray.status(s));
           }
         }
-      });
+      },
+    );
 
-      test('结构性角色跟着种子染色，不套用灰阶', () {
-        for (final brightness in Brightness.values) {
-          final scheme = resolveColorScheme(
-            brightness,
-            const MuiAccent.seeded(seed),
-          );
-          expect(
-            _structuralOf(scheme),
-            isNot(
-              _structuralOf(
-                resolveColorScheme(brightness, const MuiAccent.neutral()),
-              ),
-            ),
-            reason: '有彩档的表面色不该等于无彩档',
-          );
-          expect(_isGray(scheme.surface), isFalse, reason: 'surface 应带色相');
-          expect(_isGray(scheme.tertiary), isFalse, reason: 'tertiary 应带色相');
-          expect(scheme.surfaceTint, scheme.primary, reason: '高程染色应为 primary');
+    test(
+      'meets contrast invariants across all presets, brightnesses, and levels',
+      () {
+        for (final b in Brightness.values) {
+          for (final accent in MuiAccent.values) {
+            for (final level in [0.0, 0.5, 1.0]) {
+              final c = resolveColorScheme(b, accent, contrastLevel: level);
+              final hc = level >= 0.5 || accent == .gray;
+              for (final bg in [
+                c.background,
+                c.fillSubtle,
+                c.fill,
+                c.fillHover,
+                c.fillPressed,
+                c.raised,
+                c.overlay,
+              ]) {
+                expect(_ratio(c, c.text, bg), greaterThanOrEqualTo(7));
+              }
+              expect(
+                _ratio(c, c.onSelected, c.selected),
+                greaterThanOrEqualTo(7),
+              );
+              expect(
+                _ratio(c, c.onAccent, c.accent),
+                greaterThanOrEqualTo(hc ? 7 : 2.9),
+              );
+              expect(
+                _ratio(c, c.onAccentSoft, c.accentSoft),
+                greaterThanOrEqualTo(level == 1.0 || accent == .gray ? 7 : 3.9),
+              );
+              expect(
+                _ratio(c, c.accentText, c.background),
+                greaterThanOrEqualTo(4.5),
+              );
+              for (final status in MuiStatus.values) {
+                final s = c.status(status);
+                expect(
+                  _ratio(c, s.onSolid, s.solid),
+                  greaterThanOrEqualTo(level >= 0.5 ? 7 : 3),
+                );
+                expect(
+                  _ratio(c, s.onSubtle, s.subtle),
+                  greaterThanOrEqualTo(level == 1.0 ? 7 : 4.2),
+                );
+              }
+            }
+            final lo = resolveColorScheme(b, accent);
+            final hi = resolveColorScheme(b, accent, contrastLevel: 1);
+            expect(
+              _ratio(lo, hi.textMuted, lo.background),
+              greaterThan(_ratio(lo, lo.textMuted, lo.background)),
+            );
+            expect(
+              _ratio(lo, hi.border, lo.background),
+              greaterThan(_ratio(lo, lo.border, lo.background)),
+            );
+          }
         }
-      });
-    });
+      },
+    );
   });
 
-  group('值语义', () {
-    test('带 Map 字段（wghtAxis）仍然相等', () {
+  group('MuiThemeData value semantics and lerp', () {
+    test('equality covers fonts, tokens, and color copyWith', () {
       const font = MuiFontConfig(family: 'X', wghtAxis: {'Bold': 650});
-      final a = buildMuiTheme(brightness: Brightness.light, font: font);
-      final b = buildMuiTheme(brightness: Brightness.light, font: font);
+      final a = buildMuiTheme(brightness: .light, font: font);
+      final b = buildMuiTheme(brightness: .light, font: font);
       expect(a, b);
       expect(a.hashCode, b.hashCode);
-    });
 
-    test('任一 token 变化都会打破相等', () {
-      final base = buildMuiTheme(brightness: Brightness.light);
-      expect(base, isNot(buildMuiTheme(brightness: Brightness.dark)));
-      for (final variant in [
+      final base = buildMuiTheme(brightness: .light);
+      for (final other in [
+        buildMuiTheme(brightness: .dark),
+        buildMuiTheme(brightness: .light, radii: const MuiRadii(lg: 20)),
+        buildMuiTheme(brightness: .light, spacing: const MuiSpacing(xs: 5)),
+        buildMuiTheme(brightness: .light, borders: const MuiBorders(ring: 2)),
         buildMuiTheme(
-          brightness: Brightness.light,
-          radii: const MuiRadii(lg: 20),
-        ),
-        buildMuiTheme(
-          brightness: Brightness.light,
-          spacing: const MuiSpacing(xs: 5),
-        ),
-        buildMuiTheme(
-          brightness: Brightness.light,
-          borders: const MuiBorders(ring: 2),
-        ),
-        buildMuiTheme(
-          brightness: Brightness.light,
+          brightness: .light,
           states: const MuiStateTokens(hoverOpacity: 0.2),
         ),
       ]) {
-        expect(base, isNot(variant));
+        expect(base, isNot(other));
       }
+
+      final c = resolveColorScheme(.light, .blue);
+      final tinted = c.copyWith(fillTint: MColors.black);
+      expect(tinted, isNot(c));
+      expect(tinted.copyWith(), tinted);
+      expect(
+        MuiColors.lerp(c, tinted, .5).fillTint,
+        Color.lerp(c.fillTint, MColors.black, .5),
+      );
     });
 
-    test('MuiTokens 深浅两档都挂上了 —— 否则 ThemeData.lerp 不插值', () {
-      final light = buildMuiTheme(brightness: Brightness.light);
-      final dark = buildMuiTheme(brightness: Brightness.dark);
-      expect(light.extension<MuiTokens>(), isNotNull);
-      expect(dark.extension<MuiTokens>(), isNotNull);
-
-      final mid = ThemeData.lerp(light, dark, 0.5);
-      expect(mid.extension<MuiTokens>(), isNotNull);
-      expect(mid.colorScheme.surface, isNot(light.colorScheme.surface));
-      expect(mid.colorScheme.surface, isNot(dark.colorScheme.surface));
-    });
-
-    test('第三方自建 ThemeData 取到兜底 token，不抛', () {
-      final view = MuiTheme.viewOf(ThemeData(brightness: Brightness.light));
-      expect(view.radii.md, const MuiRadii().md);
-      expect(view.onMedia, const Color(0xFFFFFFFF));
-      expect(view.typography.bodyMedium.onSurface.fontSize, isNotNull);
-    });
+    test(
+      'lerp blends colors and shadows and switches discrete fields at 0.5',
+      () {
+        final light = buildMuiTheme(brightness: .light);
+        final dark = buildMuiTheme(
+          brightness: .dark,
+          density: const MuiDensity.pointer(),
+          onMedia: MColors.black,
+        );
+        expect(MuiThemeData.lerp(light, dark, 0), same(light));
+        expect(MuiThemeData.lerp(light, dark, 1), same(dark));
+        for (final t in [0.25, 0.5, 0.75]) {
+          final mid = MuiThemeData.lerp(light, dark, t);
+          expect(mid.brightness, t < 0.5 ? light.brightness : dark.brightness);
+          expect(mid.density, t < 0.5 ? light.density : dark.density);
+          expect(
+            mid.colors.background,
+            Color.lerp(light.colors.background, dark.colors.background, t),
+          );
+          expect(
+            mid.typography.bodyMedium.onMedia.color,
+            Color.lerp(light.colors.onMedia, dark.colors.onMedia, t),
+          );
+          expect(
+            mid.elevations.high,
+            BoxShadow.lerpList(light.elevations.high, dark.elevations.high, t),
+          );
+          expect(
+            mid.status(.danger),
+            MuiStatusColors.lerp(
+              light.status(.danger),
+              dark.status(.danger),
+              t,
+            ),
+          );
+        }
+      },
+    );
   });
 
   group('MuiTypography', () {
-    MuiTypography typo({MuiFontConfig font = const MuiFontConfig()}) =>
-        MuiTheme.viewOf(buildMuiTheme(brightness: Brightness.light, font: font))
-            .typography;
+    MuiTypography typo([MuiFontConfig font = const MuiFontConfig()]) =>
+        buildMuiTheme(brightness: .light, font: font).typography;
 
-    test('字重与 fontVariations 一致 —— 只改一个在可变字体下会被吃掉', () {
-      const font = MuiFontConfig(
-        family: 'X',
-        wghtAxis: {'Regular': 380, 'Medium': 520, 'Bold': 680},
-      );
-      final t = typo(font: font);
-      expect(t.bodyMedium.onSurface.fontWeight, FontWeight.w400);
-      expect(t.bodyMedium.onSurface.fontVariations, [
-        const FontVariation('wght', 380),
-      ]);
-      expect(t.headlineLarge.onSurface.fontWeight, FontWeight.w400);
-      expect(t.headlineLarge.emphasized.onSurface.fontVariations, [
-        const FontVariation('wght', 680),
-      ]);
-      expect(t.labelLarge.onSurface.fontVariations, [
-        const FontVariation('wght', 520),
-      ]);
-    });
+    test(
+      'syncs fontWeight and wght axis and preserves geometry when emphasized',
+      () {
+        const font = MuiFontConfig(
+          family: 'X',
+          wghtAxis: {
+            'Regular': 380,
+            'Medium': 520,
+            'SemiBold': 610,
+            'Bold': 680,
+          },
+        );
+        final t = typo(font);
+        expect(t.bodyMedium.text.fontVariations, [
+          const FontVariation('wght', 380),
+        ]);
+        expect(t.bodyMedium.emphasized.text.fontWeight, FontWeight.w600);
+        expect(t.bodyMedium.emphasized.text.fontVariations, [
+          const FontVariation('wght', 610),
+        ]);
+        expect(t.headlineLarge.emphasized.text.fontVariations, [
+          const FontVariation('wght', 680),
+        ]);
+        expect(t.labelLarge.text.fontVariations, [
+          const FontVariation('wght', 520),
+        ]);
 
-    test('强调档的 fontWeight 与 fontVariations 一起动', () {
-      const font = MuiFontConfig(wghtAxis: {'SemiBold': 610});
-      final role = typo(font: font).bodyMedium;
-      expect(role.onSurface.fontWeight, FontWeight.w400);
-      expect(role.emphasized.onSurface.fontWeight, FontWeight.w600);
-      expect(role.emphasized.onSurface.fontVariations, [
-        const FontVariation('wght', 610),
-      ]);
-      expect(role.emphasized.onSurface.fontSize, role.onSurface.fontSize);
-      expect(role.emphasized.onSurface.height, role.onSurface.height);
-    });
-
-    test('链式取色只换颜色', () {
-      final colors = resolveColorScheme(.light, const MuiAccent.neutral());
-      final role = typo().titleLarge;
-      expect(role.onSurface.color, colors.onSurface);
-      expect(role.onSurfaceVariant.color, colors.onSurfaceVariant);
-      expect(role.error.color, colors.error);
-      expect(
-        role.onSurface.copyWith(color: const Color(0xFF123456)).color,
-        const Color(0xFF123456),
-      );
-      expect(role.onSurfaceVariant.fontSize, role.onSurface.fontSize);
-      expect(role.onSurfaceVariant.letterSpacing, role.onSurface.letterSpacing);
-    });
-
-    test('字体族逐平台与 material 对齐，iOS 按 22px 切光学尺寸', () {
-      const expected = {
-        TargetPlatform.android: 'Roboto',
-        TargetPlatform.fuchsia: 'Roboto',
-        TargetPlatform.linux: 'Roboto',
-        TargetPlatform.windows: 'Segoe UI',
-        TargetPlatform.macOS: '.AppleSystemUIFont',
-      };
-      for (final entry in expected.entries) {
-        debugDefaultTargetPlatformOverride = entry.key;
-        final t = typo();
+        final plain = typo();
         for (final level in MuiTypography.levels) {
+          final base = plain.byLevel(level).text;
+          final emp = plain.byLevel(level).emphasized.text;
+          final expected = base.fontSize! >= 22
+              ? FontWeight.w700
+              : FontWeight.w600;
+          expect(base.inherit, isFalse);
           expect(
-            t.byLevel(level).onSurface.fontFamily,
-            entry.value,
-            reason: '${entry.key} 的 $level 字体族不对',
+            (emp.fontSize, emp.height, emp.letterSpacing),
+            (base.fontSize, base.height, base.letterSpacing),
           );
+          expect(emp.fontWeight, expected);
+          expect(emp.fontVariations, [
+            FontVariation('wght', expected.value.toDouble()),
+          ]);
         }
+      },
+    );
+
+    test(
+      'color accessors replace color only and copyWith recolors typography',
+      () {
+        final start = buildMuiTheme(brightness: .light);
+        final end = buildMuiTheme(brightness: .dark, accent: .blue);
+        final role = start.typography.titleLarge;
+        expect(role.textMuted.color, start.colors.textMuted);
+        expect(role.dangerText.color, start.colors.danger.text);
+        expect(role.textMuted.fontSize, role.text.fontSize);
+
+        final custom = end.copyWith(
+          typography: MuiTypography(
+            colors: end.colors,
+            platform: end.platform,
+            font: const MuiFontConfig(
+              family: 'Diary',
+              wghtAxis: {'Regular': 350},
+            ),
+          ),
+        );
+        final recolored = custom.copyWith(colors: start.colors);
+        expect(recolored.typography.bodySmall.text.color, start.colors.text);
+        expect(recolored.typography.bodySmall.accentText.fontVariations, [
+          const FontVariation('wght', 350),
+        ]);
+      },
+    );
+
+    test('selects platform font families, iOS optical sizing, and custom overrides', () {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      for (final (platform, family) in const [
+        (TargetPlatform.android, 'Roboto'),
+        (TargetPlatform.windows, 'Segoe UI'),
+        (TargetPlatform.macOS, '.AppleSystemUIFont'),
+      ]) {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(typo().bodyMedium.text.fontFamily, family);
       }
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       final ios = typo();
       for (final level in MuiTypography.levels) {
-        final style = ios.byLevel(level).onSurface;
+        final style = ios.byLevel(level).text;
         expect(
           style.fontFamily,
           style.fontSize! >= 22
               ? 'CupertinoSystemDisplay'
               : 'CupertinoSystemText',
-          reason: 'iOS 的 $level 光学尺寸选错了',
         );
       }
-      debugDefaultTargetPlatformOverride = null;
-    });
-
-    test('宿主给了自定义字体就盖掉平台默认', () {
-      final t = typo(font: const MuiFontConfig(family: 'X'));
-      for (final level in MuiTypography.levels) {
-        expect(t.byLevel(level).onSurface.fontFamily, 'X', reason: level);
-      }
-    });
-
-    test('相等只看 (font, colors)', () {
-      expect(typo(), typo());
-      expect(typo().hashCode, typo().hashCode);
-      expect(typo(), isNot(typo(font: const MuiFontConfig(family: 'X'))));
+      expect(
+        typo(const MuiFontConfig(family: 'Custom')).bodyMedium.text.fontFamily,
+        'Custom',
+      );
     });
   });
 }

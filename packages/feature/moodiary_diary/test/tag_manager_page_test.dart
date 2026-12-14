@@ -1,12 +1,13 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
-import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 import 'support/pump.dart';
 
@@ -14,13 +15,10 @@ void main() {
   late MoodiaryDatabase db;
   late TagRepository tags;
   late DiaryRepository diaries;
-  late SmartConfigCustom previousCustom;
 
   setUpAll(setupPluralResolvers);
 
   setUp(() async {
-    previousCustom = SmartDialog.config.custom;
-    SmartDialog.config.custom = SmartConfigCustom(debounceTime: Duration.zero);
     db = MoodiaryDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     await db.customStatement('PRAGMA foreign_keys = ON');
@@ -28,28 +26,24 @@ void main() {
     diaries = DiaryRepository(db);
   });
 
-  tearDown(() {
-    SmartDialog.config.custom = previousCustom;
-  });
-
   Future<ProviderContainer> open(
     WidgetTester tester, {
     bool drawer = false,
     bool manageOnly = false,
   }) async {
-    final key = GlobalKey<ScaffoldState>();
+    final key = GlobalKey<MScaffoldState>();
     final router = GoRouter(
       initialLocation: '/',
       routes: [
-        GoRoute(
+        moodiaryRoute(
           path: '/',
-          builder: (context, _) => Scaffold(
+          builder: (context, _) => MScaffold(
             key: key,
-            drawer: const CategoryDrawer(),
-            body: FilledButton(
+            startPanel: const MSidePanel(child: CategoryDrawer()),
+            body: MButton(
               onPressed: () =>
                   TagManagerRoute(manageOnly: manageOnly).push(context),
-              child: const Text('home'),
+              label: 'home',
             ),
           ),
         ),
@@ -68,26 +62,25 @@ void main() {
             const .data((byCategory: <String, int>{}, total: 0)),
           ),
         ],
-        builder: FlutterSmartDialog.init(),
       ),
     );
     await tester.pumpAndSettle();
     if (drawer) {
-      key.currentState!.openDrawer();
+      key.currentState!.openStartPanel();
       await tester.pumpAndSettle();
     }
     await tester.tap(drawer ? find.byTooltip('管理标签') : find.text('home'));
     await tester.pumpAndSettle();
     expect(find.text('标签管理'), findsOneWidget);
-    expect(key.currentState!.isDrawerOpen, isFalse);
+    expect(key.currentState!.isStartPanelOpen, isFalse);
     return ProviderScope.containerOf(
-      tester.element(find.byType(MaterialApp)),
+      tester.element(find.byType(MuiTestApp)),
       listen: false,
     );
   }
 
   Future<void> menu(WidgetTester tester, String name, String action) async {
-    final tile = find.widgetWithText(ListTile, name);
+    final tile = find.widgetWithText(MetaTile<String>, name);
     await tester.tap(
       find.descendant(
         of: tile,
@@ -100,7 +93,10 @@ void main() {
   }
 
   Future<void> submit(WidgetTester tester, String input) async {
-    await tester.enterText(find.byType(TextField).last, input);
+    final prompt = find.byWidgetPredicate(
+      (widget) => widget is EditableText && widget.focusNode.hasFocus,
+    );
+    await tester.enterText(prompt, input);
     await tester.tap(find.text('确认'));
     await pumpTransition(tester);
   }
@@ -136,19 +132,35 @@ void main() {
     final container = await open(tester);
     expect(
       tester
-          .widgetList<ListTile>(find.byType(ListTile))
-          .map((tile) => (tile.title! as Text).data),
+          .widgetList<MetaTile<String>>(find.byType(MetaTile<String>))
+          .map((tile) => tile.title),
       ['Frequent', 'Alpha', 'Beta', 'Older', 'Unused'],
     );
     expect(find.text('2 篇 · 最近 9月2日'), findsOneWidget);
+    final colors = tester.element(find.text('Frequent')).theme.colors;
+    for (final badge in tester.widgetList<MetaBadge>(find.byType(MetaBadge))) {
+      expect(badge.background, colors.fill);
+      expect(badge.foreground, colors.textMuted);
+    }
+    expect(
+      tester.getSemantics(find.text('Frequent')),
+      isSemantics(
+        label: 'Frequent\n2 篇 · 最近 9月2日',
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
     expect(find.text('暂无日记'), findsOneWidget);
-    final search = find.byType(TextField);
+    final search = find.byType(MField);
     await tester.enterText(search, 'absent');
     await tester.pump();
     expect(find.text('没有匹配的标签'), findsOneWidget);
+    await tester.tap(find.byIcon(LucideIcons.x));
+    await tester.pump();
+    expect(find.byType(MetaTile<String>), findsNWidgets(5));
     await tester.enterText(search, ' fRE ');
     await tester.pump();
-    expect(find.byType(ListTile), findsOneWidget);
+    expect(find.byType(MetaTile<String>), findsOneWidget);
     container.read(diarySelectionProvider.notifier).enter('one');
     await tester.tap(find.text('Frequent'));
     await tester.pumpAndSettle();
@@ -181,8 +193,8 @@ void main() {
           .select(const .tag('Old'));
       await menu(tester, 'Old', '重命名');
       expect(
-        tester.widget<TextField>(find.byType(TextField).last).controller!.text,
-        'Old',
+        find.descendant(of: find.byType(MField), matching: find.text('Old')),
+        findsOneWidget,
       );
       await submit(tester, ' # New  name ');
       await settleChanges(tester);
@@ -243,7 +255,7 @@ void main() {
     await submit(tester, '# New');
     await settleChanges(tester);
     expect(find.text('New'), findsOneWidget);
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byType(MFab));
     await tester.pumpAndSettle();
     await submit(tester, 'New');
     expect(find.text('标签已存在'), findsOneWidget);

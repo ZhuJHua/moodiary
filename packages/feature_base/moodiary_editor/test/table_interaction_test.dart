@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 import 'support/nodes.dart';
 import 'support/settle.dart';
@@ -97,7 +98,7 @@ class _Harness {
   }) async {
     addTearDown(focus.dispose);
     await tester.pumpWidget(
-      MaterialApp(
+      MuiTestApp(
         scrollBehavior: mouseDrag ? const _MouseScrollBehavior() : null,
         home: Align(
           alignment: Alignment.topLeft,
@@ -144,7 +145,7 @@ class _Harness {
   }))!;
 }
 
-class _MouseScrollBehavior extends MaterialScrollBehavior {
+class _MouseScrollBehavior extends ScrollBehavior {
   const _MouseScrollBehavior();
   @override
   Set<PointerDeviceKind> get dragDevices => {

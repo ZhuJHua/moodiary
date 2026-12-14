@@ -20,9 +20,10 @@ void main() {
     return muiTestApp(
       Builder(
         builder: (context) => Center(
-          child: TextButton(
+          child: MButton(
+            variant: .plain,
             onPressed: () => ViewModeSheet.show(context),
-            child: const Text('open'),
+            label: 'open',
           ),
         ),
       ),
@@ -43,30 +44,28 @@ void main() {
 
   int? storedSort() => kv.data[MoodiaryKVs.homeSortMode.name] as int?;
 
-  testWidgets('选中不落盘，按下确定才写', (tester) async {
+  testWidgets('点选视图模式与排序即时写入 KV，点击外部关闭弹层', (tester) async {
     await tester.pumpWidget(host());
     await open(tester);
+
+    expect(find.text('确认'), findsNothing);
+    expect(find.text('取消'), findsNothing);
+    expect(find.text('视图'), findsOneWidget);
+    expect(find.text('排序'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.check), findsNWidgets(2));
+    // Pure-text value menu: no decorative leading icons.
+    expect(find.byIcon(LucideIcons.arrowDown), findsNothing);
+    expect(find.byIcon(LucideIcons.arrowUp), findsNothing);
+    expect(find.byIcon(LucideIcons.calendarClock), findsNothing);
 
     await pick(tester, '信息流');
-    await pick(tester, '最早在前');
-    expect(storedSort(), isNull, reason: '只是暂存，还没写 KV');
-    expect(kv.data[MoodiaryKVs.homeViewMode.name], isNull);
-
-    await tester.tap(find.text('确认'));
-    await tester.pumpAndSettle();
-    expect(storedSort(), DiarySort.timeAsc.number);
     expect(kv.data[MoodiaryKVs.homeViewMode.name], ViewModeType.feed.number);
-  });
-
-  testWidgets('取消是真的取消', (tester) async {
-    await tester.pumpWidget(host());
-    await open(tester);
 
     await pick(tester, '最早在前');
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
+    expect(storedSort(), DiarySort.timeAsc.number);
 
-    expect(storedSort(), isNull);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
     expect(find.text('最早在前'), findsNothing, reason: '弹窗已关');
   });
 
@@ -76,8 +75,6 @@ void main() {
 
     await tester.pumpWidget(host());
     await open(tester);
-    await tester.tap(find.text('确认'));
-    await tester.pumpAndSettle();
 
     expect(storedSort(), DiarySort.timeDesc.number);
   });
@@ -95,16 +92,15 @@ void main() {
     expect(find.text('最近修改在前'), findsNothing);
   });
 
-  testWidgets('切回时间线时把只属于信息流的排序退回默认', (tester) async {
+  testWidgets('切回时间线时把只属于信息流的排序即时退回默认', (tester) async {
     await tester.pumpWidget(host());
     await open(tester);
 
     await pick(tester, '信息流');
     await pick(tester, '最近修改在前');
-    await pick(tester, '时间线');
-    await tester.tap(find.text('确认'));
-    await tester.pumpAndSettle();
+    expect(storedSort(), DiarySort.lastModifiedDesc.number);
 
+    await pick(tester, '时间线');
     expect(storedSort(), DiarySort.timeDesc.number);
   });
 }

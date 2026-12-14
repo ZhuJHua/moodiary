@@ -6,6 +6,7 @@ import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 String _content({bool large = false, int version = 3, bool broken = false}) =>
     jsonEncode({
@@ -34,16 +35,7 @@ String _content({bool large = false, int version = 3, bool broken = false}) =>
     });
 
 Widget _app(Widget child) => TranslationProvider(
-  child: MaterialApp(
-    theme: buildMuiTheme(brightness: Brightness.light),
-    localizationsDelegates: const [
-      ...GlobalMaterialLocalizations.delegates,
-      GlobalMuiLocalizations.delegate,
-    ],
-    // ignore: deprecated_member_use
-    builder: (context, child) => MaterialUiCompatibilityBridge(child: child!),
-    home: Scaffold(body: child),
-  ),
+  child: MuiTestApp(home: MScaffold(body: child)),
 );
 
 void main() {

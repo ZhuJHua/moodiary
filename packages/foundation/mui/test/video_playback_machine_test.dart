@@ -83,6 +83,41 @@ class FakePort implements VideoPlaybackPort {
   }
 }
 
+class _DelayedPort extends FakePort {
+  final initialized = Completer<void>();
+  bool failPause = false;
+
+  @override
+  Future<void> initialize() => initialized.future;
+
+  @override
+  Future<void> pause() async {
+    if (failPause) throw StateError('player already gone');
+    return super.pause();
+  }
+}
+
+class _FailingPort extends FakePort {
+  @override
+  Future<void> play() async => throw StateError('play failed');
+
+  @override
+  Future<void> seekTo(Duration position) async =>
+      throw StateError('seek failed');
+}
+
+class _DelayedSeekPort extends FakePort {
+  _DelayedSeekPort(this.gate);
+
+  final Completer<void> gate;
+
+  @override
+  Future<void> seekTo(Duration position) async {
+    calls.add('seekTo:${position.inMilliseconds}');
+    await gate.future;
+  }
+}
+
 void main() {
   test('video source paths preserve local paths and network URIs', () {
     for (final path in ['video.mp4', '/tmp/video.mp4', 'http-video.mp4']) {
@@ -98,6 +133,7 @@ void main() {
       );
     }
   });
+
   late List<FakePort> ports;
   MVideoPlaybackController? c;
 
@@ -140,11 +176,7 @@ void main() {
       ports.first.ready();
       await tester.pump();
       expect(ports.first.calls, contains('play'));
-      expect(
-        ctl.state.value,
-        isA<VideoPlaying>(),
-        reason: '命令已发、平台未回声的窗口内必须屏蔽 isPlaying=false，否则播放键会闪一下',
-      );
+      expect(ctl.state.value, isA<VideoPlaying>());
 
       ports.first.ready(playing: true);
       await tester.pump();
@@ -161,12 +193,43 @@ void main() {
       expect(s.canRetry, isTrue);
     });
 
-    testWidgets('看门狗超时兜住「既不回快照也不报错」的初始化', (tester) async {
-      final ctl = build();
-      await ctl.initialize();
+    testWidgets('看门狗超时兜住永不完成的 initialize，结算 Future 并支持重试', (tester) async {
+      final delayedPorts = <_DelayedPort>[];
+      final ctl = MVideoPlaybackController(
+        source: const VideoSource.file('hung.mp4'),
+        portFactory: (_) {
+          final port = _DelayedPort();
+          delayedPorts.add(port);
+          return port;
+        },
+        autoPlay: false,
+      );
+      addTearDown(ctl.dispose);
+
+      var firstDone = false;
+      final first = ctl.initialize().then((_) => firstDone = true);
       expect(ctl.state.value, isA<VideoInitializing>());
       await tester.pump(const Duration(seconds: 13));
+      await first;
+      expect(firstDone, isTrue);
       expect(ctl.state.value, isA<VideoError>());
+      expect(delayedPorts.single.disposed, isTrue);
+
+      final retry = ctl.retry();
+      delayedPorts.last.ready();
+      delayedPorts.last.initialized.complete();
+      await retry;
+      await tester.pump();
+      expect(ctl.state.value, isA<VideoReady>());
+    });
+
+    testWidgets('初始化会同步用户预设的播放倍速', (tester) async {
+      final ctl = build();
+      await ctl.setSpeed(1.5);
+      await ctl.initialize();
+      ports.first.ready();
+      await tester.pump();
+      expect(ports.first.calls, contains('setSpeed:1.5'));
     });
   });
 
@@ -177,9 +240,7 @@ void main() {
       expect(ctl.geometry.value.isPortrait, isTrue);
     });
 
-    testWidgets('rotation 90 要交换宽高 —— 这正是 value.aspectRatio 不做的修正', (
-      tester,
-    ) async {
+    testWidgets('rotation 90 要交换宽高', (tester) async {
       final ctl = build();
       await ctl.initialize();
       ports.first.ready(width: 1920, height: 1080, rotation: 90);
@@ -206,27 +267,30 @@ void main() {
       expect(ctl.progress.value.position, const Duration(seconds: 40));
     });
 
-    testWidgets('一次拖动只发两次 state 通知（begin + settle）', (tester) async {
-      final ctl = build();
-      await ctl.initialize();
-      ports.first.ready(position: const Duration(seconds: 5));
-      await tester.pump();
+    testWidgets(
+      '一次拖动发三次 state 通知（begin + endScrub + settle），不随 updateScrub 刷屏',
+      (tester) async {
+        final ctl = build();
+        await ctl.initialize();
+        ports.first.ready(position: const Duration(seconds: 5));
+        await tester.pump();
 
-      var notifications = 0;
-      void count() => notifications += 1;
-      ctl.state.addListener(count);
+        var notifications = 0;
+        void count() => notifications += 1;
+        ctl.state.addListener(count);
 
-      ctl.beginScrub(const Duration(seconds: 10));
-      for (var i = 10; i < 40; i += 2) {
-        ctl.updateScrub(Duration(seconds: i));
-      }
-      await ctl.endScrub(const Duration(seconds: 40));
-      ports.first.ready(position: const Duration(seconds: 40));
-      await tester.pump();
+        ctl.beginScrub(const Duration(seconds: 10));
+        for (var i = 10; i < 40; i += 2) {
+          ctl.updateScrub(Duration(seconds: i));
+        }
+        await ctl.endScrub(const Duration(seconds: 40));
+        ports.first.ready(position: const Duration(seconds: 40));
+        await tester.pump();
 
-      ctl.state.removeListener(count);
-      expect(notifications, 2);
-    });
+        ctl.state.removeListener(count);
+        expect(notifications, 3);
+      },
+    );
 
     testWidgets('平台位置追上目标即落定，回到拖动前的意图', (tester) async {
       final ctl = build();
@@ -283,7 +347,7 @@ void main() {
       expect(ctl.state.value, isA<VideoPlaying>());
     });
 
-    testWidgets('持续 250ms 才进 Buffering，并记住恢复意图', (tester) async {
+    testWidgets('持续 250ms 进 Buffering，pause 清除恢复意图且可重新起播', (tester) async {
       final ctl = build();
       await ctl.initialize();
       ports.first.ready(playing: true);
@@ -292,9 +356,16 @@ void main() {
       ports.first.ready(playing: true, buffering: true);
       await tester.pump(const Duration(milliseconds: 300));
       final s = ctl.state.value;
-      expect(s, isA<VideoBuffering>());
-      expect((s as VideoBuffering).resumeIntent, isTrue);
+      expect(s, const VideoBuffering(resumeIntent: true));
       expect(s.isBusy, isTrue);
+
+      await ctl.pause();
+      expect(ctl.state.value, const VideoBuffering(resumeIntent: false));
+      await ctl.togglePlay();
+      expect(ports.first.calls.last, 'play');
+      ports.first.ready(playing: true);
+      await tester.pump();
+      expect(ctl.state.value, isA<VideoPlaying>());
     });
 
     testWidgets('Seeking 期间不许显示 spinner', (tester) async {
@@ -316,9 +387,7 @@ void main() {
   });
 
   group('播完与外部转移', () {
-    testWidgets('播完锁定 Completed，中途那帧 isPlaying=false 不会被误判成 Paused', (
-      tester,
-    ) async {
+    testWidgets('播完锁定 Completed，忽略后续噪声', (tester) async {
       final ctl = build(autoPlay: true);
       await ctl.initialize();
       ports.first.ready(playing: true, position: const Duration(seconds: 59));
@@ -334,10 +403,50 @@ void main() {
 
       ports.first.ready(playing: false, position: const Duration(seconds: 60));
       await tester.pump();
-      expect(ctl.state.value, isA<VideoCompleted>(), reason: '锁定后忽略后续噪声');
+      expect(ctl.state.value, isA<VideoCompleted>());
     });
 
-    testWidgets('外部自行翻 isPlaying 也要接受（焦点丢失 / 回前台自动续播）', (tester) async {
+    testWidgets('VideoCompleted 上 play() 等待 seek 期间被中断则不再起播', (tester) async {
+      for (final interrupt in ['pause', 'error', 'dispose']) {
+        final seekGate = Completer<void>();
+        late _DelayedSeekPort port;
+        final ctl = MVideoPlaybackController(
+          source: const .file('/tmp/c.mp4'),
+          autoPlay: true,
+          portFactory: (_) => port = _DelayedSeekPort(seekGate),
+        );
+        await ctl.initialize();
+        port.ready(playing: true, position: const Duration(seconds: 59));
+        await tester.pump();
+        port.ready(
+          playing: false,
+          completed: true,
+          position: const Duration(seconds: 60),
+        );
+        await tester.pump();
+        port.calls.clear();
+
+        final playFuture = ctl.play();
+        await tester.pump();
+        switch (interrupt) {
+          case 'pause':
+            await ctl.pause();
+          case 'error':
+            port.ready(error: 'seek boom');
+          case 'dispose':
+            ctl.dispose();
+        }
+        seekGate.complete();
+        await playFuture;
+        await tester.pump();
+
+        expect(port.calls, isNot(contains('play')), reason: interrupt);
+        if (interrupt == 'error') expect(ctl.state.value, isA<VideoError>());
+        if (interrupt != 'dispose') ctl.dispose();
+      }
+    });
+
+    testWidgets('外部自行翻 isPlaying 也要接受', (tester) async {
       final ctl = build();
       await ctl.initialize();
       ports.first.ready(playing: true);
@@ -346,11 +455,7 @@ void main() {
 
       ports.first.ready(playing: false, position: const Duration(seconds: 3));
       await tester.pump();
-      expect(
-        ctl.state.value,
-        isA<VideoPaused>(),
-        reason: '播过之后就是 Paused 而非 Ready',
-      );
+      expect(ctl.state.value, isA<VideoPaused>());
     });
   });
 
@@ -380,15 +485,68 @@ void main() {
       await ctl.retry();
       await tester.pump();
 
-      expect(ports, hasLength(2), reason: '同实例的第二个 initialized 会 assert，必须换新的');
+      expect(ports, hasLength(2));
       expect(ports.first.disposed, isTrue);
       ports.last.ready();
       await tester.pump();
       expect(ctl.geometry.value.generation, greaterThan(gen1));
     });
+
+    testWidgets('异步 play 或 seek 失败会卸载 port 并保持 Error', (tester) async {
+      for (final command in ['play', 'seek']) {
+        final port = _FailingPort();
+        final ctl = MVideoPlaybackController(
+          source: const VideoSource.file('failure.mp4'),
+          portFactory: (_) => port,
+          autoPlay: false,
+        );
+        await ctl.initialize();
+        port.ready();
+        await tester.pump();
+        if (command == 'play') {
+          await ctl.play();
+        } else {
+          await ctl.seekTo(const Duration(seconds: 4));
+        }
+        final error = ctl.state.value as VideoError;
+        expect(error.kind, VideoErrorKind.playback);
+        expect(error.message, contains('$command failed'));
+        expect(ctl.port, isNull);
+        await tester.pump(const Duration(seconds: 2));
+        expect(ctl.state.value, same(error));
+        ctl.dispose();
+      }
+    });
+
+    testWidgets('排队快照和迟到的 initialize 不会清除已有 Error', (tester) async {
+      final port = _DelayedPort()..failPause = true;
+      final ctl = MVideoPlaybackController(
+        source: const VideoSource.file('late.mp4'),
+        portFactory: (_) => port,
+        autoPlay: false,
+      );
+      addTearDown(ctl.dispose);
+      final pending = ctl.initialize();
+      final genBefore = ctl.geometry.value.generation;
+      port.ready(error: 'decoder failed');
+      port.ready(playing: true);
+      await tester.pump();
+
+      final error = ctl.state.value;
+      expect(error, isA<VideoError>());
+      expect(ctl.port, isNull);
+      expect(ctl.geometry.value.generation, greaterThan(genBefore));
+      expect(port.disposed, isTrue);
+
+      port.ready();
+      port.initialized.complete();
+      await pending;
+      await tester.pump(const Duration(seconds: 13));
+      expect(ctl.state.value, same(error));
+    });
   });
 
-  group('释放', () {
+  group('释放与仲裁', () {
     testWidgets('dispose 后所有命令静默 no-op，不抛异常', (tester) async {
       final ctl = build();
       await ctl.initialize();
@@ -408,9 +566,7 @@ void main() {
       ctl.cancelScrub();
       expect(ports.first.disposed, isTrue);
     });
-  });
 
-  group('仲裁', () {
     testWidgets('第二个实例开播会把第一个顶成暂停', (tester) async {
       final first = build(autoPlay: true);
       await first.initialize();

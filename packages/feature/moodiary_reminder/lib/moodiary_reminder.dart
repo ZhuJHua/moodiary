@@ -12,7 +12,7 @@ export 'src/presentation/reminder_labels.dart';
 export 'src/presentation/reminder_page.dart';
 
 List<RouteBase> reminderRoutes() => [
-  GoRoute(
+  moodiaryRoute(
     path: ReminderRoute.path,
     builder: (_, state) => ReminderPage.fromRoute(state),
   ),

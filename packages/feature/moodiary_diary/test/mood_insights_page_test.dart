@@ -25,6 +25,42 @@ final _clock = Clock.fixed(DateTime(2026, 6, 17, 12));
 void _testWidgets(String description, WidgetTesterCallback body) =>
     testWidgets(description, (tester) => withClock(_clock, () => body(tester)));
 
+final _grid = find.descendant(
+  of: find.byType(MHeatmap),
+  matching: find.byType(CustomPaint),
+);
+
+List<Invocation> _gridDraws(WidgetTester tester) {
+  final canvas = TestRecordingCanvas();
+  tester
+      .widget<CustomPaint>(_grid)
+      .painter!
+      .paint(canvas, tester.getSize(_grid));
+  return [for (final call in canvas.invocations) call.invocation];
+}
+
+Future<void> _tapEdgeDay(WidgetTester tester, {bool first = false}) async {
+  final map = find.byType(MHeatmap);
+  await tester.ensureVisible(map);
+  final heatmap = tester.widget<MHeatmap>(map);
+  final scroll = tester
+      .state<ScrollableState>(
+        find.descendant(of: map, matching: find.byType(Scrollable)),
+      )
+      .position;
+  scroll.jumpTo(first ? scroll.minScrollExtent : scroll.maxScrollExtent);
+  await tester.pumpAndSettle();
+  final day = first ? heatmap.startDate! : heatmap.endDate;
+  final rect = tester.getRect(_grid);
+  final slot = rect.height / 7;
+  await tester.tapAt(
+    Offset(
+      first ? rect.left + slot / 2 : rect.right - slot / 2,
+      rect.top + (day.weekday % 7 + .5) * slot,
+    ),
+  );
+}
+
 class _Repository implements MoodInsightsRepository {
   Completer<List<MoodInsightEntry>>? pending;
   List<MoodInsightEntry> rows = [];
@@ -132,7 +168,7 @@ void main() {
           ];
           final theme = buildMuiTheme(
             brightness: brightness,
-            accent: const MuiAccent.seeded(Color(0xFF6750A4)),
+            accent: MuiAccent.purple,
           );
           await tester.pumpWidget(
             muiTestApp(
@@ -173,24 +209,23 @@ void main() {
             expect(scale.moreLabel, l10n.common.moodGreat);
             expect(scale.colors, [
               for (final mood in DiaryMood.values)
-                palette.color(mood, theme.colorScheme),
+                palette.color(mood, theme.colors),
             ]);
-            final day = scope == .month
-                ? find.byTooltip(
-                    l10n.insights.dayDetail(
-                      date: TimeFormat.monthDay(today),
-                      level: l10n.common.moodGood,
-                    ),
-                  )
-                : find
-                      .descendant(
-                        of: find.byType(MHeatmap),
-                        matching: find.byType(GestureDetector),
-                      )
-                      .last;
-            await tester.ensureVisible(day);
-            await tester.pumpAndSettle();
-            await tester.tap(day);
+            Future<void> tapToday() async {
+              if (scope == .month) {
+                final day = find.descendant(
+                  of: find.byType(MoodCalendar),
+                  matching: find.text('${today.day}'),
+                );
+                await tester.ensureVisible(day);
+                await tester.pumpAndSettle();
+                await tester.tap(day);
+              } else {
+                await _tapEdgeDay(tester);
+              }
+            }
+
+            await tapToday();
             await tester.pumpAndSettle();
             final detail = find.text(
               l10n.insights.dayDetail(
@@ -219,9 +254,7 @@ void main() {
               tester.getRect(view).right,
               lessThan(tester.getRect(legend).left),
             );
-            await tester.ensureVisible(day);
-            await tester.pumpAndSettle();
-            await tester.tap(day);
+            await tapToday();
             await tester.pumpAndSettle();
             expect(legend, findsOneWidget);
             expect(detail, findsNothing);
@@ -415,7 +448,7 @@ void main() {
         final recorded = DateTime(year, 2, 28);
         final colors = buildMuiTheme(
           brightness: .dark,
-          accent: const MuiAccent.seeded(Color(0xFF6750A4)),
+          accent: MuiAccent.purple,
         );
         DateTime? selected;
         await tester.pumpWidget(
@@ -449,33 +482,32 @@ void main() {
         expect(heatmap.emptyCell, MHeatmapEmptyCell.dashed);
         expect(
           heatmap.colorOf!(recorded),
-          MoodPalette.blueOrange.color(.okay, colors.colorScheme),
+          MoodPalette.blueOrange.color(.okay, colors.colors),
         );
         expect(heatmap.colorOf!(start), isNull);
         expect(heatmap.colorOf!(DateTime(year, 3)), isNull);
-        final cells = find.descendant(
-          of: map,
-          matching: find.byType(Container),
-        );
-        expect(cells, findsNWidgets(count));
+        final draws = _gridDraws(tester);
         expect(
-          (tester.widget<Container>(cells.first).decoration! as BoxDecoration)
-              .color,
-          isNull,
+          draws.where((call) => call.memberName == #drawPath),
+          hasLength(count - 1),
         );
+        final fills = draws.where(
+          (call) =>
+              call.memberName == #drawRRect &&
+              (call.positionalArguments.last as Paint).style ==
+                  PaintingStyle.fill,
+        );
+        final fill = fills.single.positionalArguments;
         expect(
-          find.descendant(of: map, matching: find.byType(MHeatmapDashedSwatch)),
-          findsNWidgets(count - 1),
+          (fill.last as Paint).color,
+          isSameColorAs(heatmap.colorOf!(recorded)!),
         );
-        final days = find.descendant(
-          of: map,
-          matching: find.byType(GestureDetector),
-        );
-        await tester.ensureVisible(days.first);
-        await tester.tap(days.first);
+        final rect = (fill.first as RRect).outerRect;
+        final slot = tester.getSize(_grid).height / 7;
+        expect(rect.center.dx, greaterThan(slot));
+        await _tapEdgeDay(tester, first: true);
         expect(selected, start);
-        await tester.ensureVisible(days.last);
-        await tester.tap(days.last);
+        await _tapEdgeDay(tester);
         expect(selected, end);
         expect(tester.takeException(), isNull);
       },
@@ -511,14 +543,7 @@ void main() {
       heatmap.colorOf!(today),
       DiaryMood.good.colorOf(tester.element(find.byType(MHeatmap))),
     );
-    final day = find
-        .descendant(
-          of: find.byType(MHeatmap),
-          matching: find.byType(GestureDetector),
-        )
-        .last;
-    await tester.ensureVisible(day);
-    await tester.tap(day);
+    await _tapEdgeDay(tester);
     await tester.pumpAndSettle();
     expect(find.text(description), findsOneWidget);
     expect(find.text(l10n.insights.view), findsOneWidget);
@@ -562,7 +587,7 @@ void main() {
           : cell(target);
       await tester.tap(choice);
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(MSheetScaffold<DateTime>), findsNothing);
       expect(repository.queries.last.end, moodPeriodBounds(target, scope).end);
       if (scope != .week) {
         expect(
@@ -586,7 +611,7 @@ void main() {
   }
 
   for (final scope in [MoodInsightsScope.month, MoodInsightsScope.year]) {
-    _testWidgets('$scope selected picker label uses onPrimaryContainer', (
+    _testWidgets('$scope selected picker label uses onSelected', (
       tester,
     ) async {
       await openPage(tester);
@@ -602,18 +627,18 @@ void main() {
       final selectedLabel = tester.widget<Text>(
         find.descendant(of: selectedCell, matching: find.byType(Text)),
       );
-      expect(selectedLabel.style?.color, colorScheme.onPrimaryContainer);
+      expect(selectedLabel.style?.color, colorScheme.onSelected);
       final other = scope == .year
           ? DateTime(today.year - 1)
           : DateTime(today.year, today.month == 1 ? 2 : 1);
       final otherLabel = tester.widget<Text>(
         find.descendant(of: cell(other), matching: find.byType(Text)),
       );
-      expect(otherLabel.style?.color, colorScheme.onSurface);
+      expect(otherLabel.style?.color, colorScheme.text);
     });
   }
 
-  _testWidgets('week picker highlighted row numbers use onPrimaryContainer', (
+  _testWidgets('week picker highlighted row numbers use onSelected', (
     tester,
   ) async {
     await openPage(tester);
@@ -642,9 +667,7 @@ void main() {
         );
         expect(
           number.style?.color,
-          week == selectedWeek
-              ? colorScheme.onPrimaryContainer
-              : colorScheme.onSurface,
+          week == selectedWeek ? colorScheme.onSelected : colorScheme.text,
         );
       }
     }
@@ -658,7 +681,7 @@ void main() {
       final future = cell(DateTime(today.year, month));
       expect(tester.widget<MInkWell>(future).onTap, isNull);
       await tester.tap(future);
-      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byType(MSheetScaffold<DateTime>), findsOneWidget);
     }
     final january = cell(DateTime(today.year));
     expect(
@@ -669,14 +692,14 @@ void main() {
           .mood,
       today.month == 1 ? DiaryMood.okay : DiaryMood.awful,
     );
-    IconButton navigation(String label) => tester.widget<IconButton>(
+    MIconButton navigation(String label) => tester.widget<MIconButton>(
       find
           .ancestor(
             of: find.descendant(
-              of: find.byType(BottomSheet),
+              of: find.byType(MSheetScaffold<DateTime>),
               matching: find.byTooltip(label),
             ),
-            matching: find.byType(IconButton),
+            matching: find.byType(MIconButton),
           )
           .first,
     );
@@ -684,7 +707,7 @@ void main() {
     for (var i = 0; i < 2; i++) {
       await tester.tap(
         find.descendant(
-          of: find.byType(BottomSheet),
+          of: find.byType(MSheetScaffold<DateTime>),
           matching: find.byTooltip(l10n.insights.previousPeriod),
         ),
       );
@@ -785,7 +808,7 @@ void main() {
       );
       await tester.tap(dayArea);
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(MSheetScaffold<DateTime>), findsNothing);
       expect(repository.queries.last.end, moodDayOffset(week, 7));
     });
   }
@@ -811,8 +834,8 @@ void main() {
         find.descendant(of: row, matching: find.byType(DecoratedBox)),
       );
       expect(
-        (highlight.decoration as BoxDecoration).color,
-        tester.element(row).theme.colors.primaryContainer,
+        (highlight.decoration as ShapeDecoration).color,
+        tester.element(row).theme.colors.selected,
       );
       final tomorrow = moodDayOffset(today, 1);
       final target = tomorrow.isBefore(moodDayOffset(week, 7))
@@ -831,7 +854,7 @@ void main() {
       );
       await tester.tap(dayArea);
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(MSheetScaffold<DateTime>), findsNothing);
       expect(repository.queries.last.end, moodDayOffset(week, 7));
     },
   );
@@ -927,13 +950,16 @@ void main() {
             ),
           );
           expect(node.childrenCount, 0);
+          expect(
+            find.descendant(of: row, matching: find.byType(MInkWell)),
+            findsOneWidget,
+          );
           expect(find.bySemanticsLabel(node.label), findsOneWidget);
           ids.add(node.id);
           rows++;
         }
         expect(rows, 5);
         expect(ids.length, rows);
-        expect(find.byType(MInkWell), findsNWidgets(rows));
       } finally {
         semantics.dispose();
       }
@@ -1142,7 +1168,7 @@ void main() {
         DateTime(clock.now().year, clock.now().month),
       );
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(MSheetScaffold<DateTime>), findsNothing);
       expect(tester.widget<MSkeleton>(find.byType(MSkeleton)).enabled, isTrue);
       expect(
         tester.widget<MoodCalendar>(find.byType(MoodCalendar)).start,
@@ -1222,7 +1248,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 299));
       expect(find.byType(MSkeleton), findsNothing);
       await tester.pump(const Duration(milliseconds: 1));
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(MSpinner), findsNothing);
       final skeleton = find.byType(MSkeleton);
       expect(tester.widget<MSkeleton>(skeleton).enabled, isTrue);
       expect(
@@ -1295,14 +1321,26 @@ void main() {
         find.descendant(of: calendar, matching: find.byType(MInkWell)),
         findsNothing,
       );
-      expect(
-        find.descendant(
-          of: calendar,
-          matching: find.byWidgetPredicate((w) => w is Bone),
-        ),
-        findsNWidgets(scope == .month ? 31 : 365),
-      );
-      if (scope == .year) {
+      if (scope == .month) {
+        expect(
+          find.descendant(
+            of: calendar,
+            matching: find.byWidgetPredicate((w) => w is Bone),
+          ),
+          findsNWidgets(31),
+        );
+      } else {
+        final draws = _gridDraws(tester);
+        expect(draws.where((call) => call.memberName == #drawPath), isEmpty);
+        final bones = draws.where((call) => call.memberName == #drawRRect);
+        expect(bones, hasLength(365));
+        final fill = tester.element(_grid).theme.colors.fill;
+        for (final bone in bones) {
+          expect(
+            (bone.positionalArguments.last as Paint).color,
+            isSameColorAs(fill),
+          );
+        }
         final map = find.byType(MHeatmap);
         expect(map, findsOneWidget);
         expect(
@@ -1382,7 +1420,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 299));
       expect(find.byType(DiaryEntryTile), findsNothing);
       await tester.pump(const Duration(milliseconds: 1));
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(MSpinner), findsNothing);
       expect(find.byType(DiaryEntryTile), findsNWidgets(2));
       expect(
         tester.widget<MSkeleton>(find.byType(MSkeleton).last).enabled,
@@ -1525,14 +1563,14 @@ void main() {
       await tester.ensureVisible(find.text(l10n.insights.view));
       await tester.tap(find.text(l10n.insights.view));
       await tester.pumpAndSettle();
-      final list = find.byType(ListView).last;
+      final sheet = find.byType(MSheetScaffold<void>);
       final scrollable = find
-          .descendant(of: list, matching: find.byType(Scrollable))
+          .descendant(of: sheet, matching: find.byType(Scrollable))
           .first;
       final position = tester.state<ScrollableState>(scrollable).position;
-      expect(tester.getSize(list).height, lessThanOrEqualTo(844 * .75));
+      expect(tester.getSize(sheet).height, lessThanOrEqualTo(844 * .75));
       if (count == 1) {
-        expect(tester.getSize(list).height, lessThan(300));
+        expect(tester.getSize(sheet).height, lessThan(300));
         expect(position.maxScrollExtent, 0);
         expect(position.physics.shouldAcceptUserOffset(position), isFalse);
         await tester.drag(
@@ -1541,6 +1579,7 @@ void main() {
         );
       } else {
         expect(position.maxScrollExtent, greaterThan(0));
+        expect(find.text('Entry 19'), findsNothing);
         await tester.scrollUntilVisible(
           find.text('Entry 19'),
           300,
@@ -1549,7 +1588,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Entry 19').hitTestable(), findsOneWidget);
         // The handle remains available while the content scrolls.
-        final top = tester.getTopLeft(list);
+        final top = tester.getTopLeft(sheet);
         await tester.dragFrom(Offset(195, top.dy - 24), const Offset(0, 600));
       }
       await tester.pumpAndSettle();
@@ -1582,6 +1621,13 @@ void main() {
           (widget) => widget is Container && widget.constraints?.maxWidth == 18,
         );
         expect(bars, findsNWidgets(2));
+        final score = values.first.toStringAsFixed(1);
+        final weekday = TimeFormat.weekdayShort(DateTime(2026, 10, 18));
+        final day = find.bySemanticsLabel('$weekday: $score');
+        expect(tester.getSemantics(day).tooltip, isEmpty);
+        await tester.longPress(day);
+        await tester.pumpAndSettle();
+        expect(find.text(score), findsOneWidget);
         final label = tester.getRect(find.text('3.0'));
         for (var i = 0; i < values.length; i++) {
           final bar = tester.getRect(bars.at(i));

@@ -30,13 +30,19 @@ export 'src/presentation/sync_console_page.dart';
 export 'src/presentation/widget/sync_status_button.dart';
 
 List<RouteBase> syncRoutes() => [
-  GoRoute(
+  moodiaryRoute(
     path: BackupSyncRoute.path,
     builder: (_, _) => const BackupSyncPage(),
   ),
-  GoRoute(path: SyncLogRoute.path, builder: (_, _) => const SyncConsolePage()),
-  GoRoute(path: LanSendRoute.path, builder: (_, _) => const LanSendPage()),
-  GoRoute(
+  moodiaryRoute(
+    path: SyncLogRoute.path,
+    builder: (_, _) => const SyncConsolePage(),
+  ),
+  moodiaryRoute(
+    path: LanSendRoute.path,
+    builder: (_, _) => const LanSendPage(),
+  ),
+  moodiaryRoute(
     path: LanReceiveRoute.path,
     builder: (_, _) => const LanReceivePage(),
   ),

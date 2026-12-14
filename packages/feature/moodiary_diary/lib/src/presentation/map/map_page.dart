@@ -65,16 +65,9 @@ class MapPage extends ConsumerStatefulWidget {
 
 class _MapPageState extends ConsumerState<MapPage>
     with TickerProviderStateMixin {
-  late final _expand = AnimationController(
-    vsync: this,
-    duration: Durations.medium3,
-    reverseDuration: Durations.medium2,
-  )..addStatusListener(_onExpandStatus);
-  late final _progress = CurvedAnimation(
-    parent: _expand,
-    curve: Easing.emphasizedDecelerate,
-    reverseCurve: Easing.emphasizedDecelerate.flipped,
-  );
+  late final _expand = AnimationController(vsync: this)
+    ..addStatusListener(_onExpandStatus);
+  late final _progress = CurvedAnimation(parent: _expand, curve: Curves.linear);
   late final _camera = AnimationController(vsync: this)
     ..addListener(_tweenCamera);
   final _source = MoodiaryKVs.mapTileSource.getNotifier();
@@ -117,6 +110,16 @@ class _MapPageState extends ConsumerState<MapPage>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final motion = context.theme.motion;
+    _expand.duration = motion.long;
+    _expand.reverseDuration = motion.medium;
+    _progress.curve = motion.emphasized;
+    _progress.reverseCurve = motion.emphasized.flipped;
+  }
+
+  @override
   void dispose() {
     _source.removeListener(_onSourceChanged);
     _progress.dispose();
@@ -153,7 +156,7 @@ class _MapPageState extends ConsumerState<MapPage>
   void _tweenCamera() {
     final tween = _cameraTween;
     if (tween == null) return;
-    final t = Easing.emphasizedDecelerate.transform(_camera.value);
+    final t = context.theme.motion.emphasized.transform(_camera.value);
     _map.move(
       LatLng(
         lerpDouble(tween.from.center.latitude, tween.to.center.latitude, t)!,
@@ -191,7 +194,7 @@ class _MapPageState extends ConsumerState<MapPage>
 
   void _expandMap() {
     if (!_mapReady || !_expand.isDismissed) return;
-    _animateCamera(_fullOverview(), Durations.medium3);
+    _animateCamera(_fullOverview(), context.theme.motion.long);
     _expand.forward();
   }
 
@@ -201,7 +204,7 @@ class _MapPageState extends ConsumerState<MapPage>
       _expand.value = 0;
       return;
     }
-    _animateCamera(_cardOverview(), Durations.medium2);
+    _animateCamera(_cardOverview(), context.theme.motion.medium);
     _expand.reverse();
   }
 
@@ -210,7 +213,7 @@ class _MapPageState extends ConsumerState<MapPage>
   }
 
   void _resetCard() {
-    _animateCamera(_cardOverview(), Durations.medium3);
+    _animateCamera(_cardOverview(), context.theme.motion.long);
     setState(() => _cardMoved = false);
   }
 
@@ -239,7 +242,7 @@ class _MapPageState extends ConsumerState<MapPage>
       _animateCamera((
         center: _latLng(fp.place),
         zoom: math.max(_map.camera.zoom, _kFocusZoom),
-      ), Durations.medium3);
+      ), context.theme.motion.long);
       if (_expand.isDismissed) setState(() => _cardMoved = true);
     }
     _openPlace(fp);
@@ -262,7 +265,7 @@ class _MapPageState extends ConsumerState<MapPage>
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _collapse();
       },
-      child: Scaffold(
+      child: MScaffold(
         appBar: async.hasValue ? null : _appBar(context),
         body: async.buildLoading(
           data: (fps) => _buildBody(context, fps, keyAsync),
@@ -271,8 +274,8 @@ class _MapPageState extends ConsumerState<MapPage>
     );
   }
 
-  PreferredSizeWidget _appBar(BuildContext context) =>
-      AppBar(title: Text(context.l10n.diary.mapTitle));
+  MAppBar _appBar(BuildContext context) =>
+      MAppBar(title: Text(context.l10n.diary.mapTitle));
 
   Widget _buildBody(
     BuildContext context,
@@ -284,7 +287,12 @@ class _MapPageState extends ConsumerState<MapPage>
       return Column(
         children: [
           header,
-          const Expanded(child: _Empty()),
+          Expanded(
+            child: MEmptyState(
+              icon: LucideIcons.mapPinned,
+              title: context.l10n.diary.mapEmpty,
+            ),
+          ),
         ],
       );
     }
@@ -308,18 +316,22 @@ class _MapPageState extends ConsumerState<MapPage>
         message: l10n.mapChooseSource,
         actions: [
           for (final s in MapTileSource.values)
-            FilledButton.tonal(
+            MButton(
+              variant: .tonal,
+              label: s.label,
               onPressed: () => MoodiaryKVs.mapTileSource.set(s.name),
-              child: Text(s.label),
             ),
         ],
       ),
       _ when !hasMap && keyAsync.hasValue => _MapCover(
         message: l10n.mapTiandituNoKey,
         actions: [
-          FilledButton.tonal(
-            onPressed: () => showMapSourcePicker(context),
-            child: Text(l10n.mapSource),
+          Builder(
+            builder: (buttonContext) => MButton(
+              variant: .tonal,
+              label: l10n.mapSource,
+              onPressed: () => showMapSourcePicker(buttonContext),
+            ),
           ),
         ],
       ),
@@ -337,7 +349,7 @@ class _MapPageState extends ConsumerState<MapPage>
               padding: const .fromLTRB(20, 16, 20, 0),
               child: Text(
                 l10n.mapPlaces,
-                style: context.theme.typography.titleSmall.emphasized.onSurface,
+                style: context.theme.typography.titleSmall.emphasized.text,
               ),
             ),
             Expanded(child: list),
@@ -350,7 +362,8 @@ class _MapPageState extends ConsumerState<MapPage>
           tiandituKey: tiandituKey,
           cover: cover,
           headerBottom:
-              MediaQuery.paddingOf(context).top + header.preferredSize.height,
+              MediaQuery.paddingOf(context).top +
+              MAppBar.toolbarHeightOf(context),
         ),
       ],
     );
@@ -375,7 +388,7 @@ class _MapPageState extends ConsumerState<MapPage>
           initialCameraFit: _initialFit ??= _fitOf(fps, const .all(36)),
           minZoom: 3,
           maxZoom: 18,
-          backgroundColor: theme.colors.surfaceContainer,
+          backgroundColor: theme.colors.fillSubtle,
           interactionOptions: InteractionOptions(
             flags: interactive
                 ? InteractiveFlag.all & ~InteractiveFlag.rotate
@@ -420,8 +433,11 @@ class _MapPageState extends ConsumerState<MapPage>
         final card = Offset(_kCardInset, headerBottom + 4) & _cardSize;
         return Positioned.fromRect(
           rect: Rect.lerp(card, Offset.zero & _screen, t)!,
-          child: ClipRRect(
-            borderRadius: .circular(lerpDouble(theme.radii.lg, 0, t)!),
+          child: ClipRSuperellipse(
+            borderRadius: BorderRadius.circular(
+              lerpDouble(theme.containerRadius(.group), 0, t)!,
+            ),
+            clipBehavior: t >= 1 ? Clip.none : Clip.antiAlias,
             child: Stack(
               children: [
                 Positioned.fill(
@@ -447,8 +463,10 @@ class _MapPageState extends ConsumerState<MapPage>
                     opacity: const Interval(0.55, 1).transform(t),
                     enabled: _expand.isCompleted,
                     onBack: _collapse,
-                    onFitAll: () =>
-                        _animateCamera(_fullOverview(), Durations.medium3),
+                    onFitAll: () => _animateCamera(
+                      _fullOverview(),
+                      context.theme.motion.long,
+                    ),
                   ),
               ],
             ),
@@ -484,7 +502,7 @@ class _CardControls extends StatelessWidget {
           mainAxisSize: .min,
           children: [
             AnimatedSwitcher(
-              duration: Durations.short4,
+              duration: context.theme.motion.enter,
               transitionBuilder: (child, animation) => ScaleTransition(
                 scale: animation,
                 child: FadeTransition(opacity: animation, child: child),
@@ -549,24 +567,26 @@ class _ExpandedControls extends StatelessWidget {
                 tone: .overlay,
                 elevated: true,
                 size: 44,
-                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                tooltip: context.muiL10n.back,
                 icon: const Icon(LucideIcons.arrowLeft),
                 onPressed: onBack,
               ),
               const Spacer(),
-              MCircleButtonGroup(
-                items: [
-                  MCircleButtonItem(
-                    icon: const Icon(LucideIcons.scan),
-                    tooltip: l10n.mapFitAll,
-                    onPressed: onFitAll,
-                  ),
-                  MCircleButtonItem(
-                    icon: const Icon(LucideIcons.layers),
-                    tooltip: l10n.mapSource,
-                    onPressed: () => showMapSourcePicker(context),
-                  ),
-                ],
+              Builder(
+                builder: (buttonContext) => MCircleButtonGroup(
+                  items: [
+                    MCircleButtonItem(
+                      icon: const Icon(LucideIcons.scan),
+                      tooltip: l10n.mapFitAll,
+                      onPressed: onFitAll,
+                    ),
+                    MCircleButtonItem(
+                      icon: const Icon(LucideIcons.layers),
+                      tooltip: l10n.mapSource,
+                      onPressed: () => showMapSourcePicker(buttonContext),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -599,23 +619,26 @@ class _FootprintPin extends StatelessWidget {
       onTap: onTap,
       child: Center(
         child: AnimatedContainer(
-          duration: Durations.short4,
-          curve: Easing.emphasizedDecelerate,
+          duration: context.theme.motion.enter,
+          curve: context.theme.motion.emphasized,
           padding: .all(selected ? 7 : 0),
           decoration: BoxDecoration(
             shape: .circle,
             color: color.withValues(alpha: selected ? 0.24 : 0),
           ),
           child: AnimatedContainer(
-            duration: Durations.short4,
-            curve: Easing.emphasizedDecelerate,
+            duration: context.theme.motion.enter,
+            curve: context.theme.motion.emphasized,
             width: size,
             height: size,
             alignment: .center,
             decoration: BoxDecoration(
               color: color,
               shape: .circle,
-              border: .all(color: theme.onMedia, width: selected ? 3 : 2),
+              border: .all(
+                color: theme.colors.onMedia,
+                width: selected ? 3 : 2,
+              ),
               boxShadow: theme.elevations.high,
             ),
             child: single
@@ -642,42 +665,46 @@ class _PlaceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
+    final radius = theme.containerBorderRadius(.group);
     return Padding(
       padding: const .only(bottom: 8),
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: theme.colors.surfaceContainerLow,
-          borderRadius: .circular(14),
+        decoration: MuiShape.decoration(
+          color: theme.colors.fillSubtle,
+          borderRadius: radius,
         ),
         child: MInkWell(
-          borderRadius: .circular(14),
+          borderRadius: radius,
           onTap: onTap,
-          child: Padding(
-            padding: const .fromLTRB(14, 12, 12, 12),
-            child: Row(
-              children: [
-                PlaceBadge(place: fp.place),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    fp.place.name,
-                    maxLines: 1,
-                    overflow: .ellipsis,
-                    style: theme.typography.titleMedium.onSurface,
+          child: MuiRadiusScope(
+            radius: radius,
+            child: Padding(
+              padding: const .fromLTRB(14, 12, 12, 12),
+              child: Row(
+                children: [
+                  PlaceBadge(place: fp.place),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      fp.place.name,
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      style: theme.typography.titleMedium.text,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  context.l10n.diary.timelineMonthCount(count: fp.stat.count),
-                  style: theme.typography.labelLarge.onSurfaceVariant,
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  LucideIcons.chevronRight,
-                  size: 18,
-                  color: theme.colors.outline,
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Text(
+                    context.l10n.diary.timelineMonthCount(count: fp.stat.count),
+                    style: theme.typography.labelLarge.textMuted,
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: 18,
+                    color: theme.colors.textMuted,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -716,61 +743,31 @@ class _PlaceSheetState extends ConsumerState<_PlaceSheet> {
         .value
         ?.firstWhereOrNull((fp) => fp.place.id == widget.placeId);
     if (fp == null) return const SizedBox.shrink();
-    final theme = context.theme;
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+        maxHeight: MediaQuery.sizeOf(context).height * .6,
       ),
-      child: Column(
-        mainAxisSize: .min,
-        crossAxisAlignment: .stretch,
-        children: [
-          Padding(
-            padding: const .fromLTRB(20, 0, 20, 12),
-            child: Row(
-              children: [
-                PlaceBadge(place: fp.place, size: 40),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: .start,
-                    children: [
-                      Text(
-                        fp.place.name,
-                        maxLines: 1,
-                        overflow: .ellipsis,
-                        style: theme.typography.titleLarge.emphasized.onSurface,
-                      ),
-                      Text(
-                        '${context.l10n.diary.timelineMonthCount(count: fp.stat.count)} · ${_range(fp.stat.first, fp.stat.last)}',
-                        style: theme.typography.labelMedium.onSurfaceVariant,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Flexible(
-            child: FutureBuilder<List<Diary>>(
-              future: _diaries,
-              builder: (context, snapshot) {
-                final list = snapshot.data;
-                if (list == null) {
-                  return const SizedBox(
-                    height: 120,
-                    child: Center(child: MLoading()),
-                  );
-                }
-                return ListView.builder(
-                  shrinkWrap: true,
-                  padding: const .fromLTRB(16, 0, 16, 16),
-                  itemCount: list.length,
-                  itemBuilder: (context, i) =>
-                      DiaryEntryTile(diary: list[i], showDate: true),
+      child: MSheetScaffold<void>(
+        title: fp.place.name,
+        subtitle:
+            '${context.l10n.diary.timelineMonthCount(count: fp.stat.count)} · ${_range(fp.stat.first, fp.stat.last)}',
+        icon: placeIconOf(fp.place.icon),
+        slivers: [
+          FutureBuilder<List<Diary>>(
+            future: _diaries,
+            builder: (context, snapshot) {
+              final list = snapshot.data;
+              if (list == null) {
+                return const SliverToBoxAdapter(
+                  child: SizedBox(height: 120, child: MSpinner.page()),
                 );
-              },
-            ),
+              }
+              return SliverList.builder(
+                itemCount: list.length,
+                itemBuilder: (context, i) =>
+                    DiaryEntryTile(diary: list[i], showDate: true),
+              );
+            },
           ),
         ],
       ),
@@ -788,54 +785,19 @@ class _MapCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     return ColoredBox(
-      color: theme.colors.surfaceContainer,
+      color: theme.colors.fillSubtle,
       child: Column(
         mainAxisAlignment: .center,
         children: [
-          Icon(LucideIcons.map, size: 32, color: theme.colors.onSurfaceVariant),
+          Icon(LucideIcons.map, size: 32, color: theme.colors.textMuted),
           const SizedBox(height: 12),
-          Text(message, style: theme.typography.titleSmall.onSurface),
+          Text(message, style: theme.typography.titleSmall.text),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             alignment: .center,
             children: actions,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.theme;
-    return Padding(
-      padding: .only(bottom: context.safeBottom + 96),
-      child: Column(
-        mainAxisAlignment: .center,
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: theme.colors.surfaceContainer,
-              borderRadius: .circular(theme.radii.xl),
-            ),
-            child: Icon(
-              LucideIcons.mapPinned,
-              size: 34,
-              color: theme.colors.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            context.l10n.diary.mapEmpty,
-            style: theme.typography.titleMedium.emphasized.onSurface,
           ),
         ],
       ),

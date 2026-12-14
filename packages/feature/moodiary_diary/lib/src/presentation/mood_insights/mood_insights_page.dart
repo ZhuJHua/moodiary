@@ -154,12 +154,12 @@ class _MoodInsightsPageState extends ConsumerState<MoodInsightsPage>
     final today = moodDayKey(clock.now());
     final containsToday =
         !today.isBefore(bounds.start) && today.isBefore(bounds.end);
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         title: Text(context.l10n.insights.title),
         actions: [
           if (!containsToday)
-            IconButton(
+            MIconButton(
               tooltip: context.l10n.diary.calendarBackToToday,
               icon: TodayGlyph(day: today.day),
               onPressed: () => _jump(today),
@@ -196,9 +196,10 @@ class _MoodInsightsPageState extends ConsumerState<MoodInsightsPage>
                     child: Column(
                       children: [
                         Text(context.l10n.insights.loadError),
-                        TextButton(
+                        MButton(
+                          variant: .plain,
+                          label: context.l10n.insights.retry,
                           onPressed: _refresh,
-                          child: Text(context.l10n.insights.retry),
                         ),
                       ],
                     ),
@@ -228,11 +229,8 @@ class _MoodInsightsPageState extends ConsumerState<MoodInsightsPage>
                           child: Center(
                             child: Text(
                               context.l10n.insights.empty,
-                              style: context
-                                  .theme
-                                  .typography
-                                  .bodyMedium
-                                  .onSurfaceVariant,
+                              style:
+                                  context.theme.typography.bodyMedium.textMuted,
                             ),
                           ),
                         ),
@@ -381,14 +379,14 @@ class _MoodInsightsPageState extends ConsumerState<MoodInsightsPage>
                           ),
                     maxLines: 1,
                     overflow: .ellipsis,
-                    style:
-                        context.theme.typography.labelMedium.onSurfaceVariant,
+                    style: context.theme.typography.labelMedium.textMuted,
                   ),
                 ),
                 if (day != null)
-                  TextButton(
+                  MButton(
+                    variant: .plain,
+                    label: context.l10n.insights.view,
                     onPressed: info == null ? null : () => _showDay(day),
-                    child: Text(context.l10n.insights.view),
                   ),
               ],
             ),
@@ -431,63 +429,63 @@ class _MoodInsightsPageState extends ConsumerState<MoodInsightsPage>
               48 -
               MediaQuery.viewPaddingOf(context).bottom,
         ),
-        child: FutureBuilder<List<Diary>>(
-          future: future,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return Padding(
-                padding: const .all(14),
-                child: Center(
-                  heightFactor: 1,
-                  child: Text(context.l10n.insights.loadError),
-                ),
-              );
-            }
-            final loading = snapshot.connectionState != .done;
-            return MDelayedLoading(
-              loading: loading,
-              loadKey: future,
-              builder: (context, showLoading) {
-                if (loading && !showLoading) return const SizedBox.shrink();
-                final diaries =
-                    snapshot.data ??
-                    [
-                      for (var i = 0; i < 2; i++)
-                        Diary(
-                          id: 'skeleton-$i',
-                          content: TiptapContent.wrapPlainText(
-                            context.l10n.insights.weekDiaries,
-                          ),
-                          contentText: context.l10n.insights.weekDiaries,
-                          time: day,
-                          lastModified: day,
-                          show: true,
-                          imageName: const [],
-                          audioName: const [],
-                          videoName: const [],
-                          type: DiaryType.tiptap.value,
-                        ),
-                    ];
-                return MSkeleton(
-                  enabled: showLoading,
-                  child: ListView(
-                    shrinkWrap: true,
-                    primary: false,
-                    physics: const ClampingScrollPhysics(),
-                    padding: const .all(14),
-                    children: [
-                      Text(
-                        TimeFormat.longDate(day),
-                        style: context.theme.typography.titleMedium.onSurface,
+        child: MSheetScaffold<void>(
+          title: TimeFormat.longDate(day),
+          icon: LucideIcons.calendarDays,
+          slivers: [
+            FutureBuilder<List<Diary>>(
+              future: future,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const .all(14),
+                      child: Center(
+                        heightFactor: 1,
+                        child: Text(context.l10n.insights.loadError),
                       ),
-                      const SizedBox(height: 12),
-                      for (final diary in diaries) DiaryEntryTile(diary: diary),
-                    ],
-                  ),
+                    ),
+                  );
+                }
+                final loading = snapshot.connectionState != .done;
+                return MDelayedLoading(
+                  loading: loading,
+                  loadKey: future,
+                  builder: (context, showLoading) {
+                    if (loading && !showLoading) {
+                      return const SliverToBoxAdapter();
+                    }
+                    final diaries =
+                        snapshot.data ??
+                        [
+                          for (var i = 0; i < 2; i++)
+                            Diary(
+                              id: 'skeleton-$i',
+                              content: TiptapContent.wrapPlainText(
+                                context.l10n.insights.weekDiaries,
+                              ),
+                              contentText: context.l10n.insights.weekDiaries,
+                              time: day,
+                              lastModified: day,
+                              show: true,
+                              imageName: const [],
+                              audioName: const [],
+                              videoName: const [],
+                              type: DiaryType.tiptap.value,
+                            ),
+                        ];
+                    return SliverList.builder(
+                      itemCount: diaries.length,
+                      itemBuilder: (context, index) => MSkeleton(
+                        enabled: showLoading,
+                        child: DiaryEntryTile(diary: diaries[index]),
+                      ),
+                    );
+                  },
                 );
               },
-            );
-          },
+            ),
+          ],
         ),
       ),
     );
@@ -543,6 +541,8 @@ class _InsightsData {
 }
 
 class _Block extends StatelessWidget {
+  static const double _padding = 14.0;
+
   final String? title;
 
   // 子项的点按高亮向卡片内边距外扩出的宽度；子项自行把内容缩回同样的距离
@@ -553,11 +553,12 @@ class _Block extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const .only(bottom: 12),
-    child: Card.filled(
-      color: context.theme.colors.surfaceContainerLow,
-      margin: .zero,
+    child: MSurface(
       child: Padding(
-        padding: .symmetric(horizontal: 14 - inkBleed, vertical: 14),
+        padding: .symmetric(
+          horizontal: _padding - inkBleed,
+          vertical: _padding,
+        ),
         child: Column(
           crossAxisAlignment: .stretch,
           children: [
@@ -566,8 +567,7 @@ class _Block extends StatelessWidget {
                 padding: .symmetric(horizontal: inkBleed),
                 child: Text(
                   title!,
-                  style:
-                      context.theme.typography.titleSmall.emphasized.onSurface,
+                  style: context.theme.typography.titleSmall.emphasized.text,
                 ),
               ),
               const SizedBox(height: 14),
@@ -596,14 +596,14 @@ class _Summary extends StatelessWidget {
         children: [
           Text(
             value,
-            style: context.theme.typography.titleMedium.emphasized.onSurface
+            style: context.theme.typography.titleMedium.emphasized.text
                 .copyWith(fontFeatures: const [.tabularFigures()]),
           ),
           const SizedBox(height: 4),
           Text(
             label,
             textAlign: .center,
-            style: context.theme.typography.labelSmall.onSurfaceVariant,
+            style: context.theme.typography.labelSmall.textMuted,
           ),
         ],
       ),
@@ -626,12 +626,12 @@ class _Summary extends StatelessWidget {
                         .typography
                         .headlineSmall
                         .emphasized
-                        .onSurface
+                        .text
                         .copyWith(fontFeatures: const [.tabularFigures()]),
                   ),
                   Text(
                     moodLevel(summary.average)!.label(context),
-                    style: context.theme.typography.bodyMedium.onSurfaceVariant,
+                    style: context.theme.typography.bodyMedium.textMuted,
                   ),
                 ],
               ),
@@ -681,6 +681,9 @@ class _WeekEntries extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dates = days.keys.toList()..sort((a, b) => b.compareTo(a));
+    final outer =
+        MuiRadius.of(context) ?? context.theme.containerBorderRadius(.group);
+    final rowRadius = MuiRadius.inside(outer, _Block._padding - inkBleed);
     return Column(
       crossAxisAlignment: .stretch,
       children: [
@@ -694,19 +697,14 @@ class _WeekEntries extends StatelessWidget {
                     ? context.l10n.insights.today
                     : TimeFormat.weekdayShort(day),
               ),
-              style: context
-                  .theme
-                  .typography
-                  .labelMedium
-                  .emphasized
-                  .onSurfaceVariant,
+              style: context.theme.typography.labelMedium.emphasized.textMuted,
             ),
           ),
           for (final entry
               in (days[day]!.entries.toList()
                 ..sort((a, b) => b.time.compareTo(a.time))))
             MInkWell(
-              borderRadius: .circular(context.theme.radii.sm),
+              borderRadius: rowRadius,
               onTap: () => DiaryRoute(diaryId: entry.id).push(context),
               child: Padding(
                 padding: const .symmetric(horizontal: inkBleed, vertical: 10),
@@ -716,11 +714,7 @@ class _WeekEntries extends StatelessWidget {
                     MoodGlyph(mood: entry.mood, size: 18),
                     Text(
                       TimeFormat.clock(entry.time),
-                      style: context
-                          .theme
-                          .typography
-                          .labelSmall
-                          .onSurfaceVariant
+                      style: context.theme.typography.labelSmall.textMuted
                           .copyWith(fontFeatures: const [.tabularFigures()]),
                     ),
                     Expanded(
@@ -728,7 +722,7 @@ class _WeekEntries extends StatelessWidget {
                         diarySnippet(entry.preview, maxChars: 60),
                         maxLines: 1,
                         overflow: .ellipsis,
-                        style: context.theme.typography.bodyMedium.onSurface,
+                        style: context.theme.typography.bodyMedium.text,
                       ),
                     ),
                   ],

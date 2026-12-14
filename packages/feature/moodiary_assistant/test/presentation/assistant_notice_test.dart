@@ -7,6 +7,7 @@ import 'package:moodiary_assistant/src/presentation/diary_citations.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:mui/testing.dart';
 
 int _detailInits = 0;
 
@@ -30,23 +31,13 @@ class _CountingDetailState extends State<_CountingDetail> {
 
 void main() {
   Widget host(Widget child) {
-    final data = buildMuiTheme(brightness: Brightness.light);
     return TranslationProvider(
-      child: MuiTheme(
-        data: data,
-        child: MaterialApp(
-          theme: data,
-          locale: const Locale('zh'),
-          localizationsDelegates: const [
-            ...GlobalMaterialLocalizations.delegates,
-            GlobalMuiLocalizations.delegate,
-          ],
-          supportedLocales: AppLocaleUtils.supportedLocales,
-          home: Scaffold(
-            body: Align(
-              alignment: .topLeft,
-              child: SizedBox(width: 360, child: child),
-            ),
+      child: MuiTestApp(
+        locale: const Locale('zh'),
+        home: MScaffold(
+          body: Align(
+            alignment: .topLeft,
+            child: SizedBox(width: 360, child: child),
           ),
         ),
       ),

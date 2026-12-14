@@ -5,13 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
+import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/home/diary_home_page.dart';
+import 'package:moodiary_mobile/app/shell/root_shell.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 class _Diaries extends Fake implements DiaryRepository {
   final events = StreamController<DiaryEvent>.broadcast(sync: true);
@@ -132,6 +135,12 @@ Future<void> _pumpHome(
     retry: (_, _) => null,
     overrides: [
       diaryRepositoryProvider.overrideWithValue(diaries),
+      dashboardControllerProvider.overrideWithBuild(
+        (_, _) => Completer<Never>().future,
+      ),
+      moodInsightsControllerProvider.overrideWithBuild(
+        (_, _) => Completer<Never>().future,
+      ),
       orderedCategoriesProvider.overrideWithValue(const AsyncData([])),
       orderedPlacesProvider.overrideWithValue(const AsyncData([])),
       categoryRepositoryProvider.overrideWithValue(_Categories()),
@@ -157,13 +166,7 @@ Future<void> _pumpHome(
       }),
     ],
     child: TranslationProvider(
-      child: MaterialApp(
-        theme: buildMuiTheme(brightness: .light),
-        localizationsDelegates: const [
-          ...GlobalMaterialLocalizations.delegates,
-          GlobalMuiLocalizations.delegate,
-        ],
-        supportedLocales: AppLocaleUtils.supportedLocales,
+      child: MuiTestApp(
         home: home == null ? const DiaryHomePage() : Builder(builder: home),
       ),
     ),
@@ -171,6 +174,45 @@ Future<void> _pumpHome(
 );
 
 void main() {
+  testWidgets('root shell switches tabs and opens the category panel', (
+    tester,
+  ) async {
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    final diaries = _Diaries();
+    addTearDown(diaries.events.close);
+    await _pumpHome(
+      tester,
+      diaries: diaries,
+      sync: _Sync(),
+      backend: _Backend(),
+      ready: () async => false,
+      home: (_) => const MobileRootShell(),
+    );
+    await tester.pump();
+    Finder tab(IconData icon) => find.descendant(
+      of: find.byType(MGlassNavBar),
+      matching: find.byIcon(icon),
+    );
+    int? index() =>
+        tester.widget<MLazyIndexedStack>(find.byType(MLazyIndexedStack)).index;
+    await tester.tap(tab(LucideIcons.circleUser).first);
+    await tester.pumpAndSettle();
+    expect(index(), 2);
+    await tester.tap(tab(LucideIcons.bookText).first);
+    await tester.pumpAndSettle();
+    expect(index(), 0);
+    await tester.tap(find.byTooltip(l10n.diary.allCategories));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(MSidePanel),
+        matching: find.byType(CategoryDrawer),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('all diaries title does not query category counts', (
     tester,
   ) async {
@@ -363,9 +405,10 @@ void main() {
               Positioned(
                 right: 0,
                 bottom: 0,
-                child: TextButton(
+                child: MButton(
+                  variant: .plain,
                   onPressed: () => setState(() => active = false),
-                  child: const Text('Switch tab'),
+                  label: 'Switch tab',
                 ),
               ),
             ],

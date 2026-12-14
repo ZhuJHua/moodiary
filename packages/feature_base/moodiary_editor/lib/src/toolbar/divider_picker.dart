@@ -4,7 +4,6 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
 import 'floating_bars.dart';
-import 'panel_parts.dart';
 
 enum HorizontalRuleVariant { solid, dashed, dotted, double, wavy, text }
 
@@ -71,23 +70,28 @@ class _StyleChoice extends StatelessWidget {
     final theme = context.theme;
     final colors = theme.colors;
     final label = _variantLabel(context, variant);
-    final radius = BorderRadius.circular(theme.radii.md);
+    final outer = MuiRadius.of(context) ?? theme.containerBorderRadius(.group);
+    final radius = BorderRadius.circular(
+      min(MuiRadius.forHeight(64), outer.topLeft.x),
+    );
     return Semantics(
       button: true,
       selected: selected,
       label: label,
       excludeSemantics: true,
+      onTap: () => onPick(variant),
       child: MInkWell(
+        semanticButton: false,
         onTap: () => onPick(variant),
         borderRadius: radius,
         child: Container(
           height: 64,
           padding: const .symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: panelGroupColor(context),
+          decoration: MuiShape.decoration(
+            color: colors.fill,
             borderRadius: radius,
-            border: Border.all(
-              color: selected ? colors.outline : Colors.transparent,
+            side: BorderSide(
+              color: selected ? colors.border : MColors.transparent,
               width: 1.5,
             ),
           ),
@@ -97,10 +101,10 @@ class _StyleChoice extends StatelessWidget {
             spacing: 8,
             children: [
               IconTheme.merge(
-                data: IconThemeData(color: colors.onSurfaceVariant),
+                data: IconThemeData(color: colors.textMuted),
                 child: _RulePreview(variant),
               ),
-              Text(label, style: theme.typography.labelSmall.onSurfaceVariant),
+              Text(label, style: theme.typography.labelSmall.textMuted),
             ],
           ),
         ),

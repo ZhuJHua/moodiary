@@ -57,11 +57,13 @@ class _LinkSheetState extends State<_LinkSheet> {
   Widget build(BuildContext context) {
     final t = context.l10n.editor.toolbar;
     return MSheetScaffold<void>(
+      icon: LucideIcons.link,
       title: widget.href.isEmpty ? t.addLinkTitle : t.editLinkTitle,
       actions: [
-        MAction(label: context.l10n.common.cancel),
+        MAction(label: context.l10n.common.cancel, role: .cancel),
         MAction(
           label: context.l10n.common.ok,
+          role: .confirm,
           isPrimary: true,
           onPressed: _submit,
         ),
@@ -88,55 +90,17 @@ class _LinkSheetState extends State<_LinkSheet> {
 }
 
 Future<String?> showDividerLabelSheet(BuildContext context, String? label) {
-  return MSheet.show<String>(
+  final l10n = context.l10n;
+  return MAlert.prompt(
     context,
-    builder: (_) => _DividerLabelSheet(label: label ?? ''),
+    icon: LucideIcons.minus,
+    title: l10n.editor.toolbar.dividerText,
+    initialValue: label ?? '',
+    hintText: l10n.editor.toolbar.dividerLabel,
+    maxLength: 24,
+    confirmLabel: l10n.common.ok,
+    cancelLabel: l10n.common.cancel,
   );
-}
-
-class _DividerLabelSheet extends StatefulWidget {
-  final String label;
-
-  const _DividerLabelSheet({required this.label});
-
-  @override
-  State<_DividerLabelSheet> createState() => _DividerLabelSheetState();
-}
-
-class _DividerLabelSheetState extends State<_DividerLabelSheet> {
-  late final _label = TextEditingController(text: widget.label);
-
-  @override
-  void dispose() {
-    _label.dispose();
-    super.dispose();
-  }
-
-  void _submit() => Navigator.of(context).pop(_label.text.trim());
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.l10n.editor.toolbar;
-    return MSheetScaffold<void>(
-      title: t.dividerText,
-      actions: [
-        MAction(label: context.l10n.common.cancel),
-        MAction(
-          label: context.l10n.common.ok,
-          isPrimary: true,
-          onPressed: _submit,
-        ),
-      ],
-      child: MField(
-        controller: _label,
-        label: t.dividerLabel,
-        autofocus: true,
-        maxLength: 24,
-        textInputAction: .done,
-        onSubmitted: (_) => _submit(),
-      ),
-    );
-  }
 }
 
 Future<String?> showMediaNameSheet(
@@ -145,65 +109,31 @@ Future<String?> showMediaNameSheet(
   required bool required,
   String? suffix,
 }) {
-  return MSheet.show<String>(
+  final l10n = context.l10n;
+  return MAlert.prompt(
     context,
-    builder: (_) =>
-        _MediaNameSheet(name: name ?? '', required: required, suffix: suffix),
+    icon: LucideIcons.pencilLine,
+    title: l10n.editor.toolbar.rename,
+    initialValue: name ?? '',
+    hintText: l10n.common.name,
+    confirmLabel: l10n.common.ok,
+    cancelLabel: l10n.common.cancel,
+    validator: required
+        ? (value) => value.isEmpty
+              ? l10n.sync.fieldRequired(field: l10n.common.name)
+              : null
+        : null,
+    footer: suffix == null
+        ? null
+        : Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Padding(
+              padding: const .symmetric(horizontal: 4),
+              child: Text(
+                suffix,
+                style: context.theme.typography.bodySmall.textMuted,
+              ),
+            ),
+          ),
   );
-}
-
-class _MediaNameSheet extends StatefulWidget {
-  final String name;
-  final bool required;
-  final String? suffix;
-
-  const _MediaNameSheet({
-    required this.name,
-    required this.required,
-    this.suffix,
-  });
-
-  @override
-  State<_MediaNameSheet> createState() => _MediaNameSheetState();
-}
-
-class _MediaNameSheetState extends State<_MediaNameSheet> {
-  late final _name = TextEditingController(text: widget.name)
-    ..addListener(() => setState(() {}));
-
-  bool get _valid => !widget.required || _name.text.trim().isNotEmpty;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (_valid) Navigator.of(context).pop(_name.text.trim());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MSheetScaffold<void>(
-      title: context.l10n.editor.toolbar.rename,
-      actions: [
-        MAction(label: context.l10n.common.cancel),
-        MAction(
-          label: context.l10n.common.ok,
-          isPrimary: true,
-          enabled: _valid,
-          onPressed: _submit,
-        ),
-      ],
-      child: MField(
-        controller: _name,
-        label: context.l10n.common.name,
-        suffixText: widget.suffix,
-        autofocus: true,
-        textInputAction: .done,
-        onSubmitted: (_) => _submit(),
-      ),
-    );
-  }
 }

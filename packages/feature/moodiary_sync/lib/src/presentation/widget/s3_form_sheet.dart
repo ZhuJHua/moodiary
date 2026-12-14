@@ -168,9 +168,15 @@ class _S3FormSheetState extends ConsumerState<S3FormSheet> {
       subtitle: _configured ? _savedBucket : l10n.sync.backupSyncWebdavNoOption,
       icon: LucideIcons.database,
       actions: [
-        MAction(label: l10n.common.cancel, value: false, enabled: !busy),
+        MAction(
+          label: l10n.common.cancel,
+          role: .cancel,
+          value: false,
+          enabled: !busy,
+        ),
         MAction(
           label: l10n.common.save,
+          role: .confirm,
           isPrimary: true,
           busy: _saving,
           enabled: !busy,

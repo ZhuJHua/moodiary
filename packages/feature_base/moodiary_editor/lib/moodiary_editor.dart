@@ -20,7 +20,7 @@ export 'src/toolbar/editor_command.dart';
 export 'src/toolbar/editor_state.dart';
 
 List<RouteBase> editorRoutes() => [
-  GoRoute(
+  moodiaryRoute(
     path: EditorToolbarSettingRoute.path,
     builder: (_, _) => const ToolbarSettingPage(),
   ),

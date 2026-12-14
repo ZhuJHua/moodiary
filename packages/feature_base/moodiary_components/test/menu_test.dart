@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -128,14 +129,15 @@ void main() {
 
     Widget guardHost() => muiTestApp(
       Builder(
-        builder: (context) => TextButton(
+        builder: (context) => MButton(
+          variant: .plain,
           onPressed: () => AppAuth.guard(context, .syncCloudReset, () async {
             log.add('outer');
             if (await AppAuth.verify(context, .syncKeyDisable)) {
               log.add('inner');
             }
           }),
-          child: const Text('go'),
+          label: 'go',
         ),
       ),
     );
@@ -182,6 +184,26 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(PasscodeGate), findsNothing);
       expect(log, isEmpty);
+    });
+
+    testWidgets('触摸密度下打开密码验证后可直接键盘输入数字', (t) async {
+      await AppLockPin.set('1234');
+      await t.pumpWidget(guardHost());
+      await t.tap(find.text('go'));
+      await t.pumpAndSettle();
+      expect(find.byType(PasscodeGate), findsOneWidget);
+      for (final key in const [
+        LogicalKeyboardKey.digit1,
+        LogicalKeyboardKey.digit2,
+        LogicalKeyboardKey.digit3,
+        LogicalKeyboardKey.digit4,
+      ]) {
+        await t.sendKeyEvent(key);
+      }
+      await t.pump(const Duration(milliseconds: 200));
+      await t.pumpAndSettle();
+      expect(find.byType(PasscodeGate), findsNothing);
+      expect(log, ['outer', 'inner']);
     });
   });
 }

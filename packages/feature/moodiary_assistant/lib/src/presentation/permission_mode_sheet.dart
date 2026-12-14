@@ -9,91 +9,33 @@ String permissionModeLabel(Translations l10n, AssistantPermissionMode mode) =>
       .full => l10n.assistant.permissionFull,
     };
 
-String _permissionModeDes(Translations l10n, AssistantPermissionMode mode) =>
-    switch (mode) {
-      .confirm => l10n.assistant.permissionConfirmDes,
-      .auto => l10n.assistant.permissionAutoDes,
-      .full => l10n.assistant.permissionFullDes,
-    };
+String permissionModeDescription(
+  Translations l10n,
+  AssistantPermissionMode mode,
+) => switch (mode) {
+  .confirm => l10n.assistant.permissionConfirmDes,
+  .auto => l10n.assistant.permissionAutoDes,
+  .full => l10n.assistant.permissionFullDes,
+};
 
 Future<AssistantPermissionMode?> showPermissionModePicker(
   BuildContext context, {
   required AssistantPermissionMode selected,
   String? subtitle,
-}) => MSheet.show<AssistantPermissionMode>(
-  context,
-  builder: (sheetContext) {
-    final l10n = sheetContext.l10n;
-    return MSheetScaffold<AssistantPermissionMode>(
-      title: l10n.assistant.permissionTitle,
-      subtitle: subtitle,
-      icon: LucideIcons.shieldCheck,
-      child: Column(
-        mainAxisSize: .min,
-        children: [
-          for (final mode in AssistantPermissionMode.values)
-            _ModeTile(
-              label: permissionModeLabel(l10n, mode),
-              description: _permissionModeDes(l10n, mode),
-              selected: mode == selected,
-              onTap: () => Navigator.of(sheetContext).pop(mode),
-            ),
-        ],
-      ),
-    );
-  },
-);
-
-class _ModeTile extends StatelessWidget {
-  final String label;
-  final String description;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _ModeTile({
-    required this.label,
-    required this.description,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.theme.colors;
-    final typography = context.theme.typography;
-    return Material(
-      color: selected ? colors.surfaceContainerHighest : Colors.transparent,
-      borderRadius: MuiRadius.md,
-      clipBehavior: .antiAlias,
-      child: MInkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const .symmetric(horizontal: 12, vertical: 12),
-          child: Row(
-            children: [
-              Icon(
-                selected ? LucideIcons.circleCheck : LucideIcons.circle,
-                size: 20,
-                color: selected ? colors.onSurface : colors.onSurfaceVariant,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: .start,
-                  children: [
-                    Text(label, style: typography.bodyMedium.onSurface),
-                    const SizedBox(height: 2),
-                    Text(
-                      description,
-                      style: typography.labelSmall.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+}) {
+  final l10n = context.l10n;
+  return MMenu.show<AssistantPermissionMode>(
+    context,
+    title: subtitle,
+    alignEnd: true,
+    selected: selected,
+    entries: [
+      for (final mode in AssistantPermissionMode.values)
+        MMenuEntry(
+          value: mode,
+          label: permissionModeLabel(l10n, mode),
+          subtitle: permissionModeDescription(l10n, mode),
         ),
-      ),
-    );
-  }
+    ],
+  );
 }

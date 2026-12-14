@@ -13,6 +13,7 @@ import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
 
 import 'support/nodes.dart';
 
@@ -23,36 +24,32 @@ String _document(ft.Node node) =>
 
 Widget _view(MoodiaryEditorHost host, ft.Node? node, {Widget? child}) =>
     TranslationProvider(
-      child: MaterialApp(
-        theme: buildMuiTheme(brightness: Brightness.light),
-        localizationsDelegates: const [
-          ...GlobalMaterialLocalizations.delegates,
-          GlobalMuiLocalizations.delegate,
-        ],
-        builder: (context, child) =>
-            MaterialUiCompatibilityBridge(child: child!),
-        home: Scaffold(
-          body:
-              child ??
-              SingleChildScrollView(
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: node == null
-                      ? const SizedBox.shrink()
-                      : Builder(
-                          builder: (context) => host.nodeViews[node.type]!(
-                            context,
-                            ft.TiptapNodeView(
-                              node: node,
-                              position: 0,
-                              selected: false,
-                              width: 150,
-                              updateAttrs: (_) {},
+      child: MuiTestApp(
+        home: MScaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child:
+                child ??
+                SingleChildScrollView(
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: node == null
+                        ? const SizedBox.shrink()
+                        : Builder(
+                            builder: (context) => host.nodeViews[node.type]!(
+                              context,
+                              ft.TiptapNodeView(
+                                node: node,
+                                position: 0,
+                                selected: false,
+                                width: 150,
+                                updateAttrs: (_) {},
+                              ),
                             ),
                           ),
-                        ),
+                  ),
                 ),
-              ),
+          ),
         ),
       ),
     );

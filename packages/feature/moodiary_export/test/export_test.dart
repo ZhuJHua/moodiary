@@ -776,10 +776,10 @@ void main() {
               matching: find.byType(Container),
             ),
           )
-          .firstWhere((widget) => widget.decoration is BoxDecoration);
+          .firstWhere((widget) => widget.decoration is ShapeDecoration);
       expect(
-        (chip.decoration! as BoxDecoration).color?.withValues(alpha: 1),
-        MoodPalette.blueOrange.color(.awful, theme.colorScheme),
+        (chip.decoration! as ShapeDecoration).color?.withValues(alpha: 1),
+        MoodPalette.blueOrange.color(.awful, theme.colors),
       );
       Future<Uint8List> render(MoodPalette palette) async {
         final preview = await ImageComposer.renderBands(

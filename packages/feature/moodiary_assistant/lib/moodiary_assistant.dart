@@ -17,31 +17,31 @@ export 'src/presentation/assistant_page.dart';
 export 'src/presentation/assistant_summary_tile.dart';
 
 List<RouteBase> assistantRoutes() => [
-  GoRoute(
+  moodiaryRoute(
     path: AssistantSettingRoute.path,
     builder: (_, _) => const AssistantSettingPage(),
   ),
-  GoRoute(
+  moodiaryRoute(
     path: AssistantMemoriesRoute.path,
     builder: (_, _) => const MemoryListPage(),
   ),
-  GoRoute(
+  moodiaryRoute(
     path: AssistantNotesRoute.path,
     builder: (_, _) => const AssistantNotesPage(),
   ),
-  GoRoute(
+  moodiaryRoute(
     path: AssistantProvidersRoute.path,
     builder: (_, _) => const AssistantProviderListPage(),
   ),
-  GoRoute(
+  moodiaryRoute(
     path: AssistantProviderPickerRoute.path,
     builder: (_, _) => const AssistantProviderPickerPage(),
   ),
-  GoRoute(
+  moodiaryRoute(
     path: AssistantProviderEditRoute.path,
     builder: (_, state) => AssistantProviderEditPage.fromRoute(state),
   ),
-  GoRoute(
+  moodiaryRoute(
     path: AssistantConversationRoute.path,
     builder: (_, state) => AssistantPage.fromRoute(state),
   ),

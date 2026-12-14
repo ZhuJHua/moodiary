@@ -113,6 +113,28 @@ void main() {
     return provider;
   }
 
+  test('date edits preserve local wall time and time edits preserve the local date', () async {
+    final original = DateTime(2024, 3, 9, 23, 45, 12, 345, 678);
+    final diary = Diary.empty(type: .markdown).copyWith(time: original.toUtc());
+    repository.stored = diary;
+    final provider = editControllerProvider(diary.id, defaultType: .markdown);
+    container.listen(provider, (_, _) {});
+    await container.read(provider.future);
+    final editor = container.read(provider.notifier);
+    editor.changeDate(DateTime(2024, 3, 10));
+    expect(
+      container.read(provider).requireValue.time,
+      DateTime(2024, 3, 10, 23, 45, 12, 345, 678),
+    );
+    editor.changeTime((hour: 2, minute: 30));
+    expect(
+      container.read(provider).requireValue.time,
+      DateTime(2024, 3, 10, 2, 30),
+    );
+    editor.changeDate(DateTime(1949, 10, 1));
+    expect(container.read(provider).requireValue.time.day, 1);
+  });
+
   test('写入 A 时收到 B，状态不回退并在返回前保存 B', () async {
     final provider = await open();
     final controller = container.read(provider.notifier);

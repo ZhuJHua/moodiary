@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -5,23 +6,24 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'support/pump.dart';
 
 const _options = [
-  MSheetOption(value: 'a', label: 'Alpha'),
-  MSheetOption(value: 'b', label: 'Beta'),
-  MSheetOption(value: 'c', label: 'Charlie'),
+  MetaPickerOption(value: 'a', label: 'Alpha'),
+  MetaPickerOption(value: 'b', label: 'Beta'),
+  MetaPickerOption(value: 'c', label: 'Charlie'),
 ];
 
 Future<void> _open(
   WidgetTester tester,
   ValueChanged<List<String?>?> receive, {
   bool multi = true,
-  List<MSheetOption<String?>> options = _options,
+  List<MetaPickerOption<String?>> options = _options,
   Set<String?> initial = const {'c', 'a'},
   Future<String?> Function(String)? create,
 }) async {
   await tester.pumpWidget(
     muiTestApp(
       Builder(
-        builder: (context) => TextButton(
+        builder: (context) => MButton(
+          variant: .plain,
           onPressed: () async => receive(
             await MSheet.show<List<String?>>(
               context,
@@ -50,7 +52,7 @@ Future<void> _open(
                     ),
             ),
           ),
-          child: const Text('Open'),
+          label: 'Open',
         ),
       ),
     ),
@@ -77,11 +79,10 @@ Finder _remove(String label) => find.descendant(
 
 bool _doneEnabled(WidgetTester tester) =>
     tester
-        .widget<FilledButton>(
-          find.widgetWithText(FilledButton, l10n.picker.done),
-        )
-        .onPressed !=
-    null;
+        .getSemantics(find.text(l10n.picker.done))
+        .flagsCollection
+        .isEnabled ==
+    .isTrue;
 
 void main() {
   testWidgets(
@@ -97,6 +98,18 @@ void main() {
       await tester.enterText(find.byType(EditableText), ' aLpHa ');
       await tester.pump();
       expect(find.text('Create aLpHa'), findsNothing);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MField),
+          matching: find.byIcon(LucideIcons.x),
+        ),
+      );
+      await tester.pump();
+      final editable = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editable.controller.text, isEmpty);
+      expect(editable.focusNode.hasFocus, isTrue);
+      expect(find.text('Recent'), findsOneWidget);
+      expect(_optionsMatching('Beta'), findsOneWidget);
     },
   );
 
@@ -128,6 +141,33 @@ void main() {
     await tester.pump();
     await tester.tap(find.text(l10n.common.cancel));
     await tester.pumpAndSettle();
+    expect(result, isNull);
+  });
+
+  testWidgets('Tab leaves search and Escape dismisses the picker', (
+    tester,
+  ) async {
+    List<String?>? result = [];
+    await _open(tester, (value) => result = value);
+    final field = find.byType(EditableText);
+    await tester.enterText(field, 'Beta');
+    await tester.pump();
+    final editable = tester.widget<EditableText>(field);
+    final clearTooltip = tester.element(field).muiL10n.clearText;
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(editable.focusNode.hasFocus, isFalse);
+    expect(editable.controller.text, 'Beta');
+    expect(find.text(clearTooltip, findRichText: true), findsOneWidget);
+    // First Escape dismisses the focused clear button's tooltip; second
+    // Escape dismisses the sheet.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text(clearTooltip, findRichText: true), findsNothing);
+    expect(field, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(field, findsNothing);
     expect(result, isNull);
   });
 
@@ -165,7 +205,7 @@ void main() {
   ) async {
     final options = List.generate(
       15,
-      (index) => MSheetOption(value: '$index', label: '$index'),
+      (index) => MetaPickerOption(value: '$index', label: '$index'),
     );
     await _open(tester, (_) {}, options: options, initial: {});
     expect(_optionsMatching(), findsNWidgets(12));
@@ -208,9 +248,9 @@ void main() {
     'single picker excludes the null option from its search threshold',
     (tester) async {
       final options = [
-        const MSheetOption<String?>(value: null, label: 'None'),
+        const MetaPickerOption<String?>(value: null, label: 'None'),
         for (var index = 0; index < 8; index++)
-          MSheetOption(value: '$index', label: '$index'),
+          MetaPickerOption(value: '$index', label: '$index'),
       ];
       List<String?>? result;
       await _open(
@@ -219,7 +259,7 @@ void main() {
         multi: false,
         options: options.sublist(0, 8),
       );
-      expect(find.byType(SearchBar), findsNothing);
+      expect(find.byType(MField), findsNothing);
       expect(find.text(l10n.picker.done), findsNothing);
       await tester.tap(_optionsMatching('None'));
       await tester.pumpAndSettle();

@@ -13,6 +13,9 @@ class AppLockTile extends ConsumerStatefulWidget {
 }
 
 class _AppLockTileState extends ConsumerState<AppLockTile> {
+  bool _lockBusy = false;
+  bool _biometricBusy = false;
+
   late final Future<IconData?> _bioIcon = () async {
     final (supported, icon) = await (
       BiometricAuth.canCheckBiometrics(),
@@ -22,13 +25,19 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
   }();
 
   Future<void> _toggleLock(bool value) async {
-    if (value) {
-      await MSheet.show<void>(
-        context,
-        builder: (_) => const _SetPasswordSheet(),
-      );
-    } else {
-      await AppAuth.guard(context, .passcodeDisable, _disable);
+    if (_lockBusy) return;
+    setState(() => _lockBusy = true);
+    try {
+      if (value) {
+        await MSheet.show<void>(
+          context,
+          builder: (_) => const _SetPasswordSheet(),
+        );
+      } else {
+        await AppAuth.guard(context, .passcodeDisable, _disable);
+      }
+    } finally {
+      if (mounted) setState(() => _lockBusy = false);
     }
   }
 
@@ -52,13 +61,19 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
   }
 
   Future<void> _toggleBiometric(bool value) async {
+    if (_biometricBusy) return;
     if (!value) {
       MoodiaryKVs.supportBiometrics.set(false);
       return;
     }
-    await AppAuth.guard(context, .biometricEnable, () async {
-      if (await AppAuth.biometric()) MoodiaryKVs.supportBiometrics.set(true);
-    });
+    setState(() => _biometricBusy = true);
+    try {
+      await AppAuth.guard(context, .biometricEnable, () async {
+        if (await AppAuth.biometric()) MoodiaryKVs.supportBiometrics.set(true);
+      });
+    } finally {
+      if (mounted) setState(() => _biometricBusy = false);
+    }
   }
 
   @override
@@ -68,15 +83,16 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
       future: _bioIcon,
       builder: (context, snapshot) {
         final rows = <Widget>[
-          SettingSwitchListTile(
+          MListTile.switchTile(
             title: context.l10n.lock.title,
             subtitle: context.l10n.lock.subtitle,
-            secondary: const Icon(LucideIcons.lock),
+            leading: const Icon(LucideIcons.lock),
             value: lock,
+            busy: _lockBusy,
             onChanged: _toggleLock,
           ),
           if (lock) ...[
-            SettingListTile(
+            MListTile(
               title: context.l10n.lock.changePassword,
               leading: const Icon(LucideIcons.keyRound),
               onTap: _changePassword,
@@ -84,10 +100,10 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
             ValueListenableBuilder(
               valueListenable: MoodiaryKVs.lockNow.getNotifier(),
               builder: (context, lockNow, _) {
-                return SettingSwitchListTile(
+                return MListTile.switchTile(
                   title: context.l10n.lock.lockNow,
                   subtitle: context.l10n.lock.lockNowSubtitle,
-                  secondary: const Icon(LucideIcons.lockKeyhole),
+                  leading: const Icon(LucideIcons.lockKeyhole),
                   value: lockNow,
                   onChanged: (v) => MoodiaryKVs.lockNow.set(v),
                 );
@@ -97,11 +113,12 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
               ValueListenableBuilder(
                 valueListenable: MoodiaryKVs.supportBiometrics.getNotifier(),
                 builder: (context, bio, _) {
-                  return SettingSwitchListTile(
+                  return MListTile.switchTile(
                     title: context.l10n.lock.biometric,
                     subtitle: context.l10n.lock.biometricSubtitle,
-                    secondary: Icon(icon),
+                    leading: Icon(icon),
                     value: bio,
+                    busy: _biometricBusy,
                     onChanged: _toggleBiometric,
                   );
                 },
@@ -111,7 +128,7 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
         return Column(
           children: [
             for (var i = 0; i < rows.length; i++) ...[
-              if (i > 0) const MSettingDivider(),
+              if (i > 0) const MListDivider(),
               rows[i],
             ],
           ],
@@ -134,6 +151,7 @@ class _SetPasswordSheetState extends ConsumerState<_SetPasswordSheet> {
   final _pad = LockPinPadController();
   String? _first;
   String? _error;
+  bool _saving = false;
 
   Future<bool> _save(String pin) async {
     try {
@@ -147,6 +165,7 @@ class _SetPasswordSheetState extends ConsumerState<_SetPasswordSheet> {
   }
 
   Future<void> _onCompleted(String pin) async {
+    if (_saving) return;
     if (_first == null) {
       setState(() {
         _first = pin;
@@ -156,17 +175,27 @@ class _SetPasswordSheetState extends ConsumerState<_SetPasswordSheet> {
       return;
     }
     if (pin == _first) {
-      if (!await _save(pin)) {
-        if (!mounted) return;
+      final route = ModalRoute.of(context);
+      setState(() => _saving = true);
+      final saved = await _save(pin);
+      if (!mounted) return;
+      if (!saved) {
         setState(() {
+          _saving = false;
           _first = null;
           _error = context.l10n.lock.saveFailed;
         });
         _pad.reject();
         return;
       }
-      if (!mounted) return;
-      Navigator.of(context).pop();
+      if (route != null && route.isActive) {
+        final navigator = Navigator.of(context);
+        if (route.isCurrent) {
+          navigator.pop();
+        } else {
+          navigator.removeRoute(route);
+        }
+      }
       toast.success(
         message: widget.change
             ? context.l10n.lock.passwordChanged
@@ -184,10 +213,14 @@ class _SetPasswordSheetState extends ConsumerState<_SetPasswordSheet> {
   @override
   Widget build(BuildContext context) {
     return MSheetScaffold<void>(
+      icon: LucideIcons.lockKeyhole,
+      title: context.l10n.lock.title,
       child: Padding(
         padding: const .symmetric(vertical: 8),
         child: LockPinPad(
           controller: _pad,
+          autofocus: true,
+          enabled: !_saving,
           title: switch ((_first == null, widget.change)) {
             (true, false) => context.l10n.lock.setPassword,
             (true, true) => context.l10n.lock.enterNew,

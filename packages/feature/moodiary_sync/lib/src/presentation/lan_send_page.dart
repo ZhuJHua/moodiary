@@ -123,22 +123,19 @@ class _LanSendPageState extends ConsumerState<LanSendPage> {
 
   Widget _sectionLabel(BuildContext context, String text) => Padding(
     padding: const .only(bottom: 10),
-    child: Text(
-      text,
-      style: context.theme.typography.labelLarge.onSurfaceVariant,
-    ),
+    child: Text(text, style: context.theme.typography.labelLarge.textMuted),
   );
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.sync.lanSendTitle)),
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.sync.lanSendTitle)),
       body: ListView(
         padding: const .fromLTRB(20, 8, 20, 32),
         children: [
           Text(
             context.l10n.sync.lanSendIntro,
-            style: context.theme.typography.bodySmall.onSurfaceVariant,
+            style: context.theme.typography.bodySmall.textMuted,
           ),
           const SizedBox(height: 20),
           _sectionLabel(context, context.l10n.sync.lanNearbyDevices),
@@ -151,14 +148,13 @@ class _LanSendPageState extends ConsumerState<LanSendPage> {
           ),
           const SizedBox(height: 20),
           _sectionLabel(context, context.l10n.sync.lanReceiverAddress),
-          TextField(
+          MField(
             controller: _hostController,
             enabled: !_running,
             keyboardType: .url,
-            decoration: InputDecoration(
-              hintText: context.l10n.sync.lanAddressHint,
-              prefixIcon: const Icon(LucideIcons.network),
-            ),
+            hintText: context.l10n.sync.lanAddressHint,
+            leading: const Icon(LucideIcons.network),
+            showClear: false,
           ),
           const SizedBox(height: 20),
           _sectionLabel(context, context.l10n.sync.lanPin),
@@ -167,19 +163,16 @@ class _LanSendPageState extends ConsumerState<LanSendPage> {
           Center(
             child: Text(
               context.l10n.sync.lanPinHint,
-              style: context.theme.typography.bodySmall.outline,
+              style: context.theme.typography.bodySmall.textMuted,
             ),
           ),
           const SizedBox(height: 24),
           SizedBox(
             height: 52,
-            child: FilledButton.icon(
+            child: MButton(
+              label: context.l10n.sync.lanSendAction,
               onPressed: _running ? null : _send,
-              style: FilledButton.styleFrom(
-                shape: RoundedRectangleBorder(borderRadius: .circular(16)),
-              ),
               icon: const Icon(LucideIcons.send),
-              label: Text(context.l10n.sync.lanSendAction),
             ),
           ),
           const SizedBox(height: 20),
@@ -216,26 +209,17 @@ class _PeerList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
     if (peers.isEmpty) {
-      return Container(
+      return MSurface(
         padding: const .symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: .circular(16),
-        ),
         child: Row(
           children: [
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            const MSpinner(size: MSpinner.sm),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 context.l10n.sync.lanSearching,
-                style: context.theme.typography.bodySmall.onSurfaceVariant,
+                style: context.theme.typography.bodySmall.textMuted,
               ),
             ),
           ],
@@ -276,73 +260,76 @@ class _PeerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    final typography = context.theme.typography;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      decoration: BoxDecoration(
-        color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
-        borderRadius: .circular(16),
-      ),
-      child: MInkWell(
-        borderRadius: .circular(16),
-        onTap: enabled && peer.compatible ? () => onPick(peer) : null,
-        child: Padding(
-          padding: const .all(12),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  shape: .circle,
-                  color: selected
-                      ? scheme.primary
-                      : scheme.surfaceContainerHigh,
+    final theme = context.theme;
+    final scheme = theme.colors;
+    final typography = theme.typography;
+    final radius = theme.containerBorderRadius(.group);
+    return MuiRadiusScope(
+      radius: radius,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        decoration: MuiShape.decoration(
+          color: selected ? scheme.selected : scheme.fillSubtle,
+          borderRadius: radius,
+        ),
+        child: MInkWell(
+          borderRadius: radius,
+          onTap: enabled && peer.compatible ? () => onPick(peer) : null,
+          child: Padding(
+            padding: const .all(12),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: .circle,
+                    color: selected ? scheme.accent : scheme.fill,
+                  ),
+                  child: Icon(
+                    LucideIcons.smartphone,
+                    size: 20,
+                    color: selected ? scheme.onAccent : scheme.textMuted,
+                  ),
                 ),
-                child: Icon(
-                  LucideIcons.smartphone,
-                  size: 20,
-                  color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: .start,
-                  children: [
-                    Text(
-                      peer.name,
-                      maxLines: 1,
-                      overflow: .ellipsis,
-                      style: selected
-                          ? typography.titleSmall.onPrimaryContainer
-                          : typography.titleSmall.onSurface,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      address,
-                      style:
-                          (selected
-                                  ? typography.bodySmall.onPrimaryContainer
-                                  : typography.bodySmall.onSurfaceVariant)
-                              .copyWith(fontFamily: 'monospace'),
-                    ),
-                    if (!peer.compatible) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: .start,
+                    children: [
+                      Text(
+                        peer.name,
+                        maxLines: 1,
+                        overflow: .ellipsis,
+                        style: selected
+                            ? typography.titleSmall.onSelected
+                            : typography.titleSmall.text,
+                      ),
                       const SizedBox(height: 2),
                       Text(
-                        context.l10n.sync.lanPeerIncompatible(
-                          version: lanDisplayVersion(peer.version),
-                        ),
-                        style: typography.bodySmall.error,
+                        address,
+                        style:
+                            (selected
+                                    ? typography.bodySmall.onSelected
+                                    : typography.bodySmall.textMuted)
+                                .copyWith(fontFamily: 'monospace'),
                       ),
+                      if (!peer.compatible) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          context.l10n.sync.lanPeerIncompatible(
+                            version: lanDisplayVersion(peer.version),
+                          ),
+                          style: typography.bodySmall.dangerText,
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              if (selected)
-                Icon(LucideIcons.circleCheck, color: scheme.onPrimaryContainer),
-            ],
+                if (selected)
+                  Icon(LucideIcons.circleCheck, color: scheme.onSelected),
+              ],
+            ),
           ),
         ),
       ),
@@ -357,7 +344,6 @@ class _ProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
     final typography = context.theme.typography;
     final phase = progress?.phase ?? .connecting;
     final label = switch (phase) {
@@ -368,30 +354,22 @@ class _ProgressCard extends StatelessWidget {
     };
     final sent = progress?.sent ?? 0;
     final total = progress?.total;
-    return Container(
+    return MSurface(
       key: const ValueKey('progress'),
       padding: const .all(16),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: .circular(16),
-      ),
       child: Column(
         crossAxisAlignment: .start,
         children: [
           Row(
             children: [
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
+              const MSpinner(size: MSpinner.sm),
               const SizedBox(width: 12),
-              Text(label, style: typography.titleSmall.onSurface),
+              Text(label, style: typography.titleSmall.text),
               const Spacer(),
               if (phase == .uploading && total != null && total > 0)
                 Text(
                   '${(sent / total * 100).clamp(0, 100).toStringAsFixed(0)}%',
-                  style: typography.titleSmall.primary.copyWith(
+                  style: typography.titleSmall.accentText.copyWith(
                     fontFeatures: const [.tabularFigures()],
                   ),
                 ),
@@ -399,17 +377,16 @@ class _ProgressCard extends StatelessWidget {
           ),
           if (phase == .uploading) ...[
             const SizedBox(height: 12),
-            LinearProgressIndicator(
+            MProgressBar(
               value: (total != null && total > 0) ? sent / total : null,
-              minHeight: 8,
-              borderRadius: .circular(999),
+              height: MProgressBar.thick,
             ),
             const SizedBox(height: 8),
             Text(
               total != null
                   ? '${lanFmtBytes(sent)} / ${lanFmtBytes(total)}'
                   : lanFmtBytes(sent),
-              style: typography.bodySmall.onSurfaceVariant,
+              style: typography.bodySmall.textMuted,
             ),
           ],
         ],
@@ -429,16 +406,15 @@ class _ResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    final background = success
-        ? scheme.primaryContainer
-        : scheme.errorContainer;
+    final ok = context.theme.status(.success);
+    final background = success ? ok.subtle : scheme.danger.subtle;
     final style = success
-        ? context.theme.typography.bodyMedium.onPrimaryContainer
-        : context.theme.typography.bodyMedium.onErrorContainer;
-    return Container(
+        ? context.theme.typography.bodyMedium.withColor(ok.onSubtle)
+        : context.theme.typography.bodyMedium.onDangerSubtle;
+    return MSurface(
       key: ValueKey(success ? 'result' : 'error'),
+      color: background,
       padding: const .all(16),
-      decoration: BoxDecoration(color: background, borderRadius: .circular(16)),
       child: Row(
         crossAxisAlignment: .start,
         children: [

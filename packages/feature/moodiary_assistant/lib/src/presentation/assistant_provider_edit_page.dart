@@ -9,7 +9,6 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
-import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -34,7 +33,6 @@ class _AssistantProviderEditPageState
     extends ConsumerState<AssistantProviderEditPage> {
   late final _repo = ref.read(llmProviderRepositoryProvider);
 
-  final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _baseUrl = TextEditingController();
   final _apiKey = TextEditingController();
@@ -47,7 +45,7 @@ class _AssistantProviderEditPageState
 
   String? _docUrl;
   bool _keyConfigured = false;
-  bool _obscureKey = true;
+  bool _validateName = false;
   bool _loaded = false;
   bool _saving = false;
   bool _fetchingModels = false;
@@ -241,14 +239,17 @@ class _AssistantProviderEditPageState
 
   Future<void> _save() async {
     final l10n = context.l10n;
-    if (!_formKey.currentState!.validate()) return;
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      setState(() => _validateName = true);
+      return;
+    }
     if (_defaultModel.isEmpty) {
       toast.info(message: l10n.assistant.modelProviderNeedModel);
       return;
     }
     setState(() => _saving = true);
 
-    final name = _name.text.trim();
     final baseUrl = _baseUrl.text.trim();
     final key = _apiKey.text.trim();
 
@@ -304,32 +305,6 @@ class _AssistantProviderEditPageState
     if (uri != null) await launchUrl(uri, mode: .externalApplication);
   }
 
-  InputDecoration _fieldDecoration({
-    String? hint,
-    required IconData icon,
-    Widget? suffixIcon,
-  }) {
-    final scheme = context.theme.colors;
-    OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
-      borderRadius: AppBorderRadius.mediumBorderRadius,
-      borderSide: width == 0 ? .none : BorderSide(color: color, width: width),
-    );
-    return InputDecoration(
-      hintText: hint,
-      prefixIcon: Icon(icon, size: 20),
-      suffixIcon: suffixIcon,
-      filled: true,
-      fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-      isDense: true,
-      contentPadding: const .symmetric(vertical: 14, horizontal: 12),
-      border: border(scheme.outline, 0),
-      enabledBorder: border(scheme.outline, 0),
-      focusedBorder: border(scheme.primary, 1.5),
-      errorBorder: border(scheme.error, 1),
-      focusedErrorBorder: border(scheme.error, 1.5),
-    );
-  }
-
   Widget _buildProtocolSelector(Translations l10n) {
     String label(AssistantProviderType t) => switch (t) {
       .openaiCompletions => l10n.assistant.protocolOpenAiCompletions,
@@ -343,10 +318,10 @@ class _AssistantProviderEditPageState
         runSpacing: 8,
         children: [
           for (final t in AssistantProviderType.values)
-            ChoiceChip(
-              label: Text(label(t)),
+            MChip(
+              label: label(t),
               selected: _type == t,
-              onSelected: (_) => setState(() {
+              onTap: () => setState(() {
                 _type = t;
                 _models = const [];
               }),
@@ -368,46 +343,31 @@ class _AssistantProviderEditPageState
       children: [
         _LabeledField(
           label: l10n.assistant.modelProviderDefaultModel,
-          child: Material(
-            color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-            borderRadius: AppBorderRadius.mediumBorderRadius,
-            clipBehavior: .antiAlias,
-            child: MInkWell(
-              onTap: _pickDefaultModel,
-              child: Padding(
-                padding: const .symmetric(horizontal: 12, vertical: 14),
-                child: Row(
-                  children: [
-                    Icon(
-                      LucideIcons.cpu,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        _defaultModel.isEmpty
-                            ? l10n.assistant.modelProviderNeedModel
-                            : _defaultModel,
-                        maxLines: 1,
-                        overflow: .ellipsis,
-                        style: _defaultModel.isEmpty
-                            ? context
-                                  .theme
-                                  .typography
-                                  .bodyMedium
-                                  .onSurfaceVariant
-                            : context.theme.typography.bodyMedium.onSurface,
-                      ),
-                    ),
-                    Icon(
-                      LucideIcons.chevronRight,
-                      size: 18,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ],
+          child: MSurface(
+            padding: const .symmetric(horizontal: 12, vertical: 14),
+            onTap: _pickDefaultModel,
+            child: Row(
+              children: [
+                Icon(LucideIcons.cpu, size: 20, color: scheme.textMuted),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _defaultModel.isEmpty
+                        ? l10n.assistant.modelProviderNeedModel
+                        : _defaultModel,
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: _defaultModel.isEmpty
+                        ? context.theme.typography.bodyMedium.textMuted
+                        : context.theme.typography.bodyMedium.text,
+                  ),
                 ),
-              ),
+                Icon(
+                  LucideIcons.chevronRight,
+                  size: 18,
+                  color: scheme.textMuted,
+                ),
+              ],
             ),
           ),
         ),
@@ -417,37 +377,30 @@ class _AssistantProviderEditPageState
             Expanded(
               child: Text(
                 l10n.assistant.modelListCount(count: count),
-                style: context.theme.typography.bodySmall.onSurfaceVariant,
+                style: context.theme.typography.bodySmall.textMuted,
               ),
             ),
             if (_isPreset)
-              TextButton.icon(
-                onPressed: _refreshingCatalog ? null : _refreshCatalog,
-                icon: _refreshingCatalog
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(LucideIcons.rotateCw, size: 18),
-                label: Text(l10n.assistant.modelListUpdate),
+              MButton(
+                variant: .plain,
+                label: l10n.assistant.modelListUpdate,
+                busy: _refreshingCatalog,
+                onPressed: _refreshCatalog,
+                icon: const Icon(LucideIcons.rotateCw, size: 18),
               )
             else ...[
-              TextButton.icon(
+              MButton(
+                variant: .plain,
+                label: l10n.assistant.modelListAdd,
                 onPressed: _addModelManually,
                 icon: const Icon(LucideIcons.plus, size: 18),
-                label: Text(l10n.assistant.modelListAdd),
               ),
-              TextButton.icon(
-                onPressed: _fetchingModels ? null : _fetchModels,
-                icon: _fetchingModels
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(LucideIcons.rotateCw, size: 18),
-                label: Text(l10n.assistant.modelListFetch),
+              MButton(
+                variant: .plain,
+                label: l10n.assistant.modelListFetch,
+                busy: _fetchingModels,
+                onPressed: _fetchModels,
+                icon: const Icon(LucideIcons.rotateCw, size: 18),
               ),
             ],
           ],
@@ -466,24 +419,24 @@ class _AssistantProviderEditPageState
           padding: const .only(left: 4, top: 2, bottom: 2),
           child: Text(
             l10n.assistant.modelProviderCapabilitiesHint,
-            style: context.theme.typography.bodySmall.onSurfaceVariant,
+            style: context.theme.typography.bodySmall.textMuted,
           ),
         ),
-        _CapabilitySwitch(
-          icon: LucideIcons.wrench,
-          label: l10n.assistant.tool,
+        MListTile.switchTile(
+          leading: const Icon(LucideIcons.wrench),
+          title: l10n.assistant.tool,
           value: _toolCall,
           onChanged: (v) => setState(() => _toolCall = v),
         ),
-        _CapabilitySwitch(
-          icon: LucideIcons.brain,
-          label: l10n.assistant.modelProviderBadgeReasoning,
+        MListTile.switchTile(
+          leading: const Icon(LucideIcons.brain),
+          title: l10n.assistant.modelProviderBadgeReasoning,
           value: _reasoning,
           onChanged: (v) => setState(() => _reasoning = v),
         ),
-        _CapabilitySwitch(
-          icon: LucideIcons.image,
-          label: l10n.assistant.modelProviderBadgeVision,
+        MListTile.switchTile(
+          leading: const Icon(LucideIcons.image),
+          title: l10n.assistant.modelProviderBadgeVision,
           value: _attachment,
           onChanged: (v) => setState(() => _attachment = v),
         ),
@@ -494,8 +447,8 @@ class _AssistantProviderEditPageState
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         title: Text(
           _isNew
               ? l10n.assistant.modelProviderEditNew
@@ -508,98 +461,76 @@ class _AssistantProviderEditPageState
                 ? const Center(
                     child: Padding(
                       padding: .symmetric(horizontal: 12),
-                      child: SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                      child: MSpinner(),
                     ),
                   )
-                : TextButton(
+                : MButton(
+                    variant: .plain,
+                    label: l10n.common.save,
                     onPressed: _loaded ? _save : null,
-                    child: Text(l10n.common.save),
                   ),
           ),
         ],
       ),
       body: !_loaded
-          ? const Center(child: CircularProgressIndicator())
+          ? const MSpinner.page()
           : GestureDetector(
               behavior: .translucent,
               onTap: () => FocusScope.of(context).unfocus(),
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  padding: const .all(16),
-                  children: [
-                    _LabeledField(
-                      label: l10n.common.name,
-                      child: TextFormField(
-                        controller: _name,
-                        textInputAction: .next,
-                        decoration: _fieldDecoration(
-                          hint: l10n.assistant.modelProviderNameHint,
-                          icon: LucideIcons.idCard,
-                        ),
-                        validator: (v) => (v ?? '').trim().isEmpty
-                            ? l10n.assistant.modelProviderNeedName
-                            : null,
-                      ),
-                    ),
-                    if (!_isPreset) ...[
-                      const SizedBox(height: 18),
-                      _buildProtocolSelector(l10n),
-                      const SizedBox(height: 18),
-                      _LabeledField(
-                        label: l10n.assistant.modelProviderBaseUrl,
-                        child: TextFormField(
-                          controller: _baseUrl,
-                          keyboardType: .url,
-                          decoration: _fieldDecoration(
-                            hint: l10n.assistant.modelProviderBaseUrlHint,
-                            icon: LucideIcons.link,
-                          ),
-                        ),
-                      ),
-                    ],
+              child: ListView(
+                padding: const .all(16),
+                children: [
+                  MField(
+                    controller: _name,
+                    label: l10n.common.name,
+                    hintText: l10n.assistant.modelProviderNameHint,
+                    leading: const Icon(LucideIcons.idCard, size: 20),
+                    textInputAction: .next,
+                    showClear: false,
+                    errorText: _validateName && _name.text.trim().isEmpty
+                        ? l10n.assistant.modelProviderNeedName
+                        : null,
+                    onChanged: _validateName ? (_) => setState(() {}) : null,
+                  ),
+                  if (!_isPreset) ...[
                     const SizedBox(height: 18),
-                    _LabeledField(
-                      label: l10n.assistant.modelProviderApiKey,
-                      child: TextFormField(
-                        controller: _apiKey,
-                        obscureText: _obscureKey,
-                        decoration: _fieldDecoration(
-                          hint: _keyConfigured
-                              ? l10n.assistant.modelProviderApiKeyHintSet
-                              : l10n.assistant.modelProviderApiKeyHintUnset,
-                          icon: LucideIcons.key,
-                          suffixIcon: IconButton(
-                            onPressed: () =>
-                                setState(() => _obscureKey = !_obscureKey),
-                            icon: Icon(
-                              _obscureKey
-                                  ? LucideIcons.eye
-                                  : LucideIcons.eyeOff,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (_docUrl != null)
-                      Align(
-                        alignment: .centerLeft,
-                        child: TextButton.icon(
-                          onPressed: _openDocUrl,
-                          icon: const Icon(LucideIcons.externalLink, size: 18),
-                          label: Text(l10n.assistant.modelProviderGetApiKey),
-                        ),
-                      ),
+                    _buildProtocolSelector(l10n),
                     const SizedBox(height: 18),
-                    _buildModelSection(l10n),
-                    if (!_isPreset) _buildCapabilities(l10n),
-                    const SizedBox(height: 16),
+                    MField(
+                      controller: _baseUrl,
+                      label: l10n.assistant.modelProviderBaseUrl,
+                      hintText: l10n.assistant.modelProviderBaseUrlHint,
+                      leading: const Icon(LucideIcons.link, size: 20),
+                      keyboardType: .url,
+                      showClear: false,
+                    ),
                   ],
-                ),
+                  const SizedBox(height: 18),
+                  MField(
+                    controller: _apiKey,
+                    label: l10n.assistant.modelProviderApiKey,
+                    hintText: _keyConfigured
+                        ? l10n.assistant.modelProviderApiKeyHintSet
+                        : l10n.assistant.modelProviderApiKeyHintUnset,
+                    leading: const Icon(LucideIcons.key, size: 20),
+                    obscureText: true,
+                    showClear: false,
+                  ),
+                  if (_docUrl != null)
+                    Align(
+                      alignment: .centerLeft,
+                      child: MButton(
+                        variant: .plain,
+                        label: l10n.assistant.modelProviderGetApiKey,
+                        onPressed: _openDocUrl,
+                        icon: const Icon(LucideIcons.externalLink, size: 18),
+                      ),
+                    ),
+                  const SizedBox(height: 18),
+                  _buildModelSection(l10n),
+                  if (!_isPreset) _buildCapabilities(l10n),
+                  const SizedBox(height: 16),
+                ],
               ),
             ),
     );
@@ -613,10 +544,7 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: context.theme.typography.labelLarge.onSurfaceVariant,
-    );
+    return Text(text, style: context.theme.typography.labelLarge.textMuted);
   }
 }
 
@@ -635,46 +563,11 @@ class _LabeledField extends StatelessWidget {
           padding: const .only(left: 4, bottom: 6),
           child: Text(
             label,
-            style: context.theme.typography.labelLarge.onSurfaceVariant,
+            style: context.theme.typography.labelLarge.textMuted,
           ),
         ),
         child,
       ],
-    );
-  }
-}
-
-class _CapabilitySwitch extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  const _CapabilitySwitch({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    return Padding(
-      padding: const .symmetric(vertical: 2),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              label,
-              style: context.theme.typography.bodyMedium.onSurface,
-            ),
-          ),
-          Switch(value: value, onChanged: onChanged),
-        ],
-      ),
     );
   }
 }

@@ -10,6 +10,7 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_media/moodiary_media.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
+import 'package:mui/testing.dart';
 
 final _date = DateTime(2026, 11, 20);
 
@@ -83,21 +84,9 @@ Future<void> _show(
             .overrideWith((_) async => const Duration(seconds: 222)),
       ],
       child: TranslationProvider(
-        child: MaterialApp.router(
+        child: MuiTestApp.router(
           routerConfig: router,
-          theme: buildMuiTheme(brightness: .light),
-          localizationsDelegates: const [
-            ...GlobalMaterialLocalizations.delegates,
-            GlobalMuiLocalizations.delegate,
-          ],
-          // ignore: deprecated_member_use
-          builder: (context, child) => MaterialUiCompatibilityBridge(
-            child: MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(scale)),
-              child: child!,
-            ),
-          ),
+          textScaler: TextScaler.linear(scale),
         ),
       ),
     ),
@@ -196,10 +185,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         child: TranslationProvider(
-          child: MaterialApp.router(
-            routerConfig: router,
-            theme: buildMuiTheme(brightness: .light),
-          ),
+          child: MuiTestApp.router(routerConfig: router),
         ),
       ),
     );
@@ -215,8 +201,7 @@ void main() {
     final seeks = <double>[];
     await tester.pumpWidget(
       TranslationProvider(
-        child: MaterialApp(
-          theme: buildMuiTheme(brightness: .light),
+        child: MuiTestApp(
           home: Center(
             child: SizedBox(
               width: 200,
@@ -248,7 +233,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(l10n.media.openWith), findsOneWidget);
-    expect(find.byTooltip(l10n.share.share), findsOneWidget);
+    expect(find.byTooltip(l10n.share.share).hitTestable(), findsOneWidget);
     await tester.tap(find.text('Meeting'));
     await tester.pumpAndSettle();
     expect(find.text(l10n.media.rename), findsOneWidget);
@@ -257,7 +242,7 @@ void main() {
     await tester.tap(find.text(context.muiL10n.ok));
     await tester.pumpAndSettle();
     expect(find.text('Renamed'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.bySemanticsLabel('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Renamed'), findsOneWidget);
   });
@@ -289,7 +274,7 @@ void main() {
       find.text('3:42 · 1.50 KB · ${TimeFormat.longDate(_date)}'),
       findsOneWidget,
     );
-    expect(find.text('0:00'), findsOneWidget);
+    expect(find.text('0:00'), findsWidgets);
     expect(find.byTooltip(l10n.ui.pause), findsNothing);
     expect(playerCalls, isEmpty);
     final play = find.byTooltip(l10n.ui.play);

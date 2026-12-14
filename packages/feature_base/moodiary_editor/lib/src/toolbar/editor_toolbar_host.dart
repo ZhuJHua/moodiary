@@ -346,7 +346,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
     final colors = context.theme.colors;
     final s = _state;
     Widget sheet(Widget child) =>
-        ColoredBox(color: colors.surfaceContainerLow, child: child);
+        ColoredBox(color: colors.fillSubtle, child: child);
     return switch (panel) {
       .block => const SizedBox.shrink(),
       .insert => sheet(InsertPanel(inTable: s.inTable, onInsert: _onInsert)),
@@ -413,7 +413,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
                   Container(
                     height: 28,
                     padding: const .symmetric(horizontal: 16),
-                    color: colors.surface,
+                    color: colors.background,
                     child: status,
                   ),
                 if (_editing)
@@ -440,8 +440,8 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
                   compact: (panel) => panel == .block,
                   panelBuilder: _buildPanel,
                   backgroundColor: _c.panelOpen
-                      ? colors.surfaceContainerLow
-                      : colors.surface,
+                      ? colors.fillSubtle
+                      : colors.background,
                 ),
               ],
             );

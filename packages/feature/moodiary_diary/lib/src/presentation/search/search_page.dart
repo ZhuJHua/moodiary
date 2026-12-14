@@ -70,40 +70,32 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(diarySearchControllerProvider);
 
-    return Scaffold(
-      appBar: AppBar(
+    return MScaffold(
+      appBar: MAppBar(
         titleSpacing: 0,
         title: Padding(
           padding: const .fromLTRB(4, 0, 12, 0),
-          child: TextField(
-            maxLines: 1,
+          child: MField(
             autofocus: true,
             controller: _textController,
             focusNode: _focusNode,
             textInputAction: .search,
             onChanged: _onChanged,
             onSubmitted: (_) => _searchNow(),
-            decoration: InputDecoration(
-              hintText: context.l10n.diary.search,
-              prefixIcon: const Icon(LucideIcons.search, size: 20),
-              filled: true,
-              fillColor: context.theme.colors.surfaceContainerHigh,
-              isDense: true,
-              contentPadding: const .symmetric(vertical: 4),
-              border: const OutlineInputBorder(
-                borderRadius: .all(.circular(22)),
-                borderSide: .none,
-              ),
-              suffixIcon: ValueListenableBuilder(
-                valueListenable: _textController,
-                builder: (context, value, _) {
-                  if (value.text.isEmpty) return const SizedBox.shrink();
-                  return IconButton(
-                    icon: const Icon(LucideIcons.x, size: 20),
-                    onPressed: _clearInput,
-                  );
-                },
-              ),
+            hintText: context.l10n.diary.search,
+            leading: const Icon(LucideIcons.search, size: 20),
+            contentPadding: const .symmetric(vertical: 4),
+            showClear: false,
+            trailing: ValueListenableBuilder(
+              valueListenable: _textController,
+              builder: (context, value, _) {
+                if (value.text.isEmpty) return const SizedBox.shrink();
+                return MIconButton(
+                  icon: const Icon(LucideIcons.x, size: 20),
+                  tooltip: context.muiL10n.clearText,
+                  onPressed: _clearInput,
+                );
+              },
             ),
           ),
         ),
@@ -116,7 +108,7 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
             _buildFilterBar(context, state),
             Expanded(
               child: AnimatedSwitcher(
-                duration: Durations.short3,
+                duration: context.theme.motion.fast,
                 child: _buildBody(context, state),
               ),
             ),
@@ -132,8 +124,7 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
                     if (state.elapsed != null)
                       Text(
                         ' · ${context.l10n.diary.searchTime(ms: state.elapsed!.inMilliseconds)}',
-                        style:
-                            context.theme.typography.bodySmall.onSurfaceVariant,
+                        style: context.theme.typography.bodySmall.textMuted,
                       ),
                   ],
                 ),
@@ -150,7 +141,7 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
       padding: const .fromLTRB(12, 8, 12, 12),
       child: Row(
         children: [
-          _dateChip(context, state),
+          Builder(builder: (anchor) => _dateChip(anchor, state)),
           const SizedBox(width: 8),
           _categoryChip(context, state),
           const SizedBox(width: 8),
@@ -182,21 +173,22 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
       onSelected: (preset) async {
         if (preset == .custom) {
           final now = DateTime.now();
-          final range = await showDateRangePicker(
-            context: context,
-            firstDate: DateTime(2015),
-            lastDate: now,
-            initialDateRange:
-                (state.customStart != null && state.customEnd != null)
-                ? DateTimeRange(
-                    start: state.customStart!,
-                    end: state.customEnd!,
-                  )
+          final range = await MDateRangePicker.show(
+            context,
+            anchor: .widget(context),
+            first: DateTime(2015),
+            last: now,
+            initial: (state.customStart != null && state.customEnd != null)
+                ? (start: state.customStart!, end: state.customEnd!)
                 : null,
-            switchToInputEntryModeIcon: const Icon(LucideIcons.keyboard),
-            switchToCalendarEntryModeIcon: const Icon(LucideIcons.calendarDays),
           );
-          if (range != null) _controller.setCustomRange(range.start, range.end);
+          if (!mounted || range == null) return;
+          final selected = range.range;
+          if (selected == null) {
+            await _controller.setDatePreset(.all);
+          } else {
+            await _controller.setCustomRange(selected.start, selected.end);
+          }
         } else {
           _controller.setDatePreset(preset);
         }
@@ -277,12 +269,10 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
 
   Widget _buildBody(BuildContext context, DiarySearchState state) {
     if (state.isSearching && state.results.isEmpty) {
-      return const Center(
-        key: ValueKey('loading'),
-        child: CircularProgressIndicator(),
-      );
+      return const MSpinner.page(key: ValueKey('loading'));
     }
     if (state.results.isNotEmpty) {
+      final colors = context.theme.colors;
       return Stack(
         key: const ValueKey('list'),
         children: [
@@ -298,7 +288,7 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
                 itemBuilder: (context, index) => index == state.results.length
                     ? const Padding(
                         padding: .symmetric(vertical: 16),
-                        child: Center(child: CircularProgressIndicator()),
+                        child: Center(child: MSpinner()),
                       )
                     : SearchResultCard(
                         hit: state.results[index],
@@ -313,10 +303,11 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
           if (state.isSearching)
             Positioned.fill(
               child: ColoredBox(
-                color: context.theme.colors.surfaceContainer.withValues(
-                  alpha: 0.8,
-                ),
-                child: const Center(child: CircularProgressIndicator()),
+                color: Color.alphaBlend(
+                  colors.fill,
+                  colors.background,
+                ).withValues(alpha: 0.8),
+                child: const MSpinner.page(),
               ),
             ),
         ],
@@ -355,13 +346,14 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
                 children: [
                   Text(
                     context.l10n.diary.searchHistory,
-                    style: context.theme.typography.labelLarge.onSurfaceVariant,
+                    style: context.theme.typography.labelLarge.textMuted,
                   ),
                   const Spacer(),
-                  TextButton.icon(
+                  MButton(
+                    variant: .plain,
+                    label: context.l10n.diary.searchHistoryClear,
                     onPressed: _controller.clearHistory,
                     icon: const Icon(LucideIcons.eraser, size: 18),
-                    label: Text(context.l10n.diary.searchHistoryClear),
                   ),
                 ],
               ),
@@ -371,15 +363,14 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
                 runSpacing: 8,
                 children: [
                   for (final q in history)
-                    InputChip(
-                      avatar: const Icon(LucideIcons.history, size: 18),
-                      label: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 200),
-                        child: Text(q, maxLines: 1, overflow: .ellipsis),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 280),
+                      child: MChip(
+                        leading: const Icon(LucideIcons.history, size: 18),
+                        label: q,
+                        onTap: () => _useHistory(q),
+                        onRemove: () => _controller.removeHistory(q),
                       ),
-                      onPressed: () => _useHistory(q),
-                      onDeleted: () => _controller.removeHistory(q),
-                      deleteIcon: const Icon(LucideIcons.x, size: 18),
                     ),
                 ],
               ),
@@ -402,12 +393,9 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
       child: Column(
         mainAxisSize: .min,
         children: [
-          Icon(icon, size: 56, color: scheme.onSurfaceVariant),
+          Icon(icon, size: 56, color: scheme.textMuted),
           const SizedBox(height: 12),
-          Text(
-            text,
-            style: context.theme.typography.bodyMedium.onSurfaceVariant,
-          ),
+          Text(text, style: context.theme.typography.bodyMedium.textMuted),
         ],
       ),
     );
@@ -445,38 +433,32 @@ class _SearchIndexBannerState extends ConsumerState<_SearchIndexBanner> {
           margin: const .fromLTRB(12, 10, 12, 0),
           padding: const .fromLTRB(12, 8, 8, 8),
           decoration: ShapeDecoration(
-            color: scheme.secondaryContainer,
-            shape: RoundedRectangleBorder(borderRadius: .circular(12)),
+            color: scheme.selected,
+            shape: MuiShape.rounded(
+              context.theme.containerBorderRadius(.group),
+            ),
           ),
           child: Row(
             children: [
-              Icon(
-                LucideIcons.textSearch,
-                size: 20,
-                color: scheme.onSecondaryContainer,
-              ),
+              Icon(LucideIcons.textSearch, size: 20, color: scheme.onSelected),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   context.l10n.diary.searchReindexHint,
-                  style:
-                      context.theme.typography.bodySmall.onSecondaryContainer,
+                  style: context.theme.typography.bodySmall.onSelected,
                 ),
               ),
               const SizedBox(width: 8),
               if (_rebuilding)
                 const Padding(
                   padding: .symmetric(horizontal: 10),
-                  child: SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  child: MSpinner(),
                 )
               else
-                TextButton(
+                MButton(
+                  variant: .plain,
+                  label: context.l10n.diary.searchReindex,
                   onPressed: _rebuild,
-                  child: Text(context.l10n.diary.searchReindex),
                 ),
             ],
           ),
@@ -500,7 +482,7 @@ Widget _menuChip<T>({
     active: active,
     onTap: () async {
       final result = await MMenu.show<T>(
-        anchorContext: context,
+        context,
         entries: entries,
         selected: selected,
       );

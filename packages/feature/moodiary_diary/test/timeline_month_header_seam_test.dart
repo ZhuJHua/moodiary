@@ -82,7 +82,7 @@ void main() {
       final position = tester.state<ScrollableState>(scrollable).position;
       final viewportTop = tester.getTopLeft(scrollable).dy;
       final headerTop = tester.getTopLeft(header).dy - viewportTop;
-      final surface = Theme.of(tester.element(label)).colorScheme.surface;
+      final surface = tester.element(label).theme.colors.background;
 
       // 10 月头顶边落在物理像素中间时，正在把 11 月头往上顶
       for (var fraction = 0.05; fraction < 1; fraction += 0.1) {

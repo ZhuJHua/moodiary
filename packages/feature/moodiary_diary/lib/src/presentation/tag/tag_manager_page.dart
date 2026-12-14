@@ -30,13 +30,14 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
   @override
   Widget build(BuildContext context) {
     final catalog = ref.watch(tagCatalogProvider);
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.diary.tagManagerTitle)),
-      floatingActionButton: catalog.value?.usage.isNotEmpty == true
-          ? FloatingActionButton(
+    return MScaffold(
+      appBar: MAppBar(title: Text(context.l10n.diary.tagManagerTitle)),
+      fab: catalog.value?.usage.isNotEmpty == true
+          ? MFab(
               heroTag: 'tagManagerFab',
+              tooltip: context.l10n.diary.tagNew,
               onPressed: () => _edit(),
-              child: const Icon(LucideIcons.plus),
+              icon: const Icon(LucideIcons.plus),
             )
           : null,
       body: catalog.buildLoading(
@@ -50,18 +51,18 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
                   Icon(
                     LucideIcons.hash,
                     size: 48,
-                    color: context.theme.colors.onSurfaceVariant,
+                    color: context.theme.colors.textMuted,
                   ),
                   const SizedBox(height: 12),
                   Text(
                     context.l10n.diary.tagEmpty,
-                    style: context.theme.typography.titleMedium.onSurface,
+                    style: context.theme.typography.titleMedium.text,
                   ),
                   const SizedBox(height: 8),
-                  FilledButton.icon(
+                  MButton(
+                    label: context.l10n.diary.tagNew,
                     onPressed: () => _edit(),
                     icon: const Icon(LucideIcons.plus),
-                    label: Text(context.l10n.diary.tagNew),
                   ),
                 ],
               ),
@@ -83,11 +84,7 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
                     ? Center(
                         child: Text(
                           context.l10n.diary.tagNoMatch,
-                          style: context
-                              .theme
-                              .typography
-                              .bodyMedium
-                              .onSurfaceVariant,
+                          style: context.theme.typography.bodyMedium.textMuted,
                         ),
                       )
                     : ListView.builder(
@@ -109,12 +106,8 @@ class _TagManagerPageState extends ConsumerState<TagManagerPage> {
     return MetaTile<String>(
       leading: MetaBadge(
         icon: LucideIcons.hash,
-        background: tag.count == 0
-            ? colors.surfaceContainerHighest
-            : colors.secondaryContainer,
-        foreground: tag.count == 0
-            ? colors.outline
-            : colors.onSecondaryContainer,
+        background: colors.fill,
+        foreground: colors.textMuted,
       ),
       title: tag.name,
       subtitle: tag.lastUsed == null

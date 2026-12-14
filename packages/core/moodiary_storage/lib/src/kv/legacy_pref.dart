@@ -1,9 +1,14 @@
+import 'package:flutter/foundation.dart' show internal;
+import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final class LegacyPrefsKVSource implements IKVSource {
+  static const _accentKeys = ['themeAccentMode', 'themeAccentColor'];
+
   static Set<String> get _legacyKeys => {
     ...SecretKVMigration.movedKeys,
+    ..._accentKeys,
     'lock',
     'webDavOption',
     'tencentId',
@@ -33,6 +38,19 @@ final class LegacyPrefsKVSource implements IKVSource {
     const (List<String>) => _prefs.getStringList(key) as T?,
     _ => throw ArgumentError('Unsupported type: $T'),
   };
+
+  // Keep the original integer keys available for the startup version migrator.
+  @internal
+  static void copyLegacyAccent(IKVSource source, IKVStorage target) {
+    for (final key in _accentKeys) {
+      try {
+        final value = source.get<int>(key);
+        if (value != null) target.set(key, value);
+      } catch (e, s) {
+        logger.e('KV 迁移：跳过 $key', error: e, stackTrace: s);
+      }
+    }
+  }
 
   static Future<void> clearStore() =>
       SharedPreferencesAsync().clear(allowList: _allKeys);

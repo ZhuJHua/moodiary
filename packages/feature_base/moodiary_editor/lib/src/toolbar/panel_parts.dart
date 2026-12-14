@@ -9,9 +9,6 @@ typedef EditorExec = void Function(
   Map<String, Object?>? args,
 ]);
 
-Color panelGroupColor(BuildContext context) =>
-    MSegmentGroup.trackColor(context);
-
 Color panelSelectedColor(BuildContext context) =>
     MSegment.selectedColor(context);
 

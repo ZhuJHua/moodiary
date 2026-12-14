@@ -2,10 +2,36 @@ library;
 
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mui/mui.dart' show MPage;
 
 export 'package:go_router/go_router.dart';
 
 export 'src/route_observer.dart';
+
+GoRoute moodiaryRoute({
+  required String path,
+  required GoRouterWidgetBuilder builder,
+  bool allowSnapshotting = true,
+}) => GoRoute(
+  path: path,
+  pageBuilder: (_, state) => moodiaryPage(
+    state,
+    builder: builder,
+    allowSnapshotting: allowSnapshotting,
+  ),
+);
+
+MPage<Object?> moodiaryPage(
+  GoRouterState state, {
+  required GoRouterWidgetBuilder builder,
+  bool allowSnapshotting = true,
+}) => MPage<Object?>(
+  key: state.pageKey,
+  name: state.name ?? state.path,
+  restorationId: state.pageKey.value,
+  allowSnapshotting: allowSnapshotting,
+  child: Builder(builder: (context) => builder(context, state)),
+);
 
 abstract class MoodiaryRouteBase {
   final String location;
@@ -203,6 +229,15 @@ class SettingRoute extends MoodiaryRouteBase {
   static const String path = '/setting';
 
   const SettingRoute() : super(path);
+}
+
+class LicensesRoute extends MoodiaryRouteBase {
+  static const path = '/setting/about/licenses';
+  const LicensesRoute({required this.version}) : super(path);
+  final String version;
+
+  @override
+  Map<String, dynamic> get params => {'version': version};
 }
 
 class ReminderRoute extends MoodiaryRouteBase {
