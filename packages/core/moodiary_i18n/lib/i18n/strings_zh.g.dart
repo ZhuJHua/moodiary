@@ -39,6 +39,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$app$zh app = Translations$app$zh.internal(_root);
 	late final Translations$assistant$zh assistant = Translations$assistant$zh.internal(_root);
 	late final Translations$common$zh common = Translations$common$zh.internal(_root);
+	late final Translations$desktop$zh desktop = Translations$desktop$zh.internal(_root);
 	late final Translations$diary$zh diary = Translations$diary$zh.internal(_root);
 	late final Translations$editor$zh editor = Translations$editor$zh.internal(_root);
 	late final Translations$export$zh export = Translations$export$zh.internal(_root);
@@ -1785,6 +1786,236 @@ class Translations$common$zh {
 
 	/// zh: '未记录'
 	String get moodUnset => '未记录';
+}
+
+// Path: desktop
+class Translations$desktop$zh {
+	Translations$desktop$zh.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh: '日记'
+	String get diaries => '日记';
+
+	/// zh: '最小化'
+	String get minimize => '最小化';
+
+	/// zh: '最大化'
+	String get maximize => '最大化';
+
+	/// zh: '还原'
+	String get restore => '还原';
+
+	/// zh: '(other) {已达到选择上限，跳过了 {count} 张图片。}'
+	String imagesSkipped({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '已达到选择上限，跳过了 ${count} 张图片。',
+	);
+
+	/// zh: '仍然退出'
+	String get quitAnyway => '仍然退出';
+
+	/// zh: '部分日记修改未能保存。现在退出将丢失这些修改。'
+	String get unsavedEdits => '部分日记修改未能保存。现在退出将丢失这些修改。';
+
+	/// zh: '无法将 HEIF 图片转换为 JPEG。'
+	String get conversionFailed => '无法将 HEIF 图片转换为 JPEG。';
+
+	/// zh: '整理'
+	String get organize => '整理';
+
+	/// zh: '切换侧边栏'
+	String get sidebar => '切换侧边栏';
+
+	/// zh: '日记详情'
+	String get metadata => '日记详情';
+
+	/// zh: '切换日记详情'
+	String get toggleMetadata => '切换日记详情';
+
+	/// zh: '选择或新建一篇日记'
+	String get selectDiary => '选择或新建一篇日记';
+
+	/// zh: '闲置后锁定'
+	String get idleLock => '闲置后锁定';
+
+	/// zh: '{count} 分钟'
+	String minutes({required Object count}) => '${count} 分钟';
+
+	/// zh: '窗口'
+	String get window => '窗口';
+
+	/// zh: '帮助'
+	String get help => '帮助';
+
+	/// zh: '剪切'
+	String get cut => '剪切';
+
+	/// zh: '粘贴'
+	String get paste => '粘贴';
+
+	/// zh: '移入回收站'
+	String get recycleDiary => '移入回收站';
+
+	/// zh: '设置…'
+	String get preferences => '设置…';
+
+	/// zh: '显示日记列表'
+	String get showList => '显示日记列表';
+
+	/// zh: '搜索日记、标签、地点'
+	String get searchPlaceholder => '搜索日记、标签、地点';
+
+	/// zh: '同步中…'
+	String get syncing => '同步中…';
+
+	/// zh: '同步未开启'
+	String get syncOff => '同步未开启';
+
+	/// zh: '详情栏'
+	String get detailsPane => '详情栏';
+
+	/// zh: '详情'
+	String get detailsTitle => '详情';
+
+	/// zh: '排序与筛选'
+	String get sortAndFilter => '排序与筛选';
+
+	/// zh: '复制文本'
+	String get copyText => '复制文本';
+
+	/// zh: '导出…'
+	String get exportDiary => '导出…';
+
+	/// zh: '一级标题'
+	String get heading1 => '一级标题';
+
+	/// zh: '二级标题'
+	String get heading2 => '二级标题';
+
+	/// zh: '已保存 {time}'
+	String savedAt({required Object time}) => '已保存 ${time}';
+
+	/// zh: '日期'
+	String get dateLabel => '日期';
+
+	/// zh: '今天还没有写日记'
+	String get noDiaryToday => '今天还没有写日记';
+
+	/// zh: '(other) {今天已写 {count} 篇}'
+	String writtenTodayCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '今天已写 ${count} 篇',
+	);
+
+	/// zh: '(other) {本月已写 {count} 篇}'
+	String monthWrittenCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '本月已写 ${count} 篇',
+	);
+
+	/// zh: '(other) {连续记录 {count} 天}'
+	String streakDaysCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '连续记录 ${count} 天',
+	);
+
+	/// zh: '开始记录你的日记'
+	String get emptyTitle => '开始记录你的日记';
+
+	/// zh: '日记只保存在这台电脑上，可以随时开启同步'
+	String get emptySubtitle => '日记只保存在这台电脑上，可以随时开启同步';
+
+	/// zh: '已经有日记了？'
+	String get emptyAlreadyHaveDiaries => '已经有日记了？';
+
+	/// zh: '从云端同步'
+	String get emptySyncCloud => '从云端同步';
+
+	/// zh: 'WebDAV 或 S3，与手机上的 Moodiary 保持一致'
+	String get emptySyncCloudSubtitle => 'WebDAV 或 S3，与手机上的 Moodiary 保持一致';
+
+	/// zh: '从手机接收'
+	String get emptyLanReceive => '从手机接收';
+
+	/// zh: '同一局域网内直接传输，不经过服务器'
+	String get emptyLanReceiveSubtitle => '同一局域网内直接传输，不经过服务器';
+
+	/// zh: '从备份恢复'
+	String get emptyRestoreBackup => '从备份恢复';
+
+	/// zh: '选择之前导出的 .zip 备份文件'
+	String get emptyRestoreBackupSubtitle => '选择之前导出的 .zip 备份文件';
+
+	/// zh: '导入 Markdown'
+	String get emptyImportMarkdown => '导入 Markdown';
+
+	/// zh: '从其他笔记应用导出的 .md 文件'
+	String get emptyImportMarkdownSubtitle => '从其他笔记应用导出的 .md 文件';
+
+	/// zh: '外观'
+	String get settingsAppearance => '外观';
+
+	/// zh: '自定义主题、强调色与字体'
+	String get settingsAppearanceSubtitle => '自定义主题、强调色与字体';
+
+	/// zh: '日记与编辑器'
+	String get settingsDiaryAndEditor => '日记与编辑器';
+
+	/// zh: '隐私与锁定'
+	String get settingsPrivacyAndLock => '隐私与锁定';
+
+	/// zh: '保护日记不被他人查看'
+	String get settingsPrivacySubtitle => '保护日记不被他人查看';
+
+	/// zh: '同步与备份'
+	String get settingsSyncAndBackup => '同步与备份';
+
+	/// zh: '应用锁'
+	String get lockSectionAppLock => '应用锁';
+
+	/// zh: '自动锁定'
+	String get lockSectionAutoLock => '自动锁定';
+
+	/// zh: '开启应用锁'
+	String get lockEnableTitle => '开启应用锁';
+
+	/// zh: '启动 Moodiary 时需要输入密码'
+	String get lockEnableSubtitle => '启动 Moodiary 时需要输入密码';
+
+	/// zh: '修改密码'
+	String get lockChangePassword => '修改密码';
+
+	/// zh: '4 位数字密码'
+	String get lockPinSubtitle => '4 位数字密码';
+
+	/// zh: '使用 Touch ID 解锁'
+	String get lockTouchIdTitle => '使用 Touch ID 解锁';
+
+	/// zh: '用指纹代替密码解锁'
+	String get lockTouchIdSubtitle => '用指纹代替密码解锁';
+
+	/// zh: '使用 Windows Hello 解锁'
+	String get lockWindowsHelloTitle => '使用 Windows Hello 解锁';
+
+	/// zh: '用 Windows Hello 代替密码解锁'
+	String get lockWindowsHelloSubtitle => '用 Windows Hello 代替密码解锁';
+
+	/// zh: '一段时间没有键盘或鼠标操作后锁定'
+	String get idleLockSubtitle => '一段时间没有键盘或鼠标操作后锁定';
+
+	/// zh: '系统睡眠或锁屏时锁定'
+	String get lockOnSleepTitle => '系统睡眠或锁屏时锁定';
+
+	/// zh: '最小化窗口或切换到其他应用不会锁定'
+	String get lockOnSleepSubtitle => '最小化窗口或切换到其他应用不会锁定';
+
+	/// zh: 'Moodiary 已锁定'
+	String get lockTitle => 'Moodiary 已锁定';
+
+	/// zh: '闲置 {minutes} 分钟后自动锁定，输入密码继续'
+	String lockReasonIdle({required Object minutes}) => '闲置 ${minutes} 分钟后自动锁定，输入密码继续';
+
+	/// zh: '输入密码继续'
+	String get lockReasonLaunch => '输入密码继续';
 }
 
 // Path: diary

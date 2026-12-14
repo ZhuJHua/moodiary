@@ -1,0 +1,24 @@
+# Flutter app build artifacts (platform-specific ignores live in
+# android/.gitignore, ios/.gitignore, macos/.gitignore, windows/.gitignore).
+
+**/doc/api/
+/macos/Flutter/GeneratedPluginRegistrant.swift
+/windows/flutter/generated_plugin_registrant.*
+/windows/flutter/generated_plugins.cmake
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+/build/
+
+# Third-party license manifest, written by hook/build.dart
+/assets/licenses/
+
+# Native build output dirs (kept out of the per-platform .gitignore files)
+/macos/build/
+/windows/build/
+
+# Obfuscation symbol maps (flutter build --split-debug-info=splitMap)
+app.*.symbols
+app.*.map.json
+/splitMap/
+

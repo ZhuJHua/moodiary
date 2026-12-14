@@ -1,5 +1,5 @@
 name: moodiary_workspace
-description: "Workspace and Melos coordinator for the Moodiary monorepo. The app lives in mobile/."
+description: "Workspace and Melos coordinator for the Moodiary monorepo. The apps live in mobile/ and desktop/."
 publish_to: "none"
 
 environment:
@@ -7,6 +7,7 @@ environment:
 
 workspace:
   - mobile
+  - desktop
   - packages/*/*
 
 melos:
@@ -76,6 +77,9 @@ melos:
     test-mobile:
       run: fvm dart tool/task.dart test-mobile
       description: 只跑 mobile/ 的测试
+    test-desktop:
+      run: fvm dart tool/task.dart test-desktop
+      description: 只跑 desktop/ 的测试
     gen:
       run: fvm dart tool/task.dart gen
       description: 重新生成 Rust 绑定 + slang 文案

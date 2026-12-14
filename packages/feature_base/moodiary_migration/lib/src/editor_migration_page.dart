@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_data/moodiary_data.dart';
@@ -213,6 +214,10 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
   Future<void> _shareLog() async {
     final path = _logPath;
     if (path == null) return;
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      await AttachmentLauncher.openPath(path, mime: 'text/plain');
+      return;
+    }
     await SharePlus.instance.share(
       ShareParams(files: [XFile(path, mimeType: 'text/plain')]),
     );
@@ -620,6 +625,18 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
+      if (defaultTargetPlatform == TargetPlatform.macOS) {
+        final opened = await AttachmentLauncher.openPath(
+          _archive!,
+          mime: 'application/zip',
+        );
+        if (mounted && opened) {
+          setState(() => _shared = true);
+        } else if (mounted) {
+          toast.error(message: context.l10n.editor.legacyShareFailed);
+        }
+        return;
+      }
       final result = await SharePlus.instance.share(
         ShareParams(files: [XFile(_archive!, mimeType: 'application/zip')]),
       );

@@ -1,0 +1,267 @@
+import 'dart:async';
+import 'dart:ffi' show Pointer, Void;
+import 'dart:io';
+import 'dart:ui' show AppExitResponse;
+
+import 'package:flutter/services.dart' show ServicesBinding;
+import 'package:moodiary_desktop/app/window/exit_barrier.dart';
+import 'package:moodiary_desktop/app/window/image_transfer.dart';
+import 'package:moodiary_desktop/app/window/window_bounds.dart';
+import 'package:moodiary_desktop/app/window/window_events.g.dart';
+import 'package:moodiary_logging/moodiary_logging.dart';
+import 'package:moodiary_storage/moodiary_storage.dart';
+import 'package:mui/mui.dart';
+import 'package:nativeapi/nativeapi.dart' as native;
+import 'package:window_manager/window_manager.dart';
+
+final desktopWindow = DesktopWindow();
+
+Future<void> presentDesktopWindow({
+  required WidgetsBinding binding,
+  required FutureOr<void> Function() restoreBounds,
+  required VoidCallback show,
+}) async {
+  // Leave the build stack even when startup was already settled at mount.
+  await Future<void>.delayed(Duration.zero);
+  try {
+    try {
+      await restoreBounds();
+    } catch (error, stack) {
+      logger.e('Window bounds restore failed', error: error, stackTrace: stack);
+    }
+    // Let native size notifications reach the view before sending any scene.
+    await Future<void>.delayed(Duration.zero);
+    binding.allowFirstFrame();
+    binding.scheduleForcedFrame();
+    await binding.waitUntilFirstFrameRasterized.timeout(
+      const Duration(seconds: 2),
+      onTimeout: () {},
+    );
+  } finally {
+    show();
+  }
+}
+
+class DesktopWindow implements WindowEvents {
+  DesktopWindow({bool? isMacOS, this._hide, this._quit})
+    : _isMacOS = isMacOS ?? Platform.isMacOS;
+
+  final bool _isMacOS;
+  final VoidCallback? _hide;
+  final VoidCallback? _quit;
+  Window? _window;
+  final maximized = ValueNotifier(false);
+  final locked = ValueNotifier(false);
+  final lockFromSleep = ValueNotifier(false);
+  Future<bool> Function()? onFlush;
+  late final exitBarrier = ExitBarrier(
+    flush: () {
+      _persistWindow();
+      return onFlush?.call() ?? Future.value(true);
+    },
+    reveal: show,
+  );
+
+  bool _quitting = false;
+  bool _presented = false;
+  bool _maximizeOnShow = false;
+  Timer? _saveTimer;
+  Rect? _normalBounds;
+
+  Future<void> configure(MuiThemeData theme) async {
+    WindowEvents.setUp(this);
+    // A hidden host may have no active window during startup.
+    final handle = await WindowHost().handle();
+    final window = Window.createWithNativeWindow(
+      Pointer<Void>.fromAddress(handle),
+    )!;
+    _window = window;
+    window
+      ..title = 'Moodiary'
+      ..titleBarStyle = TitleBarStyle.hidden
+      ..isWindowControlButtonsVisible = _isMacOS
+      ..addListener(_onWindowEvent);
+    syncWindowAppearance(
+      brightness: theme.brightness,
+      backgroundColor: theme.colors.background,
+    );
+    AppLifecycleListener(onExitRequested: handleTerminateRequest);
+  }
+
+  void _onWindowEvent(WindowEvent event) {
+    switch (event) {
+      case WindowCloseRequestedEvent(:final request):
+        // Required session-end notifications use the runner’s bounded flush.
+        if (!_quitting && request.isCancelable) {
+          request.cancel();
+          unawaited(handleMainCloseRequest());
+        }
+      case WindowMovedEvent() ||
+          WindowResizedEvent() ||
+          WindowMaximizedEvent() ||
+          WindowRestoredEvent() ||
+          WindowExitedFullScreenEvent():
+        _scheduleSaveBounds();
+      default:
+        break;
+    }
+  }
+
+  void restoreBounds() {
+    final main = _window!;
+    final areas = native.DisplayManager.instance
+        .getAll()
+        .map((display) => display.workArea.toRect())
+        .where((area) => !area.isEmpty && area.isFinite)
+        .toList();
+    Rect? saved;
+    if (KVStore.isInstalled) {
+      saved = switch ((
+        MoodiaryKVs.windowLeft.get(),
+        MoodiaryKVs.windowTop.get(),
+        MoodiaryKVs.windowWidth.get(),
+        MoodiaryKVs.windowHeight.get(),
+      )) {
+        (final x?, final y?, final w?, final h?) => Rect.fromLTWH(x, y, w, h),
+        _ => null,
+      };
+      _maximizeOnShow = MoodiaryKVs.windowMaximized.get()!;
+    }
+    final bounds = fitWindowBounds(saved, areas);
+    main.minimumSize = effectiveMinimum(bounds.size).toNative();
+    main.bounds = bounds.toNative();
+    _normalBounds = bounds;
+  }
+
+  void completeStartupShow() {
+    _presented = true;
+    if (_maximizeOnShow) _window!.maximize();
+    show();
+    _captureBounds();
+  }
+
+  void show() {
+    final main = _window;
+    if (main == null) return;
+    if (main.isMinimized) main.restore();
+    if (!main.isVisible) main.show();
+    main.focus();
+  }
+
+  void startDragging() => _window?.startDragging();
+  void minimize() => _window?.minimize();
+  void requestClose() => _window?.close();
+
+  void toggleZoom() {
+    final main = _window!;
+    if (main.isMaximized) {
+      main.unmaximize();
+    } else {
+      _captureBounds();
+      main.maximize();
+    }
+    maximized.value = main.isMaximized;
+  }
+
+  void syncWindowAppearance({
+    required Brightness brightness,
+    required Color backgroundColor,
+  }) {
+    if (_window == null) return;
+    native.Application.instance.setBrightness(
+      brightness == Brightness.dark ? .dark : .light,
+    );
+    _window!.backgroundColor = backgroundColor.toNative();
+  }
+
+  void setLocked(bool value, {bool fromSleep = false}) {
+    lockFromSleep.value = value && fromSleep;
+    locked.value = value;
+    final main = _window;
+    if (value &&
+        _presented &&
+        main != null &&
+        (!main.isVisible || main.isMinimized)) {
+      show();
+    }
+  }
+
+  Future<AppExitResponse> handleTerminateRequest() async {
+    if (_quitting) return .exit;
+    if (await exitBarrier.request() == ExitDecision.cancel) return .cancel;
+    _quitting = true;
+    return .exit;
+  }
+
+  Future<void> handleMainCloseRequest() async {
+    if (_quitting) return;
+    final decision = await exitBarrier.request();
+    if (decision == ExitDecision.cancel || _quitting) return;
+    if (_isMacOS && decision == ExitDecision.saved) {
+      (_hide ?? _window!.hide)();
+      exitBarrier.blocked.value = false;
+      return;
+    }
+    _quitting = true;
+    if (_quit case final quit?) {
+      quit();
+    } else {
+      await ServicesBinding.instance.exitApplication(.required);
+    }
+  }
+
+  @override
+  void sleep() {
+    if (!AppLockPin.enabled.value) return;
+    if (KVStore.isInstalled &&
+        !(MoodiaryKVs.desktopLockOnSleep.get() ?? true)) {
+      return;
+    }
+    setLocked(true, fromSleep: true);
+  }
+
+  @override
+  Future<void> sessionEnding() => exitBarrier.flushForSessionEnd();
+
+  @override
+  void filesDropped(double x, double y, List<String> paths) {
+    if (locked.value || exitBarrier.blocked.value) return;
+    dispatchFileDrop(Offset(x, y), paths);
+  }
+
+  void _scheduleSaveBounds() {
+    if (!_presented) return;
+    _captureBounds();
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 200), _saveBounds);
+  }
+
+  void _captureBounds() {
+    final main = _window;
+    if (main == null || main.isMinimized || main.isFullScreen) return;
+    maximized.value = main.isMaximized;
+    if (maximized.value || _normalBounds == null) return;
+    final rect = main.bounds.toRect();
+    if (!rect.isEmpty && rect.isFinite) _normalBounds = rect;
+  }
+
+  void _saveBounds() {
+    final rect = _normalBounds;
+    if (rect == null || !KVStore.isInstalled) return;
+    MoodiaryKVs.windowMaximized.set(maximized.value);
+    MoodiaryKVs.windowLeft.set(rect.left);
+    MoodiaryKVs.windowTop.set(rect.top);
+    MoodiaryKVs.windowWidth.set(rect.width);
+    MoodiaryKVs.windowHeight.set(rect.height);
+  }
+
+  void _persistWindow() {
+    _saveTimer?.cancel();
+    try {
+      _captureBounds();
+      _saveBounds();
+    } catch (error, stack) {
+      logger.e('Window state save failed', error: error, stackTrace: stack);
+    }
+  }
+}

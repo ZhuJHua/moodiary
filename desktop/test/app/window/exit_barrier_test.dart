@@ -1,0 +1,208 @@
+import 'dart:async';
+import 'dart:ui' show AppExitResponse;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_desktop/app/window/desktop_window.dart';
+import 'package:moodiary_desktop/app/window/exit_barrier.dart';
+import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:mui/mui.dart';
+import 'package:mui/testing.dart';
+
+void main() {
+  testWidgets('failed flush prompts for both close and quit', (tester) async {
+    var quits = 0;
+    final window = DesktopWindow(isMacOS: true, quit: () => quits++)
+      ..onFlush = () async => false;
+    final key = GlobalKey<NavigatorState>();
+    window.exitBarrier.navigatorKey = key;
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MuiTestApp(
+          density: const MuiDensity.pointer(),
+          navigatorKey: key,
+          home: const SizedBox.expand(),
+        ),
+      ),
+    );
+    final terminate = window.handleTerminateRequest();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.common.cancel));
+    await tester.pumpAndSettle();
+    expect(await terminate, AppExitResponse.cancel);
+    expect(quits, 0);
+    final close = window.handleMainCloseRequest();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.desktop.quitAnyway));
+    await tester.pumpAndSettle();
+    await close;
+    expect(quits, 1);
+  });
+
+  testWidgets('stalled flush prompts, then Cancel survives a late success', (
+    tester,
+  ) async {
+    final stalled = Completer<bool>();
+    var attempts = 0;
+    var quits = 0;
+    final window = DesktopWindow(isMacOS: false, quit: () => quits++);
+    final barrier = window.exitBarrier;
+    window.onFlush = () =>
+        ++attempts == 1 ? stalled.future : Future.value(true);
+    barrier.navigatorKey = GlobalKey<NavigatorState>();
+    var edits = 0;
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MuiTestApp(
+          density: const MuiDensity.pointer(),
+          navigatorKey: barrier.navigatorKey,
+          builder: (_, child) =>
+              ExitInputGuard(barrier: barrier, child: child!),
+          home: Center(
+            child: MButton(label: 'Edit', onPressed: () => edits++),
+          ),
+        ),
+      ),
+    );
+    final pending = window.handleMainCloseRequest();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.desktop.quitAnyway), findsOneWidget);
+    await tester.tap(find.text(l10n.common.cancel));
+    await tester.pumpAndSettle();
+    await pending;
+    expect(quits, 0);
+    stalled.complete(true);
+    await tester.pumpAndSettle();
+    expect(quits, 0);
+    expect(barrier.blocked.value, isFalse);
+    await tester.tap(find.text('Edit'));
+    expect(edits, 1);
+    expect(await window.handleTerminateRequest(), AppExitResponse.exit);
+    expect(attempts, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('sessionEnding never blocks input or approves the next close', (
+    tester,
+  ) async {
+    var attempts = 0;
+    final session = Completer<bool>();
+    var quits = 0;
+    final window = DesktopWindow(isMacOS: false, quit: () => quits++);
+    final barrier = window.exitBarrier;
+    window.onFlush = () =>
+        ++attempts == 1 ? session.future : Future.value(false);
+    final sessionFuture = window.sessionEnding();
+    expect(attempts, 1);
+    expect(barrier.blocked.value, isFalse);
+    session.complete(true);
+    await sessionFuture;
+    await tester.idle();
+    await window.handleMainCloseRequest();
+    expect(attempts, 2);
+    expect(quits, 0);
+    expect(barrier.blocked.value, isFalse);
+  });
+
+  test('reset refuses both window close and application terminate until it finishes', () async {
+    final reset = Completer<void>();
+    var attempts = 0;
+    var quits = 0;
+    final window = DesktopWindow(isMacOS: false, quit: () => quits++);
+    final barrier = window.exitBarrier;
+    window.onFlush = () async {
+      attempts++;
+      return true;
+    };
+    final pending = barrier.runReset(() => reset.future);
+    await window.handleMainCloseRequest();
+    expect(quits, 0);
+    expect(await window.handleTerminateRequest(), AppExitResponse.cancel);
+    expect(attempts, 0);
+    reset.completeError(StateError('failed reset'));
+    await expectLater(pending, throwsStateError);
+    expect(await window.handleTerminateRequest(), AppExitResponse.exit);
+    expect(attempts, 1);
+  });
+
+  test(
+    'macOS main close hides after flush while Windows close destroys app',
+    () async {
+      var hides = 0;
+      var quits = 0;
+      final macWindow = DesktopWindow(
+        isMacOS: true,
+        hide: () => hides++,
+        quit: () => quits++,
+      )..onFlush = () async => true;
+      await macWindow.handleMainCloseRequest();
+      expect(hides, 1);
+      expect(quits, 0);
+      expect(macWindow.exitBarrier.blocked.value, isFalse);
+
+      final winWindow = DesktopWindow(isMacOS: false, quit: () => quits++)
+        ..onFlush = () async => true;
+      await winWindow.handleMainCloseRequest();
+      expect(quits, 1);
+    },
+  );
+
+  testWidgets(
+    'exit blocks editing, shares the decision and defaults to Cancel',
+    (tester) async {
+      final save = Completer<bool>();
+      var reveals = 0;
+      var taps = 0;
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      final barrier = ExitBarrier(
+        flush: () => save.future,
+        reveal: () => reveals++,
+      )..navigatorKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MuiTestApp(
+            density: const MuiDensity.pointer(),
+            navigatorKey: barrier.navigatorKey,
+            builder: (_, child) =>
+                ExitInputGuard(barrier: barrier, child: child!),
+            home: Focus(
+              focusNode: focus,
+              autofocus: true,
+              child: Center(
+                child: MButton(label: 'Edit', onPressed: () => taps++),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(focus.hasFocus, isTrue);
+      final result = barrier.request();
+      expect(barrier.request(), same(result));
+      await tester.pumpAndSettle();
+      expect(focus.hasFocus, isFalse);
+      await tester.tap(find.text('Edit'), warnIfMissed: false);
+      expect(taps, 0);
+
+      save.complete(false);
+      await tester.pumpAndSettle();
+      expect(reveals, 1);
+      expect(find.text(l10n.desktop.quitAnyway), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(await result, ExitDecision.cancel);
+      await tester.tap(find.text('Edit'));
+      expect(taps, 1);
+
+      final discard = barrier.request();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.desktop.quitAnyway));
+      await tester.pumpAndSettle();
+      expect(await discard, ExitDecision.discard);
+      expect(barrier.blocked.value, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+}

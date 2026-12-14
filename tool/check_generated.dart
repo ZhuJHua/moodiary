@@ -14,6 +14,18 @@ void main() {
     _check(dir);
   }
   _checkConsistency();
+  final version = RegExp(r'^version:\s*(\S+)', multiLine: true);
+  String? appVersion(String app) => version
+      .firstMatch(File('$app/pubspec.yaml').readAsStringSync())
+      ?.group(1);
+  final mobile = appVersion('mobile');
+  final desktop = appVersion('desktop');
+  if (mobile == null || mobile != desktop) {
+    stderr.writeln(
+      '✗ App versions must match (mobile $mobile, desktop $desktop).',
+    );
+    exit(1);
+  }
 }
 
 void _check(String pkgDir) {
