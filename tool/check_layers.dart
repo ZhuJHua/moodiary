@@ -665,7 +665,6 @@ const Set<String> _mobileOnlyPlugins = {
 };
 
 const _desktopOnlyPlugins = {
-  'multiview_desktop',
   'window_manager',
   'nativeapi',
   'video_player_win',

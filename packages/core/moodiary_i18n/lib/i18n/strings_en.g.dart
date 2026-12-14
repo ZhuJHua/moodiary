@@ -37,6 +37,7 @@ class TranslationsEn extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$app$en app = _Translations$app$en._(_root);
 	@override late final _Translations$assistant$en assistant = _Translations$assistant$en._(_root);
 	@override late final _Translations$common$en common = _Translations$common$en._(_root);
+	@override late final _Translations$desktop$en desktop = _Translations$desktop$en._(_root);
 	@override late final _Translations$diary$en diary = _Translations$diary$en._(_root);
 	@override late final _Translations$editor$en editor = _Translations$editor$en._(_root);
 	@override late final _Translations$export$en export = _Translations$export$en._(_root);
@@ -645,6 +646,98 @@ class _Translations$common$en extends Translations$common$zh {
 	@override String get moodGood => 'Good';
 	@override String get moodGreat => 'Great';
 	@override String get moodUnset => 'Not recorded';
+}
+
+// Path: desktop
+class _Translations$desktop$en extends Translations$desktop$zh {
+	_Translations$desktop$en._(TranslationsEn root) : this._root = root, super.internal(root);
+
+	final TranslationsEn _root; // ignore: unused_field
+
+	// Translations
+	@override String get diaries => 'Diaries';
+	@override String get minimize => 'Minimize';
+	@override String get maximize => 'Maximize';
+	@override String get restore => 'Restore';
+	@override String imagesSkipped({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Selection limit reached. Skipped ${count} image.',
+		other: 'Selection limit reached. Skipped ${count} images.',
+	);
+	@override String get quitAnyway => 'Quit anyway';
+	@override String get unsavedEdits => 'Some diary changes could not be saved. Quitting now will discard them.';
+	@override String get conversionFailed => 'Could not convert the HEIF image to JPEG.';
+	@override String get organize => 'Organize';
+	@override String get sidebar => 'Toggle Sidebar';
+	@override String get metadata => 'Diary Details';
+	@override String get toggleMetadata => 'Toggle Diary Details';
+	@override String get selectDiary => 'Select a diary or create a new one';
+	@override String get idleLock => 'Lock after inactivity';
+	@override String minutes({required Object count}) => '${count} min';
+	@override String get window => 'Window';
+	@override String get help => 'Help';
+	@override String get cut => 'Cut';
+	@override String get paste => 'Paste';
+	@override String get recycleDiary => 'Move to Recycle Bin';
+	@override String get preferences => 'Settings…';
+	@override String get showList => 'Show diary list';
+	@override String get searchPlaceholder => 'Search diaries, tags, places';
+	@override String get syncing => 'Syncing…';
+	@override String get syncOff => 'Sync off';
+	@override String get detailsPane => 'Details pane';
+	@override String get detailsTitle => 'Details';
+	@override String get sortAndFilter => 'Sort and filter';
+	@override String get copyText => 'Copy Text';
+	@override String get exportDiary => 'Export…';
+	@override String get heading1 => 'Heading 1';
+	@override String get heading2 => 'Heading 2';
+	@override String savedAt({required Object time}) => 'Saved ${time}';
+	@override String get dateLabel => 'Date';
+	@override String get noDiaryToday => 'No diary written today';
+	@override String writtenTodayCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} diary written today',
+		other: '${count} diaries written today',
+	);
+	@override String monthWrittenCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} this month',
+		other: '${count} this month',
+	);
+	@override String streakDaysCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count}-day streak',
+		other: '${count}-day streak',
+	);
+	@override String get emptyTitle => 'Start writing your diary';
+	@override String get emptySubtitle => 'Your diaries stay on this computer. You can enable sync anytime.';
+	@override String get emptyAlreadyHaveDiaries => 'Already have diaries?';
+	@override String get emptySyncCloud => 'Sync from cloud';
+	@override String get emptySyncCloudSubtitle => 'WebDAV or S3, stay in sync with Moodiary on your phone';
+	@override String get emptyLanReceive => 'Receive from phone';
+	@override String get emptyLanReceiveSubtitle => 'Transfer directly over your local network without a server';
+	@override String get emptyRestoreBackup => 'Restore from backup';
+	@override String get emptyRestoreBackupSubtitle => 'Choose a previously exported .zip backup file';
+	@override String get emptyImportMarkdown => 'Import Markdown';
+	@override String get emptyImportMarkdownSubtitle => 'Import .md files exported from other note apps';
+	@override String get settingsAppearance => 'Appearance';
+	@override String get settingsAppearanceSubtitle => 'Customize theme, accent color, and font';
+	@override String get settingsDiaryAndEditor => 'Diary & Editor';
+	@override String get settingsPrivacyAndLock => 'Privacy & Lock';
+	@override String get settingsPrivacySubtitle => 'Protect your diaries from unauthorized access';
+	@override String get settingsSyncAndBackup => 'Sync & Backup';
+	@override String get lockSectionAppLock => 'App Lock';
+	@override String get lockSectionAutoLock => 'Auto-lock';
+	@override String get lockEnableTitle => 'Enable app lock';
+	@override String get lockEnableSubtitle => 'Require passcode when launching Moodiary';
+	@override String get lockChangePassword => 'Change passcode';
+	@override String get lockPinSubtitle => '4-digit numeric passcode';
+	@override String get lockTouchIdTitle => 'Unlock with Touch ID';
+	@override String get lockTouchIdSubtitle => 'Use your fingerprint instead of passcode';
+	@override String get lockWindowsHelloTitle => 'Unlock with Windows Hello';
+	@override String get lockWindowsHelloSubtitle => 'Use Windows Hello instead of passcode';
+	@override String get idleLockSubtitle => 'Lock after a period without keyboard or mouse activity';
+	@override String get lockOnSleepTitle => 'Lock on system sleep or screen lock';
+	@override String get lockOnSleepSubtitle => 'Minimizing or switching apps will not lock';
+	@override String get lockTitle => 'Moodiary is locked';
+	@override String lockReasonIdle({required Object minutes}) => 'Locked after ${minutes} min of inactivity. Enter passcode to continue.';
+	@override String get lockReasonLaunch => 'Enter passcode to continue';
 }
 
 // Path: diary
