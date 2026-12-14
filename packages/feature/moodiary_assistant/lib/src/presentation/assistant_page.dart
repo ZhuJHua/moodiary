@@ -2612,7 +2612,10 @@ class _BubbleActionButton extends StatelessWidget {
 }
 
 class AssistantSessionListPage extends ConsumerWidget {
-  const AssistantSessionListPage({super.key});
+  const AssistantSessionListPage({super.key, this.standalone = false});
+
+  /// A permanent destination owns its new-chat action and cannot be hidden.
+  final bool standalone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -2621,6 +2624,12 @@ class AssistantSessionListPage extends ConsumerWidget {
       appBar: MAppBar(
         title: Text(l10n.assistant.settingFunctionAIAssistant),
         actions: [
+          if (standalone)
+            MIconButton(
+              tooltip: l10n.assistant.newChat,
+              icon: const Icon(LucideIcons.plus),
+              onPressed: () => const AssistantConversationRoute().push(context),
+            ),
           MIconButton(
             tooltip: l10n.assistant.menuSettings,
             icon: const Icon(LucideIcons.settings2),
@@ -2629,6 +2638,7 @@ class AssistantSessionListPage extends ConsumerWidget {
         ],
       ),
       body: _SessionListView(
+        canHide: !standalone,
         onSelect: (session) => AssistantConversationRoute(
           sessionId: session.id,
           title: session.title,
@@ -2697,7 +2707,10 @@ class _SessionListView extends ConsumerStatefulWidget {
 
   final EdgeInsetsGeometry padding;
 
+  final bool canHide;
+
   const _SessionListView({
+    required this.canHide,
     required this.onSelect,
     required this.onDelete,
     this.padding = EdgeInsets.zero,
@@ -2750,7 +2763,7 @@ class _SessionListViewState extends ConsumerState<_SessionListView> {
     final sessions = _sessions;
     return switch (sessions) {
       null => const MSpinner.page(),
-      [] => const _EmptySessions(),
+      [] => _EmptySessions(canHide: widget.canHide),
       final list => Builder(
         builder: (context) {
           final entries = _entries(list);
@@ -2794,7 +2807,8 @@ class _HistoryGroupLabel extends StatelessWidget {
 }
 
 class _EmptySessions extends ConsumerStatefulWidget {
-  const _EmptySessions();
+  const _EmptySessions({required this.canHide});
+  final bool canHide;
 
   @override
   ConsumerState<_EmptySessions> createState() => _EmptySessionsState();
@@ -2870,7 +2884,7 @@ class _EmptySessionsState extends ConsumerState<_EmptySessions> {
           Text(title, style: context.theme.typography.titleMedium.text),
           const SizedBox(height: 24),
           MButton(label: actionLabel, onPressed: action),
-          if (!connected) ...[
+          if (!connected && widget.canHide) ...[
             const SizedBox(height: 4),
             MButton(
               variant: .plain,

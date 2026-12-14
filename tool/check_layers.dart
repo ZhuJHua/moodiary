@@ -32,23 +32,20 @@ Iterable<String> appImportTargets(
 ({int layer, String module}) classifyAppFile(String rel) {
   final parts = rel.split('/');
   final module = switch (parts) {
-    ['app', 'di', 'bootstrap.dart' || 'bootstrap.g.dart'] => 'app/di/bootstrap',
     ['app', 'di', 'app_startup.dart' || 'app_startup.g.dart'] =>
       'app/di/app_startup',
     ['app', final directory, _, ...] when directory != 'di' => 'app/$directory',
     _ => rel,
   };
   final layer = switch (module) {
-    'app/locale.dart' ||
-    'app/build_badge.dart' ||
-    'app/licenses.dart' ||
-    'app/di/bootstrap' => 0,
-    'app/media' || 'app/picker' || 'app/boot_failure_page.dart' => 1,
-    'app/home' || 'app/me' || 'app/settings' || 'app/di/overrides.dart' => 2,
+    'app/build_badge.dart' => 0,
+    'app/media' || 'app/picker' || 'app/window' => 1,
+    'app/home' || 'app/me' || 'app/settings' => 2,
     'app/shell' => 3,
     'app/router' => 4,
     'app/di/app_startup' || 'app/lifecycle' => 5,
-    'main.dart' => 6,
+    'app/di/overrides.dart' => 6,
+    'main.dart' => 7,
     _ => -1,
   };
   return (layer: layer, module: module);
@@ -88,6 +85,7 @@ const Map<String, int> _featureBaseOrder = {
   'moodiary_semantic': 2,
   'moodiary_tools': 3,
   'moodiary_editor': 3,
+  'moodiary_startup': 3,
 };
 
 const Map<String, int> _coreOrder = {
@@ -103,7 +101,7 @@ const Map<String, int> _coreOrder = {
 };
 
 final RegExp _pkgDepRe = RegExp(
-  r'^\s{2}((?:moodiary|fast)_[a-z0-9_]+|mui|mhaptics|flutter_tiptap|rust_hook):',
+  r'^\s{2}((?:moodiary|fast)_[a-z0-9_]+|mui|mhaptics|flutter_tiptap|license_hook|rust_hook):',
   multiLine: true,
 );
 
@@ -583,10 +581,10 @@ const Map<String, String> _themeAllowlist = {
   'packages/feature_base/moodiary_editor/lib/src/editor/style.dart':
       '文档样式由宿主传入 MuiColors 角色与排版参数',
   'packages/foundation/flutter_tiptap/lib/': '独立编辑器包不依赖 mui，样式全部由宿主传入',
-  'mobile/lib/app/settings/storage/storage_palette.dart':
+  'packages/feature/moodiary_sync/lib/src/presentation/storage/storage_palette.dart':
       '存储分类色板：设计稿固定的分类编码，按主题明暗切换',
   'packages/foundation/mui/lib/src/themes/': 'mui 的主题层就是色板与 token 的定义处',
-  'mobile/lib/app/boot_failure_page.dart':
+  'packages/feature_base/moodiary_startup/lib/src/boot_failure_page.dart':
       '启动失败兜底页：主题系统此刻可能正是坏掉的那一环，刻意零依赖、硬编码配色',
   'mobile/lib/app/build_badge.dart': 'Alpha 环境角标，固定绿色，不随主题变化',
   'packages/foundation/fast_image/lib/src/tile_debug.dart':
@@ -663,40 +661,33 @@ const Set<String> _mobileOnlyPlugins = {
   'wechat_picker_library',
   'wechat_camera_picker',
   'image_picker',
-  'video_player',
   'flutter_displaymode',
 };
 
-const Map<String, String> _mobileOnlyPluginAllowlist = {};
+const _desktopOnlyPlugins = {
+  'multiview_desktop',
+  'window_manager',
+  'nativeapi',
+  'video_player_win',
+  'just_audio_windows',
+};
 
-List<String> _checkMobileOnlyPlugins() {
-  final out = <String>[];
-  for (final layer in ['foundation', 'core', 'feature_base']) {
-    final layerDir = Directory('packages/$layer');
-    if (!layerDir.existsSync()) continue;
-    for (final pkg in layerDir.listSync().whereType<Directory>()) {
-      final rel = pkg.path.replaceAll('\\', '/');
-      final pubspec = File('${pkg.path}/pubspec.yaml');
-      if (!pubspec.existsSync()) continue;
-      final text = pubspec
-          .readAsStringSync()
-          .split(RegExp(r'^dev_dependencies:', multiLine: true))
-          .first;
-      for (final plugin in _mobileOnlyPlugins) {
-        if (!RegExp(
-          '^  $plugin:\\s*(\$|\\S)',
-          multiLine: true,
-        ).hasMatch(text)) {
-          continue;
-        }
-        final key = '$rel -> $plugin';
-        if (_mobileOnlyPluginAllowlist.containsKey(key)) continue;
-        out.add(key);
-      }
-    }
-  }
-  return out;
-}
+List<String> findPlatformPluginViolations(String dir, String pubspec) => [
+  for (final plugin in {
+    if (dir != 'mobile') ..._mobileOnlyPlugins,
+    if (dir != 'desktop') ..._desktopOnlyPlugins,
+  })
+    if (RegExp('^  $plugin:', multiLine: true).hasMatch(pubspec))
+      '$dir -> $plugin',
+];
+
+List<String> _checkPlatformPlugins() => [
+  for (final dir in _workspaceDirs)
+    ...findPlatformPluginViolations(
+      dir,
+      File('$dir/pubspec.yaml').readAsStringSync(),
+    ),
+]..sort();
 
 final RegExp _testingImportRe = RegExp(
   r"""^\s*(?:import|export)\s+['"]package:(?:(?:moodiary|fast)_\w+|mui)/testing\.dart['"]""",
@@ -750,7 +741,8 @@ List<String> _checkEmptyTestDirs() {
 }
 
 const Map<String, String> _radiusAllowlist = {
-  'mobile/lib/app/boot_failure_page.dart': '启动失败兜底页无 MuiTheme，刻意零依赖',
+  'packages/feature_base/moodiary_startup/lib/src/boot_failure_page.dart':
+      '启动失败兜底页无 MuiTheme，刻意零依赖',
   'packages/feature_base/moodiary_components/lib/src/common/mood_glyph.dart':
       '自定义矢量表情路径圆弧，不属组件圆角',
   'packages/feature/moodiary_export/lib/src/presentation/image_card/card_style.dart':
@@ -955,18 +947,14 @@ void main(List<String> args) {
     exit(1);
   }
 
-  final mobileOnly = _checkMobileOnlyPlugins();
-  if (mobileOnly.isEmpty) {
-    stdout.writeln('✅ 共享层（foundation/core/feature_base）无移动端专属插件。');
+  final plugins = _checkPlatformPlugins();
+  if (plugins.isEmpty) {
+    stdout.writeln('✅ 平台专属插件只在对应的 app 中使用。');
   } else {
-    stderr.writeln('❌ 共享层出现移动端专属插件 ${mobileOnly.length} 处：');
-    for (final v in mobileOnly) {
+    stderr.writeln('❌ 平台专属插件依赖违规 ${plugins.length} 处：');
+    for (final v in plugins) {
       stderr.writeln('  ✗ $v');
     }
-    stderr.writeln(
-      '  → 抽端口把实现挪进 app 组合根（IFilePicker 的做法），'
-      '或确属移动专属实现包时加进 _mobileOnlyPluginAllowlist 并写明理由。',
-    );
     exit(1);
   }
 

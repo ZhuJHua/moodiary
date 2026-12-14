@@ -8,9 +8,8 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
-import 'package:moodiary_diary/src/presentation/category/category_manager_page.dart';
-import 'package:moodiary_diary/src/presentation/detail/diary_page.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
+import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
@@ -26,6 +25,8 @@ class _TrackingRepository implements DiaryRepository {
 
   final Map<String, Diary> diaries;
   final writes = <Diary>[];
+  Completer<void>? writeGate;
+  bool failWrites = false;
   final pendingReads = <String, Completer<Diary?>>{};
   final lookups = <String>[];
   List<Diary> forwardLinks = const [];
@@ -73,6 +74,8 @@ class _TrackingRepository implements DiaryRepository {
     IndexMode index = .inline,
     bool fromSync = false,
   }) async {
+    if (writeGate case final gate?) await gate.future;
+    if (failWrites) throw StateError('write failed');
     diaries[newDiary.id] = newDiary;
     writes.add(newDiary);
     events.add(DiaryUpdated(newDiary, fromSync: fromSync));
@@ -92,6 +95,9 @@ List<Override> _pageOverrides({
   required OpenDiaryRegistry registry,
   required Override tagsOverride,
 }) => [
+  filePickerProvider.overrideWithValue(
+    NativeFilePicker(onImagesSkipped: (_) {}),
+  ),
   diaryShareHandlerProvider.overrideWithValue((_, _) async {}),
   diaryRepositoryProvider.overrideWithValue(repo),
   openDiaryRegistryProvider.overrideWithValue(registry),
@@ -240,6 +246,43 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('exit waits for IME edits and a failed write can be retried', (
+    tester,
+  ) async {
+    final diary = _diary('existing', 'Original');
+    final repo = _TrackingRepository(diary);
+    addTearDown(repo.events.close);
+    await _openDiary(tester, repo, DiaryRoute(diaryId: diary.id, edit: true));
+    await _body(tester).editorController!.focus();
+    await tester.pump();
+    _type(tester, '最后编辑', composing: true);
+    await tester.pump();
+    expect(repo.writes, isEmpty);
+
+    final registry = ProviderScope.containerOf(
+      tester.element(find.byType(DiaryPage)),
+      listen: false,
+    ).read(openDiaryRegistryProvider);
+    repo.failWrites = true;
+    expect(await registry.flushPendingEdits(), isFalse);
+    expect(repo.writes, isEmpty);
+
+    repo.failWrites = false;
+    final gate = repo.writeGate = Completer<void>();
+    bool? result;
+    final flushing = registry.flushPendingEdits().then(
+      (saved) => result = saved,
+    );
+    await tester.pump();
+    expect(result, isNull);
+    gate.complete();
+    await flushing;
+    expect(result, isTrue);
+    expect(repo.writes.single.contentText, '最后编辑Original');
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(await registry.flushPendingEdits(), isTrue);
+  });
 
   for (final existing in [true, false]) {
     testWidgets(

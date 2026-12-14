@@ -1,6 +1,31 @@
 import 'dart:async';
 
 class OpenDiaryRegistry {
+  // Key by editor, since several pages can have the same diary open.
+  final _flushers = <Future<bool> Function()>{};
+
+  int _generation = 0;
+
+  void markEdited() => _generation++;
+
+  void Function() registerFlush(Future<bool> Function() flush) {
+    if (_flushers.add(flush)) markEdited();
+    return () {
+      if (_flushers.remove(flush)) markEdited();
+    };
+  }
+
+  Future<bool> flushPendingEdits() async {
+    while (true) {
+      final start = _generation;
+      final results = await Future.wait([
+        for (final flush in _flushers.toList()) Future<bool>.sync(flush),
+      ]);
+      if (results.contains(false)) return false;
+      if (_generation == start) return true;
+    }
+  }
+
   final Map<String, int> _open = <String, int>{};
   final StreamController<String> _closed = StreamController<String>.broadcast();
 
@@ -44,6 +69,7 @@ class OpenDiaryRegistry {
 
   Set<String> editingSnapshot() => Set<String>.unmodifiable(_editing);
   Future<void> dispose() async {
+    _flushers.clear();
     await Future.wait([_closed.close(), _editingEnded.close()]);
   }
 }

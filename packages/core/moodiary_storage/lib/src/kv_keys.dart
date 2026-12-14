@@ -2,6 +2,17 @@ import 'package:moodiary_storage/moodiary_storage.dart';
 
 enum MoodiaryKVs<T extends Object> {
   appVersion<String>(),
+  windowLeft<double>(),
+  windowTop<double>(),
+  windowWidth<double>(),
+  windowHeight<double>(),
+  windowMaximized<bool>(defaultValue: false),
+  desktopListWidth<double>(defaultValue: 300),
+  desktopMetadataWidth<double>(defaultValue: 260),
+  desktopMetadataVisible<bool>(defaultValue: true),
+  desktopLockMinutes<int>(defaultValue: 5),
+  desktopLockOnSleep<bool>(defaultValue: true),
+
   firstStart<bool>(defaultValue: true),
 
   searchIndexBackfilled<bool>(defaultValue: false),

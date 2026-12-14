@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:moodiary_components/moodiary_components.dart';
@@ -20,6 +20,24 @@ import 'hop_history.dart';
 
 enum _Mode { read, edit }
 
+typedef DiaryPaneData = ({
+  Diary? diary,
+  MoodiaryEditorController controller,
+  bool editing,
+  String saveStatus,
+  DateTime? lastSavedAt,
+  ValueListenable<int?> characterCount,
+  ValueChanged<BuildContext>? onPickDate,
+  ValueChanged<BuildContext>? onPickTime,
+  VoidCallback? onPickCategory,
+  VoidCallback? onAddTag,
+  ValueChanged<DiaryMood?> onChangeMood,
+  ValueChanged<String> onChangeWeather,
+  VoidCallback onClearWeather,
+  ValueChanged<String> onPickPlace,
+  VoidCallback onClearPosition,
+});
+
 class DiaryPage extends ConsumerStatefulWidget {
   final String? diaryId;
 
@@ -27,11 +45,22 @@ class DiaryPage extends ConsumerStatefulWidget {
 
   final bool startInEdit;
 
+  /// A pane host owns navigation and can place live metadata beside the editor.
+  final ValueChanged<String>? onOpenDiary;
+  final Widget Function(Diary?, MoodiaryEditorController, bool, Widget)?
+  paneBuilder;
+  final Widget Function(DiaryPaneData data, Widget body)? desktopPaneBuilder;
+  final String Function(DateTime time)? editorDateFormat;
+
   const DiaryPage({
     super.key,
     this.diaryId,
     this.initialCategoryId,
     this.startInEdit = false,
+    this.onOpenDiary,
+    this.paneBuilder,
+    this.desktopPaneBuilder,
+    this.editorDateFormat,
   });
 
   factory DiaryPage.fromRoute(GoRouterState state) => DiaryPage(
@@ -71,6 +100,8 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
 
   String _saveStatus = 'idle';
 
+  DateTime? _lastSavedAt;
+
   final ValueNotifier<int> _elapsed = ValueNotifier<int>(0);
   Timer? _writingTimer;
 
@@ -106,6 +137,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   final _scaffoldKey = GlobalKey<MScaffoldState>();
 
   late final _registry = ref.read(openDiaryRegistryProvider);
+  late final VoidCallback _unregisterFlush;
   final _editorController = MoodiaryEditorController();
 
   final ValueNotifier<int> _activeHeading = ValueNotifier<int>(-1);
@@ -126,6 +158,11 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _editorController.onDocumentEdited = _registry.markEdited;
+    _unregisterFlush = _registry.registerFlush(() async {
+      await _flushOnBackground();
+      return !_active || !_dirty;
+    });
     _writingTimer = .periodic(
       const Duration(seconds: 1),
       (_) => _elapsed.value++,
@@ -215,6 +252,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     _mode = widget.startInEdit ? .edit : .read;
     _dirty = false;
     _saveStatus = 'idle';
+    _lastSavedAt = null;
     _autoSaveTimer?.cancel();
     _autoSaveTimer = null;
     _elapsed.value = 0;
@@ -293,6 +331,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   void dispose() {
     moodiaryRouteObserver.unsubscribe(this);
     WidgetsBinding.instance.removeObserver(this);
+    _unregisterFlush();
     _activeHeading.dispose();
     _headings.dispose();
     _characterCount.dispose();
@@ -345,6 +384,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   }
 
   void _markDirty() {
+    _registry.markEdited();
     _dirty = true;
     _editRevision++;
   }
@@ -368,7 +408,10 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
       final ok = result == .saved;
       if (ok && revision != _editRevision) continue;
       if (ok) _dirty = false;
-      setState(() => _saveStatus = ok ? 'saved' : 'failed');
+      setState(() {
+        _saveStatus = ok ? 'saved' : 'failed';
+        if (ok) _lastSavedAt = DateTime.now();
+      });
       if (ok) {
         unawaited(_maybeAutoFill());
       }
@@ -631,8 +674,39 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     }
     final diary = _hopTarget ?? editAsync.value;
     if (diary == null) _statusBarMounted = false;
+    if (widget.desktopPaneBuilder case final desktopBuilder?) {
+      final editable =
+          _mode == .edit &&
+          (diary == null || DiaryType.fromValue(diary.type).isEditable);
+      final body = diary != null
+          ? _buildBody(diary, desktopPane: true)
+          : editAsync.buildLoading(
+              loading: () => const SizedBox.shrink(),
+              data: (d) => _buildBody(d, desktopPane: true),
+            );
+      final data = (
+        diary: diary,
+        controller: _editorController,
+        editing: editable,
+        saveStatus: _saveStatus,
+        lastSavedAt:
+            _lastSavedAt ??
+            (_notifier.isPersisted ? diary?.lastModified : null),
+        characterCount: _characterCount,
+        onPickDate: diary == null ? null : (a) => _onPickDate(diary, a),
+        onPickTime: diary == null ? null : (a) => _onPickTime(diary, a),
+        onPickCategory: diary == null ? null : () => _onPickCategory(diary),
+        onAddTag: diary == null ? null : _onAddTag,
+        onChangeMood: _onChangeMood,
+        onChangeWeather: _onChangeWeather,
+        onClearWeather: _onClearWeather,
+        onPickPlace: _onPickPlace,
+        onClearPosition: _onClearPosition,
+      );
+      return desktopBuilder(data, body);
+    }
     final panel = _editorController.panel;
-    return ListenableBuilder(
+    final page = ListenableBuilder(
       listenable: panel,
       builder: (context, child) => PopScope(
         canPop: _hops.atRoot && !_editorController.panelOpen,
@@ -778,6 +852,13 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         ),
       ),
     );
+    return widget.paneBuilder?.call(
+          diary,
+          _editorController,
+          _mode == .edit,
+          page,
+        ) ??
+        page;
   }
 
   static String _fmtDuration(int totalSec) {
@@ -903,9 +984,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     unawaited(_loadLinks());
   }
 
-  Widget _buildBody(Diary diary) {
+  Widget _buildBody(Diary diary, {bool desktopPane = false}) {
     if (_mode == .read) _ensureLinksLoaded(diary.id);
-    if (_mode == .edit &&
+    if ((_mode == .edit || desktopPane) &&
         !_statusBarMounted &&
         _characterCount.value == null &&
         diary.contentText.length < 24 * 1024) {
@@ -971,7 +1052,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
       onOpenGraph: () => _editorController.withInputSuspended(
         () => DiaryGraphRoute(diaryId: diary.id).push<void>(context),
       ),
-      statusBar: _mode == .edit ? _statusBar() : null,
+      statusBar: desktopPane ? null : (_mode == .edit ? _statusBar() : null),
+      showBottomToolbar: !desktopPane,
+      compactHeader: desktopPane,
     );
   }
 
@@ -1016,7 +1099,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
       placeRows.sort((a, b) => a.meters!.compareTo(b.meters!));
     }
     return jsonEncode({
-      'dateText': TimeFormat.anchorDate(diary.time),
+      'dateText':
+          widget.editorDateFormat?.call(diary.time) ??
+          TimeFormat.anchorDate(diary.time),
       'subText': TimeFormat.weekdayTimeHms(diary.time),
       'mood': diary.mood?.name,
       'moods': [
@@ -1117,6 +1202,10 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   Future<void> _openLinkedDiary(String id) async {
     if (_hopping) return;
     if (id == _guardId) return;
+    if (widget.onOpenDiary case final open?) {
+      open(id);
+      return;
+    }
     _hopping = true;
     try {
       final target = await ref
