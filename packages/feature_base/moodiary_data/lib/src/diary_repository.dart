@@ -379,9 +379,9 @@ class DiaryRepository {
     index: .skip,
   );
 
-  Future<bool> deleteADiary(String id) async {
+  Future<bool> deleteADiary(String id, {bool onlyHidden = false}) async {
     final diary = await getDiaryByBusinessId(id);
-    if (diary == null) return false;
+    if (diary == null || (onlyHidden && diary.show)) return false;
     await _tombstoneAndDelete(diary);
     await _cleanLocalMedia(diary);
     return true;

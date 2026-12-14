@@ -271,12 +271,6 @@ class Translations$app$zh {
 	/// zh: '已选 {count}'
 	String homeSelected({required Object count}) => '已选 ${count}';
 
-	/// zh: '删除所选日记？'
-	String get homeDeleteTitle => '删除所选日记？';
-
-	/// zh: '已选 {count} 篇，将移入回收站，可在回收站恢复。'
-	String homeDeleteMessage({required Object count}) => '已选 ${count} 篇，将移入回收站，可在回收站恢复。';
-
 	/// zh: '没有可删除的日记'
 	String get homeNothingToDelete => '没有可删除的日记';
 
@@ -2123,6 +2117,9 @@ class Translations$diary$zh {
 	/// zh: '已恢复'
 	String get recycleRestored => '已恢复';
 
+	/// zh: '已恢复 {restored} 篇，{failed} 篇恢复失败'
+	String recycleRestorePartial({required Object restored, required Object failed}) => '已恢复 ${restored} 篇，${failed} 篇恢复失败';
+
 	/// zh: '恢复失败'
 	String get recycleRestoreFailed => '恢复失败';
 
@@ -2170,15 +2167,6 @@ class Translations$diary$zh {
 
 	/// zh: '当前筛选下没有日记'
 	String get managerEmpty => '当前筛选下没有日记';
-
-	/// zh: '批量移入回收站？'
-	String get managerRecycleTitle => '批量移入回收站？';
-
-	/// zh: '共 {count} 条日记将被移入回收站，可在「回收站」内恢复。'
-	String managerRecycleMessage({required Object count}) => '共 ${count} 条日记将被移入回收站，可在「回收站」内恢复。';
-
-	/// zh: '移入回收站'
-	String get managerRecycleConfirm => '移入回收站';
 
 	/// zh: '已移入回收站 {done} / {total}'
 	String managerRecycled({required Object done, required Object total}) => '已移入回收站 ${done} / ${total}';

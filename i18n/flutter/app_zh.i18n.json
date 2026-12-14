@@ -69,8 +69,6 @@
   "themeModeLight": "浅色",
   "themeModeDark": "深色",
   "homeSelected": "已选 {count}",
-  "homeDeleteTitle": "删除所选日记？",
-  "homeDeleteMessage": "已选 {count} 篇，将移入回收站，可在回收站恢复。",
   "homeNothingToDelete": "没有可删除的日记",
   "homeMovedToRecycle": "已移入回收站（{count} 篇）",
   "aboutCheckUpdate": "检查更新",

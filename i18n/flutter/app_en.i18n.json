@@ -69,8 +69,6 @@
   "themeModeLight": "Light",
   "themeModeDark": "Dark",
   "homeSelected": "{count} selected",
-  "homeDeleteTitle": "Delete the selected entries?",
-  "homeDeleteMessage": "{count} entries will be moved to the recycle bin, where you can restore them.",
   "homeNothingToDelete": "Nothing to delete",
   "homeMovedToRecycle": "Moved {count} entries to the recycle bin",
   "aboutCheckUpdate": "Check for updates",

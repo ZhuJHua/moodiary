@@ -150,14 +150,28 @@ void main() {
     final outside = {for (var index = 0; index < 32; index++) 'entry-$index'}
         .difference(visible);
     final selected = {visible.first, ...outside};
-    expect(
-      await container.read(provider.notifier).softDeleteByIds(selected),
-      3,
-    );
+    final moved = await container
+        .read(provider.notifier)
+        .softDeleteByIds(selected);
+    expect(moved, unorderedEquals(selected));
     expect(
       (await repo.getRecycleBinDiaries()).map((d) => d.id),
       unorderedEquals(selected),
     );
+    final restoreResult = await restoreDiariesByIds(repo, moved);
+    expect(restoreResult, (
+      restored: selected.length,
+      alreadyVisible: 0,
+      failed: 0,
+    ));
+    expect(await repo.getRecycleBinDiaries(), isEmpty);
+
+    // Restoring a mix of already-visible and missing IDs reports counts accurately.
+    final mixed = await restoreDiariesByIds(repo, [
+      selected.first,
+      'missing-id',
+    ]);
+    expect(mixed, (restored: 0, alreadyVisible: 1, failed: 1));
   });
 
   test(
@@ -204,6 +218,126 @@ void main() {
       expect(deletedIds, ['r1', 'r2', 'r3']);
     },
   );
+
+  test('intervening tail-excluded restore invalidates hidden-window bypass to keep pagination contiguous', () async {
+    final base = DateTime(2026, 6, 1);
+    final intervening = makeDiary(
+      'd-between',
+      'Between',
+    ).copyWith(time: base.subtract(const Duration(hours: 57)), show: false);
+    await repo.insertDiaries([
+      for (var i = 0; i < 35; i++)
+        makeDiary(
+          'd-$i',
+          'Entry $i',
+        ).copyWith(time: base.subtract(Duration(hours: i * 2))),
+      intervening,
+    ]);
+
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [diaryRepositoryProvider.overrideWithValue(repo)],
+    );
+    final provider = diaryControllerProvider();
+    container.listen(provider, (_, _) {});
+    final initial = await container.read(provider.future);
+    expect(initial.hasMore, isTrue);
+    expect(initial.items, hasLength(30));
+    expect(initial.items.last.id, 'd-29');
+
+    // Hide tail item d-29.
+    final moved = await container.read(provider.notifier).softDeleteByIds({
+      'd-29',
+    });
+    await container.pump();
+    expect(moved, ['d-29']);
+    expect(container.read(provider).value!.items, hasLength(29));
+
+    // Restore the intervening diary (excluded by tail guard) before restoring d-29.
+    await restoreDiariesByIds(repo, ['d-between']);
+    await restoreDiariesByIds(repo, ['d-29']);
+    await container.pump();
+
+    // Neither should jump over each other; loading next page must be contiguous
+    // without skipping d-between or duplicating d-29.
+    await container.read(provider.notifier).loadMore();
+    final ids = [
+      for (final item in container.read(provider).value!.items) item.id,
+    ];
+    expect(ids.toSet(), hasLength(ids.length));
+    expect(ids.indexOf('d-between'), greaterThan(ids.indexOf('d-28')));
+    expect(ids.indexOf('d-29'), greaterThan(ids.indexOf('d-between')));
+  });
+
+  test('recycle bin clear skips a diary restored concurrently before deletion reaches it', () async {
+    await repo.insertDiaries([
+      makeDiary('r1', 'one').copyWith(show: false),
+      makeDiary('r2', 'two').copyWith(show: false),
+    ]);
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [diaryRepositoryProvider.overrideWithValue(repo)],
+    );
+    container.listen(recycleBinDiariesProvider, (_, _) {});
+    expect(
+      await container.read(recycleBinDiariesProvider.future),
+      hasLength(2),
+    );
+
+    // Restore r2 before deleteADiary(..., onlyHidden: true) deletes it.
+    final r2 = (await repo.getDiaryByBusinessId('r2'))!;
+    await repo.setVisibility(r2, show: true);
+
+    expect(await repo.deleteADiary('r2', onlyHidden: true), isFalse);
+    expect(await repo.getDiaryByBusinessId('r2'), isNotNull);
+    expect(await repo.deleteADiary('r1', onlyHidden: true), isTrue);
+    expect(await repo.getDiaryByBusinessId('r1'), isNull);
+  });
+
+  test('restoring a hidden diary whose sort key moved past the window does not bypass tail guard', () async {
+    final base = DateTime(2026, 6, 1);
+    await repo.insertDiaries([
+      for (var i = 0; i < 35; i++)
+        makeDiary(
+          'd-$i',
+          'Entry $i',
+        ).copyWith(time: base.subtract(Duration(hours: i * 2))),
+    ]);
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [diaryRepositoryProvider.overrideWithValue(repo)],
+    );
+    final provider = diaryControllerProvider();
+    container.listen(provider, (_, _) {});
+    final initial = await container.read(provider.future);
+    expect(initial.items, hasLength(30));
+
+    // Hide d-10, then simulate another device moving d-10's time older than
+    // page tail (d-29) before restoring it.
+    await container.read(provider.notifier).softDeleteByIds({'d-10'});
+    await container.pump();
+    final hidden = (await repo.getDiaryByBusinessId('d-10'))!;
+    await repo.updateADiary(
+      newDiary: hidden.copyWith(
+        show: true,
+        time: base.subtract(const Duration(hours: 200)),
+      ),
+      index: .skip,
+    );
+    await container.pump();
+
+    // Tail guard must keep d-10 out of the first page until loadMore fetches it.
+    expect(
+      container.read(provider).value!.items.any((d) => d.id == 'd-10'),
+      isFalse,
+    );
+    await container.read(provider.notifier).loadMore();
+    final ids = [
+      for (final item in container.read(provider).value!.items) item.id,
+    ];
+    expect(ids.toSet(), hasLength(ids.length));
+    expect(ids.last, 'd-10');
+  });
 }
 
 class _DelayedDeleteRepo extends Fake implements DiaryRepository {
@@ -219,5 +353,6 @@ class _DelayedDeleteRepo extends Fake implements DiaryRepository {
   Future<List<Diary>> getRecycleBinDiaries() async => entries;
 
   @override
-  Future<bool> deleteADiary(String id) => onDelete(id);
+  Future<bool> deleteADiary(String id, {bool onlyHidden = false}) =>
+      onDelete(id);
 }

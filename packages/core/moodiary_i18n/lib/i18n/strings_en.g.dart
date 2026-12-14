@@ -128,8 +128,6 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get themeModeLight => 'Light';
 	@override String get themeModeDark => 'Dark';
 	@override String homeSelected({required Object count}) => '${count} selected';
-	@override String get homeDeleteTitle => 'Delete the selected entries?';
-	@override String homeDeleteMessage({required Object count}) => '${count} entries will be moved to the recycle bin, where you can restore them.';
 	@override String get homeNothingToDelete => 'Nothing to delete';
 	@override String homeMovedToRecycle({required Object count}) => 'Moved ${count} entries to the recycle bin';
 	@override String get aboutCheckUpdate => 'Check for updates';
@@ -775,6 +773,7 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get recycleTitle => 'Recycle bin';
 	@override String get recycleClear => 'Empty the bin';
 	@override String get recycleRestored => 'Restored';
+	@override String recycleRestorePartial({required Object restored, required Object failed}) => 'Restored ${restored}, ${failed} failed';
 	@override String get recycleRestoreFailed => 'Could not restore it';
 	@override String get recyclePurgeTitle => 'Delete for good?';
 	@override String get recyclePurgeMessage => 'This cannot be undone — the entry is gone for good.';
@@ -791,9 +790,6 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String managerSelected({required Object count}) => '${count} selected';
 	@override String get managerBatchRecycle => 'Move to the recycle bin';
 	@override String get managerEmpty => 'No entries match this filter';
-	@override String get managerRecycleTitle => 'Move to the recycle bin?';
-	@override String managerRecycleMessage({required Object count}) => '${count} entries will be moved to the recycle bin, where you can restore them.';
-	@override String get managerRecycleConfirm => 'Move';
 	@override String managerRecycled({required Object done, required Object total}) => 'Moved ${done} / ${total} to the recycle bin';
 	@override String get managerAll => 'All';
 	@override String get mapTitle => 'Footprints';
