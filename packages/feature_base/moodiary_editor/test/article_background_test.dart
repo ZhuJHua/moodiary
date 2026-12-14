@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
@@ -40,6 +41,48 @@ class _PaintedImage extends ImageProvider<_PaintedImage> {
 
   @override
   int get hashCode => 0;
+}
+
+/// 上半红、下半绿的 100×100 素材：用来在像素层面证明「裁的是顶部」。
+class _TwoToneImage extends ImageProvider<_TwoToneImage> {
+  const _TwoToneImage();
+
+  static const Color top = Color(0xFFFF0000);
+  static const Color bottom = Color(0xFF00FF00);
+
+  static final ui.Image _image = () {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawRect(
+      const ui.Rect.fromLTWH(0, 0, 100, 50),
+      ui.Paint()..color = top,
+    );
+    canvas.drawRect(
+      const ui.Rect.fromLTWH(0, 50, 100, 50),
+      ui.Paint()..color = bottom,
+    );
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(100, 100);
+    picture.dispose();
+    return image;
+  }();
+
+  @override
+  Future<_TwoToneImage> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+    _TwoToneImage key,
+    ImageDecoderCallback decode,
+  ) =>
+      OneFrameImageStreamCompleter(SynchronousFuture(ImageInfo(image: _image)));
+
+  @override
+  bool operator ==(Object other) => other is _TwoToneImage;
+
+  @override
+  int get hashCode => 2;
 }
 
 class _BrokenImage extends ImageProvider<_BrokenImage> {
@@ -222,5 +265,70 @@ void main() {
       ),
     );
     expect(find.text('scrim: 0.78'), findsOneWidget);
+  });
+
+  testWidgets('视口比素材矮时保留底部、裁掉顶部（像素证明）', (tester) async {
+    final boundary = GlobalKey();
+
+    Future<(Color, Color)> sample(double height) async {
+      await tester.pumpWidget(
+        _app(
+          Center(
+            child: SizedBox(
+              width: 100,
+              height: height,
+              child: RepaintBoundary(
+                key: boundary,
+                child: const ArticleBackgroundLayer(
+                  background: ArticleBackground(
+                    image: _TwoToneImage(),
+                    scrim: 0,
+                    child: SizedBox.shrink(),
+                  ),
+                  child: SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final pixels = (await tester.runAsync(() async {
+        final layer =
+            boundary.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+        final image = await layer.toImage();
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        image.dispose();
+        return data!;
+      }))!;
+      const width = 100;
+      Color at(int x, int y) {
+        final offset = (y * width + x) * 4;
+        return Color.fromARGB(
+          pixels.getUint8(offset + 3),
+          pixels.getUint8(offset),
+          pixels.getUint8(offset + 1),
+          pixels.getUint8(offset + 2),
+        );
+      }
+
+      // 取行内靠中间、远离边缘的像素，避开重采样与抗锯齿。
+      return (at(50, 2), at(50, height.round() - 3));
+    }
+
+    // 无裁切：整张素材都在，上红下绿——同时验证像素采样方向没搞反。
+    final (fullTop, fullBottom) = await sample(100);
+    expect(fullTop, _TwoToneImage.top);
+    expect(fullBottom, _TwoToneImage.bottom);
+
+    // 视口更矮（阅读态 / 键盘顶起 / 横屏）：底部对齐裁切，只剩下半部分。
+    // 若是居中对齐（旧行为），顶部会露出上半的红，这个断言就会失败。
+    for (final height in [40.0, 24.0]) {
+      final (top, bottom) = await sample(height);
+      expect(top, _TwoToneImage.bottom, reason: '高度 $height 时顶部必须已裁掉');
+      expect(bottom, _TwoToneImage.bottom, reason: '高度 $height 时底部必须保留');
+    }
   });
 }

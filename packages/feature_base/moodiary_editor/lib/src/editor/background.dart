@@ -71,6 +71,10 @@ class ArticleBackgroundLayer extends StatelessWidget {
                           allowUpscaling: false,
                         ),
                   fit: BoxFit.cover,
+                  // 文章背景的美术落点在图片底部（地平线 / 花枝 / 山脊），
+                  // 所以按底部对齐裁切：视口比素材矮时（阅读态、编辑态键盘顶起、
+                  // 横屏或分屏）保留底部、裁掉顶部，而不是上下各裁一半。
+                  alignment: Alignment.bottomCenter,
                   excludeFromSemantics: true,
                   gaplessPlayback: true,
                   frameBuilder:
