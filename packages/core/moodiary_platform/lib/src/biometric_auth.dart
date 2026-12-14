@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:local_auth/local_auth.dart';
 import 'package:local_auth_android/local_auth_android.dart';
 import 'package:local_auth_darwin/local_auth_darwin.dart';
@@ -25,7 +27,7 @@ class BiometricAuth {
             localizedFallbackTitle: fallback ?? '',
           ),
         ],
-        biometricOnly: true,
+        biometricOnly: !Platform.isWindows,
         sensitiveTransaction: true,
         persistAcrossBackgrounding: true,
       );

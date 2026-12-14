@@ -71,6 +71,20 @@ class AppSettingsController extends _$AppSettingsController {
 abstract class AppSettings with _$AppSettings {
   const AppSettings._();
 
+  MuiThemeData resolveTheme(BuildContext context) {
+    final brightness = switch (themeMode) {
+      .light => Brightness.light,
+      .dark => Brightness.dark,
+      .system => MediaQuery.platformBrightnessOf(context),
+    };
+    return switch ((brightness, MediaQuery.highContrastOf(context))) {
+      (Brightness.light, false) => lightTheme,
+      (Brightness.light, true) => highContrastLightTheme,
+      (Brightness.dark, false) => darkTheme,
+      (Brightness.dark, true) => highContrastDarkTheme,
+    };
+  }
+
   MuiThemeData exportTheme(Brightness brightness) => buildMuiTheme(
     brightness: brightness,
     font: fontConfig,

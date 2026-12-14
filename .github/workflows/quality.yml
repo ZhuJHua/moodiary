@@ -109,11 +109,12 @@ jobs:
       - name: Analyze
         run: dart tool/task.dart analyze "$SCOPE"
 
-      - name: Skip Rust build hooks
+      - name: Skip Rust builds and license generation for tests
         run: |
           for p in fast_core fast_crypto fast_image fast_press fast_tokenizer fast_zip; do
             yq -i ".hooks.user_defines.$p.build_assets = false" pubspec.yaml
           done
+          yq -i '.hooks.user_defines.moodiary_mobile.licenses = false' pubspec.yaml
 
       - name: Test
         # package:test defaults to half the cores.

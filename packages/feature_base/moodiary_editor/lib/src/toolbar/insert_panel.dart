@@ -43,9 +43,15 @@ enum InsertItem {
 
 class InsertPanel extends StatelessWidget {
   final bool inTable;
+  final bool canTakePhoto;
   final ValueChanged<InsertItem> onInsert;
 
-  const InsertPanel({super.key, required this.inTable, required this.onInsert});
+  const InsertPanel({
+    super.key,
+    required this.inTable,
+    required this.canTakePhoto,
+    required this.onInsert,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +68,7 @@ class InsertPanel extends StatelessWidget {
           title: t.mediaAndFiles,
           items: [
             for (final item in InsertItem.values)
-              if (item.media) item,
+              if (item.media && (item != .camera || canTakePhoto)) item,
           ],
           onInsert: onInsert,
         ),

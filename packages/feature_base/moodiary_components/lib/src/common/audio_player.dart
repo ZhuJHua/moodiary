@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
@@ -45,6 +46,7 @@ class AudioProgress {
 
 class AudioPlaybackController {
   static AudioPlaybackController? _active;
+  static bool get _usesAudioSession => Platform.isAndroid || Platform.isIOS;
 
   final String path;
   final AudioPlayer _player;
@@ -65,7 +67,11 @@ class AudioPlaybackController {
   AudioPlaybackController(String path)
     : this._(
         path,
-        AudioPlayer(useProxyForRequestHeaders: false),
+        AudioPlayer(
+          useProxyForRequestHeaders: false,
+          handleAudioSessionActivation: _usesAudioSession,
+          handleInterruptions: _usesAudioSession,
+        ),
         _configurePlaybackSession,
         _releasePlaybackSession,
       );
@@ -89,6 +95,7 @@ class AudioPlaybackController {
   static Future<void> _noopSession() async {}
 
   static Future<void> _configurePlaybackSession() async {
+    if (!_usesAudioSession) return;
     try {
       final session = await AudioSession.instance;
       await session.configure(const AudioSessionConfiguration.music());
@@ -96,6 +103,7 @@ class AudioPlaybackController {
   }
 
   static Future<void> _releasePlaybackSession() async {
+    if (!_usesAudioSession) return;
     try {
       final session = await AudioSession.instance;
       if (_active != null) return;

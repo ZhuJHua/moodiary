@@ -7,6 +7,7 @@ import 'package:mui/mui.dart' show MPage;
 export 'package:go_router/go_router.dart';
 
 export 'src/route_observer.dart';
+export 'src/route_toast_host.dart';
 
 GoRoute moodiaryRoute({
   required String path,
@@ -65,6 +66,9 @@ extension MoodiaryRouteState on GoRouterState {
     _ => const {},
   };
 }
+
+bool isGateRoute(String path) =>
+    path == EditorMigrationRoute.path || path == LockRoute.path;
 
 class DiaryHomeRoute extends MoodiaryRouteBase {
   static const String path = '/';
@@ -373,4 +377,39 @@ class McpRoute extends MoodiaryRouteBase {
   static const String path = '/setting/mcp';
 
   const McpRoute() : super(path);
+}
+
+class FontRoute extends MoodiaryRouteBase {
+  static const String path = '/setting/font';
+
+  const FontRoute() : super(path);
+}
+
+class AccentRoute extends MoodiaryRouteBase {
+  static const String path = '/setting/accent';
+
+  const AccentRoute() : super(path);
+}
+
+class ServicesRoute extends MoodiaryRouteBase {
+  static const String path = '/setting/services';
+
+  const ServicesRoute() : super(path);
+}
+
+class StorageRoute extends MoodiaryRouteBase {
+  static const String path = '/setting/storage';
+  const StorageRoute() : super(path);
+}
+
+class AboutRoute extends MoodiaryRouteBase {
+  static const String path = '/setting/about';
+
+  const AboutRoute() : super(path);
+}
+
+class DiarySettingRoute extends MoodiaryRouteBase {
+  static const String path = '/setting/diary_setting';
+
+  const DiarySettingRoute() : super(path);
 }

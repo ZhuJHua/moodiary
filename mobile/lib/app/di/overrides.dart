@@ -3,16 +3,24 @@ import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_export/moodiary_export.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_http/moodiary_http.dart';
+import 'package:moodiary_mcp/moodiary_mcp.dart';
 import 'package:moodiary_migration/moodiary_migration.dart';
-import 'package:moodiary_mobile/app/media/mobile_heif_decoder.dart';
+import 'package:moodiary_mobile/app/di/app_startup.dart';
 import 'package:moodiary_mobile/app/media/video_ambient_port_impl.dart';
-import 'package:moodiary_mobile/app/media/video_player_port_impl.dart';
 import 'package:moodiary_mobile/app/picker/mobile_file_picker.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
+import 'package:moodiary_reminder/moodiary_reminder.dart';
+import 'package:moodiary_startup/moodiary_startup.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 List<Override> buildMobilePortOverrides() => [
+  startupContributionsProvider.overrideWithValue([
+    mobileStartupContribution,
+    syncStartupContribution,
+    reminderStartupContribution,
+    mcpStartupContribution,
+  ]),
   httpClientProvider.overrideWith(
     (ref) =>
         RustHttpClient(onError: (message) => toast.error(message: message)),
@@ -21,7 +29,7 @@ List<Override> buildMobilePortOverrides() => [
     (ref) => DeviceNotificationPermission(),
   ),
   filePickerProvider.overrideWith((ref) => MobileFilePicker()),
-  heifDecoderProvider.overrideWith((ref) => MobileHeifDecoder()),
+  heifDecoderProvider.overrideWith((ref) => PlatformHeifDecoder()),
   videoPlayerPortFactoryProvider.overrideWithValue(createVideoPlaybackPort),
   videoSurfaceBuilderProvider.overrideWithValue(buildVideoSurface),
   videoAmbientPortFactoryProvider.overrideWithValue(defaultVideoAmbientPorts),

@@ -11,6 +11,7 @@ export 'src/application/auto_sync_watcher.dart';
 export 'src/application/sync_controller.dart';
 export 'src/application/sync_operation_guard.dart';
 export 'src/application/sync_runner.dart';
+export 'src/application/sync_startup.dart';
 export 'src/application/tombstone_gc.dart';
 export 'src/data/archive_apply.dart';
 export 'src/data/impl/backup_archive_impl.dart';
@@ -26,6 +27,9 @@ export 'src/data/sync_exclusive.dart';
 export 'src/data/sync_logger.dart';
 export 'src/presentation/backup_sync_page.dart';
 export 'src/presentation/manual_sync.dart';
+export 'src/presentation/storage/storage_bar.dart';
+export 'src/presentation/storage/storage_controller.dart';
+export 'src/presentation/storage/storage_page.dart';
 export 'src/presentation/sync_console_page.dart';
 export 'src/presentation/widget/sync_status_button.dart';
 
