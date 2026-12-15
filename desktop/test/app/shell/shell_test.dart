@@ -32,6 +32,17 @@ import 'package:mui/testing.dart';
 
 class _WorkspaceRepository extends Fake implements DiaryRepository {
   @override
+  Future<List<Diary>> getDiariesByDateRange(
+    DateTime start,
+    DateTime end, {
+    bool visibleOnly = true,
+  }) async => [
+    _entry('Calendar entry').copyWith(
+      id: 'd1',
+      time: DateTime(start.year, start.month, DateTime.now().day == 1 ? 2 : 1),
+    ),
+  ];
+  @override
   Stream<DiaryEvent> get diaryEvents => const Stream.empty();
   @override
   Future<Diary?> getDiaryByBusinessId(String id) async =>
@@ -48,6 +59,50 @@ class _WorkspaceRepository extends Fake implements DiaryRepository {
   ];
   @override
   Future<List<Diary>> getBacklinks(String id) async => [];
+}
+
+class _Bin extends RecycleBinDiaries {
+  @override
+  List<Diary> build() => [
+    for (var i = 1; i <= 3; i++) _entry('Trash $i').copyWith(show: false),
+  ];
+  @override
+  Future<bool> permanentDelete(String id) async {
+    state = AsyncData(state.requireValue.where((d) => d.id != id).toList());
+    return true;
+  }
+
+  @override
+  Future<bool> restore(Diary diary) => permanentDelete(diary.id);
+}
+
+Diary _entry(String text) => Diary.empty(type: .tiptap).copyWith(
+  id: text,
+  contentText: text,
+  content:
+      '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"$text"}]}]}',
+);
+
+class _Search extends DiarySearchController {
+  @override
+  DiarySearchState build() => const DiarySearchState();
+  @override
+  Future<void> search(String text) async {
+    state = state.copyWith(
+      query: text,
+      totalCount: 2,
+      results: [
+        DiarySearchHit(diary: _entry(text), excerpt: text),
+        DiarySearchHit(diary: _entry('Another $text'), excerpt: text),
+      ],
+    );
+  }
+
+  @override
+  Future<void> setDatePreset(DateRangePreset preset) async {
+    state = state.copyWith(datePreset: preset, totalCount: 0, results: []);
+    if (preset == .all) await search(state.query);
+  }
 }
 
 class _EmptyDiaryList extends DiaryController {
@@ -824,7 +879,10 @@ void main() {
     expect(files, ['first']);
   });
 
-  Future<void> mountWorkspace(WidgetTester tester) async {
+  Future<void> mountWorkspace(
+    WidgetTester tester, {
+    Brightness brightness = .light,
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1200, 800);
     addTearDown(tester.view.reset);
@@ -844,6 +902,15 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
+          recycleBinDiariesProvider.overrideWith(_Bin.new),
+          diarySearchControllerProvider.overrideWith(_Search.new),
+          tagCatalogProvider.overrideWith(
+            (_) async => (
+              byId: <String, Tag>{},
+              usage: <TagUsage>[(name: 'Sample', count: 3, lastUsed: null)],
+            ),
+          ),
+          placeFootprintsProvider.overrideWith((_) async => const {}),
           diaryControllerProvider().overrideWith(_PopulatedDiaryList.new),
           diaryControllerProvider(uncategorized: true)
               .overrideWith(_EmptyDiaryList.new),
@@ -865,7 +932,7 @@ void main() {
         child: TranslationProvider(
           child: MuiApp.router(
             theme: buildMuiTheme(
-              brightness: .light,
+              brightness: brightness,
               density: const MuiDensity.pointer(),
             ),
             routerConfig: router,
@@ -889,6 +956,179 @@ void main() {
     );
     expect(detailsButton.tone, MIconButtonTone.plain);
   }
+
+  testWidgets('calendar changes days, opens entries and dates a new draft', (
+    tester,
+  ) async {
+    await mountWorkspace(tester, brightness: .dark);
+    await tester.tap(find.text(l10n.app.meCalendar));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.desktop.noDiaryToday), findsOneWidget);
+    final now = DateTime.now();
+    final other = DateTime(now.year, now.month, now.day == 1 ? 2 : 1);
+    await tester.tap(find.byKey(ValueKey(other)));
+    await tester.pumpAndSettle();
+    expect(find.text('Calendar entry'), findsNWidgets(2));
+    await tester.tap(find.text('Calendar entry').last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<DiaryPage>(find.byType(DiaryPage)).diaryId, 'd1');
+    await tester.tap(find.text(l10n.app.meCalendar));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(ValueKey(other)),
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.desktop.writeOnDay));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(DiaryPage)),
+    );
+    final draft = container
+        .read(editControllerProvider(null, defaultType: .tiptap))
+        .requireValue;
+    expect(draft.time.toLocal().day, other.day);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'quick search preserves calendar and opens a read-only filtered result',
+    (tester) async {
+      MoodiaryKVs.searchHistory.set(['Coast']);
+      await mountWorkspace(tester, brightness: .dark);
+      await tester.tap(find.text(l10n.app.meCalendar));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(MField));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.desktop.recentSearches), findsOneWidget);
+      expect(find.text('Coast'), findsOneWidget);
+      expect(find.text('#Sample'), findsOneWidget);
+      await tester.tap(find.text('Coast'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Another Coast', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        tester.getCenter(find.byType(MPopover)).dx,
+        closeTo(tester.getCenter(find.byType(MField)).dx, 1),
+      );
+      await tester.enterText(find.byType(EditableText), 'Sample');
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.desktop.noDiaryToday), findsOneWidget);
+      expect(find.textContaining('Sample', findRichText: true), findsWidgets);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<EditorBody>(find.byType(EditorBody)).editable,
+        isFalse,
+      );
+      expect(MoodiaryKVs.searchHistory.get()!.first, 'Sample');
+      expect(
+        find.text(l10n.editor.toolbar.matchCount(current: 1, total: 1)),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(l10n.diary.rangeAll));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.diary.rangeLast30));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.diary.searchNoResult), findsOneWidget);
+      await tester.tap(find.text(l10n.desktop.allTime));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.desktop.openDiary), findsOneWidget);
+      await tester.tap(find.byIcon(LucideIcons.arrowLeft));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.desktop.noDiaryToday), findsOneWidget);
+    },
+  );
+
+  testWidgets('search keyboard navigation opens the highlighted entry', (
+    tester,
+  ) async {
+    await mountWorkspace(tester);
+    await tester.tap(find.byType(MField));
+    await tester.enterText(find.byType(EditableText), 'Sample');
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<DiaryPage>(find.byType(DiaryPage)).diaryId,
+      'Another Sample',
+    );
+  });
+
+  testWidgets(
+    'Windows clear confirmation at minimum size puts delete before cancel',
+    (tester) async {
+      await mountWorkspace(tester);
+      await tester.tap(find.text(l10n.app.meCalendar));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(880, 600);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(LucideIcons.trash2));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.diary.recycleClearConfirm));
+      await tester.pumpAndSettle();
+      final dialog = find.text(l10n.diary.recycleClearTitle);
+      final cancel = tester.element(dialog).muiL10n.cancel;
+      expect(
+        tester.getCenter(find.text(l10n.diary.recycleClearConfirm).last).dx,
+        lessThan(tester.getCenter(find.text(cancel)).dx),
+      );
+      await tester.tap(find.text(cancel));
+      await tester.pumpAndSettle();
+      expect(find.text('Trash 1'), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'recycle selection supports ranges, restore, cancel and confirmed purge',
+    (tester) async {
+      await mountWorkspace(tester);
+      await tester.tap(find.text(l10n.app.recycle));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<EditorBody>(find.byType(EditorBody)).editable,
+        isFalse,
+      );
+      await tester.tap(find.byIcon(LucideIcons.listChecks));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(MSelectMark).first).width, 18);
+      await tester.tap(find.text('Trash 1'));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.tap(find.text('Trash 3'));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.desktop.selectedEntries(count: 3)), findsOneWidget);
+      await tester.tap(find.text('Trash 2').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.desktop.restoreCount(count: 2)));
+      await tester.pumpAndSettle();
+      expect(find.text('Trash 1'), findsNothing);
+      await tester.tap(find.text(l10n.diary.recyclePurgeConfirm));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.diary.recyclePurgeTitle), findsOneWidget);
+      expect(find.text('Trash 2'), findsWidgets);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(EditorBody), findsOneWidget);
+      await tester.tap(find.text(l10n.diary.recyclePurgeConfirm));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.diary.recyclePurgeConfirm).last);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.diary.recycleEmpty), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'opening an entry keeps links inside the live editor and new starts a blank draft',

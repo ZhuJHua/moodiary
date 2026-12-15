@@ -680,7 +680,7 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String get recycleDiary => 'Move to trash';
 	@override String get preferences => 'Settings…';
 	@override String get showList => 'Show diary list';
-	@override String get searchPlaceholder => 'Search diaries';
+	@override String get searchPlaceholder => 'Search diaries, tags and places';
 	@override String get syncing => 'Syncing…';
 	@override String get syncOff => 'Sync off';
 	@override String get detailsPane => 'Details pane';
@@ -766,6 +766,37 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 		one: 'Writing for 1 minute',
 		other: 'Writing for ${count} minutes',
 	);
+	@override String get writeOnDay => 'Write on this day';
+	@override String get recentSearches => 'Recent searches';
+	@override String get browseTime => 'Browse by date';
+	@override String get frequent => 'Frequent tags and places';
+	@override String get tagsPlaces => 'Tags and places';
+	@override String get searchTip => 'Search text, titles, pinyin, tags and places';
+	@override String get searchKeys => '↵ Search · Esc Close';
+	@override String get suggestKeys => '↑↓ Select · ↵ Open · Esc Close';
+	@override String allResults({required Object count}) => 'View all results (${count})';
+	@override String resultCount({required Object count}) => 'Results (${count})';
+	@override String get relatedSearch => 'Related';
+	@override String get allPlaces => 'All places';
+	@override String get reset => 'Reset';
+	@override String get openDiary => 'Open in Diaries';
+	@override String noMatch({required Object query}) => 'No diaries match “${query}”. Try fewer filters or another keyword.';
+	@override String noMatchDate({required Object query, required Object range}) => 'No diaries match “${query}” in “${range}”. Try a wider date range or another keyword.';
+	@override String get allTime => 'Search all time';
+	@override String get recycleHint => 'Kept until deleted · Restores original date and category';
+	@override String get recycleEmptyHint => 'Deleted diaries stay here until you restore or permanently delete them.';
+	@override String get readOnly => 'Read-only preview';
+	@override String get restoreHint => 'Restoring includes all tags, places and attachments';
+	@override String selectedCount({required Object count}) => 'Selected (${count})';
+	@override String selectedEntries({required Object count}) => 'Selected diaries (${count})';
+	@override String get selectAll => 'Select all';
+	@override String get done => 'Done';
+	@override String selectionHint({required Object key}) => 'Shift-click for a range · ${key} Select all';
+	@override String get batchHint => 'Restored diaries return to their original dates. Permanent deletion cannot be undone.';
+	@override String restoreCount({required Object count}) => 'Restore (${count})';
+	@override String purgeCount({required Object count}) => 'Delete permanently (${count})';
+	@override String purgeMany({required Object count}) => 'Permanently delete ${count} diaries? This cannot be undone.';
+	@override String purgeAttachment({required Object photos}) => 'Includes ${photos}';
 }
 
 // Path: diary

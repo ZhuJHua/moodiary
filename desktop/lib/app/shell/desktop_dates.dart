@@ -62,3 +62,22 @@ String formatDesktopClock(DateTime time) => _hm(time.toLocal());
 
 String _hm(DateTime local) =>
     '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+
+String formatDesktopMonthDay(BuildContext context, DateTime date) {
+  final local = date.toLocal();
+  if (_isZh(context)) return '${local.month} 月 ${local.day} 日';
+  return DateFormat.MMMd('en_US').format(local);
+}
+
+String formatDesktopWeekday(BuildContext context, DateTime date) =>
+    _isZh(context)
+    ? '周${_zhWeekdays[date.weekday - 1].substring(2)}'
+    : DateFormat.E('en_US').format(date);
+
+String formatDesktopFullDate(BuildContext context, DateTime date) {
+  final local = date.toLocal();
+  if (_isZh(context)) {
+    return '${local.year} 年 ${formatDesktopMonthDay(context, local)}';
+  }
+  return DateFormat.yMMMMd('en_US').format(local);
+}

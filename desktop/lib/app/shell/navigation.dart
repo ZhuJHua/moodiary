@@ -49,28 +49,43 @@ class DesktopNavigation extends ChangeNotifier {
 
   DesktopSection section = .diaries;
   bool collapsed = false;
-  String query = '';
+  bool results = false;
+  String? openId;
+  DateTime? draftDay;
+  int openRequest = 0;
+  VoidCallback? clearSearch;
   int newDiary = 0;
   bool diariesEmpty = false;
   bool hasSelectedDiary = false;
 
   void select(DesktopSection value) {
-    if (section == value) return;
+    if (section == value && !results) return;
+    results = false;
+    clearSearch?.call();
     section = value;
     notifyListeners();
   }
 
-  void search(String value) {
-    final trimmed = value.trim();
-    if (query == trimmed && section == .diaries) return;
-    query = trimmed;
+  void showResults() {
+    results = true;
+    notifyListeners();
+  }
+
+  void open(String id) {
+    openId = id;
+    openRequest++;
+    results = false;
+    clearSearch?.call();
     section = .diaries;
     notifyListeners();
   }
 
-  void create() {
+  void create([DateTime? day]) {
+    draftDay = day;
+    openId = null;
     newDiary++;
-    query = '';
+    results = false;
+    clearSearch?.call();
     section = .diaries;
     diariesEmpty = false;
     notifyListeners();

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_editor/moodiary_editor.dart'
@@ -26,6 +27,7 @@ class DiaryListRow {
     required this.title,
     required this.time,
     this.excerpt = '',
+    this.categoryId,
     this.mood,
     this.weatherIcon,
     this.weatherText,
@@ -37,7 +39,51 @@ class DiaryListRow {
     this.fileCount = 0,
   });
 
+  factory DiaryListRow.fromDiary(
+    Diary diary,
+    String? place, {
+    String? markedExcerpt,
+  }) {
+    final heading = TiptapContent.extractLeadHeading(diary.content);
+    final text = MediaMarkup.body(diary.contentText).trim();
+    final first = text.split('\n').first;
+    final title = heading.isEmpty ? first : heading;
+    final plain = markedExcerpt
+        ?.replaceAll(searchHitStart, '')
+        .replaceAll(searchHitEnd, '')
+        .trim();
+    final showSnippet =
+        plain != null &&
+        plain.isNotEmpty &&
+        (title.isEmpty || !plain.startsWith(title));
+    final image = diary.imageName.firstOrNull,
+        cover = image ?? diary.videoName.firstOrNull;
+    return DiaryListRow(
+      categoryId: diary.categoryId,
+      id: diary.id,
+      title: title,
+      excerpt: showSnippet
+          ? markedExcerpt!.replaceAll('\n', ' ')
+          : (text.startsWith(title) ? text.substring(title.length) : text)
+                .trim()
+                .replaceAll('\n', ' '),
+      time: diary.time.toLocal(),
+      mood: diary.mood,
+      weatherIcon: diary.weather?.icon,
+      weatherText: diary.weather?.text,
+      placeName: place,
+      imageCount: diary.imageName.length,
+      videoCount: diary.videoName.length,
+      audioCount: diary.audioName.length,
+      fileCount: diary.fileName.length,
+      cover: cover == null
+          ? null
+          : DiaryVisualMedia(name: cover, isVideo: image == null),
+    );
+  }
+
   final String id;
+  final String? categoryId;
   final String title;
   final String excerpt;
   final DateTime time;
@@ -55,11 +101,15 @@ class DiaryListRow {
 class DiaryWorkspace extends ConsumerStatefulWidget {
   const DiaryWorkspace({
     super.key,
-    required this.query,
+    required this.openRequest,
+    required this.openId,
+    required this.draftDay,
     required this.newDiary,
   });
 
-  final String query;
+  final DateTime? draftDay;
+  final int openRequest;
+  final String? openId;
   final int newDiary;
 
   @override
@@ -67,8 +117,6 @@ class DiaryWorkspace extends ConsumerStatefulWidget {
 }
 
 class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
-  Timer? debounce;
-  final search = diarySearchControllerProvider;
   String? _draftCategory;
   EditControllerProvider get draftProvider => editControllerProvider(
     null,
@@ -86,28 +134,18 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
     if (widget.newDiary > 0) {
       _draftCategory = ref.read(homeDiaryFilterProvider).categoryId;
     }
-    if (widget.query.isNotEmpty) _search();
+    if (widget.newDiary > 0 && widget.openId == null) _prepareDate();
   }
 
-  @override
-  void didUpdateWidget(DiaryWorkspace oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.query != widget.query) _search();
-  }
-
-  void _search() {
-    debounce?.cancel();
-    if (widget.query.isEmpty) return;
-    debounce = Timer(
-      const Duration(milliseconds: 250),
-      () => ref.read(search.notifier).search(widget.query),
-    );
-  }
-
-  @override
-  void dispose() {
-    debounce?.cancel();
-    super.dispose();
+  void _prepareDate() {
+    final date = widget.draftDay;
+    if (date != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(draftProvider.notifier).changeDate(date);
+        }
+      });
+    }
   }
 
   void _syncNavEmpty(bool empty) {
@@ -142,9 +180,6 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
     final moved = await ref.read(provider.notifier).softDeleteByIds(ids);
     if (!mounted || !overlay.mounted) return moved;
     showRecycleResult(overlay, repo, moved, ids.length, undo);
-    if (widget.query.isNotEmpty) {
-      unawaited(ref.read(search.notifier).search(widget.query));
-    }
     return moved;
   }
 
@@ -346,7 +381,6 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
       tagName: filter.tagName,
     );
     final page = ref.watch(provider);
-    final results = widget.query.isEmpty ? null : ref.watch(search);
     final places = ref.watch(placeMapProvider);
     final stats = ref.watch(dashboardControllerProvider).value;
     final categories =
@@ -354,70 +388,41 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
     final categoryCounts = ref.watch(categoryDiaryCountsProvider).value;
 
     final rows = <DiaryListRow>[
-      if (results == null)
-        for (final diary in page.value?.items ?? const <DiarySummary>[]) ...[
-          (() {
-            final (title, excerpt) = _splitText(
-              diary.heading,
-              diary.contentPreview,
-            );
-            final videos = diary.visualMedia.where((m) => m.isVideo).length;
-            final images =
-                diary.visualMedia.where((m) => !m.isVideo).length +
-                diary.moreVisualCount;
-            return DiaryListRow(
-              id: diary.id,
-              title: title,
-              excerpt: excerpt,
-              time: diary.time.toLocal(),
-              mood: diary.mood,
-              weatherIcon: diary.weatherIcon,
-              placeName: diary.placeId == null
-                  ? null
-                  : places[diary.placeId]?.name,
-              cover: diary.visualMedia.firstOrNull,
-              imageCount: images,
-              videoCount: videos,
-              audioCount: diary.audioCount,
-              fileCount: diary.fileCount,
-            );
-          })(),
-        ]
-      else if (results.query == widget.query)
-        for (final hit in results.results) ...[
-          (() {
-            final (title, excerpt) = _splitText('', hit.diary.contentText);
-            return DiaryListRow(
-              id: hit.diary.id,
-              title: title,
-              excerpt: excerpt,
-              time: hit.diary.time.toLocal(),
-              mood: hit.diary.mood,
-              weatherIcon: hit.diary.weather?.icon,
-              weatherText: hit.diary.weather?.text,
-              placeName: hit.diary.placeId == null
-                  ? null
-                  : places[hit.diary.placeId]?.name,
-              imageCount: hit.diary.imageName.length,
-              videoCount: hit.diary.videoName.length,
-              audioCount: hit.diary.audioName.length,
-              fileCount: hit.diary.fileName.length,
-            );
-          })(),
-        ],
+      for (final diary in page.value?.items ?? const <DiarySummary>[]) ...[
+        (() {
+          final (title, excerpt) = _splitText(
+            diary.heading,
+            diary.contentPreview,
+          );
+          final videos = diary.visualMedia.where((m) => m.isVideo).length;
+          final images =
+              diary.visualMedia.where((m) => !m.isVideo).length +
+              diary.moreVisualCount;
+          return DiaryListRow(
+            id: diary.id,
+            title: title,
+            excerpt: excerpt,
+            time: diary.time.toLocal(),
+            mood: diary.mood,
+            weatherIcon: diary.weatherIcon,
+            placeName: diary.placeId == null
+                ? null
+                : places[diary.placeId]?.name,
+            cover: diary.visualMedia.firstOrNull,
+            imageCount: images,
+            videoCount: videos,
+            audioCount: diary.audioCount,
+            fileCount: diary.fileCount,
+          );
+        })(),
+      ],
     ];
 
     final isFirstUseEmpty =
-        widget.query.isEmpty &&
-        filter.isAll &&
-        !page.isLoading &&
-        !page.hasError &&
-        rows.isEmpty;
+        filter.isAll && !page.isLoading && !page.hasError && rows.isEmpty;
     _syncNavEmpty(isFirstUseEmpty && !_hasSelection);
 
-    final totalCount = results != null
-        ? results.totalCount
-        : filter.isAll
+    final totalCount = filter.isAll
         ? (categoryCounts?.total ?? rows.length)
         : filter.categoryId != null
         ? (categoryCounts?.byCategory[filter.categoryId!] ?? rows.length)
@@ -451,9 +456,10 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
       rows: rows,
       filterCategory: category,
       totalCount: totalCount,
-      dailyCounts: filter.isAll && results == null ? stats?.byDay : null,
-      query: widget.query,
-      filterName: results != null || filter.isAll
+      dailyCounts: filter.isAll ? stats?.byDay : null,
+      openId: widget.openId,
+      openRequest: widget.openRequest,
+      filterName: filter.isAll
           ? null
           : filter.tagName ??
                 category?.categoryName ??
@@ -474,24 +480,17 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
       draftId: () => ref.read(draftProvider).value?.id,
       draftSaved: () => ref.read(draftProvider.notifier).isPersisted,
       resetDraft: () => ref.invalidate(draftProvider),
-      prepareDraft: () => _draftCategory = filter.categoryId,
+      prepareDraft: () {
+        _draftCategory = filter.categoryId;
+        _prepareDate();
+      },
       newDiary: widget.newDiary,
-      loading: results == null
-          ? page.isLoading
-          : results.query != widget.query || results.isSearching,
-      empty: results != null
-          ? context.l10n.diary.searchNoResult
-          : page.hasError
+      loading: page.isLoading,
+      empty: page.hasError
           ? context.l10n.common.loadFailed
           : context.l10n.diary.tabViewEmpty,
-      more: results?.hasMore ?? page.value?.hasMore ?? false,
-      loadMore: () {
-        if (results != null) {
-          unawaited(ref.read(search.notifier).loadMore());
-        } else {
-          unawaited(ref.read(provider.notifier).loadMore());
-        }
-      },
+      more: page.value?.hasMore ?? false,
+      loadMore: () => unawaited(ref.read(provider.notifier).loadMore()),
       flush: ref.read(openDiaryRegistryProvider).flushPendingEdits,
       delete: (id) async => (await _delete(provider, {id})).isNotEmpty,
       onSelectionChanged: _onSelectionChanged,
@@ -527,7 +526,8 @@ class DiaryPanes extends StatefulWidget {
     required this.delete,
     this.totalCount,
     this.dailyCounts,
-    this.query = '',
+    this.openRequest = 0,
+    this.openId,
     this.filterName,
     this.filterCategory,
     this.clearFilter,
@@ -567,7 +567,8 @@ class DiaryPanes extends StatefulWidget {
   final Future<bool> Function() flush;
   final Future<bool> Function(String) delete;
   final Widget Function(String?, ValueChanged<String>) detail;
-  final String query;
+  final int openRequest;
+  final String? openId;
   final String? filterName;
   final Category? filterCategory;
   final VoidCallback? clearFilter, clearSelection;
@@ -603,12 +604,11 @@ class _DiaryPanesState extends State<DiaryPanes> {
   final _focus = FocusNode();
   final _activeRow = GlobalKey();
   final _scroll = ScrollController();
-  String? selected;
-  late bool draft = widget.newDiary > 0;
+  late String? selected = widget.openId;
+  late bool draft = widget.newDiary > 0 && widget.openId == null;
   bool busy = false;
   bool multi = false;
   bool _checkFilteredSelection = false;
-  String? hovered, menuTarget;
   String? get currentId => draft ? widget.draftId?.call() : selected;
   void _endMulti() {
     widget.clearSelection?.call();
@@ -657,7 +657,12 @@ class _DiaryPanesState extends State<DiaryPanes> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _select(null, create: true);
       });
-    } else if (oldWidget.query != widget.query || filterChanged) {
+    } else if (oldWidget.openRequest != widget.openRequest) {
+      _checkFilteredSelection = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _select(widget.openId, reveal: true);
+      });
+    } else if (filterChanged) {
       _checkFilteredSelection =
           filterChanged && widget.filterName != null && hasSelection;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -665,15 +670,6 @@ class _DiaryPanesState extends State<DiaryPanes> {
         if (multi) _endMulti();
         if (_scroll.hasClients) {
           _scroll.jumpTo(0);
-        } else if (hasSelection &&
-            widget.query.isNotEmpty &&
-            !MListDetail.fitsWidth(
-              context.size!.width,
-              minDetailWidth: MoodiaryKVs.desktopMetadataVisible.get()!
-                  ? 620
-                  : 400,
-            )) {
-          _select(null);
         }
       });
     }
@@ -794,24 +790,6 @@ class _DiaryPanesState extends State<DiaryPanes> {
     return KeyEventResult.handled;
   }
 
-  String _metadataLine(BuildContext context, DiaryListRow row) {
-    final t = context.l10n;
-    final weather =
-        row.weatherText ??
-        (row.weatherIcon == null
-            ? null
-            : ManualWeather.fromCode(row.weatherIcon!)?.label(context));
-    return [
-      if (row.mood case final mood?) mood.label(context),
-      if (weather != null && weather.isNotEmpty) weather,
-      if (row.placeName case final place? when place.isNotEmpty) place,
-      if (row.imageCount > 0) t.media.imageCount(count: row.imageCount),
-      if (row.videoCount > 0) t.media.videoCount(count: row.videoCount),
-      if (row.audioCount > 0) t.media.audioCount(count: row.audioCount),
-      if (row.fileCount > 0) t.media.fileCount(count: row.fileCount),
-    ].join(' · ');
-  }
-
   Widget _listHeader(BuildContext context) {
     final t = context.l10n;
     final theme = context.theme;
@@ -903,18 +881,10 @@ class _DiaryPanesState extends State<DiaryPanes> {
   Widget _listRow(BuildContext context, DiaryListRow row, String? activeId) {
     final t = context.l10n;
     final theme = context.theme;
-    final colors = theme.colors;
-    final typography = theme.typography;
     final platform = theme.platform;
     final isSelected = !multi && (row.id.isEmpty || row.id == activeId);
     final checked = multi && widget.selection.contains(row.id);
-    final targeted = menuTarget == row.id;
-    final showMore = !multi && (targeted || hovered == row.id);
     final pending = row.id.isEmpty;
-    final title = row.title.trim().split('\n').first;
-    final meta = _metadataLine(context, row);
-    final rowRadius = theme.containerBorderRadius(.group);
-
     void open() {
       _focus.requestFocus();
       if (pending) return;
@@ -992,162 +962,15 @@ class _DiaryPanesState extends State<DiaryPanes> {
             onSelected: () => _delete(row.id),
           ),
         ];
-        Future<void> menu([Offset? position]) async {
-          setState(() => menuTarget = row.id);
-          try {
-            if (position == null) {
-              await MMenu.show(
-                rowContext,
-                entries: contextMenu,
-                alignEnd: true,
-              );
-            } else {
-              await MMenu.showAt(rowContext, position, entries: contextMenu);
-            }
-          } finally {
-            if (mounted) setState(() => menuTarget = null);
-          }
-        }
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: MouseRegion(
-            onEnter: (_) => setState(() => hovered = row.id),
-            onExit: (_) {
-              if (mounted && hovered == row.id) setState(() => hovered = null);
-            },
-            child: Semantics(
-              button: true,
-              selected: multi ? checked : isSelected,
-              child: MInkWell(
-                key: isSelected ? _activeRow : ValueKey(row.id),
-                semanticButton: false,
-                focusIndicator: .ring,
-                borderRadius: rowRadius,
-                backgroundColor: isSelected
-                    ? colors.selected
-                    : checked
-                    ? colors.fillHover
-                    : targeted
-                    ? colors.fill
-                    : widget.cards
-                    ? colors.fillSubtle
-                    : MColors.transparent,
-                hoverColor: isSelected
-                    ? colors.selected
-                    : checked
-                    ? colors.fillHover
-                    : colors.fill,
-                pressedColor: isSelected ? colors.selected : colors.fillHover,
-                onTap: open,
-                onSecondaryTapAt: pending || multi ? null : menu,
-                onLongPressStart: pending || multi
-                    ? null
-                    : (d) => menu(d.globalPosition),
-                child: Row(
-                  children: [
-                    if (multi && !pending)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: MSelectMark(selected: checked),
-                      ),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 9,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: 3,
-                          children: [
-                            if (row.cover case final cover? when widget.cards)
-                              MClip(
-                                borderRadius: rowRadius,
-                                child: Image.file(
-                                  File(
-                                    AppFiles.getRealPath(
-                                      cover.isVideo ? 'thumbnail' : 'image',
-                                      cover.name,
-                                    ),
-                                  ),
-                                  height: 116,
-                                  cacheWidth: 560,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) =>
-                                      const SizedBox.shrink(),
-                                ),
-                              ),
-                            SizedBox(
-                              height: 22,
-                              child: Row(
-                                spacing: 6,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      title.isEmpty ? t.common.untitled : title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style:
-                                          typography.bodyMedium.emphasized.text,
-                                    ),
-                                  ),
-                                  if (showMore && !pending)
-                                    MIconButton(
-                                      diameter: 22,
-                                      tooltip: t.common.more,
-                                      icon: const Icon(
-                                        LucideIcons.ellipsis,
-                                        size: 14,
-                                      ),
-                                      onPressed: menu,
-                                    )
-                                  else
-                                    Text(
-                                      pending
-                                          ? t.insights.today
-                                          : formatDesktopRowDate(row.time),
-                                      style: typography
-                                          .bodySmall
-                                          .textMuted
-                                          .tabular,
-                                    ),
-                                ],
-                              ),
-                            ),
-                            if (row.excerpt.isNotEmpty)
-                              Text(
-                                row.excerpt,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: typography.bodySmall.textMuted,
-                              ),
-                            if (row.mood != null || meta.isNotEmpty)
-                              Row(
-                                spacing: 6,
-                                children: [
-                                  if (row.mood case final mood?)
-                                    MoodGlyph(mood: mood, size: 14),
-                                  if (meta.isNotEmpty)
-                                    Expanded(
-                                      child: Text(
-                                        meta,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: typography.bodySmall.textMuted,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        return DesktopDiaryTile(
+          row: row,
+          selected: isSelected,
+          checked: checked,
+          multi: multi,
+          onTap: open,
+          entries: contextMenu,
+          activeKey: _activeRow,
+          cards: widget.cards,
         );
       },
     );
@@ -1647,6 +1470,310 @@ class _PrimaryNewDiaryButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+String diaryMetadataLine(BuildContext context, DiaryListRow row) {
+  final t = context.l10n;
+  final weather =
+      row.weatherText ??
+      (row.weatherIcon == null
+          ? null
+          : ManualWeather.fromCode(row.weatherIcon!)?.label(context));
+  return [
+    if (row.mood case final mood?) mood.label(context),
+    if (weather != null && weather.isNotEmpty) weather,
+    if (row.placeName case final place? when place.isNotEmpty) place,
+    if (row.imageCount > 0) t.media.imageCount(count: row.imageCount),
+    if (row.videoCount > 0) t.media.videoCount(count: row.videoCount),
+    if (row.audioCount > 0) t.media.audioCount(count: row.audioCount),
+    if (row.fileCount > 0) t.media.fileCount(count: row.fileCount),
+  ].join(' · ');
+}
+
+class DesktopDiaryTile extends StatefulWidget {
+  const DesktopDiaryTile({
+    super.key,
+    required this.row,
+    required this.onTap,
+    this.selected = false,
+    this.multi = false,
+    this.checked = false,
+    this.entries = const [],
+    this.cards = false,
+    this.activeKey,
+    this.date,
+    this.lines = 1,
+    this.query = '',
+    this.spacing = 3,
+    this.coverHeight,
+    this.thumbnail,
+    this.hoverAction,
+    this.metadata,
+  });
+  final DiaryListRow row;
+  final VoidCallback onTap;
+  final bool selected, multi, checked, cards;
+  final List<MMenuEntry<String>> entries;
+  final Key? activeKey;
+  final String? date, metadata;
+  final int lines;
+  final String query;
+  final double spacing;
+  final double? coverHeight, thumbnail;
+  final Widget? hoverAction;
+  @override
+  State<DesktopDiaryTile> createState() => _DesktopDiaryTileState();
+}
+
+class _DesktopDiaryTileState extends State<DesktopDiaryTile> {
+  bool targeted = false, hovered = false;
+  @override
+  Widget build(BuildContext context) {
+    final row = widget.row,
+        isSelected = widget.selected,
+        checked = widget.checked,
+        multi = widget.multi,
+        open = widget.onTap,
+        contextMenu = widget.entries;
+    final t = context.l10n,
+        theme = context.theme,
+        colors = theme.colors,
+        typography = theme.typography;
+    final showMore = contextMenu.isNotEmpty && !multi && (targeted || hovered);
+    final pending = row.id.isEmpty;
+    final title = row.title.trim().split('\n').first;
+    final meta = widget.metadata ?? diaryMetadataLine(context, row);
+    final rowRadius = theme.containerBorderRadius(.group);
+
+    Future<void> menu([Offset? position]) async {
+      setState(() => targeted = true);
+      try {
+        if (position == null) {
+          await MMenu.show(context, entries: contextMenu, alignEnd: true);
+        } else {
+          await MMenu.showAt(context, position, entries: contextMenu);
+        }
+      } finally {
+        if (mounted) setState(() => targeted = false);
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: MouseRegion(
+        onEnter: (_) => setState(() => hovered = true),
+        onExit: (_) {
+          if (mounted && hovered) setState(() => hovered = false);
+        },
+        child: Semantics(
+          button: true,
+          selected: multi ? checked : isSelected,
+          child: MInkWell(
+            key: isSelected && widget.activeKey != null
+                ? widget.activeKey
+                : ValueKey(row.id),
+            semanticButton: false,
+            focusIndicator: .ring,
+            borderRadius: rowRadius,
+            backgroundColor: isSelected
+                ? colors.selected
+                : checked
+                ? colors.fillHover
+                : targeted
+                ? colors.fill
+                : widget.cards
+                ? colors.fillSubtle
+                : MColors.transparent,
+            hoverColor: isSelected
+                ? colors.selected
+                : checked
+                ? colors.fillHover
+                : colors.fill,
+            pressedColor: isSelected ? colors.selected : colors.fillHover,
+            onTap: open,
+            onSecondaryTapAt: pending || multi || contextMenu.isEmpty
+                ? null
+                : menu,
+            onLongPressStart: pending || multi || contextMenu.isEmpty
+                ? null
+                : (d) => menu(d.globalPosition),
+            child: Row(
+              children: [
+                if (multi && !pending)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: MSelectMark(selected: checked),
+                  ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 9,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: widget.spacing,
+                      children: [
+                        if (row.cover case final cover?
+                            when widget.cards || widget.coverHeight != null)
+                          SizedBox(
+                            height: widget.coverHeight ?? 116,
+                            child: DesktopDiaryCover(cover, radius: rowRadius),
+                          ),
+                        SizedBox(
+                          height: 22,
+                          child: Row(
+                            spacing: 6,
+                            children: [
+                              Expanded(
+                                child: DiaryMatchText(
+                                  title.isEmpty ? t.common.untitled : title,
+                                  query: widget.query,
+                                  style: typography.bodyMedium.emphasized.text,
+                                ),
+                              ),
+                              if (showMore &&
+                                  !pending &&
+                                  widget.hoverAction != null)
+                                widget.hoverAction!,
+                              if (showMore && !pending)
+                                MIconButton(
+                                  diameter: 22,
+                                  tooltip: t.common.more,
+                                  icon: const Icon(
+                                    LucideIcons.ellipsis,
+                                    size: 14,
+                                  ),
+                                  onPressed: menu,
+                                )
+                              else
+                                Text(
+                                  pending
+                                      ? t.insights.today
+                                      : widget.date ??
+                                            formatDesktopRowDate(row.time),
+                                  style: typography.bodySmall.textMuted.tabular,
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (row.excerpt.isNotEmpty)
+                          DiaryMatchText(
+                            row.excerpt,
+                            query: widget.query,
+                            maxLines: widget.lines,
+                            style: typography.bodySmall.textMuted,
+                          ),
+                        if (row.mood != null || meta.isNotEmpty)
+                          Row(
+                            spacing: 6,
+                            children: [
+                              if (row.mood case final mood?)
+                                MoodGlyph(mood: mood, size: 14),
+                              if (meta.isNotEmpty)
+                                Expanded(
+                                  child: DiaryMatchText(
+                                    meta,
+                                    query: widget.query,
+                                    style: typography.bodySmall.textMuted,
+                                  ),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (row.cover case final cover? when widget.thumbnail != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: SizedBox.square(
+                      dimension: widget.thumbnail,
+                      child: DesktopDiaryCover(
+                        cover,
+                        radius: MuiRadius.inside(rowRadius, 2),
+                        cacheWidth: 128,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class DesktopDiaryCover extends StatelessWidget {
+  const DesktopDiaryCover(
+    this.cover, {
+    super.key,
+    required this.radius,
+    this.cacheWidth = 560,
+  });
+  final DiaryVisualMedia cover;
+  final BorderRadius radius;
+  final int cacheWidth;
+  @override
+  Widget build(BuildContext context) => MClip(
+    borderRadius: radius,
+    child: Image.file(
+      File(
+        AppFiles.getRealPath(cover.isVideo ? 'thumbnail' : 'image', cover.name),
+      ),
+      cacheWidth: cacheWidth,
+      fit: .cover,
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    ),
+  );
+}
+
+class DiaryMatchText extends StatelessWidget {
+  const DiaryMatchText(
+    this.text, {
+    super.key,
+    required this.query,
+    required this.style,
+    this.maxLines = 1,
+  });
+  final String text, query;
+  final TextStyle style;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    if (query.isEmpty && !text.contains(searchHitStart)) {
+      return Text(text, style: style, maxLines: maxLines, overflow: .ellipsis);
+    }
+    final match = style.copyWith(
+      backgroundColor: context.theme.colors.accentSoft,
+      color: context.theme.colors.onAccentSoft,
+    );
+    final spans = <TextSpan>[];
+    if (text.contains(searchHitStart)) {
+      for (final (part, hit) in splitSearchHighlight(text)) {
+        spans.add(TextSpan(text: part, style: hit ? match : null));
+      }
+    } else {
+      var start = 0;
+      for (final hit in RegExp(
+        RegExp.escape(query),
+        caseSensitive: false,
+      ).allMatches(text)) {
+        spans.add(TextSpan(text: text.substring(start, hit.start)));
+        spans.add(TextSpan(text: hit[0], style: match));
+        start = hit.end;
+      }
+      spans.add(TextSpan(text: text.substring(start)));
+    }
+    return Text.rich(
+      TextSpan(children: spans),
+      style: style,
+      maxLines: maxLines,
+      overflow: .ellipsis,
     );
   }
 }
