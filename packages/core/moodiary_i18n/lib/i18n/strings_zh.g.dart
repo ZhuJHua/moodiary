@@ -1858,8 +1858,8 @@ class Translations$desktop$zh {
 	/// zh: '移至回收站'
 	String get recycleDiary => '移至回收站';
 
-	/// zh: '设置…'
-	String get preferences => '设置…';
+	/// zh: '偏好'
+	String get preferences => '偏好';
 
 	/// zh: '显示日记列表'
 	String get showList => '显示日记列表';
@@ -1950,6 +1950,141 @@ class Translations$desktop$zh {
 
 	/// zh: '从其他笔记应用导出的 .md 文件'
 	String get emptyImportMarkdownSubtitle => '从其他笔记应用导出的 .md 文件';
+
+	/// zh: '智能与服务'
+	String get smartServices => '智能与服务';
+
+	/// zh: '提醒'
+	String get reminders => '提醒';
+
+	/// zh: '应用语言'
+	String get appLanguage => '应用语言';
+
+	/// zh: '系统默认'
+	String get defaultFont => '系统默认';
+
+	/// zh: '支持 .ttf / .otf'
+	String get fontFiles => '支持 .ttf / .otf';
+
+	/// zh: '字号跟随系统显示缩放'
+	String get fontScale => '字号跟随系统显示缩放';
+
+	/// zh: '黄水塘里游着白鸭， 高粱梗油青的刚高过头， 这跳动的心怎样安插， 田里一窄条路，八月里这忧愁？ 天是关注的，水是静止的， 只有风吹过田埂，带来一点凉意。'
+	String get fontSample => '黄水塘里游着白鸭，\n高粱梗油青的刚高过头，\n这跳动的心怎样安插，\n田里一窄条路，八月里这忧愁？\n天是关注的，水是静止的，\n只有风吹过田埂，带来一点凉意。';
+
+	/// zh: '预设配色'
+	String get presets => '预设配色';
+
+	/// zh: '{color} · 配套中性灰'
+	String pairedGray({required Object color}) => '${color} · 配套中性灰';
+
+	/// zh: '已启用 {count} 项'
+	String toolCount({required Object count}) => '已启用 ${count} 项';
+
+	/// zh: '{count} 项'
+	String availableTools({required Object count}) => '${count} 项';
+
+	/// zh: '拖拽或按 {key}↑↓ 排序'
+	String sortTools({required Object key}) => '拖拽或按 ${key}↑↓ 排序';
+
+	/// zh: '常规'
+	String get general => '常规';
+
+	/// zh: '已开启 {count} 个提醒'
+	String enabledTimes({required Object count}) => '已开启 ${count} 个提醒';
+
+	/// zh: '先添加一个提醒时间'
+	String get addTimeFirst => '先添加一个提醒时间';
+
+	/// zh: '还没有设置提醒时间，点击右上角添加每日或自定义提醒。'
+	String get noTimes => '还没有设置提醒时间，点击右上角添加每日或自定义提醒。';
+
+	/// zh: '立即测试'
+	String get testNow => '立即测试';
+
+	/// zh: '时间'
+	String get reminderTime => '时间';
+
+	/// zh: '支持 ↑↓ 增减 1，Shift + ↑↓ 增减 3 小时 / 10 分钟'
+	String get timeKeys => '支持 ↑↓ 增减 1，Shift + ↑↓ 增减 3 小时 / 10 分钟';
+
+	/// zh: '开启应用锁后，以上自动锁定规则将立即生效。'
+	String get lockRules => '开启应用锁后，以上自动锁定规则将立即生效。';
+
+	/// zh: '开启应用锁后，以上自动锁定规则将立即生效，并可配置 {method} 解锁。'
+	String lockRulesBio({required Object method}) => '开启应用锁后，以上自动锁定规则将立即生效，并可配置 ${method} 解锁。';
+
+	/// zh: '{prompt}（第 {step} / 2 步）'
+	String pinStep({required Object prompt, required Object step}) => '${prompt}（第 ${step} / 2 步）';
+
+	/// zh: '输入满 4 位数字后自动进入下一步确认 · 按 Esc 取消'
+	String get pinNext => '输入满 4 位数字后自动进入下一步确认 · 按 Esc 取消';
+
+	/// zh: '再次输入 4 位数字以确认 · 按 Esc 取消'
+	String get pinConfirm => '再次输入 4 位数字以确认 · 按 Esc 取消';
+
+	/// zh: '输入当前 4 位密码以验证身份'
+	String get pinVerify => '输入当前 4 位密码以验证身份';
+
+	/// zh: '连续输错 5 次将冷却 30 秒 · 按 Esc 取消'
+	String get pinLimit => '连续输错 5 次将冷却 30 秒 · 按 Esc 取消';
+
+	/// zh: '冷却结束后自动恢复输入 · 按 Esc 取消'
+	String get pinWait => '冷却结束后自动恢复输入 · 按 Esc 取消';
+
+	/// zh: '关闭应用锁'
+	String get disableLock => '关闭应用锁';
+
+	/// zh: '在访达中显示'
+	String get showFinder => '在访达中显示';
+
+	/// zh: '在文件资源管理器中显示'
+	String get showExplorer => '在文件资源管理器中显示';
+
+	/// zh: '已扫描 {count} 个文件'
+	String scanFiles({required Object count}) => '已扫描 ${count} 个文件';
+
+	/// zh: '正在扫描本机数据目录，完成后可选择清理项'
+	String get scanPending => '正在扫描本机数据目录，完成后可选择清理项';
+
+	/// zh: '正在核对媒体引用…'
+	String get checkMedia => '正在核对媒体引用…';
+
+	/// zh: '已选 {count} 项 · 预计释放 {size}'
+	String selectedStorage({required Object count, required Object size}) => '已选 ${count} 项 · 预计释放 ${size}';
+
+	/// zh: '预计释放'
+	String get estimated => '预计释放';
+
+	/// zh: '{names}删除后无法恢复，其余缓存与分片文件将按需重新生成。'
+	String storageWarning({required Object names}) => '${names}删除后无法恢复，其余缓存与分片文件将按需重新生成。';
+
+	/// zh: '项目与法律信息'
+	String get legal => '项目与法律信息';
+
+	/// zh: '版本 {value}'
+	String version({required Object value}) => '版本 ${value}';
+
+	/// zh: '数据默认仅保存在你的设备本地'
+	String get localOnly => '数据默认仅保存在你的设备本地';
+
+	/// zh: '赣ICP备2022010939号-4A'
+	String get filing => '赣ICP备2022010939号-4A';
+
+	/// zh: '搜索组件名称（共 {count} 项）'
+	String searchPackages({required Object count}) => '搜索组件名称（共 ${count} 项）';
+
+	/// zh: '{count} 份许可'
+	String licenseCount({required Object count}) => '${count} 份许可';
+
+	/// zh: '第 {index} / {total} 份'
+	String licenseIndex({required Object index, required Object total}) => '第 ${index} / ${total} 份';
+
+	/// zh: '复制全文'
+	String get copyAll => '复制全文';
+
+	/// zh: 'Moodiary is free software licensed under the GNU Affero General Public License v3.0. Below are the open-source Dart, Rust, and JavaScript packages included in this build.'
+	String get licenseIntro => 'Moodiary is free software licensed under the GNU Affero General Public License v3.0. Below are the open-source Dart, Rust, and JavaScript packages included in this build.';
 
 	/// zh: '外观'
 	String get settingsAppearance => '外观';

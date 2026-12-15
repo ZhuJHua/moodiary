@@ -115,7 +115,7 @@ class _AccentPageState extends ConsumerState<AccentPage> {
                 children: [
                   AnimatedMuiTheme(
                     data: previewTheme,
-                    child: _AccentPreviewCard(
+                    child: AccentPreview(
                       accent: selected,
                       flipped: flipped,
                       switchValue: _previewSwitch,
@@ -163,8 +163,10 @@ class _AccentPageState extends ConsumerState<AccentPage> {
   }
 }
 
-class _AccentPreviewCard extends StatelessWidget {
-  const _AccentPreviewCard({
+class AccentPreview extends StatelessWidget {
+  const AccentPreview({
+    super.key,
+    this.flat = false,
     required this.accent,
     required this.flipped,
     required this.switchValue,
@@ -172,6 +174,7 @@ class _AccentPreviewCard extends StatelessWidget {
     required this.onToggleBrightness,
   });
 
+  final bool flat;
   final MuiAccent accent;
   final bool flipped;
   final bool switchValue;
@@ -187,7 +190,7 @@ class _AccentPreviewCard extends StatelessWidget {
 
     final body = Column(
       crossAxisAlignment: .stretch,
-      spacing: 14,
+      spacing: flat ? 12 : 14,
       children: [
         Row(
           children: [
@@ -292,6 +295,15 @@ class _AccentPreviewCard extends StatelessWidget {
       ],
     );
 
+    if (flat) {
+      return ColoredBox(
+        color: colors.background,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: body,
+        ),
+      );
+    }
     if (flipped) {
       return MSurface.outlined(
         color: colors.background,

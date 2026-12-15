@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
+import 'package:moodiary_desktop/app/settings/appearance_settings.dart';
 import 'package:moodiary_desktop/app/settings/desktop_settings_view.dart';
+import 'package:moodiary_desktop/app/settings/diary_settings.dart';
+import 'package:moodiary_desktop/app/settings/privacy_settings.dart';
 import 'package:moodiary_desktop/app/shell/commands.dart';
 import 'package:moodiary_desktop/app/shell/desktop_dates.dart';
 import 'package:moodiary_desktop/app/shell/desktop_lock_view.dart';
@@ -23,7 +26,6 @@ import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
-import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
@@ -676,19 +678,21 @@ void main() {
   testWidgets(
     'settings has independent routes and flat privacy lock controls',
     (tester) async {
+      installTestPinCrypto();
+      await AppLockPin.set('1234');
       await mount(tester, const DesktopSettingsView());
       await tester.tap(find.text(l10n.app.accentTitle));
       await tester.pumpAndSettle();
-      expect(find.byType(AccentPage), findsOneWidget);
+      expect(find.byType(DesktopAccentSettingsPage), findsOneWidget);
 
       await tester.tap(find.text(l10n.desktop.settingsDiaryAndEditor));
       await tester.pumpAndSettle();
-      expect(find.byType(DiarySettingPage), findsOneWidget);
-      expect(find.byType(AccentPage), findsNothing);
+      expect(find.byType(DesktopDiarySettingsPage), findsOneWidget);
+      expect(find.byType(DesktopAccentSettingsPage), findsNothing);
 
       await tester.tap(find.text(l10n.desktop.settingsPrivacyAndLock));
       await tester.pumpAndSettle();
-      expect(find.text(l10n.desktop.settingsPrivacySubtitle), findsOneWidget);
+      expect(find.text(l10n.desktop.lockSectionAppLock), findsOneWidget);
       expect(find.text(l10n.desktop.lockEnableTitle), findsOneWidget);
       expect(find.text(l10n.desktop.idleLock), findsOneWidget);
       expect(find.text(l10n.desktop.lockOnSleepTitle), findsOneWidget);
@@ -720,7 +724,7 @@ void main() {
       await AppLockPin.set('1234');
       await mount(
         tester,
-        const DesktopPrivacySettings(biometricsSupported: true),
+        const DesktopPrivacySettingsPage(biometricsSupported: true),
         platform: platform,
       );
       final expectedTitle = platform == TargetPlatform.macOS
@@ -730,9 +734,9 @@ void main() {
           ? l10n.desktop.lockTouchIdSubtitle
           : l10n.desktop.lockWindowsHelloSubtitle;
       expect(find.text(l10n.desktop.lockChangePassword), findsOneWidget);
-      expect(find.text(l10n.desktop.lockPinSubtitle), findsOneWidget);
+
       expect(find.text(expectedTitle), findsOneWidget);
-      expect(find.text(expectedSubtitle), findsOneWidget);
+      expect(find.text(expectedSubtitle), findsNothing);
     }, variant: TargetPlatformVariant.only(platform));
   }
 

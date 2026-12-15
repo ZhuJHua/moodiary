@@ -30,6 +30,7 @@ export 'src/presentation/manual_sync.dart';
 export 'src/presentation/storage/storage_bar.dart';
 export 'src/presentation/storage/storage_controller.dart';
 export 'src/presentation/storage/storage_page.dart';
+export 'src/presentation/storage/storage_palette.dart';
 export 'src/presentation/sync_console_page.dart';
 export 'src/presentation/widget/sync_status_button.dart';
 
