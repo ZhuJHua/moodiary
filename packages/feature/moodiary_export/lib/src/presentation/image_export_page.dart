@@ -165,6 +165,7 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
 
   Future<void> _saveToAlbum() async {
     final l10n = context.l10n;
+    final finish = TransferScope.begin(context, .export);
     setState(() => _busy = true);
     try {
       final path = await _composeFile();
@@ -181,12 +182,14 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
     } catch (e) {
       toast.error(message: l10n.share.renderFailed(error: '$e'));
     } finally {
+      finish?.call();
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _share() async {
     final l10n = context.l10n;
+    final finish = TransferScope.begin(context, .export);
     setState(() => _busy = true);
     try {
       final path = await _composeFile();
@@ -203,6 +206,7 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
     } catch (e) {
       toast.error(message: l10n.share.renderFailed(error: '$e'));
     } finally {
+      finish?.call();
       if (mounted) setState(() => _busy = false);
     }
   }

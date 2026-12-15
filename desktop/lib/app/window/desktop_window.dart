@@ -195,7 +195,7 @@ class DesktopWindow implements WindowEvents {
 
   Future<void> handleMainCloseRequest() async {
     if (_quitting) return;
-    final decision = await exitBarrier.request();
+    final decision = await exitBarrier.request(hideOnly: _isMacOS);
     if (decision == ExitDecision.cancel || _quitting) return;
     if (_isMacOS && decision == ExitDecision.saved) {
       (_hide ?? _window!.hide)();

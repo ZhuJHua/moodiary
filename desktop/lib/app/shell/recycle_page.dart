@@ -143,10 +143,10 @@ class _RecycleState extends ConsumerState<DesktopRecyclePage> {
         color: theme.colors.fillSubtle,
       ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Column(
           crossAxisAlignment: .stretch,
-          spacing: 4,
+          spacing: 2,
           children: [
             Text(
               title.isEmpty ? t.common.untitled : title,
@@ -154,7 +154,7 @@ class _RecycleState extends ConsumerState<DesktopRecyclePage> {
               overflow: .ellipsis,
               style: theme.typography.bodyMedium.emphasized.text,
             ),
-            Text(label, style: theme.typography.bodySmall.textMuted),
+            Text(label, style: theme.typography.bodySmall.textMuted.tabular),
           ],
         ),
       ),

@@ -485,7 +485,7 @@ void main() {
     expect(find.text(l10n.desktop.emptySubtitle), findsOneWidget);
     expect(find.text(l10n.desktop.emptyAlreadyHaveDiaries), findsOneWidget);
 
-    await tester.tap(find.text(l10n.app.homePageAddDiaryButton));
+    await tester.tap(find.text(l10n.desktop.firstDiary));
     await tester.tap(find.text(l10n.desktop.emptySyncCloud));
     await tester.tap(find.text(l10n.desktop.emptyLanReceive));
     await tester.tap(find.text(l10n.desktop.emptyRestoreBackup));
@@ -832,6 +832,10 @@ void main() {
           path: DiaryHomeRoute.path,
           builder: (_, _) => const DesktopShell(),
         ),
+        moodiaryRoute(
+          path: ImportMarkdownRoute.path,
+          builder: (_, state) => Text(state.params['file_path'] as String),
+        ),
       ],
     );
     addTearDown(router.dispose);
@@ -852,8 +856,13 @@ void main() {
         child: TranslationProvider(
           child: MuiTestApp.router(
             routerConfig: router,
-            builder: (_, child) =>
-                DesktopWorkspace(router: router, child: child!),
+            builder: (_, child) => MuiTheme(
+              data: buildMuiTheme(
+                brightness: .light,
+                density: const MuiDensity.pointer(),
+              ),
+              child: DesktopWorkspace(router: router, child: child!),
+            ),
           ),
         ),
       ),
@@ -864,6 +873,20 @@ void main() {
     expect(find.byType(MField), findsNothing);
     expect(find.byIcon(LucideIcons.panelRight), findsNothing);
     expect(find.widgetWithIcon(MIconButton, LucideIcons.plus), findsOneWidget);
+    expect(find.text(l10n.desktop.dropHint), findsOneWidget);
+    final welcome = find.byType(DesktopEmptyState);
+    expect(
+      find.descendant(of: welcome, matching: find.byType(MListDivider)),
+      findsNWidgets(3),
+    );
+    dispatchFileDrop(tester.getCenter(welcome), ['diaries.zip']);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.export.restoreConfirmMessage), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    dispatchFileDrop(tester.getCenter(welcome), ['entry.md']);
+    await tester.pumpAndSettle();
+    expect(find.text('entry.md'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
@@ -1091,6 +1114,16 @@ void main() {
       await tester.tap(find.text(cancel));
       await tester.pumpAndSettle();
       expect(find.text('Trash 1'), findsOneWidget);
+      await tester.tap(find.text(l10n.diary.recyclePurgeConfirm));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.diary.recyclePurgeTitle), findsOneWidget);
+      expect(find.text('Trash 1'), findsWidgets);
+      expect(
+        tester.getCenter(find.text(l10n.diary.recyclePurgeConfirm).last).dx,
+        lessThan(tester.getCenter(find.text(cancel)).dx),
+      );
+      await tester.tap(find.text(cancel));
+      await tester.pumpAndSettle();
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );

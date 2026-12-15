@@ -224,6 +224,30 @@ class _BlockingIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
+    if (theme.density.mode == .pointer) {
+      return Center(
+        child: Semantics(
+          liveRegion: true,
+          child: MSurface.floating(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            child: Row(
+              mainAxisSize: .min,
+              spacing: 10,
+              children: [
+                const MSpinner(size: 18),
+                if (label case final message?)
+                  Flexible(
+                    child: Text(
+                      message,
+                      style: theme.typography.labelLarge.text,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return SafeArea(
       child: Center(
         child: DecoratedBox(

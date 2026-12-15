@@ -28,6 +28,7 @@ export 'src/common/pagination_footer.dart';
 export 'src/common/setting_tile.dart';
 export 'src/common/status_dot.dart';
 export 'src/common/sync_pending_indicator.dart';
+export 'src/common/transfer_scope.dart';
 export 'src/common/video/video_fullscreen_page.dart';
 export 'src/common/video/video_player_port.dart';
 export 'src/common/video/video_providers.dart';

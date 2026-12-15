@@ -538,6 +538,15 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
       _cancel = token;
       _progress = const ExportProgress(.converting, 0, 1);
     });
+    final finish = TransferScope.begin(
+      context,
+      .export,
+      cancel: _cancelRun,
+      progress: () {
+        final p = _progress;
+        return p == null || p.total <= 0 ? null : '${p.done} / ${p.total}';
+      },
+    );
     try {
       final outcome = await ref
           .read(exportServiceProvider)
@@ -566,6 +575,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
     } catch (e) {
       toast.error(message: l10n.export.failed(error: '$e'));
     } finally {
+      finish?.call();
       token.dispose();
       if (mounted) {
         setState(() {

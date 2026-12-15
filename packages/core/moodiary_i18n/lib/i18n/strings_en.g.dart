@@ -705,11 +705,11 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 		one: '${count}-day streak',
 		other: '${count}-day streak',
 	);
-	@override String get emptyTitle => 'Start writing your diary';
-	@override String get emptySubtitle => 'Your diaries stay on this computer. You can enable sync anytime.';
+	@override String get emptyTitle => 'Welcome to Moodiary';
+	@override String get emptySubtitle => 'No account needed. Diaries stay on this computer by default. Turn on sync or app lock anytime.';
 	@override String get emptyAlreadyHaveDiaries => 'Already have diaries?';
 	@override String get emptySyncCloud => 'Sync from cloud';
-	@override String get emptySyncCloudSubtitle => 'WebDAV or S3, stay in sync with Moodiary on your phone';
+	@override String get emptySyncCloudSubtitle => 'Connect WebDAV or S3 to sync with Moodiary on your phone';
 	@override String get emptyLanReceive => 'Receive from phone';
 	@override String get emptyLanReceiveSubtitle => 'Transfer directly over your local network without a server';
 	@override String get emptyRestoreBackup => 'Restore from backup';
@@ -842,6 +842,48 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String purgeCount({required Object count}) => 'Delete permanently (${count})';
 	@override String purgeMany({required Object count}) => 'Permanently delete ${count} diaries? This cannot be undone.';
 	@override String purgeAttachment({required Object photos}) => 'Includes ${photos}';
+	@override String get firstDiary => 'Write your first diary';
+	@override String get dropHint => 'Drop a .zip backup or .md file here';
+	@override String dataDirectory({required Object path}) => 'Data folder: ${path}';
+	@override String get setLock => 'Set up app lock';
+	@override String get bootTitle => 'Failed to start';
+	@override String get bootMessage => 'Moodiary encountered an error during startup. Your diaries and media are still on this device. Copy the error or quit and reopen the app to try again.';
+	@override String get logSummary => 'Error log summary';
+	@override String logPath({required Object path}) => 'Log: ${path}';
+	@override String get copyError => 'Copy error details';
+	@override String get erase => 'Erase all data';
+	@override String get eraseHint => 'Erasing all data requires confirmation. Only proceed if you have a backup or your data is synced.';
+	@override String get eraseWarning => 'This will permanently erase all diaries, media and settings on this device.';
+	@override String get acknowledge => 'I understand this cannot be undone';
+	@override String get erased => 'Data cleared. Quit and reopen the app.';
+	@override String eraseFailed({required Object error}) => 'Could not erase data: ${error}';
+	@override String get migrationIntro => 'Upgrading diaries to the new editor format. Keep the app open until migration finishes.';
+	@override String get converted => 'Originals backed up and all legacy entries converted';
+	@override String get upgrading => 'Updating rich text and search indexes…';
+	@override String get verify => 'Verify data and start';
+	@override String get verifyDetail => 'Check entry counts and restore the main window';
+	@override String get waiting => 'Waiting';
+	@override String get migrationNote => 'Original data is kept until migration succeeds. If interrupted, migration can continue next time you open Moodiary.';
+	@override String get savingChanges => 'Saving changes…';
+	@override String get exitTasks => 'Tasks still in progress';
+	@override String get exitMessage => 'Quitting now could lose unsaved changes or interrupt ongoing tasks.';
+	@override String get stay => 'Stay here';
+	@override String get pendingChanges => 'Unsaved edits';
+	@override String get exitSync => 'Syncing to the cloud';
+	@override String get exitSyncMessage => 'Quitting stops this sync. Remaining changes will sync next time you open Moodiary.';
+	@override String get wait => 'Wait for completion';
+	@override String get stopQuit => 'Stop and quit';
+	@override String get exitExport => 'Exporting backup';
+	@override String get exportRunning => 'Exporting diaries';
+	@override String get exitExportMessage => 'Quitting cancels the export. The file will not be saved.';
+	@override String get continueExport => 'Continue export';
+	@override String get cancelQuit => 'Cancel and quit';
+	@override String get exitRestore => 'Restoring backup';
+	@override String get exitRestoreMessage => 'Quitting interrupts the restore. Some data may not be imported.';
+	@override String get exitLan => 'Local transfer in progress';
+	@override String get exitLanMessage => 'Quitting disconnects the devices. You’ll need to restart the transfer.';
+	@override String get interruptQuit => 'Disconnect and quit';
+	@override String get bootEnglish => 'Failed to start';
 }
 
 // Path: diary

@@ -1918,11 +1918,11 @@ class Translations$desktop$zh {
 		other: '连续记录 ${count} 天',
 	);
 
-	/// zh: '开始记录你的日记'
-	String get emptyTitle => '开始记录你的日记';
+	/// zh: '欢迎使用 Moodiary'
+	String get emptyTitle => '欢迎使用 Moodiary';
 
-	/// zh: '日记只保存在这台电脑上，可以随时开启同步'
-	String get emptySubtitle => '日记只保存在这台电脑上，可以随时开启同步';
+	/// zh: '无需账号，日记默认仅保存在这台电脑上，可以随时开启同步或锁定'
+	String get emptySubtitle => '无需账号，日记默认仅保存在这台电脑上，可以随时开启同步或锁定';
 
 	/// zh: '已经有日记了？'
 	String get emptyAlreadyHaveDiaries => '已经有日记了？';
@@ -1930,14 +1930,14 @@ class Translations$desktop$zh {
 	/// zh: '从云端同步'
 	String get emptySyncCloud => '从云端同步';
 
-	/// zh: 'WebDAV 或 S3，与手机上的 Moodiary 保持一致'
-	String get emptySyncCloudSubtitle => 'WebDAV 或 S3，与手机上的 Moodiary 保持一致';
+	/// zh: '连接 WebDAV 或 S3，与手机上的 Moodiary 保持一致'
+	String get emptySyncCloudSubtitle => '连接 WebDAV 或 S3，与手机上的 Moodiary 保持一致';
 
 	/// zh: '从手机接收'
 	String get emptyLanReceive => '从手机接收';
 
-	/// zh: '同一局域网内直接传输，不经过服务器'
-	String get emptyLanReceiveSubtitle => '同一局域网内直接传输，不经过服务器';
+	/// zh: '同一局域网内直接传输，不经过任何服务器'
+	String get emptyLanReceiveSubtitle => '同一局域网内直接传输，不经过任何服务器';
 
 	/// zh: '从备份恢复'
 	String get emptyRestoreBackup => '从备份恢复';
@@ -2321,6 +2321,132 @@ class Translations$desktop$zh {
 
 	/// zh: '含 {photos}附件'
 	String purgeAttachment({required Object photos}) => '含 ${photos}附件';
+
+	/// zh: '写第一篇日记'
+	String get firstDiary => '写第一篇日记';
+
+	/// zh: '也可直接拖入 .zip 备份或 .md 文件'
+	String get dropHint => '也可直接拖入 .zip 备份或 .md 文件';
+
+	/// zh: '数据目录：{path}'
+	String dataDirectory({required Object path}) => '数据目录：${path}';
+
+	/// zh: '设置应用锁'
+	String get setLock => '设置应用锁';
+
+	/// zh: '启动失败'
+	String get bootTitle => '启动失败';
+
+	/// zh: '应用在初始化时遇到错误。你的日记与媒体仍在设备上，可先复制错误信息或退出后重新打开重试。'
+	String get bootMessage => '应用在初始化时遇到错误。你的日记与媒体仍在设备上，可先复制错误信息或退出后重新打开重试。';
+
+	/// zh: '错误日志摘要'
+	String get logSummary => '错误日志摘要';
+
+	/// zh: '日志：{path}'
+	String logPath({required Object path}) => '日志：${path}';
+
+	/// zh: '复制错误信息'
+	String get copyError => '复制错误信息';
+
+	/// zh: '清空所有数据'
+	String get erase => '清空所有数据';
+
+	/// zh: '提示：「清空所有数据」需要二次确认（弹窗勾选「我了解此操作不可恢复」）后才会执行，仅建议在已备份或云端同步正常时使用。'
+	String get eraseHint => '提示：「清空所有数据」需要二次确认（弹窗勾选「我了解此操作不可恢复」）后才会执行，仅建议在已备份或云端同步正常时使用。';
+
+	/// zh: '将清空此设备上的所有日记、媒体和设置。此操作不可恢复。'
+	String get eraseWarning => '将清空此设备上的所有日记、媒体和设置。此操作不可恢复。';
+
+	/// zh: '我了解此操作不可恢复'
+	String get acknowledge => '我了解此操作不可恢复';
+
+	/// zh: '数据已清空。请关闭并重新打开应用。'
+	String get erased => '数据已清空。请关闭并重新打开应用。';
+
+	/// zh: '清空失败：{error}'
+	String eraseFailed({required Object error}) => '清空失败：${error}';
+
+	/// zh: '正在将日记升级到新版编辑器格式，请保持应用开启，不要退出'
+	String get migrationIntro => '正在将日记升级到新版编辑器格式，请保持应用开启，不要退出';
+
+	/// zh: '已自动备份原文并转换全部旧格式正文'
+	String get converted => '已自动备份原文并转换全部旧格式正文';
+
+	/// zh: '正在升级富文本结构与搜索索引…'
+	String get upgrading => '正在升级富文本结构与搜索索引…';
+
+	/// zh: '校验数据并启动'
+	String get verify => '校验数据并启动';
+
+	/// zh: '核对条目总数并恢复主窗口'
+	String get verifyDetail => '核对条目总数并恢复主窗口';
+
+	/// zh: '等待中'
+	String get waiting => '等待中';
+
+	/// zh: '迁移成功前不会删除任何旧数据；如意外中断，下次打开会自动续传'
+	String get migrationNote => '迁移成功前不会删除任何旧数据；如意外中断，下次打开会自动续传';
+
+	/// zh: '正在保存修改…'
+	String get savingChanges => '正在保存修改…';
+
+	/// zh: '仍有任务正在进行'
+	String get exitTasks => '仍有任务正在进行';
+
+	/// zh: '现在退出可能丢失未保存的修改，或中断正在进行的同步与传输。'
+	String get exitMessage => '现在退出可能丢失未保存的修改，或中断正在进行的同步与传输。';
+
+	/// zh: '留在本页'
+	String get stay => '留在本页';
+
+	/// zh: '未保存的编辑'
+	String get pendingChanges => '未保存的编辑';
+
+	/// zh: '正在同步到云端'
+	String get exitSync => '正在同步到云端';
+
+	/// zh: '现在退出会停止本次同步，未完成的内容将在下次打开时继续。'
+	String get exitSyncMessage => '现在退出会停止本次同步，未完成的内容将在下次打开时继续。';
+
+	/// zh: '等待完成'
+	String get wait => '等待完成';
+
+	/// zh: '停止并退出'
+	String get stopQuit => '停止并退出';
+
+	/// zh: '正在导出备份'
+	String get exitExport => '正在导出备份';
+
+	/// zh: '正在导出日记'
+	String get exportRunning => '正在导出日记';
+
+	/// zh: '现在退出将取消导出，文件不会保存。'
+	String get exitExportMessage => '现在退出将取消导出，文件不会保存。';
+
+	/// zh: '继续导出'
+	String get continueExport => '继续导出';
+
+	/// zh: '取消并退出'
+	String get cancelQuit => '取消并退出';
+
+	/// zh: '正在恢复备份'
+	String get exitRestore => '正在恢复备份';
+
+	/// zh: '现在退出将中断恢复，部分数据可能尚未导入。'
+	String get exitRestoreMessage => '现在退出将中断恢复，部分数据可能尚未导入。';
+
+	/// zh: '正在进行局域网传输'
+	String get exitLan => '正在进行局域网传输';
+
+	/// zh: '现在退出将中断连接，需要重新传输。'
+	String get exitLanMessage => '现在退出将中断连接，需要重新传输。';
+
+	/// zh: '中断并退出'
+	String get interruptQuit => '中断并退出';
+
+	/// zh: 'Failed to start'
+	String get bootEnglish => 'Failed to start';
 }
 
 // Path: diary

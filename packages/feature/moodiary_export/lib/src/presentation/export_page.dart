@@ -114,11 +114,13 @@ class _BackupSection extends ConsumerWidget {
     if (!confirmed || !context.mounted) return;
 
     final task = MBlockingTask.run(context, label: l10n.export.restoring);
+    final finish = TransferScope.begin(context, .restore);
     try {
       final BackupImportResult result;
       try {
         result = await ref.read(backupArchiveProvider).import(file.path);
       } finally {
+        finish?.call();
         await task.done();
       }
       final base = l10n.export.restoreSummary(
@@ -155,11 +157,13 @@ class _BackupSection extends ConsumerWidget {
     final l10n = context.l10n;
     if (!await AppAuth.verify(context, .dataExport) || !context.mounted) return;
     final task = MBlockingTask.run(context, label: l10n.export.packingBackup);
+    final finish = TransferScope.begin(context, .backup);
     final String zipPath;
     try {
       try {
         zipPath = await ref.read(backupArchiveProvider).export();
       } finally {
+        finish?.call();
         await task.done();
       }
     } catch (e) {

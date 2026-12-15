@@ -1,6 +1,7 @@
 import 'package:moodiary_assistant/moodiary_assistant.dart';
 import 'package:moodiary_desktop/app/shell/desktop_lock_view.dart';
 import 'package:moodiary_desktop/app/shell/desktop_shell.dart';
+import 'package:moodiary_desktop/app/shell/migration_page.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_editor/moodiary_editor.dart' show editorRoutes;
 import 'package:moodiary_export/moodiary_export.dart' show exportRoutes;
@@ -32,4 +33,4 @@ GoRouter appRouter(Ref ref) => createAppRouter(ref, [
   ...editorRoutes(),
   ...mcpRoutes(),
   ...assistantRoutes(),
-]);
+], migrationBuilder: (_, view) => DesktopMigrationPage(view: view));
