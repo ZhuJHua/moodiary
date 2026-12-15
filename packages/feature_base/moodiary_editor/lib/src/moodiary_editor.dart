@@ -26,14 +26,15 @@ import 'ime/ime_panel.dart';
 import 'media.dart';
 import 'toolbar/editor_command.dart';
 import 'toolbar/editor_state.dart';
+import 'toolbar/insert_panel.dart';
 import 'toolbar/link_sheet.dart';
 
 part 'editor/apple_tracking.dart';
+part 'editor/commands.dart';
+part 'editor/derived_state.dart';
+part 'editor/document_load.dart';
 part 'editor/header.dart';
 part 'editor/host.dart';
-part 'editor/document_load.dart';
-part 'editor/derived_state.dart';
-part 'editor/commands.dart';
 part 'editor/media_controls.dart';
 part 'editor/meta_options.dart';
 part 'editor/nodes.dart';
@@ -224,6 +225,7 @@ class MoodiaryEditorController {
   }
 
   bool Function()? dismissTransient;
+  ValueChanged<InsertItem>? insertItem;
 
   Future<void> editLink(BuildContext context) async {
     final host = _host;
@@ -418,6 +420,25 @@ class MoodiaryEditorController {
     await _appResumed();
     if (_suspensions > 0 || _focus.value != .none) return;
     await focus();
+  }
+
+  final _audioDurations = ValueNotifier<Map<String, Duration>>(const {});
+  ValueListenable<Map<String, Duration>> get audioDurations => _audioDurations;
+
+  void scrollToAudio(String name) {
+    final host = _host;
+    final geometry = host?.editorKey.currentState?.geometry;
+    if (host == null || geometry == null) return;
+    int? target;
+    host.editor.state.doc.descendants((node, position, parent, index) {
+      if (node.type == 'audio' && node.attrs['src'] == name) {
+        target ??= position;
+      }
+      return target == null;
+    });
+    if (target case final position?) {
+      host.setScrollY(geometry.rowRect(position).top + geometry.scrollOffset);
+    }
   }
 
   Future<void> scrollToHeading(int index) async {

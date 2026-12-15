@@ -55,6 +55,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
   void initState() {
     super.initState();
     _c.dismissTransient = _dismissTransient;
+    _c.insertItem = _onInsert;
     _c.state.addListener(_onState);
     _c.focusTarget.addListener(_onState);
   }
@@ -64,7 +65,9 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.dismissTransient = null;
+      oldWidget.controller.insertItem = null;
       widget.controller.dismissTransient = _dismissTransient;
+      widget.controller.insertItem = _onInsert;
       oldWidget.controller.state.removeListener(_onState);
       oldWidget.controller.focusTarget.removeListener(_onState);
       widget.controller.state.addListener(_onState);
@@ -76,6 +79,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
   @override
   void dispose() {
     _c.dismissTransient = null;
+    _c.insertItem = null;
     _c.state.removeListener(_onState);
     _c.focusTarget.removeListener(_onState);
     super.dispose();

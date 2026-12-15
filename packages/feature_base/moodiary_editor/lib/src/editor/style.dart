@@ -51,8 +51,10 @@ ft.TiptapEditorStyle buildEditorStyle({
   String? fontFamily,
   double fontScale = 1,
   bool firstLineIndent = false,
+  bool desktop = false,
 }) {
-  final dark = brightness == Brightness.dark, body = 17 * fontScale;
+  final dark = brightness == Brightness.dark,
+      body = (desktop ? 16 : 17) * fontScale;
   // UIKit's public system-font alias resolves in Flutter; the hidden .SF UI
   // Mono name falls back to a proportional font.
   final mono =
@@ -70,7 +72,7 @@ ft.TiptapEditorStyle buildEditorStyle({
   final base = _textStyle(
     family: fontFamily,
     size: body,
-    height: 1.65,
+    height: desktop ? 1.5 : 1.65,
     color: textColor,
   ).copyWith(leadingDistribution: TextLeadingDistribution.even);
   return ft.TiptapEditorStyle(
@@ -78,7 +80,10 @@ ft.TiptapEditorStyle buildEditorStyle({
     exactLineHeight: true,
     textRuns: _textRuns,
     taskMinHeight: body * (1.2 + .275),
-    blockGap: (previous, next) => _blockGap(previous, next, body, fontScale),
+    blockGap: (previous, next) =>
+        desktop && previous?.type == 'paragraph' && next?.type == 'paragraph'
+        ? 14 * fontScale
+        : _blockGap(previous, next, body, fontScale),
     cellBlockGap: (previous, next) =>
         _blockGap(previous, next, body, fontScale, cell: true),
     codeBlockPadding: const EdgeInsets.fromLTRB(12, 38, 12, 12),
@@ -104,7 +109,7 @@ ft.TiptapEditorStyle buildEditorStyle({
           fontSize: body * size,
           letterSpacing: _appleSystemTracking(body * size, fontFamily),
           fontVariations: _appleOpticalSize(body * size, fontFamily),
-          height: 1.4,
+          height: desktop && i == 0 ? 32 / 24 : 1.4,
           fontWeight: i < 2 ? FontWeight.w700 : FontWeight.w600,
         ),
     ],

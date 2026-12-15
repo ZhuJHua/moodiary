@@ -5,6 +5,38 @@ import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
 void main() {
+  testWidgets('pointer menu can show a count beside a checked option', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MuiTestApp(
+        density: MuiDensity.pointer(),
+        home: Center(child: Text('Menu')),
+      ),
+    );
+    final closed = MMenu.show<int>(
+      tester.element(find.text('Menu')),
+      selected: 1,
+      entries: const [
+        MMenuEntry(value: 1, label: 'Travel', trailingText: '24'),
+        MMenuEntry(value: 2, label: 'Compact', selected: true, checkOnly: true),
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getCenter(find.text('24')).dx,
+      greaterThan(tester.getCenter(find.text('Travel')).dx),
+    );
+    expect(find.byIcon(LucideIcons.check), findsNWidgets(2));
+    final compact = tester.widget<MInkWell>(
+      find.ancestor(of: find.text('Compact'), matching: find.byType(MInkWell)),
+    );
+    expect(compact.backgroundColor, MColors.transparent);
+    await tester.tap(find.text('24'));
+    await tester.pumpAndSettle();
+    expect(await closed, 1);
+  });
+
   bool focused(WidgetTester tester, String label) =>
       Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
 

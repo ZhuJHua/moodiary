@@ -10,7 +10,7 @@ bool _isZh(BuildContext context) {
   return appLocale == 'zh' || widgetLocale == 'zh';
 }
 
-/// `2026 年 12 月 13 日 星期六 15:20` (zh) or localized equivalent.
+/// `2026 年 12 月 13 日 星期日 15:20` (zh) or localized equivalent.
 String formatEditorDateTime(BuildContext context, DateTime time) {
   final local = time.toLocal();
   if (_isZh(context)) {
@@ -20,12 +20,12 @@ String formatEditorDateTime(BuildContext context, DateTime time) {
   return DateFormat.yMMMEd('en_US').add_Hm().format(local);
 }
 
-/// `12 月 13 日 星期六 15:20` (zh) or localized equivalent.
+/// `12/13 周日 15:20` (zh) or localized equivalent.
 String formatDesktopDateTime(BuildContext context, DateTime time) {
   final local = time.toLocal();
   if (_isZh(context)) {
     final weekday = _zhWeekdays[local.weekday - 1];
-    return '${local.month} 月 ${local.day} 日 $weekday ${_hm(local)}';
+    return '${formatDesktopRowDate(local)} 周${weekday.substring(2)} ${_hm(local)}';
   }
   return DateFormat.MMMEd('en_US').add_Hm().format(local);
 }

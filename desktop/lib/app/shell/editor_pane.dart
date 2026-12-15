@@ -2,16 +2,19 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_desktop/app/window/image_transfer.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
+import 'package:moodiary_export/moodiary_export.dart' show showDiaryShareSheet;
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
 import 'desktop_dates.dart';
@@ -26,6 +29,11 @@ class EditorPane extends ConsumerStatefulWidget {
     this.saveStatus = 'idle',
     this.lastSavedAt,
     this.characterCount,
+    this.elapsed,
+    this.incoming = 0,
+    this.outgoing = 0,
+    this.onNewPlace,
+    this.onPickTime,
     this.onPickDate,
     this.onPickCategory,
     this.onAddTag,
@@ -48,6 +56,11 @@ class EditorPane extends ConsumerStatefulWidget {
     saveStatus: data.saveStatus,
     lastSavedAt: data.lastSavedAt,
     characterCount: data.characterCount,
+    elapsed: data.elapsed,
+    incoming: data.incoming,
+    outgoing: data.outgoing,
+    onNewPlace: data.onNewPlace,
+    onPickTime: data.onPickTime,
     onPickDate: data.onPickDate,
     onPickCategory: data.onPickCategory,
     onAddTag: data.onAddTag,
@@ -66,6 +79,10 @@ class EditorPane extends ConsumerStatefulWidget {
   final String saveStatus;
   final DateTime? lastSavedAt;
   final ValueListenable<int?>? characterCount;
+  final ValueListenable<int>? elapsed;
+  final int incoming, outgoing;
+  final VoidCallback? onNewPlace;
+  final ValueChanged<BuildContext>? onPickTime;
   final ValueChanged<BuildContext>? onPickDate;
   final VoidCallback? onPickCategory;
   final VoidCallback? onAddTag;
@@ -80,6 +97,21 @@ class EditorPane extends ConsumerStatefulWidget {
 }
 
 class _EditorPaneState extends ConsumerState<EditorPane> {
+  // An overlay can take focus. Keep the toolbar and its anchor in place.
+  bool? _writingBeforeInsert;
+
+  bool _writing(EditorFocusTarget target) =>
+      _writingBeforeInsert ?? target == .editor;
+
+  void _setInsertOpen(bool open) {
+    if (!mounted) return;
+    setState(() {
+      _writingBeforeInsert = open
+          ? widget.controller.focusTarget.value == .editor
+          : null;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -139,79 +171,190 @@ class _EditorPaneState extends ConsumerState<EditorPane> {
     return accepted;
   }
 
-  Future<void> _pickImages() async {
-    if (!widget.editing) return;
-    final files = await widget.controller.withInputSuspended(
-      () => ref.read(filePickerProvider).pickImages(context),
-    );
-    if (!mounted || !widget.editing || files.isEmpty) return;
-    await _insert([for (final file in files) file.path]);
-  }
-
-  Future<void> _recordAudio() async {
-    if (!widget.editing) return;
-    await widget.controller.pauseMedia();
-    if (!mounted) return;
-    final result = await widget.controller.withInputSuspended(
-      () => MSheet.show<RecordSaveResult>(
-        context,
-        builder: (_) => const RecordSheet(),
-      ),
-    );
-    if (result == null || !mounted || !widget.editing) return;
-    await widget.controller.exec(.insertAudio, {
-      'name': result.fileName,
-      'displayName': result.name,
-    });
+  Future<void> _share(BuildContext anchor) async {
+    final diary = widget.diary;
+    if (diary == null) return;
+    if (!await ref.read(openDiaryRegistryProvider).flushPendingEdits()) {
+      if (mounted) toast.error(message: context.l10n.diary.saveFailed);
+      return;
+    }
+    if (mounted && anchor.mounted) await showDiaryShareSheet(anchor, diary.id);
   }
 
   @override
-  Widget build(BuildContext context) => MetadataSplit(
-    metadata: _DetailsPane(
-      diary: widget.diary,
-      editing: widget.editing,
-      characterCount: widget.characterCount,
-      onPickDate: widget.onPickDate,
-      onPickCategory: widget.onPickCategory,
-      onAddTag: widget.onAddTag,
-      onChangeMood: widget.onChangeMood,
-      onChangeWeather: widget.onChangeWeather,
-      onClearWeather: widget.onClearWeather,
-      onPickPlace: widget.onPickPlace,
-      onClearPosition: widget.onClearPosition,
-    ),
-    child: ColoredBox(
-      color: context.theme.colors.background,
-      child: ImageDropRegion(
-        onFiles: widget.editing && TickerMode.valuesOf(context).enabled
-            ? _insert
-            : null,
-        child: Column(
-          children: [
-            _EditorFormattingToolbar(
-              controller: widget.controller,
-              editing: widget.editing,
-              saveStatus: widget.saveStatus,
-              lastSavedAt: widget.lastSavedAt,
-              onInsertImage: _pickImages,
-              onRecordAudio: _recordAudio,
-            ),
-            // No padding here: the editor insets its own scrolling content
-            // (16 / 12), which lines text up with the toolbar icons.
-            Expanded(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: SizedBox.expand(child: widget.child),
+  Widget build(BuildContext context) {
+    final assistantEnabled = ref.watch(
+      kvValueProvider(MoodiaryKVs.assistantEnabled),
+    );
+    return MetadataSplit(
+      metadata: _DetailsPane(
+        controller: widget.controller,
+        diary: widget.diary,
+        editing: widget.editing,
+        characterCount: widget.characterCount,
+        elapsed: widget.elapsed,
+        incoming: widget.incoming,
+        outgoing: widget.outgoing,
+        onNewPlace: widget.onNewPlace,
+        onPickTime: widget.onPickTime,
+        onPickDate: widget.onPickDate,
+        onPickCategory: widget.onPickCategory,
+        onAddTag: widget.onAddTag,
+        onChangeMood: widget.onChangeMood,
+        onChangeWeather: widget.onChangeWeather,
+        onClearWeather: widget.onClearWeather,
+        onPickPlace: widget.onPickPlace,
+        onClearPosition: widget.onClearPosition,
+      ),
+      child: ColoredBox(
+        color: context.theme.colors.background,
+        child: CallbackShortcuts(
+          bindings: {
+            if (widget.editing)
+              MKeys.primary(
+                LogicalKeyboardKey.keyP,
+                shift: true,
+                platform: context.theme.platform,
+              ): () =>
+                  widget.controller.insertItem?.call(.gallery),
+            if (widget.lastSavedAt != null)
+              MKeys.primary(
+                LogicalKeyboardKey.keyE,
+                shift: true,
+                platform: context.theme.platform,
+              ): () =>
+                  _share(context),
+          },
+          child: ImageDropRegion(
+            onFiles: widget.editing && TickerMode.valuesOf(context).enabled
+                ? _insert
+                : null,
+            child: Column(
+              children: [
+                ValueListenableBuilder(
+                  valueListenable: widget.controller.focusTarget,
+                  builder: (context, target, _) => _EditorFormattingToolbar(
+                    controller: widget.controller,
+                    editing: widget.editing,
+                    writing: _writing(target),
+                    inserting: _writingBeforeInsert != null,
+                    onInsertOpen: _setInsertOpen,
+                    saveStatus: widget.saveStatus,
+                    lastSavedAt: widget.lastSavedAt,
+                    onShare: widget.lastSavedAt == null ? null : _share,
+                    onAsk: widget.lastSavedAt == null || !assistantEnabled
+                        ? null
+                        : () => AssistantConversationRoute(
+                            citedDiaryId: widget.diary?.id,
+                          ).push(context),
+                  ),
                 ),
-              ),
+                // No padding here: the editor insets its own scrolling content
+                // (16 / 12), which lines text up with the toolbar icons.
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 752),
+                      child: SizedBox.expand(child: widget.child),
+                    ),
+                  ),
+                ),
+                if (widget.editing)
+                  ValueListenableBuilder(
+                    valueListenable: widget.controller.focusTarget,
+                    builder: (context, target, _) {
+                      final fresh = widget.lastSavedAt == null;
+                      if (!fresh && !_writing(target)) {
+                        return const SizedBox.shrink();
+                      }
+                      return SizedBox(
+                        height: 32,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Row(
+                            spacing: 8,
+                            children: [
+                              Flexible(
+                                child: _WritingStats(
+                                  count: widget.characterCount,
+                                  elapsed: widget.elapsed,
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  fresh
+                                      ? context.l10n.desktop.draftFooter
+                                      : context.l10n.desktop.writingHint,
+                                  textAlign: TextAlign.end,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context
+                                      .theme
+                                      .typography
+                                      .bodySmall
+                                      .textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _WritingStats extends ConsumerWidget {
+  const _WritingStats({
+    this.count,
+    this.elapsed,
+    this.inspector = false,
+    this.fallback = 0,
+  });
+  final ValueListenable<int?>? count;
+  final ValueListenable<int>? elapsed;
+  final bool inspector;
+  final int fallback;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final words = ref.watch(kvValueProvider(MoodiaryKVs.showWordCount));
+    final time = ref.watch(kvValueProvider(MoodiaryKVs.showWritingTime));
+    final style = context.theme.typography.bodySmall.textMuted.tabular;
+    return ListenableBuilder(
+      listenable: Listenable.merge([count, elapsed]),
+      builder: (context, _) {
+        final t = context.l10n;
+        final minutes = (elapsed?.value ?? 0) ~/ 60;
+        final parts = [
+          if (words) t.diary.wordCount(count: count?.value ?? fallback),
+          if (time)
+            minutes == 0
+                ? t.desktop.writingShort
+                : t.desktop.writingMinutes(count: minutes),
+        ];
+        if (!inspector) {
+          return Text(
+            parts.join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          );
+        }
+        return Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 6,
+          children: [for (final item in parts) Text(item, style: style)],
+        );
+      },
+    );
+  }
 }
 
 class _EditorFormattingToolbar extends StatelessWidget {
@@ -220,16 +363,88 @@ class _EditorFormattingToolbar extends StatelessWidget {
     required this.editing,
     required this.saveStatus,
     required this.lastSavedAt,
-    required this.onInsertImage,
-    required this.onRecordAudio,
+    required this.writing,
+    required this.inserting,
+    required this.onInsertOpen,
+    required this.onShare,
+    required this.onAsk,
   });
 
   final MoodiaryEditorController controller;
   final bool editing;
   final String saveStatus;
   final DateTime? lastSavedAt;
-  final VoidCallback onInsertImage;
-  final VoidCallback onRecordAudio;
+  final bool writing;
+  final bool inserting;
+  final ValueChanged<bool> onInsertOpen;
+  final ValueChanged<BuildContext>? onShare;
+  final VoidCallback? onAsk;
+
+  Future<void> _insert(BuildContext anchor) async {
+    final t = anchor.l10n.editor.toolbar;
+    final platform = anchor.theme.platform;
+    MMenuEntry<InsertItem> item(InsertItem value) => MMenuEntry(
+      value: value,
+      icon: value.icon,
+      label: value == .gallery ? t.image : value.label(anchor),
+      trailingText: value == .diaryLink ? '[[' : null,
+      shortcut: switch (value) {
+        .gallery => MKeys.primary(
+          LogicalKeyboardKey.keyP,
+          shift: true,
+          platform: platform,
+        ),
+        .codeBlock => MKeys.primary(
+          LogicalKeyboardKey.keyC,
+          alt: true,
+          platform: platform,
+        ),
+        _ => null,
+      },
+    );
+    onInsertOpen(true);
+    try {
+      final picked = await MMenu.show<InsertItem>(
+        anchor,
+        entries: [
+          MMenuHeader(t.mediaAndFiles),
+          item(.gallery),
+          item(.video),
+          item(.record),
+          item(.audio),
+          item(.attachment),
+          const MMenuDivider(),
+          MMenuHeader(t.blocks),
+          item(.diaryLink),
+          if (!controller.state.value.inTable) item(.table),
+          item(.codeBlock),
+          item(.divider),
+        ],
+      );
+      if (picked != null && anchor.mounted) controller.insertItem?.call(picked);
+    } finally {
+      onInsertOpen(false);
+    }
+  }
+
+  Future<void> _paragraph(BuildContext anchor) async {
+    final t = anchor.l10n;
+    final level = await MMenu.show<int>(
+      anchor,
+      selected: controller.state.value.block.headingLevel ?? 0,
+      entries: [
+        MMenuEntry(value: 0, label: t.editor.toolbar.paragraph),
+        MMenuEntry(value: 1, label: t.desktop.heading1),
+        MMenuEntry(value: 2, label: t.desktop.heading2),
+      ],
+    );
+    if (level == null || !anchor.mounted) return;
+    if (level == 0) {
+      _exec(.setParagraph);
+    } else {
+      _exec(.setHeading, {'level': level});
+    }
+  }
 
   void _exec(EditorCommand command, [Map<String, Object?>? args]) {
     unawaited(controller.exec(command, args));
@@ -247,207 +462,284 @@ class _EditorFormattingToolbar extends StatelessWidget {
     final typography = theme.typography;
     final t = context.l10n;
     final toolbar = t.editor.toolbar;
-    final radius = BorderRadius.circular(MuiRadius.forHeight(24));
+    final radius = BorderRadius.circular(MuiRadius.forHeight(26));
 
     return ExcludeFocus(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            height: 40,
+            height: 44,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: ValueListenableBuilder<EditorState>(
-                valueListenable: controller.state,
-                builder: (context, state, _) {
-                  final marksEnabled = editing && !state.inCodeBlock;
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              child: LayoutBuilder(
+                builder: (context, box) => ValueListenableBuilder<EditorState>(
+                  valueListenable: controller.state,
+                  builder: (context, state, _) {
+                    final marksEnabled = editing && !state.inCodeBlock;
+                    // Next to the details pane the insert label gives way to
+                    // the save status instead of scrolling out of view.
+                    final compact = box.maxWidth < 600;
 
-                  Widget button({
-                    required String tooltip,
-                    required bool active,
-                    required VoidCallback? onPressed,
-                    required Widget child,
-                  }) {
-                    final fg = onPressed == null
-                        ? theme.disabledForeground
-                        : active
-                        ? colors.text
-                        : colors.textMuted;
-                    return MTooltip(
-                      message: tooltip,
-                      child: MInkWell(
-                        enabled: onPressed != null,
-                        onTap: onPressed,
-                        borderRadius: radius,
-                        backgroundColor: active
-                            ? colors.selected
-                            : MColors.transparent,
-                        hoverColor: active ? colors.selected : colors.fill,
-                        pressedColor: active
-                            ? colors.selected
-                            : colors.fillHover,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minWidth: 24,
-                            minHeight: 24,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            // Size to the 24 px control, not the 40 px bar.
-                            child: Center(
-                              heightFactor: 1,
-                              child: IconTheme.merge(
-                                data: IconThemeData(size: 16, color: fg),
-                                child: DefaultTextStyle(
-                                  style: typography.bodySmall.withColor(fg),
-                                  child: child,
+                    Widget button({
+                      required String tooltip,
+                      required bool active,
+                      required VoidCallback? onPressed,
+                      required Widget child,
+                    }) {
+                      final fg = onPressed == null
+                          ? theme.disabledForeground
+                          : active
+                          ? colors.text
+                          : colors.textMuted;
+                      return MTooltip(
+                        message: tooltip,
+                        child: MInkWell(
+                          enabled: onPressed != null,
+                          onTap: onPressed,
+                          borderRadius: radius,
+                          backgroundColor: active
+                              ? colors.selected
+                              : MColors.transparent,
+                          hoverColor: active ? colors.selected : colors.fill,
+                          pressedColor: active
+                              ? colors.selected
+                              : colors.fillHover,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 26,
+                              minHeight: 26,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              child: Center(
+                                heightFactor: 1,
+                                child: IconTheme.merge(
+                                  data: IconThemeData(size: 16, color: fg),
+                                  child: DefaultTextStyle(
+                                    style: typography.bodySmall.withColor(fg),
+                                    child: child,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  }
-
-                  Widget textMark(
-                    String glyph, {
-                    bool emphasized = false,
-                    FontStyle? fontStyle,
-                    TextDecoration? decoration,
-                  }) => Builder(
-                    builder: (context) {
-                      final role = emphasized
-                          ? typography.bodySmall.emphasized
-                          : typography.bodySmall;
-                      return Text(
-                        glyph,
-                        style: role
-                            .withColor(
-                              IconTheme.of(context).color ?? colors.textMuted,
-                            )
-                            .copyWith(
-                              height: 1,
-                              fontStyle: fontStyle,
-                              decoration: decoration,
-                            ),
                       );
-                    },
-                  );
+                    }
 
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 2,
-                            children: [
-                              button(
-                                tooltip: toolbar.bold,
-                                active: state.has(.bold),
-                                onPressed: marksEnabled
-                                    ? () => _exec(.toggleBold)
-                                    : null,
-                                child: textMark('B', emphasized: true),
+                    Widget textMark(
+                      String glyph, {
+                      bool emphasized = false,
+                      FontStyle? fontStyle,
+                      TextDecoration? decoration,
+                    }) => Builder(
+                      builder: (context) {
+                        final role = emphasized
+                            ? typography.bodySmall.emphasized
+                            : typography.bodySmall;
+                        return Text(
+                          glyph,
+                          style: role
+                              .withColor(
+                                IconTheme.of(context).color ?? colors.textMuted,
+                              )
+                              .copyWith(
+                                height: 1,
+                                fontStyle: fontStyle,
+                                decoration: decoration,
                               ),
-                              button(
-                                tooltip: toolbar.italic,
-                                active: state.has(.italic),
-                                onPressed: marksEnabled
-                                    ? () => _exec(.toggleItalic)
-                                    : null,
-                                child: textMark(
-                                  'I',
-                                  fontStyle: FontStyle.italic,
+                        );
+                      },
+                    );
+
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 2,
+                              children: [
+                                if (writing) ...[
+                                  button(
+                                    tooltip: toolbar.undo,
+                                    active: false,
+                                    onPressed: state.canUndo
+                                        ? () => _exec(.undo)
+                                        : null,
+                                    child: const Icon(LucideIcons.undo2),
+                                  ),
+                                  button(
+                                    tooltip: toolbar.redo,
+                                    active: false,
+                                    onPressed: state.canRedo
+                                        ? () => _exec(.redo)
+                                        : null,
+                                    child: const Icon(LucideIcons.redo2),
+                                  ),
+                                  _divider(),
+                                ],
+                                Builder(
+                                  builder: (anchor) => button(
+                                    tooltip: t.desktop.paragraphStyle,
+                                    active: false,
+                                    onPressed: editing
+                                        ? () => _paragraph(anchor)
+                                        : null,
+                                    child: Row(
+                                      spacing: 3,
+                                      children: [
+                                        Text(
+                                          state.block.headingLevel == null
+                                              ? toolbar.paragraph
+                                              : 'H${state.block.headingLevel}',
+                                        ),
+                                        const Icon(
+                                          LucideIcons.chevronDown,
+                                          size: 12,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
-                              ),
-                              button(
-                                tooltip: toolbar.underline,
-                                active: state.has(.underline),
-                                onPressed: marksEnabled
-                                    ? () => _exec(.toggleUnderline)
-                                    : null,
-                                child: textMark(
-                                  'U',
-                                  decoration: TextDecoration.underline,
+                                _divider(),
+                                button(
+                                  tooltip: toolbar.bold,
+                                  active: state.has(.bold),
+                                  onPressed: marksEnabled
+                                      ? () => _exec(.toggleBold)
+                                      : null,
+                                  child: textMark('B', emphasized: true),
                                 ),
-                              ),
-                              _divider(),
-                              button(
-                                tooltip: t.desktop.heading1,
-                                active: state.block == .heading1,
-                                onPressed: editing
-                                    ? () => state.block == .heading1
-                                          ? _exec(.setParagraph)
-                                          : _exec(.setHeading, {'level': 1})
-                                    : null,
-                                child: textMark('H1', emphasized: true),
-                              ),
-                              button(
-                                tooltip: t.desktop.heading2,
-                                active: state.block == .heading2,
-                                onPressed: editing
-                                    ? () => state.block == .heading2
-                                          ? _exec(.setParagraph)
-                                          : _exec(.setHeading, {'level': 2})
-                                    : null,
-                                child: textMark('H2', emphasized: true),
-                              ),
-                              button(
-                                tooltip: toolbar.bulletList,
-                                active: state.list == .bullet,
-                                onPressed: editing
-                                    ? () => _exec(.toggleBulletList)
-                                    : null,
-                                child: const Icon(LucideIcons.list),
-                              ),
-                              button(
-                                tooltip: toolbar.task,
-                                active: state.list == .task,
-                                onPressed: editing
-                                    ? () => _exec(.toggleTaskList)
-                                    : null,
-                                child: const Icon(LucideIcons.listTodo),
-                              ),
-                              button(
-                                tooltip: toolbar.quote,
-                                active: state.block == .blockquote,
-                                onPressed: editing
-                                    ? () => _exec(.toggleBlockquote)
-                                    : null,
-                                child: const Icon(LucideIcons.textQuote),
-                              ),
-                              _divider(),
-                              button(
-                                tooltip: toolbar.image,
-                                active: false,
-                                onPressed: editing ? onInsertImage : null,
-                                child: const Icon(LucideIcons.image),
-                              ),
-                              button(
-                                tooltip: toolbar.record,
-                                active: false,
-                                onPressed: editing ? onRecordAudio : null,
-                                child: const Icon(LucideIcons.mic),
-                              ),
-                            ],
+                                button(
+                                  tooltip: toolbar.italic,
+                                  active: state.has(.italic),
+                                  onPressed: marksEnabled
+                                      ? () => _exec(.toggleItalic)
+                                      : null,
+                                  child: textMark(
+                                    'I',
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                ),
+                                button(
+                                  tooltip: toolbar.underline,
+                                  active: state.has(.underline),
+                                  onPressed: marksEnabled
+                                      ? () => _exec(.toggleUnderline)
+                                      : null,
+                                  child: textMark(
+                                    'U',
+                                    decoration: TextDecoration.underline,
+                                  ),
+                                ),
+                                if (writing) ...[
+                                  button(
+                                    tooltip: toolbar.strike,
+                                    active: state.has(.strike),
+                                    onPressed: marksEnabled
+                                        ? () => _exec(.toggleStrike)
+                                        : null,
+                                    child: textMark(
+                                      'S',
+                                      decoration: TextDecoration.lineThrough,
+                                    ),
+                                  ),
+                                  button(
+                                    tooltip: toolbar.highlight,
+                                    active: state.has(.highlight),
+                                    onPressed: marksEnabled
+                                        ? () => _exec(.toggleHighlight)
+                                        : null,
+                                    child: const Icon(LucideIcons.highlighter),
+                                  ),
+                                ],
+                                _divider(),
+                                button(
+                                  tooltip: toolbar.bulletList,
+                                  active: state.list == .bullet,
+                                  onPressed: editing
+                                      ? () => _exec(.toggleBulletList)
+                                      : null,
+                                  child: const Icon(LucideIcons.list),
+                                ),
+                                button(
+                                  tooltip: toolbar.task,
+                                  active: state.list == .task,
+                                  onPressed: editing
+                                      ? () => _exec(.toggleTaskList)
+                                      : null,
+                                  child: const Icon(LucideIcons.listTodo),
+                                ),
+                                button(
+                                  tooltip: toolbar.quote,
+                                  active: state.block == .blockquote,
+                                  onPressed: editing
+                                      ? () => _exec(.toggleBlockquote)
+                                      : null,
+                                  child: const Icon(LucideIcons.textQuote),
+                                ),
+                                _divider(),
+                                Builder(
+                                  builder: (anchor) => button(
+                                    tooltip: toolbar.insert,
+                                    active: inserting,
+                                    onPressed: editing
+                                        ? () => _insert(anchor)
+                                        : null,
+                                    child: Row(
+                                      spacing: 4,
+                                      children: [
+                                        const Icon(LucideIcons.plus, size: 14),
+                                        if (!compact) Text(toolbar.insert),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      _SaveStatusLabel(
-                        status: saveStatus,
-                        savedAt: lastSavedAt,
-                      ),
-                    ],
-                  );
-                },
+                        const SizedBox(width: 8),
+                        _SaveStatusLabel(
+                          status: saveStatus,
+                          savedAt: lastSavedAt,
+                          compact: compact,
+                        ),
+                        if (onShare != null) ...[
+                          button(
+                            tooltip: toolbar.find,
+                            active: false,
+                            onPressed: controller.openSearch,
+                            child: const Icon(LucideIcons.search),
+                          ),
+                          if (!writing && onAsk != null)
+                            button(
+                              tooltip: t.diary.askAssistant,
+                              active: false,
+                              onPressed: onAsk,
+                              child: const Icon(LucideIcons.botMessageSquare),
+                            ),
+                          Builder(
+                            builder: (anchor) => button(
+                              tooltip: t.desktop.exportDiary,
+                              active: false,
+                              onPressed: () => onShare!(anchor),
+                              child: const Icon(LucideIcons.share),
+                            ),
+                          ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),
-          const MDivider(),
         ],
       ),
     );
@@ -455,10 +747,17 @@ class _EditorFormattingToolbar extends StatelessWidget {
 }
 
 class _SaveStatusLabel extends StatelessWidget {
-  const _SaveStatusLabel({required this.status, required this.savedAt});
+  const _SaveStatusLabel({
+    required this.status,
+    required this.savedAt,
+    this.compact = false,
+  });
 
   final String status;
   final DateTime? savedAt;
+
+  /// Shows a saved state as a check with the time in its tooltip.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -478,11 +777,20 @@ class _SaveStatusLabel extends StatelessWidget {
         return Text(t.diary.unsaved, style: typography.bodySmall.dangerText);
       default:
         final at = savedAt;
-        if (at == null) return const SizedBox.shrink();
-        return Text(
-          t.desktop.savedAt(time: formatDesktopClock(at)),
-          style: typography.bodySmall.textMuted.tabular,
-        );
+        final label = at == null
+            ? t.diary.autoSaved
+            : t.desktop.savedAt(time: formatDesktopClock(at));
+        if (compact) {
+          return MTooltip(
+            message: label,
+            child: Icon(
+              LucideIcons.circleCheck,
+              size: 14,
+              color: context.theme.colors.textMuted,
+            ),
+          );
+        }
+        return Text(label, style: typography.bodySmall.textMuted.tabular);
     }
   }
 }
@@ -513,11 +821,34 @@ class MetadataSplit extends ConsumerWidget {
 
 typedef _AttachmentEntry = ({String kind, String name});
 
+class DesktopCategoryMark extends StatelessWidget {
+  const DesktopCategoryMark(this.category, {super.key, this.size = 8});
+  final Category category;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: categoryColorOf(id: category.id, colorValue: category.color),
+      borderRadius: BorderRadius.circular(2),
+    ),
+  );
+}
+
 class _DetailsPane extends ConsumerWidget {
+  final MoodiaryEditorController controller;
   const _DetailsPane({
+    required this.controller,
     required this.diary,
     required this.editing,
     this.characterCount,
+    this.elapsed,
+    this.incoming = 0,
+    this.outgoing = 0,
+    this.onNewPlace,
+    this.onPickTime,
     this.onPickDate,
     this.onPickCategory,
     this.onAddTag,
@@ -531,6 +862,10 @@ class _DetailsPane extends ConsumerWidget {
   final Diary? diary;
   final bool editing;
   final ValueListenable<int?>? characterCount;
+  final ValueListenable<int>? elapsed;
+  final int incoming, outgoing;
+  final VoidCallback? onNewPlace;
+  final ValueChanged<BuildContext>? onPickTime;
   final ValueChanged<BuildContext>? onPickDate;
   final VoidCallback? onPickCategory;
   final VoidCallback? onAddTag;
@@ -539,32 +874,6 @@ class _DetailsPane extends ConsumerWidget {
   final VoidCallback? onClearWeather;
   final ValueChanged<String>? onPickPlace;
   final VoidCallback? onClearPosition;
-
-  Future<void> _pickMood(BuildContext anchor, Diary d) async {
-    final t = anchor.l10n;
-    const clearValue = '__clear__';
-    final picked = await MMenu.show<Object?>(
-      anchor,
-      alignEnd: true,
-      selected: d.mood,
-      entries: [
-        for (final mood in DiaryMood.values)
-          MMenuEntry<Object?>(value: mood, label: mood.label(anchor)),
-        if (d.mood != null) ...[
-          const MMenuDivider(),
-          MMenuEntry<Object?>(
-            value: clearValue,
-            label: t.editor.meta.moodClear,
-          ),
-        ],
-      ],
-    );
-    if (picked == clearValue) {
-      onChangeMood?.call(null);
-    } else if (picked is DiaryMood) {
-      onChangeMood?.call(picked);
-    }
-  }
 
   Future<void> _pickWeather(BuildContext anchor, Diary d) async {
     final t = anchor.l10n;
@@ -596,6 +905,7 @@ class _DetailsPane extends ConsumerWidget {
   ) async {
     final t = anchor.l10n;
     const clearValue = '__clear__';
+    const createValue = '__new__';
     final picked = await MMenu.show<String>(
       anchor,
       alignEnd: true,
@@ -603,6 +913,8 @@ class _DetailsPane extends ConsumerWidget {
       entries: [
         for (final place in places)
           MMenuEntry<String>(value: place.id, label: place.name),
+        if (onNewPlace != null)
+          MMenuEntry(value: createValue, label: t.desktop.addPlace),
         if (d.placeId != null) ...[
           const MMenuDivider(),
           MMenuEntry<String>(value: clearValue, label: t.diary.positionClear),
@@ -611,6 +923,8 @@ class _DetailsPane extends ConsumerWidget {
     );
     if (picked == clearValue) {
       onClearPosition?.call();
+    } else if (picked == createValue) {
+      onNewPlace?.call();
     } else if (picked != null) {
       onPickPlace?.call(picked);
     }
@@ -651,16 +965,17 @@ class _DetailsPane extends ConsumerWidget {
           hoverColor: colors.fill,
           pressedColor: colors.fillHover,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 32),
+            constraints: const BoxConstraints(minHeight: 36),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   SizedBox(
-                    width: 48,
-                    child: Text(label, style: typography.bodyMedium.textMuted),
+                    width: 40,
+                    child: Text(label, style: typography.bodySmall.textMuted),
                   ),
+                  const SizedBox(width: 8),
                   Expanded(child: value),
                 ],
               ),
@@ -670,22 +985,17 @@ class _DetailsPane extends ConsumerWidget {
       );
     }
 
-    Widget emptyDash() => Text('—', style: typography.bodyMedium.textMuted);
-
-    final fallbackWords = d.contentText.replaceAll(RegExp(r'\s+'), '').length;
-    Widget wordCountText(int count) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      child: Text(
-        t.diary.wordCount(count: count),
-        style: typography.bodySmall.textMuted.tabular,
-      ),
+    Widget unset(String text) =>
+        Text(text, style: typography.bodyMedium.textMuted);
+    const line = Padding(
+      padding: EdgeInsets.symmetric(vertical: 10),
+      child: MListDivider(),
     );
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: 40,
+          height: 48,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Align(
@@ -702,65 +1012,55 @@ class _DetailsPane extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 16,
               children: [
+                _MoodRow(
+                  mood: d.mood,
+                  onChanged: editing ? onChangeMood : null,
+                ),
+                line,
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    row(
-                      label: t.editor.meta.mood,
-                      onTap: onChangeMood == null
-                          ? null
-                          : (a) => unawaited(_pickMood(a, d)),
-                      value: d.mood == null
-                          ? emptyDash()
-                          : Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 6,
-                              children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: d.mood!.colorOf(context),
-                                  ),
-                                ),
-                                Flexible(
-                                  child: Text(
-                                    d.mood!.label(context),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: typography.bodyMedium.text,
-                                  ),
-                                ),
-                              ],
-                            ),
-                    ),
                     row(
                       label: t.editor.meta.weather,
                       onTap: onChangeWeather == null
                           ? null
                           : (a) => unawaited(_pickWeather(a, d)),
                       value: d.weather == null
-                          ? emptyDash()
-                          : Text(
-                              d.weather!.displayText,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: typography.bodyMedium.text,
+                          ? unset(t.desktop.pickWeather)
+                          : Row(
+                              spacing: 6,
+                              children: [
+                                Icon(
+                                  qweatherIcon(d.weather!.icon),
+                                  size: 14,
+                                  color: colors.textMuted,
+                                ),
+                                Flexible(
+                                  child: Text(
+                                    d.weather!.temp?.isNotEmpty == true
+                                        ? '${d.weather!.displayText}C'
+                                        : d.weather!.text,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: typography.bodyMedium.text.tabular,
+                                  ),
+                                ),
+                              ],
                             ),
                     ),
                     row(
                       label: t.diary.mapPlaces,
                       onTap:
                           onPickPlace == null ||
-                              (references.places.isEmpty && d.placeId == null)
+                              (references.places.isEmpty &&
+                                  d.placeId == null &&
+                                  onNewPlace == null)
                           ? null
                           : (a) =>
                                 unawaited(_pickPlace(a, d, references.places)),
                       value: references.place == null
-                          ? emptyDash()
+                          ? unset(t.desktop.addPlace)
                           : Text(
                               references.place!.name,
                               maxLines: 1,
@@ -774,65 +1074,64 @@ class _DetailsPane extends ConsumerWidget {
                           ? null
                           : (_) => onPickCategory!(),
                       value: references.category == null
-                          ? emptyDash()
-                          : Text(
-                              references.category!.categoryName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: typography.bodyMedium.text,
+                          ? unset(t.editor.noCategory)
+                          : Row(
+                              spacing: 6,
+                              children: [
+                                DesktopCategoryMark(references.category!),
+                                Flexible(
+                                  child: Text(
+                                    references.category!.categoryName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: typography.bodyMedium.text,
+                                  ),
+                                ),
+                              ],
                             ),
                     ),
                     row(
                       label: t.diary.tags,
                       onTap: onAddTag == null ? null : (_) => onAddTag!(),
                       value: tags.isEmpty
-                          ? emptyDash()
+                          ? unset(t.editor.meta.addTag)
                           : Wrap(
                               spacing: 6,
                               runSpacing: 4,
                               children: [
                                 for (final tag in tags)
-                                  DecoratedBox(
-                                    decoration: MuiShape.decoration(
-                                      color: colors.fill,
-                                      borderRadius: BorderRadius.circular(
-                                        MuiRadius.forHeight(20),
-                                      ),
-                                    ),
-                                    child: SizedBox(
-                                      height: 20,
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                        ),
-                                        child: Center(
-                                          widthFactor: 1,
-                                          child: Text(
-                                            tag.name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style:
-                                                typography.labelSmall.textMuted,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
+                                  MTag(label: '#${tag.name}'),
                               ],
                             ),
                     ),
                     row(
                       label: t.desktop.dateLabel,
                       onTap: onPickDate,
-                      value: Text(
-                        formatDesktopDateTime(context, d.time),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: typography.bodyMedium.text,
+                      value: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              formatDesktopDateTime(context, d.time),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: typography.bodyMedium.text.tabular,
+                            ),
+                          ),
+                          if (editing && onPickTime != null)
+                            Builder(
+                              builder: (anchor) => MIconButton(
+                                diameter: 22,
+                                icon: const Icon(LucideIcons.clock, size: 14),
+                                tooltip: t.diary.graphColorByTime,
+                                onPressed: () => onPickTime!(anchor),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],
                 ),
+                line,
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 8,
@@ -854,34 +1153,228 @@ class _DetailsPane extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    if (attachments.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          t.desktop.attachmentHint,
+                          style: typography.bodySmall.textMuted,
+                        ),
+                      ),
                     if (attachments.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: _AttachmentGrid(
+                          controller: controller,
                           attachments: attachments,
                           allImages: d.imageName,
                         ),
                       ),
                   ],
                 ),
+                if (incoming + outgoing > 0) ...[
+                  line,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                t.desktop.related,
+                                style: typography.bodySmall.textMuted,
+                              ),
+                            ),
+                            MButton(
+                              size: .sm,
+                              variant: .plain,
+                              label: t.diary.graphLocal,
+                              onPressed: () =>
+                                  DiaryGraphRoute(diaryId: d.id).push(context),
+                            ),
+                          ],
+                        ),
+                        Wrap(
+                          spacing: 16,
+                          children: [
+                            for (final (icon, text) in [
+                              (
+                                LucideIcons.arrowUpRight,
+                                '$outgoing ${t.diary.graphOutgoing}',
+                              ),
+                              (
+                                LucideIcons.cornerDownLeft,
+                                '$incoming ${t.diary.graphIncoming}',
+                              ),
+                            ])
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 4,
+                                children: [
+                                  Icon(icon, size: 14, color: colors.textMuted),
+                                  Text(
+                                    text,
+                                    style:
+                                        typography.bodySmall.textMuted.tabular,
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
         ),
-        if (characterCount case final listenable?)
-          ValueListenableBuilder<int?>(
-            valueListenable: listenable,
-            builder: (_, count, _) => wordCountText(count ?? fallbackWords),
-          )
-        else
-          wordCountText(fallbackWords),
+        const MListDivider(indent: 16),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: _WritingStats(
+            inspector: true,
+            count: characterCount,
+            elapsed: elapsed,
+            fallback: d.contentText.replaceAll(RegExp(r'\s+'), '').length,
+          ),
+        ),
       ],
     );
   }
 }
 
+class _MoodRow extends StatefulWidget {
+  const _MoodRow({required this.mood, required this.onChanged});
+  final DiaryMood? mood;
+  final ValueChanged<DiaryMood?>? onChanged;
+  @override
+  State<_MoodRow> createState() => _MoodRowState();
+}
+
+class _MoodRowState extends State<_MoodRow> {
+  bool open = false;
+  Future<void> _pick() async {
+    setState(() => open = true);
+    final result = await MPopover.show<({DiaryMood? mood})>(
+      context,
+      anchor: .widget(context),
+      side: true,
+      builder: (context) {
+        final theme = context.theme;
+        final colors = theme.colors;
+        return SizedBox(
+          width: 296,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  spacing: 2,
+                  children: [
+                    for (final mood in DiaryMood.values)
+                      Expanded(
+                        child: Semantics(
+                          selected: widget.mood == mood,
+                          child: MInkWell(
+                            borderRadius: BorderRadius.circular(
+                              MuiRadius.forHeight(32),
+                            ),
+                            onTap: () => Navigator.pop(context, (mood: mood)),
+                            backgroundColor: mood == widget.mood
+                                ? colors.selected
+                                : MColors.transparent,
+                            hoverColor: colors.fillHover,
+                            pressedColor: colors.fillPressed,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Column(
+                                spacing: 5,
+                                children: [
+                                  MoodGlyph(mood: mood, size: 24),
+                                  Text(
+                                    mood.label(context),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.typography.bodySmall.textMuted,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                if (widget.mood != null) ...[
+                  const MDivider(),
+                  MButton(
+                    variant: .plain,
+                    label: context.l10n.desktop.clearMood,
+                    onPressed: () => Navigator.pop(context, (mood: null)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted) return;
+    setState(() => open = false);
+    if (result != null) widget.onChanged?.call(result.mood);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final colors = theme.colors;
+    return MInkWell(
+      onTap: widget.onChanged == null ? null : _pick,
+      borderRadius: theme.containerBorderRadius(.group),
+      backgroundColor: open ? colors.selected : MColors.transparent,
+      hoverColor: colors.fill,
+      pressedColor: colors.fillHover,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          spacing: 12,
+          children: [
+            MoodGlyph(mood: widget.mood, size: 28),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.l10n.editor.meta.mood,
+                    style: theme.typography.bodySmall.textMuted,
+                  ),
+                  Text(
+                    widget.mood?.label(context) ??
+                        context.l10n.common.moodUnset,
+                    style: theme.typography.bodyMedium.emphasized.text,
+                  ),
+                ],
+              ),
+            ),
+            Icon(LucideIcons.chevronDown, size: 14, color: colors.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _AttachmentGrid extends StatelessWidget {
-  const _AttachmentGrid({required this.attachments, required this.allImages});
+  final MoodiaryEditorController controller;
+  const _AttachmentGrid({
+    required this.controller,
+    required this.attachments,
+    required this.allImages,
+  });
 
   final List<_AttachmentEntry> attachments;
   final List<String> allImages;
@@ -889,7 +1382,7 @@ class _AttachmentGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
-    final radius = BorderRadius.circular(MuiRadius.forHeight(32));
+    final radius = context.theme.containerBorderRadius(.group);
 
     return GridView.builder(
       shrinkWrap: true,
@@ -959,7 +1452,30 @@ class _AttachmentGrid extends StatelessWidget {
               ],
             );
           case 'audio':
-            content = Icon(LucideIcons.mic, size: 16, color: colors.textMuted);
+            onTap = () => controller.scrollToAudio(item.name);
+            content = ValueListenableBuilder(
+              valueListenable: controller.audioDurations,
+              builder: (context, durations, _) {
+                final duration = durations[item.name];
+                return Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 4,
+                  children: [
+                    Icon(LucideIcons.mic, size: 16, color: colors.textMuted),
+                    if (duration != null)
+                      Text(
+                        '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}',
+                        style: context
+                            .theme
+                            .typography
+                            .bodySmall
+                            .textMuted
+                            .tabular,
+                      ),
+                  ],
+                );
+              },
+            );
           default:
             onTap = () => unawaited(AttachmentLauncher.open(item.name));
             content = Icon(
@@ -972,15 +1488,12 @@ class _AttachmentGrid extends StatelessWidget {
         return MInkWell(
           onTap: onTap,
           borderRadius: radius,
-          backgroundColor: colors.fill,
-          hoverColor: colors.fillHover,
+          backgroundColor: colors.fillSubtle,
+          hoverColor: colors.fill,
           pressedColor: colors.fillPressed,
           child: MClip(
             borderRadius: radius,
-            child: ColoredBox(
-              color: colors.fill,
-              child: Center(child: content),
-            ),
+            child: SizedBox.expand(child: content),
           ),
         );
       },

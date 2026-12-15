@@ -27,6 +27,10 @@ typedef DiaryPaneData = ({
   String saveStatus,
   DateTime? lastSavedAt,
   ValueListenable<int?> characterCount,
+  ValueListenable<int> elapsed,
+  int incoming,
+  int outgoing,
+  VoidCallback onNewPlace,
   ValueChanged<BuildContext>? onPickDate,
   ValueChanged<BuildContext>? onPickTime,
   VoidCallback? onPickCategory,
@@ -693,6 +697,10 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
             _lastSavedAt ??
             (_notifier.isPersisted ? diary?.lastModified : null),
         characterCount: _characterCount,
+        elapsed: _elapsed,
+        incoming: _inLinks.length,
+        outgoing: _outLinks.length,
+        onNewPlace: _onNewPlace,
         onPickDate: diary == null ? null : (a) => _onPickDate(diary, a),
         onPickTime: diary == null ? null : (a) => _onPickTime(diary, a),
         onPickCategory: diary == null ? null : () => _onPickCategory(diary),
@@ -985,7 +993,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   }
 
   Widget _buildBody(Diary diary, {bool desktopPane = false}) {
-    if (_mode == .read) _ensureLinksLoaded(diary.id);
+    if (_mode == .read || desktopPane) _ensureLinksLoaded(diary.id);
     if ((_mode == .edit || desktopPane) &&
         !_statusBarMounted &&
         _characterCount.value == null &&

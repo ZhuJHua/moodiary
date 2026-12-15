@@ -677,17 +677,17 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String get help => 'Help';
 	@override String get cut => 'Cut';
 	@override String get paste => 'Paste';
-	@override String get recycleDiary => 'Move to Recycle Bin';
+	@override String get recycleDiary => 'Move to trash';
 	@override String get preferences => 'Settings…';
 	@override String get showList => 'Show diary list';
-	@override String get searchPlaceholder => 'Search diaries, tags, places';
+	@override String get searchPlaceholder => 'Search diaries';
 	@override String get syncing => 'Syncing…';
 	@override String get syncOff => 'Sync off';
 	@override String get detailsPane => 'Details pane';
 	@override String get detailsTitle => 'Details';
 	@override String get sortAndFilter => 'Sort and filter';
 	@override String get copyText => 'Copy Text';
-	@override String get exportDiary => 'Export…';
+	@override String get exportDiary => 'Export and share…';
 	@override String get heading1 => 'Heading 1';
 	@override String get heading2 => 'Heading 2';
 	@override String savedAt({required Object time}) => 'Saved ${time}';
@@ -738,6 +738,34 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String get lockTitle => 'Moodiary is locked';
 	@override String lockReasonIdle({required Object minutes}) => 'Locked after ${minutes} min of inactivity. Enter passcode to continue.';
 	@override String get lockReasonLaunch => 'Enter passcode to continue';
+	@override String lockHint({required Object key}) => 'Type 4 digits · ${key} to delete';
+	@override String get view => 'View';
+	@override String get compactList => 'Compact list';
+	@override String get photoCards => 'Photo cards';
+	@override String get group => 'Grouping';
+	@override String get groupMonth => 'Group by month';
+	@override String get ungroup => 'No grouping';
+	@override String get multiSelect => 'Select multiple';
+	@override String get clear => 'Clear';
+	@override String filterEmpty({required Object name}) => 'There are no entries in “${name}”. Clear the filter or create an entry.';
+	@override String get copyLink => 'Copy diary link';
+	@override String get moveCategory => 'Move to category';
+	@override String get draftTitle => 'New diary';
+	@override String get draftWaiting => 'Waiting for content…';
+	@override String get draftHint => 'Start writing. The first line is the title. Type [[ to link another entry…';
+	@override String get draftFooter => 'Drop images to save · Autosave starts as you type';
+	@override String get writingHint => 'Drop images to insert · Type [[ to link an entry';
+	@override String get writingShort => 'Writing for less than a minute';
+	@override String get paragraphStyle => 'Paragraph and headings';
+	@override String get pickWeather => 'Choose weather';
+	@override String get addPlace => 'Add a place';
+	@override String get clearMood => 'Clear mood';
+	@override String get attachmentHint => 'Images, audio and files inserted in the entry appear here.';
+	@override String get related => 'Related entries';
+	@override String writingMinutes({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Writing for 1 minute',
+		other: 'Writing for ${count} minutes',
+	);
 }
 
 // Path: diary

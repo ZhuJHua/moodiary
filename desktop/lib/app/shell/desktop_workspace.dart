@@ -279,7 +279,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                           if (!hideSearchAndDetails)
                             MIconButton(
                               icon: const Icon(LucideIcons.panelRight),
-                              tone: detailsActive ? .tonal : .plain,
+                              tone: detailsActive ? .selected : .plain,
                               foregroundColor: colors.text,
                               tooltip: t.desktop.detailsPane,
                               shortcut: MKeys.primary(

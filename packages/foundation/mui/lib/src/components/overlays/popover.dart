@@ -67,10 +67,12 @@ class MPopover extends StatelessWidget {
     required WidgetBuilder builder,
     bool barrierDismissible = true,
     bool rootNavigator = false,
+    bool side = false,
     AnimationStyle? animationStyle,
   }) => showPopoverRoute<T>(
     context,
     anchor: anchor,
+    side: side,
     barrierDismissible: barrierDismissible,
     rootNavigator: rootNavigator,
     animationStyle: animationStyle,

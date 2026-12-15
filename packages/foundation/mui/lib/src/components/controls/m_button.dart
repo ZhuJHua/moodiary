@@ -120,7 +120,7 @@ enum MIconButtonShape { circle, square }
 
 enum MIconButtonSize { sm, md }
 
-enum MIconButtonTone { plain, filled, tonal, overlay }
+enum MIconButtonTone { plain, filled, tonal, overlay, selected }
 
 class MIconButton extends StatelessWidget {
   const MIconButton({
@@ -162,6 +162,12 @@ class MIconButton extends StatelessWidget {
             ? MIconButtonShape.square
             : MIconButtonShape.circle);
     final (fill, hover, pressed, ink) = switch (tone) {
+      .selected => (
+        colors.selected,
+        colors.selected,
+        colors.fillPressed,
+        colors.text,
+      ),
       .filled => (
         colors.accent,
         colors.accentHover,

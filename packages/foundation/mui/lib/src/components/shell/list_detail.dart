@@ -161,14 +161,23 @@ class MListDetail extends StatefulWidget {
     required this.list,
     required this.detail,
     this.listWidth,
+    this.defaultListWidth,
+    this.maxListWidth = double.infinity,
     this.minDetailWidth = _defaultMinDetailWidth,
     this.onListWidthChanged,
     this.onNeedsCompact,
     this.singlePane = MSinglePane.list,
-  }) : assert(minDetailWidth >= 0);
+  }) : assert(minDetailWidth >= 0),
+       assert(maxListWidth >= _minListWidth),
+       assert(
+         defaultListWidth == null ||
+             (defaultListWidth >= _minListWidth &&
+                 defaultListWidth <= maxListWidth),
+       );
   final Widget list;
   final Widget detail;
-  final double? listWidth;
+  final double? listWidth, defaultListWidth;
+  final double maxListWidth;
   final double minDetailWidth;
   final ValueChanged<double>? onListWidthChanged;
   final VoidCallback? onNeedsCompact;
@@ -190,13 +199,18 @@ class _MListDetailState extends State<MListDetail> {
 
   @override
   Widget build(BuildContext context) {
-    final defaultWidth = MWindowClass.of(context).isAtLeast(MWindowClass.large)
-        ? 360.0
-        : 320.0;
+    final defaultWidth =
+        widget.defaultListWidth ??
+        (MWindowClass.of(context).isAtLeast(MWindowClass.large)
+            ? 360.0
+            : 320.0);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maximum = constraints.maxWidth - widget.minDetailWidth;
+        final maximum = (constraints.maxWidth - widget.minDetailWidth).clamp(
+          0.0,
+          widget.maxListWidth,
+        );
         final fits = MListDetail.fitsWidth(
           constraints.maxWidth,
           minDetailWidth: widget.minDetailWidth,

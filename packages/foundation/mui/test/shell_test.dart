@@ -180,6 +180,29 @@ void main() {
   });
 
   group('MListDetail and MSplitter', () {
+    testWidgets('list width respects a custom maximum and reset width', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MuiTestApp(
+          density: MuiDensity.pointer(),
+          home: MListDetail(
+            list: _list,
+            detail: _detail,
+            listWidth: 420,
+            maxListWidth: 380,
+            defaultListWidth: 300,
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byKey(_list.key!)).width, 380);
+      final splitter = find.byType(MSplitter);
+      await tester.tap(splitter);
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tap(splitter);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byKey(_list.key!)).width, 300);
+    });
     testWidgets('adapts between dual-pane and single-pane layouts', (
       tester,
     ) async {
