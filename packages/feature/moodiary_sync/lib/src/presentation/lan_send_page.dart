@@ -9,7 +9,6 @@ import 'package:moodiary_sync/src/data/lan/lan_sender.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
 import 'package:moodiary_sync/src/presentation/widget/lan_widgets.dart';
-import 'package:mui/mui.dart';
 
 import '../data/sync_cancellation_token.dart';
 
@@ -90,6 +89,17 @@ class _LanSendPageState extends ConsumerState<LanSendPage> {
       _result = null;
       _error = null;
     });
+    final finish = TransferScope.begin(
+      context,
+      .send,
+      progress: () {
+        final p = _progress;
+        if (p == null) return null;
+        return p.total == null
+            ? lanFmtBytes(p.sent)
+            : '${lanFmtBytes(p.sent)} / ${lanFmtBytes(p.total!)}';
+      },
+    );
     try {
       final archive = ref.read(localArchiveProvider);
       final result =
@@ -117,6 +127,7 @@ class _LanSendPageState extends ConsumerState<LanSendPage> {
       if (!mounted) return;
       setState(() => _error = e.toString());
     } finally {
+      finish?.call();
       if (mounted) setState(() => _running = false);
     }
   }

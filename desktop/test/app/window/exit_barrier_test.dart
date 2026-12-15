@@ -10,6 +10,103 @@ import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
 void main() {
+  testWidgets('flush indicator waits 300 ms and leaves on completion', (
+    tester,
+  ) async {
+    final pending = Completer<bool>();
+    final barrier = ExitBarrier(flush: () => pending.future, reveal: () {})
+      ..navigatorKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MuiTestApp(
+          density: const MuiDensity.pointer(),
+          navigatorKey: barrier.navigatorKey,
+          home: const SizedBox.expand(),
+        ),
+      ),
+    );
+    final result = barrier.request();
+    await tester.pump(const Duration(milliseconds: 299));
+    expect(find.text(l10n.desktop.savingChanges), findsNothing);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+    expect(find.text(l10n.desktop.savingChanges), findsOneWidget);
+    pending.complete(true);
+    await tester.pumpAndSettle();
+    expect(await result, ExitDecision.saved);
+    expect(find.text(l10n.desktop.savingChanges), findsNothing);
+  });
+
+  testWidgets('Windows task dialogs cover blocking work and cancel safely', (
+    tester,
+  ) async {
+    var saved = true;
+    final barrier = ExitBarrier(flush: () async => saved, reveal: () {})
+      ..navigatorKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MuiTestApp(
+          platform: .windows,
+          density: const MuiDensity.pointer(),
+          navigatorKey: barrier.navigatorKey,
+          navigatorObservers: [
+            MBlockingTaskObserver(coversTasks: barrier.coversTasks),
+          ],
+          home: const SizedBox.expand(),
+        ),
+      ),
+    );
+    final t = l10n.desktop;
+    Future<void> check(String title, String confirm, String cancel) async {
+      final decision = barrier.request();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(title), findsOneWidget);
+      expect(
+        tester.getCenter(find.text(confirm)).dx,
+        lessThan(tester.getCenter(find.text(cancel)).dx),
+      );
+      await tester.tap(find.text(cancel));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(await decision, ExitDecision.cancel);
+      expect(barrier.blocked.value, isFalse);
+    }
+
+    final finish = barrier.register(.backup);
+    final task = MBlockingTask.run(
+      barrier.navigatorKey!.currentState!.overlay!.context,
+      label: 'Packing',
+    );
+    await tester.pump();
+    await check(t.exitExport, t.cancelQuit, t.continueExport);
+    expect(find.text('Packing'), findsOneWidget);
+    finish();
+    final done = task.done();
+    await tester.pumpAndSettle();
+    await done;
+    final received = barrier.register(.receive, progress: () => '1 / 2 MB');
+    await check(t.exitLan, t.interruptQuit, t.wait);
+    barrier.syncBackend = () => 'WebDAV';
+    saved = false;
+    await check(t.exitTasks, t.quitAnyway, t.stay);
+    saved = true;
+    received();
+    await check(t.exitSync, t.stopQuit, t.wait);
+    expect(await barrier.request(hideOnly: true), ExitDecision.saved);
+    barrier.blocked.value = false;
+    var stopped = false, cancelled = false;
+    barrier.stopSync = () => stopped = true;
+    barrier.register(.export, cancel: () => cancelled = true);
+    final quit = barrier.request();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.quitAnyway));
+    await tester.pumpAndSettle();
+    expect(await quit, ExitDecision.discard);
+    expect(stopped, isTrue);
+    expect(cancelled, isTrue);
+  });
+
   testWidgets('failed flush prompts for both close and quit', (tester) async {
     var quits = 0;
     final window = DesktopWindow(isMacOS: true, quit: () => quits++)

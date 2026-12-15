@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
+import 'package:moodiary_desktop/app/settings/appearance_settings.dart';
 import 'package:moodiary_desktop/app/settings/desktop_settings_view.dart';
+import 'package:moodiary_desktop/app/settings/diary_settings.dart';
+import 'package:moodiary_desktop/app/settings/privacy_settings.dart';
 import 'package:moodiary_desktop/app/shell/commands.dart';
 import 'package:moodiary_desktop/app/shell/desktop_dates.dart';
 import 'package:moodiary_desktop/app/shell/desktop_lock_view.dart';
@@ -23,7 +26,6 @@ import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
-import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
@@ -483,7 +485,7 @@ void main() {
     expect(find.text(l10n.desktop.emptySubtitle), findsOneWidget);
     expect(find.text(l10n.desktop.emptyAlreadyHaveDiaries), findsOneWidget);
 
-    await tester.tap(find.text(l10n.app.homePageAddDiaryButton));
+    await tester.tap(find.text(l10n.desktop.firstDiary));
     await tester.tap(find.text(l10n.desktop.emptySyncCloud));
     await tester.tap(find.text(l10n.desktop.emptyLanReceive));
     await tester.tap(find.text(l10n.desktop.emptyRestoreBackup));
@@ -676,19 +678,21 @@ void main() {
   testWidgets(
     'settings has independent routes and flat privacy lock controls',
     (tester) async {
+      installTestPinCrypto();
+      await AppLockPin.set('1234');
       await mount(tester, const DesktopSettingsView());
       await tester.tap(find.text(l10n.app.accentTitle));
       await tester.pumpAndSettle();
-      expect(find.byType(AccentPage), findsOneWidget);
+      expect(find.byType(DesktopAccentSettingsPage), findsOneWidget);
 
       await tester.tap(find.text(l10n.desktop.settingsDiaryAndEditor));
       await tester.pumpAndSettle();
-      expect(find.byType(DiarySettingPage), findsOneWidget);
-      expect(find.byType(AccentPage), findsNothing);
+      expect(find.byType(DesktopDiarySettingsPage), findsOneWidget);
+      expect(find.byType(DesktopAccentSettingsPage), findsNothing);
 
       await tester.tap(find.text(l10n.desktop.settingsPrivacyAndLock));
       await tester.pumpAndSettle();
-      expect(find.text(l10n.desktop.settingsPrivacySubtitle), findsOneWidget);
+      expect(find.text(l10n.desktop.lockSectionAppLock), findsOneWidget);
       expect(find.text(l10n.desktop.lockEnableTitle), findsOneWidget);
       expect(find.text(l10n.desktop.idleLock), findsOneWidget);
       expect(find.text(l10n.desktop.lockOnSleepTitle), findsOneWidget);
@@ -720,7 +724,7 @@ void main() {
       await AppLockPin.set('1234');
       await mount(
         tester,
-        const DesktopPrivacySettings(biometricsSupported: true),
+        const DesktopPrivacySettingsPage(biometricsSupported: true),
         platform: platform,
       );
       final expectedTitle = platform == TargetPlatform.macOS
@@ -730,9 +734,9 @@ void main() {
           ? l10n.desktop.lockTouchIdSubtitle
           : l10n.desktop.lockWindowsHelloSubtitle;
       expect(find.text(l10n.desktop.lockChangePassword), findsOneWidget);
-      expect(find.text(l10n.desktop.lockPinSubtitle), findsOneWidget);
+
       expect(find.text(expectedTitle), findsOneWidget);
-      expect(find.text(expectedSubtitle), findsOneWidget);
+      expect(find.text(expectedSubtitle), findsNothing);
     }, variant: TargetPlatformVariant.only(platform));
   }
 
@@ -828,6 +832,10 @@ void main() {
           path: DiaryHomeRoute.path,
           builder: (_, _) => const DesktopShell(),
         ),
+        moodiaryRoute(
+          path: ImportMarkdownRoute.path,
+          builder: (_, state) => Text(state.params['file_path'] as String),
+        ),
       ],
     );
     addTearDown(router.dispose);
@@ -848,8 +856,13 @@ void main() {
         child: TranslationProvider(
           child: MuiTestApp.router(
             routerConfig: router,
-            builder: (_, child) =>
-                DesktopWorkspace(router: router, child: child!),
+            builder: (_, child) => MuiTheme(
+              data: buildMuiTheme(
+                brightness: .light,
+                density: const MuiDensity.pointer(),
+              ),
+              child: DesktopWorkspace(router: router, child: child!),
+            ),
           ),
         ),
       ),
@@ -860,6 +873,20 @@ void main() {
     expect(find.byType(MField), findsNothing);
     expect(find.byIcon(LucideIcons.panelRight), findsNothing);
     expect(find.widgetWithIcon(MIconButton, LucideIcons.plus), findsOneWidget);
+    expect(find.text(l10n.desktop.dropHint), findsOneWidget);
+    final welcome = find.byType(DesktopEmptyState);
+    expect(
+      find.descendant(of: welcome, matching: find.byType(MListDivider)),
+      findsNWidgets(3),
+    );
+    dispatchFileDrop(tester.getCenter(welcome), ['diaries.zip']);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.export.restoreConfirmMessage), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    dispatchFileDrop(tester.getCenter(welcome), ['entry.md']);
+    await tester.pumpAndSettle();
+    expect(find.text('entry.md'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
@@ -1087,6 +1114,16 @@ void main() {
       await tester.tap(find.text(cancel));
       await tester.pumpAndSettle();
       expect(find.text('Trash 1'), findsOneWidget);
+      await tester.tap(find.text(l10n.diary.recyclePurgeConfirm));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.diary.recyclePurgeTitle), findsOneWidget);
+      expect(find.text('Trash 1'), findsWidgets);
+      expect(
+        tester.getCenter(find.text(l10n.diary.recyclePurgeConfirm).last).dx,
+        lessThan(tester.getCenter(find.text(cancel)).dx),
+      );
+      await tester.tap(find.text(cancel));
+      await tester.pumpAndSettle();
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );

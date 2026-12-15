@@ -14,9 +14,13 @@ import 'package:moodiary_files/moodiary_files.dart'
     show AppFiles, filePickerProvider;
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
+import '../settings/desktop_settings_view.dart';
+import '../window/image_transfer.dart';
+import 'data_location.dart';
 import 'desktop_dates.dart';
 import 'editor_pane.dart';
 import 'navigation.dart';
@@ -183,12 +187,15 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
     return moved;
   }
 
-  Future<void> _restoreBackup() async {
+  Future<void> _restoreBackup([String? dropped]) async {
     final t = context.l10n;
-    final file = await ref
-        .read(filePickerProvider)
-        .pickFile(allowedExtensions: ['zip']);
-    if (file == null || !mounted) return;
+    final path =
+        dropped ??
+        (await ref
+                .read(filePickerProvider)
+                .pickFile(allowedExtensions: ['zip']))
+            ?.path;
+    if (path == null || !mounted) return;
 
     final confirmed = await MAlert.confirm(
       context,
@@ -199,11 +206,13 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
     if (!confirmed || !mounted) return;
 
     final task = MBlockingTask.run(context, label: t.export.restoring);
+    final finish = TransferScope.begin(context, .restore);
     try {
       final BackupImportResult result;
       try {
-        result = await ref.read(backupArchiveProvider).import(file.path);
+        result = await ref.read(backupArchiveProvider).import(path);
       } finally {
+        finish?.call();
         await task.done();
       }
       final base = t.export.restoreSummary(
@@ -500,6 +509,20 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
           DesktopScope.maybeOf(context)?.settings(BackupSyncRoute.path),
       onLanReceive: () => unawaited(const LanReceiveRoute().push(context)),
       onRestoreBackup: () => unawaited(_restoreBackup()),
+      onDrop: (paths) {
+        if (paths.length == 1) {
+          final path = paths.single;
+          if (path.toLowerCase().endsWith('.zip')) {
+            unawaited(_restoreBackup(path));
+            return;
+          }
+          if (path.toLowerCase().endsWith('.md')) {
+            unawaited(ImportMarkdownRoute(filePath: path).push(context));
+            return;
+          }
+        }
+        toast.info(message: context.l10n.desktop.dropHint);
+      },
       onImportMarkdown: () =>
           unawaited(const ImportMarkdownRoute().push(context)),
       detail: (id, open) => DiaryPage(
@@ -558,6 +581,7 @@ class DiaryPanes extends StatefulWidget {
     this.onLanReceive,
     this.onRestoreBackup,
     this.onImportMarkdown,
+    this.onDrop,
   });
 
   final List<DiaryListRow> rows;
@@ -595,6 +619,7 @@ class DiaryPanes extends StatefulWidget {
   final VoidCallback? onLanReceive;
   final VoidCallback? onRestoreBackup;
   final VoidCallback? onImportMarkdown;
+  final ValueChanged<List<String>>? onDrop;
 
   @override
   State<DiaryPanes> createState() => _DiaryPanesState();
@@ -1175,6 +1200,7 @@ class _DiaryPanesState extends State<DiaryPanes> {
   Widget build(BuildContext context) {
     if (widget.isFirstUseEmpty && !hasSelection) {
       return DesktopEmptyState(
+        onDrop: widget.onDrop,
         onNewDiary: () => _select(null, create: true),
         onSyncCloud: widget.onSyncCloud,
         onLanReceive: widget.onLanReceive,
@@ -1334,6 +1360,7 @@ class DesktopEmptyState extends StatelessWidget {
     this.onLanReceive,
     this.onRestoreBackup,
     this.onImportMarkdown,
+    this.onDrop,
   });
 
   final VoidCallback onNewDiary;
@@ -1341,6 +1368,7 @@ class DesktopEmptyState extends StatelessWidget {
   final VoidCallback? onLanReceive;
   final VoidCallback? onRestoreBackup;
   final VoidCallback? onImportMarkdown;
+  final ValueChanged<List<String>>? onDrop;
 
   @override
   Widget build(BuildContext context) {
@@ -1349,69 +1377,132 @@ class DesktopEmptyState extends StatelessWidget {
     final colors = theme.colors;
     final typography = theme.typography;
 
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(32, 24, 32, 64),
+    String? path;
+    try {
+      path = PlatformService.get().applicationSupportPath;
+    } catch (_) {
+      // Storage may not have been initialized in a standalone shell.
+    }
+    final directory = path;
+    return ImageDropRegion(
+      onFiles: onDrop,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(32, 48, 32, 24),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(LucideIcons.bookOpen, size: 32, color: colors.textMuted),
-            const SizedBox(height: 16),
-            Text(
-              t.desktop.emptyTitle,
-              textAlign: TextAlign.center,
-              style: typography.titleLarge.emphasized.text,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              t.desktop.emptySubtitle,
-              textAlign: TextAlign.center,
-              style: typography.bodyMedium.textMuted,
-            ),
-            const SizedBox(height: 16),
-            _PrimaryNewDiaryButton(onPressed: onNewDiary),
-            const SizedBox(height: 36),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: MListGroup(
-                showLeadingIcons: true,
-                dividerIndent: MListTile.leadingTextInsetOf(context),
-                children: [
-                  MListHeader(
-                    title: t.desktop.emptyAlreadyHaveDiaries,
-                    first: true,
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        LucideIcons.bookOpen,
+                        size: 32,
+                        color: colors.textMuted,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        t.desktop.emptyTitle,
+                        textAlign: TextAlign.center,
+                        style: typography.titleLarge.emphasized.text,
+                      ),
+                      const SizedBox(height: 4),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: Text(
+                          t.desktop.emptySubtitle,
+                          textAlign: TextAlign.center,
+                          style: typography.bodyMedium.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _PrimaryNewDiaryButton(
+                        onPressed: onNewDiary,
+                        first: true,
+                      ),
+                      const SizedBox(height: 32),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: MListGroup(
+                          showLeadingIcons: true,
+                          dividerIndent: MListTile.leadingTextInsetOf(context),
+                          children: [
+                            MListHeader(
+                              title: t.desktop.emptyAlreadyHaveDiaries,
+                              trailing:
+                                  onDrop != null &&
+                                      MediaQuery.sizeOf(context).width >= 800
+                                  ? Text(
+                                      t.desktop.dropHint,
+                                      style: typography.bodySmall.textMuted,
+                                    )
+                                  : null,
+                              first: true,
+                            ),
+                            MListTile(
+                              leading: const Icon(LucideIcons.cloud),
+                              title: t.desktop.emptySyncCloud,
+                              subtitle: t.desktop.emptySyncCloudSubtitle,
+                              trailing: const Icon(LucideIcons.chevronRight),
+                              onTap: onSyncCloud,
+                            ),
+                            MListTile(
+                              leading: const Icon(LucideIcons.smartphone),
+                              title: t.desktop.emptyLanReceive,
+                              subtitle: t.desktop.emptyLanReceiveSubtitle,
+                              trailing: const Icon(LucideIcons.chevronRight),
+                              onTap: onLanReceive,
+                            ),
+                            MListTile(
+                              leading: const Icon(LucideIcons.rotateCcw),
+                              title: t.desktop.emptyRestoreBackup,
+                              subtitle: t.desktop.emptyRestoreBackupSubtitle,
+                              trailing: const Icon(LucideIcons.chevronRight),
+                              onTap: onRestoreBackup,
+                            ),
+                            MListTile(
+                              leading: const Icon(LucideIcons.download),
+                              title: t.desktop.emptyImportMarkdown,
+                              subtitle: t.desktop.emptyImportMarkdownSubtitle,
+                              trailing: const Icon(LucideIcons.chevronRight),
+                              onTap: onImportMarkdown,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  MListTile(
-                    leading: const Icon(LucideIcons.cloud),
-                    title: t.desktop.emptySyncCloud,
-                    subtitle: t.desktop.emptySyncCloudSubtitle,
-                    trailing: const Icon(LucideIcons.chevronRight),
-                    onTap: onSyncCloud,
-                  ),
-                  MListTile(
-                    leading: const Icon(LucideIcons.smartphone),
-                    title: t.desktop.emptyLanReceive,
-                    subtitle: t.desktop.emptyLanReceiveSubtitle,
-                    trailing: const Icon(LucideIcons.chevronRight),
-                    onTap: onLanReceive,
-                  ),
-                  MListTile(
-                    leading: const Icon(LucideIcons.rotateCcw),
-                    title: t.desktop.emptyRestoreBackup,
-                    subtitle: t.desktop.emptyRestoreBackupSubtitle,
-                    trailing: const Icon(LucideIcons.chevronRight),
-                    onTap: onRestoreBackup,
-                  ),
-                  MListTile(
-                    leading: const Icon(LucideIcons.download),
-                    title: t.desktop.emptyImportMarkdown,
-                    subtitle: t.desktop.emptyImportMarkdownSubtitle,
-                    trailing: const Icon(LucideIcons.chevronRight),
-                    onTap: onImportMarkdown,
-                  ),
-                ],
+                ),
               ),
             ),
+            if (directory != null)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Row(
+                    spacing: 16,
+                    children: [
+                      Expanded(
+                        child: DataLocation(
+                          directory: directory,
+                          label: t.desktop.dataDirectory(path: directory),
+                        ),
+                      ),
+                      MButton(
+                        variant: .plain,
+                        size: .sm,
+                        icon: const Icon(LucideIcons.lock, size: 14),
+                        label: t.desktop.setLock,
+                        onPressed: () =>
+                            DesktopScope.of(context)
+                                .settings(DesktopSettingsView.privacy),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -1420,7 +1511,8 @@ class DesktopEmptyState extends StatelessWidget {
 }
 
 class _PrimaryNewDiaryButton extends StatelessWidget {
-  const _PrimaryNewDiaryButton({required this.onPressed});
+  const _PrimaryNewDiaryButton({required this.onPressed, this.first = false});
+  final bool first;
 
   final VoidCallback onPressed;
 
@@ -1457,7 +1549,9 @@ class _PrimaryNewDiaryButton extends StatelessWidget {
                 color: colors.onAccent,
               ),
               Text(
-                context.l10n.app.homePageAddDiaryButton,
+                first
+                    ? context.l10n.desktop.firstDiary
+                    : context.l10n.app.homePageAddDiaryButton,
                 style: typography.labelLarge.onAccent,
               ),
               Text(

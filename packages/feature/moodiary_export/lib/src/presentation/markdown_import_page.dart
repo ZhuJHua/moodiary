@@ -5,6 +5,7 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_router/moodiary_router.dart';
 import 'package:mui/mui.dart';
 import 'package:path/path.dart' as p;
 
@@ -13,7 +14,10 @@ import '../data/import/import_source.dart';
 import '../data/import/markdown_importer.dart';
 
 class MarkdownImportPage extends ConsumerStatefulWidget {
-  const MarkdownImportPage({super.key});
+  const MarkdownImportPage({super.key, this.filePath});
+  factory MarkdownImportPage.fromRoute(GoRouterState state) =>
+      MarkdownImportPage(filePath: state.params['file_path'] as String?);
+  final String? filePath;
 
   @override
   ConsumerState<MarkdownImportPage> createState() => _MarkdownImportPageState();
@@ -149,22 +153,36 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
     );
   }
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.filePath case final path?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scan(path);
+      });
+    }
+  }
+
   Future<void> _pickFile() async {
-    final l10n = context.l10n;
     final file = await ref
         .read(filePickerProvider)
         .pickFile(allowedExtensions: ['zip', 'md']);
     if (file == null || !mounted) return;
 
+    await _scan(file.path);
+  }
+
+  Future<void> _scan(String path) async {
+    final l10n = context.l10n;
     final previous = _source;
     setState(() {
       _scanning = true;
       _source = null;
-      _fileName = p.basename(file.path);
+      _fileName = p.basename(path);
     });
     await previous?.dispose();
     try {
-      final source = await MarkdownImportSource.open(file.path);
+      final source = await MarkdownImportSource.open(path);
       if (!mounted) {
         await source.dispose();
         return;

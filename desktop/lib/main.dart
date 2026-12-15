@@ -4,9 +4,9 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_desktop/app/di/app_startup.dart';
 import 'package:moodiary_desktop/app/di/overrides.dart';
 import 'package:moodiary_desktop/app/router/router.dart';
+import 'package:moodiary_desktop/app/shell/boot_failure_page.dart';
 import 'package:moodiary_desktop/app/shell/desktop_workspace.dart';
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
-import 'package:moodiary_desktop/app/window/window_bar.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_startup/moodiary_startup.dart';
@@ -45,14 +45,12 @@ class _MainWindowRoot extends StatelessWidget {
         restoreBounds: desktopWindow.restoreBounds,
         show: desktopWindow.completeStartupShow,
       ),
-      errorBuilder: (error, stack) => BootFailurePage(
+      errorBuilder: (error, stack) => DesktopBootFailurePage(
         error: error,
         stackTrace: stack,
-        density: const MuiDensity.pointer(),
         onQuit: () async {
           await ServicesBinding.instance.exitApplication(.cancelable);
         },
-        builder: (_, child) => WindowFrame(child: child!),
       ),
       child: const DesktopApp(),
     );

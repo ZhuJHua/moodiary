@@ -33,7 +33,9 @@ class DesktopWorkspace extends ConsumerStatefulWidget {
 class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
   late final nav = DesktopNavigation(onOpenSettings: _openSettings);
   final _modals = GlobalKey<NavigatorState>();
-  final _observer = MBlockingTaskObserver();
+  final _observer = MBlockingTaskObserver(
+    coversTasks: desktopWindow.exitBarrier.coversTasks,
+  );
   final _settings = ValueNotifier<({String path, int sequence})?>(null);
   bool _settingsOpen = false;
   final search = FocusNode();

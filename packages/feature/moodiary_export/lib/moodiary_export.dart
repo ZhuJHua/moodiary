@@ -29,7 +29,7 @@ List<RouteBase> exportRoutes() => [
   ),
   moodiaryRoute(
     path: ImportMarkdownRoute.path,
-    builder: (_, _) => const MarkdownImportPage(),
+    builder: (_, state) => MarkdownImportPage.fromRoute(state),
   ),
   moodiaryRoute(
     path: ExportFormatRoute.path,

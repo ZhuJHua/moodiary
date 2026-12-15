@@ -287,7 +287,12 @@ class ExportFormatRoute extends MoodiaryRouteBase {
 class ImportMarkdownRoute extends MoodiaryRouteBase {
   static const String path = '/setting/export/import-markdown';
 
-  const ImportMarkdownRoute() : super(path);
+  const ImportMarkdownRoute({this.filePath}) : super(path);
+  final String? filePath;
+  @override
+  Map<String, dynamic> get params => {
+    if (filePath != null) 'file_path': filePath,
+  };
 }
 
 class SyncLogRoute extends MoodiaryRouteBase {

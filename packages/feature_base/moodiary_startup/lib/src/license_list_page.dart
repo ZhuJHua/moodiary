@@ -20,14 +20,14 @@ class LicenseListPage extends StatefulWidget {
   State<LicenseListPage> createState() => _LicenseListPageState();
 }
 
-class _LicenseCatalog {
+class LicenseCatalog {
   final entries = <String, List<LicenseEntry>>{};
   late final packages = entries.keys.toList()
     ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
   bool failed = false;
 
-  static Future<_LicenseCatalog> load() async {
-    final catalog = _LicenseCatalog();
+  static Future<LicenseCatalog> load() async {
+    final catalog = LicenseCatalog();
     final stream = LicenseRegistry.licenses.handleError((Object error) {
       catalog.failed = true;
     });
@@ -41,7 +41,7 @@ class _LicenseCatalog {
 }
 
 class _LicenseListPageState extends State<LicenseListPage> {
-  late final _licenses = _LicenseCatalog.load();
+  late final _licenses = LicenseCatalog.load();
 
   void _open(String package, List<LicenseEntry> entries) =>
       Navigator.of(context).push(
@@ -122,7 +122,9 @@ List<List<LicenseParagraph>> _parseTexts(List<String> texts) => [
     LicenseEntryWithLineBreaks(const [], text).paragraphs.toList(),
 ];
 
-Future<List<LicenseParagraph>> _paragraphs(List<LicenseEntry> entries) async {
+Future<List<LicenseParagraph>> licenseParagraphs(
+  List<LicenseEntry> entries,
+) async {
   bool raw(LicenseEntry entry) =>
       entry.runtimeType == LicenseEntryWithLineBreaks;
   final texts = [
@@ -149,7 +151,7 @@ class _LicenseText extends StatefulWidget {
 }
 
 class _LicenseTextState extends State<_LicenseText> {
-  late final _content = _paragraphs(widget.entries);
+  late final _content = licenseParagraphs(widget.entries);
   final _scroll = ScrollController();
   final _focus = FocusNode();
 
