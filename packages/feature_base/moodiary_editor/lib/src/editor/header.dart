@@ -391,6 +391,88 @@ class _LinkedDiaries extends StatelessWidget {
     if (outgoing.isEmpty && incoming.isEmpty) return const SizedBox.shrink();
     final theme = context.theme;
     final colors = theme.colors;
+    if (host._configuration.compactHeader) {
+      final type = theme.typography;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const MListDivider(indent: 0),
+          const SizedBox(height: 12),
+          Row(
+            spacing: 8,
+            children: [
+              Text(
+                context.l10n.desktop.related,
+                style: type.bodyMedium.emphasized.text,
+              ),
+              Text(
+                '${outgoing.length + incoming.length}',
+                style: type.bodySmall.textMuted.tabular,
+              ),
+              const Spacer(),
+              MButton(
+                size: .sm,
+                variant: .plain,
+                label: context.l10n.diary.graphLocal,
+                onPressed: host._configuration.onOpenGraph,
+              ),
+            ],
+          ),
+          for (final (label, items, icon) in [
+            (
+              context.l10n.diary.graphOutgoing,
+              outgoing,
+              LucideIcons.arrowUpRight,
+            ),
+            (
+              context.l10n.diary.graphIncoming,
+              incoming,
+              LucideIcons.cornerDownLeft,
+            ),
+          ])
+            if (items.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  '$label · ${items.length}',
+                  style: type.bodySmall.textMuted.tabular,
+                ),
+              ),
+              for (final item in items)
+                MInkWell(
+                  borderRadius: theme.containerBorderRadius(.group),
+                  onTap: () => host._configuration.onOpenDiaryLink?.call(
+                    item['id'] as String,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 6,
+                      horizontal: 8,
+                    ),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        Icon(icon, size: 14, color: colors.textMuted),
+                        Expanded(
+                          child: Text(
+                            item['title'] as String,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.bodyMedium.text,
+                          ),
+                        ),
+                        if (item['subtitle'] case final String date)
+                          Text(date, style: type.bodySmall.textMuted.tabular),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          const SizedBox(height: 24),
+        ],
+      );
+    }
     final pad = theme.density.mode == .pointer ? 4.0 : 8.0;
     TextStyle text(
       double size, {

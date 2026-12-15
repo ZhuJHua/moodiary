@@ -18,7 +18,6 @@ import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../toolbar/editor_toolbar_host.dart';
-import '../../toolbar/insert_panel.dart';
 
 class MoodiaryEditorView extends ConsumerStatefulWidget {
   final String initialContent;

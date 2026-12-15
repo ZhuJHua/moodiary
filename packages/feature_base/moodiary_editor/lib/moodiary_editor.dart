@@ -18,6 +18,7 @@ export 'src/presentation/widget/record_sheet.dart';
 export 'src/presentation/widget/tag_picker_sheet.dart';
 export 'src/toolbar/editor_command.dart';
 export 'src/toolbar/editor_state.dart';
+export 'src/toolbar/insert_panel.dart' hide InsertPanel;
 
 List<RouteBase> editorRoutes() => [
   moodiaryRoute(

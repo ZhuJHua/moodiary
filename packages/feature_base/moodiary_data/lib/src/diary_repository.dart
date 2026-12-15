@@ -999,10 +999,12 @@ class DiaryRepository {
     Diaries d,
     String? categoryId,
     String? tagName,
+    String? placeId,
     DateTime? start,
     DateTime? end,
   ) {
     var where = d.show.equals(1);
+    if (placeId != null) where = where & d.placeId.equals(placeId);
     if (tagName != null) where = where & _hasLiveTag(tagName);
     if (categoryId != null) where = where & d.categoryId.equals(categoryId);
     if (start != null) {
@@ -1017,15 +1019,28 @@ class DiaryRepository {
     required String query,
     String? categoryId,
     String? tagName,
+    String? placeId,
     DateTime? start,
     DateTime? end,
   }) async {
     final match = await _matchExpression(query);
-    if (match.isEmpty && tagName == null) return 0;
+    if (match.isEmpty &&
+        tagName == null &&
+        placeId == null &&
+        (query.isNotEmpty || (start == null && categoryId == null))) {
+      return 0;
+    }
     final fts = _db.diaryFts;
     final d = _db.diaries;
     final count = countAll();
-    final predicate = _searchPredicate(d, categoryId, tagName, start, end);
+    final predicate = _searchPredicate(
+      d,
+      categoryId,
+      tagName,
+      placeId,
+      start,
+      end,
+    );
     final select = _db.selectOnly(d)
       ..addColumns([count])
       ..where(predicate);
@@ -1042,6 +1057,7 @@ class DiaryRepository {
     required String query,
     String? categoryId,
     String? tagName,
+    String? placeId,
     DateTime? start,
     DateTime? end,
     SearchSort sort = .relevance,
@@ -1051,9 +1067,20 @@ class DiaryRepository {
     final match = await _matchExpression(query);
     final fts = _db.diaryFts;
     final d = _db.diaries;
-    final predicate = _searchPredicate(d, categoryId, tagName, start, end);
+    final predicate = _searchPredicate(
+      d,
+      categoryId,
+      tagName,
+      placeId,
+      start,
+      end,
+    );
     if (match.isEmpty) {
-      if (tagName == null) return const [];
+      if (tagName == null &&
+          placeId == null &&
+          (query.isNotEmpty || (start == null && categoryId == null))) {
+        return const [];
+      }
       const excerptLength = 120;
       final select = _db.select(d)..where((_) => predicate);
       _orderBy(select, sort == .timeAsc ? .timeAsc : .timeDesc);

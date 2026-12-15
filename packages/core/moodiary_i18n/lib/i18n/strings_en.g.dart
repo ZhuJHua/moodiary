@@ -677,17 +677,17 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String get help => 'Help';
 	@override String get cut => 'Cut';
 	@override String get paste => 'Paste';
-	@override String get recycleDiary => 'Move to Recycle Bin';
+	@override String get recycleDiary => 'Move to trash';
 	@override String get preferences => 'Settings…';
 	@override String get showList => 'Show diary list';
-	@override String get searchPlaceholder => 'Search diaries, tags, places';
+	@override String get searchPlaceholder => 'Search diaries, tags and places';
 	@override String get syncing => 'Syncing…';
 	@override String get syncOff => 'Sync off';
 	@override String get detailsPane => 'Details pane';
 	@override String get detailsTitle => 'Details';
 	@override String get sortAndFilter => 'Sort and filter';
 	@override String get copyText => 'Copy Text';
-	@override String get exportDiary => 'Export…';
+	@override String get exportDiary => 'Export and share…';
 	@override String get heading1 => 'Heading 1';
 	@override String get heading2 => 'Heading 2';
 	@override String savedAt({required Object time}) => 'Saved ${time}';
@@ -738,6 +738,65 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String get lockTitle => 'Moodiary is locked';
 	@override String lockReasonIdle({required Object minutes}) => 'Locked after ${minutes} min of inactivity. Enter passcode to continue.';
 	@override String get lockReasonLaunch => 'Enter passcode to continue';
+	@override String lockHint({required Object key}) => 'Type 4 digits · ${key} to delete';
+	@override String get view => 'View';
+	@override String get compactList => 'Compact list';
+	@override String get photoCards => 'Photo cards';
+	@override String get group => 'Grouping';
+	@override String get groupMonth => 'Group by month';
+	@override String get ungroup => 'No grouping';
+	@override String get multiSelect => 'Select multiple';
+	@override String get clear => 'Clear';
+	@override String filterEmpty({required Object name}) => 'There are no entries in “${name}”. Clear the filter or create an entry.';
+	@override String get copyLink => 'Copy diary link';
+	@override String get moveCategory => 'Move to category';
+	@override String get draftTitle => 'New diary';
+	@override String get draftWaiting => 'Waiting for content…';
+	@override String get draftHint => 'Start writing. The first line is the title. Type [[ to link another entry…';
+	@override String get draftFooter => 'Drop images to save · Autosave starts as you type';
+	@override String get writingHint => 'Drop images to insert · Type [[ to link an entry';
+	@override String get writingShort => 'Writing for less than a minute';
+	@override String get paragraphStyle => 'Paragraph and headings';
+	@override String get pickWeather => 'Choose weather';
+	@override String get addPlace => 'Add a place';
+	@override String get clearMood => 'Clear mood';
+	@override String get attachmentHint => 'Images, audio and files inserted in the entry appear here.';
+	@override String get related => 'Related entries';
+	@override String writingMinutes({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Writing for 1 minute',
+		other: 'Writing for ${count} minutes',
+	);
+	@override String get writeOnDay => 'Write on this day';
+	@override String get recentSearches => 'Recent searches';
+	@override String get browseTime => 'Browse by date';
+	@override String get frequent => 'Frequent tags and places';
+	@override String get tagsPlaces => 'Tags and places';
+	@override String get searchTip => 'Search text, titles, pinyin, tags and places';
+	@override String get searchKeys => '↵ Search · Esc Close';
+	@override String get suggestKeys => '↑↓ Select · ↵ Open · Esc Close';
+	@override String allResults({required Object count}) => 'View all results (${count})';
+	@override String resultCount({required Object count}) => 'Results (${count})';
+	@override String get relatedSearch => 'Related';
+	@override String get allPlaces => 'All places';
+	@override String get reset => 'Reset';
+	@override String get openDiary => 'Open in Diaries';
+	@override String noMatch({required Object query}) => 'No diaries match “${query}”. Try fewer filters or another keyword.';
+	@override String noMatchDate({required Object query, required Object range}) => 'No diaries match “${query}” in “${range}”. Try a wider date range or another keyword.';
+	@override String get allTime => 'Search all time';
+	@override String get recycleHint => 'Kept until deleted · Restores original date and category';
+	@override String get recycleEmptyHint => 'Deleted diaries stay here until you restore or permanently delete them.';
+	@override String get readOnly => 'Read-only preview';
+	@override String get restoreHint => 'Restoring includes all tags, places and attachments';
+	@override String selectedCount({required Object count}) => 'Selected (${count})';
+	@override String selectedEntries({required Object count}) => 'Selected diaries (${count})';
+	@override String get selectAll => 'Select all';
+	@override String get done => 'Done';
+	@override String selectionHint({required Object key}) => 'Shift-click for a range · ${key} Select all';
+	@override String get batchHint => 'Restored diaries return to their original dates. Permanent deletion cannot be undone.';
+	@override String restoreCount({required Object count}) => 'Restore (${count})';
+	@override String purgeCount({required Object count}) => 'Delete permanently (${count})';
+	@override String purgeMany({required Object count}) => 'Permanently delete ${count} diaries? This cannot be undone.';
+	@override String purgeAttachment({required Object photos}) => 'Includes ${photos}';
 }
 
 // Path: diary

@@ -10,7 +10,7 @@ bool _isZh(BuildContext context) {
   return appLocale == 'zh' || widgetLocale == 'zh';
 }
 
-/// `2026 年 12 月 13 日 星期六 15:20` (zh) or localized equivalent.
+/// `2026 年 12 月 13 日 星期日 15:20` (zh) or localized equivalent.
 String formatEditorDateTime(BuildContext context, DateTime time) {
   final local = time.toLocal();
   if (_isZh(context)) {
@@ -20,12 +20,12 @@ String formatEditorDateTime(BuildContext context, DateTime time) {
   return DateFormat.yMMMEd('en_US').add_Hm().format(local);
 }
 
-/// `12 月 13 日 星期六 15:20` (zh) or localized equivalent.
+/// `12/13 周日 15:20` (zh) or localized equivalent.
 String formatDesktopDateTime(BuildContext context, DateTime time) {
   final local = time.toLocal();
   if (_isZh(context)) {
     final weekday = _zhWeekdays[local.weekday - 1];
-    return '${local.month} 月 ${local.day} 日 $weekday ${_hm(local)}';
+    return '${formatDesktopRowDate(local)} 周${weekday.substring(2)} ${_hm(local)}';
   }
   return DateFormat.MMMEd('en_US').add_Hm().format(local);
 }
@@ -62,3 +62,22 @@ String formatDesktopClock(DateTime time) => _hm(time.toLocal());
 
 String _hm(DateTime local) =>
     '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+
+String formatDesktopMonthDay(BuildContext context, DateTime date) {
+  final local = date.toLocal();
+  if (_isZh(context)) return '${local.month} 月 ${local.day} 日';
+  return DateFormat.MMMd('en_US').format(local);
+}
+
+String formatDesktopWeekday(BuildContext context, DateTime date) =>
+    _isZh(context)
+    ? '周${_zhWeekdays[date.weekday - 1].substring(2)}'
+    : DateFormat.E('en_US').format(date);
+
+String formatDesktopFullDate(BuildContext context, DateTime date) {
+  final local = date.toLocal();
+  if (_isZh(context)) {
+    return '${local.year} 年 ${formatDesktopMonthDay(context, local)}';
+  }
+  return DateFormat.yMMMMd('en_US').format(local);
+}

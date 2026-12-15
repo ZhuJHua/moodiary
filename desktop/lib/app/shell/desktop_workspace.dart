@@ -14,6 +14,7 @@ import 'package:moodiary_sync/moodiary_sync.dart';
 import 'commands.dart';
 import 'idle_lock.dart';
 import 'navigation.dart';
+import 'search_page.dart';
 
 class DesktopWorkspace extends ConsumerStatefulWidget {
   const DesktopWorkspace({
@@ -45,6 +46,10 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
   void initState() {
     super.initState();
     widget.router.routerDelegate.addListener(_changed);
+    nav.clearSearch = () {
+      search.unfocus();
+      text.clear();
+    };
     _changed();
   }
 
@@ -130,7 +135,6 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
   void _search() {
     if (nav.diariesEmpty) return;
     _root();
-    nav.select(.diaries);
     search.requestFocus();
     text.selection = TextSelection(
       baseOffset: 0,
@@ -223,6 +227,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                 final hideSearchAndDetails = nav.diariesEmpty;
                 final detailsActive =
                     metadataVisible &&
+                    !nav.results &&
                     nav.hasSelectedDiary &&
                     nav.section == .diaries;
                 final frame = WindowFrame(
@@ -235,35 +240,11 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                       ? null
                       : SizedBox(
                           width: 360,
-                          child: ValueListenableBuilder<TextEditingValue>(
-                            valueListenable: text,
-                            builder: (context, value, _) => MField(
-                              minHeight: 28,
-                              hintText: t.desktop.searchPlaceholder,
-                              focusNode: search,
-                              controller: text,
-                              leading: const Icon(LucideIcons.search, size: 16),
-                              trailing: value.text.isEmpty
-                                  ? Padding(
-                                      padding: const EdgeInsetsDirectional.only(
-                                        end: 10,
-                                      ),
-                                      child: Text(
-                                        searchShortcut,
-                                        style: theme
-                                            .typography
-                                            .bodySmall
-                                            .textMuted,
-                                      ),
-                                    )
-                                  : null,
-                              showClear: true,
-                              onChanged: (v) {
-                                _root();
-                                nav.search(v);
-                              },
-                              onSubmitted: nav.search,
-                            ),
+                          child: DesktopSearchField(
+                            controller: text,
+                            focus: search,
+                            shortcut: searchShortcut,
+                            onOpen: _root,
                           ),
                         ),
                   actions: !active
@@ -279,7 +260,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                           if (!hideSearchAndDetails)
                             MIconButton(
                               icon: const Icon(LucideIcons.panelRight),
-                              tone: detailsActive ? .tonal : .plain,
+                              tone: detailsActive ? .selected : .plain,
                               foregroundColor: colors.text,
                               tooltip: t.desktop.detailsPane,
                               shortcut: MKeys.primary(

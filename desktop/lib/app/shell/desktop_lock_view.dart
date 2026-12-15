@@ -168,25 +168,14 @@ class _DesktopLockViewState extends State<DesktopLockView> {
       color: colors.background,
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(32, 24, 32, 48),
+          padding: const EdgeInsets.fromLTRB(32, 24, 32, 88),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              DecoratedBox(
-                decoration: MuiShape.decoration(
-                  color: colors.fill,
-                  borderRadius: BorderRadius.circular(MuiRadius.forHeight(56)),
-                ),
-                child: SizedBox.square(
-                  dimension: 56,
-                  child: Center(
-                    child: Icon(
-                      _done ? LucideIcons.lockOpen : LucideIcons.lock,
-                      size: 26,
-                      color: colors.text,
-                    ),
-                  ),
-                ),
+              Icon(
+                _done ? LucideIcons.lockOpen : LucideIcons.lock,
+                size: 32,
+                color: colors.textMuted,
               ),
               const SizedBox(height: 24),
               Text(
@@ -194,7 +183,7 @@ class _DesktopLockViewState extends State<DesktopLockView> {
                 textAlign: TextAlign.center,
                 style: typography.titleLarge.emphasized.text,
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
                 widget.reason,
                 textAlign: TextAlign.center,
@@ -211,6 +200,13 @@ class _DesktopLockViewState extends State<DesktopLockView> {
                 semanticLabel: t.desktop.lockPinSubtitle,
                 onCompleted: _onCompleted,
               ),
+              if (_error == null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  t.desktop.lockHint(key: mac ? '⌫' : 'Backspace'),
+                  style: typography.bodySmall.textMuted,
+                ),
+              ],
               if (_biometric && !_lockedOut) ...[
                 const SizedBox(height: 24),
                 MInkWell(

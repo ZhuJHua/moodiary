@@ -36,6 +36,46 @@ void main() {
     );
   });
 
+  test(
+    'date and place browsing use the same filters for counts and pages',
+    () async {
+      final place = Place.create(name: 'Harbour', latitude: 1, longitude: 2);
+      final repo = container.read(diaryRepositoryProvider);
+      final places = PlaceRepository(db, repo);
+      addTearDown(places.dispose);
+      await places.insertAPlace(place);
+      await repo.insertADiary(
+        Diary.empty(type: .tiptap).copyWith(
+          placeId: place.id,
+          contentText: '苹果',
+          content: TiptapContent.wrapPlainText('苹果'),
+        ),
+      );
+      final controller = container.read(diarySearchControllerProvider.notifier);
+      await controller.browse(datePreset: .last30Days);
+      expect(container.read(diarySearchControllerProvider).totalCount, 41);
+      await controller.loadMore();
+      expect(
+        container.read(diarySearchControllerProvider).results,
+        hasLength(41),
+      );
+      await controller.setPlace(place.id);
+      expect(container.read(diarySearchControllerProvider).totalCount, 1);
+      await controller.search('苹果');
+      expect(
+        container
+            .read(diarySearchControllerProvider)
+            .results
+            .single
+            .diary
+            .placeId,
+        place.id,
+      );
+      await controller.resetFilters();
+      expect(container.read(diarySearchControllerProvider).totalCount, 41);
+    },
+  );
+
   test('custom same-day searches stop at the next local midnight', () async {
     final repository = container.read(diaryRepositoryProvider);
     final controller = container.read(diarySearchControllerProvider.notifier);

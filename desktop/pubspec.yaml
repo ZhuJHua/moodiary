@@ -23,6 +23,7 @@ dependencies:
   local_auth_windows: 2.0.2
   moodiary_assistant: 0.0.1
   moodiary_components: 0.0.1
+  moodiary_content: 0.0.1
   moodiary_data: 0.0.1
   moodiary_diary: 0.0.1
   moodiary_editor: 0.0.1

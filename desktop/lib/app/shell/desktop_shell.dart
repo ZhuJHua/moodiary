@@ -7,8 +7,11 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_media/moodiary_media.dart';
 import 'package:mui/mui.dart';
 
+import 'calendar_page.dart';
 import 'diary_workspace.dart';
 import 'navigation.dart';
+import 'recycle_page.dart';
+import 'search_page.dart';
 
 class DesktopShell extends ConsumerWidget {
   const DesktopShell({super.key});
@@ -29,6 +32,7 @@ class DesktopShell extends ConsumerWidget {
     final placeCount = ref.watch(placeControllerProvider).value?.length ?? 0;
     return SectionDeck(
       selected: nav.section,
+      results: nav.results,
       collapsed: nav.collapsed,
       select: nav.select,
       onOpenSettings: () => nav.settings(),
@@ -38,15 +42,20 @@ class DesktopShell extends ConsumerWidget {
         DesktopSection.places: placeCount,
       },
       builder: (section) => switch (section) {
-        .diaries => DiaryWorkspace(query: nav.query, newDiary: nav.newDiary),
-        .calendar => const CalendarPage(),
+        .diaries => DiaryWorkspace(
+          newDiary: nav.newDiary,
+          openRequest: nav.openRequest,
+          openId: nav.openId,
+          draftDay: nav.draftDay,
+        ),
+        .calendar => const DesktopCalendarPage(),
         .insights => const MoodInsightsPage(),
         .media => const MediaPage(),
         .assistant => const AssistantSessionListPage(standalone: true),
         .categories => const CategoryManagerPage(),
         .tags => const TagManagerPage(manageOnly: true),
         .places => const PlaceManagerPage(),
-        .recycle => const RecyclePage(),
+        .recycle => const DesktopRecyclePage(),
       },
     );
   }
@@ -62,10 +71,12 @@ class SectionDeck extends StatefulWidget {
     required this.select,
     required this.builder,
     this.onOpenSettings,
+    this.results = false,
     this.counts = const {},
   });
 
   final DesktopSection selected;
+  final bool results;
   final bool collapsed;
   final ValueChanged<DesktopSection> select;
   final VoidCallback? onOpenSettings;
@@ -243,14 +254,17 @@ class _SectionDeckState extends State<SectionDeck> {
               const MDivider.vertical(),
               Expanded(
                 child: IndexedStack(
-                  index: widget.selected.index,
+                  index: widget.results
+                      ? DesktopSection.values.length
+                      : widget.selected.index,
                   children: [
                     for (final item in DesktopSection.values)
                       if (visited.contains(item))
                         TickerMode(
-                          enabled: item == widget.selected,
+                          enabled: !widget.results && item == widget.selected,
                           child: ExcludeFocus(
-                            excluding: item != widget.selected,
+                            excluding:
+                                widget.results || item != widget.selected,
                             child: FocusScope(
                               child: PrimaryScrollController.none(
                                 child: widget.builder(item),
@@ -260,6 +274,7 @@ class _SectionDeckState extends State<SectionDeck> {
                         )
                       else
                         const SizedBox.shrink(),
+                    if (widget.results) const DesktopSearchPage(),
                   ],
                 ),
               ),

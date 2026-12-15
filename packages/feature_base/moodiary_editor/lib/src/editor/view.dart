@@ -29,7 +29,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
 
   ft.TiptapEditorStyle? _style;
   MuiColors? _colors;
-  (Brightness, String?, double, bool)? _styleKey;
+  (Brightness, String?, double, bool, bool)? _styleKey;
   late final ft.TiptapCodeHighlighter _codeHighlight = _highlight;
   (String, String?)? _fontKey;
   (String?, double, String?, bool, bool, bool)? _headerKey;
@@ -217,6 +217,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
       font?.family,
       widget.fontScale,
       widget.firstLineIndent,
+      widget.compactHeader,
     );
     if (_styleKey != styleKey || _colors != colors) {
       _styleKey = styleKey;
@@ -227,6 +228,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
         fontFamily: font?.family,
         fontScale: widget.fontScale,
         firstLineIndent: widget.firstLineIndent,
+        desktop: widget.compactHeader,
       );
     }
     final fontKey = font == null ? null : (font.family, font.path);
@@ -279,6 +281,8 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
                   codeHighlighter: _codeHighlight,
                   placeholder: host._loading
                       ? ''
+                      : widget.compactHeader
+                      ? context.l10n.desktop.draftHint
                       : context.l10n.editor.content.bodyPlaceholder,
                   // Room for the caret ring under the last line, and no more:
                   // a document that fits above the keyboard must not scroll.
@@ -291,7 +295,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
                   onOverlayKey: (event) =>
                       _languageMenu?.handleKey(event) ?? KeyEventResult.ignored,
                   header: _header,
-                  footer: host.readOnly
+                  footer: host.readOnly || widget.compactHeader
                       ? Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [

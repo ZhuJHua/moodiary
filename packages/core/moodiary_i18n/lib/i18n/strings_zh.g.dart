@@ -1855,8 +1855,8 @@ class Translations$desktop$zh {
 	/// zh: '粘贴'
 	String get paste => '粘贴';
 
-	/// zh: '移入回收站'
-	String get recycleDiary => '移入回收站';
+	/// zh: '移至回收站'
+	String get recycleDiary => '移至回收站';
 
 	/// zh: '设置…'
 	String get preferences => '设置…';
@@ -1885,8 +1885,8 @@ class Translations$desktop$zh {
 	/// zh: '复制文本'
 	String get copyText => '复制文本';
 
-	/// zh: '导出…'
-	String get exportDiary => '导出…';
+	/// zh: '导出与分享…'
+	String get exportDiary => '导出与分享…';
 
 	/// zh: '一级标题'
 	String get heading1 => '一级标题';
@@ -2016,6 +2016,176 @@ class Translations$desktop$zh {
 
 	/// zh: '输入密码继续'
 	String get lockReasonLaunch => '输入密码继续';
+
+	/// zh: '直接键入 4 位数字 · {key} 删除'
+	String lockHint({required Object key}) => '直接键入 4 位数字 · ${key} 删除';
+
+	/// zh: '视图'
+	String get view => '视图';
+
+	/// zh: '紧凑列表'
+	String get compactList => '紧凑列表';
+
+	/// zh: '图文卡片'
+	String get photoCards => '图文卡片';
+
+	/// zh: '分组'
+	String get group => '分组';
+
+	/// zh: '按月分组'
+	String get groupMonth => '按月分组';
+
+	/// zh: '不分组'
+	String get ungroup => '不分组';
+
+	/// zh: '多选'
+	String get multiSelect => '多选';
+
+	/// zh: '清除'
+	String get clear => '清除';
+
+	/// zh: '「{name}」分类下还没有日记，可清除筛选或直接新建。'
+	String filterEmpty({required Object name}) => '「${name}」分类下还没有日记，可清除筛选或直接新建。';
+
+	/// zh: '复制日记链接'
+	String get copyLink => '复制日记链接';
+
+	/// zh: '移动到分类'
+	String get moveCategory => '移动到分类';
+
+	/// zh: '新日记'
+	String get draftTitle => '新日记';
+
+	/// zh: '等待输入内容…'
+	String get draftWaiting => '等待输入内容…';
+
+	/// zh: '写点什么，第一行作为标题，或输入 [[ 关联其他日记…'
+	String get draftHint => '写点什么，第一行作为标题，或输入 [[ 关联其他日记…';
+
+	/// zh: '拖入图片自动保存 · 首段输入即开始自动保存'
+	String get draftFooter => '拖入图片自动保存 · 首段输入即开始自动保存';
+
+	/// zh: '可拖放图片直接插入 · 输入 [[ 关联日记'
+	String get writingHint => '可拖放图片直接插入 · 输入 [[ 关联日记';
+
+	/// zh: '写作不到 1 分钟'
+	String get writingShort => '写作不到 1 分钟';
+
+	/// zh: '段落与标题'
+	String get paragraphStyle => '段落与标题';
+
+	/// zh: '选择天气'
+	String get pickWeather => '选择天气';
+
+	/// zh: '添加地点'
+	String get addPlace => '添加地点';
+
+	/// zh: '清除心情'
+	String get clearMood => '清除心情';
+
+	/// zh: '正文中插入的图片、音频与文件会汇总在这里。'
+	String get attachmentHint => '正文中插入的图片、音频与文件会汇总在这里。';
+
+	/// zh: '关联日记'
+	String get related => '关联日记';
+
+	/// zh: '(other) {写作 {count} 分钟}'
+	String writingMinutes({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '写作 ${count} 分钟',
+	);
+
+	/// zh: '在这一天写日记'
+	String get writeOnDay => '在这一天写日记';
+
+	/// zh: '最近搜索'
+	String get recentSearches => '最近搜索';
+
+	/// zh: '按时间浏览'
+	String get browseTime => '按时间浏览';
+
+	/// zh: '常用标签与地点'
+	String get frequent => '常用标签与地点';
+
+	/// zh: '标签与地点'
+	String get tagsPlaces => '标签与地点';
+
+	/// zh: '支持正文、标题、拼音、标签与地点检索'
+	String get searchTip => '支持正文、标题、拼音、标签与地点检索';
+
+	/// zh: '↵ 搜索 · Esc 关闭'
+	String get searchKeys => '↵ 搜索 · Esc 关闭';
+
+	/// zh: '↑↓ 选择 · ↵ 打开 · Esc 关闭'
+	String get suggestKeys => '↑↓ 选择 · ↵ 打开 · Esc 关闭';
+
+	/// zh: '查看全部 {count} 篇结果'
+	String allResults({required Object count}) => '查看全部 ${count} 篇结果';
+
+	/// zh: '共 {count} 篇'
+	String resultCount({required Object count}) => '共 ${count} 篇';
+
+	/// zh: '相关：'
+	String get relatedSearch => '相关：';
+
+	/// zh: '全部地点'
+	String get allPlaces => '全部地点';
+
+	/// zh: '重置'
+	String get reset => '重置';
+
+	/// zh: '在日记中打开'
+	String get openDiary => '在日记中打开';
+
+	/// zh: '没有找到包含「{query}」的日记，可以放宽筛选条件或换个关键词试试。'
+	String noMatch({required Object query}) => '没有找到包含「${query}」的日记，可以放宽筛选条件或换个关键词试试。';
+
+	/// zh: '在「{range}」内没有找到包含「{query}」的日记，可以放宽时间范围或换个关键词试试。'
+	String noMatchDate({required Object range, required Object query}) => '在「${range}」内没有找到包含「${query}」的日记，可以放宽时间范围或换个关键词试试。';
+
+	/// zh: '放宽为全部时间'
+	String get allTime => '放宽为全部时间';
+
+	/// zh: '不会自动清空 · 恢复后回到原日期与分类'
+	String get recycleHint => '不会自动清空 · 恢复后回到原日期与分类';
+
+	/// zh: '删除的日记会暂时保留在这里，不会自动清空，随时可以恢复。'
+	String get recycleEmptyHint => '删除的日记会暂时保留在这里，不会自动清空，随时可以恢复。';
+
+	/// zh: '只读预览'
+	String get readOnly => '只读预览';
+
+	/// zh: '恢复后所有标签、地点与附件将一并还原'
+	String get restoreHint => '恢复后所有标签、地点与附件将一并还原';
+
+	/// zh: '已选 {count} 篇'
+	String selectedCount({required Object count}) => '已选 ${count} 篇';
+
+	/// zh: '已选 {count} 篇日记'
+	String selectedEntries({required Object count}) => '已选 ${count} 篇日记';
+
+	/// zh: '全选'
+	String get selectAll => '全选';
+
+	/// zh: '完成'
+	String get done => '完成';
+
+	/// zh: '按住 ⇧ 点击可连续选择 · {key} 全选'
+	String selectionHint({required Object key}) => '按住 ⇧ 点击可连续选择 · ${key} 全选';
+
+	/// zh: '恢复后回到原日期，彻底删除将不可恢复'
+	String get batchHint => '恢复后回到原日期，彻底删除将不可恢复';
+
+	/// zh: '恢复 {count} 篇'
+	String restoreCount({required Object count}) => '恢复 ${count} 篇';
+
+	/// zh: '彻底删除 {count} 篇'
+	String purgeCount({required Object count}) => '彻底删除 ${count} 篇';
+
+	/// zh: '将永久删除 {count} 篇日记。此操作不可恢复。'
+	String purgeMany({required Object count}) => '将永久删除 ${count} 篇日记。此操作不可恢复。';
+
+	/// zh: '含 {photos}附件'
+	String purgeAttachment({required Object photos}) => '含 ${photos}附件';
 }
 
 // Path: diary
