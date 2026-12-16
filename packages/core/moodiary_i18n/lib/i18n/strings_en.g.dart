@@ -324,6 +324,18 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get chats => 'Chats';
+	@override String get toggleChats => 'Toggle chat list';
+	@override String get renameChat => 'Rename chat';
+	@override String get deleteChat => 'Delete chat';
+	@override String get pendingApproval => 'Pending';
+	@override String get sendHint => 'Enter to send · ⇧Enter for a new line';
+	@override String get connectHint => 'Add a model provider and its API key in Settings to let the assistant search, organize and review your local diary entries.';
+	@override String get keyPrivacy => 'Your API key stays in secure storage on this device and is never uploaded to Moodiary servers.';
+	@override String get stopAndSwitch => 'Stop generating and switch chats?';
+	@override String get partialReply => 'The reply so far will be saved.';
+	@override String get discardDraft => 'Discard this draft?';
+	@override String get discardHint => 'Switching chats clears unsent content.';
 	@override String get settingFunctionAIAssistant => 'AI Assistant';
 	@override String get diaryEdit => 'Edit';
 	@override String get inputHint => 'Say something...';
@@ -933,6 +945,17 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String purgeMany({required Object count}) => 'Permanently delete ${count} diaries? This cannot be undone.';
 	@override String purgeAttachment({required Object photos}) => 'Includes ${photos}';
 	@override String get firstDiary => 'Write your first diary';
+	@override String get hideList => 'Hide diary list';
+	@override String get dropToEditor => 'Move the files into a diary editor to insert them.';
+	@override String dropInsert({required Object count}) => 'Drop to insert files here (${count})';
+	@override String get dropInsertHint => 'Images are embedded. Audio, video and files appear as blocks.';
+	@override String get dropCancel => 'Drop images, audio, videos or attachments. Press Esc to cancel.';
+	@override String get dropRestore => 'Drop to restore a backup';
+	@override String get dropRestoreHint => 'Review the backup before merging entries, categories, tags and media.';
+	@override String get dropConfirm => 'You’ll be asked to confirm before anything is imported.';
+	@override String dropMarkdown({required Object count}) => 'Drop to import Markdown files (${count})';
+	@override String get dropMarkdownHint => 'Preview one entry per file with its detected title and date.';
+	@override String dropMore({required Object count}) => '+${count} more';
 	@override String get dropHint => 'Drop a .zip backup or .md file here';
 	@override String dataDirectory({required Object path}) => 'Data folder: ${path}';
 	@override String get setLock => 'Set up app lock';
@@ -974,6 +997,48 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String get exitLanMessage => 'Quitting disconnects the devices. You’ll need to restart the transfer.';
 	@override String get interruptQuit => 'Disconnect and quit';
 	@override String get bootEnglish => 'Failed to start';
+	@override String get builtInTools => 'Built-in tools';
+	@override String providerCount({required Object count}) => 'Configured (${count})';
+	@override String manageMemory({required Object count}) => 'Manage (${count})';
+	@override String searchMemory({required Object count}) => 'Search memories (${count})';
+	@override String get providerKeys => 'API keys stay in secure storage on this device and are excluded from sync and exports.';
+	@override String get makeDefault => 'Set as default';
+	@override String get presetCatalog => 'Presets';
+	@override String get notesPrivacy => 'Notes are stored locally and sent to the selected provider as system instructions when you start a conversation.';
+	@override String saveChangesKey({required Object key}) => 'Edited · Press ${key} to save';
+	@override String get modelChoiceHint => 'Select a model to make it the default.';
+	@override String availableModels({required Object count}) => 'Available models (${count})';
+	@override String get mcpService => 'Service';
+	@override String get mcpEnable => 'Enable MCP server';
+	@override String get mcpLocal => 'Local address';
+	@override String get mcpNetwork => 'LAN address';
+	@override String get mcpClient => 'Client configuration';
+	@override String get mcpConfigHint => 'Includes the URL and bearer token for Claude Desktop or Cursor';
+	@override String get mcpOffHint => 'Enable the server to connect Claude Desktop or Cursor to local entries';
+	@override String get mcpCopyConfig => 'Copy config';
+	@override String get mcpLanHint => 'Only enable on trusted networks';
+	@override String mcpConflict({required Object port}) => '${port} (in use)';
+	@override String mcpPortHint({required Object port}) => 'Port ${port} is in use. Choose another port below and try again.';
+	@override String get mcpTokenHint => 'Use this token in the Authorization: Bearer HTTP header. Regenerating it immediately invalidates the old token.';
+	@override String get rebuildIndex => 'Rebuild';
+	@override String get weatherKey => 'QWeather API key';
+	@override String get weatherKeyHint => 'Used to record the weather in entries. The key stays in secure storage on this device.';
+	@override String get clearKeyHint => 'Clear the field and save to remove the stored key';
+	@override String get apiHost => 'API host';
+	@override String get modelPrivacy => 'Inference and indexing run locally. Journal contents stay on this device.';
+	@override String downloadBytes({required Object received, required Object total}) => 'Downloading · ${received} / ${total} MB';
+	@override String get backgroundDownload => 'The download continues after you close this dialog.';
+	@override String get lanPair => 'Connection and pairing';
+	@override String get lanDiscovery => 'Searching the local network…';
+	@override String get lanInfo => 'Connection details';
+	@override String get copyPin => 'Copy pairing code';
+	@override String get lanPairHint => 'Enter these six digits on the sending device’s LAN send page to begin.';
+	@override String get selectedFile => 'Selected file';
+	@override String importPreviewHint({required Object count}) => 'Entries (${count}) · Duplicates are skipped';
+	@override String importReady({required Object count}) => 'Entries (${count}) · Missing categories and places will be created';
+	@override String get importStatus => 'Import progress';
+	@override String importSuccess({required Object count}) => 'Entries imported (${count})';
+	@override String get importIndex => 'Imported entries are indexed for full-text search and for semantic search when enabled.';
 }
 
 // Path: diary
@@ -983,6 +1048,11 @@ class _Translations$diary$en extends Translations$diary$zh {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get graphGlobal => 'All entries';
+	@override String get graphEgo => 'Local graph';
+	@override String get graphPreview => 'Node preview';
+	@override String get graphBack => 'Back to diaries';
+	@override String get graphFit => 'Fit';
 	@override String get tabViewEmpty => 'Nothing here yet';
 	@override String get pageViewModeButton => 'View mode';
 	@override String get categoryNoCategory => 'No category';
@@ -1459,6 +1529,20 @@ class _Translations$insights$en extends Translations$insights$zh {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get monthDiaries => 'This month';
+	@override String get yearDiaries => 'This year';
+	@override String get filterHint => 'Select a mood to filter entries';
+	@override String get clearFilter => 'Clear filter Esc';
+	@override String all({required Object count}) => 'All ${count}';
+	@override String get daily => 'Daily mood';
+	@override String get dayHint => 'Select a day to see entries';
+	@override String get yearHint => 'Select a day or open a month';
+	@override String get inCalendar => 'View in calendar';
+	@override String get last90 => 'Last 90 days';
+	@override String extremes({required Object low, required Object high}) => 'Low ${low} · High ${high}';
+	@override String previous({required Object score}) => 'Previous period ${score}';
+	@override String match({required Object mood}) => 'Days with “${mood}” highlighted';
+	@override String emptyPeriod({required Object period}) => 'No moods recorded for ${period}. Choose another period or return to today.';
 	@override String get title => 'Mood insights';
 	@override String get week => 'Week';
 	@override String get month => 'Month';

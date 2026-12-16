@@ -3,12 +3,15 @@ import 'package:moodiary_assistant/src/application/llm_provider_preset_controlle
 import 'package:moodiary_assistant/src/assistant_providers.dart';
 import 'package:moodiary_assistant/src/presentation/catalog_error.dart';
 import 'package:moodiary_assistant/src/presentation/provider_logo.dart';
+import 'package:moodiary_components/desktop.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
+
+part 'desktop_assistant_provider_picker_page.dart';
 
 class AssistantProviderPickerPage extends ConsumerStatefulWidget {
   const AssistantProviderPickerPage({super.key});

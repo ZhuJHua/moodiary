@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
@@ -26,6 +29,53 @@ Future<void> _pump(
 );
 
 void main() {
+  testWidgets(
+    'dark pointer thumb has a single brighter pixel outside the fill',
+    (tester) async {
+      const key = ValueKey('track');
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: const MuiDensity.pointer(),
+          brightness: .dark,
+          home: Center(
+            child: RepaintBoundary(
+              key: key,
+              child: ColoredBox(
+                color: MColors.black,
+                child: SizedBox(
+                  width: 200,
+                  child: MSegmentedControl<int>(
+                    selected: 0,
+                    onChanged: (_) {},
+                    options: const [
+                      MSegmentOption(value: 0, label: 'A'),
+                      MSegmentOption(value: 1, label: 'B'),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(key),
+      );
+      await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        addTearDown(image.dispose);
+        final bytes = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        int gray(int x, int y) => bytes.getUint8((image.width * y + x) * 4);
+        expect(gray(50, 0), gray(150, 0));
+        expect(gray(50, 1), greaterThan(gray(50, 2)));
+        expect(gray(50, 2), greaterThan(gray(150, 2)));
+        expect(gray(50, 2), gray(50, 3));
+      });
+    },
+  );
+
   group('MSegmentedControl', () {
     for (final (density, inset, track) in const [
       (MuiDensity.pointer(), 12.0, 2.0),

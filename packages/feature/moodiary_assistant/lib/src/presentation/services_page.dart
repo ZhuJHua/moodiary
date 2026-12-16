@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
+import 'package:moodiary_components/desktop.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_http/moodiary_http.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -11,7 +12,10 @@ import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_semantic/moodiary_semantic.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
+import '../application/embedding_transfer.dart';
 import 'assistant_summary_tile.dart';
+
+part 'desktop_services_page.dart';
 
 class ServicesPage extends ConsumerWidget {
   const ServicesPage({super.key});
@@ -103,6 +107,14 @@ class _ModelDownloadSection extends ConsumerWidget {
       ],
     );
     if (custom == null || !tileContext.mounted) return;
+    await _applyEndpoint(tileContext, endpoint, custom);
+  }
+
+  static Future<void> _applyEndpoint(
+    BuildContext tileContext,
+    String endpoint,
+    bool custom,
+  ) async {
     if (!custom) {
       MoodiaryKVs.modelDownloadEndpoint.set('');
     } else {
@@ -193,27 +205,28 @@ class _ModelPickerSheet extends ConsumerStatefulWidget {
   ConsumerState<_ModelPickerSheet> createState() => _ModelPickerSheetState();
 }
 
-class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
-  String? _downloadingId;
-  CancelToken? _cancel;
-  int _received = 0;
-  int _total = 0;
-
-  String _progressLabel(BuildContext context, EmbeddingModelSpec spec) {
-    final total = _total > 0 ? _total : spec.sizeBytes;
-    final percent = total > 0
-        ? (_received * 100 / total).clamp(0, 100).round()
-        : 0;
-    if (_total <= 0) {
-      return context.l10n.app.semanticDownloading(percent: percent);
-    }
-    return context.l10n.app.semanticDownloadProgress(
-      percent: percent,
-      received: (_received / (1024 * 1024)).round(),
-      total: (_total / (1024 * 1024)).round(),
-    );
+extension on DownloadProgress {
+  double get fraction {
+    final bytes = total > 0 ? total : spec.sizeBytes;
+    return bytes > 0 ? (received / bytes).clamp(0.0, 1.0) : 0;
   }
 
+  int get percent => (fraction * 100).round();
+  String label(Translations t) => total <= 0
+      ? t.app.semanticDownloading(percent: percent)
+      : t.app.semanticDownloadProgress(
+          percent: percent,
+          received: (received / (1 << 20)).round(),
+          total: (total / (1 << 20)).round(),
+        );
+}
+
+class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
+  DownloadProgress? _local;
+  DownloadProgress? get _progress => widget is _DesktopEmbeddingPicker
+      ? ref.read(embeddingTransferProvider)
+      : _local;
+  String? get _downloadingId => _progress?.spec.id;
   EmbeddingModelManager get _manager => widget.manager;
 
   @override
@@ -248,12 +261,12 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
     final downloading = _downloadingId == spec.id;
     final downloaded = _manager.isDownloaded(spec);
     final sizeMb = (spec.sizeBytes / (1024 * 1024)).round();
-    final cancel = _cancel;
+    final cancel = _progress?.cancel;
     final subtitle = !downloading
         ? '$sizeMb MB · ${_descOf(context, spec)}'
         : cancel == null
         ? context.l10n.app.semanticVerifying
-        : _progressLabel(context, spec);
+        : _progress!.label(context.l10n);
     return MListTile(
       leading: Icon(
         isActive ? LucideIcons.circleCheck : LucideIcons.box,
@@ -302,37 +315,53 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
       confirmLabel: l10n.app.semanticEnableConfirm,
     );
     if (!confirmed || !mounted) return;
+    if (_progress != null) return;
+    final transfer = widget is _DesktopEmbeddingPicker
+        ? ref.read(embeddingTransferProvider.notifier)
+        : null;
+    void publish(DownloadProgress? progress) {
+      if (transfer != null) {
+        transfer.update(progress);
+      } else if (mounted) {
+        setState(() => _local = progress);
+      }
+    }
+
     final manager = _manager;
     CancelToken? token;
     try {
       final index = ref.read(embedIndexServiceProvider);
-      if (!downloaded) token = await manager.createDownloadToken();
-      if (mounted) {
-        setState(() {
-          _downloadingId = spec.id;
-          _cancel = token;
-          _received = _total = 0;
-        });
+      if (!downloaded) {
+        transfer?.update((spec: spec, cancel: null, received: 0, total: 0));
+        token = await manager.createDownloadToken();
       }
+      publish((spec: spec, cancel: token, received: 0, total: 0));
       if (token != null) {
         await manager.download(
           spec,
           cancel: token,
-          onProgress: (received, total) {
-            if (!mounted) return;
-            setState(() {
-              _received = received;
-              _total = total;
-            });
-          },
+          onProgress: (received, total) => publish((
+            spec: spec,
+            cancel: token,
+            received: received,
+            total: total,
+          )),
         );
         if (token.isCancelled()) return;
-        if (mounted) setState(() => _cancel = null);
+        publish((
+          spec: spec,
+          cancel: null,
+          received: spec.sizeBytes,
+          total: spec.sizeBytes,
+        ));
       }
       await manager.activate(spec);
       unawaited(index.drain());
       toast.success(message: l10n.app.semanticEnabled);
-      if (mounted) Navigator.of(context).pop();
+      if (mounted &&
+          (transfer == null || ModalRoute.isCurrentOf(context) == true)) {
+        Navigator.of(context).pop();
+      }
     } catch (e, s) {
       if (token?.isCancelled() ?? false) return;
       logger.e('activate embedding model failed', error: e, stackTrace: s);
@@ -343,12 +372,7 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
       );
     } finally {
       token?.dispose();
-      if (mounted) {
-        setState(() {
-          _cancel = null;
-          _downloadingId = null;
-        });
-      }
+      publish(null);
     }
   }
 

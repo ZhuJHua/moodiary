@@ -23,7 +23,6 @@ import 'package:moodiary_storage/moodiary_storage.dart';
 
 import '../settings/desktop_settings_view.dart';
 import '../window/desktop_window.dart';
-import '../window/image_transfer.dart';
 import 'data_location.dart';
 import 'desktop_dates.dart';
 import 'diary_export.dart';
@@ -323,8 +322,7 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
     return moved;
   }
 
-  Future<void> _restoreBackup([String? dropped]) =>
-      restoreBackup(context, ref, desktop: true, dropped: dropped);
+  Future<void> _restoreBackup() => restoreBackup(context, ref, desktop: true);
 
   Future<void> _moveToCategory(String id, String? category) =>
       _editMetadata(id, category: category);
@@ -404,6 +402,15 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
               checkOnly: false,
             );
         return [
+          if (MediaQuery.sizeOf(anchor).width < detailsBreakpoint) ...[
+            MMenuEntry<void>(
+              value: null,
+              label: t.diary.knowledgeGraph,
+              icon: LucideIcons.waypoints,
+              onSelected: () => DesktopScope.of(context).showGraph(),
+            ),
+            const MMenuDivider(),
+          ],
           MMenuHeader(t.desktop.view),
           option(
             t.desktop.compactList,
@@ -634,20 +641,6 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
       onLanReceive: () =>
           DesktopScope.of(context).settings(LanReceiveRoute.path),
       onRestoreBackup: () => unawaited(_restoreBackup()),
-      onDrop: (paths) {
-        if (paths.length == 1) {
-          final path = paths.single;
-          if (path.toLowerCase().endsWith('.zip')) {
-            unawaited(_restoreBackup(path));
-            return;
-          }
-          if (path.toLowerCase().endsWith('.md')) {
-            DesktopScope.of(context).onImportMarkdown?.call(path);
-            return;
-          }
-        }
-        toast.info(message: context.l10n.desktop.dropHint);
-      },
       onImportMarkdown: () =>
           DesktopScope.of(context).settings(ImportMarkdownRoute.path),
       detail: (id, open) => DiaryPage(
@@ -713,7 +706,6 @@ class DiaryPanes extends StatefulWidget {
     this.onLanReceive,
     this.onRestoreBackup,
     this.onImportMarkdown,
-    this.onDrop,
   });
 
   final List<DiaryListRow> rows;
@@ -758,7 +750,6 @@ class DiaryPanes extends StatefulWidget {
   final VoidCallback? onLanReceive;
   final VoidCallback? onRestoreBackup;
   final VoidCallback? onImportMarkdown;
-  final ValueChanged<List<String>>? onDrop;
 
   @override
   State<DiaryPanes> createState() => _DiaryPanesState();
@@ -1229,23 +1220,25 @@ class _DiaryPanesState extends State<DiaryPanes> {
                   style: typography.bodySmall.textMuted.tabular,
                 ),
               ),
-              MIconButton(
-                size: .sm,
-                icon: const Icon(LucideIcons.waypoints, size: 16),
-                tooltip: t.diary.knowledgeGraph,
-                shortcut: MKeys.primary(
-                  LogicalKeyboardKey.keyG,
-                  platform: theme.platform,
-                ),
-                onPressed: () => const DiaryGraphRoute().push(context),
-              ),
-              if (widget.rows.isNotEmpty)
+              if (MediaQuery.sizeOf(context).width >= detailsBreakpoint) ...[
                 MIconButton(
                   size: .sm,
-                  icon: const Icon(LucideIcons.listChecks, size: 16),
-                  tooltip: t.desktop.multiSelect,
-                  onPressed: widget.onSelect == null ? null : _startMulti,
+                  icon: const Icon(LucideIcons.waypoints, size: 16),
+                  tooltip: t.diary.knowledgeGraph,
+                  shortcut: MKeys.primary(
+                    LogicalKeyboardKey.keyG,
+                    platform: theme.platform,
+                  ),
+                  onPressed: () => DesktopScope.of(context).showGraph(),
                 ),
+                if (widget.rows.isNotEmpty)
+                  MIconButton(
+                    size: .sm,
+                    icon: const Icon(LucideIcons.listChecks, size: 16),
+                    tooltip: t.desktop.multiSelect,
+                    onPressed: widget.onSelect == null ? null : _startMulti,
+                  ),
+              ],
               Builder(
                 builder: (anchor) => MIconButton(
                   size: .sm,
@@ -1600,7 +1593,6 @@ class _DiaryPanesState extends State<DiaryPanes> {
   Widget build(BuildContext context) {
     if (widget.isFirstUseEmpty && !hasSelection && !multi) {
       return DesktopEmptyState(
-        onDrop: widget.onDrop,
         onNewDiary: () => _select(null, create: true),
         onSyncCloud: widget.onSyncCloud,
         onLanReceive: widget.onLanReceive,
@@ -1616,9 +1608,19 @@ class _DiaryPanesState extends State<DiaryPanes> {
         return ValueListenableBuilder(
           valueListenable: visible.getNotifier(),
           builder: (context, show, _) {
-            final minDetail = !multi && hasSelection && show ? 620.0 : 400.0;
+            final narrow = MediaQuery.sizeOf(context).width < detailsBreakpoint;
+            final minList = narrow || box.maxWidth < 900 ? 264.0 : 280.0;
+            final minDetail =
+                !narrow &&
+                    !multi &&
+                    hasSelection &&
+                    show &&
+                    box.maxWidth >= minList + 620
+                ? 620.0
+                : 400.0;
             final compact = !MListDetail.fitsWidth(
               box.maxWidth,
+              minListWidth: minList,
               minDetailWidth: minDetail,
             );
             final id = currentId;
@@ -1635,8 +1637,8 @@ class _DiaryPanesState extends State<DiaryPanes> {
                 MKeys.primary(
                   LogicalKeyboardKey.keyG,
                   platform: platform,
-                ): () =>
-                    const DiaryGraphRoute().push(context),
+                ): () => DesktopScope.of(context)
+                    .showGraph(),
                 if (id != null &&
                     !multi &&
                     (!draft || widget.rows.any((r) => r.id == id))) ...{
@@ -1651,10 +1653,16 @@ class _DiaryPanesState extends State<DiaryPanes> {
               child: AbsorbPointer(
                 absorbing: busy,
                 child: MListDetail(
-                  listWidth: width.get(),
-                  defaultListWidth: 300,
+                  hideList:
+                      !multi &&
+                      hasSelection &&
+                      !compact &&
+                      _nav?.listHidden == true,
+                  minListWidth: minList,
+                  listWidth: narrow ? 264 : width.get(),
+                  defaultListWidth: narrow ? 264 : 300,
                   maxListWidth: 380,
-                  onListWidthChanged: width.set,
+                  onListWidthChanged: narrow ? null : width.set,
                   minDetailWidth: minDetail,
                   singlePane: !multi && hasSelection ? .detail : .list,
                   list: compact && multi
@@ -1770,7 +1778,6 @@ class DesktopEmptyState extends StatelessWidget {
     this.onLanReceive,
     this.onRestoreBackup,
     this.onImportMarkdown,
-    this.onDrop,
   });
 
   final VoidCallback onNewDiary;
@@ -1778,7 +1785,6 @@ class DesktopEmptyState extends StatelessWidget {
   final VoidCallback? onLanReceive;
   final VoidCallback? onRestoreBackup;
   final VoidCallback? onImportMarkdown;
-  final ValueChanged<List<String>>? onDrop;
 
   @override
   Widget build(BuildContext context) {
@@ -1794,127 +1800,121 @@ class DesktopEmptyState extends StatelessWidget {
       // Storage may not have been initialized in a standalone shell.
     }
     final directory = path;
-    return ImageDropRegion(
-      onFiles: onDrop,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(32, 48, 32, 24),
-        child: Column(
-          children: [
-            Expanded(
-              child: Center(
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        LucideIcons.bookOpen,
-                        size: 32,
-                        color: colors.textMuted,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        t.desktop.emptyTitle,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 48, 32, 24),
+      child: Column(
+        children: [
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      LucideIcons.bookOpen,
+                      size: 32,
+                      color: colors.textMuted,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      t.desktop.emptyTitle,
+                      textAlign: TextAlign.center,
+                      style: typography.titleLarge.emphasized.text,
+                    ),
+                    const SizedBox(height: 4),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: Text(
+                        t.desktop.emptySubtitle,
                         textAlign: TextAlign.center,
-                        style: typography.titleLarge.emphasized.text,
+                        style: typography.bodyMedium.textMuted,
                       ),
-                      const SizedBox(height: 4),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
-                        child: Text(
-                          t.desktop.emptySubtitle,
-                          textAlign: TextAlign.center,
-                          style: typography.bodyMedium.textMuted,
-                        ),
+                    ),
+                    const SizedBox(height: 16),
+                    _PrimaryNewDiaryButton(onPressed: onNewDiary, first: true),
+                    const SizedBox(height: 32),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: MListGroup(
+                        showLeadingIcons: true,
+                        dividerIndent: MListTile.leadingTextInsetOf(context),
+                        children: [
+                          MListHeader(
+                            title: t.desktop.emptyAlreadyHaveDiaries,
+                            trailing:
+                                onImportMarkdown != null &&
+                                    MediaQuery.sizeOf(context).width >= 800
+                                ? Text(
+                                    t.desktop.dropHint,
+                                    style: typography.bodySmall.textMuted,
+                                  )
+                                : null,
+                            first: true,
+                          ),
+                          MListTile(
+                            leading: const Icon(LucideIcons.cloud),
+                            title: t.desktop.emptySyncCloud,
+                            subtitle: t.desktop.emptySyncCloudSubtitle,
+                            trailing: const Icon(LucideIcons.chevronRight),
+                            onTap: onSyncCloud,
+                          ),
+                          MListTile(
+                            leading: const Icon(LucideIcons.smartphone),
+                            title: t.desktop.emptyLanReceive,
+                            subtitle: t.desktop.emptyLanReceiveSubtitle,
+                            trailing: const Icon(LucideIcons.chevronRight),
+                            onTap: onLanReceive,
+                          ),
+                          MListTile(
+                            leading: const Icon(LucideIcons.rotateCcw),
+                            title: t.desktop.emptyRestoreBackup,
+                            subtitle: t.desktop.emptyRestoreBackupSubtitle,
+                            trailing: const Icon(LucideIcons.chevronRight),
+                            onTap: onRestoreBackup,
+                          ),
+                          MListTile(
+                            leading: const Icon(LucideIcons.download),
+                            title: t.desktop.emptyImportMarkdown,
+                            subtitle: t.desktop.emptyImportMarkdownSubtitle,
+                            trailing: const Icon(LucideIcons.chevronRight),
+                            onTap: onImportMarkdown,
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 16),
-                      _PrimaryNewDiaryButton(
-                        onPressed: onNewDiary,
-                        first: true,
-                      ),
-                      const SizedBox(height: 32),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
-                        child: MListGroup(
-                          showLeadingIcons: true,
-                          dividerIndent: MListTile.leadingTextInsetOf(context),
-                          children: [
-                            MListHeader(
-                              title: t.desktop.emptyAlreadyHaveDiaries,
-                              trailing:
-                                  onDrop != null &&
-                                      MediaQuery.sizeOf(context).width >= 800
-                                  ? Text(
-                                      t.desktop.dropHint,
-                                      style: typography.bodySmall.textMuted,
-                                    )
-                                  : null,
-                              first: true,
-                            ),
-                            MListTile(
-                              leading: const Icon(LucideIcons.cloud),
-                              title: t.desktop.emptySyncCloud,
-                              subtitle: t.desktop.emptySyncCloudSubtitle,
-                              trailing: const Icon(LucideIcons.chevronRight),
-                              onTap: onSyncCloud,
-                            ),
-                            MListTile(
-                              leading: const Icon(LucideIcons.smartphone),
-                              title: t.desktop.emptyLanReceive,
-                              subtitle: t.desktop.emptyLanReceiveSubtitle,
-                              trailing: const Icon(LucideIcons.chevronRight),
-                              onTap: onLanReceive,
-                            ),
-                            MListTile(
-                              leading: const Icon(LucideIcons.rotateCcw),
-                              title: t.desktop.emptyRestoreBackup,
-                              subtitle: t.desktop.emptyRestoreBackupSubtitle,
-                              trailing: const Icon(LucideIcons.chevronRight),
-                              onTap: onRestoreBackup,
-                            ),
-                            MListTile(
-                              leading: const Icon(LucideIcons.download),
-                              title: t.desktop.emptyImportMarkdown,
-                              subtitle: t.desktop.emptyImportMarkdownSubtitle,
-                              trailing: const Icon(LucideIcons.chevronRight),
-                              onTap: onImportMarkdown,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            if (directory != null)
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Row(
-                    spacing: 16,
-                    children: [
-                      Expanded(
-                        child: DataLocation(
-                          directory: directory,
-                          label: t.desktop.dataDirectory(path: directory),
-                        ),
+          ),
+          if (directory != null)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Row(
+                  spacing: 16,
+                  children: [
+                    Expanded(
+                      child: DataLocation(
+                        directory: directory,
+                        label: t.desktop.dataDirectory(path: directory),
                       ),
-                      MButton(
-                        variant: .plain,
-                        size: .sm,
-                        icon: const Icon(LucideIcons.lock, size: 14),
-                        label: t.desktop.setLock,
-                        onPressed: () =>
-                            DesktopScope.of(context)
-                                .settings(DesktopSettingsView.privacy),
-                      ),
-                    ],
-                  ),
+                    ),
+                    MButton(
+                      variant: .plain,
+                      size: .sm,
+                      icon: const Icon(LucideIcons.lock, size: 14),
+                      label: t.desktop.setLock,
+                      onPressed: () =>
+                          DesktopScope.of(context)
+                              .settings(DesktopSettingsView.privacy),
+                    ),
+                  ],
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -2013,6 +2013,7 @@ class DesktopDiaryTile extends StatefulWidget {
     this.spacing = 3,
     this.coverHeight,
     this.thumbnail,
+    this.leadingMood = false,
     this.hoverAction,
     this.metadata,
   });
@@ -2026,6 +2027,7 @@ class DesktopDiaryTile extends StatefulWidget {
   final String query;
   final double spacing;
   final double? coverHeight, thumbnail;
+  final bool leadingMood;
   final Widget? hoverAction;
   @override
   State<DesktopDiaryTile> createState() => _DesktopDiaryTileState();
@@ -2131,6 +2133,8 @@ class _DesktopDiaryTileState extends State<DesktopDiaryTile> {
                           child: Row(
                             spacing: 6,
                             children: [
+                              if (widget.leadingMood && row.mood != null)
+                                MoodGlyph(mood: row.mood!, size: 14),
                               Expanded(
                                 child: DiaryMatchText(
                                   title.isEmpty ? t.common.untitled : title,
@@ -2170,7 +2174,8 @@ class _DesktopDiaryTileState extends State<DesktopDiaryTile> {
                             maxLines: widget.lines,
                             style: typography.bodySmall.textMuted,
                           ),
-                        if (row.mood != null || meta.isNotEmpty)
+                        if (!widget.leadingMood &&
+                            (row.mood != null || meta.isNotEmpty))
                           Row(
                             spacing: 6,
                             children: [

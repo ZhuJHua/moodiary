@@ -26,6 +26,7 @@ export 'src/presentation/controllers/diary_selection.dart';
 export 'src/presentation/controllers/mood_insights_controller.dart';
 export 'src/presentation/desktop_organizer.dart';
 export 'src/presentation/detail/diary_page.dart';
+export 'src/presentation/graph/diary_graph_page.dart';
 export 'src/presentation/manager/recycle_action.dart';
 export 'src/presentation/map/map_tile_source.dart';
 export 'src/presentation/mood_insights/mood_insights_page.dart';

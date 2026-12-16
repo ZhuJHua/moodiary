@@ -76,6 +76,12 @@ abstract class WindowEvents {
 
   Future<void> sessionEnding();
 
+  void dragEntered(double x, double y, List<String> paths);
+
+  void dragUpdated(double x, double y, List<String> paths);
+
+  void dragExited();
+
   void filesDropped(double x, double y, List<String> paths);
 
   static void setUp(
@@ -121,6 +127,85 @@ abstract class WindowEvents {
         pigeonVar_channel.setMessageHandler((Object? message) async {
           try {
             await api.sessionEnding();
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.moodiary_desktop.WindowEvents.dragEntered$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final double arg_x = args[0]! as double;
+          final double arg_y = args[1]! as double;
+          final List<String> arg_paths = (args[2]! as List<Object?>)
+              .cast<String>();
+          try {
+            api.dragEntered(arg_x, arg_y, arg_paths);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.moodiary_desktop.WindowEvents.dragUpdated$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final double arg_x = args[0]! as double;
+          final double arg_y = args[1]! as double;
+          final List<String> arg_paths = (args[2]! as List<Object?>)
+              .cast<String>();
+          try {
+            api.dragUpdated(arg_x, arg_y, arg_paths);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.moodiary_desktop.WindowEvents.dragExited$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          try {
+            api.dragExited();
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

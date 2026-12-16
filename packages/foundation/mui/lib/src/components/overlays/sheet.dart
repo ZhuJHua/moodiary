@@ -145,6 +145,8 @@ class MSheetScaffold<T> extends StatelessWidget {
   /// [SliverFillRemaining] to fill a fixed-height dialog below the header.
   final EdgeInsets? bodyPadding;
   final EdgeInsets? headerPadding;
+
+  /// A leading action or status hint beside the pointer dialog buttons.
   final Widget? leadingAction;
 
   const MSheetScaffold({
@@ -181,8 +183,12 @@ class MSheetScaffold<T> extends StatelessWidget {
   Widget _build(BuildContext context, {required bool foldHeader}) {
     final scheme = context.theme.colors;
     final typography = context.theme.typography;
-    final hasHeader = title != null || subtitle != null || icon != null;
     final pointer = context.theme.density.mode == MuiDensityMode.pointer;
+    final hasHeader =
+        title != null ||
+        subtitle != null ||
+        icon != null ||
+        (pointer && showCloseButton);
 
     // A custom pointer header owns its insets even inside the scroll view.
     final separateHeader =
@@ -324,7 +330,18 @@ class MSheetScaffold<T> extends StatelessWidget {
                 ? Row(
                     spacing: 8,
                     children: [
-                      leadingAction!,
+                      Flexible(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          heightFactor: 1,
+                          child: DefaultTextStyle(
+                            style: typography.bodySmall.textMuted,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            child: leadingAction!,
+                          ),
+                        ),
+                      ),
                       Expanded(child: actionBar),
                     ],
                   )

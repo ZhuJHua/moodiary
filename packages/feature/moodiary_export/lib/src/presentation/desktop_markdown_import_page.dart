@@ -9,9 +9,11 @@ class DesktopMarkdownImportPage extends MarkdownImportPage {
   const DesktopMarkdownImportPage({
     super.key,
     super.filePath,
+    this.filePaths,
     required this.dropBuilder,
   });
   final MarkdownDropBuilder dropBuilder;
+  final List<String>? filePaths;
   @override
   ConsumerState<MarkdownImportPage> createState() =>
       _DesktopMarkdownImportPageState();
@@ -31,7 +33,19 @@ class _DesktopMarkdownImportPageState extends _MarkdownImportPageState {
     _size = null;
     _mediaCount = null;
     try {
-      _size = desktopFileSize(await File(path).length());
+      if (source.count > 1 && p.extension(path).toLowerCase() != '.zip') {
+        _fileName = source.entries
+            .take(2)
+            .map((entry) => entry.name)
+            .join(' · ');
+        var bytes = 0;
+        for (final entry in source.entries) {
+          bytes += await File(entry.path).length();
+        }
+        _size = desktopFileSize(bytes);
+      } else {
+        _size = desktopFileSize(await File(path).length());
+      }
       final assets = Directory(p.join(source.root.path, 'assets'));
       _mediaCount = await assets.exists()
           ? await assets
@@ -83,40 +97,51 @@ class _DesktopMarkdownImportPageState extends _MarkdownImportPageState {
         else if (!ready) ...[
           SliverToBoxAdapter(
             child: (widget as DesktopMarkdownImportPage).dropBuilder(
-              MInkWell(
-                onTap: _scanning ? null : _pickFile,
-                borderRadius: context.theme.containerBorderRadius(.group),
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    spacing: 8,
-                    children: [
-                      if (_scanning)
-                        const MSpinner()
-                      else
-                        Icon(
-                          LucideIcons.fileUp,
-                          size: 32,
-                          color: context.theme.colors.textMuted,
+              Padding(
+                padding: const .symmetric(horizontal: 8),
+                child: IgnorePointer(
+                  ignoring: _scanning,
+                  child: MDropZone(
+                    active: false,
+                    onPick: _pickFile,
+                    child: Column(
+                      spacing: 8,
+                      children: [
+                        if (_scanning)
+                          const MSpinner()
+                        else
+                          Icon(
+                            LucideIcons.upload,
+                            size: 32,
+                            color: context.theme.colors.textMuted,
+                          ),
+                        Text(
+                          _scanning
+                              ? t.export.importScanning
+                              : t.export.dropMarkdown,
+                          textAlign: .center,
+                          style: type.bodyMedium.emphasized.text,
                         ),
-                      Text(
-                        _scanning
-                            ? t.export.importScanning
-                            : t.export.dropMarkdown,
-                        textAlign: .center,
-                        style: type.bodyMedium.emphasized.text,
-                      ),
-                      Text(
-                        t.export.importSpecRoundTrip,
-                        textAlign: .center,
-                        style: type.bodySmall.textMuted,
-                      ),
-                    ],
+                        Text(
+                          t.export.importSpecRoundTrip,
+                          textAlign: .center,
+                          style: type.bodySmall.textMuted,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
               (paths) {
-                if (paths.length == 1 &&
+                if (paths.length > 1 &&
+                    paths.every(
+                      (path) => const {
+                        '.md',
+                        '.markdown',
+                      }.contains(p.extension(path).toLowerCase()),
+                    )) {
+                  _scan(paths.first, additional: paths.skip(1));
+                } else if (paths.length == 1 &&
                     const {
                       '.zip',
                       '.md',
@@ -129,7 +154,11 @@ class _DesktopMarkdownImportPageState extends _MarkdownImportPageState {
               },
             ),
           ),
-          SliverToBoxAdapter(child: MListHeader(title: t.export.importSpec)),
+          SliverToBoxAdapter(
+            child: MListGroup(
+              children: [MListHeader(title: t.export.importSpec)],
+            ),
+          ),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(8),
@@ -148,6 +177,7 @@ class _DesktopMarkdownImportPageState extends _MarkdownImportPageState {
                       style: type.bodySmall.textMuted,
                     ),
                   MSurface(
+                    color: context.theme.colors.fillSubtle,
                     padding: const EdgeInsets.all(12),
                     child: Text(
                       t.export.importExampleCompact,
@@ -161,32 +191,46 @@ class _DesktopMarkdownImportPageState extends _MarkdownImportPageState {
             ),
           ),
         ] else ...[
-          MSliverSettingGroup(
-            first: true,
-            title: t.export.importSectionFile,
-            children: [
-              MListTile(
-                title: _fileName!,
-                subtitle: [
-                  t.export.importDetected(count: source.count),
-                  if (_mediaCount != null)
-                    t.export.importMediaCount(count: _mediaCount!),
-                  ?_size,
-                ].join(' · '),
-                trailing: _running
-                    ? null
-                    : MButton(
-                        variant: .tonal,
-                        label: t.export.importChange,
-                        onPressed: _pickFile,
-                      ),
-              ),
-            ],
+          SliverOpacity(
+            opacity: _running ? context.theme.states.disabledOpacity : 1,
+            sliver: MSliverSettingGroup(
+              first: true,
+              title: t.desktop.selectedFile,
+              children: [
+                MListTile(
+                  title: _fileName!,
+                  subtitle: [
+                    t.export.importDetected(count: source.count),
+                    if (_mediaCount != null)
+                      t.export.importMediaCount(count: _mediaCount!),
+                    ?_size,
+                  ].join(' · '),
+                  trailing: _running
+                      ? null
+                      : MButton(
+                          variant: .tonal,
+                          label: t.export.importChange,
+                          onPressed: _pickFile,
+                        ),
+                ),
+              ],
+            ),
           ),
           MSliverSettingGroup(
-            title: _running ? t.export.importing : t.export.importPreview,
+            showLeadingIcons: true,
+            trailing: _running
+                ? null
+                : Text(
+                    t.desktop.importPreviewHint(count: source.count),
+                    style: type.bodySmall.textMuted,
+                  ),
+            title: _running ? t.desktop.importStatus : t.export.importPreview,
             children: [
-              for (var i = start; i < math.min(source.count, start + 5); i++)
+              for (
+                var i = start;
+                i < math.min(source.count, _running ? _entries.length + 1 : 5);
+                i++
+              )
                 _entry(t, source.entries[i], i),
             ],
           ),
@@ -198,7 +242,9 @@ class _DesktopMarkdownImportPageState extends _MarkdownImportPageState {
             : _running
             ? _progressBar(_progress!, t)
             : Text(
-                ready ? t.export.importHint : t.export.importNoFile,
+                ready
+                    ? t.desktop.importReady(count: source.count)
+                    : t.export.importNoFile,
                 style: type.bodySmall.textMuted,
               ),
         actions: [
@@ -220,6 +266,7 @@ class _DesktopMarkdownImportPageState extends _MarkdownImportPageState {
             )
           else if (ready)
             MButton(
+              icon: const Icon(LucideIcons.download, size: 16),
               label: t.export.importRunButton(count: source.count),
               onPressed: () {
                 _entries.clear();
@@ -261,61 +308,169 @@ class _DesktopMarkdownImportPageState extends _MarkdownImportPageState {
         : identical(meta, MarkdownEntryMeta.empty)
         ? t.export.plainMarkdown
         : t.export.frontMatter;
+    final colors = context.theme.colors;
+    final outcome = _entries.elementAtOrNull(index);
+    final success = _running
+        ? outcome == .processed
+        : meta != null && !identical(meta, MarkdownEntryMeta.empty);
     return MListTile(
+      leading: !_running
+          ? null
+          : switch (outcome) {
+              .processed => Icon(
+                LucideIcons.check,
+                size: 16,
+                color: colors.success.text,
+              ),
+              .skipped => const Icon(LucideIcons.circleMinus, size: 16),
+              .failed => Icon(
+                LucideIcons.circleAlert,
+                size: 16,
+                color: colors.danger.text,
+              ),
+              null => const MSpinner(size: 16),
+            },
       title: entry.name,
-      subtitle: detail.isEmpty ? null : detail,
+      subtitle: _running || detail.isEmpty ? null : detail,
       trailing: Text(
         label,
-        style: context.theme.typography.bodySmall.textMuted,
+        style: context.theme.typography.bodySmall.withColor(
+          success
+              ? colors.success.text
+              : outcome == .failed
+              ? colors.danger.text
+              : colors.textMuted,
+        ),
       ),
+    );
+  }
+
+  @override
+  Widget _progressBar((int, int) progress, Translations t) {
+    final (done, total) = progress;
+    return Row(
+      spacing: 16,
+      children: [
+        Text(
+          t.export.importProgress(done: done, total: total),
+          style: context.theme.typography.bodyMedium.emphasized.text,
+        ),
+        Expanded(child: MProgressBar(value: total == 0 ? null : done / total)),
+      ],
     );
   }
 
   List<Widget> _done(Translations t, MarkdownImportReport report) {
     final type = context.theme.typography;
+    final colors = context.theme.colors;
+    final complete = !report.cancelled && report.failed == 0;
+    final base = t.export.importSummary(
+      diary: report.diaries,
+      category: report.categories,
+      place: report.places,
+    );
     return [
       SliverToBoxAdapter(
         child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Text(
-            _summary(report, t),
-            style: type.titleMedium.emphasized.text,
-          ),
-        ),
-      ),
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 24),
-          child: Row(
-            crossAxisAlignment: .start,
+          padding: const .symmetric(horizontal: 8),
+          child: Column(
+            crossAxisAlignment: .stretch,
+            spacing: 16,
             children: [
-              for (final (name, count) in [
-                (t.export.importDiaries, report.diaries),
-                (t.export.importCategories, report.categories),
-                (t.export.importPlaces, report.places),
-                (t.export.importSkipped, report.skipped),
-              ])
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: .start,
-                    spacing: 8,
-                    children: [
-                      Text('$count', style: type.headlineSmall.emphasized.text),
-                      Text(name, style: type.bodySmall.textMuted),
-                    ],
+              Column(
+                crossAxisAlignment: .stretch,
+                spacing: 4,
+                children: [
+                  if (complete)
+                    Row(
+                      spacing: 6,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            t.desktop.importSuccess(count: report.diaries),
+                            style: type.titleMedium.emphasized.text,
+                          ),
+                        ),
+                        Icon(
+                          LucideIcons.check,
+                          size: 16,
+                          color: colors.success.text,
+                        ),
+                        Text(
+                          t.desktop.done,
+                          style: type.bodySmall.withColor(colors.success.text),
+                        ),
+                      ],
+                    ),
+                  Text(
+                    complete
+                        ? report.skipped == 0
+                              ? base
+                              : t.export.importSummarySkipped(
+                                  base: base,
+                                  skipped: report.skipped,
+                                )
+                        : _summary(report, t),
+                    style: complete
+                        ? type.bodySmall.textMuted
+                        : type.bodyMedium.dangerText,
                   ),
+                ],
+              ),
+              Row(
+                crossAxisAlignment: .start,
+                children: [
+                  for (final (name, count, color) in [
+                    (
+                      t.export.importDiaries,
+                      report.diaries,
+                      colors.success.text,
+                    ),
+                    (t.export.importCategories, report.categories, colors.text),
+                    (t.export.importPlaces, report.places, colors.text),
+                    (t.export.importSkipped, report.skipped, colors.textMuted),
+                  ])
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: .start,
+                        spacing: 4,
+                        children: [
+                          Text(name, style: type.bodySmall.textMuted),
+                          Text(
+                            '$count',
+                            style: type.headlineSmall.emphasized.withColor(
+                              color,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const MListDivider(indent: 0),
+              if (report.missingMedia > 0)
+                Row(
+                  spacing: 8,
+                  children: [
+                    Icon(
+                      LucideIcons.triangleAlert,
+                      size: 16,
+                      color: colors.warning.text,
+                    ),
+                    Expanded(
+                      child: Text(
+                        t.export.importMissingMedia(count: report.missingMedia),
+                        style: type.bodySmall.withColor(colors.warning.text),
+                      ),
+                    ),
+                  ],
                 ),
+              if (report.diaries > 0)
+                Text(t.desktop.importIndex, style: type.bodySmall.textMuted),
             ],
           ),
         ),
       ),
-      if (report.missingMedia > 0)
-        SliverToBoxAdapter(
-          child: MCallout(
-            level: .warning,
-            message: t.export.importMissingMedia(count: report.missingMedia),
-          ),
-        ),
     ];
   }
 }

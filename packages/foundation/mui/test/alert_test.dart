@@ -41,6 +41,7 @@ void main() {
               context,
               title: 'Empty trash?',
               message: '24 entries will be removed.',
+              content: const Text('Details'),
               confirmLabel: 'Empty',
               cancelLabel: 'Cancel',
             );
@@ -48,6 +49,7 @@ void main() {
         );
 
         await open(tester);
+        expect(find.text('Details'), findsOneWidget);
         expect(find.byIcon(LucideIcons.triangleAlert), findsNothing);
         await tester.tap(find.text('Empty'));
         await tester.pumpAndSettle();

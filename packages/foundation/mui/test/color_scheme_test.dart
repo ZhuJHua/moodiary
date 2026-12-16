@@ -11,6 +11,21 @@ double _ratio(MuiColors c, Color fg, Color surface) {
 }
 
 void main() {
+  test('high contrast focus stands out on page and panel surfaces', () {
+    for (final brightness in Brightness.values) {
+      for (final accent in MuiAccent.values) {
+        final colors = resolveColorScheme(brightness, accent, contrastLevel: 1);
+        for (final surface in [colors.background, colors.raised]) {
+          expect(
+            _ratio(colors, colors.focus, surface),
+            greaterThanOrEqualTo(3),
+            reason: '$brightness $accent',
+          );
+        }
+      }
+    }
+  });
+
   group('resolveColorScheme', () {
     test(
       'defaults to gray and differentiates monochrome vs colored accents',
@@ -271,11 +286,17 @@ void main() {
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       for (final (platform, family) in const [
         (TargetPlatform.android, 'Roboto'),
-        (TargetPlatform.windows, 'Segoe UI'),
+        (TargetPlatform.windows, 'Segoe UI Variable'),
         (TargetPlatform.macOS, '.AppleSystemUIFont'),
       ]) {
         debugDefaultTargetPlatformOverride = platform;
         expect(typo().bodyMedium.text.fontFamily, family);
+        if (platform == TargetPlatform.windows) {
+          expect(typo().bodyMedium.text.fontFamilyFallback, [
+            'Segoe UI',
+            'Microsoft YaHei UI',
+          ]);
+        }
       }
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       final ios = typo();

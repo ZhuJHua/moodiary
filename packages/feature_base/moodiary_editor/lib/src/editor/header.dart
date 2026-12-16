@@ -25,6 +25,19 @@ List<Map<String, dynamic>> _jsonList(Object? value) => value is List
       ]
     : [];
 
+/// A host action for opening details beside the compact diary date.
+class EditorDetailsAction extends InheritedWidget {
+  const EditorDetailsAction({
+    super.key,
+    required this.onPressed,
+    required super.child,
+  });
+  final VoidCallback? onPressed;
+  @override
+  bool updateShouldNotify(EditorDetailsAction oldWidget) =>
+      oldWidget.onPressed != onPressed;
+}
+
 class _DiaryHeader extends StatelessWidget {
   const _DiaryHeader({
     required this.host,
@@ -192,16 +205,66 @@ class _DiaryHeader extends StatelessWidget {
     final timeText = meta['subText'] as String? ?? '';
     if (compact) {
       if (meta.isEmpty || dateText.isEmpty) return const SizedBox.shrink();
+      final details = context
+          .dependOnInheritedWidgetOfExactType<EditorDetailsAction>()
+          ?.onPressed;
+      final summary = [
+        mood?['label'],
+        weather['text'],
+        meta['position'],
+        meta['category'],
+      ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
       return Padding(
         padding: const EdgeInsets.only(bottom: 4),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: button(
-            dateText,
-            config.onPickDate,
-            size: 12,
-            color: colors.textMuted,
-          ),
+        child: Row(
+          children: [
+            button(
+              dateText,
+              config.onPickDate,
+              size: 12,
+              color: colors.textMuted,
+            ),
+            if (details != null) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                child: MInkWell(
+                  onTap: details,
+                  shape: const StadiumBorder(),
+                  backgroundColor: colors.fill,
+                  hoverColor: colors.fillHover,
+                  pressedColor: colors.fillPressed,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      mainAxisSize: .min,
+                      spacing: 4,
+                      children: [
+                        if (mood != null)
+                          components.MoodGlyph(
+                            mood: models.DiaryMood.values
+                                .asNameMap()[meta['mood']],
+                            size: 14,
+                          ),
+                        Flexible(
+                          child: Text(
+                            summary.isEmpty
+                                ? context.l10n.desktop.detailsTitle
+                                : summary,
+                            maxLines: 1,
+                            overflow: .ellipsis,
+                            style: context.theme.typography.bodySmall.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       );
     }

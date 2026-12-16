@@ -12,6 +12,7 @@ class MWindowBarStatusButton extends StatefulWidget {
     this.tone = .neutral,
     this.semanticLabel,
     this.tooltip,
+    this.iconOnly = false,
     this.popoverBuilder,
     this.onPressed,
   }) : assert(icon != null || tone == MWindowBarStatusTone.busy),
@@ -22,6 +23,7 @@ class MWindowBarStatusButton extends StatefulWidget {
   final MWindowBarStatusTone tone;
   final String? semanticLabel;
   final String? tooltip;
+  final bool iconOnly;
   final WidgetBuilder? popoverBuilder;
   final VoidCallback? onPressed;
 
@@ -94,20 +96,21 @@ class _MWindowBarStatusButtonState extends State<MWindowBarStatusButton> {
                     MSpinner(size: MSpinner.sm, color: iconColor)
                   else
                     Icon(widget.icon, size: 16, color: iconColor),
-                  Flexible(
-                    child: Text(
-                      widget.label,
-                      maxLines: 1,
-                      overflow: .ellipsis,
-                      style: theme.typography.labelMedium
-                          .withColor(labelColor)
-                          .copyWith(
-                            fontFeatures: busy
-                                ? const [.tabularFigures()]
-                                : null,
-                          ),
+                  if (!widget.iconOnly)
+                    Flexible(
+                      child: Text(
+                        widget.label,
+                        maxLines: 1,
+                        overflow: .ellipsis,
+                        style: theme.typography.labelMedium
+                            .withColor(labelColor)
+                            .copyWith(
+                              fontFeatures: busy
+                                  ? const [.tabularFigures()]
+                                  : null,
+                            ),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -115,7 +118,7 @@ class _MWindowBarStatusButtonState extends State<MWindowBarStatusButton> {
         ),
       ),
     );
-    final tooltip = widget.tooltip;
+    final tooltip = widget.tooltip ?? (widget.iconOnly ? widget.label : null);
     return tooltip == null ? button : MTooltip(message: tooltip, child: button);
   }
 }

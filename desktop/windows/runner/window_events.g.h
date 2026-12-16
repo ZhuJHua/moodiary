@@ -92,6 +92,21 @@ class WindowEvents {
   void SessionEnding(
     std::function<void(void)>&& on_success,
     std::function<void(const FlutterError&)>&& on_error);
+  void DragEntered(
+    double x,
+    double y,
+    const ::flutter::EncodableList& paths,
+    std::function<void(void)>&& on_success,
+    std::function<void(const FlutterError&)>&& on_error);
+  void DragUpdated(
+    double x,
+    double y,
+    const ::flutter::EncodableList& paths,
+    std::function<void(void)>&& on_success,
+    std::function<void(const FlutterError&)>&& on_error);
+  void DragExited(
+    std::function<void(void)>&& on_success,
+    std::function<void(const FlutterError&)>&& on_error);
   void FilesDropped(
     double x,
     double y,

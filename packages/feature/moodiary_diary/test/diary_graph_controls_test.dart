@@ -1,8 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:fast_core/graph.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_data/moodiary_data.dart';
+import 'package:moodiary_diary/src/presentation/graph/diary_ego_graph_page.dart';
 import 'package:moodiary_diary/src/presentation/graph/diary_graph_page.dart';
 import 'package:moodiary_diary/src/presentation/graph/graph_canvas.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -11,9 +13,96 @@ import 'package:mui/mui.dart';
 
 import 'support/pump.dart';
 
+class _Diaries extends Fake implements DiaryRepository {
+  @override
+  Future<List<Diary>> getDiariesByIds(List<String> ids) async => [
+    for (final id in ids)
+      Diary.empty(type: .tiptap).copyWith(id: id, contentText: 'Node $id'),
+  ];
+}
+
 void main() {
   setUpAll(() => LocaleSettings.setLocale(AppLocale.en));
   tearDownAll(() => LocaleSettings.setLocale(AppLocale.zh));
+  testWidgets('desktop graph selects links, zooms and centers in place', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 860);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final graph = DiaryGraphData(
+      nodes: [
+        for (var i = 0; i < 3; i++)
+          DiaryGraphNode(
+            index: i,
+            id: '$i',
+            categoryId: null,
+            time: DateTime(2026),
+          ),
+      ],
+      edges: Int32List.fromList([0, 1, 2, 0]),
+    );
+    String? opened;
+    await tester.pumpWidget(
+      muiTestApp(
+        DesktopDiaryGraphPage.withLayout(
+          ({
+            required nodeCount,
+            required edges,
+            required initialPositions,
+            required params,
+          }) => Stream.value(Float32List.fromList(initialPositions)),
+          back: () {},
+          create: () {},
+          openDiary: (id) => opened = id,
+        ),
+        locale: const Locale('en'),
+        density: const MuiDensity.pointer(),
+        overrides: [
+          diaryRepositoryProvider.overrideWithValue(_Diaries()),
+          diaryGraphProvider.overrideWithValue(.data(graph)),
+          diaryEgoGraphProvider(diaryId: '1').overrideWithValue(
+            .data(
+              DiaryGraphData(
+                nodes: [graph.nodes[1]],
+                edges: Int32List(0),
+                centerIndex: 0,
+              ),
+            ),
+          ),
+          categoryControllerProvider.overrideWithBuild((ref, notifier) => []),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    GraphCanvas canvas() =>
+        tester.widget<GraphCanvas>(find.byType(GraphCanvas));
+    expect(canvas().selected, 0);
+    expect(find.text('Node 2'), findsOneWidget);
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        position: tester.getCenter(find.byType(GraphCanvas)),
+        scrollDelta: const Offset(0, -60),
+      ),
+    );
+    expect(canvas().controller!.userMoved, isTrue);
+    await tester.tap(find.text(l10n.diary.graphFit));
+    await tester.pumpAndSettle();
+    expect(canvas().controller!.userMoved, isFalse);
+    await tester.tap(find.text('Node 1'));
+    await tester.pumpAndSettle();
+    expect(canvas().selected, 1);
+    await tester.tap(find.text(l10n.diary.graphSetAsCenter));
+    await tester.pumpAndSettle();
+    expect(canvas().scene.nodeCount, 1);
+    await tester.tap(find.text(l10n.diary.graphOpenDiary));
+    expect(opened, '1');
+    await tester.tap(find.text(l10n.diary.graphGlobal));
+    await tester.pumpAndSettle();
+    expect(canvas().scene.nodeCount, 3);
+  });
+
   testWidgets('graph segments update range, spacing and color independently', (
     tester,
   ) async {

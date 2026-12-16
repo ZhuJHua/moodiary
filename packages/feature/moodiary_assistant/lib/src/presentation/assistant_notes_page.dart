@@ -1,7 +1,13 @@
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
+import 'package:moodiary_components/desktop.dart';
+import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
+
+import 'desktop_assistant_form.dart';
+
+part 'desktop_assistant_notes_page.dart';
 
 class AssistantNotesPage extends StatefulWidget {
   const AssistantNotesPage({super.key});

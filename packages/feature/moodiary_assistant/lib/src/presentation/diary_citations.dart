@@ -5,7 +5,17 @@ import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 
-const double _kRailCardWidth = 148;
+class DesktopDiaryScope extends InheritedWidget {
+  const DesktopDiaryScope({
+    super.key,
+    required this.open,
+    required super.child,
+  });
+  final ValueChanged<String> open;
+  @override
+  bool updateShouldNotify(DesktopDiaryScope oldWidget) =>
+      open != oldWidget.open;
+}
 
 class DiaryCitations extends ConsumerStatefulWidget {
   final List<String> ids;
@@ -62,6 +72,8 @@ class _DiaryCitationsState extends ConsumerState<DiaryCitations> {
         : diary.show
         ? DiaryCitationState.ready
         : DiaryCitationState.recycled;
+    final desktop = context
+        .dependOnInheritedWidgetOfExactType<DesktopDiaryScope>();
     return DiaryCitationCard(
       state: state,
       time: diary?.time,
@@ -73,7 +85,9 @@ class _DiaryCitationsState extends ConsumerState<DiaryCitations> {
       width: width,
       color: widget.raised ? context.theme.colors.fill : null,
       onRemove: widget.onRemove,
-      onTap: () => DiaryRoute(diaryId: id).push(context),
+      onTap: desktop == null
+          ? () => DiaryRoute(diaryId: id).push(context)
+          : () => desktop.open(id),
     );
   }
 
@@ -92,7 +106,10 @@ class _DiaryCitationsState extends ConsumerState<DiaryCitations> {
           children: [
             for (final (i, id) in ids.indexed) ...[
               if (i > 0) const SizedBox(width: 8),
-              _card(id, width: _kRailCardWidth),
+              _card(
+                id,
+                width: context.theme.density.mode == .pointer ? 179 : 148,
+              ),
             ],
           ],
         ),

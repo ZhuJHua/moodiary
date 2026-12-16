@@ -13,11 +13,11 @@ import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_models/moodiary_models.dart';
-import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
 import 'copy_diary_text.dart';
 import 'desktop_dates.dart';
+import 'file_drop.dart';
 import 'navigation.dart';
 
 class EditorPane extends ConsumerStatefulWidget {
@@ -146,7 +146,11 @@ class _EditorPaneState extends ConsumerState<EditorPane> {
       case .tags:
         widget.onAddTag?.call();
       case .metadata:
-        MoodiaryKVs.desktopMetadataVisible.set(true);
+        if (MediaQuery.sizeOf(context).width < detailsBreakpoint) {
+          _nav?.showDrawer(.details);
+        } else {
+          MoodiaryKVs.desktopMetadataVisible.set(true);
+        }
       case .copy:
         unawaited(_copyText());
       case .export:
@@ -186,7 +190,8 @@ class _EditorPaneState extends ConsumerState<EditorPane> {
   }
 
   Future<bool> _paste() => pasteDesktopImage(
-    insertFiles: _insert,
+    insertFiles: (paths) =>
+        _insert(paths.where((path) => DropKind.of(path) == .image).toList()),
     insertPng: (data) async {
       if (mounted && widget.editing) await widget.controller.insertPng(data);
     },
@@ -196,13 +201,22 @@ class _EditorPaneState extends ConsumerState<EditorPane> {
     var accepted = false;
     for (final path in paths) {
       if (!mounted || !widget.editing) break;
-      if (!NativeFilePicker.imageExtensions.contains(
-        path.split('.').last.toLowerCase(),
-      )) {
-        continue;
-      }
       accepted = true;
       try {
+        final kind = DropKind.of(path);
+        if (kind != .image) {
+          final insert = widget.controller.insertFile;
+          if (insert == null) {
+            toast.error(message: context.l10n.editor.toolbar.insertFailed);
+            continue;
+          }
+          await insert(switch (kind) {
+            .audio => .audio,
+            .video => .video,
+            _ => .attachment,
+          }, path);
+          continue;
+        }
         final name = await MediaManager.saveImage(
           XFile(path),
           decoder: ref.read(heifDecoderProvider),
@@ -214,7 +228,7 @@ class _EditorPaneState extends ConsumerState<EditorPane> {
         }
         await widget.controller.exec(.insertImage, {'name': name});
       } catch (error, stack) {
-        logger.e('Insert image failed', error: error, stackTrace: stack);
+        logger.e('Insert file failed', error: error, stackTrace: stack);
         if (mounted) {
           toast.error(message: context.l10n.editor.toolbar.insertFailed);
         }
@@ -234,6 +248,8 @@ class _EditorPaneState extends ConsumerState<EditorPane> {
     final assistantEnabled = ref.watch(
       kvValueProvider(MoodiaryKVs.assistantEnabled),
     );
+    final nav = _nav;
+    final narrow = MediaQuery.sizeOf(context).width < detailsBreakpoint;
     return MetadataSplit(
       metadata: _DetailsPane(
         controller: widget.controller,
@@ -267,28 +283,69 @@ class _EditorPaneState extends ConsumerState<EditorPane> {
                   widget.controller.insertItem?.call(.gallery),
           },
           child: ImageDropRegion(
-            onFiles: widget.editing && TickerMode.valuesOf(context).enabled
-                ? _insert
-                : null,
+            accepts: (paths) =>
+                widget.editing &&
+                TickerMode.valuesOf(context).enabled &&
+                DropKind.editorFiles(paths),
+            preview: (context, position, paths) {
+              final box = context.findRenderObject()! as RenderBox;
+              final y = widget.controller.dropBoundary(position) ?? position.dy;
+              return EditorDropPreview(
+                paths: paths,
+                caret: y - box.localToGlobal(Offset.zero).dy,
+              );
+            },
+            onPosition: (position) =>
+                widget.controller.dropBoundary(position, select: true),
+            onFiles: _insert,
             child: Column(
               children: [
-                ValueListenableBuilder(
-                  valueListenable: widget.controller.focusTarget,
-                  builder: (context, target, _) => _EditorFormattingToolbar(
-                    controller: widget.controller,
-                    editing: widget.editing,
-                    writing: _writing(target),
-                    inserting: _writingBeforeInsert != null,
-                    onInsertOpen: _setInsertOpen,
-                    saveStatus: widget.saveStatus,
-                    lastSavedAt: widget.lastSavedAt,
-                    onShare: widget.lastSavedAt == null ? null : _share,
-                    onAsk: widget.lastSavedAt == null || !assistantEnabled
-                        ? null
-                        : () => AssistantConversationRoute(
-                            citedDiaryId: widget.diary?.id,
-                          ).push(context),
-                  ),
+                Row(
+                  children: [
+                    if (nav != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 10),
+                        child: MIconButton(
+                          size: .sm,
+                          tooltip: nav.listHidden
+                              ? context.l10n.desktop.showList
+                              : context.l10n.desktop.hideList,
+                          icon: Icon(
+                            nav.listHidden
+                                ? LucideIcons.chevronRight
+                                : LucideIcons.chevronLeft,
+                            size: 14,
+                          ),
+                          onPressed: nav.toggleList,
+                        ),
+                      ),
+                    Expanded(
+                      child: ValueListenableBuilder(
+                        valueListenable: widget.controller.focusTarget,
+                        builder: (context, target, _) =>
+                            _EditorFormattingToolbar(
+                              controller: widget.controller,
+                              editing: widget.editing,
+                              writing: _writing(target),
+                              inserting: _writingBeforeInsert != null,
+                              onInsertOpen: _setInsertOpen,
+                              saveStatus: widget.saveStatus,
+                              lastSavedAt: widget.lastSavedAt,
+                              onShare: widget.lastSavedAt == null
+                                  ? null
+                                  : _share,
+                              onAsk:
+                                  widget.lastSavedAt == null ||
+                                      !assistantEnabled
+                                  ? null
+                                  : () {
+                                      final id = widget.diary?.id;
+                                      if (id != null) _nav?.askAssistant(id);
+                                    },
+                            ),
+                      ),
+                    ),
+                  ],
                 ),
                 // No padding here: the editor insets its own scrolling content
                 // (16 / 12), which lines text up with the toolbar icons.
@@ -297,7 +354,13 @@ class _EditorPaneState extends ConsumerState<EditorPane> {
                     alignment: Alignment.topCenter,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 752),
-                      child: SizedBox.expand(child: widget.child),
+                      child: EditorDetailsAction(
+                        onPressed:
+                            narrow && nav != null && nav.drawer != .details
+                            ? () => nav.showDrawer(.details)
+                            : null,
+                        child: SizedBox.expand(child: widget.child),
+                      ),
                     ),
                   ),
                 ),
@@ -504,6 +567,7 @@ class _EditorFormattingToolbar extends StatelessWidget {
     final t = context.l10n;
     final toolbar = t.editor.toolbar;
     final radius = BorderRadius.circular(MuiRadius.forHeight(26));
+    final narrow = MediaQuery.sizeOf(context).width < detailsBreakpoint;
 
     return ExcludeFocus(
       child: Column(
@@ -596,6 +660,19 @@ class _EditorFormattingToolbar extends StatelessWidget {
                       },
                     );
 
+                    MMenuEntry<void> command(
+                      String label,
+                      IconData icon,
+                      EditorCommand command, {
+                      bool enabled = true,
+                    }) => MMenuEntry(
+                      value: null,
+                      label: label,
+                      icon: icon,
+                      enabled: enabled,
+                      onSelected: () => _exec(command),
+                    );
+
                     return Row(
                       children: [
                         Expanded(
@@ -605,7 +682,7 @@ class _EditorFormattingToolbar extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               spacing: 2,
                               children: [
-                                if (writing) ...[
+                                if (writing && !narrow) ...[
                                   button(
                                     tooltip: toolbar.undo,
                                     active: false,
@@ -667,18 +744,19 @@ class _EditorFormattingToolbar extends StatelessWidget {
                                     fontStyle: FontStyle.italic,
                                   ),
                                 ),
-                                button(
-                                  tooltip: toolbar.underline,
-                                  active: state.has(.underline),
-                                  onPressed: marksEnabled
-                                      ? () => _exec(.toggleUnderline)
-                                      : null,
-                                  child: textMark(
-                                    'U',
-                                    decoration: TextDecoration.underline,
+                                if (!narrow)
+                                  button(
+                                    tooltip: toolbar.underline,
+                                    active: state.has(.underline),
+                                    onPressed: marksEnabled
+                                        ? () => _exec(.toggleUnderline)
+                                        : null,
+                                    child: textMark(
+                                      'U',
+                                      decoration: TextDecoration.underline,
+                                    ),
                                   ),
-                                ),
-                                if (writing) ...[
+                                if (writing && !narrow) ...[
                                   button(
                                     tooltip: toolbar.strike,
                                     active: state.has(.strike),
@@ -708,22 +786,24 @@ class _EditorFormattingToolbar extends StatelessWidget {
                                       : null,
                                   child: const Icon(LucideIcons.list),
                                 ),
-                                button(
-                                  tooltip: toolbar.task,
-                                  active: state.list == .task,
-                                  onPressed: editing
-                                      ? () => _exec(.toggleTaskList)
-                                      : null,
-                                  child: const Icon(LucideIcons.listTodo),
-                                ),
-                                button(
-                                  tooltip: toolbar.quote,
-                                  active: state.block == .blockquote,
-                                  onPressed: editing
-                                      ? () => _exec(.toggleBlockquote)
-                                      : null,
-                                  child: const Icon(LucideIcons.textQuote),
-                                ),
+                                if (!narrow)
+                                  button(
+                                    tooltip: toolbar.task,
+                                    active: state.list == .task,
+                                    onPressed: editing
+                                        ? () => _exec(.toggleTaskList)
+                                        : null,
+                                    child: const Icon(LucideIcons.listTodo),
+                                  ),
+                                if (!narrow)
+                                  button(
+                                    tooltip: toolbar.quote,
+                                    active: state.block == .blockquote,
+                                    onPressed: editing
+                                        ? () => _exec(.toggleBlockquote)
+                                        : null,
+                                    child: const Icon(LucideIcons.textQuote),
+                                  ),
                                 _divider(),
                                 Builder(
                                   builder: (anchor) => button(
@@ -736,7 +816,8 @@ class _EditorFormattingToolbar extends StatelessWidget {
                                       spacing: 4,
                                       children: [
                                         const Icon(LucideIcons.plus, size: 14),
-                                        if (!compact) Text(toolbar.insert),
+                                        if (narrow || !compact)
+                                          Text(toolbar.insert),
                                       ],
                                     ),
                                   ),
@@ -749,9 +830,86 @@ class _EditorFormattingToolbar extends StatelessWidget {
                         _SaveStatusLabel(
                           status: saveStatus,
                           savedAt: lastSavedAt,
-                          compact: compact,
+                          compact: narrow ? box.maxWidth < 430 : compact,
                         ),
-                        if (onShare != null) ...[
+                        if (narrow)
+                          Builder(
+                            builder: (anchor) => button(
+                              tooltip: t.common.more,
+                              active: false,
+                              child: const Icon(LucideIcons.ellipsis),
+                              onPressed: () => MMenu.show<void>(
+                                anchor,
+                                alignEnd: true,
+                                entries: [
+                                  MMenuEntry(
+                                    value: null,
+                                    label: toolbar.find,
+                                    icon: LucideIcons.search,
+                                    onSelected: controller.openSearch,
+                                  ),
+                                  if (onAsk != null)
+                                    MMenuEntry(
+                                      value: null,
+                                      label: t.diary.askAssistant,
+                                      icon: LucideIcons.botMessageSquare,
+                                      onSelected: onAsk,
+                                    ),
+                                  if (onShare != null)
+                                    MMenuEntry(
+                                      value: null,
+                                      label: t.desktop.exportDiary,
+                                      icon: LucideIcons.share,
+                                      onSelected: () => onShare!(anchor),
+                                    ),
+                                  if (editing) ...[
+                                    const MMenuDivider(),
+                                    command(
+                                      toolbar.undo,
+                                      LucideIcons.undo2,
+                                      .undo,
+                                      enabled: state.canUndo,
+                                    ),
+                                    command(
+                                      toolbar.redo,
+                                      LucideIcons.redo2,
+                                      .redo,
+                                      enabled: state.canRedo,
+                                    ),
+                                    command(
+                                      toolbar.underline,
+                                      LucideIcons.underline,
+                                      .toggleUnderline,
+                                      enabled: marksEnabled,
+                                    ),
+                                    command(
+                                      toolbar.strike,
+                                      LucideIcons.strikethrough,
+                                      .toggleStrike,
+                                      enabled: marksEnabled,
+                                    ),
+                                    command(
+                                      toolbar.highlight,
+                                      LucideIcons.highlighter,
+                                      .toggleHighlight,
+                                      enabled: marksEnabled,
+                                    ),
+                                    command(
+                                      toolbar.task,
+                                      LucideIcons.listTodo,
+                                      .toggleTaskList,
+                                    ),
+                                    command(
+                                      toolbar.quote,
+                                      LucideIcons.textQuote,
+                                      .toggleBlockquote,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          )
+                        else if (onShare != null) ...[
                           button(
                             tooltip: toolbar.find,
                             active: false,
@@ -846,15 +1004,35 @@ class MetadataSplit extends ConsumerWidget {
     const stored = MoodiaryKVs.desktopMetadataWidth;
     final show = ref.watch(kvValueProvider(visible));
     final preferred = ref.watch(kvValueProvider(stored));
+    final nav = DesktopScope.maybeOf(context);
+    final overlay = MediaQuery.sizeOf(context).width < detailsBreakpoint;
     return MDockedPane(
       side: MDockedPaneSide.end,
-      width: preferred,
+      width: overlay ? 268 : preferred,
+      overlayOnly: overlay,
+      onOverlayDismiss: overlay ? () => nav?.showDrawer(null) : null,
       defaultWidth: MDockedPane.defaultPaneWidth,
-      collapsed: !show,
+      collapsed: overlay ? nav?.drawer != .details : !show,
       resizable: true,
       semanticLabel: context.l10n.desktop.detailsPane,
       onWidthChanged: stored.set,
-      pane: metadata,
+      pane: Stack(
+        fit: StackFit.expand,
+        children: [
+          metadata,
+          if (overlay)
+            PositionedDirectional(
+              end: 10,
+              top: 10,
+              child: MIconButton(
+                size: .sm,
+                tooltip: context.l10n.common.close,
+                icon: const Icon(LucideIcons.x, size: 14),
+                onPressed: () => nav?.showDrawer(null),
+              ),
+            ),
+        ],
+      ),
       child: child,
     );
   }
@@ -1233,7 +1411,7 @@ class _DetailsPane extends ConsumerWidget {
                               variant: .plain,
                               label: t.diary.graphLocal,
                               onPressed: () =>
-                                  DiaryGraphRoute(diaryId: d.id).push(context),
+                                  DesktopScope.of(context).showGraph(d.id),
                             ),
                           ],
                         ),

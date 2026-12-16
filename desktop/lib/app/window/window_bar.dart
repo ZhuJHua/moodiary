@@ -9,6 +9,7 @@ class WindowFrame extends StatelessWidget {
     super.key,
     required this.child,
     this.leadingRegion,
+    this.leadingAction,
     this.center,
     this.actions = const [],
     this.showDivider = true,
@@ -18,6 +19,7 @@ class WindowFrame extends StatelessWidget {
   static const windowsCaptionWidth = 138.0;
 
   final MWindowBarLeadingRegion? leadingRegion;
+  final Widget? leadingAction;
   final Widget? center;
   final List<Widget> actions;
   final bool showDivider;
@@ -49,6 +51,13 @@ class WindowFrame extends StatelessWidget {
                   onDragStart: (_) => desktopWindow.startDragging(),
                   onDoubleTap: desktopWindow.toggleZoom,
                 ),
+                if (leadingAction != null)
+                  PositionedDirectional(
+                    start: mainStart + 8,
+                    top: 0,
+                    bottom: 0,
+                    child: Center(child: leadingAction),
+                  ),
                 if (center != null || actions.isNotEmpty)
                   PositionedDirectional(
                     start: mainStart,
@@ -197,8 +206,15 @@ class _WindowBarContentDelegate extends MultiChildLayoutDelegate {
       direction != oldDelegate.direction;
 }
 
-class _CaptionButtons extends StatelessWidget {
+class _CaptionButtons extends StatefulWidget {
   const _CaptionButtons();
+
+  @override
+  State<_CaptionButtons> createState() => _CaptionButtonsState();
+}
+
+class _CaptionButtonsState extends State<_CaptionButtons> {
+  bool _hoveringClose = false;
 
   @override
   Widget build(BuildContext context) {
@@ -213,12 +229,18 @@ class _CaptionButtons extends StatelessWidget {
       child: MInkWell(
         onTap: action,
         backgroundColor: MColors.transparent,
-        hoverColor: close ? colors.danger.subtle : colors.fill,
-        pressedColor: close ? colors.danger.subtlePressed : colors.fillHover,
+        hoverColor: close ? colors.windowsCloseHover : colors.fill,
+        pressedColor: close ? colors.windowsCloseHover : colors.fillHover,
         child: SizedBox(
           width: 46,
           height: WindowFrame.barHeight,
-          child: Icon(icon, size: 14, color: colors.text),
+          child: Icon(
+            icon,
+            size: 14,
+            color: close && _hoveringClose
+                ? colors.onWindowsCloseHover
+                : colors.text,
+          ),
         ),
       ),
     );
@@ -240,11 +262,15 @@ class _CaptionButtons extends StatelessWidget {
             desktopWindow.toggleZoom,
           ),
         ),
-        button(
-          context.l10n.common.close,
-          LucideIcons.x,
-          desktopWindow.requestClose,
-          close: true,
+        MouseRegion(
+          onEnter: (_) => setState(() => _hoveringClose = true),
+          onExit: (_) => setState(() => _hoveringClose = false),
+          child: button(
+            context.l10n.common.close,
+            LucideIcons.x,
+            desktopWindow.requestClose,
+            close: true,
+          ),
         ),
       ],
     );

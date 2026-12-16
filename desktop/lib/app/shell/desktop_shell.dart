@@ -20,6 +20,7 @@ import 'calendar_page.dart';
 import 'copy_diary_text.dart';
 import 'desktop_dates.dart';
 import 'diary_workspace.dart';
+import 'file_drop.dart';
 import 'navigation.dart';
 import 'recycle_page.dart';
 import 'search_page.dart';
@@ -52,6 +53,11 @@ class DesktopShell extends ConsumerWidget {
       writeDiary: nav.create,
       diaryRow: (diary) => _OrganizerDiaryRow(diary: diary),
     );
+    void openDiary(String id) {
+      ref.read(homeDiaryFilterProvider.notifier).reset();
+      nav.open(id);
+    }
+
     return SectionDeck(
       selected: nav.section,
       results: nav.results,
@@ -64,14 +70,54 @@ class DesktopShell extends ConsumerWidget {
         DesktopSection.places: placeCount,
       },
       builder: (section) => switch (section) {
-        .diaries => DiaryWorkspace(
-          newDiary: nav.newDiary,
-          openRequest: nav.openRequest,
-          openId: nav.openId,
-          draftDay: nav.draftDay,
+        .diaries => Stack(
+          fit: StackFit.expand,
+          children: [
+            Offstage(
+              offstage: nav.graphVisible,
+              child: ExcludeFocus(
+                excluding: nav.graphVisible,
+                child: DiaryWorkspace(
+                  newDiary: nav.newDiary,
+                  openRequest: nav.openRequest,
+                  openId: nav.openId,
+                  draftDay: nav.draftDay,
+                ),
+              ),
+            ),
+            if (nav.graphVisible)
+              DesktopDiaryGraphPage(
+                centerId: nav.graphCenter,
+                back: () => nav.select(.diaries),
+                openDiary: openDiary,
+                create: nav.create,
+              ),
+          ],
         ),
-        .calendar => const DesktopCalendarPage(),
-        .insights => const MoodInsightsPage(),
+        .calendar => DesktopCalendarPage(
+          key: ValueKey(nav.calendarRequest?.sequence),
+          initialDay: nav.calendarRequest?.date,
+        ),
+        .insights => DesktopMoodInsightsPage(
+          details: nav.insightDetails,
+          showDetails: nav.toggleInsightDetails,
+          calendar: nav.showCalendar,
+          create: nav.create,
+          diaryRow: (diary, compact) => Consumer(
+            builder: (context, ref, _) => DesktopDiaryTile(
+              row: DiaryListRow.fromDiary(
+                diary,
+                ref.watch(placeMapProvider)[diary.placeId]?.name,
+              ),
+              lines: compact ? 2 : 3,
+              leadingMood: compact,
+              thumbnail: compact ? 48 : null,
+              coverHeight: compact ? null : 132,
+              date: formatDesktopClock(diary.time),
+              onTap: () => openDiary(diary.id),
+            ),
+          ),
+        ),
         .media => DesktopMediaPage(
           key: ValueKey(nav.mediaRequest?.sequence),
           initialType: nav.mediaRequest?.type ?? .image,
@@ -92,7 +138,21 @@ class DesktopShell extends ConsumerWidget {
           fullScreen: () => desktopWindow.fullScreen,
           setFullScreen: desktopWindow.setFullScreen,
         ),
-        .assistant => const AssistantSessionListPage(standalone: true),
+        .assistant => DesktopAssistantPage(
+          active: nav.section == .assistant && !nav.results,
+          openSettings:
+              nav.onAssistantSettings ??
+              (path, {providerId}) => nav.settings(path),
+          settingsRevision: nav.settingsRevision,
+          citation: nav.assistantCitation,
+          pasteImage: pasteDesktopImage,
+          imageDropRegion: (child, onFiles) => ImageDropRegion(
+            accepts: DropKind.editorFiles,
+            onFiles: onFiles,
+            child: child,
+          ),
+          openDiary: nav.open,
+        ),
         .categories => DesktopCategoryPage(
           host: organizer,
           findRequest: nav.findRequest(section),
@@ -158,182 +218,201 @@ class _SectionDeckState extends State<SectionDeck> {
             box.maxWidth,
             collapsed: widget.collapsed,
           );
-          Widget footerAction({
-            required IconData icon,
-            required String label,
-            required bool selected,
-            required VoidCallback onTap,
-            ShortcutActivator? shortcut,
-          }) {
-            if (rail) {
-              return MIconButton(
-                tooltip: label,
+          final nav = DesktopScope.maybeOf(context);
+          Widget sidebar(bool rail) {
+            Widget footerAction({
+              required IconData icon,
+              required String label,
+              required bool selected,
+              required VoidCallback onTap,
+              ShortcutActivator? shortcut,
+            }) {
+              if (rail) {
+                return MIconButton(
+                  tooltip: label,
+                  shortcut: shortcut,
+                  tone: selected ? .tonal : .plain,
+                  foregroundColor: colors.text,
+                  icon: Icon(icon, size: density.iconLg),
+                  onPressed: onTap,
+                );
+              }
+              return MTooltip(
+                message: shortcut != null ? label : '',
+                excludeFromSemantics: true,
+                beside: true,
                 shortcut: shortcut,
-                tone: selected ? .tonal : .plain,
-                foregroundColor: colors.text,
-                icon: Icon(icon, size: density.iconLg),
-                onPressed: onTap,
-              );
-            }
-            return MTooltip(
-              message: shortcut != null ? label : '',
-              excludeFromSemantics: true,
-              beside: true,
-              shortcut: shortcut,
-              child: Semantics(
-                button: true,
-                selected: selected,
-                child: MInkWell(
-                  semanticButton: false,
-                  focusIndicator: .inset,
-                  borderRadius: BorderRadius.circular(MuiRadius.forHeight(32)),
-                  backgroundColor: selected
-                      ? colors.selected
-                      : MColors.transparent,
-                  hoverColor: selected ? colors.fillHover : colors.fill,
-                  pressedColor: selected
-                      ? colors.fillPressed
-                      : colors.fillHover,
-                  onTap: onTap,
-                  child: Container(
-                    width: double.infinity,
-                    constraints: const BoxConstraints(minHeight: 32),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Row(
-                      spacing: 8,
-                      children: [
-                        Icon(icon, size: density.iconLg, color: colors.text),
-                        Expanded(
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style:
-                                (selected
-                                        ? typography.bodyMedium.emphasized
-                                        : typography.bodyMedium)
-                                    .text,
+                child: Semantics(
+                  button: true,
+                  selected: selected,
+                  child: MInkWell(
+                    semanticButton: false,
+                    focusIndicator: .inset,
+                    borderRadius: BorderRadius.circular(
+                      MuiRadius.forHeight(32),
+                    ),
+                    backgroundColor: selected
+                        ? colors.selected
+                        : MColors.transparent,
+                    hoverColor: selected ? colors.fillHover : colors.fill,
+                    pressedColor: selected
+                        ? colors.fillPressed
+                        : colors.fillHover,
+                    onTap: onTap,
+                    child: Container(
+                      width: double.infinity,
+                      constraints: const BoxConstraints(minHeight: 32),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          Icon(icon, size: density.iconLg, color: colors.text),
+                          Expanded(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  (selected
+                                          ? typography.bodyMedium.emphasized
+                                          : typography.bodyMedium)
+                                      .text,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
+              );
+            }
+
+            Widget footer() => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: rail
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.stretch,
+              children: [
+                // Full-bleed: the sidebar pads its content by 8 on both sides.
+                SizedBox(
+                  height: MDivider.strokeOf(context),
+                  child: OverflowBox(
+                    maxWidth: rail ? MNavRail.width : MSidebar.width,
+                    minWidth: rail ? MNavRail.width : MSidebar.width,
+                    child: const MDivider(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    footerAction(
+                      icon: DesktopSection.recycle.icon,
+                      label: DesktopSection.recycle.label(t),
+                      shortcut: MKeys.primary(
+                        DesktopSection.keys.last,
+                        platform: platform,
+                      ),
+                      selected: widget.selected == DesktopSection.recycle,
+                      onTap: () => widget.select(DesktopSection.recycle),
+                    ),
+                    footerAction(
+                      icon: LucideIcons.settings,
+                      label: t.app.settingsTitle,
+                      selected: false,
+                      shortcut: MKeys.primary(
+                        LogicalKeyboardKey.comma,
+                        platform: platform,
+                      ),
+                      onTap: () {
+                        nav?.showDrawer(null);
+                        widget.onOpenSettings?.call();
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            );
+
+            final topSections = DesktopSection.values.take(
+              DesktopSection.recycle.index,
+            );
+            return MSidebar(
+              collapsed: rail,
+              groupHeadings: {
+                DesktopSection.categories.index: t.desktop.organize,
+              },
+              destinations: [
+                for (final item in topSections)
+                  MNavDestination(
+                    icon: Icon(item.icon),
+                    label: item.label(t),
+                    badge: !rail && (widget.counts[item] ?? 0) > 0
+                        ? Text(
+                            '${widget.counts[item]}',
+                            style: typography.bodySmall.textMuted.tabular,
+                          )
+                        : null,
+                    shortcut: item.index < DesktopSection.keys.length
+                        ? MKeys.primary(
+                            DesktopSection.keys[item.index],
+                            platform: platform,
+                          )
+                        : null,
+                  ),
+              ],
+              selectedIndex:
+                  widget.selected.index < DesktopSection.recycle.index
+                  ? widget.selected.index
+                  : -1,
+              onDestinationSelected: (index) =>
+                  widget.select(DesktopSection.values[index]),
+              footer: footer(),
+              collapsedFooter: footer(),
             );
           }
 
-          Widget footer() => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: rail
-                ? CrossAxisAlignment.center
-                : CrossAxisAlignment.stretch,
-            children: [
-              // Full-bleed: the sidebar pads its content by 8 on both sides.
-              SizedBox(
-                height: MDivider.strokeOf(context),
-                child: OverflowBox(
-                  maxWidth: rail ? MNavRail.width : MSidebar.width,
-                  minWidth: rail ? MNavRail.width : MSidebar.width,
-                  child: const MDivider(),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 4,
-                children: [
-                  footerAction(
-                    icon: DesktopSection.recycle.icon,
-                    label: DesktopSection.recycle.label(t),
-                    shortcut: MKeys.primary(
-                      DesktopSection.keys.last,
-                      platform: platform,
-                    ),
-                    selected: widget.selected == DesktopSection.recycle,
-                    onTap: () => widget.select(DesktopSection.recycle),
-                  ),
-                  footerAction(
-                    icon: LucideIcons.settings,
-                    label: t.app.settingsTitle,
-                    selected: false,
-                    shortcut: MKeys.primary(
-                      LogicalKeyboardKey.comma,
-                      platform: platform,
-                    ),
-                    onTap: () => widget.onOpenSettings?.call(),
-                  ),
-                ],
-              ),
-            ],
-          );
-
-          final topSections = DesktopSection.values.take(
-            DesktopSection.recycle.index,
-          );
-          return Row(
-            children: [
-              MSidebar(
-                collapsed: rail,
-                groupHeadings: {
-                  DesktopSection.categories.index: t.desktop.organize,
-                },
-                destinations: [
-                  for (final item in topSections)
-                    MNavDestination(
-                      icon: Icon(item.icon),
-                      label: item.label(t),
-                      badge: !rail && (widget.counts[item] ?? 0) > 0
-                          ? Text(
-                              '${widget.counts[item]}',
-                              style: typography.bodySmall.textMuted.tabular,
-                            )
-                          : null,
-                      shortcut: item.index < DesktopSection.keys.length
-                          ? MKeys.primary(
-                              DesktopSection.keys[item.index],
-                              platform: platform,
-                            )
-                          : null,
-                    ),
-                ],
-                selectedIndex:
-                    widget.selected.index < DesktopSection.recycle.index
-                    ? widget.selected.index
-                    : -1,
-                onDestinationSelected: (index) =>
-                    widget.select(DesktopSection.values[index]),
-                footer: footer(),
-                collapsedFooter: footer(),
-              ),
-              const MDivider.vertical(),
-              Expanded(
-                child: IndexedStack(
-                  index: widget.results
-                      ? DesktopSection.values.length
-                      : widget.selected.index,
-                  children: [
-                    for (final item in DesktopSection.values)
-                      if (visited.contains(item))
-                        TickerMode(
-                          enabled: !widget.results && item == widget.selected,
-                          child: ExcludeFocus(
-                            excluding:
-                                widget.results || item != widget.selected,
-                            child: FocusScope(
-                              child: PrimaryScrollController.none(
-                                child: widget.builder(item),
+          return MDockedPane(
+            overlayOnly: true,
+            side: .start,
+            collapsed:
+                box.maxWidth >= sidebarBreakpoint || nav?.drawer != .sidebar,
+            width: MSidebar.width,
+            onOverlayDismiss: () => nav?.showDrawer(null),
+            pane: sidebar(false),
+            child: Row(
+              children: [
+                sidebar(rail),
+                const MDivider.vertical(),
+                Expanded(
+                  child: IndexedStack(
+                    index: widget.results
+                        ? DesktopSection.values.length
+                        : widget.selected.index,
+                    children: [
+                      for (final item in DesktopSection.values)
+                        if (visited.contains(item))
+                          TickerMode(
+                            enabled: !widget.results && item == widget.selected,
+                            child: ExcludeFocus(
+                              excluding:
+                                  widget.results || item != widget.selected,
+                              child: FocusScope(
+                                child: PrimaryScrollController.none(
+                                  child: widget.builder(item),
+                                ),
                               ),
                             ),
-                          ),
-                        )
-                      else
-                        const SizedBox.shrink(),
-                    if (widget.results) const DesktopSearchPage(),
-                  ],
+                          )
+                        else
+                          const SizedBox.shrink(),
+                      if (widget.results) const DesktopSearchPage(),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),

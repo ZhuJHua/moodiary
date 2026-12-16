@@ -66,7 +66,7 @@ class _DesktopFootprintMapState extends ConsumerState<DesktopFootprintMap> {
     final picker = Builder(
       builder: (anchor) => MIconButton(
         tooltip: t.diary.mapSource,
-        tone: .overlay,
+        tone: .plain,
         icon: const Icon(LucideIcons.layers),
         onPressed: () => showMapSourcePicker(anchor),
       ),
@@ -134,6 +134,36 @@ class _DesktopFootprintMapState extends ConsumerState<DesktopFootprintMap> {
             ),
             MarkerLayer(
               markers: [
+                Marker(
+                  point: _latLng(active),
+                  width: 220,
+                  height: 24,
+                  alignment: Alignment.topCenter,
+                  child: IgnorePointer(
+                    child: Transform.translate(
+                      offset: const Offset(0, 28),
+                      child: Center(
+                        child: MSurface.floating(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          child: Text(
+                            '${active.name} · ${t.desktop.matchRadius(distance: formatDistance(context, Place.matchRadius.toDouble()))}',
+                            maxLines: 1,
+                            overflow: .ellipsis,
+                            style: context
+                                .theme
+                                .typography
+                                .bodySmall
+                                .emphasized
+                                .text,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 for (final p in places)
                   Marker(
                     point: _latLng(p),
@@ -162,39 +192,37 @@ class _DesktopFootprintMapState extends ConsumerState<DesktopFootprintMap> {
           child: Row(
             spacing: 6,
             children: [
-              MButton(
-                label: t.diary.mapFitAll,
-                variant: .tonal,
-                onPressed: () => map.fitCamera(
-                  CameraFit.coordinates(
-                    coordinates: places.map(_latLng).toList(),
-                    padding: const EdgeInsets.all(52),
-                    maxZoom: 16,
+              MSurface.floating(
+                child: MButton(
+                  label: t.diary.mapFitAll,
+                  icon: const Icon(LucideIcons.scan, size: 14),
+                  variant: .plain,
+                  onPressed: () => map.fitCamera(
+                    CameraFit.coordinates(
+                      coordinates: places.map(_latLng).toList(),
+                      padding: const EdgeInsets.all(52),
+                      maxZoom: 16,
+                    ),
                   ),
                 ),
               ),
-              picker,
-              MIconButton(
-                tone: .overlay,
-                tooltip: widget.expanded ? t.common.close : t.diary.mapExpand,
-                icon: Icon(
-                  widget.expanded ? LucideIcons.minimize : LucideIcons.maximize,
+              MSurface.floating(child: picker),
+              MSurface.floating(
+                child: MIconButton(
+                  tone: .plain,
+                  tooltip: widget.expanded ? t.common.close : t.diary.mapExpand,
+                  icon: Icon(
+                    widget.expanded
+                        ? LucideIcons.minimize
+                        : LucideIcons.maximize,
+                  ),
+                  onPressed: widget.toggle,
                 ),
-                onPressed: widget.toggle,
               ),
             ],
           ),
         ),
         Positioned(left: 10, bottom: 10, child: MapAttribution(source: source)),
-        Positioned(
-          right: 10,
-          bottom: 10,
-          child: MChip(
-            label: t.desktop.matchRadius(
-              distance: formatDistance(context, Place.matchRadius.toDouble()),
-            ),
-          ),
-        ),
       ],
     );
   }

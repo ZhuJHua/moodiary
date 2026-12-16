@@ -21,6 +21,85 @@ Widget _host(
 );
 
 void main() {
+  testWidgets(
+    'opening a narrow start pane and dismissing restores editor focus',
+    (tester) async {
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      var collapsed = true;
+      await tester.pumpWidget(
+        _host(
+          StatefulBuilder(
+            builder: (context, setState) => MDockedPane(
+              side: .start,
+              collapsed: collapsed,
+              minContentWidth: 700,
+              onOverlayDismiss: () => setState(() => collapsed = true),
+              pane: const Text('panel'),
+              child: Column(
+                children: [
+                  MField(focusNode: focus, autofocus: true),
+                  MButton(
+                    label: 'open',
+                    onPressed: () => setState(() => collapsed = false),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(focus.hasFocus, isTrue);
+      tester.widget<MButton>(find.byType(MButton)).onPressed!();
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('panel')).dx, 8);
+      expect(focus.hasFocus, isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('panel'), findsNothing);
+      expect(focus.hasFocus, isTrue);
+    },
+  );
+
+  testWidgets(
+    'narrow pane overlays full content, dismisses by Escape or scrim and docks on resize',
+    (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(880, 600);
+      addTearDown(tester.view.reset);
+      var dismissals = 0;
+      Widget host() => _host(
+        MDockedPane(
+          minContentWidth: 680,
+          width: 268,
+          onOverlayDismiss: () => dismissals++,
+          pane: const SizedBox.expand(key: _paneKey),
+          child: const SizedBox.expand(key: _contentKey),
+        ),
+      );
+      await tester.pumpWidget(host());
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byKey(_paneKey)),
+        const Rect.fromLTWH(604, 8, 268, 584),
+      );
+      expect(tester.getSize(find.byKey(_contentKey)).width, 880);
+      expect(find.byType(MSplitter), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(dismissals, 1);
+      await tester.tapAt(const Offset(30, 100));
+      await tester.pumpAndSettle();
+      expect(dismissals, 2);
+      tester.view.physicalSize = const Size(1100, 600);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byKey(_contentKey)).width, 832);
+      expect(find.byType(MSplitter), findsOneWidget);
+    },
+  );
+
   group('MDockedPane', () {
     testWidgets(
       'renders non-modal trailing and leading panes with density-specific backgrounds and preserves content focus',

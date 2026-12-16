@@ -25,6 +25,7 @@ Future<void> restoreBackup(
   final confirmed = await MAlert.confirm(
     context,
     title: l10n.export.restoreFromBackup,
+    icon: desktop ? LucideIcons.archiveRestore : null,
     message: l10n.export.restoreConfirmMessage,
     content: stat == null
         ? null
@@ -103,11 +104,12 @@ class _DesktopFileSummary extends StatelessWidget {
   final String name, detail;
   @override
   Widget build(BuildContext context) => MSurface(
+    color: context.theme.colors.fillSubtle,
     padding: const EdgeInsets.all(12),
     child: Row(
       spacing: 10,
       children: [
-        const FileTypeIcon('ZIP'),
+        Icon(LucideIcons.file, size: 16, color: context.theme.colors.textMuted),
         Expanded(
           child: Text(
             name,

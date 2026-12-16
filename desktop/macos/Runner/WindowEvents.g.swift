@@ -104,6 +104,9 @@ class WindowEventsPigeonCodec: FlutterStandardMessageCodec, @unchecked Sendable 
 protocol WindowEventsProtocol {
   @MainActor func sleep() async throws
   @MainActor func sessionEnding() async throws
+  @MainActor func dragEntered(x xArg: Double, y yArg: Double, paths pathsArg: [String]) async throws
+  @MainActor func dragUpdated(x xArg: Double, y yArg: Double, paths pathsArg: [String]) async throws
+  @MainActor func dragExited() async throws
   @MainActor func filesDropped(x xArg: Double, y yArg: Double, paths pathsArg: [String]) async throws
 }
 class WindowEvents: WindowEventsProtocol {
@@ -139,6 +142,66 @@ class WindowEvents: WindowEventsProtocol {
   @MainActor func sessionEnding() async throws {
     return try await withCheckedThrowingContinuation { continuation in
       let channelName: String = "dev.flutter.pigeon.moodiary_desktop.WindowEvents.sessionEnding\(messageChannelSuffix)"
+      let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+      channel.sendMessage(nil) { response in
+        guard let listResponse = response as? [Any?] else {
+          continuation.resume(throwing: createConnectionError(withChannelName: channelName))
+          return
+        }
+        if listResponse.count > 1 {
+          let code: String = listResponse[0] as! String
+          let message: String? = nilOrValue(listResponse[1])
+          let details: String? = nilOrValue(listResponse[2])
+          continuation.resume(throwing: PigeonError(code: code, message: message, details: details))
+        } else {
+          continuation.resume()
+        }
+      }
+    }
+  }
+  @MainActor func dragEntered(x xArg: Double, y yArg: Double, paths pathsArg: [String]) async throws {
+    return try await withCheckedThrowingContinuation { continuation in
+      let channelName: String = "dev.flutter.pigeon.moodiary_desktop.WindowEvents.dragEntered\(messageChannelSuffix)"
+      let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+      channel.sendMessage([xArg, yArg, pathsArg] as [Any?]) { response in
+        guard let listResponse = response as? [Any?] else {
+          continuation.resume(throwing: createConnectionError(withChannelName: channelName))
+          return
+        }
+        if listResponse.count > 1 {
+          let code: String = listResponse[0] as! String
+          let message: String? = nilOrValue(listResponse[1])
+          let details: String? = nilOrValue(listResponse[2])
+          continuation.resume(throwing: PigeonError(code: code, message: message, details: details))
+        } else {
+          continuation.resume()
+        }
+      }
+    }
+  }
+  @MainActor func dragUpdated(x xArg: Double, y yArg: Double, paths pathsArg: [String]) async throws {
+    return try await withCheckedThrowingContinuation { continuation in
+      let channelName: String = "dev.flutter.pigeon.moodiary_desktop.WindowEvents.dragUpdated\(messageChannelSuffix)"
+      let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+      channel.sendMessage([xArg, yArg, pathsArg] as [Any?]) { response in
+        guard let listResponse = response as? [Any?] else {
+          continuation.resume(throwing: createConnectionError(withChannelName: channelName))
+          return
+        }
+        if listResponse.count > 1 {
+          let code: String = listResponse[0] as! String
+          let message: String? = nilOrValue(listResponse[1])
+          let details: String? = nilOrValue(listResponse[2])
+          continuation.resume(throwing: PigeonError(code: code, message: message, details: details))
+        } else {
+          continuation.resume()
+        }
+      }
+    }
+  }
+  @MainActor func dragExited() async throws {
+    return try await withCheckedThrowingContinuation { continuation in
+      let channelName: String = "dev.flutter.pigeon.moodiary_desktop.WindowEvents.dragExited\(messageChannelSuffix)"
       let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
       channel.sendMessage(nil) { response in
         guard let listResponse = response as? [Any?] else {

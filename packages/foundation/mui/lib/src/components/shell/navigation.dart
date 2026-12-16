@@ -33,6 +33,7 @@ class MNavRail extends StatelessWidget {
     required this.selectedIndex,
     required this.onDestinationSelected,
     this.newAction,
+    this.groupHeadings = const {},
     this.footer,
   });
 
@@ -41,11 +42,15 @@ class MNavRail extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final MNavAction? newAction;
+
+  /// Rail groups use short dividers in place of the sidebar labels.
+  final Map<int, String> groupHeadings;
   final Widget? footer;
 
   @override
   Widget build(BuildContext context) => _NavigationColumn(
     rail: true,
+    groupHeadings: groupHeadings,
     destinations: destinations,
     selectedIndex: selectedIndex,
     onDestinationSelected: onDestinationSelected,
@@ -84,6 +89,7 @@ class MSidebar extends StatelessWidget {
           selectedIndex: selectedIndex,
           onDestinationSelected: onDestinationSelected,
           newAction: newAction,
+          groupHeadings: groupHeadings,
           footer: collapsedFooter,
         )
       : _NavigationColumn(
@@ -332,28 +338,34 @@ class _NavigationColumnState extends State<_NavigationColumn> {
                             index++
                           ) ...[
                             if (widget.groupHeadings[index] case final heading?)
-                              Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: Padding(
-                                  padding: EdgeInsets.fromLTRB(
-                                    8,
-                                    index == 0 ? 4 : 12,
-                                    8,
-                                    0,
-                                  ),
-                                  child: Semantics(
-                                    header: true,
-                                    child: Text(
-                                      heading,
-                                      style: context
-                                          .theme
-                                          .typography
-                                          .labelSmall
-                                          .textMuted,
+                              if (widget.rail)
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 5),
+                                  child: SizedBox(width: 28, child: MDivider()),
+                                )
+                              else
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      8,
+                                      index == 0 ? 4 : 12,
+                                      8,
+                                      0,
+                                    ),
+                                    child: Semantics(
+                                      header: true,
+                                      child: Text(
+                                        heading,
+                                        style: context
+                                            .theme
+                                            .typography
+                                            .labelSmall
+                                            .textMuted,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
                             _item(context, index),
                           ],
                         ],

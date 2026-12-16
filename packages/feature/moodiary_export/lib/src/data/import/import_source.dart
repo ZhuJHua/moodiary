@@ -29,6 +29,7 @@ class MarkdownImportSource {
   static Future<MarkdownImportSource> open(
     String path, {
     archive.CancelToken? cancel,
+    Iterable<String> additional = const [],
   }) async {
     // A desktop import can outlive its settings window.
     final workspace = Directory(_workspaceRoot());
@@ -48,6 +49,18 @@ class MarkdownImportSource {
     _active.add(workDir.path);
     try {
       await workDir.create(recursive: true);
+      if (additional.isNotEmpty) {
+        final entries = <MarkdownEntryFile>[];
+        for (final file in [path, ...additional]) {
+          if (!_isMarkdown(file)) throw ArgumentError.value(file);
+          // Keep the original basename for date inference, even for duplicates.
+          final folder = await workDir.createTemp('entry-');
+          final copy = await File(file)
+              .copy(p.join(folder.path, p.basename(file)));
+          entries.add(MarkdownEntryFile(copy.path));
+        }
+        return MarkdownImportSource._(workDir, entries, workDir);
+      }
       if (_isMarkdown(path)) {
         await File(path).copy(p.join(workDir.path, p.basename(path)));
       } else {

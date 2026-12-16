@@ -297,6 +297,7 @@ const _slangPkgDirs = [
 ];
 
 const _pigeonPkgDirs = [
+  'desktop',
   'packages/core/moodiary_native',
   'packages/foundation/mhaptics',
 ];

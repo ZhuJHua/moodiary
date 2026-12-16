@@ -69,6 +69,31 @@ Future<List<T?>> _openSheet<T>(
 }
 
 void main() {
+  testWidgets('long status wraps within the leading footer slot', (
+    tester,
+  ) async {
+    await _openSheet<void>(
+      tester,
+      density: const MuiDensity.pointer(),
+      builder: (_) => const MSheetScaffold<void>(
+        showCloseButton: true,
+        leadingAction: Text(
+          'The download will continue in the background after closing this panel',
+        ),
+        actions: [MAction(label: 'Done')],
+        child: Text('Model'),
+      ),
+    );
+    expect(find.byIcon(LucideIcons.x), findsOneWidget);
+    expect(
+      tester.getRect(find.textContaining('background')).right,
+      lessThan(tester.getRect(find.text('Done')).left),
+    );
+    await tester.tap(find.byIcon(LucideIcons.x));
+    await tester.pumpAndSettle();
+    expect(find.text('Model'), findsNothing);
+  });
+
   testWidgets('wide dialogs shrink inside the shell margins on resize', (
     tester,
   ) async {

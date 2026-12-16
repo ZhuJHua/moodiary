@@ -1,4 +1,9 @@
 {
+  "graphGlobal": "全库图谱",
+  "graphEgo": "局部关系图",
+  "graphPreview": "节点预览",
+  "graphBack": "返回日记",
+  "graphFit": "全景",
   "tabViewEmpty": "这里一片荒芜",
   "pageViewModeButton": "视图模式",
   "categoryNoCategory": "无分类",

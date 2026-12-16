@@ -106,6 +106,33 @@ class MoodiaryEditorView extends ConsumerStatefulWidget {
 class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
   late final _controller = widget.controller ?? MoodiaryEditorController();
 
+  @override
+  void initState() {
+    super.initState();
+    _controller.insertFile = _insertFile;
+  }
+
+  @override
+  void dispose() {
+    if (_controller.insertFile == _insertFile) _controller.insertFile = null;
+    super.dispose();
+  }
+
+  Future<void> _insertFile(InsertItem kind, String path) async {
+    if (!mounted || !widget.editable) return;
+    final file = XFile(path);
+    switch (kind) {
+      case .video:
+        await _pickVideo(file);
+      case .audio:
+        await _pickAudioFile(file);
+      case .attachment:
+        await _pickAttachment(file);
+      default:
+        throw ArgumentError.value(kind);
+    }
+  }
+
   Future<void> _onInsertMedia(InsertItem item) async {
     try {
       await _controller.withInputSuspended(() => _insertMedia(item));
@@ -151,8 +178,8 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
     }
   }
 
-  Future<void> _pickAttachment() async {
-    final file = await ref.read(filePickerProvider).pickFile();
+  Future<void> _pickAttachment([XFile? dropped]) async {
+    final file = dropped ?? await ref.read(filePickerProvider).pickFile();
     if (file == null) return;
     final saved = await MediaManager.saveAttachment(file);
     if (saved == null) {
@@ -221,18 +248,19 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
     return XFile(tmpPath);
   }
 
-  Future<void> _pickVideo() async {
-    final file = await ref.read(filePickerProvider).pickVideo(context);
+  Future<void> _pickVideo([XFile? dropped]) async {
+    final file =
+        dropped ?? await ref.read(filePickerProvider).pickVideo(context);
     if (file == null) return;
     final saved = await MediaManager.saveVideo(videoFileList: [file]);
     final name = saved[file.path];
     if (name != null) await _controller.exec(.insertVideo, {'name': name});
   }
 
-  Future<void> _pickAudioFile() async {
+  Future<void> _pickAudioFile([XFile? dropped]) async {
     String? name;
     try {
-      final file = await ref.read(filePickerProvider).pickAudio();
+      final file = dropped ?? await ref.read(filePickerProvider).pickAudio();
       if (file == null) return;
       final ext = p.extension(file.path);
       name = 'audio-${uuidV7()}$ext';

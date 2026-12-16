@@ -181,6 +181,7 @@ class DesktopWindow implements WindowEvents {
 
   void setLocked(bool value, {bool fromSleep = false}) {
     lockFromSleep.value = value && fromSleep;
+    if (value) endFileDrag();
     locked.value = value;
     final main = _window;
     if (value &&
@@ -229,8 +230,23 @@ class DesktopWindow implements WindowEvents {
   Future<void> sessionEnding() => exitBarrier.flushForSessionEnd();
 
   @override
+  void dragEntered(double x, double y, List<String> paths) {
+    endFileDrag();
+    dragUpdated(x, y, paths);
+  }
+
+  @override
+  void dragUpdated(double x, double y, List<String> paths) {
+    if (locked.value || exitBarrier.blocked.value) return endFileDrag();
+    updateFileDrag(Offset(x, y), paths);
+  }
+
+  @override
+  void dragExited() => endFileDrag();
+
+  @override
   void filesDropped(double x, double y, List<String> paths) {
-    if (locked.value || exitBarrier.blocked.value) return;
+    if (locked.value || exitBarrier.blocked.value) return endFileDrag();
     dispatchFileDrop(Offset(x, y), paths);
   }
 

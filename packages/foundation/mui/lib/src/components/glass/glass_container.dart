@@ -6,7 +6,7 @@ import 'package:mui/mui.dart';
 
 import 'glass_platform.dart';
 
-enum _GlassKind { rounded, pill, circle }
+enum _GlassKind { rounded, card, pill, circle }
 
 class MGlassContainer extends StatelessWidget {
   const MGlassContainer({
@@ -21,7 +21,7 @@ class MGlassContainer extends StatelessWidget {
     required this.child,
     this.borderRadius,
     this.padding = const EdgeInsets.all(16),
-  }) : _kind = _GlassKind.rounded;
+  }) : _kind = _GlassKind.card;
 
   const MGlassContainer.pill({
     super.key,
@@ -45,8 +45,15 @@ class MGlassContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
+    if (_kind == .card && theme.density.mode == .pointer) {
+      return MSurface.floating(
+        radius: borderRadius ?? theme.containerRadius(.modal),
+        padding: padding,
+        child: child,
+      );
+    }
     final radius = borderRadius ?? theme.containerRadius(.group);
-    final content = _kind == _GlassKind.rounded
+    final content = (_kind == .rounded || _kind == .card)
         ? MuiRadiusScope(radius: BorderRadius.circular(radius), child: child)
         : child;
     if (usesLiquidGlass) {
@@ -56,9 +63,8 @@ class MGlassContainer extends StatelessWidget {
           _GlassKind.pill => const liquid.LiquidRoundedRectangle(
             borderRadius: 999,
           ),
-          _GlassKind.rounded => liquid.LiquidRoundedSuperellipse(
-            borderRadius: radius,
-          ),
+          _GlassKind.rounded || _GlassKind.card =>
+            liquid.LiquidRoundedSuperellipse(borderRadius: radius),
         },
         useOwnLayer: true,
         padding: padding,
@@ -117,7 +123,7 @@ class _FrostedGlass extends StatelessWidget {
   Widget build(BuildContext context) {
     final textDirection = Directionality.maybeOf(context);
     final Decoration decoration = switch (kind) {
-      _GlassKind.rounded => MuiShape.decoration(
+      _GlassKind.rounded || _GlassKind.card => MuiShape.decoration(
         gradient: fillGradient,
         borderRadius: BorderRadius.circular(borderRadius),
       ),
@@ -138,7 +144,7 @@ class _FrostedGlass extends StatelessWidget {
       );
     }
     background = switch (kind) {
-      _GlassKind.rounded => ClipRSuperellipse(
+      _GlassKind.rounded || _GlassKind.card => ClipRSuperellipse(
         borderRadius: BorderRadius.circular(borderRadius),
         child: background,
       ),
@@ -214,6 +220,7 @@ class _FrostedBorderPainter extends CustomPainter {
           RRect.fromRectAndRadius(rect, Radius.circular(radius)).deflate(inset),
           paint,
         );
+      case _GlassKind.card:
       case _GlassKind.rounded:
         final adjusted = MuiShape.adjustRadius(
           BorderRadius.circular(borderRadius),

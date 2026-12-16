@@ -151,7 +151,7 @@ String _platformFamily(double baseSize, TargetPlatform platform) =>
       TargetPlatform.iOS =>
         baseSize >= 22 ? 'CupertinoSystemDisplay' : 'CupertinoSystemText',
       TargetPlatform.macOS => '.AppleSystemUIFont',
-      TargetPlatform.windows => 'Segoe UI',
+      TargetPlatform.windows => 'Segoe UI Variable',
     };
 
 TextStyle _styleOf(
@@ -164,6 +164,13 @@ TextStyle _styleOf(
   return TextStyle(
     inherit: false,
     fontFamily: font.family ?? _platformFamily(baseSize, platform),
+    fontFamilyFallback: platform == TargetPlatform.windows
+        ? [
+            if (font.family != null) 'Segoe UI Variable',
+            'Segoe UI',
+            'Microsoft YaHei UI',
+          ]
+        : null,
     fontSize: baseSize,
     height: height,
     letterSpacing: spacing,

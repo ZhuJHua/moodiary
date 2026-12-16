@@ -40,6 +40,8 @@ class FlutterWindow : public Win32Window, public moodiary::WindowHost,
 
   std::unique_ptr<moodiary::WindowEvents> window_events_;
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+  bool ole_initialized_ = false;
+  bool drop_registered_ = false;
   bool session_flushing_ = false;
   bool session_flushed_ = false;
 };

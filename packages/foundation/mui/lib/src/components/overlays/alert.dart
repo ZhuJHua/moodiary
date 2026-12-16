@@ -58,6 +58,7 @@ abstract final class MAlert {
     String? message,
     Widget? content,
     IconData? icon,
+    MuiStatus? pointerIconStatus,
     bool isDestructive = false,
     required List<MAction<T>> actions,
     MActionsLayout actionsLayout = .auto,
@@ -78,6 +79,7 @@ abstract final class MAlert {
         message: message,
         content: content,
         icon: icon,
+        pointerIconStatus: pointerIconStatus,
         isDestructive: isDestructive,
         actions: actions,
         actionsLayout: actionsLayout,
@@ -96,6 +98,7 @@ abstract final class MAlert {
     String? cancelLabel,
     bool isDestructive = false,
     IconData? icon,
+    MuiStatus? pointerIconStatus,
     MActionsLayout actionsLayout = .auto,
     bool barrierDismissible = true,
     String? acknowledgeLabel,
@@ -107,6 +110,7 @@ abstract final class MAlert {
       message: message,
       content: content,
       icon: icon,
+      pointerIconStatus: pointerIconStatus,
       isDestructive: isDestructive,
       actionsLayout: actionsLayout,
       barrierDismissible: barrierDismissible,
@@ -149,6 +153,8 @@ abstract final class MAlert {
     );
   }
 
+  /// Returns null on cancellation. An empty string is a valid submission
+  /// unless the caller's validator rejects it.
   static Future<String?> prompt(
     BuildContext context, {
     required String title,
@@ -156,6 +162,10 @@ abstract final class MAlert {
     String? initialValue,
     TextSelection? initialSelection,
     String? hintText,
+    String? label,
+    String? helperText,
+    bool? showClear,
+    bool showCloseButton = false,
     String? confirmLabel,
     String? cancelLabel,
     IconData? icon,
@@ -180,6 +190,10 @@ abstract final class MAlert {
         initialValue: initialValue,
         initialSelection: initialSelection,
         hintText: hintText,
+        label: label,
+        helperText: helperText,
+        showClear: showClear,
+        showCloseButton: showCloseButton,
         confirmLabel: confirmLabel,
         cancelLabel: cancelLabel,
         icon: icon,
@@ -396,6 +410,7 @@ class _AlertShell extends StatelessWidget {
   final String? message;
   final Widget? content;
   final IconData? icon;
+  final MuiStatus? pointerIconStatus;
   final bool isDestructive;
   final bool showCloseButton;
   final double touchContentHorizontalInset;
@@ -406,6 +421,7 @@ class _AlertShell extends StatelessWidget {
     this.message,
     this.content,
     this.icon,
+    this.pointerIconStatus,
     required this.isDestructive,
     this.showCloseButton = false,
     this.touchContentHorizontalInset = 20,
@@ -444,7 +460,11 @@ class _AlertShell extends StatelessWidget {
                 Icon(
                   effectiveIcon,
                   size: 32,
-                  color: isDestructive ? scheme.danger.text : scheme.textMuted,
+                  color: isDestructive
+                      ? scheme.danger.text
+                      : pointerIconStatus == null
+                      ? scheme.textMuted
+                      : scheme.status(pointerIconStatus!).text,
                 ),
               if (title != null && effectiveIcon != null)
                 const SizedBox(width: 12),
@@ -586,6 +606,7 @@ class _AlertBody<T> extends StatefulWidget {
   final String? message;
   final Widget? content;
   final IconData? icon;
+  final MuiStatus? pointerIconStatus;
   final bool isDestructive;
   final List<MAction<T>> actions;
   final MActionsLayout actionsLayout;
@@ -597,6 +618,7 @@ class _AlertBody<T> extends StatefulWidget {
     this.message,
     this.content,
     this.icon,
+    this.pointerIconStatus,
     required this.isDestructive,
     required this.actions,
     required this.actionsLayout,
@@ -680,6 +702,7 @@ class _AlertBodyState<T> extends State<_AlertBody<T>> {
               children: [content, const SizedBox(height: 8), acknowledge],
             ),
       icon: widget.icon,
+      pointerIconStatus: widget.pointerIconStatus,
       isDestructive: widget.isDestructive,
       showCloseButton: widget.showCloseButton,
       actions: MActionBar<T>(
@@ -754,6 +777,10 @@ class _PromptBody extends StatefulWidget {
   final String? initialValue;
   final TextSelection? initialSelection;
   final String? hintText;
+  final String? label;
+  final String? helperText;
+  final bool? showClear;
+  final bool showCloseButton;
   final String? confirmLabel;
   final String? cancelLabel;
   final IconData? icon;
@@ -774,6 +801,10 @@ class _PromptBody extends StatefulWidget {
     this.initialValue,
     this.initialSelection,
     this.hintText,
+    this.label,
+    this.helperText,
+    this.showClear,
+    required this.showCloseButton,
     this.confirmLabel,
     this.cancelLabel,
     this.icon,
@@ -902,11 +933,15 @@ class _PromptBodyState extends State<_PromptBody> {
         icon: widget.icon,
         isDestructive: widget.isDestructive,
         touchContentHorizontalInset: _kAlertTouchActionInset,
+        showCloseButton: widget.showCloseButton,
         content: _withFooter(
           MField(
             controller: _controller,
             autofocus: true,
             hintText: widget.hintText,
+            label: widget.label,
+            helperText: widget.helperText,
+            showClear: widget.showClear,
             errorText: _error,
             enabled: !_busy,
             obscureText: widget.obscureText,

@@ -1,5 +1,7 @@
 library;
 
+import 'dart:convert';
+
 import 'package:moodiary_router/moodiary_router.dart';
 
 import 'src/presentation/desktop_files.dart';
@@ -43,6 +45,10 @@ List<RouteBase> desktopExportRoutes({
     path: ImportMarkdownRoute.path,
     builder: (_, state) => DesktopMarkdownImportPage(
       filePath: state.params['file_path'] as String?,
+      filePaths: switch (state.params['file_paths']) {
+        final String encoded => (jsonDecode(encoded) as List).cast<String>(),
+        _ => null,
+      },
       dropBuilder: dropBuilder,
     ),
   ),

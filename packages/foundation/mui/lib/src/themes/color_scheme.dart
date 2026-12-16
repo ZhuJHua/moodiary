@@ -133,7 +133,7 @@ MuiColors resolveColorScheme(
     accentBorder: border(accentPalette),
     accentBorderHover: accentPalette.alpha[7],
     selection: accentPalette.alpha[4],
-    focus: accentPalette.solid[7],
+    focus: contrast(accentPalette.solid[7], accentPalette.solid[10]),
     inverse: gray.solid[11],
     onInverse: gray.solid[0],
     scrim: MColors.black,

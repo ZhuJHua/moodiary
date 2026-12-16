@@ -12,6 +12,14 @@ class MField extends StatefulWidget {
   final String? label;
   final String? hintText;
   final String? errorText;
+  final String? helperText;
+
+  /// Share with a [TextFieldTapRegion] around controls that belong to this field.
+  final Object? groupId;
+
+  /// In a multiline editor, submit on hardware Enter and insert a line break
+  /// on Shift+Enter. The platform IME retains composition keys.
+  final bool submitOnEnter;
   final bool enabled;
   final bool readOnly;
   final bool obscureText;
@@ -40,6 +48,9 @@ class MField extends StatefulWidget {
     this.label,
     this.hintText,
     this.errorText,
+    this.helperText,
+    this.groupId,
+    this.submitOnEnter = false,
     this.enabled = true,
     this.readOnly = false,
     this.obscureText = false,
@@ -59,9 +70,10 @@ class MField extends StatefulWidget {
     this.trailing,
     this.suffixText,
     this.variant = MFieldVariant.filled,
-    this.showClear = true,
+    bool? showClear,
     this.contentPadding,
-  }) : assert(
+  }) : showClear = showClear ?? !obscureText,
+       assert(
          !expands || maxLines == null,
          'expands and maxLines are mutually exclusive: when expands is true, '
          'the parent height determines the line count',
@@ -76,7 +88,8 @@ class _MFieldState extends State<MField>
   @override
   GlobalKey<EditableTextState> editableTextKey = GlobalKey<EditableTextState>();
   late final _gestures = TextSelectionGestureDetectorBuilder(delegate: this);
-  late final _controls = MTextSelectionControls(groupId: this);
+  Object get _groupId => widget.groupId ?? this;
+  late var _controls = MTextSelectionControls(groupId: _groupId);
   TextEditingController? _localController;
   FocusNode? _localFocus;
   bool _hovered = false;
@@ -166,6 +179,9 @@ class _MFieldState extends State<MField>
   @override
   void didUpdateWidget(MField oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.groupId != widget.groupId) {
+      _controls = MTextSelectionControls(groupId: _groupId);
+    }
     if (oldWidget.inputFormatters != widget.inputFormatters ||
         oldWidget.maxLength != widget.maxLength) {
       _formatters = null;
@@ -276,6 +292,44 @@ class _MFieldState extends State<MField>
   static Widget _contextMenu(BuildContext _, EditableTextState state) =>
       MTextSelectionMenu.editable(state);
 
+  bool get _composing {
+    final range = _controller.value.composing;
+    return range.isValid && !range.isCollapsed;
+  }
+
+  KeyEventResult _handleEnter(FocusNode node, KeyEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    if (!_focus.hasPrimaryFocus ||
+        widget.readOnly ||
+        event is KeyUpEvent ||
+        (event.logicalKey != LogicalKeyboardKey.enter &&
+            event.logicalKey != LogicalKeyboardKey.numpadEnter) ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    if (_composing) return KeyEventResult.skipRemainingHandlers;
+    if (keyboard.isShiftPressed) {
+      final value = _controller.value;
+      if (value.selection.isValid) {
+        editableTextKey.currentState!.userUpdateTextEditingValue(
+          value
+              .replaced(value.selection, '\n')
+              .copyWith(
+                selection: TextSelection.collapsed(
+                  offset: value.selection.start + 1,
+                ),
+              ),
+          SelectionChangedCause.keyboard,
+        );
+      }
+    } else if (event is KeyDownEvent) {
+      widget.onSubmitted!(_controller.text);
+    }
+    return KeyEventResult.handled;
+  }
+
   Widget _editable(MuiThemeData theme) {
     final platform = theme.platform;
     final apple = platform.isApple;
@@ -311,13 +365,10 @@ class _MFieldState extends State<MField>
         child: child,
       ),
       child: MComposingScope(
-        isComposing: () {
-          final range = _controller.value.composing;
-          return range.isValid && !range.isCollapsed;
-        },
+        isComposing: () => _composing,
         child: EditableText(
           key: editableTextKey,
-          groupId: this,
+          groupId: _groupId,
           controller: _controller,
           focusNode: _focus,
           autofocus: widget.autofocus && widget.enabled,
@@ -369,30 +420,38 @@ class _MFieldState extends State<MField>
   Widget? _trailing(bool pointer) {
     if (widget.trailing != null) return widget.trailing;
     if (!widget.enabled) return null;
-    if (widget.obscureText) {
-      return MIconButton(
-        size: .sm,
-        icon: Icon(_obscured ? LucideIcons.eyeOff : LucideIcons.eye, size: 18),
-        tooltip: _obscured
-            ? context.muiL10n.showPassword
-            : context.muiL10n.hidePassword,
-        onPressed: () => setState(() => _obscured = !_obscured),
-      );
-    }
-    if (widget.readOnly ||
-        !widget.showClear ||
-        _controller.text.isEmpty ||
-        (pointer && !_hovered && !_focusWithin)) {
-      return null;
-    }
-    return MIconButton(
-      size: .sm,
-      icon: const Icon(LucideIcons.x, size: 18),
-      tooltip: context.muiL10n.clearText,
-      onPressed: () {
-        _controller.clear();
-        widget.onChanged?.call('');
-      },
+    final clear =
+        !widget.readOnly &&
+        widget.showClear &&
+        _controller.text.isNotEmpty &&
+        (!pointer || _hovered || _focusWithin);
+    if (!clear && !widget.obscureText) return null;
+    return Row(
+      mainAxisSize: .min,
+      children: [
+        if (widget.obscureText)
+          MIconButton(
+            size: .sm,
+            icon: Icon(
+              _obscured ? LucideIcons.eyeOff : LucideIcons.eye,
+              size: 18,
+            ),
+            tooltip: _obscured
+                ? context.muiL10n.showPassword
+                : context.muiL10n.hidePassword,
+            onPressed: () => setState(() => _obscured = !_obscured),
+          ),
+        if (clear)
+          MIconButton(
+            size: .sm,
+            icon: const Icon(LucideIcons.x, size: 18),
+            tooltip: context.muiL10n.clearText,
+            onPressed: () {
+              _controller.clear();
+              widget.onChanged?.call('');
+            },
+          ),
+      ],
     );
   }
 
@@ -560,13 +619,20 @@ class _MFieldState extends State<MField>
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: TextFieldTapRegion(
-        groupId: this,
+        groupId: _groupId,
         child: ExcludeFocus(
           excluding: !widget.enabled,
           child: Focus(
             canRequestFocus: false,
             skipTraversal: true,
             includeSemantics: false,
+            onKeyEvent:
+                widget.submitOnEnter &&
+                    _maxLines != 1 &&
+                    widget.enabled &&
+                    widget.onSubmitted != null
+                ? _handleEnter
+                : null,
             onFocusChange: (value) => setState(() => _focusWithin = value),
             child: IgnorePointer(
               ignoring: !widget.enabled,
@@ -605,15 +671,20 @@ class _MFieldState extends State<MField>
           fit: _expands ? FlexFit.tight : FlexFit.loose,
           child: _frame(context),
         ),
-        if (widget.errorText case final error?)
+        if (widget.errorText ?? widget.helperText case final message?)
           Semantics(
             liveRegion: true,
             child: Padding(
               padding: const EdgeInsetsDirectional.only(start: 4, top: 4),
               child: Text(
-                error,
+                message,
                 style: theme.typography.bodySmall.withColor(
-                  _color(theme, theme.colors.danger.text),
+                  _color(
+                    theme,
+                    widget.errorText == null
+                        ? theme.colors.textMuted
+                        : theme.colors.danger.text,
+                  ),
                 ),
               ),
             ),

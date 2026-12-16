@@ -7,6 +7,7 @@ import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_desktop/app/settings/desktop_settings_view.dart';
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
+import 'package:moodiary_desktop/app/window/image_transfer.dart';
 import 'package:moodiary_desktop/app/window/window_bar.dart';
 import 'package:moodiary_export/moodiary_export.dart' show restoreBackup;
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -19,6 +20,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'commands.dart';
 import 'desktop_dates.dart';
+import 'file_drop.dart';
 import 'idle_lock.dart';
 import 'media_link.dart';
 import 'navigation.dart';
@@ -44,8 +46,7 @@ class DesktopWorkspace extends ConsumerStatefulWidget {
 class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
   late final nav = DesktopNavigation(
     onOpenSettings: _openSettings,
-    onImportMarkdown: (path) =>
-        _openSettings(ImportMarkdownRoute.path, importPath: path),
+    onAssistantSettings: _openSettings,
   );
   final _menuAnchor = GlobalKey();
   final _frameKey = GlobalKey();
@@ -73,11 +74,17 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     _changed();
   }
 
-  String? _importPath;
-  Future<void> _openSettings(String? path, {String? importPath}) async {
+  List<String>? _importPaths;
+  String? _providerId;
+  Future<void> _openSettings(
+    String? path, {
+    List<String>? importPaths,
+    String? providerId,
+  }) async {
     if (desktopWindow.locked.value || gate) return;
     if (_settingsOpen && path == null) return;
-    _importPath = importPath;
+    _importPaths = importPaths;
+    _providerId = providerId;
     _settings.value = (
       path: path ?? DesktopSettingsView.appearance,
       sequence: (_settings.value?.sequence ?? 0) + 1,
@@ -102,7 +109,8 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
               valueListenable: _settings,
               builder: (_, request, _) => DesktopSettingsView(
                 request: request,
-                importPath: _importPath,
+                importPaths: _importPaths,
+                providerId: _providerId,
                 mediaRoutes: desktopMediaRoutes(inSettings: true),
               ),
             ),
@@ -112,6 +120,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     } finally {
       if (mounted) {
         setState(() => _settingsOpen = false);
+        nav.settingsClosed();
         if (previous?.context != null && previous!.canRequestFocus) {
           previous.requestFocus();
         }
@@ -169,9 +178,19 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     );
   }
 
+  bool get _insights => home && !nav.results && nav.section == .insights;
   bool get _media => home && !nav.results && nav.section == .media;
 
+  void _sidebar() {
+    if (MediaQuery.sizeOf(context).width < sidebarBreakpoint) {
+      nav.showDrawer(nav.drawer == .sidebar ? null : .sidebar);
+    } else {
+      nav.toggleSidebar();
+    }
+  }
+
   void _metadata() {
+    if (_insights) return nav.toggleInsightDetails();
     if (_media) {
       if (nav.mediaDetailsAvailable) {
         const key = MoodiaryKVs.desktopMediaDetails;
@@ -181,7 +200,12 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     }
     if (nav.diariesEmpty) return;
     _root();
+    final close = nav.drawer == .details;
     nav.select(.diaries);
+    if (MediaQuery.sizeOf(context).width < detailsBreakpoint) {
+      if (nav.hasSelectedDiary && !close) nav.showDrawer(.details);
+      return;
+    }
     const key = MoodiaryKVs.desktopMetadataVisible;
     key.set(!key.get()!);
   }
@@ -263,10 +287,21 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
             return ListenableBuilder(
               listenable: nav,
               builder: (context, _) {
+                final width = MediaQuery.sizeOf(context).width;
+                final narrow = width < sidebarBreakpoint;
+                final overlay = width < detailsBreakpoint;
+                if ((nav.drawer == .sidebar && !narrow) ||
+                    (nav.drawer == .details && !overlay)) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) nav.showDrawer(null);
+                  });
+                }
                 final hideSearchAndDetails = nav.diariesEmpty;
-                final detailsActive = _media
+                final detailsActive = _insights
+                    ? nav.insightDetails
+                    : _media
                     ? mediaDetails
-                    : metadataVisible &&
+                    : (overlay ? nav.drawer == .details : metadataVisible) &&
                           !nav.results &&
                           nav.hasSelectedDiary &&
                           nav.section == .diaries;
@@ -276,10 +311,23 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                     context,
                     showSidebar: active && home,
                   ),
+                  leadingAction: active && home && narrow
+                      ? MIconButton(
+                          icon: const Icon(LucideIcons.panelLeft),
+                          tooltip: t.desktop.sidebar,
+                          tone: nav.drawer == .sidebar ? .selected : .plain,
+                          shortcut: MKeys.primary(
+                            LogicalKeyboardKey.keyB,
+                            shift: true,
+                            platform: platform,
+                          ),
+                          onPressed: _sidebar,
+                        )
+                      : null,
                   center: !active || hideSearchAndDetails
                       ? null
                       : SizedBox(
-                          width: 360,
+                          width: narrow ? 256 : 360,
                           child: DesktopSearchField(
                             controller: text,
                             focus: search,
@@ -291,9 +339,10 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                       ? const []
                       : [
                           DesktopSyncStatusButton(onSettings: _openSettings),
-                          if (_media
-                              ? nav.mediaDetailsAvailable
-                              : !hideSearchAndDetails)
+                          if (!nav.graphVisible &&
+                              (_media
+                                  ? nav.mediaDetailsAvailable
+                                  : !hideSearchAndDetails))
                             MIconButton(
                               icon: const Icon(LucideIcons.panelRight),
                               tone: detailsActive ? .selected : .plain,
@@ -317,7 +366,36 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                             onPressed: _new,
                           ),
                         ],
-                  child: widget.child,
+                  child: ImageDropRegion(
+                    accepts: (_) => active && home && !_settingsOpen,
+                    preview: importDropPreview,
+                    onFiles: (paths) {
+                      if (!DropKind.canImport(paths)) {
+                        toast.info(
+                          message: DropKind.editorFiles(paths)
+                              ? t.desktop.dropToEditor
+                              : t.desktop.dropHint,
+                        );
+                      } else if (DropKind.of(paths.first) == .backup) {
+                        unawaited(
+                          restoreBackup(
+                            _frameKey.currentContext!,
+                            ref,
+                            desktop: true,
+                            dropped: paths.single,
+                          ),
+                        );
+                      } else {
+                        unawaited(
+                          _openSettings(
+                            ImportMarkdownRoute.path,
+                            importPaths: paths,
+                          ),
+                        );
+                      }
+                    },
+                    child: widget.child,
+                  ),
                 );
                 void syncNow() {
                   final anchor = _frameKey.currentContext;
@@ -344,7 +422,11 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                   },
                   child: frame,
                 );
-                final diaries = home && !nav.results && nav.section == .diaries;
+                final diaries =
+                    home &&
+                    !nav.graphVisible &&
+                    !nav.results &&
+                    nav.section == .diaries;
                 final editor = diaries && nav.hasSelectedDiary;
                 return DesktopCommands(
                   enabled: active,
@@ -362,7 +444,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                     ref,
                     desktop: true,
                   ),
-                  graph: () => widget.router.push(DiaryGraphRoute.path),
+                  graph: nav.showGraph,
                   editor: editor
                       ? (command) => nav.editorCommand?.call(command)
                       : null,
@@ -412,7 +494,10 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                   theme: (mode) => ref
                       .read(appSettingsControllerProvider.notifier)
                       .setThemeMode(mode),
-                  toggleSidebar: nav.toggleSidebar,
+                  dismissDrawer: nav.drawer == null
+                      ? null
+                      : () => nav.showDrawer(null),
+                  toggleSidebar: _sidebar,
                   toggleMetadata: _metadata,
                   child: DesktopScope(
                     navigation: nav,

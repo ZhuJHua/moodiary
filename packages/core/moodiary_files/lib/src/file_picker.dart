@@ -48,7 +48,7 @@ class NativeFilePicker extends NativeFileDialogs {
     'heic',
     'heif',
   ];
-  static const _videoExtensions = ['mp4', 'm4v', 'mov'];
+  static const videoExtensions = ['mp4', 'm4v', 'mov'];
 
   @override
   bool get canTakePhoto => false;
@@ -80,9 +80,9 @@ class NativeFilePicker extends NativeFileDialogs {
 
   @override
   Future<XFile?> pickVideo(BuildContext context) async {
-    final file = await pickFile(allowedExtensions: _videoExtensions);
+    final file = await pickFile(allowedExtensions: videoExtensions);
     if (file == null ||
-        !_videoExtensions.any(
+        !videoExtensions.any(
           (ext) => file.name.toLowerCase().endsWith('.$ext'),
         )) {
       return null;

@@ -4,9 +4,13 @@ import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
+const sidebarBreakpoint = 1140.0;
+const detailsBreakpoint = 1100.0;
+
+enum DesktopDrawer { sidebar, details }
+
 bool isDesktopSidebarRail(double windowWidth, {required bool collapsed}) =>
-    collapsed ||
-    !MListDetail.fitsWidth(windowWidth - MSidebar.width, minDetailWidth: 620);
+    collapsed || windowWidth < sidebarBreakpoint;
 
 enum DesktopSection {
   diaries(LucideIcons.bookOpen),
@@ -61,13 +65,27 @@ enum DiaryCommand {
 }
 
 class DesktopNavigation extends ChangeNotifier {
-  DesktopNavigation({this.onOpenSettings, this.onImportMarkdown});
-  final ValueChanged<String>? onImportMarkdown;
+  DesktopNavigation({this.onOpenSettings, this.onAssistantSettings});
 
   final ValueChanged<String?>? onOpenSettings;
+  final void Function(String path, {String? providerId})? onAssistantSettings;
 
   DesktopSection section = .diaries;
   bool collapsed = false;
+  DesktopDrawer? drawer;
+  bool listHidden = false;
+
+  void showDrawer(DesktopDrawer? next) {
+    if (drawer == next) return;
+    drawer = next;
+    notifyListeners();
+  }
+
+  void toggleList() {
+    listHidden = !listHidden;
+    notifyListeners();
+  }
+
   bool results = false;
   String? openId;
   DateTime? draftDay;
@@ -110,8 +128,38 @@ class DesktopNavigation extends ChangeNotifier {
   VoidCallback? selectAllEntries;
   VoidCallback? calendarToday;
 
+  bool graphVisible = false;
+  String? graphCenter;
+  bool insightDetails = true;
+  ({DateTime date, int sequence})? calendarRequest;
+
+  void showGraph([String? id]) {
+    section = .diaries;
+    results = false;
+    clearSearch?.call();
+    drawer = null;
+    graphCenter = id;
+    graphVisible = true;
+    notifyListeners();
+  }
+
+  void toggleInsightDetails() {
+    insightDetails = !insightDetails;
+    notifyListeners();
+  }
+
+  void showCalendar(DateTime date) {
+    calendarRequest = (
+      date: date,
+      sequence: (calendarRequest?.sequence ?? 0) + 1,
+    );
+    select(.calendar);
+  }
+
   void select(DesktopSection value) {
-    if (section == value && !results) return;
+    if (section == value && !results && !graphVisible && drawer == null) return;
+    drawer = null;
+    graphVisible = false;
     results = false;
     clearSearch?.call();
     section = value;
@@ -128,11 +176,15 @@ class DesktopNavigation extends ChangeNotifier {
   }
 
   void showResults() {
+    graphVisible = false;
+    drawer = null;
     results = true;
     notifyListeners();
   }
 
   void open(String id) {
+    graphVisible = false;
+    drawer = null;
     openId = id;
     openRequest++;
     results = false;
@@ -142,6 +194,8 @@ class DesktopNavigation extends ChangeNotifier {
   }
 
   void create([DateTime? day]) {
+    graphVisible = false;
+    drawer = null;
     draftDay = day;
     openId = null;
     newDiary++;
@@ -149,6 +203,22 @@ class DesktopNavigation extends ChangeNotifier {
     clearSearch?.call();
     section = .diaries;
     diariesEmpty = false;
+    notifyListeners();
+  }
+
+  ({String id, int sequence})? assistantCitation;
+  int settingsRevision = 0;
+
+  void askAssistant(String id) {
+    assistantCitation = (
+      id: id,
+      sequence: (assistantCitation?.sequence ?? 0) + 1,
+    );
+    select(.assistant);
+  }
+
+  void settingsClosed() {
+    settingsRevision++;
     notifyListeners();
   }
 
@@ -169,6 +239,10 @@ class DesktopNavigation extends ChangeNotifier {
 
   void setHasSelectedDiary(bool value) {
     if (hasSelectedDiary == value) return;
+    if (!value) {
+      listHidden = false;
+      if (drawer == .details) drawer = null;
+    }
     hasSelectedDiary = value;
     notifyListeners();
   }

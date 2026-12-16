@@ -1,9 +1,14 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_assistant/src/assistant_providers.dart';
+import 'package:moodiary_components/desktop.dart';
+import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
+
+part 'desktop_memory_list_page.dart';
 
 const List<String> _kCategories = ['preference', 'theme', 'goal', 'fact'];
 
@@ -39,7 +44,9 @@ class _MemoryListPageState extends ConsumerState<MemoryListPage> {
     if (!mounted) return;
     setState(() {
       _all = all;
-      if (all.length <= _kSearchThreshold) {
+      if (all.isEmpty ||
+          (widget is! DesktopMemoryListPage &&
+              all.length <= _kSearchThreshold)) {
         _search.clear();
         _query = '';
       }
@@ -59,6 +66,7 @@ class _MemoryListPageState extends ConsumerState<MemoryListPage> {
   Future<void> _edit(MemoryEntry m) async {
     final edited = await MSheet.show<MemoryEntry>(
       context,
+      width: 440,
       builder: (_) => _MemoryEditSheet(entry: m),
     );
     if (edited == null) return;
@@ -319,6 +327,10 @@ class _MemoryEditSheetState extends ConsumerState<_MemoryEditSheet> {
     final text = _text.text.trim();
     return MSheetScaffold<MemoryEntry>(
       title: l10n.assistant.memoryEditTitle,
+      showCloseButton: true,
+      subtitle: context.theme.density.mode == .pointer
+          ? _memoryMeta(l10n, widget.entry)
+          : null,
       icon: LucideIcons.squarePen,
       actions: [
         MAction(label: l10n.common.cancel, role: .cancel),

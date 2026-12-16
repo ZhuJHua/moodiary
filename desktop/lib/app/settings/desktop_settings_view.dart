@@ -25,13 +25,15 @@ class DesktopSettingsView extends StatefulWidget {
   const DesktopSettingsView({
     super.key,
     this.request,
-    this.importPath,
+    this.importPaths,
+    this.providerId,
     this.mediaRoutes = const [],
     this.biometricsSupported,
   });
 
   final ({String path, int sequence})? request;
-  final String? importPath;
+  final List<String>? importPaths;
+  final String? providerId;
   final List<RouteBase> mediaRoutes;
   final bool? biometricsSupported;
 
@@ -88,10 +90,6 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
         builder: (_, _) => const DesktopFontSettingsPage(),
       ),
       moodiaryRoute(
-        path: ServicesRoute.path,
-        builder: (_, _) => const ServicesPage(),
-      ),
-      moodiaryRoute(
         path: EditorToolbarSettingRoute.path,
         builder: (_, _) => const DesktopEditorToolbarSettingsPage(),
       ),
@@ -106,8 +104,8 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
         dropBuilder: (child, onFiles) =>
             ImageDropRegion(onFiles: onFiles, child: child),
       ),
-      ...assistantRoutes(),
-      ...mcpRoutes(),
+      ...desktopAssistantRoutes(),
+      ...desktopMcpRoutes(),
       moodiaryRoute(
         path: ReminderRoute.path,
         builder: (_, _) => const DesktopReminderSettingsPage(),
@@ -124,21 +122,20 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
     if (path == EditorToolbarSettingRoute.path) {
       return DiarySettingRoute.path;
     }
-    if (path == LanReceiveRoute.path ||
-        path == LanSendRoute.path ||
-        path == SyncLogRoute.path) {
-      return BackupSyncRoute.path;
-    }
-    if (path == ImportMarkdownRoute.path || path == ExportFormatRoute.path) {
-      return ExportRoute.path;
-    }
+    if (path == ExportFormatRoute.path) return ExportRoute.path;
     if (path == LicensesRoute.path) {
       return AboutRoute.path;
     }
-    return path;
+    return _rootFor(path);
   }
 
   String _rootFor(String path) => switch (path) {
+    AssistantNotesRoute.path ||
+    AssistantToolsRoute.path ||
+    AssistantMemoriesRoute.path ||
+    AssistantProviderPickerRoute.path ||
+    AssistantProviderEditRoute.path ||
+    AssistantProvidersRoute.path => AssistantSettingRoute.path,
     LanSendRoute.path ||
     LanReceiveRoute.path ||
     SyncLogRoute.path => BackupSyncRoute.path,
@@ -161,7 +158,9 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
         router.push(
           path,
           extra: path == ImportMarkdownRoute.path
-              ? ImportMarkdownRoute(filePath: widget.importPath).params
+              ? ImportMarkdownRoute(filePaths: widget.importPaths).params
+              : path == AssistantProviderEditRoute.path
+              ? AssistantProviderEditRoute(id: widget.providerId).params
               : null,
         );
       }
@@ -329,10 +328,10 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
                       ),
                     ),
                     PositionedDirectional(
-                      top: _legacy ? 6 : 12,
-                      end: _legacy ? 8 : 24,
+                      top: 12,
+                      end: 24,
                       child: MIconButton(
-                        diameter: _legacy ? 28 : 32,
+                        diameter: 32,
                         icon: const Icon(LucideIcons.x, size: 16),
                         tooltip: t.common.close,
                         shortcut: const SingleActivator(
@@ -350,17 +349,6 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
       ),
     );
   }
-
-  bool get _legacy => !{
-    DesktopSettingsView.appearance,
-    DesktopSettingsView.privacy,
-    DiarySettingRoute.path,
-    ReminderRoute.path,
-    StorageRoute.path,
-    BackupSyncRoute.path,
-    ExportRoute.path,
-    AboutRoute.path,
-  }.contains(_categoryFor(_activePath));
 
   void _back() {
     if (router.canPop()) router.pop();

@@ -1188,6 +1188,7 @@ void main() {
   Future<void> mountWorkspace(
     WidgetTester tester, {
     Brightness brightness = .light,
+    double contrast = 0,
     bool configured = false,
     bool online = true,
     Future<bool>? readiness,
@@ -1283,6 +1284,7 @@ void main() {
           child: MuiApp.router(
             theme: buildMuiTheme(
               brightness: brightness,
+              contrastLevel: contrast,
               density: const MuiDensity.pointer(),
             ),
             routerConfig: router,
@@ -1306,6 +1308,208 @@ void main() {
     );
     expect(detailsButton.tone, MIconButtonTone.plain);
   }
+
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.windows]) {
+    testWidgets(
+      'narrow drawers preserve list, selection and dock preferences on $platform',
+      (tester) async {
+        await mountWorkspace(tester);
+        tester.view.physicalSize = const Size(880, 600);
+        await tester.pumpAndSettle();
+        Future<void> toggle(LogicalKeyboardKey key) async {
+          final mod = platform == TargetPlatform.macOS
+              ? LogicalKeyboardKey.metaLeft
+              : LogicalKeyboardKey.controlLeft;
+          await tester.sendKeyDownEvent(mod);
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.sendKeyEvent(key);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.sendKeyUpEvent(mod);
+          await tester.pumpAndSettle();
+        }
+
+        expect(tester.getSize(find.byType(MNavRail)).width, 72);
+        expect(
+          tester
+              .widget<MWindowBarStatusButton>(
+                find.byType(MWindowBarStatusButton),
+              )
+              .iconOnly,
+          isTrue,
+        );
+        await tester.tap(find.byIcon(LucideIcons.panelLeft));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.desktop.organize), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.desktop.organize), findsNothing);
+        await toggle(LogicalKeyboardKey.keyB);
+        expect(find.text(l10n.desktop.organize), findsOneWidget);
+        await tester.tap(find.text(l10n.desktop.diaries).hitTestable());
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.desktop.organize), findsNothing);
+        await tester.tap(find.byType(DesktopDiaryTile).first);
+        await tester.pumpAndSettle();
+        final editor = find.byType(EditorPane);
+        expect(tester.getSize(editor).width, closeTo(543, 1));
+        expect(find.text(l10n.desktop.detailsTitle), findsWidgets);
+        final before = tester.getRect(editor);
+        await toggle(LogicalKeyboardKey.keyI);
+        final inspector = find.descendant(
+          of: editor,
+          matching: find.byIcon(LucideIcons.x),
+        );
+        expect(inspector, findsOneWidget);
+        expect(
+          tester
+              .getSize(
+                find
+                    .ancestor(of: inspector, matching: find.byType(MSurface))
+                    .first,
+              )
+              .width,
+          268,
+        );
+        expect(find.text(l10n.desktop.related), findsNWidgets(2));
+        expect(tester.getRect(editor), before);
+        expect(find.byType(DesktopDiaryTile), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(inspector, findsNothing);
+        expect(MoodiaryKVs.desktopMetadataVisible.get(), isTrue);
+        await tester.tap(find.text(l10n.desktop.detailsTitle));
+        await tester.pumpAndSettle();
+        expect(inspector, findsOneWidget);
+        await tester.tapAt(const Offset(390, 300));
+        await tester.pumpAndSettle();
+        expect(inspector, findsNothing);
+        await tester.tap(
+          find
+              .descendant(
+                of: editor,
+                matching: find.byIcon(LucideIcons.chevronLeft),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(DesktopDiaryTile), findsNothing);
+        await tester.tap(
+          find
+              .descendant(
+                of: editor,
+                matching: find.byIcon(LucideIcons.chevronRight),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(DesktopDiaryTile), findsOneWidget);
+        tester.view.physicalSize = const Size(1440, 900);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.desktop.related), findsNWidgets(2));
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+  }
+
+  testWidgets(
+    'native hover changes targets and import works over an open editor',
+    (tester) async {
+      await mountWorkspace(tester);
+      await tester.tap(find.byType(DesktopDiaryTile).first);
+      await tester.pumpAndSettle();
+      final at = tester.getCenter(find.byType(EditorPane));
+      const media = ['photo.HEIC', 'sound.m4a', 'notes.pdf'];
+      desktopWindow.dragEntered(at.dx, at.dy, media);
+      await tester.pump();
+      expect(find.text(l10n.desktop.dropInsert(count: 3)), findsOneWidget);
+      expect(find.text('notes.pdf'), findsOneWidget);
+      desktopWindow.dragUpdated(150, 150, media);
+      await tester.pump();
+      expect(find.text(l10n.desktop.dropToEditor), findsOneWidget);
+      expect(find.byType(MDropZone), findsNothing);
+      desktopWindow.dragExited();
+      final controller = tester
+          .widget<EditorPane>(find.byType(EditorPane))
+          .controller;
+      final insert = controller.insertFile;
+      final inserted = <(InsertItem, String)>[];
+      controller.insertFile = (kind, path) async => inserted.add((kind, path));
+      desktopWindow.filesDropped(at.dx, at.dy, [
+        'one.M4A',
+        'two.MOV',
+        'three.pdf',
+      ]);
+      await tester.pump();
+      expect(inserted, [
+        (InsertItem.audio, 'one.M4A'),
+        (InsertItem.video, 'two.MOV'),
+        (InsertItem.attachment, 'three.pdf'),
+      ]);
+      controller.insertFile = insert;
+      const md = ['one.md', 'two.MD'];
+      desktopWindow.dragEntered(at.dx, at.dy, md);
+      await tester.pump();
+      expect(find.text(l10n.desktop.dropMarkdown(count: 2)), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      desktopWindow.dragUpdated(at.dx, at.dy, md);
+      await tester.pump();
+      expect(find.byType(MDropZone), findsNothing);
+      desktopWindow.dragExited();
+      desktopWindow.dragEntered(at.dx, at.dy, ['backup.zip']);
+      await tester.pump();
+      expect(find.text(l10n.desktop.dropRestore), findsOneWidget);
+      // Settling a blinking editor caret advances the fake clock to idle lock.
+      Future<void> animate() async {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump();
+      }
+
+      desktopWindow.filesDropped(at.dx, at.dy, ['backup.zip']);
+      await animate();
+      expect(find.text(l10n.export.restoreConfirmMessage), findsOneWidget);
+      expect(find.byType(MDropZone), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await animate();
+      expect(find.text(l10n.export.restoreConfirmMessage), findsNothing);
+      desktopWindow.filesDropped(at.dx, at.dy, md);
+      await animate();
+      expect(
+        tester
+            .widget<DesktopSettingsView>(find.byType(DesktopSettingsView))
+            .importPaths,
+        md,
+      );
+    },
+  );
+
+  testWidgets(
+    'dark high contrast purge keeps the warning legible and Enter cancels',
+    (tester) async {
+      await mountWorkspace(tester, brightness: .dark, contrast: 1);
+      await tester.tap(find.text(l10n.app.recycle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.diary.recyclePurgeConfirm));
+      await tester.pumpAndSettle();
+      final title = find.text(l10n.diary.recyclePurgeTitle);
+      final colors = tester.element(title).theme.colors;
+      expect(colors.raised.toARGB32(), 0xff191919);
+      expect(tester.widget<Text>(title).style?.color?.toARGB32(), 0xffffffff);
+      expect(
+        tester
+            .widget<Icon>(find.byIcon(LucideIcons.triangleAlert))
+            .color
+            ?.toARGB32(),
+        0xffffd1d9,
+      );
+      expect(colors.danger.onSolid.toARGB32(), 0xff111111);
+      expect(colors.textMuted.toARGB32(), 0xffeeeeee);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(title, findsNothing);
+      expect(find.text('Trash 1'), findsWidgets);
+    },
+  );
 
   group('organizer workspace', () {
     const platforms = TargetPlatformVariant({
@@ -2880,6 +3084,25 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('calendar year opens a specific day in the month grid', (
+    tester,
+  ) async {
+    await mountWorkspace(tester);
+    await tester.tap(find.text(l10n.app.meCalendar));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.insights.year));
+    await tester.pumpAndSettle();
+    final date = DateTime(DateTime.now().year);
+    await tester.tap(find.byKey(ValueKey(date)));
+    await tester.pumpAndSettle();
+    final cell = find.byKey(ValueKey(date));
+    expect(cell, findsOneWidget);
+    expect(
+      find.text(formatDesktopMonthDayWeekday(tester.element(cell), date)),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('calendar changes days, opens entries and dates a new draft', (
     tester,

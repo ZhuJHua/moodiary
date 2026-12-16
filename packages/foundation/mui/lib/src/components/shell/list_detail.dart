@@ -149,12 +149,13 @@ class _MSplitterState extends State<MSplitter> {
 enum MSinglePane { list, detail }
 
 class MListDetail extends StatefulWidget {
-  static const _minListWidth = 280.0;
+  static const _defaultMinListWidth = 280.0;
   static const _defaultMinDetailWidth = 400.0;
   static bool fitsWidth(
     double width, {
+    double minListWidth = _defaultMinListWidth,
     double minDetailWidth = _defaultMinDetailWidth,
-  }) => width >= _minListWidth + minDetailWidth;
+  }) => width >= minListWidth + minDetailWidth;
 
   const MListDetail({
     super.key,
@@ -162,22 +163,25 @@ class MListDetail extends StatefulWidget {
     required this.detail,
     this.listWidth,
     this.defaultListWidth,
+    this.minListWidth = _defaultMinListWidth,
+    this.hideList = false,
     this.maxListWidth = double.infinity,
     this.minDetailWidth = _defaultMinDetailWidth,
     this.onListWidthChanged,
     this.onNeedsCompact,
     this.singlePane = MSinglePane.list,
   }) : assert(minDetailWidth >= 0),
-       assert(maxListWidth >= _minListWidth),
+       assert(minListWidth > 0 && maxListWidth >= minListWidth),
        assert(
          defaultListWidth == null ||
-             (defaultListWidth >= _minListWidth &&
+             (defaultListWidth >= minListWidth &&
                  defaultListWidth <= maxListWidth),
        );
   final Widget list;
   final Widget detail;
   final double? listWidth, defaultListWidth;
-  final double maxListWidth;
+  final double minListWidth, maxListWidth;
+  final bool hideList;
   final double minDetailWidth;
   final ValueChanged<double>? onListWidthChanged;
   final VoidCallback? onNeedsCompact;
@@ -213,6 +217,7 @@ class _MListDetailState extends State<MListDetail> {
         );
         final fits = MListDetail.fitsWidth(
           constraints.maxWidth,
+          minListWidth: widget.minListWidth,
           minDetailWidth: widget.minDetailWidth,
         );
         final requestCompact =
@@ -230,19 +235,27 @@ class _MListDetailState extends State<MListDetail> {
         }
         double currentWidth() =>
             (_preferred ?? widget.listWidth ?? defaultWidth).clamp(
-              MListDetail._minListWidth,
+              widget.minListWidth,
               maximum,
             );
-        final width = fits ? currentWidth() : constraints.maxWidth;
+        final width = widget.hideList
+            ? 0.0
+            : fits
+            ? currentWidth()
+            : constraints.maxWidth;
         void resize(double value) {
-          final next = value.clamp(MListDetail._minListWidth, maximum);
+          final next = value.clamp(widget.minListWidth, maximum);
           if (next == currentWidth()) return;
           setState(() => _preferred = next);
           widget.onListWidthChanged?.call(next);
         }
 
-        final listOffstage = !fits && widget.singlePane != MSinglePane.list;
-        final detailOffstage = !fits && widget.singlePane != MSinglePane.detail;
+        final listOffstage =
+            widget.hideList || (!fits && widget.singlePane != MSinglePane.list);
+        final detailOffstage =
+            !widget.hideList &&
+            !fits &&
+            widget.singlePane != MSinglePane.detail;
 
         return Stack(
           fit: StackFit.expand,
@@ -253,7 +266,7 @@ class _MListDetailState extends State<MListDetail> {
                 start: 0,
                 top: 0,
                 bottom: 0,
-                width: width,
+                width: widget.hideList ? widget.minListWidth : width,
                 child: Offstage(
                   offstage: listOffstage,
                   child: ExcludeFocus(
@@ -263,6 +276,7 @@ class _MListDetailState extends State<MListDetail> {
                 ),
               ),
             if (fits ||
+                widget.hideList ||
                 requestCompact ||
                 widget.singlePane == MSinglePane.detail)
               PositionedDirectional(
@@ -279,7 +293,7 @@ class _MListDetailState extends State<MListDetail> {
                   ),
                 ),
               ),
-            if (fits)
+            if (fits && !widget.hideList)
               PositionedDirectional(
                 start: width - MSplitter.hitWidth / 2,
                 top: 0,
@@ -289,10 +303,10 @@ class _MListDetailState extends State<MListDetail> {
                       ? '${(width / constraints.maxWidth * 100).round()}%'
                       : null,
                   semanticIncreasedValue: constraints.maxWidth > 0
-                      ? '${((width + MSplitter.keyboardStep).clamp(MListDetail._minListWidth, maximum) / constraints.maxWidth * 100).round()}%'
+                      ? '${((width + MSplitter.keyboardStep).clamp(widget.minListWidth, maximum) / constraints.maxWidth * 100).round()}%'
                       : null,
                   semanticDecreasedValue: constraints.maxWidth > 0
-                      ? '${((width - MSplitter.keyboardStep).clamp(MListDetail._minListWidth, maximum) / constraints.maxWidth * 100).round()}%'
+                      ? '${((width - MSplitter.keyboardStep).clamp(widget.minListWidth, maximum) / constraints.maxWidth * 100).round()}%'
                       : null,
                   onDelta: (delta) =>
                       resize(currentWidth() + (rtl ? -delta : delta)),

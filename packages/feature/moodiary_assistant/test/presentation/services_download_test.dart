@@ -64,9 +64,17 @@ class _Index extends Fake implements EmbedIndexService {}
 
 void main() {
   setUpAll(setupPluralResolvers);
-  for (final close in [false, true]) {
+  for (final (close, desktop) in [
+    (false, false),
+    (true, false),
+    (true, true),
+  ]) {
     testWidgets(
-      close ? 'dismissing the picker leaves the transfer running' : 'model progress and cancellation restore an uninstalled row without an error',
+      desktop
+          ? 'desktop can resume progress and cancel after closing the picker'
+          : close
+          ? 'dismissing the picker leaves the transfer running'
+          : 'model progress and cancellation restore an uninstalled row without an error',
       (tester) async {
         KVStore.installForTesting(MemoryKVStorage());
         SecureKVStore.installForTesting(MemorySecureKVStorage());
@@ -94,7 +102,9 @@ void main() {
                 density: close
                     ? const MuiDensity.pointer()
                     : const MuiDensity.touch(),
-                home: const ServicesPage(),
+                home: desktop
+                    ? const DesktopServicesPage()
+                    : const ServicesPage(),
               ),
             ),
           ),
@@ -122,11 +132,14 @@ void main() {
         await tester.pump();
         expect(
           find.text(l10n.app.semanticDownloading(percent: 64)),
-          findsOneWidget,
+          desktop ? findsNWidgets(2) : findsOneWidget,
         );
         client.report(381 << 20, 596 << 20);
         await tester.pump();
-        expect(find.textContaining('64% · 381 / 596 MB'), findsOneWidget);
+        expect(
+          find.textContaining(desktop ? '381 / 596 MB' : '64% · 381 / 596 MB'),
+          findsOneWidget,
+        );
         final cancel = find.widgetWithText(
           MButton,
           l10n.app.semanticCancelDownload,
@@ -138,8 +151,20 @@ void main() {
           expect(cancel, findsNothing);
           expect(token.isCancelled(), isFalse);
           expect(token.disposed, isFalse);
-          client.report(400 << 20, 596 << 20);
-          token.cancel();
+          if (!desktop) {
+            token.cancel();
+          } else {
+            client.report(400 << 20, 596 << 20);
+            await tester.pump();
+            expect(
+              find.text(l10n.app.semanticDownloading(percent: 67)),
+              findsOneWidget,
+            );
+            await tester.tap(find.text(l10n.app.semanticModelTitle));
+            await tester.pumpAndSettle();
+            expect(find.byType(MProgressBar), findsOneWidget);
+            await tester.tap(cancel);
+          }
         } else {
           await tester.tap(cancel);
         }

@@ -163,7 +163,12 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.filePath case final path?) {
+    if (widget case DesktopMarkdownImportPage(filePaths: final paths?)
+        when paths.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scan(paths.first, additional: paths.skip(1));
+      });
+    } else if (widget.filePath case final path?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _scan(path);
       });
@@ -181,7 +186,10 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
 
   Future<void> _preview(MarkdownImportSource source, String path) async {}
   void _onEntry(MarkdownEntryOutcome outcome) {}
-  Future<void> _scan(String path) async {
+  Future<void> _scan(
+    String path, {
+    Iterable<String> additional = const [],
+  }) async {
     if (_running || _scanning) return;
     final l10n = context.l10n;
     final previous = _source;
@@ -193,7 +201,10 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
     MarkdownImportSource? opened;
     try {
       await previous?.dispose();
-      final source = opened = await MarkdownImportSource.open(path);
+      final source = opened = await MarkdownImportSource.open(
+        path,
+        additional: additional,
+      );
       if (mounted) await _preview(source, path);
       if (!mounted) {
         await source.dispose();

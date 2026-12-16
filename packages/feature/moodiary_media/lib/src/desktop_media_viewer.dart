@@ -220,7 +220,7 @@ class _ViewerState extends ConsumerState<_Viewer> {
         Widget action(String label, IconData icon, VoidCallback? run) => compact
             ? MIconButton(tooltip: label, icon: Icon(icon), onPressed: run)
             : MButton(
-                variant: .plain,
+                variant: video ? .tonal : .plain,
                 label: label,
                 icon: Icon(icon, size: 16),
                 onPressed: run,
@@ -231,9 +231,24 @@ class _ViewerState extends ConsumerState<_Viewer> {
             MIconButton(
               icon: const Icon(LucideIcons.x),
               tooltip: t.common.close,
+              tone: video ? .tonal : .plain,
               onPressed: close,
             ),
-            if (!compact)
+            if (!compact && video) ...[
+              Flexible(
+                child: Text(
+                  _sourceTitle(context, source),
+                  style: theme.typography.bodyMedium.emphasized.text,
+                  maxLines: 1,
+                  overflow: .ellipsis,
+                ),
+              ),
+              Text(
+                TimeFormat.longDateTime(item.time),
+                style: theme.typography.bodySmall.textMuted,
+              ),
+            ],
+            if (!compact && !video)
               Expanded(
                 child: Column(
                   mainAxisAlignment: .center,
@@ -293,9 +308,13 @@ class _ViewerState extends ConsumerState<_Viewer> {
               file.value == null ? null : () => widget.host.exportOne(item),
             ),
             MIconButton(
-              icon: const Icon(LucideIcons.panelRight),
+              icon: Icon(video ? LucideIcons.info : LucideIcons.panelRight),
               tooltip: t.desktop.detailsTitle,
-              tone: details ? .selected : .plain,
+              tone: details
+                  ? .selected
+                  : video
+                  ? .tonal
+                  : .plain,
               onPressed: toggle,
             ),
           ],
@@ -309,6 +328,8 @@ class _ViewerState extends ConsumerState<_Viewer> {
             children: [
               MIconButton(
                 tooltip: t.media.previous,
+                shape: .circle,
+                tone: video ? .tonal : .plain,
                 icon: const Icon(LucideIcons.chevronLeft),
                 onPressed: index > 0 ? previous : null,
               ),
@@ -359,6 +380,8 @@ class _ViewerState extends ConsumerState<_Viewer> {
               ),
               MIconButton(
                 tooltip: t.media.next,
+                shape: .circle,
+                tone: video ? .tonal : .plain,
                 icon: const Icon(LucideIcons.chevronRight),
                 onPressed: index + 1 < list.length ? next : null,
               ),
@@ -605,7 +628,12 @@ class _MovieState extends ConsumerState<_Movie> with WidgetsBindingObserver {
                           child: Stack(
                             fit: .expand,
                             children: [
-                              surface(port),
+                              MClip(
+                                borderRadius: BorderRadius.circular(
+                                  MuiRadius.forHeight(32),
+                                ),
+                                child: surface(port),
+                              ),
                               if (state.isBusy) const Center(child: MSpinner()),
                             ],
                           ),
@@ -615,85 +643,105 @@ class _MovieState extends ConsumerState<_Movie> with WidgetsBindingObserver {
                   ),
                 ),
                 _Scrubber(player: player),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: .min,
-                    spacing: 8,
-                    children: [
-                      MIconButton(
-                        icon: Icon(
-                          state.isPlayIntent
-                              ? LucideIcons.pause
-                              : LucideIcons.play,
-                        ),
-                        tooltip: state.isPlayIntent ? t.ui.pause : t.ui.play,
-                        onPressed: player.togglePlay,
-                      ),
-                      MIconButton(
-                        icon: const Icon(LucideIcons.rotateCcw),
-                        tooltip: t.media.back(seconds: 5),
-                        onPressed: () =>
-                            player.skip(const Duration(seconds: -5)),
-                      ),
-                      MIconButton(
-                        icon: const Icon(LucideIcons.rotateCw),
-                        tooltip: t.media.forward(seconds: 5),
-                        onPressed: () =>
-                            player.skip(const Duration(seconds: 5)),
-                      ),
-                      ValueListenableBuilder(
-                        valueListenable: player.progress,
-                        builder: (context, p, _) => Text(
-                          TimeFormat.mediaPosition(p.position, p.duration),
-                          style:
-                              context.theme.typography.bodySmall.text.tabular,
-                        ),
-                      ),
-                      const SizedBox(width: 28),
-                      MIconButton(
-                        icon: Icon(
-                          settings.volume == 0
-                              ? LucideIcons.volumeX
-                              : LucideIcons.volume2,
-                        ),
-                        tooltip: settings.volume == 0
-                            ? t.media.unmute
-                            : t.media.mute,
-                        onPressed: mute,
-                      ),
-                      SizedBox(
-                        width: 100,
-                        child: MSlider(
-                          value: settings.volume,
-                          onChanged: player.setVolume,
-                        ),
-                      ),
-                      MMenuButton<double>(
-                        tooltip: t.media.speed,
-                        selected: settings.speed,
-                        entries: [
-                          for (final n in rates)
-                            MMenuEntry(value: n, label: rate(n)),
+                LayoutBuilder(
+                  builder: (context, box) => FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(
+                      width: math.max(560, box.maxWidth),
+                      child: Row(
+                        mainAxisSize: .min,
+                        spacing: 8,
+                        children: [
+                          MIconButton(
+                            icon: Icon(
+                              state.isPlayIntent
+                                  ? LucideIcons.pause
+                                  : LucideIcons.play,
+                            ),
+                            shape: .circle,
+                            tone: .filled,
+                            diameter: 36,
+                            tooltip: state.isPlayIntent
+                                ? t.ui.pause
+                                : t.ui.play,
+                            onPressed: player.togglePlay,
+                          ),
+                          MIconButton(
+                            icon: const Icon(LucideIcons.rotateCcw),
+                            tooltip: t.media.back(seconds: 5),
+                            onPressed: () =>
+                                player.skip(const Duration(seconds: -5)),
+                          ),
+                          MIconButton(
+                            icon: const Icon(LucideIcons.rotateCw),
+                            tooltip: t.media.forward(seconds: 5),
+                            onPressed: () =>
+                                player.skip(const Duration(seconds: 5)),
+                          ),
+                          ValueListenableBuilder(
+                            valueListenable: player.progress,
+                            builder: (context, p, _) => Text(
+                              TimeFormat.mediaPosition(p.position, p.duration),
+                              style: context
+                                  .theme
+                                  .typography
+                                  .bodySmall
+                                  .text
+                                  .tabular,
+                            ),
+                          ),
+                          const Spacer(),
+                          MIconButton(
+                            icon: Icon(
+                              settings.volume == 0
+                                  ? LucideIcons.volumeX
+                                  : LucideIcons.volume2,
+                            ),
+                            tooltip: settings.volume == 0
+                                ? t.media.unmute
+                                : t.media.mute,
+                            onPressed: mute,
+                          ),
+                          SizedBox(
+                            width: 100,
+                            child: MSlider(
+                              value: settings.volume,
+                              onChanged: player.setVolume,
+                            ),
+                          ),
+                          MMenuButton<double>(
+                            tooltip: t.media.speed,
+                            selected: settings.speed,
+                            entries: [
+                              for (final n in rates)
+                                MMenuEntry(value: n, label: rate(n)),
+                            ],
+                            onSelected: player.setSpeed,
+                            child: Container(
+                              decoration: MuiShape.decoration(
+                                color: context.theme.colors.fill,
+                                borderRadius: BorderRadius.circular(
+                                  MuiRadius.forHeight(32),
+                                ),
+                              ),
+                              padding: const EdgeInsets.all(8),
+                              child: Text(rate(settings.speed)),
+                            ),
+                          ),
+                          MIconButton(
+                            icon: Icon(
+                              widget.expanded
+                                  ? LucideIcons.minimize
+                                  : LucideIcons.maximize,
+                            ),
+                            tooltip: widget.expanded
+                                ? t.media.exitFullscreen
+                                : t.media.fullscreen,
+                            onPressed: widget.fullscreen,
+                          ),
                         ],
-                        onSelected: player.setSpeed,
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Text(rate(settings.speed)),
-                        ),
                       ),
-                      MIconButton(
-                        icon: Icon(
-                          widget.expanded
-                              ? LucideIcons.minimize
-                              : LucideIcons.maximize,
-                        ),
-                        tooltip: widget.expanded
-                            ? t.media.exitFullscreen
-                            : t.media.fullscreen,
-                        onPressed: widget.fullscreen,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),

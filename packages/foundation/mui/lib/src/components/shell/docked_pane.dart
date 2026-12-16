@@ -24,7 +24,10 @@ class MDockedPane extends StatefulWidget {
     this.semanticLabel,
     this.onWidthChanged,
     this.onFitsChanged,
-  }) : assert(minWidth > 0 && minWidth <= maxWidth),
+    this.onOverlayDismiss,
+    this.overlayOnly = false,
+  }) : assert(!overlayOnly || onOverlayDismiss != null),
+       assert(minWidth > 0 && minWidth <= maxWidth),
        assert(maxWidth < double.infinity),
        assert(
          defaultWidth == null ||
@@ -59,6 +62,11 @@ class MDockedPane extends StatefulWidget {
   final ValueChanged<double>? onWidthChanged;
   final ValueChanged<bool>? onFitsChanged;
 
+  /// When provided, an expanded pane that cannot dock floats over [child].
+  /// Set [collapsed] to true in this callback to dismiss on Escape or scrim tap.
+  final VoidCallback? onOverlayDismiss;
+  final bool overlayOnly;
+
   @override
   State<MDockedPane> createState() => _MDockedPaneState();
 }
@@ -70,6 +78,8 @@ class _MDockedPaneState extends State<MDockedPane>
     value: widget.collapsed ? 0.0 : 1.0,
   );
 
+  FocusNode? _previousFocus;
+  bool get _canOverlay => widget.onOverlayDismiss != null;
   double? _preferred;
   bool _reduced = false;
   bool _fits = true;
@@ -115,7 +125,7 @@ class _MDockedPaneState extends State<MDockedPane>
       final next = _latestFits;
       final changed = next != _fits;
       _fits = next;
-      if (!next) {
+      if (!next && !_canOverlay) {
         _controller.value = 0.0;
       } else if (changed && !widget.collapsed) {
         _animateTo(true);
@@ -131,16 +141,25 @@ class _MDockedPaneState extends State<MDockedPane>
     super.didChangeDependencies();
     _reduced = MediaQuery.disableAnimationsOf(context);
     if (_reduced && _controller.isAnimating) {
-      _controller.value = (!widget.collapsed && _fits) ? 1.0 : 0.0;
+      _controller.value = (!widget.collapsed && (_fits || _canOverlay))
+          ? 1.0
+          : 0.0;
     }
   }
 
   @override
   void didUpdateWidget(MDockedPane oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.width != widget.width) _preferred = null;
-    if (oldWidget.collapsed != widget.collapsed) {
-      if (_fits) {
+    if (oldWidget.width != widget.width ||
+        oldWidget.overlayOnly != widget.overlayOnly) {
+      _preferred = null;
+    }
+    if (oldWidget.overlayOnly != widget.overlayOnly) {
+      _animateTo(!widget.collapsed, immediate: true);
+    }
+    if (oldWidget.collapsed != widget.collapsed ||
+        (oldWidget.onOverlayDismiss != null) != _canOverlay) {
+      if (_fits || _canOverlay) {
         _animateTo(!widget.collapsed);
       } else {
         _controller.value = 0.0;
@@ -172,11 +191,13 @@ class _MDockedPaneState extends State<MDockedPane>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final fits = MDockedPane.fitsWidth(
-          constraints.maxWidth,
-          minWidth: widget.minWidth,
-          minContentWidth: widget.minContentWidth,
-        );
+        final fits =
+            !widget.overlayOnly &&
+            MDockedPane.fitsWidth(
+              constraints.maxWidth,
+              minWidth: widget.minWidth,
+              minContentWidth: widget.minContentWidth,
+            );
         if (fits != _fits) _scheduleFitsSync(fits);
 
         final maxAvailable = constraints.maxWidth.isFinite
@@ -188,8 +209,17 @@ class _MDockedPaneState extends State<MDockedPane>
         double currentWidth() => (_preferred ?? widget.width ?? defaultWidth)
             .clamp(widget.minWidth, maximum);
 
-        final paneWidth = fits ? currentWidth() : defaultWidth;
-        final effectiveOpen = fits && !widget.collapsed;
+        final overlay = !fits && _canOverlay;
+        final paneWidth = fits
+            ? currentWidth()
+            : math.min(
+                (_preferred ?? widget.width ?? defaultWidth).clamp(
+                  widget.minWidth,
+                  widget.maxWidth,
+                ),
+                math.max(0.0, constraints.maxWidth - 16),
+              );
+        final effectiveOpen = (fits || overlay) && !widget.collapsed;
 
         void resize(double value) {
           if (!fits) return;
@@ -224,12 +254,57 @@ class _MDockedPaneState extends State<MDockedPane>
         return AnimatedBuilder(
           animation: _controller,
           builder: (context, _) {
-            final fraction = fits ? _controller.value : 0.0;
+            final fraction = fits || overlay ? _controller.value : 0.0;
             final shownWidth = paneWidth * fraction;
             final showPane = shownWidth > 0;
 
+            final floating = overlay && showPane;
+            if (floating && effectiveOpen) {
+              _previousFocus ??= FocusManager.instance.primaryFocus;
+            } else if (_previousFocus case final previous?) {
+              _previousFocus = null;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted &&
+                    previous.context != null &&
+                    previous.canRequestFocus &&
+                    ModalRoute.of(context)?.isCurrent != false) {
+                  previous.requestFocus();
+                }
+              });
+            }
+
             Widget? buildPane() {
               if (!showPane) return null;
+              if (floating) {
+                return PositionedDirectional(
+                  start: start ? 8 : null,
+                  end: start ? null : 8,
+                  top: 8,
+                  bottom: 8,
+                  width: paneWidth,
+                  child: FadeTransition(
+                    opacity: _controller,
+                    child: IgnorePointer(
+                      ignoring: !effectiveOpen,
+                      child: Actions(
+                        actions: {
+                          DismissIntent: CallbackAction<DismissIntent>(
+                            onInvoke: (_) => widget.onOverlayDismiss!(),
+                          ),
+                        },
+                        child: FocusScope(
+                          autofocus: true,
+                          canRequestFocus: effectiveOpen,
+                          child: MSurface.floating(
+                            radius: context.theme.containerRadius(.modal),
+                            child: paneSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }
               return PositionedDirectional(
                 key: const ValueKey('docked_pane'),
                 start: start ? 0 : null,
@@ -264,17 +339,29 @@ class _MDockedPaneState extends State<MDockedPane>
             return Stack(
               fit: StackFit.expand,
               children: [
-                if (start) ?paneSlot,
+                if (start && !floating) ?paneSlot,
                 PositionedDirectional(
                   key: const ValueKey('docked_content'),
-                  start: start ? shownWidth : 0,
-                  end: start ? 0 : shownWidth,
+                  start: start && !floating ? shownWidth : 0,
+                  end: !start && !floating ? shownWidth : 0,
                   top: 0,
                   bottom: 0,
-                  child: content,
+                  child: ExcludeFocus(
+                    excluding: floating && effectiveOpen,
+                    child: content,
+                  ),
                 ),
-                if (!start) ?paneSlot,
-                if (showPane && widget.resizable)
+                if (floating)
+                  FadeTransition(
+                    opacity: _controller,
+                    child: ModalBarrier(
+                      color: colors.scrim.withValues(alpha: .12),
+                      semanticsLabel: context.muiL10n.close,
+                      onDismiss: widget.onOverlayDismiss,
+                    ),
+                  ),
+                if (!start || floating) ?paneSlot,
+                if (fits && showPane && widget.resizable)
                   PositionedDirectional(
                     start: start ? shownWidth - MSplitter.hitWidth / 2 : null,
                     end: start ? null : shownWidth - MSplitter.hitWidth / 2,
@@ -305,7 +392,7 @@ class _MDockedPaneState extends State<MDockedPane>
                       ),
                     ),
                   )
-                else if (showPane)
+                else if (fits && showPane)
                   PositionedDirectional(
                     start: start ? shownWidth - dividerStroke : null,
                     end: start ? null : shownWidth - dividerStroke,

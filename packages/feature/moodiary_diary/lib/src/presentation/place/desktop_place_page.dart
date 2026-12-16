@@ -331,17 +331,29 @@ class _DesktopPlaceState extends _OrganizerState<DesktopPlacePage> {
                       builder: (_, box) => Column(
                         crossAxisAlignment: .stretch,
                         children: [
-                          SizedBox(
-                            height: expanded
-                                ? box.maxHeight
-                                : (box.maxHeight * .45).clamp(0, 356),
-                            child: DesktopFootprintMap(
-                              places: all,
-                              active: active,
-                              onSelect: (p) => select(p.id, clear: true),
-                              expanded: expanded,
-                              toggle: () =>
-                                  setState(() => expanded = !expanded),
+                          Padding(
+                            padding: expanded
+                                ? EdgeInsets.zero
+                                : const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                            child: SizedBox(
+                              height: expanded
+                                  ? box.maxHeight
+                                  : (box.maxHeight * .43).clamp(0, 356),
+                              child: MClip(
+                                borderRadius: expanded
+                                    ? BorderRadius.zero
+                                    : context.theme.containerBorderRadius(
+                                        .group,
+                                      ),
+                                child: DesktopFootprintMap(
+                                  places: all,
+                                  active: active,
+                                  onSelect: (p) => select(p.id, clear: true),
+                                  expanded: expanded,
+                                  toggle: () =>
+                                      setState(() => expanded = !expanded),
+                                ),
+                              ),
                             ),
                           ),
                           if (!expanded)

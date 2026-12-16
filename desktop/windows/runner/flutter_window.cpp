@@ -1,7 +1,9 @@
 #include "flutter_window.h"
 
 #include <flutter_windows.h>
+#include <ole2.h>
 #include <shellapi.h>
+#include <wrl/implements.h>
 
 #include <filesystem>
 #include <optional>
@@ -25,6 +27,86 @@ std::string WideToUtf8(const std::wstring& wide) {
                       out.data(), needed, nullptr, nullptr);
   return out;
 }
+
+flutter::EncodableList ReadPaths(HDROP drop) {
+  const UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+  flutter::EncodableList paths;
+  paths.reserve(count);
+  for (UINT i = 0; i < count; ++i) {
+    const UINT length = DragQueryFileW(drop, i, nullptr, 0);
+    if (length == 0) continue;
+    std::wstring buffer(length + 1, L'\0');
+    const UINT copied = DragQueryFileW(drop, i, buffer.data(), length + 1);
+    if (copied > 0) {
+      buffer.resize(copied);
+      paths.emplace_back(WideToUtf8(buffer));
+    }
+  }
+  return paths;
+}
+
+// OLE delivers screen pixels. The Flutter view uses logical client coordinates.
+class FileDropTarget final
+    : public Microsoft::WRL::RuntimeClass<
+          Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+          IDropTarget> {
+ public:
+  FileDropTarget(HWND window, moodiary::WindowEvents* events)
+      : window_(window), events_(events) {}
+
+  HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* data, DWORD, POINTL point,
+                                      DWORD* effect) override {
+    paths_ = Files(data);
+    return Send(&moodiary::WindowEvents::DragEntered, point, effect);
+  }
+
+  HRESULT STDMETHODCALLTYPE DragOver(DWORD, POINTL point, DWORD* effect) override {
+    return Send(&moodiary::WindowEvents::DragUpdated, point, effect);
+  }
+
+  HRESULT STDMETHODCALLTYPE DragLeave() override {
+    paths_.clear();
+    events_->DragExited([] {}, [](const moodiary::FlutterError&) {});
+    return S_OK;
+  }
+
+  HRESULT STDMETHODCALLTYPE Drop(IDataObject* data, DWORD, POINTL point,
+                                 DWORD* effect) override {
+    paths_ = Files(data);
+    Send(&moodiary::WindowEvents::FilesDropped, point, effect);
+    if (*effect == DROPEFFECT_NONE) return DragLeave();
+    paths_.clear();
+    return S_OK;
+  }
+
+ private:
+  static flutter::EncodableList Files(IDataObject* data) {
+    FORMATETC format{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+    STGMEDIUM storage{};
+    if (FAILED(data->GetData(&format, &storage))) return {};
+    auto paths = ReadPaths(reinterpret_cast<HDROP>(storage.hGlobal));
+    ReleaseStgMedium(&storage);
+    return paths;
+  }
+
+  HRESULT Send(decltype(&moodiary::WindowEvents::DragEntered) method,
+               POINTL point, DWORD* effect) {
+    *effect &= paths_.empty() ? DROPEFFECT_NONE : DROPEFFECT_COPY;
+    if (*effect == DROPEFFECT_NONE) return S_OK;
+    POINT client{point.x, point.y};
+    ScreenToClient(window_, &client);
+    const UINT dpi = FlutterDesktopGetDpiForMonitor(
+        MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST));
+    const double scale = dpi > 0 ? dpi / 96.0 : 1.0;
+    (events_->*method)(client.x / scale, client.y / scale, paths_, [] {},
+                      [](const moodiary::FlutterError&) {});
+    return S_OK;
+  }
+
+  HWND window_;
+  moodiary::WindowEvents* events_;
+  flutter::EncodableList paths_;
+};
 
 }  // namespace
 
@@ -78,13 +160,25 @@ bool FlutterWindow::OnCreate() {
   window_events_ = std::make_unique<moodiary::WindowEvents>(engine->messenger());
   moodiary::WindowHost::SetUp(engine->messenger(), this);
   moodiary::WindowsExportHost::SetUp(engine->messenger(), this);
-  DragAcceptFiles(GetHandle(), TRUE);
+  ole_initialized_ = SUCCEEDED(OleInitialize(nullptr));
+  if (ole_initialized_) {
+    auto target = Microsoft::WRL::Make<FileDropTarget>(
+        GetHandle(), window_events_.get());
+    drop_registered_ =
+        target && SUCCEEDED(RegisterDragDrop(GetHandle(), target.Get()));
+  }
+  if (!drop_registered_) DragAcceptFiles(GetHandle(), TRUE);
   flutter_controller_->ForceRedraw();
   return true;
 }
 
 void FlutterWindow::OnDestroy() {
   if (window_events_) {
+    if (drop_registered_) {
+      RevokeDragDrop(GetHandle());
+      drop_registered_ = false;
+    }
+    if (ole_initialized_) OleUninitialize();
     moodiary::WindowsExportHost::SetUp(flutter_controller_->engine()->messenger(), nullptr);
     moodiary::WindowHost::SetUp(flutter_controller_->engine()->messenger(), nullptr);
     window_events_.reset();
@@ -135,6 +229,10 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_DESTROY && drop_registered_) {
+    RevokeDragDrop(hwnd);
+    drop_registered_ = false;
+  }
   if (message == WM_DROPFILES && window_events_) {
     HDROP drop = reinterpret_cast<HDROP>(wparam);
     POINT pt{};
@@ -144,19 +242,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     const UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
     const double scale = dpi > 0 ? static_cast<double>(dpi) / 96.0 : 1.0;
 
-    const UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
-    flutter::EncodableList paths;
-    paths.reserve(count);
-    for (UINT i = 0; i < count; ++i) {
-      const UINT length = DragQueryFileW(drop, i, nullptr, 0);
-      if (length == 0) continue;
-      std::wstring buffer(length + 1, L'\0');
-      const UINT copied = DragQueryFileW(drop, i, buffer.data(), length + 1);
-      if (copied > 0) {
-        buffer.resize(copied);
-        paths.emplace_back(WideToUtf8(buffer));
-      }
-    }
+    const auto paths = ReadPaths(drop);
     DragFinish(drop);
 
     if (!paths.empty()) {

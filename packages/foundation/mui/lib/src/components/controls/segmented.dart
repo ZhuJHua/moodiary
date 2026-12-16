@@ -191,6 +191,15 @@ class _MSegmentGroupState extends State<MSegmentGroup>
                     ? theme.colors.thumb
                     : theme.colors.fill,
                 borderRadius: slotRadius,
+                side:
+                    theme.density.mode == .pointer &&
+                        theme.brightness == .dark &&
+                        enabled.isNotEmpty
+                    ? BorderSide(
+                        color: theme.colors.divider,
+                        strokeAlign: BorderSide.strokeAlignOutside,
+                      )
+                    : BorderSide.none,
                 shadows: enabled.isNotEmpty ? theme.elevations.low : null,
               )
             : null,

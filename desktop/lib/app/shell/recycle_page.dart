@@ -140,7 +140,7 @@ class _RecycleState extends ConsumerState<DesktopRecyclePage> {
     return DecoratedBox(
       decoration: ShapeDecoration(
         shape: MuiShape.rounded(theme.containerBorderRadius(.group)),
-        color: theme.colors.fillSubtle,
+        color: theme.colors.fill,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

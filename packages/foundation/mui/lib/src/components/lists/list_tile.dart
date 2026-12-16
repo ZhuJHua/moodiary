@@ -129,6 +129,7 @@ class MListTile extends StatelessWidget {
     required String title,
     String? subtitle,
     Widget? leading,
+    Widget? secondaryTrailing,
     required T? value,
     required List<MSelectOption<T>> options,
     required ValueChanged<T>? onChanged,
@@ -140,6 +141,7 @@ class MListTile extends StatelessWidget {
     title: title,
     subtitle: subtitle,
     leading: leading,
+    secondaryTrailing: secondaryTrailing,
     value: value,
     options: options,
     onChanged: onChanged,
@@ -153,10 +155,12 @@ class MListTile extends StatelessWidget {
     String? title,
     this.titleWidget,
     this.hoverActions = const [],
+    this.replaceSecondaryOnHover = false,
     this.contextMenu = const [],
     this.subtitle,
     this.subtitleWidget,
     this.trailing,
+    this.secondaryTrailing,
     this.onTap,
     this.onLongPress,
     this.leading,
@@ -181,6 +185,7 @@ class MListTile extends StatelessWidget {
     this.subtitle,
     this.subtitleWidget,
     this.leading,
+    this.secondaryTrailing,
     this.isFirst,
     this.isLast,
     required bool this.value,
@@ -188,6 +193,7 @@ class MListTile extends StatelessWidget {
     this.busy = false,
     this.selected = false,
   }) : hoverActions = const [],
+       replaceSecondaryOnHover = false,
        contextMenu = const [],
        assert(title != null || titleWidget != null),
        title = title ?? '',
@@ -212,11 +218,13 @@ class MListTile extends StatelessWidget {
     required this.onChanged,
     this.selected = false,
   }) : hoverActions = const [],
+       replaceSecondaryOnHover = false,
        contextMenu = const [],
        assert(title != null || titleWidget != null),
        title = title ?? '',
        _switch = false,
        busy = false,
+       secondaryTrailing = null,
        trailing = null,
        onTap = null,
        onLongPress = null,
@@ -230,6 +238,9 @@ class MListTile extends StatelessWidget {
   /// Trailing actions revealed on hover or keyboard focus in pointer density.
   /// Touch has no hover, so every one of them must also be in [contextMenu].
   final List<Widget> hoverActions;
+
+  /// Swap the secondary value for actions while keeping [trailing] in place.
+  final bool replaceSecondaryOnHover;
   final List<MMenuEntry<Object?>> contextMenu;
   final bool? value;
   final bool _switch;
@@ -240,6 +251,9 @@ class MListTile extends StatelessWidget {
   final Widget? subtitleWidget;
 
   final Widget? trailing;
+
+  /// A second control or value immediately before the trailing accessory.
+  final Widget? secondaryTrailing;
 
   final Widget? leading;
 
@@ -302,6 +316,7 @@ class MListTile extends StatelessWidget {
         : _switch
         ? MSwitch(
             key: switchKey,
+            semanticLabel: secondaryTrailing == null ? null : title,
             value: rowValue,
             onChanged: callback,
             busy: busy,
@@ -377,8 +392,22 @@ class MListTile extends StatelessWidget {
               valueListenable: actionsVisible,
               builder: (_, visible, _) => visible
                   ? Row(mainAxisSize: .min, children: hoverActions)
+                  : replaceSecondaryOnHover && secondaryTrailing != null
+                  ? Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: _kSlotGap,
+                      ),
+                      child: secondaryTrailing,
+                    )
                   : const SizedBox.shrink(),
             ),
+          if (secondaryTrailing case final secondary?
+              when !replaceSecondaryOnHover ||
+                  actionsVisible == null ||
+                  busy) ...[
+            const SizedBox(width: _kSlotGap),
+            secondary,
+          ],
           if (accessory != null) ...[
             const SizedBox(width: _kSlotGap),
             IconTheme.merge(
@@ -457,7 +486,7 @@ class MListTile extends StatelessWidget {
       if (radius != null) row = MClip(borderRadius: radius, child: row);
     }
     if (_switch) {
-      row = MergeSemantics(child: row);
+      if (secondaryTrailing == null) row = MergeSemantics(child: row);
     } else if (rowValue != null) {
       row = MergeSemantics(
         child: Semantics(
@@ -570,6 +599,7 @@ class _SelectTile<T> extends StatefulWidget {
     required this.title,
     this.subtitle,
     this.leading,
+    this.secondaryTrailing,
     required this.value,
     required this.options,
     required this.onChanged,
@@ -581,6 +611,7 @@ class _SelectTile<T> extends StatefulWidget {
   final String title;
   final String? subtitle;
   final Widget? leading;
+  final Widget? secondaryTrailing;
   final T? value;
   final List<MSelectOption<T>> options;
   final ValueChanged<T>? onChanged;
@@ -639,6 +670,7 @@ class _SelectTileState<T> extends State<_SelectTile<T>> {
         title: widget.title,
         subtitle: widget.subtitle,
         leading: widget.leading,
+        secondaryTrailing: widget.secondaryTrailing,
         isFirst: widget.isFirst,
         isLast: widget.isLast,
         canRequestFocus: false,
@@ -668,6 +700,7 @@ class _SelectTileState<T> extends State<_SelectTile<T>> {
         title: widget.title,
         subtitle: widget.subtitle,
         leading: widget.leading,
+        secondaryTrailing: widget.secondaryTrailing,
         isFirst: widget.isFirst,
         isLast: widget.isLast,
         onTap: enabled ? _openTouchMenu : null,

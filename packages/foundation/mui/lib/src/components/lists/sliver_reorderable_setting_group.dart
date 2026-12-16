@@ -32,6 +32,7 @@ class MSliverReorderableSettingGroup<T extends Object> extends StatelessWidget {
   final Color? color;
 
   final bool reorderable;
+  final bool alwaysShowHandle;
 
   const MSliverReorderableSettingGroup({
     super.key,
@@ -44,6 +45,7 @@ class MSliverReorderableSettingGroup<T extends Object> extends StatelessWidget {
     required this.onReorder,
     this.color,
     this.reorderable = true,
+    this.alwaysShowHandle = false,
   });
 
   @override
@@ -68,6 +70,7 @@ class MSliverReorderableSettingGroup<T extends Object> extends StatelessWidget {
               onReorder: onReorder,
               color: color,
               reorderable: reorderable,
+              alwaysShowHandle: alwaysShowHandle,
             ),
           ),
         ],
@@ -105,12 +108,14 @@ class _ReorderableGroup<T extends Object> extends StatefulWidget {
   final void Function(int from, int to) onReorder;
   final Color? color;
   final bool reorderable;
+  final bool alwaysShowHandle;
 
   const _ReorderableGroup({
     required this.items,
     required this.itemBuilder,
     required this.onReorder,
     required this.reorderable,
+    required this.alwaysShowHandle,
     this.color,
   });
 
@@ -451,7 +456,7 @@ class _ReorderableGroupState<T extends Object>
         key: _keyOf(item),
         enabled: widget.reorderable,
         handle: handle(i),
-        hoverHandle: pointer,
+        hoverHandle: pointer && !widget.alwaysShowHandle,
         onMove: (delta) => _moveBy(i, delta),
         builder: buildRow,
       );

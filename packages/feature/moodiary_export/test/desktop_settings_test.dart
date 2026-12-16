@@ -116,6 +116,7 @@ void main() {
     WidgetTester tester,
     Widget child, {
     IBackupArchive? archive,
+    bool settle = true,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(480, 480);
@@ -138,7 +139,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
   }
 
   Diary entry(String text) => Diary.empty(type: .tiptap).copyWith(
@@ -826,6 +827,7 @@ void main() {
     );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
+    expect(find.byIcon(LucideIcons.archiveRestore), findsOneWidget);
     expect(find.text('diaries.zip'), findsOneWidget);
     final confirm = tester.widget<MActionButton<bool>>(
       find.widgetWithText(MActionButton<bool>, l10n.export.restoreConfirmLabel),
@@ -837,6 +839,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('diaries.zip'), findsNothing);
   });
+  testWidgets(
+    'multiple dropped Markdown files keep duplicate basenames and preview before import',
+    (tester) async {
+      final paths = [
+        for (final name in ['A', 'B'])
+          (File(
+            p.join(root.createTempSync().path, 'entry.md'),
+          )..writeAsStringSync(name)).path,
+      ];
+      await mount(
+        tester,
+        DesktopMarkdownImportPage(
+          filePaths: paths,
+          dropBuilder: (child, _) => child,
+        ),
+        settle: false,
+      );
+      final run = find.text(l10n.export.importRunButton(count: 2));
+      for (var i = 0; i < 100 && run.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(run, findsOneWidget);
+      expect(find.text('entry.md'), findsNWidgets(2));
+      expect(await diaries.getAllDiaries(), isEmpty);
+      await tester.tap(run);
+      for (
+        var i = 0;
+        i < 100 && find.text(l10n.export.importFinished).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(
+        (await diaries.getAllDiaries()).map((d) => d.contentText.trim()),
+        unorderedEquals(['A', 'B']),
+      );
+    },
+  );
+
   testWidgets('dropped Markdown previews metadata, imports and starts over', (
     tester,
   ) async {
@@ -862,6 +909,7 @@ void main() {
       expect(target, findsOneWidget);
     }
 
+    expect(find.byType(MDropZone), findsOneWidget);
     drop([file.path]);
     await until(find.text(l10n.export.importPreview));
     expect(find.text('Work'), findsOneWidget);
@@ -870,6 +918,7 @@ void main() {
     await tester.pump();
     expect(find.byType(MProgressBar), findsOneWidget);
     await until(find.text(l10n.export.importFinished));
+    expect(find.text(l10n.desktop.importSuccess(count: 1)), findsOneWidget);
     expect(
       (await diaries.getAllDiaries()).single.contentText,
       contains('Hello'),

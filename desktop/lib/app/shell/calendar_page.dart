@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
@@ -15,13 +16,14 @@ import 'navigation.dart';
 DateTime _day(DateTime date) => DateTime(date.year, date.month, date.day);
 
 class DesktopCalendarPage extends ConsumerStatefulWidget {
-  const DesktopCalendarPage({super.key});
+  const DesktopCalendarPage({super.key, this.initialDay});
+  final DateTime? initialDay;
   @override
   ConsumerState<DesktopCalendarPage> createState() => _CalendarState();
 }
 
 class _CalendarState extends ConsumerState<DesktopCalendarPage> {
-  DateTime selected = _day(DateTime.now());
+  late DateTime selected = _day(widget.initialDay ?? DateTime.now());
   bool year = false;
   late Future<List<Diary>> month;
   late final StreamSubscription<DiaryEvent> subscription;
@@ -586,58 +588,162 @@ class _Year extends StatelessWidget {
   final Map<DateTime, DayWriting> days;
   final ValueChanged<DateTime> onTap;
   @override
-  Widget build(BuildContext context) => GridView.builder(
-    padding: const EdgeInsets.all(16),
-    itemCount: 12,
-    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-      maxCrossAxisExtent: 310,
-      mainAxisExtent: 220,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-    ),
-    itemBuilder: (context, index) {
-      final first = DateTime(year, index + 1),
-          count = DateTime(year, index + 2, 0).day,
-          offset = first.weekday % 7;
-      final theme = context.theme, typo = theme.typography;
-      return Column(
-        children: [
-          MButton(
-            label: formatDesktopMonthGroup(context, first),
-            variant: .plain,
-            onPressed: () => onTap(first),
-          ),
-          for (var w = 0; w < 6; w++)
-            Row(
+  Widget build(BuildContext context) {
+    final today = _day(DateTime.now());
+    final theme = context.theme, c = theme.colors, typo = theme.typography;
+    final totals = List.filled(13, 0);
+    for (final entry in days.entries) {
+      if (entry.key.year == year) totals[entry.key.month] += entry.value.count;
+    }
+    return LayoutBuilder(
+      builder: (context, box) => GridView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        itemCount: 12,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: (box.maxWidth ~/ 250).clamp(1, 4),
+          mainAxisExtent: 254,
+          crossAxisSpacing: 16,
+          mainAxisSpacing: 14,
+        ),
+        itemBuilder: (context, index) {
+          final first = DateTime(year, index + 1),
+              count = DateTime(year, index + 2, 0).day,
+              offset = first.weekday % 7;
+          final current = today.year == year && today.month == first.month;
+          return Container(
+            padding: const EdgeInsets.all(10),
+            decoration: MuiShape.decoration(
+              borderRadius: theme.containerBorderRadius(.group),
+              color: current ? c.fillSubtle : MColors.transparent,
+            ),
+            child: Column(
               children: [
-                for (var i = 0; i < 7; i++)
-                  Expanded(
-                    child: Builder(
-                      builder: (context) {
-                        final n = w * 7 + i - offset + 1,
-                            date = DateTime(year, index + 1, n);
-                        if (n < 1 || n > count) {
-                          return const SizedBox(height: 28);
-                        }
-                        return MInkWell(
-                          onTap: () => onTap(date),
-                          backgroundColor: days.containsKey(date)
-                              ? theme.colors.selected
-                              : MColors.transparent,
-                          child: SizedBox(
-                            height: 28,
-                            child: Center(
-                              child: Text('$n', style: typo.bodySmall.text),
+                MInkWell(
+                  onTap: () => onTap(first),
+                  child: SizedBox(
+                    height: 28,
+                    child: Row(
+                      spacing: 6,
+                      children: [
+                        Text(
+                          DateFormat.MMM(
+                            Localizations.localeOf(context).toLanguageTag(),
+                          ).format(first),
+                          style: typo.bodyMedium.emphasized.text,
+                        ),
+                        Text(
+                          context.l10n.diary.timelineMonthCount(
+                            count: totals[first.month],
+                          ),
+                          style: typo.bodySmall.textMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  height: 22,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < 7; i++)
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              DateFormat(
+                                'EEEEE',
+                                Localizations.localeOf(context).toLanguageTag(),
+                              ).format(moodDayOffset(first, i - offset)),
+                              style: typo.labelSmall.textMuted,
                             ),
                           ),
-                        );
-                      },
+                        ),
+                    ],
+                  ),
+                ),
+                for (var w = 0; w < 6; w++)
+                  Expanded(
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < 7; i++)
+                          Expanded(
+                            child: _yearDay(
+                              context,
+                              first,
+                              w * 7 + i - offset + 1,
+                              count,
+                              today,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
               ],
             ),
-        ],
-      );
-    },
-  );
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _yearDay(
+    BuildContext context,
+    DateTime first,
+    int n,
+    int count,
+    DateTime today,
+  ) {
+    if (n < 1 || n > count) return const SizedBox.shrink();
+    final theme = context.theme, c = theme.colors, typo = theme.typography;
+    final date = DateTime(year, first.month, n);
+    final writing = days[date];
+    final level = writing == null
+        ? 0
+        : (writing.level > 0 ? writing.level : writing.count).clamp(1, 4);
+    final now = date == today;
+    final future = date.isAfter(today) && writing == null;
+    final color = switch (level) {
+      1 => c.fill,
+      2 => c.fillHover,
+      3 => c.fillPressed,
+      4 => c.borderHover,
+      _ => MColors.transparent,
+    };
+    return Semantics(
+      label: [
+        formatDesktopMonthDayWeekday(context, date),
+        if (writing != null)
+          context.l10n.diary.timelineMonthCount(count: writing.count),
+      ].join(' · '),
+      child: MInkWell(
+        key: ValueKey(date),
+        onTap: future ? null : () => onTap(date),
+        child: Center(
+          child: Container(
+            alignment: Alignment.center,
+            width: now ? 24 : 28,
+            height: 24,
+            decoration: BoxDecoration(
+              shape: now ? BoxShape.circle : BoxShape.rectangle,
+              borderRadius: now
+                  ? null
+                  : BorderRadius.circular(MuiRadius.forHeight(24)),
+              color: now ? c.accent : color,
+            ),
+            child: Text(
+              '$n',
+              style: now
+                  ? typo.bodySmall.emphasized.withColor(c.onAccent)
+                  : future
+                  ? typo.bodySmall.withColor(
+                      c.text.withValues(alpha: theme.states.disabledOpacity),
+                    )
+                  : level > 0
+                  ? typo.bodySmall.emphasized.text
+                  : typo.bodySmall.textMuted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

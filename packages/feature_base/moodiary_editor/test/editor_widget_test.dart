@@ -93,6 +93,42 @@ void main() {
   });
 
   testWidgets(
+    'drop boundary previews without selecting and inserts blocks in order',
+    (tester) async {
+      final controller = MoodiaryEditorController();
+      await tester.pumpWidget(
+        _app(
+          MoodiaryEditor(
+            controller: controller,
+            initialContent: _json([_p('before'), _p('after')]),
+          ),
+        ),
+      );
+      await settleEditor(tester);
+      final editor = _editor(tester).controller;
+      final selection = editor.state.selection;
+      final first = _geometry(tester)
+          .rowRect(1)
+          .shift(tester.getTopLeft(find.byType(ft.TiptapEditor)));
+      final point = first.bottomCenter - const Offset(0, 1);
+      expect(controller.dropBoundary(point), closeTo(first.bottom, 1));
+      expect(editor.state.selection, selection);
+      controller.dropBoundary(point, select: true);
+      await controller.exec(.insertAttachment, {'name': 'test.pdf'});
+      await controller.exec(.insertAudio, {'name': 'test.m4a'});
+      await settleEditor(tester);
+      expect(editor.state.doc.content.map((node) => node.type), [
+        'paragraph',
+        'attachment',
+        'audio',
+        'paragraph',
+        'paragraph',
+      ]);
+      expect(editor.state.doc.child(4).textContent, 'after');
+    },
+  );
+
+  testWidgets(
     'Find shortcut focuses query, preserves diary, Escape restores body selection',
     (tester) async {
       final c = MoodiaryEditorController();

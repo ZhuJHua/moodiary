@@ -80,6 +80,7 @@ class DesktopSyncStatusButton extends ConsumerWidget {
     };
     return MWindowBarStatusButton(
       label: label,
+      iconOnly: MediaQuery.sizeOf(context).width < 1040,
       icon: icon,
       tone: tone,
       tooltip: state == .off ? t.sync.pageTitle : null,

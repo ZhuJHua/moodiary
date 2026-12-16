@@ -16,6 +16,7 @@ class DesktopCommands extends StatefulWidget {
     super.key,
     required this.enabled,
     this.settingsOpen = false,
+    this.dismissDrawer,
     required this.navigate,
     required this.search,
     this.find,
@@ -39,7 +40,8 @@ class DesktopCommands extends StatefulWidget {
     required this.child,
   });
 
-  final VoidCallback? find,
+  final VoidCallback? dismissDrawer,
+      find,
       lock,
       close,
       sync,
@@ -192,12 +194,16 @@ class _DesktopCommandsState extends State<DesktopCommands> {
     final t = context.l10n;
     final platform = context.theme.platform;
     final mac = platform == TargetPlatform.macOS;
+    final narrow = MediaQuery.sizeOf(context).width < sidebarBreakpoint;
     SingleActivator key(
       LogicalKeyboardKey k, {
       bool shift = false,
       bool alt = false,
     }) => MKeys.primary(k, shift: shift, alt: alt, platform: platform);
-    _bindings = {};
+    _bindings = {
+      if (!widget.settingsOpen && widget.dismissDrawer != null)
+        const SingleActivator(LogicalKeyboardKey.escape): widget.dismissDrawer!,
+    };
     final general = _ShortcutGroup(t.desktop.generalWindow);
     final navigation = _ShortcutGroup(t.desktop.navigationLayout);
     final diary = _ShortcutGroup(t.desktop.diaryList);
@@ -461,7 +467,9 @@ class _DesktopCommandsState extends State<DesktopCommands> {
         item(
           t.desktop.sidebar,
           widget.toggleSidebar,
-          shortcut: mac
+          shortcut: narrow
+              ? key(LogicalKeyboardKey.keyB, shift: true)
+              : mac
               ? const SingleActivator(
                   LogicalKeyboardKey.keyS,
                   control: true,
@@ -571,7 +579,7 @@ class _DesktopCommandsState extends State<DesktopCommands> {
       (toolbar.italic, LogicalKeyboardKey.keyI, false),
       (toolbar.underline, LogicalKeyboardKey.keyU, false),
       (toolbar.highlight, LogicalKeyboardKey.keyH, true),
-      (toolbar.quote, LogicalKeyboardKey.keyB, true),
+      if (!narrow) (toolbar.quote, LogicalKeyboardKey.keyB, true),
     ]) {
       editing.add(label, key(k, shift: shift));
     }

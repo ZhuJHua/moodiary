@@ -15,6 +15,9 @@ abstract class WindowEvents {
   void sleep();
   @async
   void sessionEnding();
+  void dragEntered(double x, double y, List<String> paths);
+  void dragUpdated(double x, double y, List<String> paths);
+  void dragExited();
   void filesDropped(double x, double y, List<String> paths);
 }
 

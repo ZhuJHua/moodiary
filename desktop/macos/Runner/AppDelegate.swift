@@ -38,9 +38,15 @@ class AppDelegate: FlutterAppDelegate, WindowHost, MacExportHost {
     ]
     hostWindow = window
     guard let contentView = window.contentView else { return }
-    let dropView = FileDropTargetView(frame: contentView.bounds) { [weak self] x, y, paths in
+    let dropView = FileDropTargetView(frame: contentView.bounds) { [weak self] phase, x, y, paths in
       Task { @MainActor [weak self] in
-        try? await self?.windowEvents?.filesDropped(x: x, y: y, paths: paths)
+        guard let events = self?.windowEvents else { return }
+        switch phase {
+        case .enter: try? await events.dragEntered(x: x, y: y, paths: paths)
+        case .update: try? await events.dragUpdated(x: x, y: y, paths: paths)
+        case .exit: try? await events.dragExited()
+        case .drop: try? await events.filesDropped(x: x, y: y, paths: paths)
+        }
       }
     }
     dropView.autoresizingMask = [.width, .height]
@@ -173,13 +179,15 @@ class AppDelegate: FlutterAppDelegate, WindowHost, MacExportHost {
 }
 
 private final class FileDropTargetView: NSView {
-  private let onDrop: (Double, Double, [String]) -> Void
+  enum Phase { case enter, update, exit, drop }
+  private var paths: [String] = []
+  private let onDrag: (Phase, Double, Double, [String]) -> Void
 
   init(
     frame frameRect: NSRect,
-    onDrop: @escaping (Double, Double, [String]) -> Void
+    onDrag: @escaping (Phase, Double, Double, [String]) -> Void
   ) {
-    self.onDrop = onDrop
+    self.onDrag = onDrag
     super.init(frame: frameRect)
     registerForDraggedTypes([.fileURL])
   }
@@ -195,32 +203,42 @@ private final class FileDropTargetView: NSView {
     return nil
   }
 
-  private func hasFileURLs(_ sender: NSDraggingInfo) -> Bool {
-    sender.draggingPasteboard.canReadObject(
-      forClasses: [NSURL.self],
-      options: [.urlReadingFileURLsOnly: true]
-    )
-  }
-
-  override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-    return hasFileURLs(sender) ? .copy : []
-  }
-
-  override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-    return hasFileURLs(sender) ? .copy : []
-  }
-
-  override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+  private func files(_ sender: NSDraggingInfo) -> [String] {
     let urls = sender.draggingPasteboard.readObjects(
       forClasses: [NSURL.self],
       options: [.urlReadingFileURLsOnly: true]
     ) as? [URL] ?? []
-    let paths = urls.filter(\.isFileURL).map(\.path)
-    guard !paths.isEmpty else { return false }
-    let location = convert(sender.draggingLocation, from: nil)
-    let x = Double(location.x)
-    let y = Double(bounds.height - location.y)
-    onDrop(x, y, paths)
-    return true
+    return urls.filter(\.isFileURL).map(\.path)
+  }
+
+  private func send(_ phase: Phase, _ sender: NSDraggingInfo) -> NSDragOperation {
+    guard !paths.isEmpty else { return [] }
+    let point = convert(sender.draggingLocation, from: nil)
+    onDrag(phase, Double(point.x), Double(bounds.height - point.y), paths)
+    return .copy
+  }
+
+  override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+    paths = files(sender)
+    return send(.enter, sender)
+  }
+
+  override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+    return send(.update, sender)
+  }
+
+  override func draggingExited(_ sender: NSDraggingInfo?) {
+    paths = []
+    onDrag(.exit, 0, 0, [])
+  }
+
+  override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+    defer { paths = [] }
+    paths = files(sender)
+    guard !paths.isEmpty else {
+      draggingExited(sender)
+      return false
+    }
+    return send(.drop, sender) == .copy
   }
 }
