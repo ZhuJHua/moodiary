@@ -2,6 +2,7 @@ library;
 
 import 'package:moodiary_router/moodiary_router.dart';
 
+import 'src/presentation/desktop_files.dart';
 import 'src/presentation/export_page.dart';
 import 'src/presentation/format_export_page.dart';
 import 'src/presentation/image_export_page.dart';
@@ -18,7 +19,34 @@ export 'src/data/import/markdown_front_matter.dart';
 export 'src/data/import/markdown_importer.dart';
 export 'src/data/markdown_writer.dart';
 export 'src/data/tiptap_to_ir.dart';
+export 'src/presentation/desktop_diary_export.dart';
+export 'src/presentation/desktop_files.dart';
+export 'src/presentation/restore_backup.dart';
 export 'src/presentation/share_sheet.dart';
+
+List<RouteBase> desktopExportRoutes({
+  required DesktopExportFiles files,
+  required MarkdownDropBuilder dropBuilder,
+}) => [
+  moodiaryRoute(
+    path: ExportRoute.path,
+    builder: (_, _) => DesktopExportPage(files: files),
+  ),
+  moodiaryRoute(
+    path: ExportFormatRoute.path,
+    builder: (_, state) => DesktopFormatExportPage(
+      format: .byId(state.params['format'] as String),
+      files: files,
+    ),
+  ),
+  moodiaryRoute(
+    path: ImportMarkdownRoute.path,
+    builder: (_, state) => DesktopMarkdownImportPage(
+      filePath: state.params['file_path'] as String?,
+      dropBuilder: dropBuilder,
+    ),
+  ),
+];
 
 List<RouteBase> exportRoutes() => [
   moodiaryRoute(path: ExportRoute.path, builder: (_, _) => const ExportPage()),

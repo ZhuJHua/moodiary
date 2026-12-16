@@ -1,7 +1,7 @@
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_desktop/app/di/app_startup.dart';
-import 'package:moodiary_desktop/app/shell/copy_diary_text.dart';
+import 'package:moodiary_desktop/app/shell/diary_export.dart';
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_http/moodiary_http.dart';
@@ -59,7 +59,7 @@ List<Override> buildDesktopPortOverrides() => [
       cache: PlatformService.get().applicationCacheDirectory,
     ),
   ),
-  diaryShareHandlerProvider.overrideWithValue(copyDiaryText),
+  diaryShareHandlerProvider.overrideWithValue(shareDesktopDiary),
 ];
 
 class DesktopNotificationPermission implements NotificationPermission {

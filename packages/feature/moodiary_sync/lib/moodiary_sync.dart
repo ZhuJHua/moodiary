@@ -32,7 +32,27 @@ export 'src/presentation/storage/storage_controller.dart';
 export 'src/presentation/storage/storage_page.dart';
 export 'src/presentation/storage/storage_palette.dart';
 export 'src/presentation/sync_console_page.dart';
+export 'src/presentation/widget/sync_labels.dart';
 export 'src/presentation/widget/sync_status_button.dart';
+
+List<RouteBase> desktopSyncRoutes() => [
+  moodiaryRoute(
+    path: BackupSyncRoute.path,
+    builder: (_, _) => const DesktopBackupSyncPage(),
+  ),
+  moodiaryRoute(
+    path: SyncLogRoute.path,
+    builder: (_, _) => const DesktopSyncLogPage(),
+  ),
+  moodiaryRoute(
+    path: LanSendRoute.path,
+    builder: (_, _) => const DesktopLanSendPage(),
+  ),
+  moodiaryRoute(
+    path: LanReceiveRoute.path,
+    builder: (_, _) => const DesktopLanReceivePage(),
+  ),
+];
 
 List<RouteBase> syncRoutes() => [
   moodiaryRoute(

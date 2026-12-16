@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_components/desktop.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_http/moodiary_http.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -14,6 +15,8 @@ import 'package:moodiary_sync/src/data/sync_data_providers.dart';
 import 'package:moodiary_sync/src/presentation/widget/lan_widgets.dart';
 
 import '../data/sync_cancellation_token.dart';
+
+part 'desktop_lan_receive_page.dart';
 
 class LanReceivePage extends ConsumerStatefulWidget {
   const LanReceivePage({super.key});

@@ -3,6 +3,7 @@
 #include <flutter_windows.h>
 #include <shellapi.h>
 
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <vector>
@@ -31,6 +32,27 @@ moodiary::ErrorOr<int64_t> FlutterWindow::Handle() {
   return reinterpret_cast<int64_t>(GetHandle());
 }
 
+moodiary::ErrorOr<bool> FlutterWindow::PublishExport(
+    const std::string& staged, const std::string& destination) {
+  const auto from = std::filesystem::u8path(staged);
+  const auto to = std::filesystem::u8path(destination);
+  if (MoveFileExW(from.c_str(), to.c_str(), 0)) return true;
+  const DWORD error = GetLastError();
+  if (error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS) return false;
+  return moodiary::FlutterError("export", std::to_string(error));
+}
+
+std::optional<moodiary::FlutterError> FlutterWindow::CommitExport(
+    const std::string& staged, const std::string& destination) {
+  // Same-volume move only. Never delete or copy over the destination first.
+  if (!MoveFileExW(std::filesystem::u8path(staged).c_str(),
+                   std::filesystem::u8path(destination).c_str(),
+                   MOVEFILE_REPLACE_EXISTING)) {
+    return moodiary::FlutterError("export", std::to_string(GetLastError()));
+  }
+  return std::nullopt;
+}
+
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
@@ -55,6 +77,7 @@ bool FlutterWindow::OnCreate() {
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
   window_events_ = std::make_unique<moodiary::WindowEvents>(engine->messenger());
   moodiary::WindowHost::SetUp(engine->messenger(), this);
+  moodiary::WindowsExportHost::SetUp(engine->messenger(), this);
   DragAcceptFiles(GetHandle(), TRUE);
   flutter_controller_->ForceRedraw();
   return true;
@@ -62,6 +85,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   if (window_events_) {
+    moodiary::WindowsExportHost::SetUp(flutter_controller_->engine()->messenger(), nullptr);
     moodiary::WindowHost::SetUp(flutter_controller_->engine()->messenger(), nullptr);
     window_events_.reset();
   }

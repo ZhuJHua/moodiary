@@ -44,8 +44,23 @@ class _CalendarState extends ConsumerState<DesktopCalendarPage> {
     });
   }
 
+  DesktopNavigation? _nav;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _nav = DesktopScope.maybeOf(context);
+    _nav?.calendarToday = _today;
+  }
+
+  void _today() {
+    year = false;
+    _select(DateTime.now());
+  }
+
   @override
   void dispose() {
+    if (_nav?.calendarToday == _today) _nav?.calendarToday = null;
     debounce?.cancel();
     unawaited(subscription.cancel());
     super.dispose();
@@ -122,7 +137,7 @@ class _CalendarState extends ConsumerState<DesktopCalendarPage> {
             Expanded(
               child: Column(
                 children: [
-                  _toolbar(total, today),
+                  _toolbar(total),
                   if (year)
                     Expanded(
                       child: _Year(
@@ -156,7 +171,7 @@ class _CalendarState extends ConsumerState<DesktopCalendarPage> {
     );
   }
 
-  Widget _toolbar(int? total, DateTime today) {
+  Widget _toolbar(int? total) {
     final t = context.l10n, typo = context.theme.typography;
     return SizedBox(
       height: 48,
@@ -243,10 +258,7 @@ class _CalendarState extends ConsumerState<DesktopCalendarPage> {
             MButton(
               label: t.insights.today,
               variant: .tonal,
-              onPressed: () {
-                year = false;
-                _select(today);
-              },
+              onPressed: _today,
             ),
             MIconButton(
               tooltip: t.insights.nextPeriod,

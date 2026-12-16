@@ -16,7 +16,13 @@ final class DiaryControllerProvider
     extends $AsyncNotifierProvider<DiaryController, DiaryListState> {
   DiaryControllerProvider._({
     required DiaryControllerFamily super.from,
-    required ({String? categoryId, bool uncategorized, String? tagName})
+    required ({
+      String? categoryId,
+      bool uncategorized,
+      String? tagName,
+      String? placeId,
+      DiarySort? sortOverride,
+    })
     super.argument,
   }) : super(
          retry: null,
@@ -51,7 +57,7 @@ final class DiaryControllerProvider
   }
 }
 
-String _$diaryControllerHash() => r'ff1ee9e3b6d16cb32ec11f9b2f157167549abb26';
+String _$diaryControllerHash() => r'b19173d37ed5059d11728fae00fd688f6277ae84';
 
 final class DiaryControllerFamily extends $Family
     with
@@ -60,7 +66,13 @@ final class DiaryControllerFamily extends $Family
           AsyncValue<DiaryListState>,
           DiaryListState,
           FutureOr<DiaryListState>,
-          ({String? categoryId, bool uncategorized, String? tagName})
+          ({
+            String? categoryId,
+            bool uncategorized,
+            String? tagName,
+            String? placeId,
+            DiarySort? sortOverride,
+          })
         > {
   DiaryControllerFamily._()
     : super(
@@ -75,11 +87,15 @@ final class DiaryControllerFamily extends $Family
     String? categoryId,
     bool uncategorized = false,
     String? tagName,
+    String? placeId,
+    DiarySort? sortOverride,
   }) => DiaryControllerProvider._(
     argument: (
       categoryId: categoryId,
       uncategorized: uncategorized,
       tagName: tagName,
+      placeId: placeId,
+      sortOverride: sortOverride,
     ),
     from: this,
   );
@@ -90,15 +106,26 @@ final class DiaryControllerFamily extends $Family
 
 abstract class _$DiaryController extends $AsyncNotifier<DiaryListState> {
   late final _$args =
-      ref.$arg as ({String? categoryId, bool uncategorized, String? tagName});
+      ref.$arg
+          as ({
+            String? categoryId,
+            bool uncategorized,
+            String? tagName,
+            String? placeId,
+            DiarySort? sortOverride,
+          });
   String? get categoryId => _$args.categoryId;
   bool get uncategorized => _$args.uncategorized;
   String? get tagName => _$args.tagName;
+  String? get placeId => _$args.placeId;
+  DiarySort? get sortOverride => _$args.sortOverride;
 
   FutureOr<DiaryListState> build({
     String? categoryId,
     bool uncategorized = false,
     String? tagName,
+    String? placeId,
+    DiarySort? sortOverride,
   });
   @$mustCallSuper
   @override
@@ -118,6 +145,8 @@ abstract class _$DiaryController extends $AsyncNotifier<DiaryListState> {
         categoryId: _$args.categoryId,
         uncategorized: _$args.uncategorized,
         tagName: _$args.tagName,
+        placeId: _$args.placeId,
+        sortOverride: _$args.sortOverride,
       ),
     );
   }

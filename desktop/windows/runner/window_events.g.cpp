@@ -460,6 +460,40 @@ void WindowHost::SetUp(
       channel.SetMessageHandler(nullptr);
     }
   }
+  {
+    BasicMessageChannel<> channel(binary_messenger, "dev.flutter.pigeon.moodiary_desktop.WindowHost.publishExport" + prepended_suffix, &GetCodec());
+    if (api != nullptr) {
+      channel.SetMessageHandler([api](const EncodableValue& message, const ::flutter::MessageReply<EncodableValue>& reply) {
+        try {
+          const auto& args = std::get<EncodableList>(message);
+          const auto& encodable_staged_arg = args.at(0);
+          if (encodable_staged_arg.IsNull()) {
+            reply(WrapError("staged_arg unexpectedly null."));
+            return;
+          }
+          const auto& staged_arg = std::get<std::string>(encodable_staged_arg);
+          const auto& encodable_destination_arg = args.at(1);
+          if (encodable_destination_arg.IsNull()) {
+            reply(WrapError("destination_arg unexpectedly null."));
+            return;
+          }
+          const auto& destination_arg = std::get<std::string>(encodable_destination_arg);
+          ErrorOr<bool> output = api->PublishExport(staged_arg, destination_arg);
+          if (output.has_error()) {
+            reply(WrapError(output.error()));
+            return;
+          }
+          EncodableList wrapped;
+          wrapped.push_back(EncodableValue(std::move(output).TakeValue()));
+          reply(EncodableValue(std::move(wrapped)));
+        } catch (const std::exception& exception) {
+          reply(WrapError(exception.what()));
+        }
+      });
+    } else {
+      channel.SetMessageHandler(nullptr);
+    }
+  }
 }
 
 EncodableValue WindowHost::WrapError(std::string_view error_message) {
@@ -471,6 +505,138 @@ EncodableValue WindowHost::WrapError(std::string_view error_message) {
 }
 
 EncodableValue WindowHost::WrapError(const FlutterError& error) {
+  return EncodableValue(EncodableList{
+    EncodableValue(error.code()),
+    EncodableValue(error.message()),
+    error.details()
+  });
+}
+
+/// The codec used by MacExportHost.
+const ::flutter::StandardMessageCodec& MacExportHost::GetCodec() {
+  return ::flutter::StandardMessageCodec::GetInstance(&PigeonInternalCodecSerializer::GetInstance());
+}
+
+// Sets up an instance of `MacExportHost` to handle messages through the `binary_messenger`.
+void MacExportHost::SetUp(
+  ::flutter::BinaryMessenger* binary_messenger,
+  MacExportHost* api) {
+  MacExportHost::SetUp(binary_messenger, api, "");
+}
+
+void MacExportHost::SetUp(
+  ::flutter::BinaryMessenger* binary_messenger,
+  MacExportHost* api,
+  const std::string& message_channel_suffix) {
+  const std::string prepended_suffix = message_channel_suffix.length() > 0 ? std::string(".") + message_channel_suffix : "";
+  {
+    BasicMessageChannel<> channel(binary_messenger, "dev.flutter.pigeon.moodiary_desktop.MacExportHost.replacementDirectory" + prepended_suffix, &GetCodec());
+    if (api != nullptr) {
+      channel.SetMessageHandler([api](const EncodableValue& message, const ::flutter::MessageReply<EncodableValue>& reply) {
+        try {
+          const auto& args = std::get<EncodableList>(message);
+          const auto& encodable_destination_arg = args.at(0);
+          if (encodable_destination_arg.IsNull()) {
+            reply(WrapError("destination_arg unexpectedly null."));
+            return;
+          }
+          const auto& destination_arg = std::get<std::string>(encodable_destination_arg);
+          ErrorOr<std::string> output = api->ReplacementDirectory(destination_arg);
+          if (output.has_error()) {
+            reply(WrapError(output.error()));
+            return;
+          }
+          EncodableList wrapped;
+          wrapped.push_back(EncodableValue(std::move(output).TakeValue()));
+          reply(EncodableValue(std::move(wrapped)));
+        } catch (const std::exception& exception) {
+          reply(WrapError(exception.what()));
+        }
+      });
+    } else {
+      channel.SetMessageHandler(nullptr);
+    }
+  }
+}
+
+EncodableValue MacExportHost::WrapError(std::string_view error_message) {
+  return EncodableValue(EncodableList{
+    EncodableValue(std::string(error_message)),
+    EncodableValue("Error"),
+    EncodableValue()
+  });
+}
+
+EncodableValue MacExportHost::WrapError(const FlutterError& error) {
+  return EncodableValue(EncodableList{
+    EncodableValue(error.code()),
+    EncodableValue(error.message()),
+    error.details()
+  });
+}
+
+/// The codec used by WindowsExportHost.
+const ::flutter::StandardMessageCodec& WindowsExportHost::GetCodec() {
+  return ::flutter::StandardMessageCodec::GetInstance(&PigeonInternalCodecSerializer::GetInstance());
+}
+
+// Sets up an instance of `WindowsExportHost` to handle messages through the `binary_messenger`.
+void WindowsExportHost::SetUp(
+  ::flutter::BinaryMessenger* binary_messenger,
+  WindowsExportHost* api) {
+  WindowsExportHost::SetUp(binary_messenger, api, "");
+}
+
+void WindowsExportHost::SetUp(
+  ::flutter::BinaryMessenger* binary_messenger,
+  WindowsExportHost* api,
+  const std::string& message_channel_suffix) {
+  const std::string prepended_suffix = message_channel_suffix.length() > 0 ? std::string(".") + message_channel_suffix : "";
+  {
+    BasicMessageChannel<> channel(binary_messenger, "dev.flutter.pigeon.moodiary_desktop.WindowsExportHost.commitExport" + prepended_suffix, &GetCodec());
+    if (api != nullptr) {
+      channel.SetMessageHandler([api](const EncodableValue& message, const ::flutter::MessageReply<EncodableValue>& reply) {
+        try {
+          const auto& args = std::get<EncodableList>(message);
+          const auto& encodable_staged_arg = args.at(0);
+          if (encodable_staged_arg.IsNull()) {
+            reply(WrapError("staged_arg unexpectedly null."));
+            return;
+          }
+          const auto& staged_arg = std::get<std::string>(encodable_staged_arg);
+          const auto& encodable_destination_arg = args.at(1);
+          if (encodable_destination_arg.IsNull()) {
+            reply(WrapError("destination_arg unexpectedly null."));
+            return;
+          }
+          const auto& destination_arg = std::get<std::string>(encodable_destination_arg);
+          std::optional<FlutterError> output = api->CommitExport(staged_arg, destination_arg);
+          if (output.has_value()) {
+            reply(WrapError(output.value()));
+            return;
+          }
+          EncodableList wrapped;
+          wrapped.push_back(EncodableValue());
+          reply(EncodableValue(std::move(wrapped)));
+        } catch (const std::exception& exception) {
+          reply(WrapError(exception.what()));
+        }
+      });
+    } else {
+      channel.SetMessageHandler(nullptr);
+    }
+  }
+}
+
+EncodableValue WindowsExportHost::WrapError(std::string_view error_message) {
+  return EncodableValue(EncodableList{
+    EncodableValue(std::string(error_message)),
+    EncodableValue("Error"),
+    EncodableValue()
+  });
+}
+
+EncodableValue WindowsExportHost::WrapError(const FlutterError& error) {
   return EncodableValue(EncodableList{
     EncodableValue(error.code()),
     EncodableValue(error.message()),

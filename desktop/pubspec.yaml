@@ -10,6 +10,10 @@ environment:
 resolution: workspace
 
 dependencies:
+  file_picker: 13.4.1
+  file_selector_macos: 0.9.5+2
+  file_selector_platform_interface: 2.7.0
+  file_selector_windows: 0.9.3+6
   flutter:
     sdk: flutter
   flutter_localizations:
@@ -46,6 +50,7 @@ dependencies:
   moodiary_theme: 0.0.1
   mui: 0.0.1
   nativeapi: 0.6.3
+  path: 1.9.1 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   riverpod_annotation: 4.0.8 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   url_launcher: 6.3.3 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   video_player_win: 3.3.2
@@ -53,6 +58,7 @@ dependencies:
 
 dev_dependencies:
   build_runner: 2.17.1 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
+  drift: 2.35.4 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   flutter_test:
     sdk: flutter
   moodiary_lint: 0.0.1

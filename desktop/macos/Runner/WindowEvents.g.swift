@@ -180,6 +180,8 @@ class WindowEvents: WindowEventsProtocol {
 /// Generated protocol from Pigeon that represents a handler of messages from Flutter.
 protocol WindowHost {
   func handle() throws -> Int64
+  /// Move a staged file without replacement. False means the name is taken.
+  func publishExport(staged: String, destination: String) throws -> Bool
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -200,6 +202,80 @@ class WindowHostSetup {
       }
     } else {
       handleChannel.setMessageHandler(nil)
+    }
+    /// Move a staged file without replacement. False means the name is taken.
+    let publishExportChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_desktop.WindowHost.publishExport\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      publishExportChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let stagedArg = args[0] as! String
+        let destinationArg = args[1] as! String
+        do {
+          let result = try api.publishExport(staged: stagedArg, destination: destinationArg)
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      publishExportChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol MacExportHost {
+  func replacementDirectory(destination: String) throws -> String
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class MacExportHostSetup {
+  static var codec: FlutterStandardMessageCodec { WindowEventsPigeonCodec.shared }
+  /// Sets up an instance of `MacExportHost` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: MacExportHost?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let replacementDirectoryChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_desktop.MacExportHost.replacementDirectory\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      replacementDirectoryChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let destinationArg = args[0] as! String
+        do {
+          let result = try api.replacementDirectory(destination: destinationArg)
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      replacementDirectoryChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol WindowsExportHost {
+  func commitExport(staged: String, destination: String) throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class WindowsExportHostSetup {
+  static var codec: FlutterStandardMessageCodec { WindowEventsPigeonCodec.shared }
+  /// Sets up an instance of `WindowsExportHost` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: WindowsExportHost?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let commitExportChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_desktop.WindowsExportHost.commitExport\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      commitExportChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let stagedArg = args[0] as! String
+        let destinationArg = args[1] as! String
+        do {
+          try api.commitExport(staged: stagedArg, destination: destinationArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      commitExportChannel.setMessageHandler(nil)
     }
   }
 }

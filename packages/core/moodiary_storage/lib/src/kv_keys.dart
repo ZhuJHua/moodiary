@@ -10,6 +10,8 @@ enum MoodiaryKVs<T extends Object> {
   desktopListWidth<double>(defaultValue: 300),
   desktopMetadataWidth<double>(defaultValue: 260),
   desktopMetadataVisible<bool>(defaultValue: true),
+  desktopMediaDetails<bool>(defaultValue: true),
+  desktopMediaGrid<int>(defaultValue: 1),
   desktopLockMinutes<int>(defaultValue: 5),
   desktopLockOnSleep<bool>(defaultValue: true),
 

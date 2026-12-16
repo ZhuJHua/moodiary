@@ -142,6 +142,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
 
   late final _registry = ref.read(openDiaryRegistryProvider);
   late final VoidCallback _unregisterFlush;
+  late final VoidCallback _unregisterMedia;
   final _editorController = MoodiaryEditorController();
 
   final ValueNotifier<int> _activeHeading = ValueNotifier<int>(-1);
@@ -163,6 +164,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _editorController.onDocumentEdited = _registry.markEdited;
+    _unregisterMedia = _registry.registerMediaReload(_reloadMedia);
     _unregisterFlush = _registry.registerFlush(() async {
       await _flushOnBackground();
       return !_active || !_dirty;
@@ -303,6 +305,25 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     );
   }
 
+  Future<void> _reloadMedia(Diary diary) async {
+    if (!_active ||
+        _mode != .edit ||
+        diary.id != (_hopTarget?.id ?? _guardId)) {
+      return;
+    }
+    if (diary.content == _shownContent) return;
+    // A concurrent change must not be discarded or allow a referenced
+    // original to be deleted during optimization.
+    if (_dirty) throw StateError('Diary changed during media update');
+    if (_hopTarget?.id == diary.id) setState(() => _hopTarget = diary);
+    _shownContent = diary.content;
+    await _editorController.swapDocument(
+      content: diary.content,
+      contentText: diary.contentText,
+      scrollY: _editorController.getScrollY(),
+    );
+  }
+
   void _followExternalEdit(Diary diary) {
     final targetId = _hopTarget?.id ?? _guardId;
     if (!_active || _mode != .read || diary.id != targetId) return;
@@ -335,6 +356,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   void dispose() {
     moodiaryRouteObserver.unsubscribe(this);
     WidgetsBinding.instance.removeObserver(this);
+    _unregisterMedia();
     _unregisterFlush();
     _activeHeading.dispose();
     _headings.dispose();

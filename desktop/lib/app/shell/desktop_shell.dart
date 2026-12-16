@@ -1,13 +1,24 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_assistant/moodiary_assistant.dart';
+import 'package:moodiary_components/moodiary_components.dart'
+    show diaryShareHandlerProvider;
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_media/moodiary_media.dart';
+import 'package:moodiary_models/moodiary_models.dart';
+import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 
+import '../window/desktop_window.dart';
+import '../window/image_transfer.dart';
+import '../window/media_export.dart';
+import '../window/window_bar.dart';
 import 'calendar_page.dart';
+import 'copy_diary_text.dart';
+import 'desktop_dates.dart';
 import 'diary_workspace.dart';
 import 'navigation.dart';
 import 'recycle_page.dart';
@@ -19,6 +30,10 @@ class DesktopShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final nav = DesktopScope.of(context);
+    final mediaDetails = ref.watch(
+      kvValueProvider(MoodiaryKVs.desktopMediaDetails),
+    );
+    final gridSize = ref.watch(kvValueProvider(MoodiaryKVs.desktopMediaGrid));
     final categoryCount =
         ref.watch(categoryControllerProvider).value?.length ?? 0;
     final tagCount =
@@ -27,9 +42,16 @@ class DesktopShell extends ConsumerWidget {
             .value
             ?.values
             .where((tag) => !tag.deleted)
+            .map((tag) => tag.name)
+            .toSet()
             .length ??
         0;
     final placeCount = ref.watch(placeControllerProvider).value?.length ?? 0;
+    final OrganizerHost organizer = (
+      showDiaries: () => nav.select(.diaries),
+      writeDiary: nav.create,
+      diaryRow: (diary) => _OrganizerDiaryRow(diary: diary),
+    );
     return SectionDeck(
       selected: nav.section,
       results: nav.results,
@@ -50,11 +72,40 @@ class DesktopShell extends ConsumerWidget {
         ),
         .calendar => const DesktopCalendarPage(),
         .insights => const MoodInsightsPage(),
-        .media => const MediaPage(),
+        .media => DesktopMediaPage(
+          key: ValueKey(nav.mediaRequest?.sequence),
+          initialType: nav.mediaRequest?.type ?? .image,
+          initialDiaryId: nav.mediaRequest?.diaryId,
+          initialFileName: nav.mediaRequest?.fileName,
+          hideDetails: () => MoodiaryKVs.desktopMediaDetails.set(false),
+          locked: desktopWindow.locked,
+          details: mediaDetails,
+          onDetailsAvailable: nav.setMediaDetailsAvailable,
+          gridSize: gridSize,
+          onGridSize: MoodiaryKVs.desktopMediaGrid.set,
+          openDiary: nav.open,
+          pickFolder: () async =>
+              (await FilePicker.pickDirectory())?.toFilePath(),
+          saveFile: saveDesktopMedia,
+          copyImage: copyDesktopImage,
+          viewerBar: (child) => ViewerWindowBar(child: child),
+          fullScreen: () => desktopWindow.fullScreen,
+          setFullScreen: desktopWindow.setFullScreen,
+        ),
         .assistant => const AssistantSessionListPage(standalone: true),
-        .categories => const CategoryManagerPage(),
-        .tags => const TagManagerPage(manageOnly: true),
-        .places => const PlaceManagerPage(),
+        .categories => DesktopCategoryPage(
+          host: organizer,
+          findRequest: nav.findRequest(section),
+        ),
+        .tags => DesktopTagPage(
+          host: organizer,
+          findRequest: nav.findRequest(section),
+        ),
+        .places => DesktopPlacePage(
+          guardChange: nav.guardPlaceChange,
+          host: organizer,
+          findRequest: nav.findRequest(section),
+        ),
         .recycle => const DesktopRecyclePage(),
       },
     );
@@ -195,6 +246,10 @@ class _SectionDeckState extends State<SectionDeck> {
                   footerAction(
                     icon: DesktopSection.recycle.icon,
                     label: DesktopSection.recycle.label(t),
+                    shortcut: MKeys.primary(
+                      DesktopSection.keys.last,
+                      platform: platform,
+                    ),
                     selected: widget.selected == DesktopSection.recycle,
                     onTap: () => widget.select(DesktopSection.recycle),
                   ),
@@ -282,6 +337,64 @@ class _SectionDeckState extends State<SectionDeck> {
           );
         },
       ),
+    );
+  }
+}
+
+class _OrganizerDiaryRow extends ConsumerWidget {
+  const _OrganizerDiaryRow({required this.diary});
+  final DiarySummary diary;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final nav = DesktopScope.of(context);
+    final t = context.l10n;
+    final row = DiaryListRow.fromSummary(
+      diary,
+      ref.watch(placeByIdProvider(diary.placeId))?.name,
+    );
+    void open() {
+      ref.read(diarySelectionProvider.notifier).clear();
+      ref.read(homeDiaryFilterProvider.notifier).reset();
+      nav.open(row.id);
+    }
+
+    return DesktopDiaryTile(
+      row: row,
+      onTap: open,
+      lines: 2,
+      thumbnail: 76,
+      spacing: 6,
+      date:
+          '${nav.section == .places ? formatDesktopFullDate(context, row.time) : formatDesktopMonthDay(context, row.time)} ${formatDesktopClock(row.time)}',
+      entries: [
+        MMenuEntry(
+          value: 'open',
+          label: t.desktop.openDiary,
+          icon: LucideIcons.bookOpen,
+          onSelected: open,
+        ),
+        MMenuEntry(
+          value: 'copy',
+          label: t.desktop.copyText,
+          icon: LucideIcons.copy,
+          onSelected: () => copyDiaryText(context, row.id),
+        ),
+        MMenuEntry(
+          value: 'export',
+          label: t.desktop.exportDiary,
+          icon: LucideIcons.share,
+          onSelected: () =>
+              ref.read(diaryShareHandlerProvider)(context, row.id),
+        ),
+        const MMenuDivider(),
+        MMenuEntry(
+          value: 'recycle',
+          label: t.desktop.recycleDiary,
+          icon: LucideIcons.trash2,
+          isDestructive: true,
+          onSelected: () => nav.recycleEntry?.call(row.id),
+        ),
+      ],
     );
   }
 }

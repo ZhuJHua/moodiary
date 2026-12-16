@@ -1,6 +1,22 @@
 import 'dart:async';
 
+import 'package:moodiary_models/moodiary_models.dart';
+
 class OpenDiaryRegistry {
+  final _mediaListeners = <Future<void> Function(Diary)>{};
+
+  void Function() registerMediaReload(Future<void> Function(Diary) reload) {
+    _mediaListeners.add(reload);
+    return () => _mediaListeners.remove(reload);
+  }
+
+  /// Await the live editor swaps before dismissing a media mutation dialog.
+  Future<void> reloadMedia(Diary diary) async {
+    await Future.wait([
+      for (final reload in _mediaListeners.toList()) reload(diary),
+    ]);
+  }
+
   // Key by editor, since several pages can have the same diary open.
   final _flushers = <Future<bool> Function()>{};
 
@@ -70,6 +86,7 @@ class OpenDiaryRegistry {
   Set<String> editingSnapshot() => Set<String>.unmodifiable(_editing);
   Future<void> dispose() async {
     _flushers.clear();
+    _mediaListeners.clear();
     await Future.wait([_closed.close(), _editingEnded.close()]);
   }
 }

@@ -36,7 +36,6 @@ class _EditorFindBarState extends State<EditorFindBar> {
 
   final _replacement = TextEditingController();
   Timer? _debounce;
-  bool _replacing = false;
 
   @override
   void dispose() {
@@ -55,7 +54,12 @@ class _EditorFindBarState extends State<EditorFindBar> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: widget.controller.replaceOpen,
+    builder: (context, replacing, _) => _bar(context, replacing),
+  );
+
+  Widget _bar(BuildContext context, bool replacing) {
     final t = context.l10n.editor.toolbar;
     final colors = context.theme.colors;
     final c = widget.controller;
@@ -142,8 +146,8 @@ class _EditorFindBarState extends State<EditorFindBar> {
                   ToolbarIconButton(
                     icon: LucideIcons.replace,
                     tooltip: t.toggleReplace,
-                    tone: _replacing ? .on : .plain,
-                    onTap: () => setState(() => _replacing = !_replacing),
+                    tone: replacing ? .on : .plain,
+                    onTap: c.toggleReplace,
                   ),
                 ToolbarIconButton(
                   icon: LucideIcons.x,
@@ -152,7 +156,7 @@ class _EditorFindBarState extends State<EditorFindBar> {
                 ),
               ],
             ),
-            if (_replacing && widget.editable)
+            if (replacing && widget.editable)
               Row(
                 spacing: 4,
                 children: [

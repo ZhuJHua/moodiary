@@ -308,6 +308,16 @@ class MoodiaryEditorController {
   EditorFocusTarget _searchSource = .none;
   ft.Selection? _searchSelection;
   ft.Node? _searchDocument;
+  final _replaceOpen = ValueNotifier(false);
+  ValueListenable<bool> get replaceOpen => _replaceOpen;
+
+  void toggleReplace() => _replaceOpen.value = !_replaceOpen.value;
+
+  void openReplace() {
+    _replaceOpen.value = true;
+    openSearch();
+  }
+
   void openSearch() {
     _focusPending = false;
     if (_searchOpen.value) return;
@@ -322,6 +332,7 @@ class MoodiaryEditorController {
 
   Future<void> closeSearch() async {
     _searchOpen.value = false;
+    _replaceOpen.value = false;
     _search.value = null;
     await exec(.clearSearch);
     final source = _searchSource;

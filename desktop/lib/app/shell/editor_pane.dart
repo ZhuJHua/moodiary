@@ -9,7 +9,6 @@ import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_desktop/app/window/image_transfer.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
-import 'package:moodiary_export/moodiary_export.dart' show showDiaryShareSheet;
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
@@ -17,7 +16,9 @@ import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
+import 'copy_diary_text.dart';
 import 'desktop_dates.dart';
+import 'navigation.dart';
 
 class EditorPane extends ConsumerStatefulWidget {
   const EditorPane({
@@ -112,6 +113,53 @@ class _EditorPaneState extends ConsumerState<EditorPane> {
     });
   }
 
+  DesktopNavigation? _nav;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _nav = DesktopScope.maybeOf(context);
+    _nav?.editorCommand = _command;
+    _nav?.hasTextSelection = _hasTextSelection;
+  }
+
+  bool _hasTextSelection() =>
+      mounted &&
+      widget.controller.focusTarget.value == .editor &&
+      widget.controller.state.value.textSelected;
+
+  void _command(DiaryCommand command) {
+    if (!mounted) return;
+    final controller = widget.controller;
+    switch (command) {
+      case .search:
+        if (_hasTextSelection()) unawaited(controller.editLink(context));
+      case .find:
+        controller.openSearch();
+      case .replace:
+        if (widget.editing) controller.openReplace();
+      case .image:
+        if (widget.editing) controller.insertItem?.call(.gallery);
+      case .record:
+        if (widget.editing) controller.insertItem?.call(.record);
+      case .link:
+        if (widget.editing) controller.insertItem?.call(.diaryLink);
+      case .tags:
+        widget.onAddTag?.call();
+      case .metadata:
+        MoodiaryKVs.desktopMetadataVisible.set(true);
+      case .copy:
+        unawaited(_copyText());
+      case .export:
+        if (widget.lastSavedAt != null) unawaited(_share(context));
+    }
+  }
+
+  Future<void> _copyText() async {
+    final id = widget.diary?.id;
+    if (id == null) return;
+    await copyDiaryText(context, id);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -129,6 +177,10 @@ class _EditorPaneState extends ConsumerState<EditorPane> {
 
   @override
   void dispose() {
+    if (_nav?.editorCommand == _command) {
+      _nav?.editorCommand = null;
+      _nav?.hasTextSelection = null;
+    }
     widget.controller.pasteImages = null;
     super.dispose();
   }
@@ -174,11 +226,7 @@ class _EditorPaneState extends ConsumerState<EditorPane> {
   Future<void> _share(BuildContext anchor) async {
     final diary = widget.diary;
     if (diary == null) return;
-    if (!await ref.read(openDiaryRegistryProvider).flushPendingEdits()) {
-      if (mounted) toast.error(message: context.l10n.diary.saveFailed);
-      return;
-    }
-    if (mounted && anchor.mounted) await showDiaryShareSheet(anchor, diary.id);
+    await ref.read(diaryShareHandlerProvider)(anchor, diary.id);
   }
 
   @override
@@ -217,13 +265,6 @@ class _EditorPaneState extends ConsumerState<EditorPane> {
                 platform: context.theme.platform,
               ): () =>
                   widget.controller.insertItem?.call(.gallery),
-            if (widget.lastSavedAt != null)
-              MKeys.primary(
-                LogicalKeyboardKey.keyE,
-                shift: true,
-                platform: context.theme.platform,
-              ): () =>
-                  _share(context),
           },
           child: ImageDropRegion(
             onFiles: widget.editing && TickerMode.valuesOf(context).enabled

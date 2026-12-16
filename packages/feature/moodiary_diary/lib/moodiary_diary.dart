@@ -24,6 +24,7 @@ export 'src/presentation/controllers/diary_controller.dart';
 export 'src/presentation/controllers/diary_filter.dart';
 export 'src/presentation/controllers/diary_selection.dart';
 export 'src/presentation/controllers/mood_insights_controller.dart';
+export 'src/presentation/desktop_organizer.dart';
 export 'src/presentation/detail/diary_page.dart';
 export 'src/presentation/manager/recycle_action.dart';
 export 'src/presentation/map/map_tile_source.dart';

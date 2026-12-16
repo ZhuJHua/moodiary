@@ -101,8 +101,10 @@ class GroupedGridDelegate extends SliverGridDelegate {
   double _cacheCross = -1;
 
   @override
-  SliverGridLayout getLayout(SliverConstraints constraints) {
-    final cross = constraints.crossAxisExtent;
+  SliverGridLayout getLayout(SliverConstraints constraints) =>
+      layoutForWidth(constraints.crossAxisExtent);
+
+  GroupedGridLayout layoutForWidth(double cross) {
     if (_cache != null && _cacheCross == cross) return _cache!;
     _cacheCross = cross;
     return _cache = GroupedGridLayout.compute(

@@ -10,7 +10,8 @@
 #include "window_events.g.h"
 
 // A window that hosts the main Flutter view.
-class FlutterWindow : public Win32Window, public moodiary::WindowHost {
+class FlutterWindow : public Win32Window, public moodiary::WindowHost,
+                      public moodiary::WindowsExportHost {
  public:
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
   explicit FlutterWindow(const flutter::DartProject& project);
@@ -25,6 +26,12 @@ class FlutterWindow : public Win32Window, public moodiary::WindowHost {
 
  private:
   moodiary::ErrorOr<int64_t> Handle() override;
+
+  moodiary::ErrorOr<bool> PublishExport(
+      const std::string& staged, const std::string& destination) override;
+
+  std::optional<moodiary::FlutterError> CommitExport(
+      const std::string& staged, const std::string& destination) override;
 
   void FlushForSessionEnd(HWND hwnd);
 

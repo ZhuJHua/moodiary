@@ -41,7 +41,7 @@ final class DiarySelectionProvider
   }
 }
 
-String _$diarySelectionHash() => r'3edce5139133c3b5b1f898c6944c9e00d7b42ab0';
+String _$diarySelectionHash() => r'2e557090293eb3bf94813d965be6eb0079f372a8';
 
 abstract class _$DiarySelection extends $Notifier<Set<String>> {
   Set<String> build();

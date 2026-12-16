@@ -17,6 +17,7 @@ Future<({String keptId, String name})?> showPlaceMergeSheet(
 }) {
   return MSheet.show<({String keptId, String name})>(
     context,
+    width: 520,
     builder: (_) => _PlaceMergeSheet(candidates: candidates),
   );
 }
@@ -121,6 +122,14 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
                     if (!_nameEdited) setState(() => _nameEdited = true);
                   },
                 ),
+                if (context.theme.density.mode == .pointer)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      context.l10n.desktop.mergeUndo,
+                      style: context.theme.typography.bodySmall.textMuted,
+                    ),
+                  ),
               ],
             ),
           ),

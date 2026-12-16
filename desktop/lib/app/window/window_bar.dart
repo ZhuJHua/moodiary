@@ -107,6 +107,39 @@ class WindowFrame extends StatelessWidget {
   }
 }
 
+class ViewerWindowBar extends StatelessWidget {
+  const ViewerWindowBar({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final platform = context.theme.platform;
+    final windows = platform == TargetPlatform.windows;
+    return SizedBox(
+      height: 56,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          MWindowBar(
+            height: 56,
+            onDragStart: (_) => desktopWindow.startDragging(),
+            onDoubleTap: desktopWindow.toggleZoom,
+          ),
+          Padding(
+            padding: EdgeInsets.only(
+              left: platform == TargetPlatform.macOS ? 76 : 12,
+              right: windows ? WindowFrame.windowsCaptionWidth : 12,
+            ),
+            child: child,
+          ),
+          if (windows)
+            const Positioned(right: 0, top: 0, child: _CaptionButtons()),
+        ],
+      ),
+    );
+  }
+}
+
 enum _BarSlot { center, actions }
 
 class _WindowBarContentDelegate extends MultiChildLayoutDelegate {

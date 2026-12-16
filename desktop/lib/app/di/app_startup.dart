@@ -17,6 +17,11 @@ final desktopStartupContribution = StartupContribution(
         .flushPendingEdits;
   },
   onAppReady: (ref) {
+    // Ordinary sync has its own stop-and-quit prompt. Other guarded
+    // operations can include a cloud reset or encryption conversion.
+    desktopWindow.exitBarrier.cloudWriteInProgress = () =>
+        ref.read(syncOperationGuardProvider).isBusy &&
+        !ref.read(syncControllerProvider).isRunning;
     desktopWindow.exitBarrier.syncBackend = () =>
         ref.read(syncControllerProvider).running?.backendName;
     desktopWindow.exitBarrier.stopSync = () =>

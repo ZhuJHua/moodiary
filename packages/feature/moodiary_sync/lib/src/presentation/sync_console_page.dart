@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_components/desktop.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -18,9 +19,12 @@ import 'package:moodiary_sync/src/application/user_key_controller.dart';
 import 'package:moodiary_sync/src/data/model/sync_event.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
+import 'package:moodiary_sync/src/presentation/backup_sync_page.dart';
 import 'package:moodiary_sync/src/presentation/manual_sync.dart';
 import 'package:moodiary_sync/src/presentation/widget/sync_labels.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
+
+part 'desktop_sync_log_page.dart';
 
 class SyncConsolePage extends ConsumerStatefulWidget {
   const SyncConsolePage({super.key});

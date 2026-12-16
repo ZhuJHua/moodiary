@@ -8,10 +8,13 @@ import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_editor/moodiary_editor.dart'
-    show EditControllerProvider, editControllerProvider;
-import 'package:moodiary_export/moodiary_export.dart' show showDiaryShareSheet;
-import 'package:moodiary_files/moodiary_files.dart'
-    show AppFiles, filePickerProvider;
+    show
+        EditControllerProvider,
+        editControllerProvider,
+        TagPickerSheet,
+        TagSelection;
+import 'package:moodiary_export/moodiary_export.dart' show restoreBackup;
+import 'package:moodiary_files/moodiary_files.dart' show AppFiles;
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
@@ -19,11 +22,15 @@ import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
 import '../settings/desktop_settings_view.dart';
+import '../window/desktop_window.dart';
 import '../window/image_transfer.dart';
 import 'data_location.dart';
 import 'desktop_dates.dart';
+import 'diary_export.dart';
 import 'editor_pane.dart';
 import 'navigation.dart';
+
+part 'diary_selection.dart';
 
 class DiaryListRow {
   const DiaryListRow({
@@ -37,16 +44,57 @@ class DiaryListRow {
     this.weatherText,
     this.placeName,
     this.cover,
+    this.words = 0,
     this.imageCount = 0,
     this.videoCount = 0,
     this.audioCount = 0,
     this.fileCount = 0,
   });
 
+  factory DiaryListRow.fromSummary(DiarySummary diary, String? place) {
+    final (title, excerpt) = _splitText(diary.heading, diary.contentPreview);
+    final videos = diary.visualMedia.where((m) => m.isVideo).length;
+    final images =
+        diary.visualMedia.where((m) => !m.isVideo).length +
+        diary.moreVisualCount;
+    return DiaryListRow(
+      id: diary.id,
+      title: title,
+      excerpt: excerpt,
+      time: diary.time.toLocal(),
+      mood: diary.mood,
+      weatherIcon: diary.weatherIcon,
+      placeName: place,
+      cover: diary.visualMedia.firstOrNull,
+      imageCount: images,
+      videoCount: videos,
+      audioCount: diary.audioCount,
+      fileCount: diary.fileCount,
+    );
+  }
+
+  static (String title, String excerpt) _splitText(
+    String heading,
+    String preview,
+  ) {
+    if (heading.trim().isNotEmpty) {
+      return (heading.trim(), preview.trim().replaceAll('\n', ' '));
+    }
+    final lines = preview
+        .trim()
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+    if (lines.isEmpty) return ('', '');
+    return (lines.first, lines.skip(1).join(' '));
+  }
+
   factory DiaryListRow.fromDiary(
     Diary diary,
     String? place, {
     String? markedExcerpt,
+    bool countWords = false,
   }) {
     final heading = TiptapContent.extractLeadHeading(diary.content);
     final text = MediaMarkup.body(diary.contentText).trim();
@@ -63,6 +111,7 @@ class DiaryListRow {
     final image = diary.imageName.firstOrNull,
         cover = image ?? diary.videoName.firstOrNull;
     return DiaryListRow(
+      words: countWords ? TiptapContent.countCharacters(diary.contentText) : 0,
       categoryId: diary.categoryId,
       id: diary.id,
       title: title,
@@ -96,6 +145,7 @@ class DiaryListRow {
   final String? weatherText;
   final String? placeName;
   final DiaryVisualMedia? cover;
+  final int words;
   final int imageCount;
   final int videoCount;
   final int audioCount;
@@ -138,15 +188,93 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
     if (widget.newDiary > 0) {
       _draftCategory = ref.read(homeDiaryFilterProvider).categoryId;
     }
-    if (widget.newDiary > 0 && widget.openId == null) _prepareDate();
+    if (widget.newDiary > 0 && widget.openId == null) _prepareDraft();
   }
 
-  void _prepareDate() {
+  List<String> _changingPlaces = const [];
+
+  void _reconcilePlaces([List<Place>? previous]) {
+    final state = ref.read(placeControllerProvider);
+    if (state is! AsyncData<List<Place>>) return;
+    bool missing(String? id) =>
+        id != null &&
+        !_changingPlaces.contains(id) &&
+        // Undo publishes several upserts. Only a disappearance is a deletion.
+        (previous == null || previous.any((place) => place.id == id)) &&
+        !state.value.any((place) => place.id == id);
+    if (missing(ref.read(homeDiaryFilterProvider).placeId)) {
+      ref.read(homeDiaryFilterProvider.notifier).reset();
+    }
+    if (ref.read(draftProvider.exists) &&
+        missing(ref.read(draftProvider).value?.placeId)) {
+      final editor = ref.read(draftProvider.notifier);
+      if (!editor.isPersisted) editor.changePlace(null);
+    }
+  }
+
+  PlaceDraft? _placeDraft() {
+    final provider = draftProvider;
+    if (!ref.read(provider.exists)) return null;
+    final draft = ref.read(provider).value;
+    if (draft == null) return null;
+    final editor = ref.read(provider.notifier);
+    void changePlace(String? placeId) {
+      if (!mounted || !ref.read(provider.exists)) return;
+      final current = ref.read(provider).value;
+      if (current?.id == draft.id &&
+          current?.placeId == draft.placeId &&
+          !editor.isPersisted) {
+        editor.changePlace(placeId);
+      }
+    }
+
+    return (
+      id: draft.id,
+      placeId: draft.placeId,
+      changePlace: editor.isPersisted ? null : changePlace,
+    );
+  }
+
+  Future<void> _changePlaces(
+    List<String> removed,
+    Future<void> Function(PlaceDraft?) commit,
+  ) async {
+    // A local merge emits deletions before the kept ID reaches the draft.
+    _changingPlaces = removed;
+    try {
+      await desktopWindow.exitBarrier.runWrite(() => commit(_placeDraft()));
+    } finally {
+      _changingPlaces = const [];
+      if (mounted && removed.isNotEmpty) _reconcilePlaces();
+    }
+  }
+
+  void _prepareDraft() {
     final date = widget.draftDay;
-    if (date != null) {
+    final filter = ref.read(homeDiaryFilterProvider);
+    final tagId = filter.tagName == null
+        ? null
+        : ref
+              .read(tagsByIdProvider)
+              .value
+              ?.values
+              .where((tag) => !tag.deleted && tag.name == filter.tagName)
+              .firstOrNull
+              ?.id;
+    if (date != null || tagId != null || filter.placeId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          ref.read(draftProvider.notifier).changeDate(date);
+          final editor = ref.read(draftProvider.notifier);
+          if (date != null) editor.changeDate(date);
+          if (tagId != null) editor.changeTags([tagId]);
+          final placeId = filter.placeId;
+          if (placeId != null) {
+            if (ref.read(placeMapProvider).containsKey(placeId)) {
+              editor.changePlace(placeId);
+            } else {
+              _reconcilePlaces();
+            }
+          }
         }
       });
     }
@@ -182,77 +310,53 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
     final overlay = Navigator.of(context).overlay!.context;
     final undo = context.l10n.common.undo;
     final moved = await ref.read(provider.notifier).softDeleteByIds(ids);
-    if (!mounted || !overlay.mounted) return moved;
+    if (!mounted) return moved;
+    // The offstage list's watched selection may be paused between deletions.
+    final selection = ref.read(diarySelectionProvider);
+    if (moved.any(selection.contains)) {
+      ref
+          .read(diarySelectionProvider.notifier)
+          .selectAll(selection.difference(moved.toSet()));
+    }
+    if (!overlay.mounted) return moved;
     showRecycleResult(overlay, repo, moved, ids.length, undo);
     return moved;
   }
 
-  Future<void> _restoreBackup([String? dropped]) async {
-    final t = context.l10n;
-    final path =
-        dropped ??
-        (await ref
-                .read(filePickerProvider)
-                .pickFile(allowedExtensions: ['zip']))
-            ?.path;
-    if (path == null || !mounted) return;
+  Future<void> _restoreBackup([String? dropped]) =>
+      restoreBackup(context, ref, desktop: true, dropped: dropped);
 
-    final confirmed = await MAlert.confirm(
-      context,
-      title: t.export.restoreFromBackup,
-      message: t.export.restoreConfirmMessage,
-      confirmLabel: t.export.restoreConfirmLabel,
-    );
-    if (!confirmed || !mounted) return;
+  Future<void> _moveToCategory(String id, String? category) =>
+      _editMetadata(id, category: category);
 
-    final task = MBlockingTask.run(context, label: t.export.restoring);
-    final finish = TransferScope.begin(context, .restore);
-    try {
-      final BackupImportResult result;
-      try {
-        result = await ref.read(backupArchiveProvider).import(path);
-      } finally {
-        finish?.call();
-        await task.done();
-      }
-      final base = t.export.restoreSummary(
-        diary: result.diaryCount,
-        category: result.categoryCount,
-        tag: result.tagCount,
-        media: result.mediaCount,
-      );
-      final withSkipped = result.skipped > 0
-          ? t.export.restoreSummarySkipped(base: base, skipped: result.skipped)
-          : base;
-      final summary = result.failed > 0
-          ? t.export.restoreSummaryFailed(
-              base: withSkipped,
-              failed: result.failed,
-            )
-          : withSkipped;
-      if (result.cancelled) {
-        toast.error(message: t.export.restoreStopped(summary: summary));
-      } else if (result.failed > 0) {
-        toast.error(message: t.export.restorePartial(summary: summary));
-      } else {
-        toast.success(message: t.export.restoreDone(summary: summary));
-      }
-    } catch (error) {
-      toast.error(message: t.export.restoreFailed(error: '$error'));
-    }
-  }
-
-  Future<void> _moveToCategory(String id, String? category) async {
+  Future<void> _editMetadata(
+    String id, {
+    String? category,
+    List<String>? addTags,
+  }) async {
     final provider = editControllerProvider(id, defaultType: .tiptap);
     final sub = ref.listenManual(provider, (_, _) {});
     try {
       final current = await ref.read(provider.future);
-      if (!mounted || current.categoryId == category) return;
+      if (!mounted || !current.show) return;
       final editor = ref.read(provider.notifier);
-      editor.changeCategory(category);
+      if (addTags == null) {
+        if (current.categoryId == category) return;
+        editor.changeCategory(category);
+      } else {
+        final tags = {...current.tagIds, ...addTags};
+        if (tags.length == current.tagIds.length) return;
+        editor.changeTags(tags.toList());
+      }
       if (await editor.autoSave() == .failed) {
-        if (mounted) editor.changeCategory(current.categoryId);
-        throw StateError('Category update failed');
+        if (mounted) {
+          if (addTags == null) {
+            editor.changeCategory(current.categoryId);
+          } else {
+            editor.changeTags(current.tagIds);
+          }
+        }
+        throw StateError('Diary metadata update failed');
       }
     } finally {
       sub.close();
@@ -364,23 +468,6 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
   int _uncategorized(({int total, Map<String, int> byCategory}) counts) =>
       counts.total - counts.byCategory.values.fold<int>(0, (a, b) => a + b);
 
-  static (String title, String excerpt) _splitText(
-    String heading,
-    String preview,
-  ) {
-    if (heading.trim().isNotEmpty) {
-      return (heading.trim(), preview.trim().replaceAll('\n', ' '));
-    }
-    final lines = preview
-        .trim()
-        .split('\n')
-        .map((line) => line.trim())
-        .where((line) => line.isNotEmpty)
-        .toList();
-    if (lines.isEmpty) return ('', '');
-    return (lines.first, lines.skip(1).join(' '));
-  }
-
   @override
   Widget build(BuildContext context) {
     final filter = ref.watch(homeDiaryFilterProvider);
@@ -388,9 +475,14 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
       categoryId: filter.categoryId,
       uncategorized: filter.uncategorized,
       tagName: filter.tagName,
+      placeId: filter.placeId,
     );
     final page = ref.watch(provider);
     final places = ref.watch(placeMapProvider);
+    ref.listen(
+      placeControllerProvider,
+      (before, _) => _reconcilePlaces(before?.value),
+    );
     final stats = ref.watch(dashboardControllerProvider).value;
     final categories =
         ref.watch(orderedCategoriesProvider).value ?? const <Category>[];
@@ -398,37 +490,31 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
 
     final rows = <DiaryListRow>[
       for (final diary in page.value?.items ?? const <DiarySummary>[]) ...[
-        (() {
-          final (title, excerpt) = _splitText(
-            diary.heading,
-            diary.contentPreview,
-          );
-          final videos = diary.visualMedia.where((m) => m.isVideo).length;
-          final images =
-              diary.visualMedia.where((m) => !m.isVideo).length +
-              diary.moreVisualCount;
-          return DiaryListRow(
-            id: diary.id,
-            title: title,
-            excerpt: excerpt,
-            time: diary.time.toLocal(),
-            mood: diary.mood,
-            weatherIcon: diary.weatherIcon,
-            placeName: diary.placeId == null
-                ? null
-                : places[diary.placeId]?.name,
-            cover: diary.visualMedia.firstOrNull,
-            imageCount: images,
-            videoCount: videos,
-            audioCount: diary.audioCount,
-            fileCount: diary.fileCount,
-          );
-        })(),
+        DiaryListRow.fromSummary(diary, places[diary.placeId]?.name),
       ],
     ];
 
+    final more = page.value?.hasMore ?? false;
+    final refill =
+        rows.isEmpty &&
+        more &&
+        !page.hasError &&
+        page.value?.loadMoreError == null;
+    if (refill && !page.isLoading && !page.requireValue.isLoadingMore) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            ref.read(homeDiaryFilterProvider) == filter &&
+            identical(ref.read(provider), page)) {
+          unawaited(ref.read(provider.notifier).loadMore());
+        }
+      });
+    }
     final isFirstUseEmpty =
-        filter.isAll && !page.isLoading && !page.hasError && rows.isEmpty;
+        filter.isAll &&
+        !page.isLoading &&
+        !page.hasError &&
+        !more &&
+        rows.isEmpty;
     _syncNavEmpty(isFirstUseEmpty && !_hasSelection);
 
     final totalCount = filter.isAll
@@ -437,6 +523,18 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
         ? (categoryCounts?.byCategory[filter.categoryId!] ?? rows.length)
         : filter.uncategorized && categoryCounts != null
         ? _uncategorized(categoryCounts)
+        : filter.placeId != null
+        ? (ref.watch(placeFootprintsProvider).value?[filter.placeId]?.count ??
+              rows.length)
+        : filter.tagName != null
+        ? (ref
+                  .watch(tagCatalogProvider)
+                  .value
+                  ?.usage
+                  .where((tag) => tag.name == filter.tagName)
+                  .firstOrNull
+                  ?.count ??
+              rows.length)
         : rows.length;
 
     final now = DateTime.now();
@@ -463,6 +561,7 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
         .firstOrNull;
     return DiaryPanes(
       rows: rows,
+      filter: filter,
       filterCategory: category,
       totalCount: totalCount,
       dailyCounts: filter.isAll ? stats?.byDay : null,
@@ -470,9 +569,11 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
       openRequest: widget.openRequest,
       filterName: filter.isAll
           ? null
-          : filter.tagName ??
-                category?.categoryName ??
-                context.l10n.diary.categoryNoCategory,
+          : filter.placeId != null
+          ? places[filter.placeId]?.name ?? context.l10n.diary.mapPlaces
+          : filter.tagName != null
+          ? '#${filter.tagName}'
+          : category?.categoryName ?? context.l10n.diary.categoryNoCategory,
       clearFilter: ref.read(homeDiaryFilterProvider.notifier).reset,
       categories: categories,
       cards: _cards,
@@ -480,6 +581,25 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
       onMove: _moveToCategory,
       deleteMany: (ids) => _delete(provider, ids),
       onSelect: ref.read(diarySelectionProvider.notifier).toggle,
+      replaceSelection: ref.read(diarySelectionProvider.notifier).selectAll,
+      loadSelected: (ids) async {
+        final repo = ref.read(diaryRepositoryProvider);
+        final rows = <String, DiaryListRow>{};
+        final keys = ids.toList();
+        for (var offset = 0; offset < keys.length; offset += 500) {
+          final chunk = keys.sublist(
+            offset,
+            (offset + 500).clamp(0, keys.length),
+          );
+          for (final d in await repo.getDiariesByIds(chunk)) {
+            if (d.show) {
+              rows[d.id] = DiaryListRow.fromDiary(d, null, countWords: true);
+            }
+          }
+        }
+        return [for (final id in keys) ?rows[id]];
+      },
+      addTags: (id, tags) => _editMetadata(id, addTags: tags),
       selection: ref.watch(diarySelectionProvider),
       clearSelection: ref.read(diarySelectionProvider.notifier).clear,
       isFirstUseEmpty: isFirstUseEmpty,
@@ -487,27 +607,32 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
       thisMonthCount: thisMonthCount,
       streakDays: streakDays,
       draftId: () => ref.read(draftProvider).value?.id,
+      draftPlace: () => ref.read(draftProvider).value?.placeId,
+      changePlaces: _changePlaces,
+      retainDraft: () => ref.listenManual(draftProvider, (_, _) {}).close,
       draftSaved: () => ref.read(draftProvider.notifier).isPersisted,
       resetDraft: () => ref.invalidate(draftProvider),
       prepareDraft: () {
         _draftCategory = filter.categoryId;
-        _prepareDate();
+        _prepareDraft();
       },
       newDiary: widget.newDiary,
-      loading: page.isLoading,
+      loading: page.isLoading || refill,
       empty: page.hasError
           ? context.l10n.common.loadFailed
           : context.l10n.diary.tabViewEmpty,
-      more: page.value?.hasMore ?? false,
+      more: more,
       loadMore: () => unawaited(ref.read(provider.notifier).loadMore()),
       flush: ref.read(openDiaryRegistryProvider).flushPendingEdits,
       delete: (id) async => (await _delete(provider, {id})).isNotEmpty,
       onSelectionChanged: _onSelectionChanged,
       onOpenSortFilter: _openSortFilterMenu,
-      onExportDiary: (anchor, id) => unawaited(showDiaryShareSheet(anchor, id)),
+      onExportDiary: (anchor, id) =>
+          unawaited(ref.read(diaryShareHandlerProvider)(anchor, id)),
       onSyncCloud: () =>
           DesktopScope.maybeOf(context)?.settings(BackupSyncRoute.path),
-      onLanReceive: () => unawaited(const LanReceiveRoute().push(context)),
+      onLanReceive: () =>
+          DesktopScope.of(context).settings(LanReceiveRoute.path),
       onRestoreBackup: () => unawaited(_restoreBackup()),
       onDrop: (paths) {
         if (paths.length == 1) {
@@ -517,14 +642,14 @@ class _DiaryWorkspaceState extends ConsumerState<DiaryWorkspace> {
             return;
           }
           if (path.toLowerCase().endsWith('.md')) {
-            unawaited(ImportMarkdownRoute(filePath: path).push(context));
+            DesktopScope.of(context).onImportMarkdown?.call(path);
             return;
           }
         }
         toast.info(message: context.l10n.desktop.dropHint);
       },
       onImportMarkdown: () =>
-          unawaited(const ImportMarkdownRoute().push(context)),
+          DesktopScope.of(context).settings(ImportMarkdownRoute.path),
       detail: (id, open) => DiaryPage(
         key: ValueKey(id),
         diaryId: id,
@@ -551,6 +676,7 @@ class DiaryPanes extends StatefulWidget {
     this.dailyCounts,
     this.openRequest = 0,
     this.openId,
+    this.filter = const DiaryFilter.all(),
     this.filterName,
     this.filterCategory,
     this.clearFilter,
@@ -560,6 +686,9 @@ class DiaryPanes extends StatefulWidget {
     this.onMove,
     this.deleteMany,
     this.onSelect,
+    this.replaceSelection,
+    this.loadSelected,
+    this.addTags,
     this.selection = const {},
     this.clearSelection,
     this.isFirstUseEmpty = false,
@@ -567,7 +696,10 @@ class DiaryPanes extends StatefulWidget {
     this.thisMonthCount = 0,
     this.streakDays = 0,
     this.draftId,
+    this.draftPlace,
+    this.changePlaces,
     this.draftSaved,
+    this.retainDraft,
     this.resetDraft,
     this.prepareDraft,
     this.empty = '',
@@ -593,6 +725,7 @@ class DiaryPanes extends StatefulWidget {
   final Widget Function(String?, ValueChanged<String>) detail;
   final int openRequest;
   final String? openId;
+  final DiaryFilter filter;
   final String? filterName;
   final Category? filterCategory;
   final VoidCallback? clearFilter, clearSelection;
@@ -601,13 +734,19 @@ class DiaryPanes extends StatefulWidget {
   final Future<void> Function(String, String?)? onMove;
   final Future<List<String>> Function(Set<String>)? deleteMany;
   final ValueChanged<String>? onSelect;
+  final ValueChanged<Iterable<String>>? replaceSelection;
+  final Future<List<DiaryListRow>> Function(Set<String>)? loadSelected;
+  final Future<void> Function(String, List<String>)? addTags;
   final Set<String> selection;
   final bool isFirstUseEmpty;
   final int todayCount;
   final int thisMonthCount;
   final int streakDays;
   final String? Function()? draftId;
+  final String? Function()? draftPlace;
+  final PlaceChangeGuard? changePlaces;
   final bool Function()? draftSaved;
+  final VoidCallback Function()? retainDraft;
   final VoidCallback? resetDraft, prepareDraft;
   final String empty;
   final bool loading, more;
@@ -635,33 +774,226 @@ class _DiaryPanesState extends State<DiaryPanes> {
   bool multi = false;
   bool _checkFilteredSelection = false;
   String? get currentId => draft ? widget.draftId?.call() : selected;
+  String? _anchor;
+  String? _cursor;
+  Set<String>? _rangeBase;
+  List<DiaryListRow>? _selectionRows;
+  int _selectionRequest = 0;
+
+  bool get _selectionReady => multi && (_selectionRows?.isNotEmpty ?? false);
+
+  Future<bool> _loadSelection() async {
+    final request = ++_selectionRequest;
+    final ids = widget.selection;
+    _selectionRows = null;
+    List<DiaryListRow> rows;
+    try {
+      rows =
+          await (widget.loadSelected?.call(ids) ??
+              Future.value([
+                for (final row in widget.rows)
+                  if (ids.contains(row.id)) row,
+              ]));
+    } catch (_) {
+      rows = const [];
+    }
+    if (!mounted ||
+        !multi ||
+        request != _selectionRequest ||
+        ids != widget.selection) {
+      return false;
+    }
+    final found = rows.map((r) => r.id).toSet();
+    setState(
+      () => _selectionRows = found.containsAll(ids) && rows.length == ids.length
+          ? rows
+          : const [],
+    );
+    return _selectionReady;
+  }
+
+  DesktopNavigation? _nav;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _nav = DesktopScope.maybeOf(context);
+    _nav?.recycleCurrent = _recycleCurrent;
+    _nav?.recycleEntry = _delete;
+    _nav?.guardPlaceChange = _guardPlaceChange;
+  }
+
+  Future<void> _guardPlaceChange(
+    List<String> removed,
+    Future<void> Function(PlaceDraft?) commit,
+  ) =>
+      _switch(() => widget.changePlaces?.call(removed, commit) ?? commit(null));
+
+  void _recycleCurrent() {
+    final id = currentId;
+    if (mounted &&
+        !multi &&
+        id != null &&
+        (!draft || widget.draftSaved?.call() == true)) {
+      _delete(id);
+    }
+  }
+
+  VoidCallback? _releaseDraft;
+
   void _endMulti() {
+    final release = _releaseDraft;
+    _releaseDraft = null;
+    if (release != null) {
+      // Wait for DiaryPage to subscribe again before dropping the last listener.
+      WidgetsBinding.instance.addPostFrameCallback((_) => release());
+    }
+    _nav?.selectAllEntries = null;
+    _selectionRequest++;
+    _selectionRows = null;
+    _anchor = _cursor = null;
+    _rangeBase = null;
     widget.clearSelection?.call();
     setState(() => multi = false);
+    widget.onSelectionChanged?.call(hasSelection);
   }
 
-  void _startMulti([String? id]) {
-    widget.clearSelection?.call();
-    if (id != null) widget.onSelect?.call(id);
-    setState(() => multi = true);
-  }
-
-  void _deleteMany() => unawaited(
-    _switch(() async {
-      final ids = widget.selection;
-      final current = currentId;
-      final moved = await widget.deleteMany!(ids);
-      if (!mounted) return;
-      if (moved.contains(current)) {
-        setState(() {
-          selected = null;
-          draft = false;
-        });
-        widget.onSelectionChanged?.call(false);
+  void _startMulti([String? id]) => unawaited(
+    _switch(() {
+      // Reopen an already saved draft by ID after the editor unmounts.
+      if (draft && (widget.draftSaved?.call() ?? false)) {
+        selected = currentId;
+        draft = false;
+      } else if (draft) {
+        // Keep the blank editor state alive while the summary replaces DiaryPage.
+        _releaseDraft ??= widget.retainDraft?.call();
       }
-      _endMulti();
+      widget.clearSelection?.call();
+      _nav?.selectAllEntries = _selectAll;
+      _anchor = _cursor = id;
+      if (id != null) widget.onSelect?.call(id);
+      setState(() => multi = true);
+      unawaited(_loadSelection());
+      widget.onSelectionChanged?.call(false);
+      _focus.requestFocus();
     }),
   );
+
+  void _toggle(String id) {
+    if (busy) return;
+    setState(() => _cursor = id);
+    if (HardwareKeyboard.instance.isShiftPressed && _anchor != null) {
+      _extendTo(id);
+    } else {
+      _rangeBase = null;
+      _anchor = id;
+      widget.onSelect?.call(id);
+    }
+  }
+
+  void _extendTo(String id) {
+    final rows = widget.rows;
+    final end = rows.indexWhere((row) => row.id == id);
+    if (end < 0) return;
+    var start = rows.indexWhere((row) => row.id == _anchor);
+    if (start < 0) {
+      _anchor = id;
+      start = end;
+    }
+    _rangeBase ??= {...widget.selection};
+    widget.replaceSelection?.call({
+      ..._rangeBase!,
+      ...rows
+          .getRange(start < end ? start : end, (start > end ? start : end) + 1)
+          .map((row) => row.id),
+    });
+  }
+
+  void _selectAll() {
+    if (busy || !multi) return;
+    _rangeBase = null;
+    widget.replaceSelection?.call(widget.rows.map((row) => row.id));
+  }
+
+  Future<void> _moveMany(BuildContext anchor) => _applyMany<String, String>(
+    pick: () => MMenu.show<String>(
+      anchor,
+      entries: [
+        for (final c in widget.categories)
+          MMenuEntry(value: c.id, label: c.categoryName),
+        MMenuEntry(value: '', label: context.l10n.editor.noCategory),
+      ],
+    ),
+    resolve: (choice) => choice,
+    update: (id, choice) => widget.onMove!(id, choice.isEmpty ? null : choice),
+  );
+
+  Future<void> _tagMany() => _applyMany<TagSelection, List<String>>(
+    pick: () => TagPickerSheet.pick(context, tagIds: const []),
+    resolve: (selection) => selection.resolve(context),
+    update: (id, tags) => widget.addTags!(id, tags),
+  );
+
+  Future<void> _applyMany<C extends Object, T extends Object>({
+    required Future<C?> Function() pick,
+    required FutureOr<T?> Function(C choice) resolve,
+    required Future<void> Function(String id, T value) update,
+  }) {
+    final ids = {...widget.selection};
+    return _switch(() async {
+      if (!multi) return;
+      final choice = await pick();
+      if (!mounted || !multi || choice == null) return;
+      await desktopWindow.exitBarrier.runWrite(() async {
+        final value = await resolve(choice);
+        if (value == null) return;
+        final remaining = {...ids};
+        try {
+          for (final id in ids) {
+            if (!mounted) throw StateError('Batch interrupted');
+            await update(id, value);
+            remaining.remove(id);
+          }
+        } finally {
+          if (mounted && multi) {
+            if (remaining.isEmpty) {
+              _endMulti();
+            } else {
+              widget.replaceSelection?.call(remaining);
+            }
+          }
+        }
+      });
+    });
+  }
+
+  void _deleteMany() {
+    if (busy || !_selectionReady || widget.deleteMany == null) return;
+    final ids = widget.selection;
+    unawaited(
+      desktopWindow.exitBarrier.runWrite(
+        () => _switch(() async {
+          // Another retained section may have recycled a row since the summary loaded.
+          if (ids != widget.selection ||
+              !_selectionReady ||
+              !await _loadSelection()) {
+            return;
+          }
+          final current = currentId;
+          final moved = await widget.deleteMany!(ids);
+          if (!mounted) return;
+          if (moved.contains(current)) {
+            setState(() {
+              selected = null;
+              draft = false;
+            });
+            widget.onSelectionChanged?.call(false);
+          }
+          _endMulti();
+        }),
+      ),
+    );
+  }
 
   bool get hasSelection => draft || selected != null;
 
@@ -674,9 +1006,10 @@ class _DiaryPanesState extends State<DiaryPanes> {
   @override
   void didUpdateWidget(DiaryPanes oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final filterChanged =
-        oldWidget.filterName != widget.filterName ||
-        oldWidget.filterCategory?.id != widget.filterCategory?.id;
+    if (multi && oldWidget.selection != widget.selection) {
+      unawaited(_loadSelection());
+    }
+    final filterChanged = oldWidget.filter != widget.filter;
     if (oldWidget.newDiary != widget.newDiary) {
       _checkFilteredSelection = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -688,8 +1021,7 @@ class _DiaryPanesState extends State<DiaryPanes> {
         if (mounted) _select(widget.openId, reveal: true);
       });
     } else if (filterChanged) {
-      _checkFilteredSelection =
-          filterChanged && widget.filterName != null && hasSelection;
+      _checkFilteredSelection = !widget.filter.isAll && hasSelection;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (multi) _endMulti();
@@ -701,7 +1033,11 @@ class _DiaryPanesState extends State<DiaryPanes> {
     if (_checkFilteredSelection && !widget.loading) {
       _checkFilteredSelection = false;
       final id = currentId;
-      if (!widget.rows.any((row) => row.id == id)) {
+      final matchesDraft =
+          draft &&
+          widget.filter.placeId != null &&
+          widget.filter.placeId == widget.draftPlace?.call();
+      if (!matchesDraft && !widget.rows.any((row) => row.id == id)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && currentId == id) _select(null);
         });
@@ -711,6 +1047,13 @@ class _DiaryPanesState extends State<DiaryPanes> {
 
   @override
   void dispose() {
+    _releaseDraft?.call();
+    if (_nav?.recycleCurrent == _recycleCurrent) {
+      _nav?.recycleCurrent = null;
+      _nav?.recycleEntry = null;
+      _nav?.guardPlaceChange = null;
+      _nav?.selectAllEntries = null;
+    }
     _focus.dispose();
     _scroll.dispose();
     super.dispose();
@@ -737,7 +1080,7 @@ class _DiaryPanesState extends State<DiaryPanes> {
   }
 
   void _select(String? id, {bool create = false, bool reveal = false}) {
-    if (!create && !draft && selected == id) return;
+    if (!multi && !create && !draft && selected == id) return;
     unawaited(
       _switch(() async {
         if (multi) _endMulti();
@@ -755,26 +1098,31 @@ class _DiaryPanesState extends State<DiaryPanes> {
           draft = create;
         });
         widget.onSelectionChanged?.call(hasSelection);
-        if (reveal) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            final row = _activeRow.currentContext;
-            if (row != null) {
-              Scrollable.ensureVisible(row, alignmentPolicy: .keepVisibleAtEnd);
-              Scrollable.ensureVisible(
-                row,
-                alignmentPolicy: .keepVisibleAtStart,
-              );
-            }
-          });
-        }
+        if (reveal) _revealActive();
       }),
     );
+  }
+
+  void _revealActive() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = _activeRow.currentContext;
+      if (row != null) {
+        Scrollable.ensureVisible(row, alignmentPolicy: .keepVisibleAtEnd);
+        Scrollable.ensureVisible(row, alignmentPolicy: .keepVisibleAtStart);
+      }
+    });
   }
 
   void _delete(String id) => unawaited(
     _switch(() async {
       final current = draft ? widget.draftId?.call() : selected;
-      if (await widget.delete(id) && mounted && current == id) {
+      if (!await widget.delete(id) || !mounted) return;
+      if (multi) {
+        _rangeBase?.remove(id);
+        if (_anchor == id) _anchor = null;
+        if (_cursor == id) _cursor = null;
+      }
+      if (current == id) {
         setState(() {
           selected = null;
           draft = false;
@@ -785,19 +1133,25 @@ class _DiaryPanesState extends State<DiaryPanes> {
   );
 
   KeyEventResult _move(FocusNode node, KeyEvent event) {
-    final current = currentId;
-    if (event is KeyDownEvent &&
-        !multi &&
-        current != null &&
-        (!draft || widget.rows.any((row) => row.id == current)) &&
-        event.logicalKey ==
-            (context.theme.platform == TargetPlatform.macOS
-                ? LogicalKeyboardKey.backspace
-                : LogicalKeyboardKey.delete)) {
-      _delete(current);
-      return KeyEventResult.handled;
+    final current = multi ? _cursor : currentId;
+    final delete = context.theme.platform == TargetPlatform.macOS
+        ? LogicalKeyboardKey.backspace
+        : LogicalKeyboardKey.delete;
+    if (event is KeyDownEvent && event.logicalKey == delete) {
+      if (multi) {
+        _deleteMany();
+      } else {
+        _recycleCurrent();
+      }
+      return .handled;
     }
-    if (multi) return KeyEventResult.ignored;
+    if (multi &&
+        event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.space) {
+      final id = current ?? widget.rows.firstOrNull?.id;
+      if (id != null) _toggle(id);
+      return .handled;
+    }
     final delta = switch (event.logicalKey) {
       LogicalKeyboardKey.arrowUp => -1,
       LogicalKeyboardKey.arrowDown => 1,
@@ -810,7 +1164,20 @@ class _DiaryPanesState extends State<DiaryPanes> {
     final next = index < 0
         ? (delta > 0 ? 0 : widget.rows.length - 1)
         : (index + delta).clamp(0, widget.rows.length - 1);
-    _select(widget.rows[next].id, reveal: true);
+    final id = widget.rows[next].id;
+    if (multi) {
+      if (busy) return .handled;
+      setState(() => _cursor = id);
+      if (HardwareKeyboard.instance.isShiftPressed) {
+        _extendTo(id);
+      } else {
+        _anchor = id;
+        _rangeBase = null;
+      }
+      _revealActive();
+    } else {
+      _select(id, reveal: true);
+    }
     if (next == widget.rows.length - 1 && widget.more) widget.loadMore?.call();
     return KeyEventResult.handled;
   }
@@ -832,21 +1199,21 @@ class _DiaryPanesState extends State<DiaryPanes> {
             if (multi) ...[
               Expanded(
                 child: Text(
-                  t.diary.managerSelected(count: widget.selection.length),
+                  t.desktop.selectedCount(count: widget.selection.length),
+                  maxLines: 1,
+                  overflow: .ellipsis,
                   style: typography.bodyMedium.emphasized.text,
                 ),
               ),
-              MIconButton(
-                size: .sm,
-                icon: const Icon(LucideIcons.trash2),
-                tooltip: t.diary.managerBatchRecycle,
-                onPressed: widget.selection.isEmpty ? null : _deleteMany,
+              MButton(
+                label: t.desktop.selectAll,
+                variant: .plain,
+                onPressed: _selectAll,
               ),
-              MIconButton(
-                size: .sm,
-                icon: const Icon(LucideIcons.x),
-                tooltip: t.common.cancel,
-                onPressed: _endMulti,
+              MButton(
+                label: t.desktop.done,
+                variant: .tonal,
+                onPressed: busy ? null : _endMulti,
               ),
             ] else ...[
               Text(
@@ -914,7 +1281,7 @@ class _DiaryPanesState extends State<DiaryPanes> {
       _focus.requestFocus();
       if (pending) return;
       if (multi) {
-        widget.onSelect?.call(row.id);
+        _toggle(row.id);
         return;
       }
       if (!isSelected) _select(row.id);
@@ -938,18 +1305,7 @@ class _DiaryPanesState extends State<DiaryPanes> {
             value: 'export',
             label: t.desktop.exportDiary,
             icon: LucideIcons.share,
-            shortcut: MKeys.primary(
-              LogicalKeyboardKey.keyE,
-              shift: true,
-              platform: platform,
-            ),
-            onSelected: () => unawaited(
-              _switch(() {
-                if (rowContext.mounted) {
-                  widget.onExportDiary?.call(rowContext, row.id);
-                }
-              }),
-            ),
+            onSelected: () => widget.onExportDiary?.call(rowContext, row.id),
           ),
           const MMenuDivider(),
           MMenuEntry(
@@ -994,12 +1350,26 @@ class _DiaryPanesState extends State<DiaryPanes> {
           multi: multi,
           onTap: open,
           entries: contextMenu,
-          activeKey: _activeRow,
-          cards: widget.cards,
+          activeKey: (multi ? _cursor == row.id : isSelected)
+              ? _activeRow
+              : null,
+          cards: widget.cards && !multi,
         );
       },
     );
   }
+
+  Widget _summary() => _SelectionSummary(
+    key: ObjectKey(widget.selection),
+    ids: widget.selection,
+    categories: widget.categories,
+    loaded: _selectionRows,
+    move: _moveMany,
+    tags: _tagMany,
+    enabled: _selectionReady,
+    delete: widget.deleteMany == null ? null : _deleteMany,
+    export: () => exportDesktopDiaries(context, widget.selection),
+  );
 
   Widget _list() {
     final t = context.l10n;
@@ -1022,7 +1392,9 @@ class _DiaryPanesState extends State<DiaryPanes> {
           );
         }
       }
-      if (monthCounts.isEmpty) {
+      // Modified-time ordering can interleave months, so any loaded
+      // month may still have entries beyond the current page.
+      if (!widget.more) {
         for (final row in rows) {
           monthCounts.update(key(row.time), (n) => n + 1, ifAbsent: () => 1);
         }
@@ -1071,11 +1443,17 @@ class _DiaryPanesState extends State<DiaryPanes> {
           ),
 
         Expanded(
-          child:
-              visibleRows.isEmpty &&
-                  !widget.loading &&
-                  widget.filterName != null &&
-                  widget.empty != t.common.loadFailed
+          child: visibleRows.isEmpty && widget.more && !widget.loading
+              ? Center(
+                  child: MButton(
+                    label: t.common.retry,
+                    onPressed: widget.loadMore,
+                  ),
+                )
+              : visibleRows.isEmpty &&
+                    !widget.loading &&
+                    widget.filterName != null &&
+                    widget.empty != t.common.loadFailed
               ? Center(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 72),
@@ -1172,15 +1550,17 @@ class _DiaryPanesState extends State<DiaryPanes> {
                                             .tabular,
                                       ),
                                     ),
-                                    Text(
-                                      t.diary.timelineMonthCount(
-                                        count: monthCounts[key(row.time)] ?? 0,
+                                    if (monthCounts[key(row.time)]
+                                        case final count?)
+                                      Text(
+                                        t.diary.timelineMonthCount(
+                                          count: count,
+                                        ),
+                                        style: typography
+                                            .labelSmall
+                                            .textMuted
+                                            .tabular,
                                       ),
-                                      style: typography
-                                          .labelSmall
-                                          .textMuted
-                                          .tabular,
-                                    ),
                                   ],
                                 ),
                               ),
@@ -1192,13 +1572,33 @@ class _DiaryPanesState extends State<DiaryPanes> {
                   ),
                 ),
         ),
+        if (multi)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(
+              t.desktop.diarySelectionHint(
+                shift: context.theme.platform == TargetPlatform.macOS
+                    ? '⇧'
+                    : LogicalKeyboardKey.shift.keyLabel,
+                key: MKeys.label(
+                  MKeys.primary(
+                    LogicalKeyboardKey.keyA,
+                    platform: context.theme.platform,
+                  ),
+                  platform: context.theme.platform,
+                ),
+              ),
+              style: typography.bodySmall.textMuted,
+              textAlign: .center,
+            ),
+          ),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.isFirstUseEmpty && !hasSelection) {
+    if (widget.isFirstUseEmpty && !hasSelection && !multi) {
       return DesktopEmptyState(
         onDrop: widget.onDrop,
         onNewDiary: () => _select(null, create: true),
@@ -1216,7 +1616,7 @@ class _DiaryPanesState extends State<DiaryPanes> {
         return ValueListenableBuilder(
           valueListenable: visible.getNotifier(),
           builder: (context, show, _) {
-            final minDetail = hasSelection && show ? 620.0 : 400.0;
+            final minDetail = !multi && hasSelection && show ? 620.0 : 400.0;
             final compact = !MListDetail.fitsWidth(
               box.maxWidth,
               minDetailWidth: minDetail,
@@ -1225,6 +1625,13 @@ class _DiaryPanesState extends State<DiaryPanes> {
             final platform = context.theme.platform;
             return CallbackShortcuts(
               bindings: {
+                if (multi) ...{
+                  MKeys.primary(LogicalKeyboardKey.keyA, platform: platform):
+                      _selectAll,
+                  const SingleActivator(LogicalKeyboardKey.escape): () {
+                    if (!busy) _endMulti();
+                  },
+                },
                 MKeys.primary(
                   LogicalKeyboardKey.keyG,
                   platform: platform,
@@ -1239,13 +1646,6 @@ class _DiaryPanesState extends State<DiaryPanes> {
                     platform: platform,
                   ): () =>
                       _copyLink(id),
-                  MKeys.primary(
-                    LogicalKeyboardKey.keyE,
-                    shift: true,
-                    platform: platform,
-                  ): () => unawaited(
-                    _switch(() => widget.onExportDiary?.call(context, id)),
-                  ),
                 },
               },
               child: AbsorbPointer(
@@ -1256,31 +1656,41 @@ class _DiaryPanesState extends State<DiaryPanes> {
                   maxListWidth: 380,
                   onListWidthChanged: width.set,
                   minDetailWidth: minDetail,
-                  singlePane: hasSelection ? .detail : .list,
-                  list: _list(),
-                  detail: Column(
-                    children: [
-                      if (compact && hasSelection)
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: MIconButton(
-                            icon: const Icon(LucideIcons.arrowLeft),
-                            tooltip: context.l10n.desktop.showList,
-                            onPressed: () => _select(null),
-                          ),
-                        ),
-                      Expanded(
-                        child: hasSelection
-                            ? widget.detail(selected, _select)
-                            : DesktopNoSelectionView(
-                                todayCount: widget.todayCount,
-                                thisMonthCount: widget.thisMonthCount,
-                                streakDays: widget.streakDays,
-                                onNewDiary: () => _select(null, create: true),
+                  singlePane: !multi && hasSelection ? .detail : .list,
+                  list: compact && multi
+                      ? Column(
+                          children: [
+                            Expanded(child: _list()),
+                            SizedBox(height: 220, child: _summary()),
+                          ],
+                        )
+                      : _list(),
+                  detail: multi
+                      ? (compact ? const SizedBox.shrink() : _summary())
+                      : Column(
+                          children: [
+                            if (compact && hasSelection)
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: MIconButton(
+                                  icon: const Icon(LucideIcons.arrowLeft),
+                                  tooltip: context.l10n.desktop.showList,
+                                  onPressed: () => _select(null),
+                                ),
                               ),
-                      ),
-                    ],
-                  ),
+                            Expanded(
+                              child: hasSelection
+                                  ? widget.detail(selected, _select)
+                                  : DesktopNoSelectionView(
+                                      todayCount: widget.todayCount,
+                                      thisMonthCount: widget.thisMonthCount,
+                                      streakDays: widget.streakDays,
+                                      onNewDiary: () =>
+                                          _select(null, create: true),
+                                    ),
+                            ),
+                          ],
+                        ),
                 ),
               ),
             );
@@ -1665,13 +2075,13 @@ class _DesktopDiaryTileState extends State<DesktopDiaryTile> {
           button: true,
           selected: multi ? checked : isSelected,
           child: MInkWell(
-            key: isSelected && widget.activeKey != null
-                ? widget.activeKey
-                : ValueKey(row.id),
+            key: widget.activeKey ?? ValueKey(row.id),
             semanticButton: false,
             focusIndicator: .ring,
             borderRadius: rowRadius,
-            backgroundColor: isSelected
+            backgroundColor: multi && widget.activeKey != null && !checked
+                ? colors.fill
+                : isSelected
                 ? colors.selected
                 : checked
                 ? colors.fillHover

@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:mui/mui.dart';
 
-enum TransferKind { backup, restore, export, send, receive }
+/// A confirmed quit waits for any asynchronous cancellation cleanup.
+typedef TransferCancel = FutureOr<void> Function();
+
+enum TransferKind { backup, restore, export, send, receive, markdownImport }
 
 /// Lets the window host account for in-flight work even if its page is popped.
 class TransferScope extends InheritedWidget {
@@ -13,7 +18,7 @@ class TransferScope extends InheritedWidget {
   final VoidCallback Function(
     TransferKind kind, {
     String? Function()? progress,
-    VoidCallback? cancel,
+    TransferCancel? cancel,
   })
   register;
 
@@ -21,7 +26,7 @@ class TransferScope extends InheritedWidget {
     BuildContext context,
     TransferKind kind, {
     String? Function()? progress,
-    VoidCallback? cancel,
+    TransferCancel? cancel,
   }) => context.getInheritedWidgetOfExactType<TransferScope>()?.register(
     kind,
     progress: progress,

@@ -1,20 +1,31 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_desktop/app/settings/desktop_settings_view.dart';
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
 import 'package:moodiary_desktop/app/window/window_bar.dart';
+import 'package:moodiary_export/moodiary_export.dart' show restoreBackup;
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'commands.dart';
+import 'desktop_dates.dart';
 import 'idle_lock.dart';
+import 'media_link.dart';
 import 'navigation.dart';
 import 'search_page.dart';
+
+part 'desktop_sync_status.dart';
+part 'desktop_workspace.g.dart';
 
 class DesktopWorkspace extends ConsumerStatefulWidget {
   const DesktopWorkspace({
@@ -31,7 +42,14 @@ class DesktopWorkspace extends ConsumerStatefulWidget {
 }
 
 class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
-  late final nav = DesktopNavigation(onOpenSettings: _openSettings);
+  late final nav = DesktopNavigation(
+    onOpenSettings: _openSettings,
+    onImportMarkdown: (path) =>
+        _openSettings(ImportMarkdownRoute.path, importPath: path),
+  );
+  final _menuAnchor = GlobalKey();
+  final _frameKey = GlobalKey();
+  final _settingsSheet = GlobalKey();
   final _modals = GlobalKey<NavigatorState>();
   final _observer = MBlockingTaskObserver(
     coversTasks: desktopWindow.exitBarrier.coversTasks,
@@ -55,9 +73,11 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     _changed();
   }
 
-  Future<void> _openSettings(String? path) async {
+  String? _importPath;
+  Future<void> _openSettings(String? path, {String? importPath}) async {
     if (desktopWindow.locked.value || gate) return;
     if (_settingsOpen && path == null) return;
+    _importPath = importPath;
     _settings.value = (
       path: path ?? DesktopSettingsView.appearance,
       sequence: (_settings.value?.sequence ?? 0) + 1,
@@ -71,6 +91,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
         width: 820,
         dialogInsets: const EdgeInsets.all(24),
         builder: (context) => SizedBox(
+          key: _settingsSheet,
           height: 600,
           child: CallbackShortcuts(
             bindings: {
@@ -79,7 +100,11 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
             },
             child: ValueListenableBuilder(
               valueListenable: _settings,
-              builder: (_, request, _) => DesktopSettingsView(request: request),
+              builder: (_, request, _) => DesktopSettingsView(
+                request: request,
+                importPath: _importPath,
+                mediaRoutes: desktopMediaRoutes(inSettings: true),
+              ),
             ),
           ),
         ),
@@ -144,7 +169,16 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     );
   }
 
+  bool get _media => home && !nav.results && nav.section == .media;
+
   void _metadata() {
+    if (_media) {
+      if (nav.mediaDetailsAvailable) {
+        const key = MoodiaryKVs.desktopMediaDetails;
+        key.set(!key.get()!);
+      }
+      return;
+    }
     if (nav.diariesEmpty) return;
     _root();
     nav.select(.diaries);
@@ -173,13 +207,13 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
       child: !windows
           ? null
           : rail
-          ? const Center(child: MoodiaryLogo(size: 16))
+          ? Center(child: DesktopMenuButton(key: _menuAnchor))
           : Padding(
               padding: const EdgeInsetsDirectional.only(start: 12),
               child: Row(
                 spacing: 8,
                 children: [
-                  const MoodiaryLogo(size: 16),
+                  DesktopMenuButton(key: _menuAnchor),
                   Flexible(
                     child: Text(
                       context.l10n.common.appName,
@@ -202,6 +236,9 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     final platform = theme.platform;
     final enabled = ref.watch(appLockEnabledProvider);
     final minutes = ref.watch(kvValueProvider(MoodiaryKVs.desktopLockMinutes));
+    final mediaDetails = ref.watch(
+      kvValueProvider(MoodiaryKVs.desktopMediaDetails),
+    );
     final metadataVisible = ref.watch(
       kvValueProvider(MoodiaryKVs.desktopMetadataVisible),
     );
@@ -227,11 +264,12 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
               listenable: nav,
               builder: (context, _) {
                 final hideSearchAndDetails = nav.diariesEmpty;
-                final detailsActive =
-                    metadataVisible &&
-                    !nav.results &&
-                    nav.hasSelectedDiary &&
-                    nav.section == .diaries;
+                final detailsActive = _media
+                    ? mediaDetails
+                    : metadataVisible &&
+                          !nav.results &&
+                          nav.hasSelectedDiary &&
+                          nav.section == .diaries;
                 final frame = WindowFrame(
                   showDivider: active,
                   leadingRegion: _leadingRegion(
@@ -252,14 +290,10 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                   actions: !active
                       ? const []
                       : [
-                          InheritedGoRouter(
-                            goRouter: widget.router,
-                            child: DesktopSyncStatusButton(
-                              onConfigureSync: () =>
-                                  _openSettings(BackupSyncRoute.path),
-                            ),
-                          ),
-                          if (!hideSearchAndDetails)
+                          DesktopSyncStatusButton(onSettings: _openSettings),
+                          if (_media
+                              ? nav.mediaDetailsAvailable
+                              : !hideSearchAndDetails)
                             MIconButton(
                               icon: const Icon(LucideIcons.panelRight),
                               tone: detailsActive ? .selected : .plain,
@@ -285,11 +319,91 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                         ],
                   child: widget.child,
                 );
+                void syncNow() {
+                  final anchor = _frameKey.currentContext;
+                  if (anchor == null ||
+                      ref.read(syncControllerProvider).isRunning ||
+                      ref.read(syncOperationGuardProvider).isBusy) {
+                    return;
+                  }
+                  switch (ref.read(syncBackendReadyProvider).asData?.value) {
+                    case null:
+                      return;
+                    case false:
+                      _openSettings(BackupSyncRoute.path);
+                    case true:
+                      _syncNow(anchor, ref);
+                  }
+                }
+
+                final window = CallbackShortcuts(
+                  key: _frameKey,
+                  bindings: {
+                    if (active && !_settingsOpen)
+                      _syncShortcut(platform): syncNow,
+                  },
+                  child: frame,
+                );
+                final diaries = home && !nav.results && nav.section == .diaries;
+                final editor = diaries && nav.hasSelectedDiary;
                 return DesktopCommands(
                   enabled: active,
                   settingsOpen: _settingsOpen,
+                  modalNavigator: _modals,
+                  settingsSheet: _settingsSheet,
+                  menuAnchor: platform == TargetPlatform.windows
+                      ? _menuAnchor
+                      : null,
+                  close: desktopWindow.requestClose,
+                  lock: enabled ? () => desktopWindow.setLocked(true) : null,
+                  sync: syncNow,
+                  restore: () => restoreBackup(
+                    _frameKey.currentContext!,
+                    ref,
+                    desktop: true,
+                  ),
+                  graph: () => widget.router.push(DiaryGraphRoute.path),
+                  editor: editor
+                      ? (command) => nav.editorCommand?.call(command)
+                      : null,
+                  recycle: editor
+                      ? () {
+                          if (!search.hasFocus) nav.recycleCurrent?.call();
+                        }
+                      : null,
+                  selectEntries: () {
+                    if (!diaries ||
+                        search.hasFocus ||
+                        nav.selectAllEntries == null) {
+                      return false;
+                    }
+                    nav.selectAllEntries!();
+                    return true;
+                  },
+                  calendarToday:
+                      home && nav.section == .calendar && !nav.results
+                      ? () {
+                          if (!search.hasFocus) nav.calendarToday?.call();
+                        }
+                      : null,
                   create: _new,
-                  search: _search,
+                  search: () {
+                    if (editor && nav.hasTextSelection?.call() == true) {
+                      nav.editorCommand?.call(.search);
+                    } else {
+                      _search();
+                    }
+                  },
+                  find:
+                      home &&
+                          !nav.results &&
+                          const {
+                            DesktopSection.categories,
+                            DesktopSection.tags,
+                            DesktopSection.places,
+                          }.contains(nav.section)
+                      ? nav.findInSection
+                      : null,
                   navigate: (section) {
                     _root();
                     nav.select(section);
@@ -310,7 +424,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                         key: _modals,
                         observers: [_observer],
                         onDidRemovePage: (_) {},
-                        pages: [MPage<void>(child: frame)],
+                        pages: [MPage<void>(child: window)],
                       ),
                     ),
                   ),
@@ -318,75 +432,6 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
               },
             );
           },
-        ),
-      ),
-    );
-  }
-}
-
-class DesktopSyncStatusButton extends ConsumerWidget {
-  const DesktopSyncStatusButton({super.key, this.onConfigureSync});
-
-  final VoidCallback? onConfigureSync;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.l10n;
-    final theme = context.theme;
-    final colors = theme.colors;
-    final status = ref.watch(syncControllerProvider);
-    final configured = ref.watch(syncBackendReadyProvider).value ?? false;
-
-    final Widget icon;
-    final String label;
-    final Color foreground;
-    if (status.isRunning) {
-      icon = const MSpinner(size: MSpinner.xs);
-      label = t.desktop.syncing;
-      foreground = colors.textMuted;
-    } else if (!configured) {
-      icon = Icon(LucideIcons.cloudOff, size: 16, color: colors.textMuted);
-      label = t.desktop.syncOff;
-      foreground = colors.textMuted;
-    } else if (status.health.isBad) {
-      icon = Icon(LucideIcons.circleAlert, size: 16, color: colors.danger.text);
-      label = t.sync.statusFailed;
-      foreground = colors.danger.text;
-    } else {
-      icon = Icon(LucideIcons.cloudCheck, size: 16, color: colors.textMuted);
-      label = t.sync.statusSynced;
-      foreground = colors.textMuted;
-    }
-
-    return MInkWell(
-      borderRadius: BorderRadius.circular(
-        MuiRadius.forHeight(theme.density.controlMd),
-      ),
-      backgroundColor: MColors.transparent,
-      hoverColor: colors.fill,
-      pressedColor: colors.fillHover,
-      onTap: () {
-        if (configured) {
-          const SyncLogRoute().push(context);
-        } else {
-          onConfigureSync?.call();
-        }
-      },
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: theme.density.controlMd),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 4,
-            children: [
-              icon,
-              Text(
-                label,
-                style: theme.typography.bodySmall.withColor(foreground),
-              ),
-            ],
-          ),
         ),
       ),
     );

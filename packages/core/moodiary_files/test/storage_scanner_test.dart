@@ -302,13 +302,14 @@ void main() {
   );
 
   test(
-    'backup workspaces survive scans and both cleanup modes until reset',
+    'protected workspaces survive scans and both cleanup modes until reset',
     () async {
       final protected = [
         'sync-media/a',
         'export/a',
         'import/a',
         'backup-import-123/a',
+        'external-open-work/notes.pdf',
         'moodiary-backup-20261028.zip',
       ];
       for (final name in protected) {
@@ -344,7 +345,7 @@ void main() {
           cachePath: '${root.path}/cache',
           protectWorkspaces: false,
         ),
-        35,
+        42,
       );
     },
   );

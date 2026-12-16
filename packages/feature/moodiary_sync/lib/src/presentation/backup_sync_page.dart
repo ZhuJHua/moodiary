@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
+import 'package:moodiary_components/desktop.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_router/moodiary_router.dart';
@@ -15,6 +16,8 @@ import 'package:moodiary_sync/src/presentation/widget/sync_labels.dart';
 import 'package:moodiary_sync/src/presentation/widget/user_key_tile.dart';
 import 'package:moodiary_sync/src/presentation/widget/webdav_form_sheet.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
+
+part 'desktop_backup_sync_page.dart';
 
 class BackupSyncPage extends StatelessWidget {
   const BackupSyncPage({super.key});

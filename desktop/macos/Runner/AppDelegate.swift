@@ -4,7 +4,7 @@ import FlutterMacOS
 private let kTitleBarHeight: CGFloat = 40.0
 
 @main
-class AppDelegate: FlutterAppDelegate, WindowHost {
+class AppDelegate: FlutterAppDelegate, WindowHost, MacExportHost {
   private var windowEvents: WindowEvents?
   private var sleepObservers: [NSObjectProtocol] = []
   private var trafficLightObservers: [NSObjectProtocol] = []
@@ -13,6 +13,7 @@ class AppDelegate: FlutterAppDelegate, WindowHost {
   func setupWindowBridge(window: MainFlutterWindow, messenger: FlutterBinaryMessenger) {
     guard windowEvents == nil else { return }
     windowEvents = WindowEvents(binaryMessenger: messenger)
+    MacExportHostSetup.setUp(binaryMessenger: messenger, api: self)
     WindowHostSetup.setUp(binaryMessenger: messenger, api: self)
 
     let workspaceCenter = NSWorkspace.shared.notificationCenter
@@ -44,6 +45,20 @@ class AppDelegate: FlutterAppDelegate, WindowHost {
     }
     dropView.autoresizingMask = [.width, .height]
     contentView.addSubview(dropView, positioned: .above, relativeTo: nil)
+  }
+
+  func publishExport(staged: String, destination: String) throws -> Bool {
+    if renamex_np(staged, destination, UInt32(RENAME_EXCL)) == 0 { return true }
+    let code = errno
+    if code == EEXIST { return false }
+    throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+  }
+
+  func replacementDirectory(destination: String) throws -> String {
+    try FileManager.default.url(
+      for: .itemReplacementDirectory, in: .userDomainMask,
+      appropriateFor: URL(fileURLWithPath: destination), create: true
+    ).path
   }
 
   func handle() throws -> Int64 {

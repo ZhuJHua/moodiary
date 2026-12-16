@@ -7,6 +7,8 @@ class ImageCardStyle {
   final double widthDp;
 
   final bool watermark;
+  final bool includeWeather;
+  final int? wordCount;
 
   final Color background;
   final Color text;
@@ -43,6 +45,8 @@ class ImageCardStyle {
     required this.brightness,
     required this.widthDp,
     required this.watermark,
+    this.includeWeather = true,
+    this.wordCount,
     required this.background,
     required this.text,
     required this.muted,
@@ -67,6 +71,8 @@ class ImageCardStyle {
     MuiThemeData theme, {
     required double widthDp,
     required bool watermark,
+    bool includeWeather = true,
+    int? wordCount,
   }) {
     final scheme = theme.colors;
     final typography = theme.typography;
@@ -89,6 +95,8 @@ class ImageCardStyle {
       brightness: theme.brightness,
       widthDp: widthDp,
       watermark: watermark,
+      includeWeather: includeWeather,
+      wordCount: wordCount,
       background: scheme.background,
       text: scheme.text,
       muted: scheme.textMuted,
@@ -129,11 +137,15 @@ class ImageCardStyle {
     required Brightness fallback,
     required double widthDp,
     required bool watermark,
+    bool includeWeather = true,
+    int? wordCount,
   }) {
     return ImageCardStyle.of(
       settings.exportTheme(brightness ?? fallback),
       widthDp: widthDp,
       watermark: watermark,
+      includeWeather: includeWeather,
+      wordCount: wordCount,
     );
   }
 

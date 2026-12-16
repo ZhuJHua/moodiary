@@ -334,7 +334,12 @@ class DiaryRepository {
     _events.add(DiaryUpdated(newDiary, fromSync: fromSync));
   }
 
-  Future<int> renameMedia(MediaType type, String fileName, String? name) async {
+  Future<int> renameMedia(
+    MediaType type,
+    String fileName,
+    String? name, {
+    Future<void> Function(Diary)? onWritten,
+  }) async {
     final trimmed = name?.trim();
     final value = trimmed == null || trimmed.isEmpty ? null : trimmed;
     final nodeType = type == .file ? 'attachment' : type.value;
@@ -371,6 +376,7 @@ class DiaryRepository {
     for (final diary in written) {
       _events.add(DiaryUpdated(diary));
     }
+    if (onWritten != null) await Future.wait(written.map(onWritten));
     return written.length;
   }
 
@@ -545,6 +551,7 @@ class DiaryRepository {
     String? categoryId,
     bool uncategorized = false,
     String? tagName,
+    String? placeId,
     int? offset,
     int? limit,
     DiarySort sort = .timeDesc,
@@ -571,6 +578,7 @@ class DiaryRepository {
       ..where(diary.show.equals(1))
       ..orderBy([for (final order in _diaryOrdering(sort)) order(diary)]);
     final filter = _homeFilter(categoryId, uncategorized, tagName);
+    if (placeId != null) query.where(diary.placeId.equals(placeId));
     if (filter != null) query.where(filter);
     if (limit != null) query.limit(limit, offset: offset);
     final rows = await query.get();
@@ -847,6 +855,14 @@ class DiaryRepository {
     for (final diary in diaries) {
       _events.add(DiaryUpdated(diary));
     }
+  }
+
+  Future<Set<String>> referencedPlaceIds() async {
+    final d = _db.diaries;
+    final query = _db.selectOnly(d, distinct: true)
+      ..addColumns([d.placeId])
+      ..where(d.placeId.isNotNull());
+    return {for (final row in await query.get()) row.read(d.placeId)!};
   }
 
   Future<Map<String, PlaceFootprint>> placeFootprints() async {

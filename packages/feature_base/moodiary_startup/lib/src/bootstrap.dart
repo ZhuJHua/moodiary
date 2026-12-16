@@ -29,6 +29,7 @@ Future<void> _platformDirectories(Ref ref) => PlatformService.get().init();
 Future<void> bootstrapPlatform(Ref ref) async {
   await ref.read(_platformDirectoriesProvider.future);
   await AppFiles.initCreateDir();
+  await AppFiles.sweepExternalCopies();
   FastImageRuntime.configure(
     imageDir: AppFiles.imageDir,
     thumbDir: AppFiles.imageThumbDir,

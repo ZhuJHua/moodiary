@@ -16,6 +16,25 @@ class ExitBarrier {
   GlobalKey<NavigatorState>? navigatorKey;
   Future<ExitDecision>? _pending;
 
+  final _writes = <Future<bool>>{};
+
+  /// Register before starting a write so close and session-end flushes wait
+  /// even when there is no longer a mounted editor.
+  Future<void> runWrite(Future<void> Function() write) async {
+    if (_pending != null || blocked.value) return;
+    final done = Completer<bool>();
+    _writes.add(done.future);
+    try {
+      await write();
+      done.complete(true);
+    } catch (_) {
+      done.complete(false);
+      rethrow;
+    } finally {
+      _writes.remove(done.future);
+    }
+  }
+
   bool _resetting = false;
 
   Future<void> runReset(Future<void> Function() reset) async {
@@ -27,10 +46,11 @@ class ExitBarrier {
     }
   }
 
+  bool Function()? cloudWriteInProgress;
   String? Function()? syncBackend;
   VoidCallback? stopSync;
   final _transfers =
-      <Object, (TransferKind, String? Function()?, VoidCallback?)>{};
+      <Object, (TransferKind, String? Function()?, TransferCancel?)>{};
   bool _hideOnly = false;
   bool _presenting = false;
   Route<dynamic>? _alert;
@@ -45,7 +65,7 @@ class ExitBarrier {
   VoidCallback register(
     TransferKind kind, {
     String? Function()? progress,
-    VoidCallback? cancel,
+    TransferCancel? cancel,
   }) {
     final key = Object();
     _transfers[key] = (kind, progress, cancel);
@@ -68,10 +88,9 @@ class ExitBarrier {
     try {
       // Only the bounded result can decide the exit. The underlying editor
       // keeps its normal save lifecycle if the user cancels after a timeout.
-      return await flush().timeout(
-        const Duration(seconds: 4),
-        onTimeout: () => false,
-      );
+      final results = await Future.wait([..._writes, flush()])
+          .timeout(const Duration(seconds: 4), onTimeout: () => [false]);
+      return !results.contains(false);
     } catch (error, stack) {
       logger.e('Window flush failed', error: error, stackTrace: stack);
       return false;
@@ -98,12 +117,18 @@ class ExitBarrier {
     try {
       if (!saved) tasks.add(const _Task(.edits));
       if (!_hideOnly) {
+        if (cloudWriteInProgress?.call() == true) {
+          blocked.value = false;
+          reveal();
+          return .cancel;
+        }
         if (syncBackend?.call() case final name?) tasks.add(_Task(.sync, name));
         for (final (kind, progress, _) in _transfers.values) {
           tasks.add(
             _Task(switch (kind) {
               .backup => .backup,
               .restore => .restore,
+              .markdownImport => .markdownImport,
               .export => .export,
               .send => .send,
               .receive => .receive,
@@ -150,16 +175,22 @@ class ExitBarrier {
       );
       _presenting = false;
       final discard = await result;
-      if (!discard || _resetting) return .cancel;
-      if (tasks.any((task) => task.kind == .sync)) stopSync?.call();
-      if (!_hideOnly) {
-        for (final (_, _, cancel) in _transfers.values.toList()) {
-          cancel?.call();
-        }
+      if (!discard || _resetting || cloudWriteInProgress?.call() == true) {
+        return .cancel;
       }
+      if (tasks.any((task) => task.kind == .sync)) stopSync?.call();
       blocked.value = true;
+      if (!_hideOnly) {
+        // Cancellation may unregister a transfer synchronously. Signal every
+        // owner before waiting for their staging handles to close.
+        await Future.wait<void>([
+          for (final (_, _, cancel) in _transfers.values.toList())
+            if (cancel != null) Future<void>.sync(cancel),
+        ]);
+      }
       return .discard;
     } catch (error, stack) {
+      blocked.value = false;
       logger.e('Exit confirmation failed', error: error, stackTrace: stack);
       return .cancel;
     } finally {
@@ -169,7 +200,16 @@ class ExitBarrier {
   }
 }
 
-enum _Kind { edits, sync, backup, restore, export, send, receive }
+enum _Kind {
+  edits,
+  sync,
+  backup,
+  restore,
+  export,
+  send,
+  receive,
+  markdownImport,
+}
 
 class _Task {
   const _Task(this.kind, [this.detail]);
@@ -180,6 +220,7 @@ class _Task {
     .sync => LucideIcons.cloud,
     .backup || .export => LucideIcons.fileOutput,
     .restore => LucideIcons.rotateCcw,
+    .markdownImport => LucideIcons.fileInput,
     .send || .receive => LucideIcons.radioTower,
   };
   String get title => switch (kind) {
@@ -188,6 +229,7 @@ class _Task {
     .backup => l10n.desktop.exitExport,
     .export => l10n.desktop.exportRunning,
     .restore => l10n.desktop.exitRestore,
+    .markdownImport => l10n.export.importTitle,
     .send || .receive => l10n.desktop.exitLan,
   };
   Widget row(BuildContext context) {
@@ -232,6 +274,7 @@ class _Task {
       .sync => l10n.desktop.exitSyncMessage,
       .backup || .export => l10n.desktop.exitExportMessage,
       .restore => l10n.desktop.exitRestoreMessage,
+      .markdownImport => l10n.desktop.exitMessage,
       .send || .receive => l10n.desktop.exitLanMessage,
     };
     return detail == null ? text : '$detail\n$text';

@@ -6,10 +6,42 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_sync/moodiary_sync.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
 void main() {
+  for (final mac in [false, true]) {
+    test('ordinary quit waits for protected cloud work (macOS $mac)', () async {
+      var quits = 0;
+      final guard = SyncOperationGuard();
+      addTearDown(guard.dispose);
+      final window = DesktopWindow(isMacOS: mac, quit: () => quits++)
+        ..onFlush = () async => true;
+      window.exitBarrier.cloudWriteInProgress = () => guard.isBusy;
+      final complete = Completer<void>();
+      final work = guard.tryRun(() async {
+        await complete.future;
+      });
+      Future<void> quit() async {
+        if (mac) {
+          if (await window.handleTerminateRequest() == AppExitResponse.exit) {
+            quits++;
+          }
+        } else {
+          await window.handleMainCloseRequest();
+        }
+      }
+
+      await quit();
+      expect(quits, 0);
+      expect(window.exitBarrier.blocked.value, isFalse);
+      complete.complete();
+      await work;
+      await quit();
+      expect(quits, 1);
+    });
+  }
   testWidgets('flush indicator waits 300 ms and leaves on completion', (
     tester,
   ) async {

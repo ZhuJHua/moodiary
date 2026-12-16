@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:moodiary_assistant/moodiary_assistant.dart';
 import 'package:moodiary_components/moodiary_components.dart';
@@ -5,10 +6,12 @@ import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_export/moodiary_export.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mcp/moodiary_mcp.dart';
-import 'package:moodiary_media/moodiary_media.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
 
+import '../window/desktop_window.dart';
+import '../window/image_transfer.dart';
+import '../window/window_events.g.dart';
 import 'about_settings.dart';
 import 'appearance_settings.dart';
 import 'diary_settings.dart';
@@ -22,10 +25,14 @@ class DesktopSettingsView extends StatefulWidget {
   const DesktopSettingsView({
     super.key,
     this.request,
+    this.importPath,
+    this.mediaRoutes = const [],
     this.biometricsSupported,
   });
 
   final ({String path, int sequence})? request;
+  final String? importPath;
+  final List<RouteBase> mediaRoutes;
   final bool? biometricsSupported;
 
   static const appearance = '/setting/appearance';
@@ -40,7 +47,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
       widget.request?.path ?? DesktopSettingsView.appearance;
 
   late final router = GoRouter(
-    initialLocation: _activePath,
+    initialLocation: _rootFor(_activePath),
     overridePlatformDefaultLocation: true,
     requestFocus: false,
     routes: [
@@ -88,15 +95,24 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
         path: EditorToolbarSettingRoute.path,
         builder: (_, _) => const DesktopEditorToolbarSettingsPage(),
       ),
-      ...syncRoutes(),
-      ...exportRoutes(),
+      ...desktopSyncRoutes(),
+      ...desktopExportRoutes(
+        files: DesktopExportFiles(
+          canDeliver: () => !desktopWindow.locked.value,
+          pickFolder: () async =>
+              (await FilePicker.pickDirectory())?.toFilePath(),
+          publish: WindowHost().publishExport,
+        ),
+        dropBuilder: (child, onFiles) =>
+            ImageDropRegion(onFiles: onFiles, child: child),
+      ),
       ...assistantRoutes(),
       ...mcpRoutes(),
       moodiaryRoute(
         path: ReminderRoute.path,
         builder: (_, _) => const DesktopReminderSettingsPage(),
       ),
-      ...mediaRoutes(),
+      ...widget.mediaRoutes,
       ...diaryRoutes(),
     ],
   );
@@ -122,12 +138,43 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
     return path;
   }
 
+  String _rootFor(String path) => switch (path) {
+    LanSendRoute.path ||
+    LanReceiveRoute.path ||
+    SyncLogRoute.path => BackupSyncRoute.path,
+    ImportMarkdownRoute.path => ExportRoute.path,
+    _ => path,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _pushRequestedChild();
+  }
+
+  void _pushRequestedChild() {
+    final path = _activePath;
+    if (path == _rootFor(path)) return;
+    final request = widget.request;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.request == request && _activePath == path) {
+        router.push(
+          path,
+          extra: path == ImportMarkdownRoute.path
+              ? ImportMarkdownRoute(filePath: widget.importPath).params
+              : null,
+        );
+      }
+    });
+  }
+
   @override
   void didUpdateWidget(DesktopSettingsView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.request != null && oldWidget.request != widget.request) {
       _activePath = widget.request!.path;
-      router.go(_activePath);
+      router.go(_rootFor(_activePath));
+      _pushRequestedChild();
     }
   }
 
@@ -186,6 +233,13 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
     );
     return CallbackShortcuts(
       bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (router.canPop()) {
+            router.pop();
+          } else {
+            Navigator.of(context).maybePop();
+          }
+        },
         if (context.theme.platform == TargetPlatform.macOS)
           const SingleActivator(LogicalKeyboardKey.bracketLeft, meta: true):
               _back
@@ -303,6 +357,8 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
     DiarySettingRoute.path,
     ReminderRoute.path,
     StorageRoute.path,
+    BackupSyncRoute.path,
+    ExportRoute.path,
     AboutRoute.path,
   }.contains(_categoryFor(_activePath));
 

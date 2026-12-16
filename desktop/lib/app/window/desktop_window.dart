@@ -50,8 +50,13 @@ class DesktopWindow implements WindowEvents {
   final VoidCallback? _hide;
   final VoidCallback? _quit;
   Window? _window;
+
+  bool get fullScreen => _window?.isFullScreen ?? false;
+
+  void setFullScreen(bool value) => _window?.isFullScreen = value;
   final maximized = ValueNotifier(false);
   final locked = ValueNotifier(false);
+  bool canDeliver() => !locked.value;
   final lockFromSleep = ValueNotifier(false);
   Future<bool> Function()? onFlush;
   late final exitBarrier = ExitBarrier(

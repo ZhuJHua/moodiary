@@ -1,12 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_components/desktop.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_theme/moodiary_theme.dart';
-import 'package:mui/mui.dart';
 import 'package:path/path.dart' as p;
+
+part 'desktop_pdf_font_page.dart';
 
 class PdfFontPage extends ConsumerStatefulWidget {
   final String selected;
@@ -34,6 +36,16 @@ class _PdfFontPageState extends ConsumerState<PdfFontPage> {
 
   Future<void> _load() async {
     final fonts = await widget.loadFonts();
+    if (widget is DesktopPdfFontPage) {
+      for (final font in fonts) {
+        if (font.fontFileName.toLowerCase().endsWith('.ttf')) {
+          await FontManager.loadFont(
+            fontName: font.fontFamily,
+            fontPath: AppFiles.getRealPath('font', font.fontFileName),
+          );
+        }
+      }
+    }
     if (!mounted) return;
     setState(() {
       _fonts = fonts;

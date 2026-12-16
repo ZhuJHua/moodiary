@@ -21,4 +21,17 @@ abstract class WindowEvents {
 @HostApi()
 abstract class WindowHost {
   int handle();
+
+  /// Move a staged file without replacement. False means the name is taken.
+  bool publishExport(String staged, String destination);
+}
+
+@HostApi()
+abstract class MacExportHost {
+  String replacementDirectory(String destination);
+}
+
+@HostApi()
+abstract class WindowsExportHost {
+  void commitExport(String staged, String destination);
 }

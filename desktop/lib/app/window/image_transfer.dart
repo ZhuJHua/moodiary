@@ -66,3 +66,13 @@ Future<bool> pasteDesktopImage({
     return false;
   }
 }
+
+bool copyDesktopImage(String path) {
+  final image = native.Image.fromFile(path);
+  if (image == null) return false;
+  try {
+    return native.Clipboard.instance.writeImage(image);
+  } finally {
+    image.dispose();
+  }
+}

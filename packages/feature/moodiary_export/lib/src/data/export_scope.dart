@@ -74,15 +74,16 @@ final class DateRangeScope extends ExportScope {
     DiaryRepository diaries,
     CategoryRepository categories,
   ) async {
-    final all = await diaries.getAllDiaries();
+    return _visibleSorted(filter(await diaries.getAllDiaries()).toList());
+  }
+
+  Iterable<Diary> filter(Iterable<Diary> diaries) {
     final start = DateTime(from.year, from.month, from.day);
     final end = DateTime(to.year, to.month, to.day, 23, 59, 59, 999);
-    return _visibleSorted(
-      all.where((d) {
-        final local = d.time.toLocal();
-        return !local.isBefore(start) && !local.isAfter(end);
-      }).toList(),
-    );
+    return diaries.where((d) {
+      final local = d.time.toLocal();
+      return !local.isBefore(start) && !local.isAfter(end);
+    });
   }
 
   @override

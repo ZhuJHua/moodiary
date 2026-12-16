@@ -51,6 +51,8 @@ template<class T> class ErrorOr {
  private:
   friend class WindowEvents;
   friend class WindowHost;
+  friend class MacExportHost;
+  friend class WindowsExportHost;
   ErrorOr() = default;
   T TakeValue() && { return std::get<T>(std::move(v_)); }
 
@@ -108,6 +110,10 @@ class WindowHost {
   WindowHost& operator=(const WindowHost&) = delete;
   virtual ~WindowHost() {}
   virtual ErrorOr<int64_t> Handle() = 0;
+  // Move a staged file without replacement. False means the name is taken.
+  virtual ErrorOr<bool> PublishExport(
+    const std::string& staged,
+    const std::string& destination) = 0;
 
   // The codec used by WindowHost.
   static const ::flutter::StandardMessageCodec& GetCodec();
@@ -123,6 +129,54 @@ class WindowHost {
   static ::flutter::EncodableValue WrapError(const FlutterError& error);
  protected:
   WindowHost() = default;
+};
+// Generated interface from Pigeon that represents a handler of messages from Flutter.
+class MacExportHost {
+ public:
+  MacExportHost(const MacExportHost&) = delete;
+  MacExportHost& operator=(const MacExportHost&) = delete;
+  virtual ~MacExportHost() {}
+  virtual ErrorOr<std::string> ReplacementDirectory(const std::string& destination) = 0;
+
+  // The codec used by MacExportHost.
+  static const ::flutter::StandardMessageCodec& GetCodec();
+  // Sets up an instance of `MacExportHost` to handle messages through the `binary_messenger`.
+  static void SetUp(
+    ::flutter::BinaryMessenger* binary_messenger,
+    MacExportHost* api);
+  static void SetUp(
+    ::flutter::BinaryMessenger* binary_messenger,
+    MacExportHost* api,
+    const std::string& message_channel_suffix);
+  static ::flutter::EncodableValue WrapError(std::string_view error_message);
+  static ::flutter::EncodableValue WrapError(const FlutterError& error);
+ protected:
+  MacExportHost() = default;
+};
+// Generated interface from Pigeon that represents a handler of messages from Flutter.
+class WindowsExportHost {
+ public:
+  WindowsExportHost(const WindowsExportHost&) = delete;
+  WindowsExportHost& operator=(const WindowsExportHost&) = delete;
+  virtual ~WindowsExportHost() {}
+  virtual std::optional<FlutterError> CommitExport(
+    const std::string& staged,
+    const std::string& destination) = 0;
+
+  // The codec used by WindowsExportHost.
+  static const ::flutter::StandardMessageCodec& GetCodec();
+  // Sets up an instance of `WindowsExportHost` to handle messages through the `binary_messenger`.
+  static void SetUp(
+    ::flutter::BinaryMessenger* binary_messenger,
+    WindowsExportHost* api);
+  static void SetUp(
+    ::flutter::BinaryMessenger* binary_messenger,
+    WindowsExportHost* api,
+    const std::string& message_channel_suffix);
+  static ::flutter::EncodableValue WrapError(std::string_view error_message);
+  static ::flutter::EncodableValue WrapError(const FlutterError& error);
+ protected:
+  WindowsExportHost() = default;
 };
 }  // namespace moodiary
 #endif  // PIGEON_WINDOW_EVENTS_G_H_

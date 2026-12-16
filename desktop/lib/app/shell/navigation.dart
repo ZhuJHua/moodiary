@@ -1,4 +1,6 @@
 import 'package:flutter/services.dart';
+import 'package:moodiary_diary/moodiary_diary.dart' show PlaceChangeGuard;
+import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
@@ -39,11 +41,28 @@ enum DesktopSection {
     LogicalKeyboardKey.digit4,
     LogicalKeyboardKey.digit5,
     LogicalKeyboardKey.digit6,
+    LogicalKeyboardKey.digit7,
+    LogicalKeyboardKey.digit8,
+    LogicalKeyboardKey.digit9,
   ];
 }
 
+enum DiaryCommand {
+  find,
+  replace,
+  image,
+  record,
+  link,
+  tags,
+  metadata,
+  copy,
+  export,
+  search,
+}
+
 class DesktopNavigation extends ChangeNotifier {
-  DesktopNavigation({this.onOpenSettings});
+  DesktopNavigation({this.onOpenSettings, this.onImportMarkdown});
+  final ValueChanged<String>? onImportMarkdown;
 
   final ValueChanged<String?>? onOpenSettings;
 
@@ -56,13 +75,55 @@ class DesktopNavigation extends ChangeNotifier {
   VoidCallback? clearSearch;
   int newDiary = 0;
   bool diariesEmpty = false;
+  ({MediaType type, String? diaryId, String? fileName, int sequence})?
+  mediaRequest;
+
+  void showMedia(MediaType type, String? diaryId, String? fileName) {
+    mediaRequest = (
+      type: type,
+      diaryId: diaryId,
+      fileName: fileName,
+      sequence: (mediaRequest?.sequence ?? 0) + 1,
+    );
+    if (section == .media && !results) {
+      notifyListeners();
+    } else {
+      select(.media);
+    }
+  }
+
+  bool mediaDetailsAvailable = false;
+
+  void setMediaDetailsAvailable(bool available) {
+    if (mediaDetailsAvailable == available) return;
+    mediaDetailsAvailable = available;
+    notifyListeners();
+  }
+
   bool hasSelectedDiary = false;
+
+  ValueChanged<DiaryCommand>? editorCommand;
+  bool Function()? hasTextSelection;
+  VoidCallback? recycleCurrent;
+  ValueChanged<String>? recycleEntry;
+  PlaceChangeGuard? guardPlaceChange;
+  VoidCallback? selectAllEntries;
+  VoidCallback? calendarToday;
 
   void select(DesktopSection value) {
     if (section == value && !results) return;
     results = false;
     clearSearch?.call();
     section = value;
+    notifyListeners();
+  }
+
+  final _findRequests = <DesktopSection, int>{};
+
+  int findRequest(DesktopSection section) => _findRequests[section] ?? 0;
+
+  void findInSection() {
+    _findRequests[section] = findRequest(section) + 1;
     notifyListeners();
   }
 
