@@ -204,6 +204,29 @@ void main() {
   });
 
   group('MAlert.prompt', () {
+    testWidgets('can preselect part of the initial text', (tester) async {
+      const range = TextSelection(baseOffset: 0, extentOffset: 4);
+      await tester.pumpWidget(
+        host((context) {
+          unawaited(
+            MAlert.prompt(
+              context,
+              title: 'Rename',
+              initialValue: 'file.pdf',
+              initialSelection: range,
+            ),
+          );
+        }),
+      );
+      await open(tester);
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .controller
+            .selection,
+        range,
+      );
+    });
     testWidgets('validates, trims, and preserves text on async submit error', (
       tester,
     ) async {

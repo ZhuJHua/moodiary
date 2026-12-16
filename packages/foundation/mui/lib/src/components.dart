@@ -75,5 +75,6 @@ export 'components/shell/nav_action.dart';
 export 'components/shell/navigation.dart';
 export 'components/shell/scaffold.dart';
 export 'components/shell/window_bar.dart';
+export 'components/shell/window_bar_status_button.dart';
 export 'components/text/selection_area.dart';
 export 'components/text/selection_menu.dart';

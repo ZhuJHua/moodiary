@@ -13,6 +13,7 @@ Future<List<T?>> _openSheet<T>(
   MuiDensity density = const MuiDensity.touch(),
   TargetPlatform? platform,
   double? sheetWidth,
+  double? sheetHeight,
   bool enableDrag = true,
   bool barrierDismissible = true,
   FakeViewPadding padding = FakeViewPadding.zero,
@@ -49,6 +50,7 @@ Future<List<T?>> _openSheet<T>(
                       : await MSheet.show<T>(
                           context,
                           width: sheetWidth,
+                          height: sheetHeight,
                           enableDrag: enableDrag,
                           barrierDismissible: barrierDismissible,
                           builder: builder ?? (_) => _defaultContent,
@@ -67,6 +69,100 @@ Future<List<T?>> _openSheet<T>(
 }
 
 void main() {
+  testWidgets('wide dialogs shrink inside the shell margins on resize', (
+    tester,
+  ) async {
+    await _openSheet<void>(
+      tester,
+      width: 1000,
+      density: const MuiDensity.pointer(),
+      sheetWidth: MSheet.wideWidth,
+      sheetHeight: 620,
+      builder: (_) => const MSheetScaffold<void>(
+        key: _panelKey,
+        title: 'Export',
+        icon: LucideIcons.file,
+        showCloseButton: true,
+        headerPadding: EdgeInsets.fromLTRB(20, 20, 20, 14),
+        bodyPadding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: SizedBox(height: 700, key: Key('split')),
+      ),
+    );
+    final panel = find.byKey(_panelKey);
+    expect(tester.getSize(panel), const Size(760, 620));
+    expect(tester.getSize(find.byKey(const Key('split'))).width, 728);
+    expect(
+      tester.getTopLeft(find.byIcon(LucideIcons.file)).dy,
+      tester.getTopLeft(panel).dy + 20,
+    );
+    tester.view.physicalSize = const Size(700, 500);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(panel), const Rect.fromLTWH(40, 24, 620, 452));
+    tester.view.physicalSize = const Size(390, 250);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(panel), const Rect.fromLTWH(28, 24, 334, 202));
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final slivers in [false, true]) {
+    testWidgets(
+      'folding keeps custom header and close insets (slivers: $slivers)',
+      (tester) async {
+        const body = SizedBox(height: 400);
+        await _openSheet<void>(
+          tester,
+          width: 1000,
+          density: const MuiDensity.pointer(),
+          sheetWidth: MSheet.wideWidth,
+          sheetHeight: 620,
+          builder: (_) => MSheetScaffold<void>(
+            key: _panelKey,
+            title: 'Export',
+            icon: LucideIcons.file,
+            showCloseButton: true,
+            headerPadding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
+            bodyPadding: EdgeInsets.zero,
+            slivers: slivers ? const [SliverToBoxAdapter(child: body)] : null,
+            child: slivers ? null : body,
+          ),
+        );
+        for (final height in [800.0, 250.0]) {
+          tester.view.physicalSize = Size(1000, height);
+          await tester.pumpAndSettle();
+          final panel = tester.getRect(find.byKey(_panelKey));
+          expect(
+            tester.getTopLeft(find.byIcon(LucideIcons.file)),
+            panel.topLeft + const Offset(20, 20),
+          );
+          expect(
+            tester.getCenter(find.byIcon(LucideIcons.x)),
+            panel.topRight + const Offset(-34, 36),
+          );
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+  }
+
+  testWidgets('touch ignores dialog dimensions and padding overrides', (
+    tester,
+  ) async {
+    await _openSheet<void>(
+      tester,
+      sheetWidth: MSheet.wideWidth,
+      sheetHeight: 620,
+      builder: (_) => const MSheetScaffold<void>(
+        bodyPadding: EdgeInsets.zero,
+        headerPadding: EdgeInsets.zero,
+        child: _defaultContent,
+      ),
+    );
+    expect(
+      tester.getRect(find.byKey(_panelKey)),
+      const Rect.fromLTWH(20, 540, 350, 240),
+    );
+  });
+
   testWidgets(
     'optional dialog controls flank pointer content and leave touch sheets unchanged',
     (tester) async {

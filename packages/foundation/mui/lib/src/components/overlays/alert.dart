@@ -154,6 +154,7 @@ abstract final class MAlert {
     required String title,
     String? message,
     String? initialValue,
+    TextSelection? initialSelection,
     String? hintText,
     String? confirmLabel,
     String? cancelLabel,
@@ -177,6 +178,7 @@ abstract final class MAlert {
         title: title,
         message: message,
         initialValue: initialValue,
+        initialSelection: initialSelection,
         hintText: hintText,
         confirmLabel: confirmLabel,
         cancelLabel: cancelLabel,
@@ -750,6 +752,7 @@ class _PromptBody extends StatefulWidget {
   final String title;
   final String? message;
   final String? initialValue;
+  final TextSelection? initialSelection;
   final String? hintText;
   final String? confirmLabel;
   final String? cancelLabel;
@@ -769,6 +772,7 @@ class _PromptBody extends StatefulWidget {
     required this.title,
     this.message,
     this.initialValue,
+    this.initialSelection,
     this.hintText,
     this.confirmLabel,
     this.cancelLabel,
@@ -790,9 +794,15 @@ class _PromptBody extends StatefulWidget {
 }
 
 class _PromptBodyState extends State<_PromptBody> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initialValue,
-  );
+  late final TextEditingController _controller =
+      TextEditingController.fromValue(
+        TextEditingValue(
+          text: widget.initialValue ?? '',
+          selection:
+              widget.initialSelection ??
+              const TextSelection.collapsed(offset: -1),
+        ),
+      );
   String? _error;
   bool _busy = false;
 

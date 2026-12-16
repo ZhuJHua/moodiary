@@ -300,6 +300,30 @@ void main() {
   });
 
   group('MSeekLine', () {
+    testWidgets('preview can lead playback without moving the played portion', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const MuiDensity.pointer(),
+        const SizedBox(
+          width: 200,
+          child: MSeekLine(
+            value: .1,
+            pressed: true,
+            labelFraction: .85,
+            label: '1:17',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getCenter(find.text('1:17')).dx,
+        greaterThan(tester.getCenter(find.byType(MSeekLine)).dx),
+      );
+      expect(tester.widget<MSeekLine>(find.byType(MSeekLine)).value, .1);
+    });
+
     testWidgets('shows time label only while pressed', (tester) async {
       Future<void> show(bool pressed) async {
         await _pump(
