@@ -205,6 +205,7 @@ extension on _GraphViewState {
                   selected: selected,
                   showLabels: _showLabels,
                   desktop: true,
+                  directionalHighlights: true,
                   onSelect: (i) {
                     if (i != null) select(i);
                   },

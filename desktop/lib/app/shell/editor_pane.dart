@@ -372,6 +372,9 @@ class _EditorPaneState extends ConsumerState<EditorPane> {
                       if (!fresh && !_writing(target)) {
                         return const SizedBox.shrink();
                       }
+                      if (ImageDropRegion.hoveringOf(context)) {
+                        return const SizedBox(height: 32);
+                      }
                       return SizedBox(
                         height: 32,
                         child: Padding(

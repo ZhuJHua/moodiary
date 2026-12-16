@@ -53,6 +53,7 @@ class GraphCanvas extends StatefulWidget {
   final ValueChanged<int?> onSelect;
   final bool showLabels;
   final bool desktop;
+  final bool directionalHighlights;
   final GraphCanvasController? controller;
 
   final List<EgoDirection?>? egoDirections;
@@ -68,10 +69,17 @@ class GraphCanvas extends StatefulWidget {
     required this.onSelect,
     this.showLabels = true,
     this.desktop = false,
+    this.directionalHighlights = false,
     this.controller,
     this.egoDirections,
     this.preferredExtent,
   });
+
+  @visibleForTesting
+  Color highlightedEdgeColor({required int source, required int focus}) {
+    if (!directionalHighlights) return scene.colors[source];
+    return source == focus ? palette.outgoing : palette.incoming;
+  }
 
   @override
   State<GraphCanvas> createState() => _GraphCanvasState();
@@ -203,6 +211,7 @@ class _GraphCanvasState extends State<GraphCanvas>
     if (sceneChanged ||
         old.selected != widget.selected ||
         old.palette != widget.palette ||
+        old.directionalHighlights != widget.directionalHighlights ||
         old.showLabels != widget.showLabels ||
         !identical(old.egoDirections, widget.egoDirections)) {
       _rebuildBuffers();
@@ -314,7 +323,7 @@ class _GraphCanvasState extends State<GraphCanvas>
       var width = widget.egoDirections != null ? 0.9 : GraphTuning.edgeWidth;
       if (sel != null) {
         if (a == sel || b == sel) {
-          base = scene.colors[a];
+          base = widget.highlightedEdgeColor(source: a, focus: sel);
           width = GraphTuning.edgeWidthHi;
         } else {
           base = palette.dimEdge(base);

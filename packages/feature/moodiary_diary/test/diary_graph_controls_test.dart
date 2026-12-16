@@ -79,6 +79,14 @@ void main() {
     GraphCanvas canvas() =>
         tester.widget<GraphCanvas>(find.byType(GraphCanvas));
     expect(canvas().selected, 0);
+    expect(
+      canvas().highlightedEdgeColor(source: 0, focus: 0),
+      canvas().palette.outgoing,
+    );
+    expect(
+      canvas().highlightedEdgeColor(source: 2, focus: 0),
+      canvas().palette.incoming,
+    );
     expect(find.text('Node 2'), findsOneWidget);
     await tester.sendEventToBinding(
       PointerScrollEvent(

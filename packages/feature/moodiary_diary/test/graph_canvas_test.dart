@@ -342,6 +342,43 @@ void main() {
   });
 
   group('GraphCanvas 绘制', () {
+    for (final brightness in Brightness.values) {
+      test(
+        'selected edge colors follow direction when enabled ($brightness)',
+        () {
+          final scene = _scene(
+            _graph(n: 3, edges: [(1, 0), (2, 1)]),
+            dark: brightness == Brightness.dark,
+          );
+          final colors = resolveColorScheme(brightness, MuiAccent.indigo);
+          final frame = GraphFrame();
+          addTearDown(frame.dispose);
+          GraphCanvas canvas({bool directional = false}) => GraphCanvas(
+            scene: scene,
+            frame: frame,
+            palette: .of(colors, edgeCount: scene.edgeCount),
+            selected: 1,
+            directionalHighlights: directional,
+            onSelect: (_) {},
+          );
+
+          final directed = canvas(directional: true);
+          expect(
+            directed.highlightedEdgeColor(source: 1, focus: 1),
+            colors.chartOutgoing,
+          );
+          expect(
+            directed.highlightedEdgeColor(source: 2, focus: 1),
+            colors.chartIncoming,
+          );
+          expect(
+            canvas().highlightedEdgeColor(source: 2, focus: 1),
+            scene.colors[2],
+          );
+        },
+      );
+    }
+
     testWidgets('总图：沉降中与落定后都能画，明暗两套', (tester) async {
       for (final dark in [false, true]) {
         final data = _graph(

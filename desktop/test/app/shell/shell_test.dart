@@ -1412,6 +1412,44 @@ void main() {
   }
 
   testWidgets(
+    'editor drag hides the footer until exit or drop without resizing',
+    (tester) async {
+      await mountWorkspace(tester);
+      await tester.tap(find.widgetWithIcon(MIconButton, LucideIcons.plus));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final footer = find.text(l10n.desktop.draftFooter);
+      final body = find.byType(EditorBody);
+      final bounds = tester.getRect(body);
+      final at = bounds.center;
+      const paths = ['notes.pdf'];
+      final controller = tester
+          .widget<EditorPane>(find.byType(EditorPane))
+          .controller;
+      final insert = controller.insertFile;
+      controller.insertFile = (_, _) async {};
+      expect(footer, findsOneWidget);
+      for (final drop in [false, true]) {
+        desktopWindow.dragEntered(at.dx, at.dy, paths);
+        await tester.pump();
+        expect(find.byType(MDropZone), findsOneWidget);
+        expect(footer, findsNothing);
+        expect(tester.getRect(body), bounds);
+        if (drop) {
+          desktopWindow.filesDropped(at.dx, at.dy, paths);
+        } else {
+          desktopWindow.dragExited();
+        }
+        await tester.pump();
+        expect(find.byType(MDropZone), findsNothing);
+        expect(footer, findsOneWidget);
+        expect(tester.getRect(body), bounds);
+      }
+      controller.insertFile = insert;
+    },
+  );
+
+  testWidgets(
     'native hover changes targets and import works over an open editor',
     (tester) async {
       await mountWorkspace(tester);

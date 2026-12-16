@@ -69,7 +69,19 @@ void dispatchFileDrop(Offset position, List<String> paths) {
   region?.onFiles?.call(paths);
 }
 
+class _DropHover extends InheritedWidget {
+  const _DropHover({required this.active, required super.child});
+
+  final bool active;
+
+  @override
+  bool updateShouldNotify(_DropHover oldWidget) => active != oldWidget.active;
+}
+
 class ImageDropRegion extends StatefulWidget {
+  static bool hoveringOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_DropHover>()?.active ?? false;
+
   const ImageDropRegion({
     super.key,
     required this.onFiles,
@@ -112,7 +124,7 @@ class _ImageDropRegionState extends State<ImageDropRegion> {
         : Stack(
             fit: StackFit.expand,
             children: [
-              widget.child,
+              _DropHover(active: _drag != null, child: widget.child),
               if (_drag case (final position, final paths))
                 Positioned.fill(
                   child: IgnorePointer(
