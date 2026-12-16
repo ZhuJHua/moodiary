@@ -34,7 +34,6 @@ Future<void> restoreBackup(
                 ? desktopFileSize(stat.size)
                 : "",
           ),
-    isDestructive: desktop,
     confirmLabel: l10n.export.restoreConfirmLabel,
   );
   if (!confirmed || !context.mounted) return;

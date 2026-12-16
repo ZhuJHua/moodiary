@@ -143,6 +143,7 @@
   "rowTag": "Tags",
   "rowMedia": "Media",
   "statusRunning": "Syncing",
+  "lanTransferEncrypted": "Transfers are encrypted end to end",
   "lanSendTitle": "Send over the local network",
   "lanSendIntro": "Only what the other device is missing gets sent. Changes merge by last-modified time, so sending twice never duplicates anything.",
   "lanNearbyDevices": "Nearby devices",

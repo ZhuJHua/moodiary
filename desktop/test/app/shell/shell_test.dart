@@ -1355,7 +1355,7 @@ void main() {
     }
 
     Future<void> showPlace(WidgetTester tester) async {
-      await tester.tap(find.widgetWithIcon(MIconButton, LucideIcons.bookOpen));
+      await tester.tap(find.text(l10n.desktop.showInDiaries));
       await tester.pumpAndSettle();
     }
 

@@ -16,8 +16,14 @@ class _DesktopLanSendPageState extends _LanSendPageState {
       footer: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
         child: Row(
-          mainAxisAlignment: .end,
           children: [
+            Expanded(
+              child: Text(
+                t.lanTransferEncrypted,
+                style: context.theme.typography.bodySmall.textMuted,
+              ),
+            ),
+            const SizedBox(width: 12),
             MButton(
               label: t.lanSendAction,
               onPressed: _running ? null : _send,

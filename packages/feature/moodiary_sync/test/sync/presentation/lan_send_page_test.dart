@@ -14,6 +14,30 @@ Widget _app(Widget home) {
 }
 
 void main() {
+  testWidgets('desktop send footer explains encryption beside Send', (
+    tester,
+  ) async {
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        child: TranslationProvider(
+          child: const MuiTestApp(
+            density: MuiDensity.pointer(),
+            home: DesktopLanSendPage(),
+          ),
+        ),
+      ),
+    );
+    final caption = find.text(l10n.sync.lanTransferEncrypted);
+    expect(
+      tester.getCenter(caption).dy,
+      tester.getCenter(find.text(l10n.sync.lanSendAction)).dy,
+    );
+    expect(tester.widget<Text>(caption).style!.fontSize, 12);
+  });
+
   testWidgets(
     'address restores the saved target and submits the trimmed edit',
     (tester) async {

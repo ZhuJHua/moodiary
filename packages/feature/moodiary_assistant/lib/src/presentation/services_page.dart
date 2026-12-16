@@ -195,7 +195,24 @@ class _ModelPickerSheet extends ConsumerStatefulWidget {
 
 class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
   String? _downloadingId;
-  double _progress = 0;
+  CancelToken? _cancel;
+  int _received = 0;
+  int _total = 0;
+
+  String _progressLabel(BuildContext context, EmbeddingModelSpec spec) {
+    final total = _total > 0 ? _total : spec.sizeBytes;
+    final percent = total > 0
+        ? (_received * 100 / total).clamp(0, 100).round()
+        : 0;
+    if (_total <= 0) {
+      return context.l10n.app.semanticDownloading(percent: percent);
+    }
+    return context.l10n.app.semanticDownloadProgress(
+      percent: percent,
+      received: (_received / (1024 * 1024)).round(),
+      total: (_total / (1024 * 1024)).round(),
+    );
+  }
 
   EmbeddingModelManager get _manager => widget.manager;
 
@@ -231,13 +248,12 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
     final downloading = _downloadingId == spec.id;
     final downloaded = _manager.isDownloaded(spec);
     final sizeMb = (spec.sizeBytes / (1024 * 1024)).round();
-    final subtitle = downloading
-        ? (_progress < 0
-              ? context.l10n.app.semanticVerifying
-              : context.l10n.app.semanticDownloading(
-                  percent: (_progress * 100).toStringAsFixed(0),
-                ))
-        : '$sizeMb MB · ${_descOf(context, spec)}';
+    final cancel = _cancel;
+    final subtitle = !downloading
+        ? '$sizeMb MB · ${_descOf(context, spec)}'
+        : cancel == null
+        ? context.l10n.app.semanticVerifying
+        : _progressLabel(context, spec);
     return MListTile(
       leading: Icon(
         isActive ? LucideIcons.circleCheck : LucideIcons.box,
@@ -245,7 +261,14 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
       ),
       title: spec.displayName,
       subtitle: subtitle,
-      trailing: downloading
+      trailing: downloading && cancel != null
+          ? MButton(
+              label: context.l10n.app.semanticCancelDownload,
+              variant: .danger,
+              size: .small,
+              onPressed: cancel.cancel,
+            )
+          : downloading
           ? const MSpinner()
           : (downloaded && !isActive)
           ? MIconButton(
@@ -279,27 +302,39 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
       confirmLabel: l10n.app.semanticEnableConfirm,
     );
     if (!confirmed || !mounted) return;
-    setState(() {
-      _downloadingId = spec.id;
-      _progress = 0;
-    });
+    final manager = _manager;
+    CancelToken? token;
     try {
       final index = ref.read(embedIndexServiceProvider);
-      if (!downloaded) {
-        await _manager.download(
+      if (!downloaded) token = await manager.createDownloadToken();
+      if (mounted) {
+        setState(() {
+          _downloadingId = spec.id;
+          _cancel = token;
+          _received = _total = 0;
+        });
+      }
+      if (token != null) {
+        await manager.download(
           spec,
+          cancel: token,
           onProgress: (received, total) {
             if (!mounted) return;
-            setState(() => _progress = total > 0 ? received / total : 0);
+            setState(() {
+              _received = received;
+              _total = total;
+            });
           },
         );
+        if (token.isCancelled()) return;
+        if (mounted) setState(() => _cancel = null);
       }
-      if (mounted) setState(() => _progress = -1);
-      await _manager.activate(spec);
+      await manager.activate(spec);
       unawaited(index.drain());
       toast.success(message: l10n.app.semanticEnabled);
       if (mounted) Navigator.of(context).pop();
     } catch (e, s) {
+      if (token?.isCancelled() ?? false) return;
       logger.e('activate embedding model failed', error: e, stackTrace: s);
       toast.error(
         message: e is HttpException
@@ -307,7 +342,13 @@ class _ModelPickerSheetState extends ConsumerState<_ModelPickerSheet> {
             : l10n.app.semanticEnableFailed,
       );
     } finally {
-      if (mounted) setState(() => _downloadingId = null);
+      token?.dispose();
+      if (mounted) {
+        setState(() {
+          _cancel = null;
+          _downloadingId = null;
+        });
+      }
     }
   }
 

@@ -121,6 +121,8 @@
   "semanticModelTitle": "Embedding model",
   "semanticStateOff": "Not enabled",
   "semanticDownloading": "Downloading {percent}%",
+  "semanticCancelDownload": "Cancel download",
+  "semanticDownloadProgress": "Downloading {percent}% · {received} / {total} MB",
   "semanticVerifying": "Verifying model…",
   "semanticEnableTitle": "Enable semantic search",
   "semanticEnableConfirm": "Download & enable",

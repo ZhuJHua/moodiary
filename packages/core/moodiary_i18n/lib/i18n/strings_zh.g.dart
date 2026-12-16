@@ -428,6 +428,12 @@ class Translations$app$zh {
 	/// zh: '下载中 {percent}%'
 	String semanticDownloading({required Object percent}) => '下载中 ${percent}%';
 
+	/// zh: '取消下载'
+	String get semanticCancelDownload => '取消下载';
+
+	/// zh: '下载中 {percent}% · {received} / {total} MB'
+	String semanticDownloadProgress({required Object percent, required Object received, required Object total}) => '下载中 ${percent}% · ${received} / ${total} MB';
+
 	/// zh: '校验模型中…'
 	String get semanticVerifying => '校验模型中…';
 
@@ -1292,8 +1298,8 @@ class Translations$assistant$zh {
 	/// zh: '例如 DeepSeek / 本地 Ollama'
 	String get modelProviderNameHint => '例如 DeepSeek / 本地 Ollama';
 
-	/// zh: 'baseUrl'
-	String get modelProviderBaseUrl => 'baseUrl';
+	/// zh: '接口地址'
+	String get modelProviderBaseUrl => '接口地址';
 
 	/// zh: '留空使用该协议官方端点'
 	String get modelProviderBaseUrlHint => '留空使用该协议官方端点';
@@ -5354,6 +5360,9 @@ class Translations$sync$zh {
 
 	/// zh: '正在同步'
 	String get statusRunning => '正在同步';
+
+	/// zh: '传输全程加密'
+	String get lanTransferEncrypted => '传输全程加密';
 
 	/// zh: '局域网发送'
 	String get lanSendTitle => '局域网发送';

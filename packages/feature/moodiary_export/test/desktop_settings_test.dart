@@ -827,6 +827,11 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     expect(find.text('diaries.zip'), findsOneWidget);
+    final confirm = tester.widget<MActionButton<bool>>(
+      find.widgetWithText(MActionButton<bool>, l10n.export.restoreConfirmLabel),
+    );
+    expect(confirm.action.isDestructive, isFalse);
+    expect(confirm.action.isPrimary, isTrue);
     expect(find.text(desktopFileSize(file.lengthSync())), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();

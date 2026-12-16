@@ -181,6 +181,8 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get semanticModelTitle => 'Embedding model';
 	@override String get semanticStateOff => 'Not enabled';
 	@override String semanticDownloading({required Object percent}) => 'Downloading ${percent}%';
+	@override String get semanticCancelDownload => 'Cancel download';
+	@override String semanticDownloadProgress({required Object percent, required Object received, required Object total}) => 'Downloading ${percent}% · ${received} / ${total} MB';
 	@override String get semanticVerifying => 'Verifying model…';
 	@override String get semanticEnableTitle => 'Enable semantic search';
 	@override String get semanticEnableConfirm => 'Download & enable';
@@ -475,7 +477,7 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get modelProviderEditNew => 'Add provider';
 	@override String get modelProviderEditEdit => 'Edit provider';
 	@override String get modelProviderNameHint => 'e.g. DeepSeek / local Ollama';
-	@override String get modelProviderBaseUrl => 'baseUrl';
+	@override String get modelProviderBaseUrl => 'Base URL';
 	@override String get modelProviderBaseUrlHint => 'Leave empty to use the official endpoint';
 	@override String get modelProviderApiKey => 'API Key';
 	@override String get modelProviderApiKeyHintSet => 'Configured, leave empty to keep unchanged';
@@ -1956,6 +1958,7 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get rowTag => 'Tags';
 	@override String get rowMedia => 'Media';
 	@override String get statusRunning => 'Syncing';
+	@override String get lanTransferEncrypted => 'Transfers are encrypted end to end';
 	@override String get lanSendTitle => 'Send over the local network';
 	@override String get lanSendIntro => 'Only what the other device is missing gets sent. Changes merge by last-modified time, so sending twice never duplicates anything.';
 	@override String get lanNearbyDevices => 'Nearby devices';

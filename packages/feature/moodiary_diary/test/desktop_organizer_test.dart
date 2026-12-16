@@ -357,7 +357,23 @@ void main() {
       expect(find.text('trip'), findsOneWidget);
       final delete = find.widgetWithIcon(MIconButton, LucideIcons.trash2);
       expect(tester.widget<MIconButton>(delete).onPressed, isNull);
-      await tester.tap(find.widgetWithIcon(MIconButton, LucideIcons.bookOpen));
+      final show = find.widgetWithText(MButton, l10n.desktop.showInDiaries);
+      final edit = find.widgetWithText(MButton, l10n.desktop.editPlace);
+      final headerMerge = find.widgetWithText(
+        MButton,
+        '${l10n.diary.placeMerge}…',
+      );
+      expect(tester.widget<MButton>(show).variant, MButtonVariant.plain);
+      expect(tester.widget<MButton>(edit).variant, MButtonVariant.tonal);
+      expect(tester.widget<MButton>(headerMerge).variant, MButtonVariant.tonal);
+      final xs = [
+        show,
+        edit,
+        headerMerge,
+        delete,
+      ].map((button) => tester.getCenter(button).dx).toList();
+      expect(xs, orderedEquals([...xs]..sort()));
+      await tester.tap(show);
       expect(
         container.read(homeDiaryFilterProvider),
         const DiaryFilter.place('a'),

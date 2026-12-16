@@ -360,6 +360,12 @@ class _DesktopPlaceState extends _OrganizerState<DesktopPlacePage> {
                                     ? []
                                     : [
                                         MButton(
+                                          label: t.desktop.showInDiaries,
+                                          variant: .plain,
+                                          onPressed: () =>
+                                              show(.place(active.id)),
+                                        ),
+                                        MButton(
                                           label: t.desktop.editPlace,
                                           variant: .tonal,
                                           onPressed: () => edit(active),
@@ -370,15 +376,6 @@ class _DesktopPlaceState extends _OrganizerState<DesktopPlacePage> {
                                           onPressed: all.length < 2
                                               ? null
                                               : () => begin(active),
-                                        ),
-                                        MIconButton(
-                                          icon: const Icon(
-                                            LucideIcons.bookOpen,
-                                            size: 16,
-                                          ),
-                                          tooltip: t.desktop.showInDiaries,
-                                          onPressed: () =>
-                                              show(.place(active.id)),
                                         ),
                                         MIconButton(
                                           icon: const Icon(
