@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:fast_crypto/fast_crypto.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_key_manager.dart'
@@ -254,7 +255,10 @@ void installPrimitives() {
       return dek;
     }
     if (base64Encode(key) != base64Encode(dek)) {
-      throw const SyncException('authentication failed');
+      throw const CryptoError(
+        kind: .authFailed,
+        message: 'authentication failed',
+      );
     }
     return _open(Uint8List.fromList([...Client.magic, ...data]));
   };

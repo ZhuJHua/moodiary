@@ -494,7 +494,9 @@ class ArchiveApplier {
             return;
           }
           final category = Category.fromJson(decoded);
-          if (category.id != id) {
+          if (category.id != id ||
+              !restoring &&
+                  category.lastModified.millisecondsSinceEpoch < remoteMs) {
             _reject(SyncKeys.categoryObjectPath(id));
             failed++;
             _logger.error(
@@ -550,7 +552,9 @@ class ArchiveApplier {
           }
           final decoded = await _decode(SyncKeys.tagObjectPath(id), bytes);
           final tag = Tag.fromJson(decoded as Map<String, dynamic>);
-          if (tag.id != id) {
+          if (tag.id != id ||
+              !restoring &&
+                  tag.lastModified.millisecondsSinceEpoch < remoteMs) {
             _reject(SyncKeys.tagObjectPath(id));
             failed++;
             _logger.error(
@@ -648,7 +652,9 @@ class ArchiveApplier {
             return;
           }
           final place = Place.fromJson(decoded);
-          if (place.id != id) {
+          if (place.id != id ||
+              !restoring &&
+                  place.lastModified.millisecondsSinceEpoch < remoteMs) {
             _reject(SyncKeys.placeObjectPath(id));
             failed++;
             _logger.error(
@@ -898,9 +904,16 @@ class ArchiveApplier {
 
       final remotePath = SyncKeys.mediaObjectPath(type, filename);
       final localPath = _mediaFiles.realPath(type, filename);
+      // Only attachments may legitimately be empty; an empty image, audio or
+      // video is a failed upload and must stay retryable.
+      final allowEmpty = type == MediaType.file.value;
       final int bytes;
       if (localPath != null && backend.supportsFileObjects) {
-        final size = await _downloadMediaByFile(remotePath, localPath);
+        final size = await _downloadMediaByFile(
+          remotePath,
+          localPath,
+          allowEmpty: allowEmpty,
+        );
         if (size == null) {
           if (confirmed) {
             throw SyncException(l10n.sync.errDecryptFailed);
@@ -915,7 +928,7 @@ class ArchiveApplier {
         bytes = size;
       } else {
         final encrypted = await backend.readObject(remotePath);
-        if (encrypted == null) {
+        if (encrypted == null || encrypted.isEmpty && !allowEmpty) {
           if (confirmed) {
             throw SyncException(l10n.sync.errDecryptFailed);
           }
@@ -954,10 +967,15 @@ class ArchiveApplier {
     }
   }
 
-  Future<int?> _downloadMediaByFile(String remotePath, String localPath) async {
+  Future<int?> _downloadMediaByFile(
+    String remotePath,
+    String localPath, {
+    required bool allowEmpty,
+  }) async {
     final temp = await _mediaTempFile('dec');
     try {
       if (!await backend.readObjectToFile(remotePath, temp.path)) return null;
+      if (!allowEmpty && await temp.length() == 0) return null;
 
       await File(localPath).parent.create(recursive: true);
       final part = File('$localPath.${uuidV7()}.part');

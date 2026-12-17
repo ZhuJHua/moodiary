@@ -60,6 +60,41 @@ void main() {
     );
   }
 
+  test('a slow renewal readback does not extend the lease past its TTL', () {
+    fakeAsync((async) {
+      final backend = FakeRemoteBackend();
+      final start = DateTime.timestamp();
+      RemoteLease.confirmationTime = () => start.add(async.elapsed);
+      var renewals = 0;
+      var delayNextRead = false;
+      Object? error;
+      RemoteLease.protect(backend, () async {
+        backend.beforeOp = (op, key) {
+          if (key == SyncKeys.lockPath && op == 'write') {
+            renewals++;
+            delayNextRead = true;
+          }
+        };
+        backend.beforeRead = (key) async {
+          if (key != SyncKeys.lockPath || !delayNextRead) return;
+          delayNextRead = false;
+          await Future<void>.delayed(
+            renewals == 1
+                ? const Duration(seconds: 130)
+                : const Duration(hours: 1),
+          );
+        };
+        await Future<void>.delayed(const Duration(seconds: 345));
+        RemoteLease.check();
+      }, logger: logger).catchError((Object e) {
+        error = e;
+      });
+      async.elapse(const Duration(hours: 2));
+      expect(renewals, 2);
+      expect(error, isA<SyncException>());
+    });
+  });
+
   test('acquires the lock, runs body, then releases it', () {
     fakeAsync((async) {
       final backend = FakeRemoteBackend();

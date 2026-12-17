@@ -233,8 +233,11 @@ abstract final class CloudStateClassifier {
       raw = await source(local, SyncKeys.manifestPath, bytes);
     } on CryptoError catch (e) {
       if (e.kind == .io || e.kind == .invalidInput) rethrow;
+      // V1 frames carry no key id, so a failed tag usually means another key.
       return result(
-        e.kind == .keyIdMismatch ? CloudKind.conflict : CloudKind.corrupt,
+        e.kind == .keyIdMismatch || v1 && e.kind == .authFailed
+            ? CloudKind.conflict
+            : CloudKind.corrupt,
       );
     } catch (_) {
       return result(v1 ? CloudKind.conflict : CloudKind.corrupt);

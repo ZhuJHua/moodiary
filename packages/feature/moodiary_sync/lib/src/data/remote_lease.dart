@@ -148,6 +148,8 @@ class RemoteLease {
     try {
       renewTimer = .periodic(renewInterval, (_) {
         if (!stillHeld() || pendingRenew != null) return;
+        // The remote TTL runs from the renewal payload, not from its readback.
+        final started = confirmationTime();
         pendingRenew =
             runZoned(
                   () => _renew(backend, owner, log, stillHeld),
@@ -155,7 +157,7 @@ class RemoteLease {
                 )
                 .then((kept) {
                   if (!stillHeld()) return;
-                  if (kept == true) confirmed = confirmationTime();
+                  if (kept == true) confirmed = started;
                   if (kept == false) {
                     held = false;
                     renewTimer?.cancel();

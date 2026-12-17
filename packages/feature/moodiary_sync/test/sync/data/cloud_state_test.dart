@@ -205,6 +205,14 @@ void main() {
       .conflict,
       .locked,
     );
+    store.objects
+      ..clear()
+      ..[mf] = v1(old)
+      ..[keys] = legacy.keyBytes;
+    expect(
+      (await CloudStateClassifier.read(store, cipher: foreign)).kind,
+      CloudKind.conflict,
+    );
     for (final kind in [
       CloudKind.enable,
       CloudKind.disable,

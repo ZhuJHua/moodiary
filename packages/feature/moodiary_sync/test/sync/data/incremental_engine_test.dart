@@ -1185,6 +1185,37 @@ void main() {
       registry.setEditing('x', editing: false, token: 1);
     },
   );
+  test('an older category copy cannot override the manifest version', () async {
+    final store = FakeRemoteBackend();
+    await seedRemote(store, cats: [buildCategory(id: 'c', modifiedMs: 300)]);
+    store.objects[SyncKeys.categoryObjectPath('c')] = jsonBytes(
+      buildCategory(id: 'c', modifiedMs: 100, name: 'old').toJson(),
+    );
+    final local = FakeCategoryStore([
+      buildCategory(id: 'c', modifiedMs: 200, name: 'local'),
+    ]);
+    final report = await engineOn(store, categories: local).pull();
+    expect(report.failed, 1);
+    expect(local.categories['c']!.categoryName, 'local');
+  });
+  test(
+    'an empty plaintext image stays missing so a later pull retries',
+    () async {
+      final store = FakeRemoteBackend();
+      await seedRemote(
+        store,
+        diaries: [
+          buildDiary(id: 'x', modifiedMs: 300, images: ['x.jpg']),
+        ],
+        media: FakeMediaFiles()..put('image', 'x.jpg', [1, 2]),
+      );
+      store.objects['media/image/x.jpg'] = Uint8List(0);
+      final media = FakeMediaFiles();
+      final report = await engineOn(store, media: media).pull();
+      expect(report.failed, 1);
+      expect(await media.exists('image', 'x.jpg'), isFalse);
+    },
+  );
   for (final scenario in ['optional', 'confirmed', 'empty ciphertext']) {
     test('encrypted media response: $scenario', () async {
       final store = FakeRemoteBackend();
@@ -1217,37 +1248,34 @@ void main() {
       expect(store.opCount('read', 'media/file/x.txt'), 1);
     });
   }
-  test(
-    'a queued renewal cannot issue a PUT after its confirmation expires',
-    () {
-      fakeAsync((async) {
-        final store = FakeRemoteBackend();
-        final release = Completer<void>();
-        store.beforeRead = (key) async {
-          if (key == SyncKeys.manifestPath) await release.future;
-        };
-        final start = DateTime.timestamp();
-        RemoteLease.confirmationTime = () => start.add(async.elapsed);
-        Object? error;
-        engineOn(store, concurrency: 1).pull().then<void>(
-          (_) {},
-          onError: (Object e) {
-            error = e;
-          },
-        );
-        async.elapse(const Duration(seconds: 1));
-        expect(store.opCount('read', SyncKeys.manifestPath), 1);
-        final writes = store.opCount('write', SyncKeys.lockPath);
-        final reads = store.opCount('read', SyncKeys.lockPath);
-        async.elapse(RemoteLease.ttl);
-        expect(store.opCount('read', SyncKeys.lockPath), greaterThan(reads));
-        release.complete();
-        async.flushMicrotasks();
-        expect(store.opCount('write', SyncKeys.lockPath), writes);
-        expect(error, isA<SyncException>());
-      });
-    },
-  );
+  test('lease renewal is not queued behind transfers that hold every slot', () {
+    fakeAsync((async) {
+      final store = FakeRemoteBackend();
+      final release = Completer<void>();
+      store.beforeRead = (key) async {
+        if (key == SyncKeys.manifestPath) await release.future;
+      };
+      final start = DateTime.timestamp();
+      RemoteLease.confirmationTime = () => start.add(async.elapsed);
+      Object? error;
+      engineOn(store, concurrency: 1).pull().then<void>(
+        (_) {},
+        onError: (Object e) {
+          error = e;
+        },
+      );
+      async.elapse(const Duration(seconds: 1));
+      expect(store.opCount('read', SyncKeys.manifestPath), 1);
+      final writes = store.opCount('write', SyncKeys.lockPath);
+      final reads = store.opCount('read', SyncKeys.lockPath);
+      async.elapse(RemoteLease.ttl);
+      expect(store.opCount('read', SyncKeys.lockPath), greaterThan(reads));
+      expect(store.opCount('write', SyncKeys.lockPath), greaterThan(writes));
+      release.complete();
+      async.elapse(const Duration(seconds: 1));
+      expect(error, isNull);
+    });
+  });
   test(
     'editing defers a cloud update and allows a full retry on release',
     () async {

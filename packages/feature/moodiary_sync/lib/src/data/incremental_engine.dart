@@ -998,7 +998,9 @@ class _GatedBackend implements RemoteObjectStore {
 
   @override
   Future<void> writeObject(String key, Uint8List bytes) =>
-      _run(() => _inner.writeObject(key, bytes));
+      key == SyncKeys.lockPath
+      ? _inner.writeObject(key, bytes)
+      : _run(() => _inner.writeObject(key, bytes));
 
   @override
   bool get supportsFileObjects => _inner.supportsFileObjects;
