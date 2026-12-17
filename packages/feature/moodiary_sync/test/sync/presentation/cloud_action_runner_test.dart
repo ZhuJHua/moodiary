@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,9 +12,11 @@ import 'package:moodiary_sync/src/data/cloud_state.dart';
 import 'package:moodiary_sync/src/data/codec.dart';
 import 'package:moodiary_sync/src/data/model/manifest.dart';
 import 'package:moodiary_sync/src/data/sync_key_manager.dart';
+import 'package:moodiary_sync/src/data/sync_keyfile.dart';
 import 'package:moodiary_sync/src/presentation/widget/cloud_action_runner.dart';
 import 'package:moodiary_sync/src/presentation/widget/cloud_status_card.dart';
-import 'package:moodiary_sync/src/presentation/widget/user_key_tile.dart';
+import 'package:moodiary_sync/src/presentation/widget/encryption_section.dart';
+import 'package:moodiary_sync/src/presentation/widget/user_key_change_flow.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
@@ -40,18 +43,19 @@ void main() {
 
   Future<void> mount(
     WidgetTester tester, {
-    Widget child = const SizedBox(),
+    Widget child = const SliverToBoxAdapter(),
     CloudState? status,
   }) async {
     navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       ProviderScope(
+        retry: (_, _) => null,
         overrides: [
           activeSyncBackendProvider.overrideWithValue(backend),
           syncLoggerProvider.overrideWithValue(env.logger),
           syncOperationGuardProvider.overrideWithValue(env.guard),
           if (status != null)
-            cloudStatusProvider.overrideWith((_) async => status),
+            cloudStatusProvider.overrideWithBuild((_, _) => status),
         ],
         child: TranslationProvider(
           child: MuiTestApp(
@@ -62,7 +66,7 @@ void main() {
               builder: (ctx, r, _) {
                 context = ctx;
                 ref = r;
-                return Center(child: child);
+                return CustomScrollView(slivers: [child]);
               },
             ),
           ),
@@ -83,60 +87,316 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final (kind, hasDek) in [
-    (CloudKind.legacy, true),
-    (CloudKind.conflict, true),
-    (CloudKind.locked, false),
-    (CloudKind.wipe, false),
-    (CloudKind.downgrade, true),
-    (CloudKind.recovery, false),
-    (CloudKind.update, false),
-  ]) {
-    testWidgets('cloud card offers the actions for ${kind.name}', (
-      tester,
-    ) async {
-      if (hasDek) await installTestKey(local);
-      final manifest = SyncManifest.empty();
-      manifest.entries['d:a'] = const ManifestEntry(
-        timeMs: 1,
-        media: ['a', 'b'],
-      );
-      manifest.entries['d:b'] = const ManifestEntry(timeMs: 2, deleted: true);
-      final state = CloudState(
-        kind,
-        null,
-        null,
-        null,
-        manifest: manifest,
-        remaining: 7,
-      );
-      await mount(tester, child: const CloudStatusCard(), status: state);
-      expect(find.text(state.message), findsOneWidget);
-      final labels = <CloudAction, String>{
-        .unlock: hasDek ? l10n.sync.cloudAdopt : l10n.sync.keyUnlockAction,
-        .upgrade: l10n.sync.cloudStart,
-        .reset: kind == .wipe ? l10n.sync.cloudRetry : l10n.sync.keyResetAction,
-        .enable: l10n.sync.keyRemoteDecryptedEncrypt,
-        .turnOffLocal: l10n.sync.keyRemoteDecryptedTurnOff,
-      };
-      final buttons = tester.widgetList<MButton>(find.byType(MButton));
-      expect(
-        buttons.map((b) => b.label),
-        unorderedEquals(
-          actionsFor(state, hasDek: hasDek).map((a) => labels[a]),
-        ),
-      );
-      if (kind == .legacy) {
-        await tap(tester, l10n.sync.cloudStart);
-        expect(
-          find.textContaining(l10n.sync.cloudGuide(count: 3)),
-          findsOneWidget,
+  for (final (kind, hasDek, level, expected)
+      in <(CloudKind, bool, MCalloutLevel, CloudAction?)>[
+        (.conflict, true, .error, .unlock),
+        (.locked, false, .warning, .unlock),
+        (.missingKey, false, .error, .reset),
+        (.downgrade, true, .warning, .enable),
+        (.ambiguous, true, .warning, .enable),
+        (.ambiguous, false, .warning, .unlock),
+        (.enable, true, .warning, .enable),
+        (.enable, false, .warning, .unlock),
+        (.disable, true, .warning, .disable),
+        (.disable, false, .warning, .unlock),
+        (.legacy, true, .info, .upgrade),
+        (.legacy, false, .info, .unlock),
+        (.legacy, false, .error, .reset),
+        (.upgrade, true, .warning, .upgrade),
+        (.upgrade, false, .error, .reset),
+        (.wipe, false, .warning, .reset),
+        (.lostIndex, false, .error, .reset),
+        (.invalidState, false, .error, .reset),
+        (.corrupt, false, .error, .reset),
+        (.update, false, .warning, null),
+        (.recovery, false, .warning, null),
+        (.empty, true, .info, .publishWrapper),
+      ]) {
+    testWidgets(
+      'callout for ${kind.name}, local key $hasDek, action $expected',
+      (tester) async {
+        if (hasDek) await installTestKey(local);
+        final state = CloudState(
+          kind,
+          null,
+          null,
+          kind == .legacy && expected == .unlock
+              ? const SyncKeyfile(
+                  kdfMemoryKiB: 8,
+                  kdfIterations: 1,
+                  kdfParallelism: 1,
+                  saltB64: '',
+                  wrappedDekB64: '',
+                )
+              : null,
+          remaining: 7,
+          needsLocalPassword: kind == .empty,
         );
-        await tap(tester, l10n.sync.cloudLater);
-        expect(backend.ops, isEmpty);
-      }
+        await mount(tester, child: const CloudStatusCard(), status: state);
+        final callout = tester.widget<MCallout>(find.byType(MCallout));
+        expect(callout.level, level);
+        final actions = actionsFor(state, hasDek: hasDek);
+        expect(actions, expected == null ? isEmpty : contains(expected));
+        final label = switch (expected) {
+          null => null,
+          .unlock => l10n.sync.keyGuardConfirm,
+          .upgrade when kind == .legacy => l10n.sync.cloudUpgradeAction,
+          .enable when kind == .downgrade || kind == .ambiguous =>
+            l10n.sync.cloudResolve,
+          .reset => kind == .wipe ? l10n.common.retry : l10n.sync.cloudReset,
+          .publishWrapper => l10n.sync.cloudSet,
+          _ => l10n.sync.keyContinue,
+        };
+        expect(callout.actionLabel, label);
+        expect(find.byType(MButton), findsNWidgets(label == null ? 0 : 1));
+        if (kind == .wipe) {
+          expect(callout.message, l10n.sync.cloudWipeRemaining(count: 7));
+          await tap(tester, l10n.common.retry);
+          expect(find.text(l10n.sync.keyResetTitle), findsOneWidget);
+          await tap(tester, l10n.common.cancel);
+        }
+        if (label == l10n.sync.cloudResolve) {
+          await tap(tester, label!);
+          final downgrade = kind == .downgrade;
+          expect(
+            actions,
+            unorderedEquals([
+              CloudAction.enable,
+              downgrade ? CloudAction.turnOffLocal : CloudAction.disable,
+            ]),
+          );
+          expect(
+            find.text(
+              downgrade
+                  ? l10n.sync.keyRemoteDecryptedTurnOff
+                  : l10n.sync.cloudFinishDisable,
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.text(
+              downgrade
+                  ? l10n.sync.keyRemoteDecryptedEncrypt
+                  : l10n.sync.cloudResumeEnable,
+            ),
+            findsOneWidget,
+          );
+          navigator.currentState!.pop();
+          await tester.pumpAndSettle();
+        }
+      },
+    );
+  }
+
+  testWidgets('legacy upgrade explains the file count before starting', (
+    tester,
+  ) async {
+    await installTestKey(local);
+    final manifest = SyncManifest.empty();
+    manifest.entries['d:a'] = const ManifestEntry(timeMs: 1, media: ['a', 'b']);
+    manifest.entries['d:b'] = const ManifestEntry(timeMs: 2, deleted: true);
+    await mount(
+      tester,
+      child: const CloudStatusCard(),
+      status: CloudState(.legacy, null, null, null, manifest: manifest),
+    );
+    await tap(tester, l10n.sync.cloudUpgradeAction);
+    expect(find.text(l10n.sync.cloudUpgradeIntro), findsOneWidget);
+    expect(
+      find.text('${l10n.sync.cloudGuide(count: 3)}\n\n${l10n.sync.cloudOther}'),
+      findsOneWidget,
+    );
+    await tap(tester, l10n.sync.cloudLater);
+    expect(backend.ops, isEmpty);
+  });
+
+  testWidgets('resume upgrade starts progress without an intro', (
+    tester,
+  ) async {
+    await installTestKey(local);
+    await mount(
+      tester,
+      child: const CloudStatusCard(),
+      status: const CloudState(.upgrade, null, null, null),
+    );
+    final blocked = Completer<void>();
+    backend.beforeRead = (_) => blocked.future;
+    await tester.tap(find.text(l10n.sync.keyContinue));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(l10n.sync.cloudUpgradeIntro), findsNothing);
+    expect(find.byType(MProgressBar), findsOneWidget);
+    blocked.complete();
+    await tester.pumpAndSettle();
+    expect(env.guard.isBusy, isFalse);
+  });
+
+  for (final kind in [CloudKind.encrypted, CloudKind.plain, CloudKind.locked]) {
+    testWidgets('encryption rows for ${kind.name}', (tester) async {
+      final encrypted = kind == .encrypted;
+      final file = encrypted ? await installTestKey(local) : null;
+      await mount(
+        tester,
+        child: const EncryptionSection(),
+        status: CloudState(kind, null, null, file),
+      );
+      final toggle = tester.widget<MSwitch>(find.byType(MSwitch));
+      expect(toggle.value, encrypted);
+      expect(toggle.onChanged, kind == .locked ? isNull : isNotNull);
+      expect(
+        find.text(l10n.sync.keyChangeAction),
+        encrypted ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text(l10n.sync.keyResetAction),
+        kind == .plain ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.text(switch (kind) {
+          .encrypted => l10n.sync.encrypted,
+          .plain => l10n.sync.notEncrypted,
+          _ => l10n.sync.cloudNeedsAction,
+        }),
+        findsOneWidget,
+      );
     });
   }
+
+  testWidgets(
+    'busy keeps the callout and disables key operations without reading again',
+    (tester) async {
+      await SyncKeyManager.storeDek(local);
+      await mount(
+        tester,
+        child: const SliverMainAxisGroup(
+          slivers: [CloudStatusCard(), EncryptionSection()],
+        ),
+      );
+      expect(find.text(l10n.sync.cloudWrap), findsOneWidget);
+      final state = ref.read(cloudStatusProvider).value;
+      backend.ops.clear();
+      final operation = env.guard.tryAcquire()!;
+      await tester.pump();
+      await tester.pump();
+      expect(ref.read(cloudStatusProvider).value, same(state));
+      expect(find.text(l10n.sync.cloudWrap), findsOneWidget);
+      expect(find.text(l10n.sync.cloudBusy), findsOneWidget);
+      expect(tester.widget<MSwitch>(find.byType(MSwitch)).busy, isTrue);
+      expect(find.text(l10n.sync.keyResetAction), findsNothing);
+      expect(backend.ops, isEmpty);
+      operation.release();
+      await tester.pumpAndSettle();
+      expect(backend.ops, isNotEmpty);
+      expect(find.text(l10n.sync.keyResetAction), findsOneWidget);
+    },
+  );
+
+  Future<void> enterPasswords(
+    WidgetTester tester,
+    String password,
+    String confirm,
+  ) async {
+    final inputs = find.byType(EditableText);
+    await tester.enterText(inputs.first, password);
+    await tester.enterText(inputs.last, confirm);
+  }
+
+  testWidgets('password sheet validates trimmed fields before saving', (
+    tester,
+  ) async {
+    await mount(tester);
+    final password = promptLocalPassword(context, change: true);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.sync.cloudPassword), findsOneWidget);
+    await tap(tester, l10n.common.save);
+    expect(find.text(l10n.sync.keyNeedPassword), findsOneWidget);
+    await enterPasswords(tester, ' secret ', 'other');
+    await tap(tester, l10n.common.save);
+    expect(find.text(l10n.sync.keyMismatch), findsOneWidget);
+    expect(find.text(l10n.sync.keyNeedPassword), findsNothing);
+    await tester.enterText(find.byType(EditableText).last, 'secret');
+    await tap(tester, l10n.common.save);
+    expect(await password, 'secret');
+  });
+
+  for (final hasDek in [true, false]) {
+    testWidgets('reset defaults and rotation, local key $hasDek', (
+      tester,
+    ) async {
+      await mount(tester);
+      final result = promptCloudReset(
+        context,
+        hasDek: hasDek,
+        keepNeedsPassword: false,
+        warnRotation: true,
+      );
+      await tester.pumpAndSettle();
+      final group = tester.widget<RadioGroup<ResetKey>>(
+        find.byType(RadioGroup<ResetKey>),
+      );
+      expect(group.groupValue, hasDek ? ResetKey.keep : ResetKey.rotate);
+      if (hasDek) {
+        expect(find.byType(MField), findsNothing);
+        expect(find.text(l10n.sync.cloudRotateWarning), findsNothing);
+        await tap(tester, l10n.sync.cloudRotate);
+      } else {
+        expect(find.text(l10n.sync.cloudLocal), findsNothing);
+      }
+      expect(find.byType(MField), findsNWidgets(2));
+      expect(find.text(l10n.sync.cloudRotateWarning), findsOneWidget);
+      final sheet = tester.widget<MSheetScaffold<CloudResetChoice>>(
+        find.byType(MSheetScaffold<CloudResetChoice>),
+      );
+      expect(sheet.isDestructive, isTrue);
+      expect(sheet.actions.last.isDestructive, isTrue);
+      await enterPasswords(tester, ' abc ', 'abc');
+      await tap(tester, l10n.sync.keyResetConfirm);
+      expect(await result, (key: ResetKey.rotate, password: 'abc'));
+    });
+  }
+
+  testWidgets('keep without a wrapper asks for a password, plain discards it', (
+    tester,
+  ) async {
+    await mount(tester);
+    final result = promptCloudReset(
+      context,
+      hasDek: true,
+      keepNeedsPassword: true,
+      warnRotation: false,
+    );
+    await tester.pumpAndSettle();
+    await enterPasswords(tester, 'a', 'b');
+    await tap(tester, l10n.sync.keyResetConfirm);
+    expect(find.text(l10n.sync.keyMismatch), findsOneWidget);
+    await tap(tester, l10n.sync.cloudResetPlain);
+    expect(find.byType(MField), findsNothing);
+    await tap(tester, l10n.sync.keyResetConfirm);
+    expect(await result, (key: ResetKey.plain, password: null));
+  });
+
+  testWidgets('wrong password stays inline and unlock can be retried', (
+    tester,
+  ) async {
+    final file = await SyncKeyManager.wrapDek(
+      dek: local,
+      passphrase: 'password',
+    );
+    backend.objects[SyncKeys.keysPath] = file.toBytes();
+    await mount(tester, child: const CloudStatusCard());
+    await tap(tester, l10n.sync.keyGuardConfirm);
+    await tester.enterText(find.byType(EditableText), 'passwore');
+    await tap(tester, l10n.sync.keyGuardConfirm);
+    expect(
+      tester.widget<MField>(find.byType(MField)).errorText,
+      l10n.sync.errWrongKeyPassword,
+    );
+    expect(env.guard.isBusy, isTrue);
+    await submit(tester);
+    expect(find.byType(MField), findsNothing);
+    expect(await SyncKeyManager.loadDek(), local);
+    expect(env.guard.isBusy, isFalse);
+  });
 
   for (final action in [CloudAction.disable, CloudAction.reset]) {
     testWidgets(
@@ -205,7 +465,7 @@ void main() {
     backend.objects[SyncKeys.manifestPath] = await SyncCipher.withKey(other)
         .encode(SyncKeys.manifestPath, SyncManifest.empty().toJson());
     await mount(tester, child: const CloudStatusCard());
-    await tap(tester, l10n.sync.cloudAdopt);
+    await tap(tester, l10n.sync.keyGuardConfirm);
     final reads = backend.opCount('read');
     await submit(tester);
     expect(backend.opCount('read'), greaterThan(reads));
@@ -219,26 +479,28 @@ void main() {
     expect(env.guard.isBusy, isFalse);
   });
 
-  testWidgets('enable through key management leaves no key on lease failure', (
+  testWidgets('enabling encryption leaves no key on lease failure', (
     tester,
   ) async {
-    await mount(tester, child: const UserKeyTile());
-    await tester.tap(find.byType(MIconButton));
-    await tester.pumpAndSettle();
-    expect(find.text(l10n.sync.cloudRotate), findsNothing);
-    expect(find.text(l10n.sync.keyTurnOff), findsNothing);
-    await tap(tester, l10n.sync.keyEnableAction);
-    await tap(tester, l10n.sync.keyContinue);
+    await mount(tester, child: const EncryptionSection());
+    await tester.tap(find.text(l10n.sync.e2eTitle));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text(l10n.sync.keyContinue));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     backend.beforeOp = (op, key) {
       if (key == SyncKeys.lockPath) throw const SyncException('offline');
     };
-    await submit(tester);
+    expect(find.text(l10n.sync.keySetTitle), findsOneWidget);
+    await enterPasswords(tester, 'abc', 'abc');
+    await tap(tester, l10n.common.save);
     expect(find.text('offline'), findsOneWidget);
     expect(await SyncKeyManager.loadDek(), isNull);
     expect(SyncKeyManager.cachedKeyfile(), isNull);
     expect(env.guard.isBusy, isFalse);
   });
-  testWidgets('a partial conversion offers retry or a confirmed reset', (
+  testWidgets('a partial conversion can be retried or deferred', (
     tester,
   ) async {
     await installTestKey(local);
@@ -252,15 +514,14 @@ void main() {
       },
     );
     await mount(tester, child: const CloudStatusCard());
+    await tap(tester, l10n.sync.cloudResolve);
     await tap(tester, l10n.sync.keyRemoteDecryptedEncrypt);
     await tap(tester, l10n.sync.keyContinue);
-    expect(find.text(l10n.sync.keyEncryptPartial(failed: 1)), findsOneWidget);
+    expect(find.text(l10n.sync.cloudPartial(failed: 1)), findsOneWidget);
     expect(find.text(l10n.common.retry), findsOneWidget);
-    await tap(tester, l10n.sync.keyResetAction);
-    await tap(tester, l10n.sync.cloudLocal);
-    expect(find.text(l10n.sync.keyResetMessage), findsOneWidget);
-    navigator.currentState!.pop();
-    await tester.pumpAndSettle();
+    expect(find.text(l10n.sync.cloudEnableTitle), findsOneWidget);
+    expect(find.text(l10n.sync.keyResetAction), findsNothing);
+    await tap(tester, l10n.sync.cloudLater);
     expect((await CloudStateClassifier.read(backend)).kind, CloudKind.enable);
     expect(await SyncKeyManager.loadDek(), local);
   });

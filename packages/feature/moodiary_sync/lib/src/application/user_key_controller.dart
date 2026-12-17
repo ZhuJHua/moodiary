@@ -7,12 +7,20 @@ import '../data/sync_key_manager.dart';
 part 'user_key_controller.g.dart';
 
 @riverpod
-Future<CloudState?> cloudStatus(Ref ref) async {
-  final backend = ref.watch(activeSyncBackendProvider);
-  if (ref.watch(syncOperationBusyProvider) || !await backend.isReady()) {
-    return null;
+class CloudStatus extends _$CloudStatus {
+  @override
+  FutureOr<CloudState?> build() {
+    final backend = ref.watch(activeSyncBackendProvider);
+    if (ref.watch(syncOperationBusyProvider)) return state.value;
+    return backend.isReady().then((ready) {
+      if (!ref.mounted ||
+          !ready ||
+          ref.read(syncOperationGuardProvider).isBusy) {
+        return null;
+      }
+      return CloudStateClassifier.read(backend);
+    });
   }
-  return CloudStateClassifier.read(backend);
 }
 
 @riverpod

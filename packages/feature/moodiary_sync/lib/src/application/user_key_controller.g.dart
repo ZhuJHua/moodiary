@@ -9,17 +9,11 @@ part of 'user_key_controller.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 
-@ProviderFor(cloudStatus)
+@ProviderFor(CloudStatus)
 final cloudStatusProvider = CloudStatusProvider._();
 
 final class CloudStatusProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<CloudState?>,
-          CloudState?,
-          FutureOr<CloudState?>
-        >
-    with $FutureModifier<CloudState?>, $FutureProvider<CloudState?> {
+    extends $AsyncNotifierProvider<CloudStatus, CloudState?> {
   CloudStatusProvider._()
     : super(
         from: null,
@@ -36,17 +30,28 @@ final class CloudStatusProvider
 
   @$internal
   @override
-  $FutureProviderElement<CloudState?> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<CloudState?> create(Ref ref) {
-    return cloudStatus(ref);
-  }
+  CloudStatus create() => CloudStatus();
 }
 
-String _$cloudStatusHash() => r'b429e59e83a87bde27081361052d0165b94c7844';
+String _$cloudStatusHash() => r'a8a263b32fd6434da5f7fc9266191d953aed133b';
+
+abstract class _$CloudStatus extends $AsyncNotifier<CloudState?> {
+  FutureOr<CloudState?> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<AsyncValue<CloudState?>, CloudState?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<CloudState?>, CloudState?>,
+              AsyncValue<CloudState?>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
 
 @ProviderFor(hasLocalDek)
 final hasLocalDekProvider = HasLocalDekProvider._();

@@ -21,7 +21,7 @@ Future<bool> _withService(
   final guard = ref.read(syncOperationGuardProvider);
   final active = operation ?? guard.tryAcquire();
   if (active == null) {
-    toast.info(message: context.l10n.sync.statusRunning);
+    toast.info(message: l10n.sync.statusRunning);
     return false;
   }
   active.checkActive(guard);
@@ -66,7 +66,6 @@ Future<bool> runCloudAction(
   WidgetRef ref,
   CloudState state,
   CloudAction action, {
-  ResetKey? resetKey,
   SyncOperation? operation,
   bool Function()? canPrompt,
 }) => _withService(
@@ -77,7 +76,6 @@ Future<bool> runCloudAction(
     service,
     state,
     action,
-    resetKey: resetKey,
     canPrompt: canPrompt,
     manual: operation != null,
   ),
@@ -89,36 +87,33 @@ Future<bool> _run(
   CloudKeyService service,
   CloudState state,
   CloudAction action, {
-  ResetKey? resetKey,
   bool Function()? canPrompt,
   bool manual = false,
 }) async {
   final hasDek = await SyncKeyManager.loadDek() != null;
   if (!context.mounted || canPrompt?.call() == false) return false;
-  if (action == .reset && resetKey == null) {
-    resetKey = await _chooseResetKey(context, hasDek);
-    if (resetKey == null) return false;
+  CloudResetChoice? reset;
+  if (action == .reset) {
+    final keepNeedsPassword = hasDek && await resetKeepNeedsPassword(state);
+    if (!context.mounted) return false;
+    reset = await promptCloudReset(
+      context,
+      hasDek: hasDek,
+      keepNeedsPassword: keepNeedsPassword,
+      warnRotation: service.configured.length > 1,
+    );
+    if (reset == null) return false;
   }
-  final needsPassword = switch (action) {
-    .upgrade => await upgradeNeedsPassword(state),
-    .reset when resetKey == .keep => await resetKeepNeedsPassword(state),
-    _ => false,
-  };
   final requirements = requirementsFor(
     action,
     hasDek: hasDek,
-    resetKey: resetKey,
-    needsPassword: needsPassword,
+    resetKey: reset?.key,
+    needsPassword: action == .upgrade && await upgradeNeedsPassword(state),
   );
   if (!context.mounted) return false;
-  if (requirements.confirm != .none &&
-      !await _confirm(
-        context,
-        state,
-        action,
-        requirements,
-        warnRotation: resetKey == .rotate && service.configured.length > 1,
-      )) {
+  if (reset == null &&
+      requirements.confirm != .none &&
+      !await _confirm(context, state, action, requirements)) {
     return false;
   }
   if (!context.mounted) return false;
@@ -131,37 +126,25 @@ Future<bool> _run(
   }
   if (!context.mounted) return false;
 
-  String? password;
+  String? password = reset?.password;
   final missingWrapper =
       action == .enable &&
       hasDek &&
       state.envelope?.keyId == null &&
       await upgradeNeedsPassword(state);
   if (!context.mounted) return false;
-  if (requirements.password != .none || missingWrapper) {
-    password = requirements.password == .cloud
-        ? await MAlert.prompt(
-            context,
-            title: context.l10n.sync.keyGuardTitle,
-            message: hasDek
-                ? context.l10n.sync.keyGuardMessageMismatch
-                : context.l10n.sync.keyGuardMessage,
-            hintText: context.l10n.sync.keyGuardHint,
-            confirmLabel: context.l10n.sync.keyGuardConfirm,
-            obscureText: true,
-            validator: (v) => v.isEmpty ? l10n.sync.keyNeedPassword : null,
-          )
-        : await promptLocalPassword(context);
+  if (reset == null &&
+      (requirements.password == .newPassword || missingWrapper)) {
+    password = await promptLocalPassword(context);
     if (password == null) return false;
   }
   if (!context.mounted || canPrompt?.call() == false) return false;
   switch (action) {
     case .unlock:
-      switch (await service.unlock(state, password!)) {
+      switch (await _promptUnlock(context, service, state, hasDek)) {
         case .installed:
           toast.success(message: l10n.sync.keyConfigured);
-        case .wrongPassword:
-          toast.error(message: l10n.sync.errWrongKeyPassword);
+        case null || .wrongPassword:
           return false;
         case .conflict:
           final current = await service.read();
@@ -172,13 +155,13 @@ Future<bool> _run(
           }
           final next = await MAlert.show<CloudAction>(
             context,
-            title: context.l10n.sync.errKeyConflict,
+            title: l10n.sync.errKeyConflict,
             showCloseButton: true,
             actions: [
-              MAction(label: context.l10n.sync.cloudAdopt, value: .unlock),
+              MAction(label: l10n.sync.cloudAdopt, value: .unlock),
               if (actions.contains(CloudAction.reset))
                 MAction(
-                  label: context.l10n.sync.keyResetAction,
+                  label: l10n.sync.keyResetAction,
                   value: .reset,
                   isDestructive: true,
                 ),
@@ -196,10 +179,10 @@ Future<bool> _run(
     case .reset:
       final report = await showKeyProgress(
         context,
-        title: context.l10n.sync.keyWiping,
+        title: l10n.sync.keyWiping,
         start: (progress) => service.reset(
           state,
-          resetKey!,
+          reset!.key,
           password: password,
           progress: progress,
         ),
@@ -213,7 +196,7 @@ Future<bool> _run(
     case .upgrade || .enable || .disable:
       final report = await showKeyProgress<ReCipherReport>(
         context,
-        title: context.l10n.sync.keyProcessing,
+        title: l10n.sync.keyProcessing,
         onPause: service.pause,
         start: (progress) => switch (action) {
           .upgrade => service.upgrade(
@@ -234,17 +217,16 @@ Future<bool> _run(
         }
         final next = await MAlert.show<CloudAction>(
           context,
-          title: action == .disable
-              ? context.l10n.sync.keyDecryptPartial(failed: report.failed)
-              : context.l10n.sync.keyEncryptPartial(failed: report.failed),
-          showCloseButton: true,
+          icon: LucideIcons.triangleAlert,
+          title: switch (action) {
+            .upgrade => l10n.sync.cloudUpgradeTitle,
+            .disable => l10n.sync.cloudDisableTitle,
+            _ => l10n.sync.cloudEnableTitle,
+          },
+          message: l10n.sync.cloudPartial(failed: report.failed),
           actions: [
-            MAction(label: context.l10n.common.retry, value: action),
-            MAction(
-              label: context.l10n.sync.keyResetAction,
-              value: .reset,
-              isDestructive: true,
-            ),
+            MAction(label: l10n.sync.cloudLater, role: .cancel),
+            MAction(label: l10n.common.retry, value: action, isPrimary: true),
           ],
         );
         if (next == null || !context.mounted) return false;
@@ -268,87 +250,80 @@ Future<bool> _confirm(
   BuildContext context,
   CloudState state,
   CloudAction action,
-  CloudRequirements requirements, {
-  required bool warnRotation,
-}) {
+  CloudRequirements requirements,
+) {
   if (requirements.confirm == .intro) {
+    if (state.kind != .legacy) return Future.value(true);
     final manifest = state.manifest!;
     final count =
         manifest.entries.values.where((entry) => !entry.deleted).length +
         manifest.referencedMedia().length;
     return MAlert.confirm(
       context,
-      title: context.l10n.sync.cloudLegacy,
+      icon: LucideIcons.shieldCheck,
+      title: l10n.sync.cloudUpgradeIntro,
       message:
-          '${context.l10n.sync.cloudGuide(count: count)}\n${context.l10n.sync.cloudOther}',
-      confirmLabel: context.l10n.sync.cloudStart,
-      cancelLabel: context.l10n.sync.cloudLater,
+          '${l10n.sync.cloudGuide(count: count)}\n\n${l10n.sync.cloudOther}',
+      confirmLabel: l10n.sync.cloudStart,
+      cancelLabel: l10n.sync.cloudLater,
     );
   }
-  final (title, message) = switch (action) {
+  final (icon, title, message) = switch (action) {
     .enable => (
-      context.l10n.sync.keyEncryptCloudTitle,
-      context.l10n.sync.keyEncryptCloudMessage,
+      LucideIcons.lock,
+      l10n.sync.keyEncryptCloudTitle,
+      l10n.sync.keyEncryptCloudMessage,
     ),
     .disable => (
-      context.l10n.sync.keyDecryptTitle,
-      context.l10n.sync.keyDecryptMessage,
+      LucideIcons.shieldOff,
+      l10n.sync.keyDecryptTitle,
+      l10n.sync.keyDecryptMessage,
     ),
     .turnOffLocal => (
-      context.l10n.sync.keyRemoteDecryptedTurnOff,
-      context.l10n.sync.keyLocalOffMessage,
-    ),
-    .reset => (
-      context.l10n.sync.keyResetTitle,
-      [
-        context.l10n.sync.keyResetMessage,
-        if (warnRotation) context.l10n.sync.cloudRotateWarning,
-      ].join('\n'),
+      null,
+      l10n.sync.keyRemoteDecryptedTurnOff,
+      l10n.sync.keyLocalOffMessage,
     ),
     _ => throw StateError(action.name),
   };
   return MAlert.confirm(
     context,
+    icon: icon,
     title: title,
     message: message,
     isDestructive: requirements.destructive,
-    confirmLabel: action == .reset
-        ? context.l10n.sync.keyResetConfirm
-        : context.l10n.sync.keyContinue,
+    confirmLabel: l10n.sync.keyContinue,
   );
 }
 
-Future<ResetKey?> _chooseResetKey(BuildContext context, bool hasDek) {
-  final choices = resetKeys(hasDek: hasDek);
-  String label(ResetKey key) => switch (key) {
-    .keep => context.l10n.sync.cloudLocal,
-    .rotate => context.l10n.sync.cloudRotate,
-    .plain => context.l10n.sync.cloudResetPlain,
-  };
-  if (choices.length <= 2) {
-    return MAlert.show<ResetKey>(
-      context,
-      title: context.l10n.sync.keyResetAction,
-      showCloseButton: true,
-      actions: [
-        for (final key in choices) MAction(label: label(key), value: key),
-      ],
-    );
-  }
-  return MSheet.show<ResetKey>(
+Future<UnlockResult?> _promptUnlock(
+  BuildContext context,
+  CloudKeyService service,
+  CloudState state,
+  bool hasDek,
+) async {
+  late AsyncValue<UnlockResult> result;
+  final submitted = await MAlert.prompt(
     context,
-    builder: (ctx) => MSheetScaffold<ResetKey>(
-      title: ctx.l10n.sync.keyResetAction,
-      child: Column(
-        mainAxisSize: .min,
-        children: [
-          for (final key in choices)
-            MListTile(
-              title: label(key),
-              onTap: () => Navigator.of(ctx).pop(key),
-            ),
-        ],
-      ),
-    ),
+    icon: LucideIcons.lock,
+    title: l10n.sync.keyGuardTitle,
+    message: hasDek
+        ? l10n.sync.keyGuardMessageMismatch
+        : l10n.sync.keyGuardMessage,
+    hintText: l10n.sync.keyGuardHint,
+    confirmLabel: l10n.sync.keyGuardConfirm,
+    obscureText: true,
+    validator: (v) => v.isEmpty ? l10n.sync.keyNeedPassword : null,
+    onSubmit: (password) async {
+      result = await AsyncValue.guard(() => service.unlock(state, password));
+      return result.value == .wrongPassword
+          ? l10n.sync.errWrongKeyPassword
+          : null;
+    },
   );
+  if (submitted == null) return null;
+  if (result.hasError) {
+    Error.throwWithStackTrace(result.error!, result.stackTrace!);
+  }
+  return result.value;
 }

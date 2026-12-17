@@ -223,10 +223,11 @@ void main() {
       isOnline: () async => true,
     );
     await tester.pumpAndSettle();
-    expect(find.text(l10n.sync.cloudWrap), findsOneWidget);
+    expect(find.text(l10n.sync.keySetTitle), findsOneWidget);
     expect(controller.runs, 0);
     expect(ref.read(syncOperationGuardProvider).isBusy, isTrue);
-    await tester.enterText(find.byType(EditableText), 'new password');
+    await tester.enterText(find.byType(EditableText).first, 'new password');
+    await tester.enterText(find.byType(EditableText).last, 'new password');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(await result, isA<ManualSyncCompleted>());

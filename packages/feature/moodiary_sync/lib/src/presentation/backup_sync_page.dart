@@ -10,9 +10,9 @@ import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
 import 'package:moodiary_sync/src/presentation/manual_sync.dart';
 import 'package:moodiary_sync/src/presentation/widget/cloud_status_card.dart';
+import 'package:moodiary_sync/src/presentation/widget/encryption_section.dart';
 import 'package:moodiary_sync/src/presentation/widget/s3_form_sheet.dart';
 import 'package:moodiary_sync/src/presentation/widget/sync_labels.dart';
-import 'package:moodiary_sync/src/presentation/widget/user_key_tile.dart';
 import 'package:moodiary_sync/src/presentation/widget/webdav_form_sheet.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 
@@ -29,10 +29,10 @@ class BackupSyncPage extends StatelessWidget {
         padding: const .symmetric(horizontal: 8.0),
         child: CustomScrollView(
           slivers: [
-            const SliverToBoxAdapter(child: CloudStatusCard()),
+            const CloudStatusCard(),
             const _RemoteSection(),
             const _LanSection(),
-            const _EncryptionSection(),
+            const EncryptionSection(),
             const _AutoSyncSection(),
             const _NetworkSection(),
             SliverGap(context.safeBottom),
@@ -247,18 +247,6 @@ class _LanSection extends StatelessWidget {
           onTap: () => const LanReceiveRoute().push(context),
         ),
       ],
-    );
-  }
-}
-
-class _EncryptionSection extends StatelessWidget {
-  const _EncryptionSection();
-
-  @override
-  Widget build(BuildContext context) {
-    return MSliverSettingGroup(
-      title: context.l10n.sync.encryptionSection,
-      children: const [UserKeyTile()],
     );
   }
 }
