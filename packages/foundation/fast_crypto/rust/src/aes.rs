@@ -100,7 +100,18 @@ pub fn decrypt_file(key: Vec<u8>, in_path: &str, out_path: &str, skip_prefix: u6
     let mut file = std::fs::File::open(in_path)?;
     file.seek(std::io::SeekFrom::Start(skip_prefix))?;
     let mut data = Vec::new();
-    file.read_to_end(&mut data)?;
+    let len = usize::try_from(
+        file.metadata()?
+            .len()
+            .checked_sub(skip_prefix)
+            .ok_or_else(|| anyhow!("short file"))?,
+    )?;
+    data.try_reserve_exact(len)?;
+    data.resize(len, 0);
+    file.read_exact(&mut data)?;
+    if file.read(&mut [0])? != 0 {
+        bail!("file changed");
+    }
     if data.len() < 12 + 16 {
         bail!("数据长度过短");
     }

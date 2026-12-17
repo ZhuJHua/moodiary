@@ -7,6 +7,8 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `eq`, `fmt`, `fmt`
+
 Future<Uint8List> aesDeriveKey({
   required String salt,
   required String userKey,
@@ -66,3 +68,89 @@ Future<bool> argon2Verify({required String hash, required String password}) =>
       hash: hash,
       password: password,
     );
+
+Future<Uint8List> hkdfSha256({
+  required List<int> salt,
+  required List<int> ikm,
+  required List<int> info,
+  required int length,
+}) => FastCryptoLib.instance.api.crateApiCryptoHkdfSha256(
+  salt: salt,
+  ikm: ikm,
+  info: info,
+  length: length,
+);
+
+Future<Uint8List> v2KeyId({required List<int> dek}) =>
+    FastCryptoLib.instance.api.crateApiCryptoV2KeyId(dek: dek);
+
+Future<Uint8List> sealV2({
+  required List<int> dek,
+  required String path,
+  required List<int> data,
+}) => FastCryptoLib.instance.api.crateApiCryptoSealV2(
+  dek: dek,
+  path: path,
+  data: data,
+);
+
+Future<void> sealV2File({
+  required List<int> dek,
+  required String path,
+  required String inPath,
+  required String outPath,
+}) => FastCryptoLib.instance.api.crateApiCryptoSealV2File(
+  dek: dek,
+  path: path,
+  inPath: inPath,
+  outPath: outPath,
+);
+
+Future<Uint8List> openV2({
+  required List<int> dek,
+  required String path,
+  required List<int> data,
+}) => FastCryptoLib.instance.api.crateApiCryptoOpenV2(
+  dek: dek,
+  path: path,
+  data: data,
+);
+
+Future<void> openV2File({
+  required List<int> dek,
+  required String path,
+  required String inPath,
+  required String outPath,
+}) => FastCryptoLib.instance.api.crateApiCryptoOpenV2File(
+  dek: dek,
+  path: path,
+  inPath: inPath,
+  outPath: outPath,
+);
+
+class CryptoError implements FrbException {
+  final CryptoErrorKind kind;
+  final String message;
+
+  const CryptoError({required this.kind, required this.message});
+
+  @override
+  int get hashCode => kind.hashCode ^ message.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CryptoError &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          message == other.message;
+}
+
+enum CryptoErrorKind {
+  wrongMagic,
+  invalidFrame,
+  keyIdMismatch,
+  authFailed,
+  invalidInput,
+  io,
+}

@@ -43,3 +43,52 @@ pub fn argon2_hash(password: String) -> Result<String> {
 pub fn argon2_verify(hash: String, password: String) -> Result<bool> {
     crate::password::verify(&hash, &password)
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CryptoErrorKind {
+    WrongMagic,
+    InvalidFrame,
+    KeyIdMismatch,
+    AuthFailed,
+    InvalidInput,
+    Io,
+}
+#[derive(Debug)]
+pub struct CryptoError {
+    pub kind: CryptoErrorKind,
+    pub message: String,
+}
+
+pub fn hkdf_sha256(
+    salt: Vec<u8>,
+    ikm: Vec<u8>,
+    info: Vec<u8>,
+    length: u32,
+) -> Result<Vec<u8>, CryptoError> {
+    crate::frame::derive(&salt, &ikm, &info, length as usize)
+}
+pub fn v2_key_id(dek: Vec<u8>) -> Result<Vec<u8>, CryptoError> {
+    crate::frame::id(&dek)
+}
+pub fn seal_v2(dek: Vec<u8>, path: String, data: Vec<u8>) -> Result<Vec<u8>, CryptoError> {
+    crate::frame::bytes(&dek, &path, &data, false)
+}
+pub fn seal_v2_file(
+    dek: Vec<u8>,
+    path: String,
+    in_path: String,
+    out_path: String,
+) -> Result<(), CryptoError> {
+    crate::frame::file(&dek, &path, &in_path, &out_path, false)
+}
+pub fn open_v2(dek: Vec<u8>, path: String, data: Vec<u8>) -> Result<Vec<u8>, CryptoError> {
+    crate::frame::bytes(&dek, &path, &data, true)
+}
+pub fn open_v2_file(
+    dek: Vec<u8>,
+    path: String,
+    in_path: String,
+    out_path: String,
+) -> Result<(), CryptoError> {
+    crate::frame::file(&dek, &path, &in_path, &out_path, true)
+}

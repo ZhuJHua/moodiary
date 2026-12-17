@@ -94,3 +94,28 @@ abstract final class Argon2 {
 }
 
 Uint8List _bytes(List<int> v) => v is Uint8List ? v : Uint8List.fromList(v);
+
+abstract final class SyncFrame {
+  static Future<Uint8List> keyId(List<int> dek) =>
+      _call(() => api.v2KeyId(dek: dek));
+  static Future<Uint8List> seal(List<int> dek, String path, Uint8List data) =>
+      _call(() => api.sealV2(dek: dek, path: path, data: data));
+  static Future<Uint8List> open(List<int> dek, String path, Uint8List data) =>
+      _call(() => api.openV2(dek: dek, path: path, data: data));
+  static Future<void> sealFile(
+    List<int> dek,
+    String path,
+    String input,
+    String output,
+  ) => _call(
+    () => api.sealV2File(dek: dek, path: path, inPath: input, outPath: output),
+  );
+  static Future<void> openFile(
+    List<int> dek,
+    String path,
+    String input,
+    String output,
+  ) => _call(
+    () => api.openV2File(dek: dek, path: path, inPath: input, outPath: output),
+  );
+}
