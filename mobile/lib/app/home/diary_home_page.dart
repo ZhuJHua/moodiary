@@ -51,6 +51,11 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
           (ModalRoute.of(context)?.isCurrent ?? false),
     );
     return switch (result) {
+      ManualSyncCompleted(:final outcome, cleanupIncomplete: true) =>
+        MRefreshOutcome(
+          status: outcome.kind == .failed ? .error : .warning,
+          message: '${outcome.message} · ${l10n.sync.cloudCleanup}',
+        ),
       ManualSyncCompleted(:final outcome) => switch (outcome.kind) {
         .changed => MRefreshOutcome(
           status: .success,
@@ -61,6 +66,7 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
           status: .warning,
           message: l10n.sync.pullPartial,
         ),
+        .paused => null,
         .stopped => MRefreshOutcome(message: l10n.sync.pullStopped),
         .failed => MRefreshOutcome(
           status: .error,

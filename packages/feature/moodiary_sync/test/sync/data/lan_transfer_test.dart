@@ -5,12 +5,15 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_http/moodiary_http.dart';
+import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_sync/src/data/lan/lan_protocol.dart';
 import 'package:moodiary_sync/src/data/lan/lan_receiver.dart';
 import 'package:moodiary_sync/src/data/lan/lan_sender.dart';
 import 'package:moodiary_sync/src/data/model/manifest.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:path/path.dart' as p;
+
+import '../sync_test_harness.dart';
 
 final class FakeLanCrypto implements LanCrypto {
   @override
@@ -305,6 +308,7 @@ void main() {
       onProgress: (progress) => phases.add(progress.phase),
     );
 
+    expect(builderGotManifest!.version, 4);
     expect(builderGotManifest!.updatedAtMs, 42);
     expect(builderGotManifest!.entries['d:existing']!.timeMs, 12345);
     expect(builderGotPassword, applierGotPassword);
@@ -315,6 +319,69 @@ void main() {
     expect(result.tagCount, 1);
     expect(result.failed, 1);
     expect(result.warning, '1 个条目同步失败已跳过');
+    expect(
+      phases.toSet(),
+      containsAll([
+        LanSendPhase.connecting,
+        LanSendPhase.packing,
+        LanSendPhase.uploading,
+        LanSendPhase.applying,
+      ]),
+    );
+    expect(state, isA<LanReceiveDone>());
+  });
+
+  test('环回：仅延期时通知发送方关闭后重发', () async {
+    await setUpSyncEnv();
+    addTearDown(tearDownSyncEnv);
+    await installTestKey(List.filled(32, 4));
+    SyncManifest? builderGotManifest;
+    String? builderGotPassword;
+    String? applierGotPassword;
+    List<int>? applierGotBytes;
+    final archiveBytes = List<int>.generate(300000, (i) => i % 251);
+
+    final receiver = buildReceiver(
+      applier: (zipPath, password) async {
+        applierGotPassword = password;
+        applierGotBytes = await io.File(zipPath).readAsBytes();
+        return const SyncReport(elapsed: .zero, deferredOpen: 1);
+      },
+    );
+    await receiver.start();
+    addTearDown(receiver.stop);
+
+    final sender = LanSender(
+      crypto: FakeLanCrypto(),
+      http: IoTestHttpClient(),
+      archiveBuilder: (remote, password) async {
+        builderGotManifest = remote;
+        builderGotPassword = password;
+        final file = io.File(p.join(tmp.path, 'delta.zip'));
+        await file.writeAsBytes(archiveBytes);
+        return (file.path, 1);
+      },
+    );
+
+    final phases = <LanSendPhase>[];
+    final result = await sender.send(
+      host: '127.0.0.1',
+      port: receiver.port,
+      pin: receiver.pin,
+      onProgress: (progress) => phases.add(progress.phase),
+    );
+
+    expect(builderGotManifest!.version, 4);
+    expect(builderGotManifest!.updatedAtMs, 42);
+    expect(builderGotManifest!.entries['d:existing']!.timeMs, 12345);
+    expect(builderGotPassword, applierGotPassword);
+    expect(listEquals(applierGotBytes, archiveBytes), isTrue);
+    expect(result.entryCount, 1);
+    expect(result.diaryCount, 0);
+    expect(result.categoryCount, 0);
+    expect(result.tagCount, 0);
+    expect(result.failed, 1);
+    expect(result.warning, l10n.sync.cloudResend);
     expect(
       phases.toSet(),
       containsAll([

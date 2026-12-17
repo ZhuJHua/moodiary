@@ -54,7 +54,7 @@ abstract interface class SyncTombstoneStore {
   Future<List<SyncTombstone>> getAll();
   Future<SyncTombstone?> getByKey(String key);
   Future<void> putAll(List<SyncTombstone> rows);
-  Future<void> deleteByKeys(List<String> keys);
+  Future<void> deleteAcknowledged(List<SyncTombstone> keys);
 }
 
 abstract interface class SyncMediaFiles {
@@ -167,10 +167,11 @@ class RepoSyncTombstoneStore implements SyncTombstoneStore {
   Future<SyncTombstone?> getByKey(String key) => _repo.getByKey(key);
 
   @override
-  Future<void> putAll(List<SyncTombstone> rows) => _repo.putAll(rows);
+  Future<void> putAll(List<SyncTombstone> rows) => _repo.acknowledge(rows);
 
   @override
-  Future<void> deleteByKeys(List<String> keys) => _repo.deleteByKeys(keys);
+  Future<void> deleteAcknowledged(List<SyncTombstone> keys) =>
+      _repo.acknowledge(keys, remove: true);
 }
 
 class DiskSyncMediaFiles implements SyncMediaFiles {

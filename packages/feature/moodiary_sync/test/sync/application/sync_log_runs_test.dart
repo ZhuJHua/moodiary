@@ -19,6 +19,17 @@ void main() {
     payload: payload,
   );
 
+  for (final key in ['mediaFailed', 'deferredEditing', 'deferredOpen']) {
+    test('pull with only $key is partial', () {
+      final run =
+          groupSyncRuns([
+                ev(0, .syncStart, payload: {'direction': 'pull'}),
+                ev(1, .syncEnd, payload: {'direction': 'pull', key: 1}),
+              ]).single
+              as SyncLogRun;
+      expect(run.outcome, SyncOutcomeKind.partial);
+    });
+  }
   test('双向同步：抢锁、读清单、pull、push、释放锁折成一段', () {
     final entries = groupSyncRuns([
       ev(0, .lockAcquire),

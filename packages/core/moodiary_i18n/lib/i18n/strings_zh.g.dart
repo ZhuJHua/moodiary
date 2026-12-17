@@ -3766,6 +3766,105 @@ class Translations$sync$zh {
 
 	// Translations
 
+	/// zh: '此云端需要更新版本'
+	String get cloudUpdate => '此云端需要更新版本';
+
+	/// zh: '此云端需要恢复密钥，请升级应用'
+	String get cloudRecovery => '此云端需要恢复密钥，请升级应用';
+
+	/// zh: '云端加密格式需要升级'
+	String get cloudLegacy => '云端加密格式需要升级';
+
+	/// zh: '另一台设备可能正在升级云端，停止后可接手续传'
+	String get cloudUpgrade => '另一台设备可能正在升级云端，停止后可接手续传';
+
+	/// zh: '云端重置未完成，剩余 {count} 个文件'
+	String cloudWipe({required Object count}) => '云端重置未完成，剩余 ${count} 个文件';
+
+	/// zh: '云端索引丢失，重置后由本机重新上传'
+	String get cloudMissing => '云端索引丢失，重置后由本机重新上传';
+
+	/// zh: '云端状态无法验证'
+	String get cloudInvalid => '云端状态无法验证';
+
+	/// zh: '加密状态不确定，请继续开启或完成关闭'
+	String get cloudAmbiguous => '加密状态不确定，请继续开启或完成关闭';
+
+	/// zh: '继续开启加密'
+	String get cloudEnable => '继续开启加密';
+
+	/// zh: '完成关闭加密'
+	String get cloudDisable => '完成关闭加密';
+
+	/// zh: '无法确认清理结果，可能仍有明文文件'
+	String get cloudCleanup => '无法确认清理结果，可能仍有明文文件';
+
+	/// zh: '请先检查所有云端配置'
+	String get cloudOptions => '请先检查所有云端配置';
+
+	/// zh: '有 {count} 项更改待关闭日记后同步'
+	String cloudDeferred({required Object count}) => '有 ${count} 项更改待关闭日记后同步';
+
+	/// zh: '请关闭日记后重新发送'
+	String get cloudResend => '请关闭日记后重新发送';
+
+	/// zh: '修改密码只会重新包裹密钥。旧密码配合旧的 keys.json 副本仍能解开数据。如果怀疑密码泄露，请使用“重置云端并更换密钥”。'
+	String get cloudPassword => '修改密码只会重新包裹密钥。旧密码配合旧的 keys.json 副本仍能解开数据。如果怀疑密码泄露，请使用“重置云端并更换密钥”。';
+
+	/// zh: '用本机密钥重置此云端'
+	String get cloudLocal => '用本机密钥重置此云端';
+
+	/// zh: '其它设备请更新到新版，否则将停止同步。'
+	String get cloudOther => '其它设备请更新到新版，否则将停止同步。';
+
+	/// zh: '升级会将文件与路径绑定，防止文件被替换。将下载并重新加密 {count} 个文件。建议连接 Wi-Fi、接上电源并保持应用在前台。'
+	String cloudGuide({required Object count}) => '升级会将文件与路径绑定，防止文件被替换。将下载并重新加密 ${count} 个文件。建议连接 Wi-Fi、接上电源并保持应用在前台。';
+
+	/// zh: '开始升级'
+	String get cloudStart => '开始升级';
+
+	/// zh: '稍后'
+	String get cloudLater => '稍后';
+
+	/// zh: '暂停'
+	String get cloudPause => '暂停';
+
+	/// zh: '升级完成'
+	String get cloudDone => '升级完成';
+
+	/// zh: '保留云端密码'
+	String get cloudKeep => '保留云端密码';
+
+	/// zh: '用本机密码覆盖'
+	String get cloudOverwrite => '用本机密码覆盖';
+
+	/// zh: '{count} 个云端文件未通过加密校验'
+	String cloudRejected({required Object count}) => '${count} 个云端文件未通过加密校验';
+
+	/// zh: '请在原设备重新保存，或重置云端。'
+	String get cloudSource => '请在原设备重新保存，或重置云端。';
+
+	/// zh: '云端加密状态未知'
+	String get cloudUnknown => '云端加密状态未知';
+
+	/// zh: '解锁并使用云端密钥'
+	String get cloudAdopt => '解锁并使用云端密钥';
+
+	/// zh: '为本机密钥设置密码'
+	String get cloudWrap => '为本机密钥设置密码';
+
+	/// zh: '重试清理'
+	String get cloudRetry => '重试清理';
+
+	/// zh: '重置云端并更换密钥'
+	String get cloudRotate => '重置云端并更换密钥';
+
+	/// zh: '云端密码已经变更'
+	String get cloudChangeConflict => '云端密码已经变更';
+
+	/// zh: '更换密钥后，其它云端会出现密钥冲突。'
+	String get cloudRotateWarning => '更换密钥后，其它云端会出现密钥冲突。';
+
 	/// zh: 'WebDAV'
 	String get backupSyncWebdav => 'WebDAV';
 
@@ -4411,14 +4510,14 @@ class Translations$sync$zh {
 	/// zh: '关闭加密？'
 	String get keyDecryptTitle => '关闭加密？';
 
-	/// zh: '云端数据将解密为明文，密钥文件随之删除。'
-	String get keyDecryptMessage => '云端数据将解密为明文，密钥文件随之删除。';
+	/// zh: '云端数据将解密为明文，完成后本机将清除密钥。'
+	String get keyDecryptMessage => '云端数据将解密为明文，完成后本机将清除密钥。';
 
-	/// zh: '{failed} 个文件未能解密，加密保持开启，请稍后重试。'
-	String keyDecryptPartial({required Object failed}) => '${failed} 个文件未能解密，加密保持开启，请稍后重试。';
+	/// zh: '{failed} 个文件未能解密。同步已暂停，请继续关闭加密。'
+	String keyDecryptPartial({required Object failed}) => '${failed} 个文件未能解密。同步已暂停，请继续关闭加密。';
 
-	/// zh: '{failed} 个文件未能加密，仍为明文。关闭后重新开启加密即可补齐。'
-	String keyEncryptPartial({required Object failed}) => '${failed} 个文件未能加密，仍为明文。关闭后重新开启加密即可补齐。';
+	/// zh: '{failed} 个文件未能加密。同步已暂停，请继续开启加密。'
+	String keyEncryptPartial({required Object failed}) => '${failed} 个文件未能加密。同步已暂停，请继续开启加密。';
 
 	/// zh: '加密已关闭'
 	String get keyEncryptionOff => '加密已关闭';
@@ -4513,8 +4612,8 @@ class Translations$sync$zh {
 	/// zh: '本机开着端到端加密，云端却是明文，可能是其他设备关闭了加密或重置了云端。'
 	String get keyRemoteDecryptedMessage => '本机开着端到端加密，云端却是明文，可能是其他设备关闭了加密或重置了云端。';
 
-	/// zh: '用本机密码加密云端'
-	String get keyRemoteDecryptedEncrypt => '用本机密码加密云端';
+	/// zh: '用本机密钥重新加密云端'
+	String get keyRemoteDecryptedEncrypt => '用本机密钥重新加密云端';
 
 	/// zh: '本机也关闭加密'
 	String get keyRemoteDecryptedTurnOff => '本机也关闭加密';

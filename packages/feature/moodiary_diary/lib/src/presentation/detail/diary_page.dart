@@ -131,7 +131,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
       (_) => _elapsed.value++,
     );
     _notifier = ref.read(_provider.notifier);
-    _mode = widget.startInEdit ? .edit : .read;
+    _mode = .read;
     final id = widget.diaryId;
     if (id != null) {
       _guardId = id;
@@ -139,7 +139,6 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
       _hops.reset(id);
       _syncEditing();
     } else {
-      if (widget.startInEdit) _editorController.focusWhenReady();
       _guardSub = ref.listenManual(_provider, (_, next) {
         final diary = next.value;
         if (diary != null && _guardId == null) {
@@ -149,6 +148,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         }
       }, fireImmediately: true);
     }
+    if (widget.startInEdit) unawaited(_enterEdit());
     _linksSub = ref.read(diaryRepositoryProvider).diaryEvents.listen((event) {
       if (_mode != .edit) {
         _linksDebounce?.cancel();
@@ -212,7 +212,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     _guardId = newId;
     if (oldId != newId) _registry.open(newId);
     _provider = _routeProvider;
-    _mode = widget.startInEdit ? .edit : .read;
+    _mode = .read;
     _dirty = false;
     _saveStatus = 'idle';
     _autoSaveTimer?.cancel();
@@ -220,6 +220,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     _elapsed.value = 0;
     _activeHeading.value = -1;
     _syncEditing();
+    if (widget.startInEdit) unawaited(_enterEdit());
   }
 
   // 编辑中的日记不做语义索引，退出编辑后再排空
@@ -228,9 +229,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     if (id == _editingId) return;
     final registry = _registry;
     if (_editingId case final previous?) {
-      registry.setEditing(previous, editing: false);
+      registry.setEditing(previous, editing: false, token: this);
     }
-    if (id != null) registry.setEditing(id, editing: true);
+    if (id != null) registry.setEditing(id, editing: true, token: this);
     _editingId = id;
   }
 
@@ -312,7 +313,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         guardSub?.close();
         if (guardId != null) _registry.close(guardId);
         if (editingId != null) {
-          _registry.setEditing(editingId, editing: false);
+          _registry.setEditing(editingId, editing: false, token: this);
         }
       }
     }();
@@ -481,9 +482,12 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   }
 
   Future<void> _onFetchWeather() async {
+    final active = _editingCheck();
     _weatherTouched = true;
-    final result = await ref.read(_provider.notifier).fetchWeather(context);
-    if (!mounted) return;
+    final result = await ref
+        .read(_provider.notifier)
+        .fetchWeather(context, canApply: active);
+    if (!mounted || !active()) return;
     final weather = result.weather;
     if (weather == null) {
       toast.error(message: _geoFailureMessage(result.failure, weather: true));
@@ -497,9 +501,12 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   }
 
   Future<void> _onFetchPosition() async {
+    final active = _editingCheck();
     _placeTouched = true;
-    final result = await ref.read(_provider.notifier).fetchPosition(context);
-    if (!mounted) return;
+    final result = await ref
+        .read(_provider.notifier)
+        .fetchPosition(context, canApply: active);
+    if (!mounted || !active()) return;
     if (result.place == null) {
       toast.error(message: _geoFailureMessage(result.failure));
       return;
@@ -509,9 +516,10 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   }
 
   Future<void> _onLocateForPlaces() async {
+    final active = _editingCheck();
     final located = await ref.read(_provider.notifier).locate();
     final fix = located.coords;
-    if (!mounted || fix == null) return;
+    if (!mounted || !active() || fix == null) return;
     setState(() => _fix = fix);
   }
 
@@ -532,6 +540,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   }
 
   Future<void> _onNewPlace() async {
+    final active = _editingCheck();
     _placeTouched = true;
     final fix = _fix;
     final saved = await _editorController.withInputSuspended(
@@ -542,7 +551,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         longitude: fix?.longitude,
       ),
     );
-    if (saved == null || !mounted) return;
+    if (saved == null || !mounted || !active()) return;
     ref.read(_provider.notifier).changePlace(saved.id);
     _markDirty();
     _scheduleAutoSave();
@@ -557,7 +566,22 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         _ => weather ? l10n.diary.weatherFailed : l10n.diary.positionFailed,
       };
 
+  int _editSession = 0;
+  bool Function() _editingCheck() {
+    final session = _editSession;
+    final provider = _provider;
+    final revision = _routeRevision;
+    return () =>
+        mounted &&
+        _mode == .edit &&
+        provider == _provider &&
+        revision == _routeRevision &&
+        session == _editSession;
+  }
+
   Future<void> _maybeAutoFill() async {
+    if (_mode != .edit) return;
+    final active = _editingCheck();
     if (_autoFillTried || widget.diaryId != null) return;
     final current = ref.read(_provider).value;
     if (current == null) return;
@@ -569,13 +593,13 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     if (!wantPlace && !wantApi && !wantWeather) return;
     final qweatherReady =
         (wantApi || wantWeather) && await qweatherCredentials() != null;
-    if (!mounted) return;
+    if (!mounted || !active()) return;
     if (!wantPlace && !qweatherReady) return;
     _autoFillTried = true;
     final notifier = ref.read(_provider.notifier);
     final located = await notifier.locate();
     final fix = located.coords;
-    if (!mounted || fix == null) return;
+    if (!mounted || !active() || fix == null) return;
     _fix = fix;
     var changed = false;
     if (wantPlace && _placeUntouched) {
@@ -591,8 +615,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         context,
         coords: fix,
         onlyIfUnset: true,
+        canApply: active,
       );
-      if (!mounted) return;
+      if (!mounted || !active()) return;
       changed = result.place != null && _placeUntouched;
     }
     if (wantWeather && qweatherReady && _weatherUntouched) {
@@ -600,8 +625,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         context,
         coords: fix,
         onlyIfUnset: true,
+        canApply: active,
       );
-      if (!mounted) return;
+      if (!mounted || !active()) return;
       changed = changed || (result.weather != null && _weatherUntouched);
     }
     if (!changed) return;
@@ -873,12 +899,51 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     }
   }
 
-  void _enterEdit() {
-    setState(() => _mode = .edit);
-    _syncEditing();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _editorController.focus(),
-    );
+  bool _entering = false;
+  Future<void> _enterEdit() async {
+    if (_entering || _mode == .edit) return;
+    _entering = true;
+    final provider = _provider;
+    final registry = _registry;
+    String? id;
+    try {
+      final Diary diary;
+      try {
+        diary = ref.read(provider).value ?? await ref.read(provider.future);
+      } catch (_) {
+        return;
+      }
+      if (!mounted || _provider != provider) return;
+      id = diary.id;
+      final waiting = registry.beginEditing(id, this);
+      if (waiting != null) await waiting;
+      if (!mounted || _provider != provider) return;
+      final controller = ref.read(provider.notifier);
+      final fresh = controller.isPersisted
+          ? await controller.reloadForEditing()
+          : diary;
+      if (fresh == null || !mounted || _provider != provider) return;
+      if (_shownContent != fresh.content && _shownContent != null) {
+        await _editorController.swapDocument(
+          content: fresh.content,
+          contentText: fresh.contentText,
+        );
+        if (!mounted || _provider != provider) return;
+      }
+      _shownContent = fresh.content;
+      setState(() {
+        _editSession++;
+        _mode = .edit;
+        if (_hopTarget != null) _hopTarget = fresh;
+      });
+      _editingId = id;
+      _editorController.focusWhenReady();
+    } finally {
+      _entering = false;
+      if (id != null && _editingId != id) {
+        registry.setEditing(id, editing: false, token: this);
+      }
+    }
   }
 
   Future<void> _saveAndExit() async {
@@ -904,7 +969,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   }
 
   Widget _buildBody(Diary diary) {
-    if (_mode == .read) _ensureLinksLoaded(diary.id);
+    if (_mode == .read && !_entering) _ensureLinksLoaded(diary.id);
     if (_mode == .edit &&
         !_statusBarMounted &&
         _characterCount.value == null &&

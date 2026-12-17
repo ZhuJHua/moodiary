@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+import 'package:fast_crypto/fast_crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_content/moodiary_content.dart';
@@ -9,12 +11,14 @@ import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:moodiary_sync/src/application/sync_operation_guard.dart';
+import 'package:moodiary_sync/src/data/codec.dart';
 import 'package:moodiary_sync/src/data/model/manifest.dart';
 import 'package:moodiary_sync/src/data/model/sync_provider.dart';
 import 'package:moodiary_sync/src/data/remote_lease.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
 import 'package:moodiary_sync/src/data/sync_key_manager.dart';
+import 'package:moodiary_sync/src/data/sync_keyfile.dart';
 import 'package:moodiary_sync/src/data/sync_logger.dart';
 import 'package:moodiary_sync/src/data/sync_stores.dart';
 
@@ -31,6 +35,8 @@ final class FakeRemoteBackend implements IRemoteSyncBackend {
   final List<String> ops = [];
 
   void Function(String op, String key)? beforeOp;
+
+  Future<void> Function(String key)? beforeRead;
 
   bool conditionalPutHonored = true;
 
@@ -70,6 +76,7 @@ final class FakeRemoteBackend implements IRemoteSyncBackend {
   Future<Uint8List?> readObject(String key) async {
     ops.add('read $key');
     beforeOp?.call('read', key);
+    if (beforeRead != null) await beforeRead!(key);
     return objects[key];
   }
 
@@ -177,8 +184,10 @@ final class FakeTombstoneStore implements SyncTombstoneStore {
   }
 
   @override
-  Future<void> deleteByKeys(List<String> keys) async {
-    for (final key in keys) {
+  Future<void> deleteAcknowledged(List<SyncTombstone> keys) async {
+    for (final row in keys) {
+      final key = row.key;
+      if (rows[key]?.timeMs != row.timeMs) continue;
       if (rows.remove(key) != null) calls.add('delete $key');
     }
   }
@@ -462,10 +471,43 @@ Future<SyncTestEnv> setUpSyncEnv({IRemoteSyncBackend? activeBackend}) async {
   RemoteLease.resetCasProbeCache();
   RemoteLease.readbackSettleDelay = Duration.zero;
   SyncKeyManager.resetForTest();
+  SyncKeyManager.keyIdBytes = (dek) async =>
+      Uint8List.fromList(sha256.convert(dek).bytes.take(16).toList());
+  SyncCipher.seal = (dek, path, bytes) async => Uint8List.fromList([
+    ...SyncCipher.magicV2.codeUnits,
+    ...await SyncKeyManager.keyIdBytes(dek),
+    16,
+    ...List.filled(32, 0),
+    ...bytes,
+    ...sha256.convert([...dek, ...utf8.encode(path), ...bytes]).bytes.take(16),
+  ]);
+  SyncCipher.open = (dek, path, bytes) async {
+    if (bytes.length >= 10 && !SyncCipher.isV2(bytes)) {
+      throw const CryptoError(kind: .wrongMagic, message: 'bad magic');
+    }
+    if (bytes.length < 59) {
+      throw const CryptoError(kind: .invalidFrame, message: 'short header');
+    }
+    if (!equals(await SyncKeyManager.keyIdBytes(dek))
+        .matches(bytes.sublist(10, 26), {})) {
+      throw const CryptoError(kind: .keyIdMismatch, message: 'foreign key');
+    }
+    if (bytes.length < 75 || bytes[26] < 12 || bytes[26] > 20) {
+      throw const CryptoError(kind: .invalidFrame, message: 'short frame');
+    }
+    final plain = bytes.sublist(59, bytes.length - 16);
+    if (!equals(bytes).matches(await SyncCipher.seal(dek, path, plain), {})) {
+      throw const CryptoError(kind: .authFailed, message: 'bad frame');
+    }
+    return plain;
+  };
   return SyncTestEnv(container, logger);
 }
 
 Future<void> tearDownSyncEnv() async {
+  SyncCipher.seal = SyncFrame.seal;
+  SyncCipher.open = SyncFrame.open;
+  RemoteLease.confirmationTime = DateTime.timestamp;
   RemoteLease.resetCasProbeCache();
   RemoteLease.readbackSettleDelay = null;
   SyncKeyManager.resetForTest();
@@ -545,4 +587,17 @@ SyncTombstone buildCategoryTombstone(
     timeMs: atMs(modifiedMs).millisecondsSinceEpoch,
     pushedBackends: pushed,
   );
+}
+
+Future<SyncKeyfile> installTestKey(List<int> dek) async {
+  final file = SyncKeyfile(
+    kdfMemoryKiB: 65536,
+    kdfIterations: 3,
+    kdfParallelism: 4,
+    saltB64: base64Encode(List.filled(16, 0)),
+    wrappedDekB64: base64Encode(List.filled(60, 1)),
+  ).upgrade(await SyncKeyManager.keyId(dek));
+  await SyncKeyManager.storeDek(dek);
+  SyncKeyManager.cacheKeyfile(file);
+  return file;
 }

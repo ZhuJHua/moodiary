@@ -94,6 +94,7 @@ List<Override> _pageOverrides({
 }) => [
   diaryShareHandlerProvider.overrideWithValue((_, _) async {}),
   diaryRepositoryProvider.overrideWithValue(repo),
+  tombstoneRepositoryProvider.overrideWithValue(EmptyTombstones()),
   openDiaryRegistryProvider.overrideWithValue(registry),
   tagsOverride,
   categoryControllerProvider.overrideWith(_Categories.new),

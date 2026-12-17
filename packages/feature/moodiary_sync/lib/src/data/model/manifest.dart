@@ -2,12 +2,14 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 
 class ManifestEntry {
+  final Map<String, dynamic> extra;
   final int timeMs;
   final bool deleted;
   final List<String> media;
 
   const ManifestEntry({
     required this.timeMs,
+    this.extra = const {},
     this.deleted = false,
     this.media = const [],
   });
@@ -17,6 +19,8 @@ class ManifestEntry {
     final t = json['t'];
     if (t is! int) return null;
     return ManifestEntry(
+      extra: Map<String, dynamic>.from(json)
+        ..removeWhere((k, _) => const {'t', 'd', 'm'}.contains(k)),
       timeMs: t,
       deleted: json['d'] == true,
       media: [
@@ -26,6 +30,7 @@ class ManifestEntry {
   }
 
   Map<String, dynamic> toJson() => {
+    ...extra,
     't': timeMs,
     if (deleted) 'd': true,
     if (media.isNotEmpty) 'm': media,
@@ -33,10 +38,12 @@ class ManifestEntry {
 }
 
 class SyncManifest {
-  static const int currentVersion = 4;
+  static const int archiveVersion = 4;
+  static const currentVersion = 5;
 
   static const int legacyVersion = 1;
 
+  final Map<String, dynamic> extra;
   final int version;
 
   final int updatedAtMs;
@@ -48,6 +55,7 @@ class SyncManifest {
     required this.version,
     required this.updatedAtMs,
     required this.entries,
+    this.extra = const {},
     this.writeToken = '',
   });
 
@@ -70,13 +78,20 @@ class SyncManifest {
       entriesRaw.forEach((k, v) {
         if (k is! String) return;
         final entry = ManifestEntry.fromJson(v);
-        if (entry != null) entries[k] = entry;
+        if (entry == null) {
+          throw SyncException(l10n.sync.errManifestEntriesCorrupt);
+        }
+        entries[k] = entry;
       });
-    } else if (entriesRaw != null) {
+    } else {
       throw SyncException(l10n.sync.errManifestEntriesCorrupt);
     }
     final updatedAtRaw = json['updatedAt'];
     return SyncManifest(
+      extra: Map.of(json)
+        ..removeWhere(
+          (k, _) => const {'version', 'updatedAt', 'entries', 'w'}.contains(k),
+        ),
       version: version,
       updatedAtMs: updatedAtRaw is int ? updatedAtRaw : 0,
       entries: entries,
@@ -85,6 +100,7 @@ class SyncManifest {
   }
 
   Map<String, dynamic> toJson() => {
+    ...extra,
     'version': version,
     'updatedAt': updatedAtMs,
     if (writeToken.isNotEmpty) 'w': writeToken,
@@ -95,6 +111,7 @@ class SyncManifest {
     version: currentVersion,
     updatedAtMs: DateTime.now().millisecondsSinceEpoch,
     entries: Map<String, ManifestEntry>.from(entries),
+    extra: extra,
     writeToken: writeToken,
   );
 
@@ -102,6 +119,7 @@ class SyncManifest {
     version: version,
     updatedAtMs: DateTime.now().millisecondsSinceEpoch,
     entries: entries,
+    extra: extra,
     writeToken: token,
   );
 

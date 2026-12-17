@@ -101,6 +101,10 @@ void _flushPostFrame() {
 }
 
 void main() {
+  setUp(() {
+    SecureKVStore.installForTesting(MemorySecureKVStorage());
+    addTearDown(SecureKVStore.resetForTesting);
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() {
     final root = Directory.systemTemp.createTempSync('mobile-startup-');

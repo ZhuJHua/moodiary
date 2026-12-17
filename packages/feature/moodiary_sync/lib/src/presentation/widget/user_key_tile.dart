@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_sync/src/application/user_key_controller.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
@@ -9,6 +10,7 @@ import 'package:moodiary_sync/src/presentation/widget/sync_key_guard.dart';
 import 'package:moodiary_sync/src/presentation/widget/user_key_change_flow.dart';
 
 import '../../application/sync_operation_guard.dart';
+import '../../data/cloud_state.dart';
 
 enum UserKeySheetMode { off, on, locked, keyfileMissing }
 
@@ -105,7 +107,10 @@ Future<void> showUserKeySheet(
         Navigator.of(ctx).pop();
         final ran = await ref.read(syncOperationGuardProvider).tryWithOperation(
           (operation) async {
+            final target = await CloudStateClassifier.read(backend);
+            if (!context.mounted) return false;
             await resetAndOfferNewKey(
+              target: target,
               operation: operation,
               context: context,
               ref: ref,
@@ -122,18 +127,89 @@ Future<void> showUserKeySheet(
   );
 }
 
+Future<bool> offerCloudReset({
+  required BuildContext context,
+  required WidgetRef ref,
+  required SyncOperation operation,
+  required IRemoteSyncBackend backend,
+  required CloudState target,
+  required String title,
+  bool Function()? canPrompt,
+}) async {
+  final hasLocalKey = await SyncKeyManager.loadDek() != null;
+  if (!context.mounted || canPrompt?.call() == false) return false;
+  if (hasLocalKey) {
+    final local = await MAlert.show<bool>(
+      context,
+      title: title,
+      message: l10n.sync.keyResetMessage,
+      showCloseButton: true,
+      actions: [
+        MAction(label: l10n.sync.cloudLocal, value: true, isDestructive: true),
+        MAction(
+          label: l10n.sync.cloudRotate,
+          value: false,
+          isDestructive: true,
+        ),
+      ],
+    );
+    if (local == null || !context.mounted || canPrompt?.call() == false) {
+      return false;
+    }
+    if (local) {
+      return resetRemote(
+        context: context,
+        target: target,
+        operation: operation,
+        ref: ref,
+        backend: backend,
+        passphrase: null,
+        useLocal: true,
+        canPrompt: canPrompt,
+      );
+    }
+  }
+  await resetAndOfferNewKey(
+    title: title,
+    target: target,
+    context: context,
+    ref: ref,
+    backend: backend,
+    operation: operation,
+    canPrompt: canPrompt,
+  );
+  return false;
+}
+
 Future<void> resetAndOfferNewKey({
+  required CloudState target,
+  String? title,
   bool Function()? canPrompt,
   required SyncOperation operation,
   required BuildContext context,
   required WidgetRef ref,
   required IRemoteSyncBackend backend,
 }) async {
-  if (!await confirmRemoteReset(context) ||
+  if (!await confirmRemoteReset(context, title: title) ||
       !context.mounted ||
       canPrompt?.call() == false) {
     return;
   }
+  final configured = await ref.read(configuredCloudBackendIdsProvider.future);
+  if (!context.mounted) return;
+  if (configured.contains('!')) {
+    toast.error(message: l10n.sync.cloudOptions);
+    return;
+  }
+  if (configured.length > 1 &&
+      !await MAlert.confirm(
+        context,
+        title: l10n.sync.cloudRotate,
+        message: l10n.sync.cloudRotateWarning,
+      )) {
+    return;
+  }
+  if (!context.mounted) return;
   final choice = await MSheet.show<String>(
     context,
     builder: (ctx) => _KeyManageSheet(
@@ -144,6 +220,7 @@ Future<void> resetAndOfferNewKey({
   );
   if (choice == null || !context.mounted || canPrompt?.call() == false) return;
   await resetRemote(
+    target: target,
     canPrompt: canPrompt,
     operation: operation,
     context: context,
@@ -176,18 +253,27 @@ class _UserKeyTileState extends ConsumerState<UserKeyTile> {
 
   @override
   Widget build(BuildContext context) {
-    final async = ref.watch(syncDekControllerProvider);
-    final dekB64 = async.maybeWhen(data: (v) => v, orElse: () => null);
-    final hasKey = dekB64 != null && dekB64.isNotEmpty;
+    final cloud = ref.watch(cloudStatusProvider).asData?.value;
+    final id = ref.watch(activeSyncBackendProvider).persistentBackendId;
+    final converting = ref
+        .watch(kvValueOrProvider(MoodiaryKVs.syncConversions, const <String>[]))
+        .contains(id);
     return MListTile(
       title: context.l10n.sync.e2eTitle,
       leading: const Icon(LucideIcons.key),
-      subtitle: hasKey ? context.l10n.sync.e2eOn : context.l10n.sync.e2eOff,
+      subtitle:
+          cloud?.encryptionLabel ??
+          (converting
+              ? context.l10n.sync.cloudAmbiguous
+              : context.l10n.sync.cloudUnknown),
       trailing: MIconButton(
         tone: .filled,
         tooltip: context.l10n.sync.e2eManage,
         icon: _probing ? const MSpinner() : const Icon(LucideIcons.settings),
-        onPressed: _probing || ref.watch(syncOperationBusyProvider)
+        onPressed:
+            _probing ||
+                (cloud != null && (!cloud.ready || cloud.needsLocalPassword)) ||
+                ref.watch(syncOperationBusyProvider)
             ? null
             : _open,
       ),
@@ -250,15 +336,14 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n.sync;
     final on = widget.mode == .on;
 
     return MSheetScaffold<String>(
-      title: l10n.e2eTitle,
+      title: context.l10n.sync.e2eTitle,
       subtitle: switch (widget.mode) {
-        .on => l10n.e2eOn,
-        .off => l10n.e2eOff,
-        .locked || .keyfileMissing => l10n.e2eLocked,
+        .on => context.l10n.sync.cloudPassword,
+        .off => context.l10n.sync.e2eOff,
+        .locked || .keyfileMissing => context.l10n.sync.e2eLocked,
       },
       icon: _locked ? LucideIcons.lockKeyhole : LucideIcons.key,
       isDestructive: _locked,
@@ -267,13 +352,15 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
           : [
               widget.forReset
                   ? MAction(
-                      label: l10n.keySkipEncryption,
+                      label: context.l10n.sync.keySkipEncryption,
                       role: .cancel,
                       value: '',
                     )
                   : MAction(label: context.l10n.common.cancel, role: .cancel),
               MAction(
-                label: on ? l10n.keyChangeAction : l10n.keyEnableAction,
+                label: on
+                    ? context.l10n.sync.keyChangeAction
+                    : context.l10n.sync.keyEnableAction,
                 role: .confirm,
                 isPrimary: true,
                 onPressed: _submit,
@@ -288,21 +375,29 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
               children: [
                 MField(
                   controller: _newKeyController,
-                  label: on ? l10n.keyNew : l10n.keyPassword,
+                  label: on
+                      ? context.l10n.sync.keyNew
+                      : context.l10n.sync.keyPassword,
                   errorText: _newError,
                   obscureText: true,
                   textInputAction: .next,
                 ),
                 MField(
                   controller: _confirmKeyController,
-                  label: l10n.keyConfirm,
+                  label: context.l10n.sync.keyConfirm,
                   errorText: _confirmError,
                   obscureText: true,
                   onSubmitted: (_) => _submit(),
                 ),
                 if (on)
                   MDangerRow(
-                    label: l10n.keyTurnOff,
+                    label: context.l10n.sync.cloudRotate,
+                    icon: LucideIcons.rotateCcw,
+                    onPressed: widget.onReset,
+                  ),
+                if (on)
+                  MDangerRow(
+                    label: context.l10n.sync.keyTurnOff,
                     icon: LucideIcons.shieldOff,
                     onPressed: widget.onRemove,
                   ),
@@ -312,7 +407,6 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
   }
 
   Widget _buildLocked(BuildContext context) {
-    final l10n = context.l10n.sync;
     final missing = widget.mode == .keyfileMissing;
     return Column(
       mainAxisSize: .min,
@@ -322,18 +416,20 @@ class _KeyManageSheetState extends State<_KeyManageSheet> {
         MCallout(
           level: missing ? .error : .warning,
           icon: LucideIcons.cloudAlert,
-          message: missing ? l10n.keyGuardMissing : l10n.keyLockedNotice,
+          message: missing
+              ? context.l10n.sync.keyGuardMissing
+              : context.l10n.sync.keyLockedNotice,
         ),
         if (!missing)
           MButton(
             expand: true,
             size: .lg,
-            label: l10n.keyUnlockAction,
+            label: context.l10n.sync.keyUnlockAction,
             onPressed: widget.onUnlock,
             icon: const Icon(LucideIcons.lockKeyholeOpen, size: 18),
           ),
         MDangerRow(
-          label: l10n.keyForgotReset,
+          label: context.l10n.sync.keyForgotReset,
           icon: LucideIcons.rotateCcw,
           onPressed: widget.onReset,
         ),

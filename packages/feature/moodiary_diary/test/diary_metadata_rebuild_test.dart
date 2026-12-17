@@ -49,6 +49,7 @@ void main() {
           overrides: [
             diaryShareHandlerProvider.overrideWithValue((_, _) async {}),
             diaryRepositoryProvider.overrideWithValue(_Repository(diary)),
+            tombstoneRepositoryProvider.overrideWithValue(EmptyTombstones()),
             tagsByIdProvider.overrideWithValue(const AsyncData({})),
             categoryControllerProvider.overrideWith(_Categories.new),
             orderedPlacesProvider.overrideWith((ref) => const AsyncData([])),

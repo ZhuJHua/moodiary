@@ -264,12 +264,7 @@ class _StatusPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(syncControllerProvider);
     final stats = ref.watch(syncStatsProvider);
-    final encrypted = ref
-        .watch(syncDekControllerProvider)
-        .maybeWhen(
-          data: (key) => key != null && key.isNotEmpty,
-          orElse: () => false,
-        );
+    final cloud = ref.watch(cloudStatusProvider).asData?.value;
     final pendingLocal = ref.watch(syncDirtyDiaryIdsProvider).length;
     final stopping = status.stopping;
     final nextPollAt = ref.watch(autoSyncNextPollAtProvider);
@@ -288,7 +283,7 @@ class _StatusPanel extends ConsumerWidget {
     final micro = [
       backend.type.label,
       if (configured) ?syncHealthShort(l10n, status.health),
-      encrypted ? l10n.sync.encrypted : l10n.sync.notEncrypted,
+      cloud?.encryptionLabel ?? l10n.sync.cloudUnknown,
     ].join(' · ');
 
     final (title, sub, warn) = _headline(
@@ -533,7 +528,7 @@ class _StatusPanel extends ConsumerWidget {
       switch (last.kind) {
         case .failed:
           return (l10n.sync.statusFailed, '${last.message}\n$stamp', true);
-        case .partial || .stopped:
+        case .partial || .stopped || .paused:
           return (l10n.sync.statusPartial, '${last.message}\n$stamp', true);
         case .upToDate || .changed:
           return (l10n.sync.statusSynced, [stamp, ?pending].join(' · '), false);
@@ -869,10 +864,10 @@ class _RunLine extends StatelessWidget {
     null => (l10n.sync.statusRunning, scheme.accentText),
     .failed => (l10n.sync.logRunFailed, scheme.danger.text),
     .partial => (
-      '${l10n.sync.logRunPartial} · ${run.failedCount}',
+      '${l10n.sync.logRunPartial} · ${run.failedCount + run.deferredCount}',
       scheme.warning.text,
     ),
-    .stopped => (l10n.sync.logRunStopped, scheme.warning.text),
+    .stopped || .paused => (l10n.sync.logRunStopped, scheme.warning.text),
     .upToDate => (l10n.sync.logRunUpToDate, null),
     .changed => (
       [

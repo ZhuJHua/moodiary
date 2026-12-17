@@ -325,6 +325,9 @@ class DiaryRepository {
     (newDiary, derived) = _canonical(newDiary, derived);
     await _db.transaction(() async {
       await _upsertRow(newDiary);
+      await (_db.delete(
+        _db.tombstones,
+      )..where((t) => t.key.equals(SyncTombstone.diaryKey(newDiary.id)))).go();
       await _syncChildren(newDiary, derived);
       if (index == .inline) {
         await _applyLinks(newDiary.id, derived.links);

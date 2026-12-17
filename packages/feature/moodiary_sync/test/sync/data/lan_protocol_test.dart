@@ -13,7 +13,7 @@ void main() {
       'auth=$lanAuthHeader',
       'protoHeader=$lanProtoHeader',
       'nonce=$lanNonceBytes',
-      'manifestVersion=${SyncManifest.currentVersion}',
+      'manifestVersion=${SyncManifest.archiveVersion}',
       'cipher=${SyncCipher.magic.trim()}',
     ].join(';');
     expect(

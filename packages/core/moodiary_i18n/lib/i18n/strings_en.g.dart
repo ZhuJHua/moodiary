@@ -1408,6 +1408,39 @@ class _Translations$sync$en extends Translations$sync$zh {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get cloudUpdate => 'Update the app to use this cloud.';
+	@override String get cloudRecovery => 'This cloud requires a recovery key. Update the app to continue.';
+	@override String get cloudLegacy => 'Cloud encryption needs an upgrade';
+	@override String get cloudUpgrade => 'Another device may be upgrading the cloud. Continue the upgrade when it stops.';
+	@override String cloudWipe({required Object count}) => 'Cloud reset incomplete. ${count} files remaining.';
+	@override String get cloudMissing => 'Cloud index missing. Reset to upload the local copy again.';
+	@override String get cloudInvalid => 'Could not verify cloud state';
+	@override String get cloudAmbiguous => 'Encryption change incomplete';
+	@override String get cloudEnable => 'Finish enabling encryption';
+	@override String get cloudDisable => 'Finish disabling encryption';
+	@override String get cloudCleanup => 'Could not verify cleanup. Some plaintext files may remain.';
+	@override String get cloudOptions => 'Check the settings for all cloud destinations first.';
+	@override String cloudDeferred({required Object count}) => '${count} changes deferred until diaries close';
+	@override String get cloudResend => 'Close the diaries and send again.';
+	@override String get cloudPassword => 'Changing the password only rewraps the key. The old password and a saved copy of keys.json can still unlock your data. If exposed, reset the cloud and replace the key.';
+	@override String get cloudLocal => 'Reset this cloud with the local key';
+	@override String get cloudOther => 'Update the app on your other devices to keep syncing.';
+	@override String cloudGuide({required Object count}) => 'The upgrade binds each file to its path to prevent substitution. It will download and re-encrypt ${count} files. Use Wi-Fi, connect to power and keep the app in the foreground.';
+	@override String get cloudStart => 'Start upgrade';
+	@override String get cloudLater => 'Later';
+	@override String get cloudPause => 'Pause';
+	@override String get cloudDone => 'Upgrade complete';
+	@override String get cloudKeep => 'Keep cloud password';
+	@override String get cloudOverwrite => 'Use local password';
+	@override String cloudRejected({required Object count}) => '${count} cloud files failed encryption checks';
+	@override String get cloudSource => 'Save the files again on the original device or reset the cloud.';
+	@override String get cloudUnknown => 'Cloud encryption status unknown';
+	@override String get cloudAdopt => 'Unlock and use the cloud key';
+	@override String get cloudWrap => 'Set a password for this device’s key';
+	@override String get cloudRetry => 'Retry cleanup';
+	@override String get cloudRotate => 'Reset cloud and replace key';
+	@override String get cloudChangeConflict => 'The cloud password has changed';
+	@override String get cloudRotateWarning => 'Replacing the key will cause a key conflict on your other cloud destinations.';
 	@override String get backupSyncWebdav => 'WebDAV';
 	@override String get backupSyncWebdavNoOption => 'Not Configured';
 	@override String get backupSyncWebdavOption => 'Configured';
@@ -1630,9 +1663,9 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String keyCloudEncrypted({required Object report}) => 'Remote data encrypted: ${report}';
 	@override String get keyEncryptionOn => 'Encryption is on';
 	@override String get keyDecryptTitle => 'Turn off encryption?';
-	@override String get keyDecryptMessage => 'Cloud data will be decrypted to plain text and the key file removed.';
-	@override String keyDecryptPartial({required Object failed}) => '${failed} files could not be decrypted. Encryption stays on; try again later.';
-	@override String keyEncryptPartial({required Object failed}) => '${failed} files could not be encrypted and remain plain text. Turn encryption off and on again to finish.';
+	@override String get keyDecryptMessage => 'The cloud will be decrypted to plain text. When complete, this device will remove its key.';
+	@override String keyDecryptPartial({required Object failed}) => '${failed} files could not be decrypted. Sync is paused. Resume turning off encryption.';
+	@override String keyEncryptPartial({required Object failed}) => '${failed} files could not be encrypted. Sync is paused. Resume turning on encryption.';
 	@override String get keyEncryptionOff => 'Encryption is off';
 	@override String keyReCipherFailed({required Object error}) => 'Re-encryption failed: ${error}';
 	@override String get keyRemoteEmpty => 'Cloud is empty, key saved';
@@ -1664,7 +1697,7 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String keyWipeFailed({required Object error}) => 'Clearing failed: ${error}';
 	@override String get keyRemoteDecryptedTitle => 'Cloud isn\'t encrypted';
 	@override String get keyRemoteDecryptedMessage => 'End-to-end encryption is on here, but the cloud is plain text. Another device may have turned encryption off or reset the cloud.';
-	@override String get keyRemoteDecryptedEncrypt => 'Encrypt the cloud with this password';
+	@override String get keyRemoteDecryptedEncrypt => 'Re-encrypt the cloud with the local key';
 	@override String get keyRemoteDecryptedTurnOff => 'Turn off encryption here';
 	@override String get keyNotNow => 'Not now';
 	@override String get errRemoteDecrypted => 'The cloud is plain text while encryption is on here. Sync paused; resolve it in sync settings.';

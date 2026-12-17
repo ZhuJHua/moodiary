@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -9,7 +7,6 @@ import 'package:moodiary_sync/src/application/re_cipher.dart';
 import 'package:moodiary_sync/src/application/remote_wipe.dart';
 import 'package:moodiary_sync/src/application/user_key_controller.dart';
 import 'package:moodiary_sync/src/data/codec.dart';
-import 'package:moodiary_sync/src/data/model/manifest.dart';
 import 'package:moodiary_sync/src/data/remote_lease.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
@@ -17,7 +14,9 @@ import 'package:moodiary_sync/src/data/sync_key_manager.dart';
 import 'package:moodiary_sync/src/data/sync_keyfile.dart';
 
 import '../../application/sync_operation_guard.dart';
-import '../../data/sync_logger.dart';
+import '../../data/cloud_state.dart';
+import '../../data/model/sync_provider.dart';
+import 'user_key_tile.dart';
 
 Future<bool> applyUserKeyChange({
   required BuildContext context,
@@ -58,416 +57,242 @@ Future<bool> _changeKey(
 
   final backendReady = await backend.isReady();
 
-  if (dek != null && target != null) {
-    final keyfile = await SyncKeyManager.wrapDek(dek: dek, passphrase: target);
-    SyncKeyManager.cacheKeyfile(keyfile);
-    await SyncKeyManager.markPendingUpload(configured);
-    if (backendReady) {
-      final check = await SyncKeyManager.checkRemoteKeyfile(backend);
-      if (check == .conflict) {
-        SyncKeyManager.markKeyConflict(backend.persistentBackendId);
-        if (context.mounted) {
-          toast.error(message: l10n.sync.keyChangedLocalOnly);
-        }
-        return true;
-      }
-      if (check == .safe) {
-        try {
-          await SyncKeyManager.writeRemoteKeyfile(backend, keyfile);
-          final id = backend.persistentBackendId;
-          if (id != null) await SyncKeyManager.clearPendingUpload(id);
-        } catch (_) {}
-      }
+  try {
+    if (!backendReady) throw backend.notReadyError;
+    if (configured.contains('!') && target == null) {
+      throw SyncException(l10n.sync.cloudOptions);
     }
-    if (context.mounted) {
-      toast.success(message: l10n.sync.keyChanged);
-    }
-    return true;
-  }
-
-  if (dek == null && target != null) {
-    SyncKeyfile? remoteKeyfile;
-    Uint8List? remoteManifest;
-    if (backendReady) {
-      try {
-        remoteKeyfile = await SyncKeyManager.readRemoteKeyfile(backend);
-        remoteManifest = await backend.readObject(SyncKeys.manifestPath);
-      } catch (e) {
-        if (context.mounted) {
-          toast.error(message: l10n.sync.keyRemoteProbeFailed(error: '$e'));
-        }
-        return false;
-      }
-    }
-
-    final remoteIsPlaintext =
-        remoteManifest != null &&
-        remoteManifest.isNotEmpty &&
-        !SyncCipher.isCipherText(remoteManifest);
-    var staleEnvelope = false;
-    if (remoteKeyfile != null && remoteIsPlaintext) {
-      remoteKeyfile = null;
-      staleEnvelope = true;
-    }
-
-    if (remoteKeyfile != null) {
-      if (!context.mounted) return false;
-      final outcome = await _adoptRemoteKey(
-        context: context,
-        ref: ref,
-        backend: backend,
-        configured: configured,
-        keyfile: remoteKeyfile,
-        passphrase: target,
+    final cloud = await CloudStateClassifier.read(backend);
+    cloud.requireReady();
+    if (dek != null && target != null) {
+      await RemoteLease.protect(
+        backend,
+        () => SyncKeyManager.changePassword(backend, target, configured),
+        logger: logger,
       );
-      switch (outcome) {
-        case .unlocked:
-          return true;
-        case .cancelled:
-          return false;
-        case .reset:
-          if (!context.mounted) return false;
-          return resetRemote(
-            context: context,
-            ref: ref,
-            backend: backend,
-            operation: operation,
-            passphrase: target,
-          );
+      for (final type in SyncProviderType.values) {
+        if (!context.mounted) break;
+        final other = ref.read(syncBackendProvider(type));
+        if (identical(other, backend)) continue;
+        try {
+          if (await other.isReady()) {
+            await RemoteLease.protect(
+              other,
+              () => SyncKeyManager.uploadPendingKeyfile(other),
+              logger: logger,
+            );
+          }
+        } on Exception {
+          continue;
+        }
       }
+      if (context.mounted) toast.success(message: l10n.sync.keyChanged);
+      return true;
     }
-
-    final hasRemote =
-        backendReady &&
-        remoteKeyfile == null &&
-        remoteManifest != null &&
-        remoteManifest.isNotEmpty;
-
-    if (hasRemote) {
-      if (!context.mounted) return false;
-      final confirmed = await MAlert.confirm(
+    if (!context.mounted) return false;
+    if (dek == null) {
+      if (!await MAlert.confirm(
         context,
         title: l10n.sync.keyEncryptCloudTitle,
         message: l10n.sync.keyEncryptCloudMessage,
         confirmLabel: l10n.sync.keyContinue,
-        barrierDismissible: false,
-      );
-      if (!confirmed) return false;
-    }
-
-    final newDek = SyncKeyManager.generateDek();
-    final keyfile = await SyncKeyManager.wrapDek(
-      dek: newDek,
-      passphrase: target,
-    );
-    if (backendReady) {
-      final remote = backend;
-      try {
-        await RemoteLease.protect(remote, () async {
-          if (!await SyncKeyManager.claimRemoteKeyfile(
-            remote,
-            keyfile,
-            replaceStale: staleEnvelope,
-          )) {
-            throw SyncKeyConflictException(l10n.sync.errKeyConflict);
-          }
-        }, logger: logger);
-      } catch (e) {
-        if (context.mounted) {
-          toast.error(message: l10n.sync.keyWriteFailed(error: '$e'));
-        }
+      )) {
         return false;
       }
-    }
-    await SyncKeyManager.installKey(
-      dek: newDek,
-      keyfile: keyfile,
-      backendId: backendReady ? backend.persistentBackendId : null,
-      configured: configured,
-    );
-    if (context.mounted) ref.invalidate(syncDekControllerProvider);
-
-    if (hasRemote) {
+      final fresh = SyncKeyManager.generateDek();
+      final file = await SyncKeyManager.wrapDek(
+        dek: fresh,
+        passphrase: target!,
+      );
       if (!context.mounted) return false;
-      return _encryptCloud(context, operation, logger, backend, newDek);
-    } else if (context.mounted) {
-      toast.success(message: l10n.sync.keyEncryptionOn);
+      return await convertCloud(
+        context,
+        ref,
+        operation,
+        backend,
+        observed: cloud,
+        candidate: (dek: fresh, keyfile: file),
+        configured: configured,
+      );
+    } else {
+      if (!await confirmDisable(context)) return false;
     }
-    return true;
-  }
-
-  if (!context.mounted) return false;
-  final confirmed = await MAlert.confirm(
-    context,
-    title: l10n.sync.keyDecryptTitle,
-    message: l10n.sync.keyDecryptMessage,
-    confirmLabel: l10n.sync.keyContinue,
-    barrierDismissible: false,
-  );
-  if (!confirmed || !context.mounted) return false;
-  if (!await AppAuth.verify(context, .syncKeyDisable)) return false;
-
-  if (backendReady) {
     if (!context.mounted) return false;
-    final report = await _runWithProgress(
+    return await convertCloud(
       context,
+      ref,
       operation,
-      logger,
-      backend: backend,
-      from: .withKey(dek),
-      to: .plaintext,
+      backend,
+      disable: target == null,
     );
-    if (report == null) {
-      final stillHasRemote = await _remoteExists(backend);
-      if (stillHasRemote) return false;
-      SyncKeyManager.markForceMediaReupload(backend.persistentBackendId);
-    } else if (report.failed > 0) {
-      if (context.mounted) {
-        toast.error(
-          message: l10n.sync.keyDecryptPartial(failed: report.failed),
-        );
-      }
-      return false;
-    }
-    try {
-      await SyncKeyManager.deleteRemoteKeyfile(backend);
-    } catch (_) {}
+  } on SyncException catch (e) {
+    if (context.mounted) toast.error(message: e.message);
+    return false;
   }
-  await SyncKeyManager.clearDek();
-  if (context.mounted) ref.invalidate(syncDekControllerProvider);
-  if (context.mounted) toast.success(message: l10n.sync.keyEncryptionOff);
-  return true;
 }
 
-Future<bool> _encryptCloud(
-  BuildContext? context,
+Future<bool> confirmDisable(BuildContext context) async {
+  if (!await MAlert.confirm(
+        context,
+        title: l10n.sync.keyDecryptTitle,
+        message: l10n.sync.keyDecryptMessage,
+        confirmLabel: l10n.sync.keyContinue,
+      ) ||
+      !context.mounted) {
+    return false;
+  }
+  return AppAuth.verify(context, .syncKeyDisable);
+}
+
+Future<bool> convertCloud(
+  BuildContext context,
+  WidgetRef ref,
   SyncOperation operation,
-  SyncLogger logger,
-  IRemoteSyncBackend backend,
-  List<int> dek, {
-  bool Function()? canPrompt,
+  IRemoteSyncBackend backend, {
+  bool disable = false,
+  bool upgrade = false,
+  CloudState? observed,
+  VoidCallback? onCleanupIncomplete,
+  ({List<int> dek, SyncKeyfile keyfile})? candidate,
+  Set<String> configured = const {},
 }) async {
-  bool visible() => (context?.mounted ?? false) && (canPrompt?.call() ?? true);
-  final cipher = SyncCipher.withKey(dek);
-  final ReCipherReport? report;
-  if (context != null && visible()) {
-    report = await _runWithProgress(
-      context,
-      operation,
-      logger,
-      backend: backend,
-      from: .plaintext,
-      to: cipher,
-      finishIfDismissed: true,
-    );
-  } else {
-    try {
-      report = await CloudReCipher(
-        backend,
-        logger,
-      ).run(operation, from: .plaintext, to: cipher);
-    } catch (_) {
-      return false;
+  final cipher = candidate == null
+      ? await SyncCipher.current()
+      : SyncCipher.withKey(candidate.dek);
+  if (!context.mounted || !cipher.encrypted) return false;
+  if (!disable && candidate == null && observed != null) {
+    final dek = cipher.aesKey!;
+    final keyId = await SyncKeyManager.keyId(dek);
+    if (observed.envelope?.keyId != keyId &&
+        SyncKeyManager.localEnvelope(keyId, legacy: observed) == null) {
+      if (!context.mounted) return false;
+      final password = await promptLocalPassword(context);
+      if (password == null) return false;
+      candidate = (
+        dek: dek,
+        keyfile: await SyncKeyManager.wrapDek(dek: dek, passphrase: password),
+      );
     }
   }
-  if (report == null) return false;
+  if (!context.mounted) return false;
+  final conversion = CloudConversion(backend, ref.read(syncLoggerProvider));
+  final result = await showKeyProgress<ReCipherReport?>(
+    context,
+    title: l10n.sync.keyProcessing,
+    onPause: () {
+      conversion.cancellation.requestStop();
+      if (backend.persistentBackendId case final id?) {
+        SyncKeyManager.setConversion(id, false);
+      }
+    },
+    start: (progress) => conversion.run(
+      operation,
+      from: disable ? cipher : SyncCipher.plaintext,
+      to: disable ? SyncCipher.plaintext : cipher,
+      candidate: candidate?.keyfile,
+      expected: candidate == null ? null : observed,
+      configured: configured,
+      onProgress: progress,
+    ),
+  );
+  if (!context.mounted) return false;
+  ref.invalidate(cloudStatusProvider);
+  if (conversion.cancellation.isRequested) return false;
+  final report = result?.value;
+  if (report == null) {
+    toast.error(
+      message: l10n.sync.keyReCipherFailed(
+        error: result?.error ?? l10n.sync.warnStopped,
+      ),
+    );
+    return false;
+  }
   if (report.failed > 0) {
-    if (visible()) {
-      toast.error(message: l10n.sync.keyEncryptPartial(failed: report.failed));
+    final title = disable
+        ? l10n.sync.keyDecryptPartial(failed: report.failed)
+        : l10n.sync.keyEncryptPartial(failed: report.failed);
+    final target = await CloudStateClassifier.read(backend);
+    if (!context.mounted) return false;
+    if (target.kind == .enable ||
+        target.kind == .disable ||
+        target.kind == .upgrade) {
+      await offerCloudReset(
+        context: context,
+        ref: ref,
+        operation: operation,
+        backend: backend,
+        target: target,
+        title: title,
+      );
+    } else {
+      toast.error(message: title);
     }
     return false;
   }
-  if (visible()) {
-    toast.success(message: l10n.sync.keyCloudEncrypted(report: report));
+  final completed = upgrade
+      ? l10n.sync.cloudDone
+      : disable
+      ? l10n.sync.keyEncryptionOff
+      : l10n.sync.keyEncryptionOn;
+  if (report.cleanupIncomplete && onCleanupIncomplete != null) {
+    onCleanupIncomplete();
+  } else if (report.cleanupIncomplete) {
+    toast.info(message: '$completed · ${l10n.sync.cloudCleanup}');
+  } else {
+    toast.success(message: completed);
   }
   return true;
 }
 
-enum _DecryptedChoice { turnOff, encrypt }
-
-Future<bool> resolveDecryptedRemote({
-  bool Function()? canPrompt,
-  required SyncOperation operation,
-  required BuildContext context,
-  required WidgetRef ref,
-  required IRemoteSyncBackend backend,
+Future<bool> offerUpgrade(
+  BuildContext context,
+  WidgetRef ref,
+  SyncOperation operation,
+  IRemoteSyncBackend backend,
+  CloudState cloud, {
+  VoidCallback? onCleanupIncomplete,
 }) async {
-  final logger = ref.read(syncLoggerProvider);
-  final id = backend.persistentBackendId;
-  final keyfile = SyncKeyManager.cachedKeyfile();
-  final dek = await SyncKeyManager.loadDek();
-  final remoteKeyfile = await SyncKeyManager.readRemoteKeyfile(backend);
-  final remoteClaimed =
-      remoteKeyfile != null &&
-      keyfile != null &&
-      keyfile.saltB64 == remoteKeyfile.saltB64 &&
-      keyfile.wrappedDekB64 == remoteKeyfile.wrappedDekB64;
-  if (!context.mounted || canPrompt?.call() == false) return false;
-  final choice = await MAlert.show<_DecryptedChoice>(
-    context,
-    title: l10n.sync.keyRemoteDecryptedTitle,
-    message: l10n.sync.keyRemoteDecryptedMessage,
-    icon: LucideIcons.lockKeyholeOpen,
-    showCloseButton: true,
-    actionsLayout: .vertical,
-    actions: [
-      if (!remoteClaimed)
-        MAction(
-          label: l10n.sync.keyRemoteDecryptedTurnOff,
-          value: .turnOff,
-          isDestructive: true,
-        ),
-      if (keyfile != null && dek != null)
-        MAction(
-          label: l10n.sync.keyRemoteDecryptedEncrypt,
-          role: .confirm,
-          value: .encrypt,
-          isPrimary: true,
-        ),
-    ],
-  );
-  SyncKeyManager.markKeyConflict(id);
-  if (!context.mounted || canPrompt?.call() == false) return false;
-  switch (choice) {
-    case null:
+  if (cloud.kind == CloudKind.legacy) {
+    final mf = cloud.manifest!;
+    final count =
+        mf.entries.values.where((e) => !e.deleted).length +
+        mf.referencedMedia().length;
+    if (!await MAlert.confirm(
+      context,
+      title: cloud.message,
+      message: '${l10n.sync.cloudGuide(count: count)}\n${l10n.sync.cloudOther}',
+      confirmLabel: l10n.sync.cloudStart,
+      cancelLabel: l10n.sync.cloudLater,
+    )) {
       return false;
-    case .turnOff:
-      if (!await AppAuth.verify(context, .syncKeyDisable)) return false;
-      await SyncKeyManager.clearDek();
-      if (context.mounted) ref.invalidate(syncDekControllerProvider);
-      toast.success(message: l10n.sync.keyEncryptionOff);
-      return true;
-    case .encrypt:
-      final entered = await MAlert.prompt(
-        context,
-        title: l10n.sync.keyRemoteDecryptedEncrypt,
-        hintText: l10n.sync.keyGuardHint,
-        confirmLabel: l10n.sync.keyContinue,
-        obscureText: true,
-        barrierDismissible: false,
-        validator: (value) => value.isEmpty ? l10n.sync.keyNeedPassword : null,
-        onSubmit: (passphrase) async {
-          try {
-            final unwrapped = await SyncKeyManager.unwrapDek(
-              keyfile: keyfile!,
-              passphrase: passphrase,
-            );
-            return listEquals(unwrapped, dek) ? null : l10n.sync.keyGuardWrong;
-          } catch (_) {
-            return l10n.sync.keyGuardWrong;
-          }
-        },
-      );
-      if (entered == null || !context.mounted || canPrompt?.call() == false) {
-        return false;
-      }
-      try {
-        final claimed = await RemoteLease.protect(backend, () async {
-          if (!context.mounted || canPrompt?.call() == false) return false;
-          if (remoteClaimed) {
-            final current = await SyncKeyManager.readRemoteKeyfile(backend);
-            if (current == null ||
-                current.saltB64 != keyfile.saltB64 ||
-                current.wrappedDekB64 != keyfile.wrappedDekB64) {
-              throw SyncKeyConflictException(l10n.sync.errKeyConflict);
-            }
-          } else if (!await SyncKeyManager.claimRemoteKeyfile(
-            backend,
-            keyfile!,
-          )) {
-            throw SyncKeyConflictException(l10n.sync.errKeyConflict);
-          }
-          return true;
-        }, logger: logger);
-        if (!claimed) return false;
-      } catch (e) {
-        if (context.mounted && canPrompt?.call() != false) {
-          toast.error(message: l10n.sync.keyWriteFailed(error: '$e'));
-        }
-        return false;
-      }
-      final converted = await _encryptCloud(
-        context.mounted ? context : null,
-        operation,
-        logger,
-        backend,
-        dek!,
-        canPrompt: canPrompt,
-      );
-      if (!converted) return false;
-      if (id != null) await SyncKeyManager.clearPendingUpload(id);
-      SyncKeyManager.clearKeyConflict(id);
-      return true;
-  }
-}
-
-enum _AdoptOutcome { unlocked, cancelled, reset }
-
-Future<_AdoptOutcome> _adoptRemoteKey({
-  required Set<String> configured,
-  required BuildContext context,
-  required WidgetRef ref,
-  required IRemoteSyncBackend backend,
-  required SyncKeyfile keyfile,
-  required String passphrase,
-}) async {
-  List<int>? unwrapped;
-  try {
-    unwrapped = await SyncKeyManager.unwrapDek(
-      keyfile: keyfile,
-      passphrase: passphrase,
-    );
-  } catch (_) {
-    unwrapped = null;
-  }
-
-  if (unwrapped != null) {
-    Uint8List? manifestBytes;
-    try {
-      manifestBytes = await backend.readObject(SyncKeys.manifestPath);
-    } catch (e) {
-      if (context.mounted) {
-        toast.error(message: l10n.sync.keyRemoteProbeFailed(error: '$e'));
-      }
-      return .cancelled;
-    }
-    var usable = true;
-    if (manifestBytes != null && SyncCipher.isCipherText(manifestBytes)) {
-      try {
-        await SyncCipher.withKey(unwrapped).decode(manifestBytes);
-      } catch (_) {
-        usable = false;
-      }
-    }
-    if (usable) {
-      await SyncKeyManager.installKey(
-        dek: unwrapped,
-        keyfile: keyfile,
-        backendId: backend.persistentBackendId,
-        configured: configured,
-      );
-      if (context.mounted) ref.invalidate(syncDekControllerProvider);
-      if (context.mounted) toast.success(message: l10n.sync.keyUnlocked);
-      return .unlocked;
     }
   }
-
-  if (!context.mounted) return .cancelled;
-  final wantsReset = await MAlert.confirm(
+  if (!context.mounted) return false;
+  return convertCloud(
     context,
-    title: l10n.sync.keyRemoteMismatchTitle,
-    message: l10n.sync.keyRemoteMismatchMessage,
-    confirmLabel: l10n.sync.keyResetAction,
-    barrierDismissible: false,
+    ref,
+    operation,
+    backend,
+    upgrade: true,
+    observed: cloud,
+    onCleanupIncomplete: onCleanupIncomplete,
   );
-  if (!wantsReset || !context.mounted) return .cancelled;
-  return await confirmRemoteReset(context) ? .reset : .cancelled;
 }
 
-Future<bool> confirmRemoteReset(BuildContext context) {
+Future<String?> promptLocalPassword(BuildContext context) async {
+  final value = await MAlert.prompt(
+    context,
+    title: l10n.sync.cloudWrap,
+    obscureText: true,
+    validator: (v) => v.trim().isEmpty ? l10n.sync.keyNeedPassword : null,
+  );
+  return value?.trim();
+}
+
+Future<bool> confirmRemoteReset(BuildContext context, {String? title}) {
   return MAlert.confirm(
     context,
-    title: l10n.sync.keyResetTitle,
+    title: title ?? l10n.sync.keyResetTitle,
     message: l10n.sync.keyResetMessage,
     icon: LucideIcons.rotateCcw,
     isDestructive: true,
@@ -477,16 +302,28 @@ Future<bool> confirmRemoteReset(BuildContext context) {
 }
 
 Future<bool> resetRemote({
+  required CloudState target,
   bool Function()? canPrompt,
   required SyncOperation operation,
   required BuildContext context,
   required WidgetRef ref,
   required IRemoteSyncBackend backend,
   required String? passphrase,
+  bool useLocal = false,
 }) async {
   if (!await AppAuth.verify(context, .syncCloudReset) || !context.mounted) {
     return false;
   }
+  if (useLocal) {
+    final dek = await SyncKeyManager.loadDek();
+    if (dek == null) return false;
+    if (SyncKeyManager.localEnvelope(await SyncKeyManager.keyId(dek)) == null) {
+      if (!context.mounted) return false;
+      passphrase = await promptLocalPassword(context);
+      if (passphrase == null) return false;
+    }
+  }
+  if (!context.mounted || canPrompt?.call() == false) return false;
   final logger = ref.read(syncLoggerProvider);
   final configured = await ref.read(configuredCloudBackendIdsProvider.future);
   if (!context.mounted || canPrompt?.call() == false) return false;
@@ -495,14 +332,16 @@ Future<bool> resetRemote({
     title: l10n.sync.keyWiping,
     start: (onProgress) => RemoteWipe.run(
       backend,
+      target: target,
       logger: logger,
       operation: operation,
       passphrase: passphrase,
+      useLocal: useLocal,
       configured: configured,
       onProgress: onProgress,
     ),
   );
-  if (context.mounted) ref.invalidate(syncDekControllerProvider);
+  if (context.mounted) ref.invalidate(cloudStatusProvider);
   final report = result?.value;
   if (report == null) {
     toast.error(message: l10n.sync.keyWipeFailed(error: '${result?.error}'));
@@ -510,52 +349,11 @@ Future<bool> resetRemote({
   }
   if (report.failed > 0) {
     toast.error(message: l10n.sync.keyWipePartial(failed: report.failed));
+    return false;
   } else {
     toast.success(message: l10n.sync.keyWiped(count: report.deleted));
   }
   return true;
-}
-
-Future<bool> _remoteExists(IRemoteSyncBackend backend) async {
-  try {
-    return await backend.readObject(SyncKeys.manifestPath) != null;
-  } catch (_) {
-    return true;
-  }
-}
-
-Future<ReCipherReport?> _runWithProgress(
-  BuildContext context,
-  SyncOperation operation,
-  SyncLogger logger, {
-  required IRemoteSyncBackend backend,
-  required SyncCipher from,
-  required SyncCipher to,
-  bool finishIfDismissed = false,
-}) async {
-  final result = await showKeyProgress<ReCipherReport?>(
-    context,
-    title: l10n.sync.keyProcessing,
-    finishIfDismissed: finishIfDismissed,
-    start: (onProgress) => CloudReCipher(
-      backend,
-      logger,
-    ).run(operation, from: from, to: to, onProgress: onProgress),
-  );
-
-  if (result == null) return null;
-  if (result.error != null) {
-    if (context.mounted) {
-      toast.error(
-        message: l10n.sync.keyReCipherFailed(error: '${result.error}'),
-      );
-    }
-    return null;
-  }
-  if (result.value == null) {
-    if (context.mounted) toast.info(message: l10n.sync.keyRemoteEmpty);
-  }
-  return result.value;
 }
 
 @visibleForTesting
@@ -564,6 +362,7 @@ Future<({T? value, String? error})?> showKeyProgress<T>(
   required String title,
   required Future<T> Function(ReCipherProgress onProgress) start,
   bool finishIfDismissed = false,
+  void Function()? onPause,
 }) async {
   Future<({T? value, String? error})> run(ReCipherProgress progress) async {
     try {
@@ -581,6 +380,8 @@ Future<({T? value, String? error})?> showKeyProgress<T>(
   handle = MAlert.progress(
     context,
     title: title,
+    pauseLabel: onPause == null ? null : l10n.sync.cloudPause,
+    onPause: onPause,
     label: '0 / ? · ${l10n.sync.keyPreparing}',
     onShown: () {
       work = run(

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+enum RemoteWriteResult { applied, deferredEditing, deferredOpen }
+
 class OpenDiaryRegistry {
   final Map<String, int> _open = <String, int>{};
   final StreamController<String> _closed = StreamController<String>.broadcast();
@@ -27,22 +29,51 @@ class OpenDiaryRegistry {
   Set<String> snapshot() => Set<String>.unmodifiable(_open.keys);
 
   /// 正处于编辑模式的日记；与“打开”不同，只读停留不算。
-  final Set<String> _editing = <String>{};
+  final _editing = <String, Set<Object>>{};
+  final _writes = <String, Completer<void>>{};
+  bool deferredPull = false;
+  Future<void>? beginEditing(String id, Object token) {
+    setEditing(id, editing: true, token: token);
+    return _writes[id]?.future;
+  }
+
+  Future<RemoteWriteResult> runRemoteWrite(
+    String id,
+    Future<void> Function() body, {
+    bool deferIfOpen = false,
+  }) async {
+    while (_writes.containsKey(id)) {
+      await _writes[id]!.future;
+    }
+    if (_editing.containsKey(id)) return .deferredEditing;
+    if (deferIfOpen && contains(id)) return .deferredOpen;
+    final done = _writes[id] = Completer<void>();
+    try {
+      await body();
+      return .applied;
+    } finally {
+      _writes.remove(id);
+      done.complete();
+    }
+  }
+
   final StreamController<String> _editingEnded =
       StreamController<String>.broadcast();
 
   Stream<String> get editingEnded => _editingEnded.stream;
 
-  void setEditing(String id, {required bool editing}) {
+  void setEditing(String id, {required bool editing, Object? token}) {
     if (id.isEmpty) return;
     if (editing) {
-      _editing.add(id);
-    } else if (_editing.remove(id)) {
+      (_editing[id] ??= {}).add(token ?? this);
+    } else if (_editing[id]?.remove(token ?? this) == true &&
+        _editing[id]!.isEmpty) {
+      _editing.remove(id);
       _editingEnded.add(id);
     }
   }
 
-  Set<String> editingSnapshot() => Set<String>.unmodifiable(_editing);
+  Set<String> editingSnapshot() => Set<String>.unmodifiable(_editing.keys);
   Future<void> dispose() async {
     await Future.wait([_closed.close(), _editingEnded.close()]);
   }

@@ -9,46 +9,41 @@ part of 'user_key_controller.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 
-@ProviderFor(SyncDekController)
-final syncDekControllerProvider = SyncDekControllerProvider._();
+@ProviderFor(cloudStatus)
+final cloudStatusProvider = CloudStatusProvider._();
 
-final class SyncDekControllerProvider
-    extends $AsyncNotifierProvider<SyncDekController, String?> {
-  SyncDekControllerProvider._()
+final class CloudStatusProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<CloudState?>,
+          CloudState?,
+          FutureOr<CloudState?>
+        >
+    with $FutureModifier<CloudState?>, $FutureProvider<CloudState?> {
+  CloudStatusProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'syncDekControllerProvider',
+        name: r'cloudStatusProvider',
         isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$syncDekControllerHash();
+  String debugGetCreateSourceHash() => _$cloudStatusHash();
 
   @$internal
   @override
-  SyncDekController create() => SyncDekController();
-}
+  $FutureProviderElement<CloudState?> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
 
-String _$syncDekControllerHash() => r'61d3e7d5b007b647ee005c96c0d566d772ac4c12';
-
-abstract class _$SyncDekController extends $AsyncNotifier<String?> {
-  FutureOr<String?> build();
-  @$mustCallSuper
   @override
-  WhenComplete runBuild() {
-    final ref = this.ref as $Ref<AsyncValue<String?>, String?>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<AsyncValue<String?>, String?>,
-              AsyncValue<String?>,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
+  FutureOr<CloudState?> create(Ref ref) {
+    return cloudStatus(ref);
   }
 }
+
+String _$cloudStatusHash() => r'19d58af38ae1d1ff428b4b145f57b135467634a5';

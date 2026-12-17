@@ -11,7 +11,6 @@ import 'package:moodiary_sync/src/application/sync_runner.dart';
 import 'package:moodiary_sync/src/data/model/sync_event.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
-import 'package:moodiary_sync/src/data/sync_key_manager.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'sync_controller.dart';
@@ -99,7 +98,7 @@ class AutoSyncWatcher {
   StreamSubscription<CategoryEvent>? _categorySub;
   StreamSubscription<TagEvent>? _tagSub;
   StreamSubscription<PlaceEvent>? _placeSub;
-  StreamSubscription<String>? _closedSub;
+  StreamSubscription<String>? _closedSub, _editSub;
   StreamSubscription<bool>? _guardSub;
   StreamSubscription<bool>? _netSub;
   AppLifecycleListener? _lifecycle;
@@ -128,7 +127,9 @@ class AutoSyncWatcher {
           if ((await configuredBackends()).isNotEmpty && _started) {
             _dirty.markDirty(diary.id);
           }
-          if (!_openDiaries.contains(diary.id)) _onLocalChange();
+          if (!_openDiaries.editingSnapshot().contains(diary.id)) {
+            _onLocalChange();
+          }
         case DiaryDeleted(:final id):
           _dirty.clearDirty(id);
           _onLocalChange();
@@ -149,12 +150,17 @@ class AutoSyncWatcher {
       _markLocalChange();
       _onLocalChange();
     });
-    _closedSub ??= _openDiaries.closed.listen((id) {
-      if (!_isDirty(id) && MoodiaryKVs.syncPendingLocal.get() != true) {
+    void retry(String id) {
+      if (!_openDiaries.deferredPull &&
+          !_isDirty(id) &&
+          MoodiaryKVs.syncPendingLocal.get() != true) {
         return;
       }
       _onLocalChange(trigger: .close, delay: _closeDebounce);
-    });
+    }
+
+    _closedSub ??= _openDiaries.closed.listen(retry);
+    _editSub ??= _openDiaries.editingEnded.listen(retry);
     _guardSub = _guard.changes.listen(_onGuardChanged);
     _netSub ??= _networkChanges().listen((online) {
       if (online) _kick(.network);
@@ -206,6 +212,8 @@ class AutoSyncWatcher {
     await _tagSub?.cancel();
     await _placeSub?.cancel();
     await _closedSub?.cancel();
+    await _editSub?.cancel();
+    _editSub = null;
     await _netSub?.cancel();
     _lifecycle?.dispose();
     _lifecycle = null;
@@ -306,7 +314,13 @@ class AutoSyncWatcher {
       final backend = resolveBackend();
       final version = _localVersion;
       if (await backend.isReady()) {
-        await _runAutoSync(operation, backend, .push, trigger, version);
+        await _runAutoSync(
+          operation,
+          backend,
+          _openDiaries.deferredPull ? .sync : .push,
+          trigger,
+          version,
+        );
       }
     });
   }
@@ -379,18 +393,19 @@ class AutoSyncWatcher {
     int version, {
     void Function()? onSuccess,
   }) async {
-    if (!_started ||
-        SyncKeyManager.hasKeyConflict(backend.persistentBackendId)) {
-      return;
-    }
+    if (!_started) return;
     final outcome = await _controller.run(
       operation,
       backend,
       direction,
       trigger,
     );
+    if (outcome.kind == .paused) return;
     final report = outcome.report;
-    if (report != null && report.failed == 0 && !report.cancelled) {
+    if (report != null &&
+        report.failed == 0 &&
+        report.deferred == 0 &&
+        !report.cancelled) {
       if (clearsPendingLocal(
         report,
         dirtyDuringSync: version != _localVersion,

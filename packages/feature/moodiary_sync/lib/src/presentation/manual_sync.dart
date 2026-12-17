@@ -21,7 +21,8 @@ sealed class ManualSyncResult {
 }
 
 final class ManualSyncCompleted extends ManualSyncResult {
-  const ManualSyncCompleted(this.outcome);
+  const ManualSyncCompleted(this.outcome, {this.cleanupIncomplete = false});
+  final bool cleanupIncomplete;
   final SyncOutcome outcome;
 }
 
@@ -52,6 +53,7 @@ Future<ManualSyncResult> triggerManualSync({
   final guard = ref.read(syncOperationGuardProvider);
   if (guard.isBusy) return const ManualSyncBusy();
   var entered = false;
+  var cleanupIncomplete = false;
   try {
     final checkOnline =
         isOnline ?? ref.read<Future<bool> Function()>(syncOnlineCheckProvider);
@@ -76,11 +78,14 @@ Future<ManualSyncResult> triggerManualSync({
           operation: operation,
           backend: backend,
           canPrompt: canPrompt,
+          onCleanupIncomplete: () => cleanupIncomplete = true,
           manifestTimeout: unreachable ? unreachableProbeTimeout : null,
         );
       },
     );
-    if (result != null) return ManualSyncCompleted(result);
+    if (result != null) {
+      return ManualSyncCompleted(result, cleanupIncomplete: cleanupIncomplete);
+    }
     return entered ? const ManualSyncCancelled() : const ManualSyncBusy();
   } on SyncException catch (error) {
     return error.kind.isUnreachable
@@ -93,14 +98,18 @@ Future<ManualSyncResult> triggerManualSync({
 
 void showManualSyncToast(ManualSyncResult result) {
   switch (result) {
-    case ManualSyncCompleted(:final outcome):
-      switch (outcome.kind) {
-        case .failed:
-          toast.error(message: l10n.sync.failedToast(message: outcome.message));
-        case .partial || .stopped:
-          toast.error(message: outcome.message);
-        case .changed || .upToDate:
-          toast.success(message: l10n.sync.doneToast(message: outcome.message));
+    case ManualSyncCompleted(:final outcome, :final cleanupIncomplete):
+      final message = switch (outcome.kind) {
+        .failed => l10n.sync.failedToast(message: outcome.message),
+        .partial || .stopped || .paused => outcome.message,
+        .changed || .upToDate => l10n.sync.doneToast(message: outcome.message),
+      };
+      if (cleanupIncomplete) {
+        toast.info(message: '$message · ${l10n.sync.cloudCleanup}');
+      } else if (outcome.ok) {
+        toast.success(message: message);
+      } else if (outcome.kind != .paused) {
+        toast.error(message: message);
       }
     case ManualSyncUnreachable():
       toast.error(message: l10n.sync.pullUnreachable);

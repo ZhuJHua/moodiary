@@ -91,7 +91,21 @@ class SyncReport {
 
   final int skipped;
 
-  final int skippedOpen;
+  final Set<String> rejected;
+  final String? destination;
+  final int skippedOpen, deferredEditing, deferredOpen;
+  int get deferred => deferredEditing + deferredOpen;
+  SyncReport forTransfer() => deferred == 0
+      ? this
+      : SyncReport(
+          pushed: pushed,
+          pulled: pulled,
+          elapsed: elapsed,
+          failed: failed + deferred,
+          warning: [?warning, l10n.sync.cloudResend].join('\n'),
+          skipped: skipped,
+          cancelled: cancelled,
+        );
 
   const SyncReport({
     this.pushed = .zero,
@@ -101,7 +115,11 @@ class SyncReport {
     this.failed = 0,
     this.cancelled = false,
     this.skipped = 0,
+    this.rejected = const {},
+    this.destination,
     this.skippedOpen = 0,
+    this.deferredEditing = 0,
+    this.deferredOpen = 0,
   });
 
   int get diaryCount => pushed.diaries + pulled.diaries;
@@ -127,7 +145,8 @@ class SyncReport {
     ];
     final clean = failed == 0 && !cancelled;
     return [
-      if (parts.isEmpty && clean) l10n.sync.summaryUpToDate,
+      if (deferred > 0) l10n.sync.cloudDeferred(count: deferred),
+      if (parts.isEmpty && clean && deferred == 0) l10n.sync.summaryUpToDate,
       ...parts,
       if (cancelled) l10n.sync.warnStopped,
       if (failed > 0) l10n.sync.warnFailedSkipped(count: failed),
@@ -234,6 +253,10 @@ class SyncException implements Exception {
 
   @override
   String toString() => 'SyncException: $message';
+}
+
+class SyncPausedException extends SyncException {
+  const SyncPausedException(super.message);
 }
 
 class SyncKeyConflictException extends SyncException {

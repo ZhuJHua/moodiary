@@ -16,6 +16,8 @@ abstract final class MAlert {
     required String title,
     String? label,
     void Function()? onShown,
+    String? pauseLabel,
+    VoidCallback? onPause,
   }) {
     final navigator = Navigator.of(context, rootNavigator: true);
     final state = ValueNotifier<(double?, String?)>((null, label));
@@ -37,6 +39,8 @@ abstract final class MAlert {
             spacing: context.theme.spacing.md,
             children: [
               MProgressBar(value: progress.$1),
+              if (onPause != null && pauseLabel != null)
+                MButton(label: pauseLabel, onPressed: onPause),
               if (progress.$2 case final text?)
                 Text(
                   text,

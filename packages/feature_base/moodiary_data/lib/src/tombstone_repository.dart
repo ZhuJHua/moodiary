@@ -29,6 +29,29 @@ class TombstoneRepository {
     return row == null ? null : _toTombstone(row);
   }
 
+  Future<void> acknowledge(
+    List<SyncTombstone> rows, {
+    bool remove = false,
+  }) async {
+    await _db.batch((b) {
+      for (final row in rows) {
+        Expression<bool> matches(Tombstones t) =>
+            t.key.equals(row.key) & t.timeMs.equals(row.timeMs);
+        if (remove) {
+          b.deleteWhere(_db.tombstones, matches);
+        } else {
+          b.update(
+            _db.tombstones,
+            TombstonesCompanion(
+              pushedBackendsJson: Value(dbStringList(row.pushedBackends)),
+            ),
+            where: matches,
+          );
+        }
+      }
+    });
+  }
+
   Future<void> putAll(List<SyncTombstone> rows) async {
     if (rows.isEmpty) return;
     await _db.batch((b) {

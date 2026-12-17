@@ -35,6 +35,11 @@ enum MoodiaryKVs<T extends Object> {
 
   syncPendingLocal<bool>(defaultValue: true),
 
+  syncMigrated<bool>(defaultValue: false),
+  syncKeyDigests<List<String>>(),
+  syncPendingDigests<List<String>>(),
+  syncPasswordConflicts<List<String>>(),
+  syncConversions<List<String>>(),
   syncKeyfileCache<String>(defaultValue: ''),
 
   syncKeyfilePendingBackends<List<String>>(),

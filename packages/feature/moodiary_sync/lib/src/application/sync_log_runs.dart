@@ -39,6 +39,7 @@ final class SyncLogRun extends SyncLogEntry {
   bool get neverStarted => starts.isEmpty;
 
   SyncOutcomeKind? get outcome {
+    if (ends.any((e) => e.payload?['paused'] == true)) return .paused;
     if (open) return null;
     if (neverStarted || ends.any((e) => e.level == .error)) return .failed;
     if (ends.any(
@@ -46,7 +47,7 @@ final class SyncLogRun extends SyncLogEntry {
     )) {
       return .stopped;
     }
-    if (failedCount > 0) return .partial;
+    if (failedCount > 0 || deferredCount > 0) return .partial;
     return pushedCount + pulledCount == 0 ? .upToDate : .changed;
   }
 
@@ -72,12 +73,14 @@ final class SyncLogRun extends SyncLogEntry {
       _sum('placeCount', where: (d) => d != 'push');
 
   int get mediaCount => _sum('mediaCount');
-  int get failedCount => _sum('failed');
+  int get failedCount => _sum('failed') + _sum('mediaFailed');
+  int get deferredCount => _sum('deferredEditing') + _sum('deferredOpen');
 
   Duration get elapsed => events.last.at.difference(events.first.at);
 
   @override
-  bool get hasProblem => events.any((e) => e.level != .info);
+  bool get hasProblem =>
+      outcome == .partial || events.any((e) => e.level != .info);
 }
 
 final class SyncLogSingle extends SyncLogEntry {
