@@ -680,7 +680,6 @@ void main() {
       ).sync(),
       throwsA(isA<SyncKeyConflictException>()),
     );
-    expect(SyncKeyManager.hasKeyConflict(backend.persistentBackendId), isTrue);
     expect(backend.objects, before);
   });
 

@@ -150,7 +150,7 @@ void main() {
       await tester.pumpAndSettle();
       await checked;
       expect(await SyncKeyManager.loadDek(), key);
-      final published = await SyncKeyManager.readRemoteKeyfile(backend);
+      final published = await readRemoteKeyfile(backend);
       if (changed) {
         expect(published, isNull);
         expect(SyncKeyManager.cachedKeyfile(), isNull);

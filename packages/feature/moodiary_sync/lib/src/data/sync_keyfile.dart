@@ -84,11 +84,15 @@ class SyncKeyfile {
     );
   }
 
-  factory SyncKeyfile.fromJson(JsonMap json) {
+  factory SyncKeyfile.fromJson(JsonMap json) => _parse(json);
+
+  static SyncKeyfile _parse(JsonMap json, {Uint8List? original}) {
     final v = json['version'];
     if (v is! int || v < 1) throw _bad;
     if (v > 2) throw UnsupportedCloudVersion();
-    if (v == 1) return _password(json, legacy: true) ?? (throw _bad);
+    if (v == 1) {
+      return _password(json, legacy: true, original: original) ?? (throw _bad);
+    }
     final plain = json['mode'] == 'plaintext';
     if (!plain && json['mode'] != 'encrypted') throw UnsupportedCloudVersion();
     final ws = plain ? [] : json['wrappers'];
@@ -102,6 +106,7 @@ class SyncKeyfile {
       keyId: plain ? null : json['keyId'] as String,
       plaintext: plain,
       raw: json,
+      original: original,
       passwords: passwords,
       kdfMemoryKiB: w?.kdfMemoryKiB ?? 0,
       kdfIterations: w?.kdfIterations ?? 0,
@@ -110,15 +115,13 @@ class SyncKeyfile {
       wrappedDekB64: w?.wrappedDekB64 ?? '',
     );
   }
+
   static SyncKeyfile fromBytes(Uint8List bytes) {
     if (bytes.length > 65536) throw _bad;
     try {
       final obj = jsonDecode(utf8.decode(bytes));
       if (obj is! JsonMap) throw _bad;
-      if (obj['version'] == 1 && obj['version'] is int) {
-        return _password(obj, legacy: true, original: bytes) ?? (throw _bad);
-      }
-      return SyncKeyfile.fromJson(obj);
+      return _parse(obj, original: bytes);
     } on FormatException {
       throw _bad;
     }

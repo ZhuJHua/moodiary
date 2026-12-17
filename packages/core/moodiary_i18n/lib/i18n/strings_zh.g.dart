@@ -3832,12 +3832,6 @@ class Translations$sync$zh {
 	/// zh: '升级完成'
 	String get cloudDone => '升级完成';
 
-	/// zh: '保留云端密码'
-	String get cloudKeep => '保留云端密码';
-
-	/// zh: '用本机密码覆盖'
-	String get cloudOverwrite => '用本机密码覆盖';
-
 	/// zh: '{count} 个云端文件未通过加密校验'
 	String cloudRejected({required Object count}) => '${count} 个云端文件未通过加密校验';
 
@@ -3859,8 +3853,8 @@ class Translations$sync$zh {
 	/// zh: '重置云端并更换密钥'
 	String get cloudRotate => '重置云端并更换密钥';
 
-	/// zh: '云端密码已经变更'
-	String get cloudChangeConflict => '云端密码已经变更';
+	/// zh: '云端数据已变更，请查看最新状态后重试。'
+	String get cloudChanged => '云端数据已变更，请查看最新状态后重试。';
 
 	/// zh: '更换密钥后，其它云端会出现密钥冲突。'
 	String get cloudRotateWarning => '更换密钥后，其它云端会出现密钥冲突。';
@@ -4548,12 +4542,6 @@ class Translations$sync$zh {
 
 	/// zh: '这个密码解不开云端数据。可以返回重试，或重置云端。'
 	String get keyRemoteMismatchMessage => '这个密码解不开云端数据。可以返回重试，或重置云端。';
-
-	/// zh: '同步已暂停'
-	String get keyConflictTitle => '同步已暂停';
-
-	/// zh: '云端加密与本机不一致，点击处理'
-	String get keyConflictSubtitle => '云端加密与本机不一致，点击处理';
 
 	/// zh: '已锁定'
 	String get e2eLocked => '已锁定';

@@ -18,8 +18,6 @@ import 'package:moodiary_utils/moodiary_utils.dart';
 
 import '../application/user_key_controller.dart';
 import '../data/cloud_state.dart';
-import '../data/remote_lease.dart';
-import '../data/sync_key_manager.dart';
 
 class BackupSyncPage extends StatelessWidget {
   const BackupSyncPage({super.key});
@@ -126,23 +124,12 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
     final current = ref.watch(activeSyncProviderTypeProvider);
     final configured = ref.watch(syncBackendReadyProvider).value ?? false;
     final busy = ref.watch(syncOperationBusyProvider);
-    final conflicts = ref.watch(
-      kvValueOrProvider(MoodiaryKVs.syncKeyConflictBackends, const <String>[]),
-    );
     final millis = ref.watch(kvValueProvider(MoodiaryKVs.lastSyncTime));
     final status = ref.watch(syncControllerProvider);
     final stopping = status.stopping;
     final backend = ref.watch(activeSyncBackendProvider);
     final id = backend.persistentBackendId;
     final cloud = ref.watch(cloudStatusProvider).value;
-    final unresolved = ref
-        .watch(
-          kvValueOrProvider(
-            MoodiaryKVs.syncPasswordConflicts,
-            const <String>[],
-          ),
-        )
-        .contains(id);
     final report = status.last?.report;
     final migrated = ref.watch(kvValueProvider(MoodiaryKVs.syncMigrated));
     if (migrated) {
@@ -171,45 +158,6 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
                     cloud.kind == CloudKind.recovery
                 ? null
                 : _unlockRemoteKey,
-          ),
-        if (unresolved)
-          MListTile(
-            title: context.l10n.sync.cloudChangeConflict,
-            onTap: busy
-                ? null
-                : () async {
-                    final overwrite = await MAlert.show<bool>(
-                      context,
-                      title: l10n.sync.cloudChangeConflict,
-                      actions: [
-                        MAction(label: l10n.sync.cloudKeep, value: false),
-                        MAction(label: l10n.sync.cloudOverwrite, value: true),
-                      ],
-                    );
-                    if (overwrite == null || !context.mounted) return;
-                    if (overwrite &&
-                        !await AppAuth.verify(context, .syncKeyChange)) {
-                      return;
-                    }
-                    if (!mounted) return;
-                    final logger = ref.read(syncLoggerProvider);
-                    try {
-                      await ref
-                          .read(syncOperationGuardProvider)
-                          .tryRun(
-                            () => RemoteLease.protect(
-                              backend,
-                              () => SyncKeyManager.uploadPendingKeyfile(
-                                backend,
-                                overwrite: overwrite,
-                              ),
-                              logger: logger,
-                            ),
-                          );
-                    } on SyncException catch (e) {
-                      toast.error(message: e.message);
-                    }
-                  },
           ),
         if (report != null &&
             report.destination == id &&
@@ -257,17 +205,6 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
                   }
                 },
         ),
-        if (conflicts.contains(id) && cloud == null)
-          MListTile(
-            title: context.l10n.sync.keyConflictTitle,
-            subtitle: context.l10n.sync.keyConflictSubtitle,
-            leading: Icon(
-              LucideIcons.lockKeyhole,
-              color: context.theme.colors.danger.text,
-            ),
-            trailing: const Icon(LucideIcons.chevronRight),
-            onTap: busy ? null : _unlockRemoteKey,
-          ),
         MListTile(
           title: context.l10n.sync.testConnection,
           leading: const Icon(LucideIcons.plugZap),

@@ -14,6 +14,7 @@ import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:pool/pool.dart';
 
 import '../data/cloud_state.dart';
+import '../data/remote_keyfile.dart';
 import '../data/sync_logger.dart';
 import 'sync_operation_guard.dart';
 
@@ -47,6 +48,7 @@ abstract final class RemoteWipe {
       if (dek == null) throw SyncException(l10n.sync.errKeyfileNoLocalCache);
       final local = SyncKeyManager.localEnvelope(
         await SyncKeyManager.keyId(dek),
+        legacy: target,
       );
       if (local == null && passphrase == null) {
         throw SyncException(l10n.sync.errKeyfileNoLocalCache);
@@ -62,63 +64,52 @@ abstract final class RemoteWipe {
     }
     return IncrementalSyncEngine.runExclusive(
       () => RemoteLease.protect(backend, () async {
-        try {
-          final initial = await backend.listObjects();
-          final cloud = await CloudStateClassifier.read(backend);
-          if (!target.sameSnapshot(cloud)) {
-            throw SyncException(l10n.sync.errManifestRace, kind: .manifestRace);
-          }
-          if (cloud.kind == .update || cloud.kind == .recovery) {
-            throw SyncException(cloud.message);
-          }
-          final op = uuidV7();
-          Future<void> verify() async {
-            final current = await CloudStateClassifier.read(backend);
-            RemoteLease.check();
-            if (current.kind != .wipe || current.opId != op) {
-              throw SyncException(l10n.sync.errManifestRace);
-            }
-          }
-
-          Future<void> record(int n) async {
-            RemoteLease.check();
-            await backend.writeObject(
-              SyncKeys.manifestPath,
-              utf8.encode(
-                jsonEncode({
-                  'version': 5,
-                  'state': {'kind': 'wipe', 'opId': op, 'remaining': n},
-                }),
-              ),
-            );
-            await verify();
-          }
-
-          final objects = initial.where(deletableAppObject).toList();
-          if (!listEquals(
-            cloud.baseline,
-            await backend.readObject(SyncKeys.manifestPath),
-          )) {
+        final initial = await backend.listObjects();
+        final cloud = await CloudStateClassifier.read(backend);
+        target.requireUnchanged(cloud);
+        if (cloud.kind == .update || cloud.kind == .recovery) {
+          throw SyncException(cloud.message);
+        }
+        final op = uuidV7();
+        Future<void> verify() async {
+          final current = await CloudStateClassifier.read(backend);
+          RemoteLease.check();
+          if (current.kind != .wipe || current.opId != op) {
             throw SyncException(l10n.sync.errManifestRace);
           }
-          await record(objects.length);
-          await SyncKeyManager.replaceKeys(
-            backend,
-            cloud.keys,
-            SyncKeyfile.sentinel,
-          );
-          final report = await _wipe(backend, objects, verify, onProgress);
-          await verify();
-          if (report.failed > 0) {
-            await record(report.failed);
-            return report;
-          }
-          await _reseed(backend, key, configured, verify);
-          return report;
-        } on SyncKeyConflictException {
-          SyncKeyManager.markKeyConflict(backend.persistentBackendId);
-          rethrow;
         }
+
+        Future<void> record(int n) async {
+          RemoteLease.check();
+          await backend.writeObject(
+            SyncKeys.manifestPath,
+            utf8.encode(
+              jsonEncode({
+                'version': 5,
+                'state': {'kind': 'wipe', 'opId': op, 'remaining': n},
+              }),
+            ),
+          );
+          await verify();
+        }
+
+        final objects = initial.where(deletableAppObject).toList();
+        if (!listEquals(
+          cloud.baseline,
+          await backend.readObject(SyncKeys.manifestPath),
+        )) {
+          throw SyncException(l10n.sync.errManifestRace);
+        }
+        await record(objects.length);
+        await replaceKeys(backend, cloud.keys, SyncKeyfile.sentinel);
+        final report = await _wipe(backend, objects, verify, onProgress);
+        await verify();
+        if (report.failed > 0) {
+          await record(report.failed);
+          return report;
+        }
+        await _reseed(backend, key, configured, verify);
+        return report;
       }, logger: logger),
     );
   }
@@ -177,11 +168,7 @@ abstract final class RemoteWipe {
     Future<void> Function() verify,
   ) async {
     if (key != null) {
-      await SyncKeyManager.replaceKeys(
-        backend,
-        SyncKeyfile.sentinel,
-        key.keyfile.toBytes(),
-      );
+      await replaceKeys(backend, SyncKeyfile.sentinel, key.keyfile.toBytes());
     }
     final id = backend.persistentBackendId;
     if (key == null) {
@@ -194,7 +181,7 @@ abstract final class RemoteWipe {
         configured: configured,
       );
     }
-    if (id != null) await SyncKeyManager.clearPendingUpload(id);
+    if (id != null) SyncKeyManager.clearPendingUpload(id);
     SyncKeyManager.markForceMediaReupload(id);
     final bytes = await SyncCipher.withKey(key?.dek).encode(
       SyncKeys.manifestPath,
@@ -205,6 +192,5 @@ abstract final class RemoteWipe {
     if (!listEquals(bytes, await backend.readObject(SyncKeys.manifestPath))) {
       throw SyncException(l10n.sync.errManifestRace);
     }
-    if (id != null) SyncKeyManager.setConversion(id, false);
   }
 }

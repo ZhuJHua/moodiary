@@ -6,6 +6,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../application/sync_controller.dart';
 import '../application/sync_runner.dart';
+import '../data/cloud_state.dart';
 import '../data/sync.dart';
 import '../data/sync_data_providers.dart';
 import 'widget/sync_key_guard.dart';
@@ -113,6 +114,8 @@ void showManualSyncToast(ManualSyncResult result) {
       }
     case ManualSyncUnreachable():
       toast.error(message: l10n.sync.pullUnreachable);
+    case ManualSyncFailed(error: CloudChangedException()):
+      toast.info(message: l10n.sync.cloudChanged);
     case ManualSyncFailed():
       toast.error(message: l10n.sync.pullFailed);
     case ManualSyncBusy() || ManualSyncCancelled():

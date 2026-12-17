@@ -1,20 +1,18 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_sync/src/application/user_key_controller.dart';
-import 'package:moodiary_sync/src/data/codec.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
 import 'package:moodiary_sync/src/data/sync_key_manager.dart';
 import 'package:moodiary_sync/src/presentation/widget/user_key_change_flow.dart';
 import 'package:moodiary_sync/src/presentation/widget/user_key_tile.dart';
 
+import '../../application/cloud_key_service.dart';
 import '../../application/sync_operation_guard.dart';
 import '../../data/cloud_state.dart';
-import '../../data/remote_lease.dart';
 
 Future<bool> ensureSyncKeyReady({
   required SyncOperation operation,
@@ -29,6 +27,12 @@ Future<bool> ensureSyncKeyReady({
   final configured = await ref.read(configuredCloudBackendIdsProvider.future);
   if (!await backend.isReady()) return true;
 
+  late final service = CloudKeyService(
+    backend,
+    operation,
+    ref.read(syncLoggerProvider),
+    configured: configured,
+  );
   final CloudState state;
   try {
     state = await CloudStateClassifier.read(backend, timeout: manifestTimeout);
@@ -36,26 +40,13 @@ Future<bool> ensureSyncKeyReady({
     throw SyncException(e.toString(), kind: .network);
   }
   if (!context.mounted || canPrompt?.call() == false) return false;
-  final id = backend.persistentBackendId;
   if (state.ready) {
     if (state.needsLocalPassword) {
       final password = await promptLocalPassword(context);
       if (password == null) return false;
-      final dek = (await SyncKeyManager.loadDek())!;
-      final file = await SyncKeyManager.wrapDek(dek: dek, passphrase: password);
       if (!context.mounted || canPrompt?.call() == false) return false;
-      await RemoteLease.protect(backend, () async {
-        final current = await CloudStateClassifier.read(backend);
-        if (!state.sameSnapshot(current) || current.kind != state.kind) {
-          throw SyncException(l10n.sync.errManifestRace, kind: .manifestRace);
-        }
-        await SyncKeyManager.publishEnvelope(backend, current, file);
-        SyncKeyManager.remember(id, file.toBytes());
-        if (id != null) await SyncKeyManager.clearPendingUpload(id);
-      }, logger: ref.read(syncLoggerProvider));
+      await service.publishWrapper(state, password);
     }
-    SyncKeyManager.clearKeyConflict(id);
-    if (id != null) SyncKeyManager.setConversion(id, false);
     return true;
   }
   final hasLocalKey = await SyncKeyManager.loadDek() != null;
@@ -87,8 +78,7 @@ Future<bool> ensureSyncKeyReady({
       return offerUpgrade(
         context,
         ref,
-        operation,
-        backend,
+        service,
         state,
         onCleanupIncomplete: onCleanupIncomplete,
       );
@@ -121,7 +111,7 @@ Future<bool> ensureSyncKeyReady({
         }
         if (state.kind == .downgrade) {
           if (!await AppAuth.verify(context, .syncKeyDisable)) return false;
-          await SyncKeyManager.clearDek();
+          await service.turnOffLocal(state);
           if (context.mounted) ref.invalidate(cloudStatusProvider);
           return true;
         }
@@ -130,11 +120,9 @@ Future<bool> ensureSyncKeyReady({
       return convertCloud(
         context,
         ref,
-        operation,
-        backend,
+        service,
         disable: !choice,
         observed: state,
-        configured: configured,
         onCleanupIncomplete: onCleanupIncomplete,
       );
     case .wipe || .invalidState || .corrupt || .lostIndex:
@@ -203,12 +191,10 @@ Future<bool> ensureSyncKeyReady({
     return false;
   }
 
-  SyncKeyManager.markKeyConflict(backend.persistentBackendId);
-
   if (!context.mounted || canPrompt?.call() == false) return false;
-  List<int>? unwrappedDek;
+  UnlockResult? result;
   var forgot = false;
-  String? resetReason;
+  var changed = false;
   final entered = await MAlert.prompt(
     context,
     title: l10n.sync.keyGuardTitle,
@@ -241,15 +227,10 @@ Future<bool> ensureSyncKeyReady({
     ),
     onSubmit: (passphrase) async {
       try {
-        final dek = await SyncKeyManager.unwrapDek(
-          keyfile: keyfile,
-          passphrase: passphrase,
-        );
-        unwrappedDek = dek;
-        return null;
-      } on SyncKeyConflictException {
-        SyncKeyManager.markKeyConflict(id);
-        resetReason = l10n.sync.errKeyConflict;
+        result = await service.unlock(state, passphrase);
+        return result == .wrongPassword ? l10n.sync.errWrongKeyPassword : null;
+      } on CloudChangedException {
+        changed = true;
         return null;
       } on SyncException catch (e) {
         return e.message;
@@ -258,7 +239,11 @@ Future<bool> ensureSyncKeyReady({
       }
     },
   );
-  if (resetReason case final reason?) return reset(title: reason);
+  if (changed) {
+    toast.info(message: l10n.sync.cloudChanged);
+    return restart();
+  }
+  if (result == .conflict) return reset(title: l10n.sync.errKeyConflict);
   if (forgot) {
     if (context.mounted && canPrompt?.call() != false) {
       await resetAndOfferNewKey(
@@ -272,48 +257,9 @@ Future<bool> ensureSyncKeyReady({
     }
     return false;
   }
-  if (entered == null || unwrappedDek == null) return false;
-
-  final dek = unwrappedDek!;
-  final local = keyfile.upgrade(await SyncKeyManager.keyId(dek));
-  final current = await CloudStateClassifier.read(
-    backend,
-    cipher: SyncCipher.withKey(dek),
-    verified: keyfile,
-  );
-  if (!context.mounted || canPrompt?.call() == false) return false;
-  if (!listEquals(current.keys, state.keys)) return restart();
-  if (current.kind == .conflict ||
-      current.kind == .invalidState ||
-      current.kind == .corrupt) {
-    return offerCloudReset(
-      context: context,
-      ref: ref,
-      operation: operation,
-      backend: backend,
-      target: current,
-      title: current.message,
-      canPrompt: canPrompt,
-    );
-  }
-  if (!current.ready &&
-      !const {
-        CloudKind.legacy,
-        CloudKind.ambiguous,
-        CloudKind.upgrade,
-        CloudKind.enable,
-        CloudKind.disable,
-      }.contains(current.kind)) {
-    return restart();
-  }
-  await SyncKeyManager.installKey(
-    dek: dek,
-    keyfile: local,
-    backendId: backend.persistentBackendId,
-    configured: configured,
-  );
+  if (entered == null || result != .installed) return false;
   if (context.mounted) ref.invalidate(cloudStatusProvider);
   toast.success(message: l10n.sync.keyConfigured);
   if (!context.mounted) return false;
-  return (await CloudStateClassifier.read(backend)).ready;
+  return (await service.read()).ready;
 }

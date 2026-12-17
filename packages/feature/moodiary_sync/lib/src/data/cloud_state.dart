@@ -11,6 +11,10 @@ import 'sync.dart';
 import 'sync_key_manager.dart';
 import 'sync_keyfile.dart';
 
+class CloudChangedException extends SyncException {
+  CloudChangedException() : super(l10n.sync.cloudChanged, kind: .manifestRace);
+}
+
 enum CloudKind {
   empty,
   plain,
@@ -50,8 +54,15 @@ class CloudState {
     this.remaining = 0,
     this.needsLocalPassword = false,
   });
+  bool sameKeys(CloudState other) => listEquals(keys, other.keys);
   bool sameSnapshot(CloudState other) =>
-      listEquals(baseline, other.baseline) && listEquals(keys, other.keys);
+      listEquals(baseline, other.baseline) && sameKeys(other);
+
+  void requireUnchanged(CloudState current) {
+    if (kind != current.kind || !sameSnapshot(current)) {
+      throw CloudChangedException();
+    }
+  }
 
   bool get ready => const {
     CloudKind.plain,
@@ -134,6 +145,7 @@ abstract final class CloudStateClassifier {
     final keys = await backend.readObject(SyncKeys.keysPath);
     SyncKeyfile? file;
     String? keyId;
+    var verifiedV1 = false;
     CloudState result(
       CloudKind kind, {
       SyncManifest? manifest,
@@ -151,6 +163,7 @@ abstract final class CloudStateClassifier {
           (kind == .empty || kind == .encrypted) &&
           keyId != null &&
           file?.keyId == null &&
+          !verifiedV1 &&
           SyncKeyManager.localEnvelope(keyId) == null,
     );
     if (keys != null) {
@@ -164,6 +177,10 @@ abstract final class CloudStateClassifier {
     }
     final local = cipher ?? await SyncCipher.current();
     final dek = local.aesKey;
+    verifiedV1 =
+        dek != null &&
+        file?.version == 1 &&
+        listEquals(keys, SyncKeyManager.cachedKeyfile()?.toBytes());
     final encrypted = file != null && !file.plaintext;
     final locked = file?.needsRecovery == true
         ? CloudKind.recovery
@@ -176,7 +193,8 @@ abstract final class CloudStateClassifier {
         keyId != null &&
         (file.version == 2
             ? file.keyId == keyId
-            : listEquals(keys, verified?.toBytes()) ||
+            : verifiedV1 ||
+                  listEquals(keys, verified?.toBytes()) ||
                   (SyncKeyManager.localEnvelope(keyId)?.passwords.any(
                         (password) =>
                             password.saltB64 == file!.saltB64 &&

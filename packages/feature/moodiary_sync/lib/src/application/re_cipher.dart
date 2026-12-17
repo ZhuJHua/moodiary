@@ -20,6 +20,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/archive_apply.dart';
 import '../data/cloud_state.dart';
+import '../data/remote_keyfile.dart';
 import '../data/sync_cancellation_token.dart';
 import '../data/sync_key_manager.dart';
 import '../data/sync_keyfile.dart';
@@ -153,15 +154,18 @@ class CloudConversion {
     String? operationId;
     while (true) {
       _check();
-      state = await CloudStateClassifier.read(backend, cipher: cipher);
-      if (operationId == null &&
-          expected != null &&
-          !expected.sameSnapshot(state)) {
-        throw SyncException(l10n.sync.errManifestRace, kind: .manifestRace);
-      }
+      // A new enable candidate is still private. Compare the observation
+      // against the installed key before using the candidate for conversion.
+      final initial = operationId == null ? expected : null;
+      state = await CloudStateClassifier.read(
+        backend,
+        cipher: initial == null ? cipher : null,
+      );
+      initial?.requireUnchanged(state);
       final kind = to.encrypted
           ? switch (state.kind) {
               CloudKind.legacy || CloudKind.upgrade => CloudKind.upgrade,
+              CloudKind.plain ||
               CloudKind.downgrade ||
               CloudKind.ambiguous ||
               CloudKind.enable ||
@@ -182,7 +186,8 @@ class CloudConversion {
       }
       if (to.encrypted) {
         final envelope = state.envelope;
-        if (envelope?.keyId != keyId) {
+        if (envelope?.keyId != keyId ||
+            candidate != null && kind == CloudKind.upgrade) {
           if (kind == CloudKind.enable && envelope?.keyId != null) {
             throw SyncKeyConflictException(l10n.sync.errKeyConflict);
           }
@@ -198,18 +203,14 @@ class CloudConversion {
             continue;
           }
           _check();
-          if (state.keys == null || state.envelope?.plaintext == true) {
-            if (!await SyncKeyManager.claimRemoteKeyfile(backend, upgraded)) {
+          if (state.keys == null) {
+            if (!await claimRemoteKeyfile(backend, upgraded)) {
               throw SyncKeyConflictException(l10n.sync.errKeyConflict);
             }
           } else {
-            await SyncKeyManager.replaceKeys(
-              backend,
-              state.keys,
-              upgraded.toBytes(),
-            );
+            await replaceKeys(backend, state.keys, upgraded.toBytes());
           }
-          if (candidate != null) {
+          if (candidate != null && kind == CloudKind.enable) {
             await SyncKeyManager.installKey(
               dek: dek,
               keyfile: upgraded,
@@ -219,10 +220,7 @@ class CloudConversion {
           } else {
             SyncKeyManager.cacheKeyfile(upgraded);
           }
-          SyncKeyManager.remember(id, upgraded.toBytes());
-          if (id != null) await SyncKeyManager.clearPendingUpload(id);
-        } else {
-          SyncKeyManager.remember(id, state.keys);
+          if (id != null) SyncKeyManager.clearPendingUpload(id);
         }
       }
       if (state.opId != null) {
@@ -259,7 +257,6 @@ class CloudConversion {
       break;
     }
     _check();
-    if (id != null) SyncKeyManager.setConversion(id, true);
     final diaryIds = <String>[];
     final categoryIds = <String>[];
     final tagIds = <String>[];
@@ -513,15 +510,9 @@ class CloudConversion {
           throw SyncException(l10n.sync.errManifestRace);
         }
         _check();
-        await SyncKeyManager.replaceKeys(
-          backend,
-          state.keys,
-          SyncKeyfile.sentinel,
-        );
+        await replaceKeys(backend, state.keys, SyncKeyfile.sentinel);
         await SyncKeyManager.clearDek();
       }
-      if (id != null) SyncKeyManager.setConversion(id, false);
-      SyncKeyManager.clearKeyConflict(id);
     }
 
     sw.stop();

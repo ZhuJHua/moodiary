@@ -6,16 +6,13 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_sync/src/application/re_cipher.dart';
 import 'package:moodiary_sync/src/application/remote_wipe.dart';
 import 'package:moodiary_sync/src/application/user_key_controller.dart';
-import 'package:moodiary_sync/src/data/codec.dart';
-import 'package:moodiary_sync/src/data/remote_lease.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
 import 'package:moodiary_sync/src/data/sync_key_manager.dart';
-import 'package:moodiary_sync/src/data/sync_keyfile.dart';
 
+import '../../application/cloud_key_service.dart';
 import '../../application/sync_operation_guard.dart';
 import '../../data/cloud_state.dart';
-import '../../data/model/sync_provider.dart';
 import 'user_key_tile.dart';
 
 Future<bool> applyUserKeyChange({
@@ -62,30 +59,16 @@ Future<bool> _changeKey(
     if (configured.contains('!') && target == null) {
       throw SyncException(l10n.sync.cloudOptions);
     }
-    final cloud = await CloudStateClassifier.read(backend);
+    final service = CloudKeyService(
+      backend,
+      operation,
+      logger,
+      configured: configured,
+    );
+    final cloud = await service.read();
     cloud.requireReady();
     if (dek != null && target != null) {
-      await RemoteLease.protect(
-        backend,
-        () => SyncKeyManager.changePassword(backend, target, configured),
-        logger: logger,
-      );
-      for (final type in SyncProviderType.values) {
-        if (!context.mounted) break;
-        final other = ref.read(syncBackendProvider(type));
-        if (identical(other, backend)) continue;
-        try {
-          if (await other.isReady()) {
-            await RemoteLease.protect(
-              other,
-              () => SyncKeyManager.uploadPendingKeyfile(other),
-              logger: logger,
-            );
-          }
-        } on Exception {
-          continue;
-        }
-      }
+      await service.changePassword(target, observed: cloud);
       if (context.mounted) toast.success(message: l10n.sync.keyChanged);
       return true;
     }
@@ -99,21 +82,6 @@ Future<bool> _changeKey(
       )) {
         return false;
       }
-      final fresh = SyncKeyManager.generateDek();
-      final file = await SyncKeyManager.wrapDek(
-        dek: fresh,
-        passphrase: target!,
-      );
-      if (!context.mounted) return false;
-      return await convertCloud(
-        context,
-        ref,
-        operation,
-        backend,
-        observed: cloud,
-        candidate: (dek: fresh, keyfile: file),
-        configured: configured,
-      );
     } else {
       if (!await confirmDisable(context)) return false;
     }
@@ -121,9 +89,10 @@ Future<bool> _changeKey(
     return await convertCloud(
       context,
       ref,
-      operation,
-      backend,
+      service,
       disable: target == null,
+      observed: cloud,
+      password: target,
     );
   } on SyncException catch (e) {
     if (context.mounted) toast.error(message: e.message);
@@ -147,57 +116,39 @@ Future<bool> confirmDisable(BuildContext context) async {
 Future<bool> convertCloud(
   BuildContext context,
   WidgetRef ref,
-  SyncOperation operation,
-  IRemoteSyncBackend backend, {
+  CloudKeyService service, {
   bool disable = false,
   bool upgrade = false,
-  CloudState? observed,
+  required CloudState observed,
   VoidCallback? onCleanupIncomplete,
-  ({List<int> dek, SyncKeyfile keyfile})? candidate,
-  Set<String> configured = const {},
+  String? password,
 }) async {
-  final cipher = candidate == null
-      ? await SyncCipher.current()
-      : SyncCipher.withKey(candidate.dek);
-  if (!context.mounted || !cipher.encrypted) return false;
-  if (!disable && candidate == null && observed != null) {
-    final dek = cipher.aesKey!;
-    final keyId = await SyncKeyManager.keyId(dek);
-    if (observed.envelope?.keyId != keyId &&
-        SyncKeyManager.localEnvelope(keyId, legacy: observed) == null) {
-      if (!context.mounted) return false;
-      final password = await promptLocalPassword(context);
-      if (password == null) return false;
-      candidate = (
-        dek: dek,
-        keyfile: await SyncKeyManager.wrapDek(dek: dek, passphrase: password),
-      );
-    }
+  if (!disable &&
+      password == null &&
+      (upgrade || observed.envelope?.keyId == null) &&
+      await upgradeNeedsPassword(observed)) {
+    if (!context.mounted) return false;
+    password = await promptLocalPassword(context);
+    if (password == null) return false;
   }
   if (!context.mounted) return false;
-  final conversion = CloudConversion(backend, ref.read(syncLoggerProvider));
-  final result = await showKeyProgress<ReCipherReport?>(
+  var paused = false;
+  final result = await showKeyProgress<ReCipherReport>(
     context,
     title: l10n.sync.keyProcessing,
     onPause: () {
-      conversion.cancellation.requestStop();
-      if (backend.persistentBackendId case final id?) {
-        SyncKeyManager.setConversion(id, false);
-      }
+      paused = true;
+      service.pause();
     },
-    start: (progress) => conversion.run(
-      operation,
-      from: disable ? cipher : SyncCipher.plaintext,
-      to: disable ? SyncCipher.plaintext : cipher,
-      candidate: candidate?.keyfile,
-      expected: candidate == null ? null : observed,
-      configured: configured,
-      onProgress: progress,
-    ),
+    start: (progress) => disable
+        ? service.disable(observed, progress: progress)
+        : upgrade
+        ? service.upgrade(observed, password: password, progress: progress)
+        : service.enable(observed, password: password, progress: progress),
   );
   if (!context.mounted) return false;
   ref.invalidate(cloudStatusProvider);
-  if (conversion.cancellation.isRequested) return false;
+  if (paused) return false;
   final report = result?.value;
   if (report == null) {
     toast.error(
@@ -211,7 +162,7 @@ Future<bool> convertCloud(
     final title = disable
         ? l10n.sync.keyDecryptPartial(failed: report.failed)
         : l10n.sync.keyEncryptPartial(failed: report.failed);
-    final target = await CloudStateClassifier.read(backend);
+    final target = await service.read();
     if (!context.mounted) return false;
     if (target.kind == .enable ||
         target.kind == .disable ||
@@ -219,8 +170,8 @@ Future<bool> convertCloud(
       await offerCloudReset(
         context: context,
         ref: ref,
-        operation: operation,
-        backend: backend,
+        operation: service.operation,
+        backend: service.backend,
         target: target,
         title: title,
       );
@@ -247,8 +198,7 @@ Future<bool> convertCloud(
 Future<bool> offerUpgrade(
   BuildContext context,
   WidgetRef ref,
-  SyncOperation operation,
-  IRemoteSyncBackend backend,
+  CloudKeyService service,
   CloudState cloud, {
   VoidCallback? onCleanupIncomplete,
 }) async {
@@ -271,8 +221,7 @@ Future<bool> offerUpgrade(
   return convertCloud(
     context,
     ref,
-    operation,
-    backend,
+    service,
     upgrade: true,
     observed: cloud,
     onCleanupIncomplete: onCleanupIncomplete,
@@ -314,31 +263,33 @@ Future<bool> resetRemote({
   if (!await AppAuth.verify(context, .syncCloudReset) || !context.mounted) {
     return false;
   }
-  if (useLocal) {
-    final dek = await SyncKeyManager.loadDek();
-    if (dek == null) return false;
-    if (SyncKeyManager.localEnvelope(await SyncKeyManager.keyId(dek)) == null) {
-      if (!context.mounted) return false;
-      passphrase = await promptLocalPassword(context);
-      if (passphrase == null) return false;
-    }
+  if (useLocal && await resetKeepNeedsPassword(target)) {
+    if (!context.mounted) return false;
+    passphrase = await promptLocalPassword(context);
+    if (passphrase == null) return false;
   }
   if (!context.mounted || canPrompt?.call() == false) return false;
   final logger = ref.read(syncLoggerProvider);
   final configured = await ref.read(configuredCloudBackendIdsProvider.future);
   if (!context.mounted || canPrompt?.call() == false) return false;
+  final service = CloudKeyService(
+    backend,
+    operation,
+    logger,
+    configured: configured,
+  );
   final result = await showKeyProgress<RemoteWipeReport>(
     context,
     title: l10n.sync.keyWiping,
-    start: (onProgress) => RemoteWipe.run(
-      backend,
-      target: target,
-      logger: logger,
-      operation: operation,
-      passphrase: passphrase,
-      useLocal: useLocal,
-      configured: configured,
-      onProgress: onProgress,
+    start: (onProgress) => service.reset(
+      target,
+      useLocal
+          ? .keep
+          : passphrase == null
+          ? .plain
+          : .rotate,
+      password: passphrase,
+      progress: onProgress,
     ),
   );
   if (context.mounted) ref.invalidate(cloudStatusProvider);

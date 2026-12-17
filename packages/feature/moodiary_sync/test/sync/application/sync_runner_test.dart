@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
-import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_sync/src/application/sync_controller.dart';
 import 'package:moodiary_sync/src/application/sync_log_runs.dart';
 import 'package:moodiary_sync/src/application/sync_runner.dart';
@@ -76,19 +75,6 @@ void main() {
       },
     );
   }
-  test(
-    'a ready destination clears obsolete conflict and conversion notices',
-    () async {
-      SyncKeyManager.markKeyConflict(backend.backendId);
-      SyncKeyManager.setConversion(backend.backendId, true);
-      expect(
-        (await run(.push, trigger: .poll))!.kind,
-        SyncOutcomeKind.upToDate,
-      );
-      expect(SyncKeyManager.hasKeyConflict(backend.backendId), isFalse);
-      expect(MoodiaryKVs.syncConversions.get(), isEmpty);
-    },
-  );
   test(
     'automatic sync pauses under the lease without replacing the last outcome',
     () async {

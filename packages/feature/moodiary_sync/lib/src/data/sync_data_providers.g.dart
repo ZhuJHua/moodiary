@@ -210,7 +210,7 @@ final class ActiveSyncProviderTypeProvider
 }
 
 String _$activeSyncProviderTypeHash() =>
-    r'6791b374d860593acd8f621a4ad3cb135bc79ec0';
+    r'694edd1383c0c5b3f64ed168aa778b82474f3674';
 
 abstract class _$ActiveSyncProviderType extends $Notifier<SyncProviderType> {
   SyncProviderType build();

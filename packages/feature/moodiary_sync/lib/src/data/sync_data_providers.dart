@@ -87,11 +87,6 @@ class ActiveSyncProviderType extends _$ActiveSyncProviderType {
         await store._save(options);
       }
       MoodiaryKVs.syncManifestStat.remove();
-      final conversions = [...?MoodiaryKVs.syncConversions.get()]
-        ..removeWhere(
-          (id) => id == type.value || id.startsWith('${type.value}:'),
-        );
-      MoodiaryKVs.syncConversions.set(conversions);
       ref.invalidate(syncSecureOptionsProvider(type));
       ref.invalidate(syncBackendProvider(type));
       RemoteLease.resetCasProbeCache();

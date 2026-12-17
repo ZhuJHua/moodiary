@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
-import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_sync/src/application/user_key_controller.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
@@ -18,17 +17,17 @@ Future<UserKeySheetMode> resolveUserKeySheetMode(
   IRemoteSyncBackend backend,
 ) async {
   final hasKey = await SyncKeyManager.loadDek() != null;
-  if (await backend.isReady()) {
-    switch (await SyncKeyManager.probeRemote(backend)) {
-      case .locked:
-        return .locked;
-      case .keyfileMissing:
-        return .keyfileMissing;
-      case .plaintext || .unlocked || .unknown:
-        break;
-    }
+  final local = hasKey ? UserKeySheetMode.on : UserKeySheetMode.off;
+  if (!await backend.isReady()) return local;
+  try {
+    return switch ((await CloudStateClassifier.read(backend)).kind) {
+      .locked || .conflict => .locked,
+      .missingKey => .keyfileMissing,
+      _ => local,
+    };
+  } on Exception {
+    return local;
   }
-  return hasKey ? .on : .off;
 }
 
 Future<void> showUserKeySheet(
@@ -254,18 +253,10 @@ class _UserKeyTileState extends ConsumerState<UserKeyTile> {
   @override
   Widget build(BuildContext context) {
     final cloud = ref.watch(cloudStatusProvider).asData?.value;
-    final id = ref.watch(activeSyncBackendProvider).persistentBackendId;
-    final converting = ref
-        .watch(kvValueOrProvider(MoodiaryKVs.syncConversions, const <String>[]))
-        .contains(id);
     return MListTile(
       title: context.l10n.sync.e2eTitle,
       leading: const Icon(LucideIcons.key),
-      subtitle:
-          cloud?.encryptionLabel ??
-          (converting
-              ? context.l10n.sync.cloudAmbiguous
-              : context.l10n.sync.cloudUnknown),
+      subtitle: cloud?.encryptionLabel ?? context.l10n.sync.cloudUnknown,
       trailing: MIconButton(
         tone: .filled,
         tooltip: context.l10n.sync.e2eManage,

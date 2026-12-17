@@ -9,6 +9,7 @@ import 'package:moodiary_sync/src/application/sync_operation_guard.dart';
 import 'package:moodiary_sync/src/data/cloud_state.dart';
 import 'package:moodiary_sync/src/data/codec.dart';
 import 'package:moodiary_sync/src/data/model/manifest.dart';
+import 'package:moodiary_sync/src/data/remote_keyfile.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_key_manager.dart';
 import 'package:moodiary_sync/src/data/sync_keyfile.dart';
@@ -87,7 +88,7 @@ void main() {
 
     test('虚拟远端 → 占位成功', () async {
       final backend = FakeRemoteBackend();
-      expect(await SyncKeyManager.claimRemoteKeyfile(backend, mine), isTrue);
+      expect(await claimRemoteKeyfile(backend, mine), isTrue);
       expect(
         SyncKeyfile.fromBytes(backend.objects[SyncKeys.keysPath]!).saltB64,
         mine.saltB64,
@@ -101,7 +102,7 @@ void main() {
           backend.objects[key] = theirs.toBytes();
         }
       };
-      expect(await SyncKeyManager.claimRemoteKeyfile(backend, mine), isFalse);
+      expect(await claimRemoteKeyfile(backend, mine), isFalse);
       expect(
         SyncKeyfile.fromBytes(backend.objects[SyncKeys.keysPath]!).saltB64,
         theirs.saltB64,
@@ -113,14 +114,14 @@ void main() {
       () async {
         final backend = FakeRemoteBackend()..conditionalPutHonored = false;
         backend.objects[SyncKeys.keysPath] = theirs.toBytes();
-        expect(await SyncKeyManager.claimRemoteKeyfile(backend, mine), isFalse);
+        expect(await claimRemoteKeyfile(backend, mine), isFalse);
         expect(backend.objects[SyncKeys.keysPath], theirs.toBytes());
       },
     );
     test('服务端不支持条件写 → 仍不覆盖已有信封', () async {
       final backend = FakeRemoteBackend()..conditionalPutSupported = false;
       backend.objects[SyncKeys.keysPath] = theirs.toBytes();
-      expect(await SyncKeyManager.claimRemoteKeyfile(backend, mine), isFalse);
+      expect(await claimRemoteKeyfile(backend, mine), isFalse);
       expect(
         SyncKeyfile.fromBytes(backend.objects[SyncKeys.keysPath]!).saltB64,
         theirs.saltB64,
@@ -248,10 +249,8 @@ void main() {
         configured: {'b1', 'b2'},
       );
       final dek = SyncKeyManager.generateDek();
-      SyncKeyManager.markKeyConflict('b1');
       await install(dek);
       expect(SyncKeyManager.hasForceMediaReupload('b1'), isFalse);
-      expect(SyncKeyManager.hasKeyConflict('b1'), isFalse);
       expect(SyncKeyManager.pendingUploadBackends(), isEmpty);
       await install([...dek]);
       expect(SyncKeyManager.hasForceMediaReupload('b1'), isFalse);
@@ -270,7 +269,7 @@ void main() {
     });
   });
 
-  test('password replacement preserves opaque wrappers and detects a competing password', () async {
+  test('password replacement preserves opaque wrappers', () async {
     final dek = SyncKeyManager.generateDek();
     final file = await SyncKeyManager.wrapDek(dek: dek, passphrase: 'old');
     final raw = file.toJson()..['extension'] = 123;
@@ -285,17 +284,9 @@ void main() {
       },
       {'type': 'password'},
     ]);
-    final backend = FakeRemoteBackend(),
-        other = FakeRemoteBackend(backendId: 's3');
-    await SyncKeyManager.storeDek(dek);
-    for (final b in [backend, other]) {
-      b.objects[SyncKeys.keysPath] = file.toBytes();
-      b.objects[SyncKeys.manifestPath] = await SyncCipher.withKey(dek)
-          .encode(SyncKeys.manifestPath, SyncManifest.empty().toJson());
-    }
-    SyncKeyManager.remember('s3', other.objects[SyncKeys.keysPath]);
-    await SyncKeyManager.changePassword(backend, 'new', {'webdav', 's3'});
-    final remote = (await SyncKeyManager.readRemoteKeyfile(backend))!;
+    final remote = file.replacePassword(
+      await SyncKeyManager.wrapDek(dek: dek, passphrase: 'new'),
+    );
     expect(remote.toJson()['extension'], 123);
     final current = remote.passwords.first.toJson();
     expect(current['label'], 'mobile');
@@ -308,36 +299,6 @@ void main() {
       await SyncKeyManager.unwrapDek(keyfile: remote, passphrase: 'new'),
       dek,
     );
-    other.objects[SyncKeys.keysPath] = (await SyncKeyManager.wrapDek(
-      dek: dek,
-      passphrase: 'third',
-    )).toBytes();
-    await SyncKeyManager.uploadPendingKeyfile(other);
-    expect(MoodiaryKVs.syncPasswordConflicts.get(), contains('s3'));
-    SyncKeyManager.cacheKeyfile(file);
-    final competing = other.objects[SyncKeys.keysPath]!;
-    var wrote = false;
-    other.beforeOp = (op, key) {
-      if (key != SyncKeys.keysPath) return;
-      if (op == 'write') wrote = true;
-      if (op == 'read' && wrote) other.objects[key] = competing;
-    };
-    await expectLater(
-      SyncKeyManager.uploadPendingKeyfile(other, overwrite: true),
-      throwsA(isA<SyncException>()),
-    );
-    expect(SyncKeyManager.pendingUploadBackends(), contains('s3'));
-    other.beforeOp = null;
-    await SyncKeyManager.uploadPendingKeyfile(other, overwrite: true);
-    expect(
-      await SyncKeyManager.unwrapDek(
-        keyfile: (await SyncKeyManager.readRemoteKeyfile(other))!,
-        passphrase: 'new',
-      ),
-      dek,
-    );
-    expect(MoodiaryKVs.syncPasswordConflicts.get(), isNot(contains('s3')));
-    expect(SyncKeyManager.pendingUploadBackends(), isEmpty);
   });
   test('wrapper splice causes conflict', () async {
     final file = await SyncKeyManager.wrapDek(
@@ -376,10 +337,7 @@ void main() {
         (await CloudStateClassifier.read(backend)).kind,
         CloudKind.encrypted,
       );
-      expect(
-        (await SyncKeyManager.readRemoteKeyfile(backend))!.keyId,
-        file.keyId,
-      );
+      expect((await readRemoteKeyfile(backend))!.keyId, file.keyId);
       expect(await SyncKeyManager.loadDek(), dek);
     }
   });
@@ -422,7 +380,6 @@ void main() {
     final before = SyncKeyManager.generateDek();
     await installTestKey(before);
     MoodiaryKVs.syncKeyfilePendingBackends.set(['other']);
-    SyncKeyManager.markKeyConflict('test');
     secure.failingKeys.add(MoodiarySecureKVs.syncDek.name);
     final next = SyncKeyManager.generateDek();
     final wrapper = await SyncKeyManager.wrapDek(dek: next, passphrase: 'pass');
@@ -438,7 +395,6 @@ void main() {
     expect(await SyncKeyManager.loadDek(), before);
     expect(SyncKeyManager.cachedKeyfile(), isNull);
     expect(SyncKeyManager.pendingUploadBackends(), ['other']);
-    expect(SyncKeyManager.hasKeyConflict('test'), isTrue);
   });
   test(
     'matching DEK can reset a recovery-only cloud and recreate its wrapper',
@@ -471,7 +427,7 @@ void main() {
       );
       expect(
         await SyncKeyManager.unwrapDek(
-          keyfile: (await SyncKeyManager.readRemoteKeyfile(backend))!,
+          keyfile: (await readRemoteKeyfile(backend))!,
           passphrase: 'new',
         ),
         dek,
@@ -496,7 +452,6 @@ void main() {
       throwsA(isA<SyncException>()),
     );
     expect(backend.objects.keys, ['diary/a']);
-    expect(SyncKeyManager.hasKeyConflict(backend.backendId), isFalse);
   });
   test('retry refuses to wipe an independently reseeded destination', () async {
     final backend = FakeRemoteBackend();

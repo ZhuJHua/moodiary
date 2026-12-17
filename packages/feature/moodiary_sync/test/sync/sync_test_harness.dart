@@ -601,3 +601,9 @@ Future<SyncKeyfile> installTestKey(List<int> dek) async {
   SyncKeyManager.cacheKeyfile(file);
   return file;
 }
+
+Future<SyncKeyfile?> readRemoteKeyfile(RemoteObjectStore backend) async {
+  final bytes = await backend.readObject(SyncKeys.keysPath);
+  if (bytes == null) return null;
+  return .fromBytes(bytes);
+}

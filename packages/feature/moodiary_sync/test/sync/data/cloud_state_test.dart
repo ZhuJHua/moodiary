@@ -361,7 +361,6 @@ void main() {
       'keyId': base64Encode(List.filled(16, 1)),
     });
     MoodiaryKVs.syncKeyfilePendingBackends.set([store.backendId]);
-    MoodiaryKVs.syncPasswordConflicts.set([store.backendId]);
     final op = env.guard.tryAcquire()!;
     addTearDown(op.release);
     await CloudConversion(
@@ -370,7 +369,6 @@ void main() {
     ).run(op, from: SyncCipher.plaintext, to: cipher);
     expect(store.objects[keys], envelope.toBytes());
     expect(SyncKeyManager.pendingUploadBackends(), isEmpty);
-    expect(MoodiaryKVs.syncPasswordConflicts.get(), isEmpty);
   });
   test(
     'legacy client accepts its own encrypted data and detects remote disable',

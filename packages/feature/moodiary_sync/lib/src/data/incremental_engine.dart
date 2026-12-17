@@ -27,6 +27,7 @@ import 'package:path/path.dart' as p;
 import 'package:pool/pool.dart';
 
 import 'cloud_state.dart';
+import 'remote_keyfile.dart';
 import 'sync_keyfile.dart';
 
 @internal
@@ -188,7 +189,6 @@ class IncrementalSyncEngine {
   Future<(SyncReport, SyncManifest?, Uint8List?)> _pullCore() async {
     final sw = Stopwatch()..start();
     final (manifest, manifestBytes) = await _readCurrentManifest();
-    await _uploadPendingKeyfile();
     if (manifest == null) {
       sw.stop();
       _logger.info(
@@ -332,7 +332,6 @@ class IncrementalSyncEngine {
     if (read == null) {
       (read, baseBytes) = await _readCurrentManifest();
     }
-    await _uploadPendingKeyfile();
     final manifest = read ?? .empty();
 
     _logger.info(.manifestRead, payload: {'entries': manifest.entries.length});
@@ -728,9 +727,27 @@ class IncrementalSyncEngine {
     return manifestBytes;
   }
 
-  Future<void> _uploadPendingKeyfile() async {
+  Future<void> _uploadPendingKeyfile(CloudState state, List<int> dek) async {
+    final id = backend.persistentBackendId;
+    if (id == null || !SyncKeyManager.pendingUploadBackends().contains(id)) {
+      return;
+    }
     try {
-      await SyncKeyManager.uploadPendingKeyfile(backend);
+      final keyId = await SyncKeyManager.keyId(dek);
+      final remote = state.envelope;
+      final cached = SyncKeyManager.localEnvelope(keyId);
+      if (remote == null ||
+          remote.keyId != keyId ||
+          cached == null ||
+          cached.passwords.isEmpty) {
+        return;
+      }
+      await replaceKeys(
+        backend,
+        state.keys,
+        remote.replacePassword(cached).toBytes(),
+      );
+      SyncKeyManager.clearPendingUpload(id);
     } on SyncKeyConflictException catch (e) {
       _logger.error(
         .keyConflict,
@@ -757,26 +774,16 @@ class IncrementalSyncEngine {
       if (_trigger != null && _trigger != SyncTrigger.manual) {
         throw SyncPausedException(state.message);
       }
-      if (state.kind == .conflict || state.kind == .downgrade) {
-        SyncKeyManager.markKeyConflict(backend.persistentBackendId);
-      }
       state.requireReady();
     }
-    final id = backend.persistentBackendId;
-    SyncKeyManager.clearKeyConflict(id);
-    if (id != null) SyncKeyManager.setConversion(id, false);
-    var savedKeys = state.keys;
     if (!cipher.encrypted) {
       if (state.envelope?.plaintext != true) {
-        await SyncKeyManager.replaceKeys(
-          backend,
-          state.keys,
-          SyncKeyfile.sentinel,
-        );
+        await replaceKeys(backend, state.keys, SyncKeyfile.sentinel);
       }
     } else if (state.envelope?.keyId == null) {
       final next = SyncKeyManager.localEnvelope(
         await SyncKeyManager.keyId(cipher.aesKey!),
+        legacy: state,
       );
       if (next == null) {
         if (_trigger != null && _trigger != SyncTrigger.manual) {
@@ -784,13 +791,13 @@ class IncrementalSyncEngine {
         }
         throw SyncException(l10n.sync.errKeyfileNoLocalCache);
       }
-      await SyncKeyManager.publishEnvelope(backend, state, next);
-      savedKeys = next.toBytes();
-    }
-    if (!SyncKeyManager.pendingUploadBackends().contains(
-      backend.persistentBackendId,
-    )) {
-      SyncKeyManager.remember(backend.persistentBackendId, savedKeys);
+      await publishEnvelope(backend, state, next);
+      SyncKeyManager.cacheKeyfile(next);
+      if (backend.persistentBackendId case final id?) {
+        SyncKeyManager.clearPendingUpload(id);
+      }
+    } else {
+      await _uploadPendingKeyfile(state, cipher.aesKey!);
     }
     final manifest = state.manifest;
     if (manifest != null && manifest.version == 5) {

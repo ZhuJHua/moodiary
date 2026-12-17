@@ -1430,8 +1430,6 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get cloudLater => 'Later';
 	@override String get cloudPause => 'Pause';
 	@override String get cloudDone => 'Upgrade complete';
-	@override String get cloudKeep => 'Keep cloud password';
-	@override String get cloudOverwrite => 'Use local password';
 	@override String cloudRejected({required Object count}) => '${count} cloud files failed encryption checks';
 	@override String get cloudSource => 'Save the files again on the original device or reset the cloud.';
 	@override String get cloudUnknown => 'Cloud encryption status unknown';
@@ -1439,7 +1437,7 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get cloudWrap => 'Set a password for this device’s key';
 	@override String get cloudRetry => 'Retry cleanup';
 	@override String get cloudRotate => 'Reset cloud and replace key';
-	@override String get cloudChangeConflict => 'The cloud password has changed';
+	@override String get cloudChanged => 'Cloud data changed. Check its status and try again.';
 	@override String get cloudRotateWarning => 'Replacing the key will cause a key conflict on your other cloud destinations.';
 	@override String get backupSyncWebdav => 'WebDAV';
 	@override String get backupSyncWebdavNoOption => 'Not Configured';
@@ -1676,8 +1674,6 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String keyRemoteProbeFailed({required Object error}) => 'Could not read the cloud: ${error}';
 	@override String get keyRemoteMismatchTitle => 'Password does not match';
 	@override String get keyRemoteMismatchMessage => 'This password can\'t unlock the cloud data. Go back and retry, or reset the cloud.';
-	@override String get keyConflictTitle => 'Sync paused';
-	@override String get keyConflictSubtitle => 'Cloud encryption doesn\'t match this device. Tap to resolve';
 	@override String get e2eLocked => 'Locked';
 	@override String get keyLockedNotice => 'Cloud data is encrypted with another password. Sync is paused.';
 	@override String get keyUnlockAction => 'Enter password to unlock';
