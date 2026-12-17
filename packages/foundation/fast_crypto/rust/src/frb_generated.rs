@@ -62,13 +62,10 @@ fn wire__crate__api__crypto__aes_decrypt_impl(
             let api_key = key.cst_decode();
             let api_encrypted_data = encrypted_data.cst_decode();
             move |context| {
-                transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
-                    (move || {
-                        let output_ok =
-                            crate::api::crypto::aes_decrypt(api_key, api_encrypted_data)?;
-                        std::result::Result::Ok(output_ok)
-                    })(),
-                )
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::aes_decrypt(api_key, api_encrypted_data)?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )
@@ -92,17 +89,15 @@ fn wire__crate__api__crypto__aes_decrypt_file_impl(
             let api_out_path = out_path.cst_decode();
             let api_skip_prefix = skip_prefix.cst_decode();
             move |context| {
-                transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
-                    (move || {
-                        let output_ok = crate::api::crypto::aes_decrypt_file(
-                            api_key,
-                            api_in_path,
-                            api_out_path,
-                            api_skip_prefix,
-                        )?;
-                        std::result::Result::Ok(output_ok)
-                    })(),
-                )
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::aes_decrypt_file(
+                        api_key,
+                        api_in_path,
+                        api_out_path,
+                        api_skip_prefix,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )
@@ -128,18 +123,16 @@ fn wire__crate__api__crypto__aes_derive_key_impl(
             let api_t_cost = t_cost.cst_decode();
             let api_p_cost = p_cost.cst_decode();
             move |context| {
-                transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
-                    (move || {
-                        let output_ok = crate::api::crypto::aes_derive_key(
-                            api_salt,
-                            api_user_key,
-                            api_m_cost_kib,
-                            api_t_cost,
-                            api_p_cost,
-                        )?;
-                        std::result::Result::Ok(output_ok)
-                    })(),
-                )
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::aes_derive_key(
+                        api_salt,
+                        api_user_key,
+                        api_m_cost_kib,
+                        api_t_cost,
+                        api_p_cost,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )
@@ -159,12 +152,10 @@ fn wire__crate__api__crypto__aes_encrypt_impl(
             let api_key = key.cst_decode();
             let api_data = data.cst_decode();
             move |context| {
-                transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
-                    (move || {
-                        let output_ok = crate::api::crypto::aes_encrypt(api_key, api_data)?;
-                        std::result::Result::Ok(output_ok)
-                    })(),
-                )
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::aes_encrypt(api_key, api_data)?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )
@@ -188,17 +179,15 @@ fn wire__crate__api__crypto__aes_encrypt_file_impl(
             let api_out_path = out_path.cst_decode();
             let api_prefix = prefix.cst_decode();
             move |context| {
-                transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
-                    (move || {
-                        let output_ok = crate::api::crypto::aes_encrypt_file(
-                            api_key,
-                            api_in_path,
-                            api_out_path,
-                            api_prefix,
-                        )?;
-                        std::result::Result::Ok(output_ok)
-                    })(),
-                )
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::aes_encrypt_file(
+                        api_key,
+                        api_in_path,
+                        api_out_path,
+                        api_prefix,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )

@@ -11,7 +11,6 @@ import 'package:moodiary_sync/src/data/cloud_state.dart';
 import 'package:moodiary_sync/src/data/codec.dart';
 import 'package:moodiary_sync/src/data/model/manifest.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
-import 'package:moodiary_sync/src/data/sync_data_providers.dart';
 import 'package:moodiary_sync/src/data/sync_key_manager.dart';
 import 'package:moodiary_sync/src/data/sync_logger.dart';
 import 'package:moodiary_sync/src/data/sync_stores.dart';
@@ -95,21 +94,9 @@ void main() {
           );
     }
 
-    Future<ReCipherReport> resume({
-      bool disable = false,
-      int modifiedMs = 0,
-    }) async {
-      final stores = env.container.read(syncArchiveStoresProvider);
-      await stores.diaries.insertADiary(
-        diary.copyWith(lastModified: atMs(modifiedMs)),
-      );
-      final report =
-          await CloudConversion(
-            backend,
-            logger,
-            stores: stores,
-            mediaFiles: files,
-          ).run(
+    Future<ReCipherReport> resume({bool disable = false}) async {
+      final report = await CloudConversion(backend, logger, mediaFiles: files)
+          .run(
             operation,
             from: disable ? encrypted : SyncCipher.plaintext,
             to: disable ? SyncCipher.plaintext : encrypted,
@@ -191,43 +178,6 @@ void main() {
         );
       },
     );
-
-    for (final disable in [true, false]) {
-      test(
-        'matching diary restores JSON and contributes media refs (disable=$disable)',
-        () async {
-          await seed(disable: disable, confirmed: false);
-          backend.objects[diaryPath] = backend.objects[diaryPath]!.sublist(
-            0,
-            12,
-          );
-          await files.write('image', 'photo.jpg', photo);
-          backend.objects[mediaPath] = photo;
-          final report = await resume(disable: disable);
-          expect(report.failed, 0);
-          expect(report.diaryCount, 1);
-          expectRecovery(diaryPath);
-          final target = disable ? SyncCipher.plaintext : encrypted;
-          expect(
-            await target.decode(diaryPath, backend.objects[diaryPath]!),
-            diary.toJson(),
-          );
-          expect(backend.opCount('read', mediaPath), 1);
-          expect(backend.opCount('write', mediaPath), disable ? 0 : 1);
-        },
-      );
-    }
-
-    test('a newer diary cannot replace the manifest version', () async {
-      await seed(confirmed: false);
-      backend.objects[diaryPath] = utf8.encode('{"id":');
-      expect((await resume(modifiedMs: 1)).failed, 1);
-      expect(backend.opCount('write', diaryPath), 0);
-      expect(
-        (await CloudStateClassifier.read(backend)).kind,
-        CloudKind.upgrade,
-      );
-    });
 
     test('a foreign key prevents recovery of both diary and media', () async {
       await seed();

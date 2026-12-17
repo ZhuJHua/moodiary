@@ -30,7 +30,6 @@ Future<bool> _withService(
       ref.read(activeSyncBackendProvider),
       active,
       ref.read(syncLoggerProvider),
-      readStores: () => ref.read(syncArchiveStoresProvider),
       configured: await ref.read(configuredCloudBackendIdsProvider.future),
     );
     return context.mounted && await run(service);

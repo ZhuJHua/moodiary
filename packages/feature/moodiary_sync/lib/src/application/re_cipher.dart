@@ -88,14 +88,9 @@ class CloudConversion {
     _logger.warn(.reCipher, payload: {'path': path, 'recovered': true});
   }
 
-  static bool _damaged(Object error) => switch (error) {
-    CryptoError(:final kind) => kind == .invalidFrame || kind == .authFailed,
-    // V1 uses the same exception type for AES and filesystem errors.
-    FastCryptoException(:final message) =>
-      message == '数据长度过短' || message == '解密失败',
-    FormatException() => true,
-    _ => false,
-  };
+  static bool _damaged(Object error) =>
+      error is CryptoError &&
+      (error.kind == .invalidFrame || error.kind == .authFailed);
 
   Map<String, Object?> _backendPayload() => {
     'backend': backend.displayName,
@@ -323,33 +318,20 @@ class CloudConversion {
 
     Future<bool?> reEncodeJson(
       String path, {
-      Future<JsonMap?> Function()? recover,
-      void Function(JsonMap decoded)? onDecoded,
+      void Function(Map<String, dynamic> decoded)? onDecoded,
     }) async {
       _check();
       used.add(path);
       if (skipAmbiguous(path)) return null;
       final bytes = await backend.readObject(path);
       if (bytes == null) return false;
-      final Uint8List plain;
-      final JsonMap decoded;
-      try {
-        plain = await CloudStateClassifier.source(cipher, path, bytes);
-        final json = jsonDecode(utf8.decode(plain));
-        if (json is! JsonMap) {
-          throw const FormatException('Expected JSON object');
-        }
-        decoded = json;
-      } catch (error) {
-        if (!_damaged(error)) rethrow;
-        final local = await recover?.call();
-        if (local == null) rethrow;
-        onDecoded?.call(local);
-        final encoded = await to.encode(path, local);
-        _check();
-        await backend.writeObject(path, encoded);
-        _recovered(path);
-        return true;
+      // Legacy clouds can contain plaintext after an interrupted toggle. V1
+      // provides no way to distinguish these objects from original user data.
+      final plain = await CloudStateClassifier.source(cipher, path, bytes);
+      final decoded = jsonDecode(utf8.decode(plain));
+      if (decoded is! Map<String, dynamic>) {
+        _logger.warn(.reCipher, reason: .decodeFailed, payload: {'path': path});
+        return false;
       }
       onDecoded?.call(decoded);
       if (to.encrypted
@@ -368,18 +350,13 @@ class CloudConversion {
       String Function(String) objectPath,
       String idKey,
       String Function(String) label, {
-      Future<JsonMap?> Function(String id)? recover,
-      void Function(JsonMap decoded)? onDecoded,
+      void Function(Map<String, dynamic> decoded)? onDecoded,
     }) async {
       var converted = 0;
       for (final id in ids) {
         _check();
         try {
-          final ok = await reEncodeJson(
-            objectPath(id),
-            recover: recover == null ? null : () => recover(id),
-            onDecoded: onDecoded,
-          );
+          final ok = await reEncodeJson(objectPath(id), onDecoded: onDecoded);
           if (ok == true) {
             converted++;
           } else if (ok == false) {
@@ -398,58 +375,30 @@ class CloudConversion {
       return converted;
     }
 
-    bool matches(String key, DateTime modified) =>
-        manifest.entries[key]?.timeMs == modified.millisecondsSinceEpoch;
-
     final diaryCount = await reEncodeObjects(
       diaryIds,
       SyncKeys.diaryObjectPath,
       'diaryId',
       (id) => l10n.sync.stepDiary(id: id),
       onDecoded: (json) => _collectMediaRefs(json, mediaRefs),
-      recover: (id) async {
-        final diary = await stores?.diaries.getDiaryByBusinessId(id);
-        return diary != null && matches(SyncKeys.diary(id), diary.lastModified)
-            ? diary.toJson()
-            : null;
-      },
     );
     final categoryCount = await reEncodeObjects(
       categoryIds,
       SyncKeys.categoryObjectPath,
       'categoryId',
       (id) => l10n.sync.stepCategory(id: id),
-      recover: (id) async {
-        final category = await stores?.categories.getCategoryById(id);
-        return category != null &&
-                matches(SyncKeys.category(id), category.lastModified)
-            ? category.toJson()
-            : null;
-      },
     );
     final tagCount = await reEncodeObjects(
       tagIds,
       SyncKeys.tagObjectPath,
       'tagId',
       (id) => l10n.sync.stepTag(id: id),
-      recover: (id) async {
-        final tag = await stores?.tags.getTagById(id);
-        return tag != null && matches(SyncKeys.tag(id), tag.lastModified)
-            ? tag.toJson()
-            : null;
-      },
     );
     final placeCount = await reEncodeObjects(
       placeIds,
       SyncKeys.placeObjectPath,
       'placeId',
       (id) => l10n.sync.stepPlace(id: id),
-      recover: (id) async {
-        final place = await stores?.places.getPlaceById(id);
-        return place != null && matches(SyncKeys.place(id), place.lastModified)
-            ? place.toJson()
-            : null;
-      },
     );
     await reEncodeObjects(
       mediaInfoIds,

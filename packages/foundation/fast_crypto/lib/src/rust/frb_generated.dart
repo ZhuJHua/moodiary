@@ -183,7 +183,7 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
         },
         codec: DcoCodec(
           decodeSuccessData: dco_decode_list_prim_u_8_strict,
-          decodeErrorData: dco_decode_AnyhowException,
+          decodeErrorData: dco_decode_crypto_error,
         ),
         constMeta: kCrateApiCryptoAesDecryptConstMeta,
         argValues: [key, encryptedData],
@@ -221,7 +221,7 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
         },
         codec: DcoCodec(
           decodeSuccessData: dco_decode_unit,
-          decodeErrorData: dco_decode_AnyhowException,
+          decodeErrorData: dco_decode_crypto_error,
         ),
         constMeta: kCrateApiCryptoAesDecryptFileConstMeta,
         argValues: [key, inPath, outPath, skipPrefix],
@@ -263,7 +263,7 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
         },
         codec: DcoCodec(
           decodeSuccessData: dco_decode_list_prim_u_8_strict,
-          decodeErrorData: dco_decode_AnyhowException,
+          decodeErrorData: dco_decode_crypto_error,
         ),
         constMeta: kCrateApiCryptoAesDeriveKeyConstMeta,
         argValues: [salt, userKey, mCostKib, tCost, pCost],
@@ -291,7 +291,7 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
         },
         codec: DcoCodec(
           decodeSuccessData: dco_decode_list_prim_u_8_strict,
-          decodeErrorData: dco_decode_AnyhowException,
+          decodeErrorData: dco_decode_crypto_error,
         ),
         constMeta: kCrateApiCryptoAesEncryptConstMeta,
         argValues: [key, data],
@@ -327,7 +327,7 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
         },
         codec: DcoCodec(
           decodeSuccessData: dco_decode_unit,
-          decodeErrorData: dco_decode_AnyhowException,
+          decodeErrorData: dco_decode_crypto_error,
         ),
         constMeta: kCrateApiCryptoAesEncryptFileConstMeta,
         argValues: [key, inPath, outPath, prefix],
