@@ -1248,6 +1248,39 @@ void main() {
       expect(store.opCount('read', 'media/file/x.txt'), 1);
     });
   }
+  test('an encrypted empty image payload is not installed', () async {
+    final store = FakeRemoteBackend();
+    final dek = List.filled(32, 7);
+    final cipher = SyncCipher.withKey(dek);
+    final diary = buildDiary(id: 'x', modifiedMs: 300, images: ['x.jpg']);
+    store.objects[SyncKeys.keysPath] = (await installTestKey(dek)).toBytes();
+    store.objects[SyncKeys.manifestPath] = await cipher.encode(
+      SyncKeys.manifestPath,
+      {
+        'version': 5,
+        'entries': {
+          'd:x': {
+            't': atMs(300).millisecondsSinceEpoch,
+            'm': ['image/x.jpg'],
+          },
+        },
+      },
+    );
+    final path = SyncKeys.diaryObjectPath('x');
+    store.objects[path] = await cipher.encode(path, diary.toJson());
+    store.objects['media/image/x.jpg'] = await cipher.encryptBytes(
+      'media/image/x.jpg',
+      Uint8List(0),
+    );
+    final media = FakeMediaFiles();
+    final report = await engineOn(
+      store,
+      media: media,
+      cipherProvider: SyncCipher.current,
+    ).pull();
+    expect(report.failed, 1);
+    expect(await media.exists('image', 'x.jpg'), isFalse);
+  });
   test('lease renewal is not queued behind transfers that hold every slot', () {
     fakeAsync((async) {
       final store = FakeRemoteBackend();

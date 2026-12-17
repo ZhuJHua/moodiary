@@ -943,6 +943,9 @@ class ArchiveApplier {
           remotePath,
           encrypted,
         );
+        if (plain.isEmpty && !allowEmpty) {
+          throw SyncException(l10n.sync.errDecryptFailed);
+        }
         await _mediaFiles.write(type, filename, plain);
         bytes = plain.length;
       }
@@ -981,6 +984,9 @@ class ArchiveApplier {
       final part = File('$localPath.${uuidV7()}.part');
       try {
         await (await _cipher()).decryptFileTo(remotePath, temp.path, part.path);
+        if (!allowEmpty && await part.length() == 0) {
+          throw SyncException(l10n.sync.errDecryptFailed);
+        }
         await part.rename(localPath);
       } catch (_) {
         try {

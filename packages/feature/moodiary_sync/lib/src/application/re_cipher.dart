@@ -20,7 +20,6 @@ import 'package:path/path.dart' as p;
 
 import '../data/archive_apply.dart';
 import '../data/cloud_state.dart';
-import '../data/impl/local_archive.dart';
 import '../data/remote_keyfile.dart';
 import '../data/sync_cancellation_token.dart';
 import '../data/sync_key_manager.dart';
@@ -78,9 +77,8 @@ class CloudConversion {
 
   static int _seq = 0;
 
-  CloudConversion(this.backend, this._logger, {this.stores, this.mediaFiles});
+  CloudConversion(this.backend, this._logger, {this.mediaFiles});
 
-  final ArchiveStores? stores;
   final SyncMediaFiles? mediaFiles;
   late final SyncMediaFiles _mediaFiles = mediaFiles ?? DiskSyncMediaFiles();
 
@@ -318,13 +316,18 @@ class CloudConversion {
 
     Future<bool?> reEncodeJson(
       String path, {
+      bool optional = false,
       void Function(Map<String, dynamic> decoded)? onDecoded,
     }) async {
       _check();
       used.add(path);
       if (skipAmbiguous(path)) return null;
       final bytes = await backend.readObject(path);
-      if (bytes == null) return false;
+      if (bytes == null) {
+        if (!optional) return false;
+        optionalMissing.add(path);
+        return null;
+      }
       // Legacy clouds can contain plaintext after an interrupted toggle. V1
       // provides no way to distinguish these objects from original user data.
       final plain = await CloudStateClassifier.source(cipher, path, bytes);
@@ -350,13 +353,18 @@ class CloudConversion {
       String Function(String) objectPath,
       String idKey,
       String Function(String) label, {
+      bool optional = false,
       void Function(Map<String, dynamic> decoded)? onDecoded,
     }) async {
       var converted = 0;
       for (final id in ids) {
         _check();
         try {
-          final ok = await reEncodeJson(objectPath(id), onDecoded: onDecoded);
+          final ok = await reEncodeJson(
+            objectPath(id),
+            optional: optional,
+            onDecoded: onDecoded,
+          );
           if (ok == true) {
             converted++;
           } else if (ok == false) {
@@ -405,6 +413,9 @@ class CloudConversion {
       SyncKeys.mediaInfoObjectPath,
       'mediaFileName',
       (id) => l10n.sync.stepMediaInfo(id: id),
+      // Legacy audio metadata is optional; old clouds can reference a missing
+      // sidecar while the diary and recording are intact.
+      optional: true,
     );
 
     total += mediaRefs.length;
@@ -426,10 +437,11 @@ class CloudConversion {
               ? await _reEncryptMediaByFile(ref, cipher, to)
               : await _reEncryptMediaByBytes(ref, cipher, to);
           if (rewritten == null) {
-            if (confirmedMedia.contains(ref)) {
-              throw SyncException(l10n.sync.errDecryptFailed);
+            if (!confirmedMedia.contains(ref)) {
+              optionalMissing.add(path);
+            } else if (await _recoverMissingMedia(ref, to)) {
+              mediaCount++;
             }
-            optionalMissing.add(path);
           } else if (rewritten) {
             mediaCount++;
           }
@@ -627,6 +639,31 @@ class CloudConversion {
     return true;
   }
 
+  Future<bool> _recoverMissingMedia(String ref, SyncCipher to) async {
+    final out = await _tempFile('rc-out');
+    try {
+      return await _recoverMedia(
+        ref,
+        to,
+        out: backend.supportsFileObjects ? out : null,
+      );
+    } finally {
+      try {
+        await out.delete();
+      } catch (_) {}
+    }
+  }
+
+  // An interrupted upload leaves an empty object or a partial frame header.
+  // Only attachments may legitimately be empty.
+  static bool _interrupted(String ref, Uint8List head) {
+    if (head.isEmpty) return !ref.startsWith('${MediaType.file.value}/');
+    if (head.length >= SyncCipher.magicV2.length) return false;
+    final prefix = String.fromCharCodes(head);
+    return SyncCipher.magic.startsWith(prefix) ||
+        SyncCipher.magicV2.startsWith(prefix);
+  }
+
   Future<bool?> _reEncryptMediaByFile(
     String ref,
     SyncCipher cipher,
@@ -639,6 +676,9 @@ class CloudConversion {
     try {
       if (!await backend.readObjectToFile(path, src.path)) return null;
       final head = await SyncCipher.head(src.path);
+      if (_interrupted(ref, head)) {
+        return await _recoverMedia(ref, to, out: out);
+      }
       if (SyncCipher.isCipherText(head)) {
         try {
           if (SyncCipher.isV1(head)) {
@@ -652,14 +692,13 @@ class CloudConversion {
           return await _recoverMedia(ref, to, out: out);
         }
       } else {
-        if (!to.encrypted) {
-          return await _recoverMedia(
-            ref,
-            to,
-            out: out,
-            plainLength: await src.length(),
-          );
-        }
+        final repaired = await _recoverMedia(
+          ref,
+          to,
+          out: out,
+          plainLength: await src.length(),
+        );
+        if (repaired || !to.encrypted) return repaired;
         await src.rename(plain.path);
       }
       if (await src.exists()) await src.delete();
@@ -687,8 +726,10 @@ class CloudConversion {
     final path = SyncKeys.mediaObjectPathFromRef(ref);
     final bytes = await backend.readObject(path);
     if (bytes == null) return null;
-    if (!to.encrypted && !SyncCipher.isCipherText(bytes)) {
-      return _recoverMedia(ref, to, plainLength: bytes.length);
+    if (_interrupted(ref, bytes)) return _recoverMedia(ref, to);
+    if (!SyncCipher.isCipherText(bytes)) {
+      final repaired = await _recoverMedia(ref, to, plainLength: bytes.length);
+      if (repaired || !to.encrypted) return repaired;
     }
     final Uint8List plain;
     try {

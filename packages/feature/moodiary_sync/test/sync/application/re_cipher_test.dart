@@ -69,7 +69,11 @@ void main() {
       backend = FakeRemoteBackend();
     });
 
-    Future<void> seed({bool disable = false, bool confirmed = true}) async {
+    Future<void> seed({
+      bool disable = false,
+      bool confirmed = true,
+      Map<String, Object?> extra = const {},
+    }) async {
       final state = {'kind': disable ? 'disable' : 'upgrade', 'opId': 'op'};
       final sealed = await encrypted.encode(CloudStateClassifier.statePath, {
         ...state,
@@ -78,6 +82,7 @@ void main() {
             't': diary.lastModified.millisecondsSinceEpoch,
             if (confirmed) 'm': ['image/photo.jpg'],
           },
+          ...extra,
         },
       });
       backend.objects[SyncKeys.keysPath] = SyncKeyManager.cachedKeyfile()!
@@ -164,6 +169,63 @@ void main() {
         );
       });
     }
+
+    for (final byFile in [true, false]) {
+      test(
+        'rebuilds interrupted, truncated and missing media from the local copy (file=$byFile)',
+        () async {
+          for (final remote in <Uint8List?>[
+            Uint8List(0),
+            utf8.encode('MD-EN'),
+            photo.sublist(0, 2),
+            null,
+          ]) {
+            backend = FakeRemoteBackend(supportsFileObjects: byFile);
+            await seed();
+            await files.write('image', 'photo.jpg', photo);
+            if (remote != null) backend.objects[mediaPath] = remote;
+            final report = await resume();
+            expect(report.failed, 0, reason: '$remote');
+            expect(
+              await encrypted.decryptBytes(
+                mediaPath,
+                backend.objects[mediaPath]!,
+              ),
+              photo,
+            );
+          }
+        },
+      );
+    }
+
+    test('an empty media object without a local file stays pending', () async {
+      await seed();
+      backend.objects[mediaPath] = Uint8List(0);
+      expect((await resume()).failed, 1);
+      expect(backend.objects[mediaPath], isEmpty);
+    });
+
+    test(
+      'a missing legacy media-info sidecar does not block the upgrade',
+      () async {
+        await seed(
+          extra: {
+            'm:voice.m4a': {'t': 0},
+          },
+        );
+        await files.write('image', 'photo.jpg', photo);
+        backend.objects[mediaPath] = await encrypted.encryptBytes(
+          mediaPath,
+          photo,
+        );
+        final report = await resume();
+        expect(report.failed, 0);
+        expect(
+          (await CloudStateClassifier.read(backend)).kind,
+          CloudKind.encrypted,
+        );
+      },
+    );
 
     test(
       'a damaged V2 frame without a local file keeps the conversion pending',
