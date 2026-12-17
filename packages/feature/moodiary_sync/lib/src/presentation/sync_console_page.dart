@@ -145,7 +145,10 @@ class _SyncConsolePageState extends ConsumerState<SyncConsolePage> {
         ref.invalidate(syncStatsProvider);
       }
     });
-    final entries = groupSyncRuns(_events);
+    final entries = groupSyncRuns(
+      _events,
+      active: _viewingToday && ref.watch(syncOperationBusyProvider),
+    );
     final visible = _problemsOnly
         ? entries.where((e) => e.hasProblem).toList()
         : entries;
@@ -822,7 +825,9 @@ class _RunLine extends StatelessWidget {
       titleColor: failed ? scheme.danger.text : null,
       result: result,
       resultColor: color,
-      elapsed: run.open ? '' : syncElapsedLabel(l10n, run.elapsed),
+      elapsed: run.open || run.interrupted
+          ? ''
+          : syncElapsedLabel(l10n, run.elapsed),
       onTap: () => _showRunSheet(context),
     );
   }
@@ -835,7 +840,8 @@ class _RunLine extends StatelessWidget {
         title: _runHeadline(l10n, run),
         subtitle: [
           TimeFormat.timeHms(run.at),
-          if (!run.open) syncElapsedLabel(l10n, run.elapsed),
+          if (!run.open && !run.interrupted)
+            syncElapsedLabel(l10n, run.elapsed),
           _outcome(ctx, run).$1,
         ].where((s) => s.isNotEmpty).join(' · '),
         icon: _runIcon(run),
@@ -860,6 +866,9 @@ class _RunLine extends StatelessWidget {
 (String, Color?) _outcome(BuildContext context, SyncLogRun run) {
   final l10n = context.l10n;
   final scheme = context.theme.colors;
+  if (run.interrupted) {
+    return (l10n.sync.logRunInterrupted, scheme.warning.text);
+  }
   return switch (run.outcome) {
     null => (l10n.sync.statusRunning, scheme.accentText),
     .failed => (l10n.sync.logRunFailed, scheme.danger.text),

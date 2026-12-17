@@ -2,6 +2,7 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 
 import '../data/cloud_state.dart';
 import '../data/codec.dart';
+import '../data/impl/local_archive.dart';
 import '../data/remote_keyfile.dart';
 import '../data/remote_lease.dart';
 import '../data/sync.dart';
@@ -116,12 +117,14 @@ class CloudKeyService {
     this.operation,
     this.logger, {
     required this.configured,
+    required this.readStores,
   });
 
   final IRemoteSyncBackend backend;
   final SyncOperation operation;
   final SyncLogger logger;
   final Set<String> configured;
+  final ArchiveStores Function() readStores;
 
   Future<CloudState> read() => CloudStateClassifier.read(backend);
 
@@ -196,7 +199,11 @@ class CloudKeyService {
     if (disable && configured.contains('!')) {
       throw SyncException(l10n.sync.cloudOptions);
     }
-    final conversion = _conversion = CloudConversion(backend, logger);
+    final conversion = _conversion = CloudConversion(
+      backend,
+      logger,
+      stores: readStores(),
+    );
     final local = await SyncKeyManager.loadDek();
     if (local == null && action != .enable) {
       throw SyncException(l10n.sync.errKeyfileNoLocalCache);

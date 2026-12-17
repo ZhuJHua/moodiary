@@ -33,7 +33,7 @@ final class CloudStatusProvider
   CloudStatus create() => CloudStatus();
 }
 
-String _$cloudStatusHash() => r'a8a263b32fd6434da5f7fc9266191d953aed133b';
+String _$cloudStatusHash() => r'ad298541030feae5735d8871076ceecdf3540446';
 
 abstract class _$CloudStatus extends $AsyncNotifier<CloudState?> {
   FutureOr<CloudState?> build();

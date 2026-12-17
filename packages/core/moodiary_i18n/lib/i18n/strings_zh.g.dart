@@ -4933,6 +4933,9 @@ class Translations$sync$zh {
 	/// zh: '仅问题'
 	String get logFilterProblems => '仅问题';
 
+	/// zh: '已中断'
+	String get logRunInterrupted => '已中断';
+
 	/// zh: '已停止'
 	String get logRunStopped => '已停止';
 

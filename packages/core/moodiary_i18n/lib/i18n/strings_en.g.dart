@@ -1804,6 +1804,7 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String autoSyncSubtitleDetail({required Object interval}) => 'Pushes a few seconds after you close a diary; checks other devices every ${interval}';
 	@override String get reasonRecovered => 'Remote reachable again';
 	@override String get logFilterProblems => 'Problems only';
+	@override String get logRunInterrupted => 'Interrupted';
 	@override String get logRunStopped => 'Stopped';
 	@override String get logRunFailed => 'Failed';
 	@override String get logRunPartial => 'Incomplete';

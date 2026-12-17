@@ -395,6 +395,7 @@
   "autoSyncSubtitleDetail": "Pushes a few seconds after you close a diary; checks other devices every {interval}",
   "reasonRecovered": "Remote reachable again",
   "logFilterProblems": "Problems only",
+  "logRunInterrupted": "Interrupted",
   "logRunStopped": "Stopped",
   "logRunFailed": "Failed",
   "logRunPartial": "Incomplete",

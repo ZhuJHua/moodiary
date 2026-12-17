@@ -17,6 +17,10 @@ class SyncCipher {
   static var seal = crypto.SyncFrame.seal;
   @visibleForTesting
   static var open = crypto.SyncFrame.open;
+  @visibleForTesting
+  static var sealFile = crypto.SyncFrame.sealFile;
+  @visibleForTesting
+  static var openFile = crypto.SyncFrame.openFile;
   final List<int>? aesKey;
 
   const SyncCipher.withKey(this.aesKey);
@@ -64,12 +68,12 @@ class SyncCipher {
   }
 
   Future<void> encryptFileTo(String path, String src, String dst) async {
-    if (encrypted) return crypto.SyncFrame.sealFile(aesKey!, path, src, dst);
+    if (encrypted) return sealFile(aesKey!, path, src, dst);
     await File(src).copy(dst);
   }
 
   Future<void> decryptFileTo(String path, String src, String dst) async {
-    if (encrypted) return crypto.SyncFrame.openFile(aesKey!, path, src, dst);
+    if (encrypted) return openFile(aesKey!, path, src, dst);
     if (isCipherText(await head(src))) {
       throw SyncException(l10n.sync.errNoUserKey);
     }

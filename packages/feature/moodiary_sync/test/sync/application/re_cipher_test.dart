@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:fast_crypto/fast_crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_sync/src/application/re_cipher.dart';
@@ -10,8 +11,10 @@ import 'package:moodiary_sync/src/data/cloud_state.dart';
 import 'package:moodiary_sync/src/data/codec.dart';
 import 'package:moodiary_sync/src/data/model/manifest.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
+import 'package:moodiary_sync/src/data/sync_data_providers.dart';
 import 'package:moodiary_sync/src/data/sync_key_manager.dart';
 import 'package:moodiary_sync/src/data/sync_logger.dart';
+import 'package:moodiary_sync/src/data/sync_stores.dart';
 
 import '../sync_test_harness.dart';
 
@@ -25,13 +28,15 @@ void main() {
 
   setUpAll(() {
     cacheRoot = Directory.systemTemp.createTempSync('re-cipher-cache');
-    PlatformService.get().applicationCachePath = cacheRoot.path;
+    PlatformService.get()
+      ..applicationCachePath = cacheRoot.path
+      ..applicationSupportPath = cacheRoot.path;
   });
 
   tearDownAll(() => cacheRoot.deleteSync(recursive: true));
 
   setUp(() async {
-    env = await setUpSyncEnv();
+    env = await setUpSyncEnv(activeBackend: FakeRemoteBackend());
     await installTestKey(dek);
     logger = env.logger;
     operation = env.guard.tryAcquire()!;
@@ -48,6 +53,218 @@ void main() {
     'entries': {
       'd:a': {'t': 100},
     },
+  });
+
+  group('resuming a sealed conversion', () {
+    const diaryPath = 'diary/a.json';
+    const mediaPath = 'media/image/photo.jpg';
+    final photo = Uint8List.fromList([1, 2, 3, 4]);
+    final diary = buildDiary(id: 'a', text: 'entry', images: ['photo.jpg']);
+    late FakeRemoteBackend backend;
+    late DiskSyncMediaFiles files;
+
+    setUp(() {
+      final root = cacheRoot.createTempSync('media-');
+      addTearDown(() => root.deleteSync(recursive: true));
+      files = DiskSyncMediaFiles(baseDir: root.path);
+      backend = FakeRemoteBackend();
+    });
+
+    Future<void> seed({bool disable = false, bool confirmed = true}) async {
+      final state = {'kind': disable ? 'disable' : 'upgrade', 'opId': 'op'};
+      final sealed = await encrypted.encode(CloudStateClassifier.statePath, {
+        ...state,
+        'inner': {
+          'd:a': {
+            't': diary.lastModified.millisecondsSinceEpoch,
+            if (confirmed) 'm': ['image/photo.jpg'],
+          },
+        },
+      });
+      backend.objects[SyncKeys.keysPath] = SyncKeyManager.cachedKeyfile()!
+          .toBytes();
+      backend.objects[SyncKeys.manifestPath] = jsonBytes({
+        'version': 5,
+        'state': state,
+        'sealed': base64Encode(sealed),
+      });
+      backend.objects[diaryPath] =
+          await (disable ? SyncCipher.plaintext : encrypted).encode(
+            diaryPath,
+            diary.toJson(),
+          );
+    }
+
+    Future<ReCipherReport> resume({
+      bool disable = false,
+      int modifiedMs = 0,
+    }) async {
+      final stores = env.container.read(syncArchiveStoresProvider);
+      await stores.diaries.insertADiary(
+        diary.copyWith(lastModified: atMs(modifiedMs)),
+      );
+      final report =
+          await CloudConversion(
+            backend,
+            logger,
+            stores: stores,
+            mediaFiles: files,
+          ).run(
+            operation,
+            from: disable ? encrypted : SyncCipher.plaintext,
+            to: disable ? SyncCipher.plaintext : encrypted,
+          );
+      return report!;
+    }
+
+    void expectRecovery(String path) {
+      expect(
+        logger.recent
+            .where(
+              (event) =>
+                  event.kind == .reCipher &&
+                  event.level == .warn &&
+                  event.payload?['recovered'] == true,
+            )
+            .map((event) => event.payload?['path']),
+        [path],
+      );
+    }
+
+    for (final byFile in [true, false]) {
+      test(
+        'repairs truncated V2 media and commits the manifest (file=$byFile)',
+        () async {
+          backend = FakeRemoteBackend(supportsFileObjects: byFile);
+          await seed();
+          await files.write('image', 'photo.jpg', photo);
+          final full = await encrypted.encryptBytes(mediaPath, photo);
+          backend.objects[mediaPath] = full.sublist(
+            0,
+            byFile ? 60 : full.length - 1,
+          );
+          final report = await resume();
+          expect(report.failed, 0);
+          expect(report.mediaCount, 1);
+          expect(
+            await encrypted.decryptBytes(
+              mediaPath,
+              backend.objects[mediaPath]!,
+            ),
+            photo,
+          );
+          expectRecovery(mediaPath);
+          final cloud = await CloudStateClassifier.read(backend);
+          expect(cloud.kind, CloudKind.encrypted);
+          expect(cloud.manifest!.writeToken, startsWith('recipher:'));
+          expect(await files.read('image', 'photo.jpg'), photo);
+        },
+      );
+
+      test('disable repairs shorter plaintext media (file=$byFile)', () async {
+        backend = FakeRemoteBackend(supportsFileObjects: byFile);
+        await seed(disable: true);
+        await files.write('image', 'photo.jpg', photo);
+        backend.objects[mediaPath] = photo.sublist(0, 1);
+        final report = await resume(disable: true);
+        expect(report.failed, 0);
+        expect(report.mediaCount, 1);
+        expect(backend.objects[mediaPath], photo);
+        expectRecovery(mediaPath);
+        expect(
+          (await CloudStateClassifier.read(backend)).kind,
+          CloudKind.plain,
+        );
+      });
+    }
+
+    test(
+      'a damaged V2 frame without a local file keeps the conversion pending',
+      () async {
+        await seed();
+        backend.objects[mediaPath] = utf8.encode(SyncCipher.magicV2);
+        expect((await resume()).failed, 1);
+        expect(backend.opCount('write', mediaPath), 0);
+        expect(
+          (await CloudStateClassifier.read(backend)).kind,
+          CloudKind.upgrade,
+        );
+      },
+    );
+
+    for (final disable in [true, false]) {
+      test(
+        'matching diary restores JSON and contributes media refs (disable=$disable)',
+        () async {
+          await seed(disable: disable, confirmed: false);
+          backend.objects[diaryPath] = backend.objects[diaryPath]!.sublist(
+            0,
+            12,
+          );
+          await files.write('image', 'photo.jpg', photo);
+          backend.objects[mediaPath] = photo;
+          final report = await resume(disable: disable);
+          expect(report.failed, 0);
+          expect(report.diaryCount, 1);
+          expectRecovery(diaryPath);
+          final target = disable ? SyncCipher.plaintext : encrypted;
+          expect(
+            await target.decode(diaryPath, backend.objects[diaryPath]!),
+            diary.toJson(),
+          );
+          expect(backend.opCount('read', mediaPath), 1);
+          expect(backend.opCount('write', mediaPath), disable ? 0 : 1);
+        },
+      );
+    }
+
+    test('a newer diary cannot replace the manifest version', () async {
+      await seed(confirmed: false);
+      backend.objects[diaryPath] = utf8.encode('{"id":');
+      expect((await resume(modifiedMs: 1)).failed, 1);
+      expect(backend.opCount('write', diaryPath), 0);
+      expect(
+        (await CloudStateClassifier.read(backend)).kind,
+        CloudKind.upgrade,
+      );
+    });
+
+    test('a foreign key prevents recovery of both diary and media', () async {
+      await seed();
+      await files.write('image', 'photo.jpg', photo);
+      final foreign = SyncCipher.withKey(List.filled(32, 2));
+      backend.objects[diaryPath] = await foreign.encode(
+        diaryPath,
+        diary.toJson(),
+      );
+      backend.objects[mediaPath] = await foreign.encryptBytes(mediaPath, photo);
+      expect((await resume()).failed, 2);
+      expect(backend.opCount('write', diaryPath), 0);
+      expect(backend.opCount('write', mediaPath), 0);
+      expect(
+        (await CloudStateClassifier.read(backend)).kind,
+        CloudKind.upgrade,
+      );
+    });
+
+    test('read and decoder I/O failures never trigger uploads', () async {
+      await seed();
+      await files.write('image', 'photo.jpg', photo);
+      backend.objects[mediaPath] = await encrypted.encryptBytes(
+        mediaPath,
+        photo,
+      );
+      backend.beforeOp = (op, key) {
+        if (op == 'read' && key == diaryPath) {
+          throw const SyncException('offline');
+        }
+      };
+      SyncCipher.openFile = (_, _, _, _) async =>
+          throw const CryptoError(kind: .io, message: 'disk');
+      expect((await resume()).failed, 2);
+      expect(backend.opCount('write', diaryPath), 0);
+      expect(backend.opCount('write', mediaPath), 0);
+    });
   });
 
   test('empty enable needs no cleanup warning', () async {

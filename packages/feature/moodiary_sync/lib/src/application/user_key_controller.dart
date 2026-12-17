@@ -13,10 +13,12 @@ class CloudStatus extends _$CloudStatus {
     final backend = ref.watch(activeSyncBackendProvider);
     if (ref.watch(syncOperationBusyProvider)) return state.value;
     return backend.isReady().then((ready) {
-      if (!ref.mounted ||
-          !ready ||
-          ref.read(syncOperationGuardProvider).isBusy) {
-        return null;
+      if (!ref.mounted || !ready) return null;
+      if (ref.read(syncOperationGuardProvider).isBusy) {
+        // A short operation can start and finish before the busy provider rebuilds.
+        final previous = state.value;
+        ref.invalidateSelf();
+        return previous;
       }
       return CloudStateClassifier.read(backend);
     });

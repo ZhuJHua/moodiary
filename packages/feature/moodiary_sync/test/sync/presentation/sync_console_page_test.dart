@@ -36,6 +36,28 @@ void main() {
     expect(find.text(l10n.sync.kindManifestRead), findsOneWidget);
   });
 
+  testWidgets('a run without an end is marked interrupted when idle', (
+    tester,
+  ) async {
+    final logger = _ControlledSyncLogger();
+    addTearDown(logger.dispose);
+    await _pumpConsole(tester, logger);
+    logger.day.complete([
+      SyncEvent.now(
+        level: .info,
+        kind: .lockAcquire,
+        payload: {'owner': 'device:1'},
+      ),
+      SyncEvent.now(
+        level: .info,
+        kind: .syncStart,
+        payload: {'direction': 'push'},
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.sync.logRunInterrupted), findsOneWidget);
+  });
+
   testWidgets('read failure dismisses the spinner and renders pending events', (
     tester,
   ) async {

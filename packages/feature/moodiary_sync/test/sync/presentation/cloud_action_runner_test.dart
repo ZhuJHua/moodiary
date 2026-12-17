@@ -53,6 +53,9 @@ void main() {
         overrides: [
           activeSyncBackendProvider.overrideWithValue(backend),
           syncLoggerProvider.overrideWithValue(env.logger),
+          syncArchiveStoresProvider.overrideWithValue(
+            env.container.read(syncArchiveStoresProvider),
+          ),
           syncOperationGuardProvider.overrideWithValue(env.guard),
           if (status != null)
             cloudStatusProvider.overrideWithBuild((_, _) => status),

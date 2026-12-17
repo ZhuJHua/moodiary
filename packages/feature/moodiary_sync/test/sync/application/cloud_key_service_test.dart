@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_sync/src/application/cloud_key_service.dart';
 import 'package:moodiary_sync/src/application/sync_controller.dart';
@@ -11,6 +12,7 @@ import 'package:moodiary_sync/src/data/cloud_state.dart';
 import 'package:moodiary_sync/src/data/codec.dart';
 import 'package:moodiary_sync/src/data/model/manifest.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
+import 'package:moodiary_sync/src/data/sync_data_providers.dart';
 import 'package:moodiary_sync/src/data/sync_key_manager.dart';
 import 'package:moodiary_sync/src/data/sync_keyfile.dart';
 
@@ -138,6 +140,7 @@ void main() {
       backend,
       operation,
       env.logger,
+      readStores: () => env.container.read(syncArchiveStoresProvider),
       configured: {backend.backendId, 's3'},
     );
   });
@@ -244,6 +247,55 @@ void main() {
       expect(await unwrap(backend, 'new'), dek);
     },
   );
+
+  test('disable restores matching category, tag and place records from sync stores', () async {
+    await installTestKey(dek);
+    final category = buildCategory(id: 'c');
+    final tag = Tag(id: 't', name: 'tag', lastModified: atMs(0));
+    final place = Place(
+      id: 'p',
+      name: 'place',
+      latitude: 1,
+      longitude: 2,
+      lastModified: atMs(0),
+    );
+    final stores = env.container.read(syncArchiveStoresProvider);
+    await stores.categories.insertACategory(category);
+    await stores.tags.insertATag(tag);
+    await stores.places.insertAPlace(place);
+    final manifest = SyncManifest.empty();
+    for (final key in ['c:c', 't:t', 'p:p']) {
+      manifest.entries[key] = ManifestEntry(
+        timeMs: atMs(0).millisecondsSinceEpoch,
+      );
+    }
+    backend.objects[keys] = SyncKeyManager.cachedKeyfile()!.toBytes();
+    backend.objects[mf] = await SyncCipher.withKey(dek)
+        .encode(mf, manifest.toJson());
+    final records = {
+      'category/c.json': category.toJson(),
+      'tag/t.json': tag.toJson(),
+      'place/p.json': place.toJson(),
+    };
+    for (final path in records.keys) {
+      backend.objects[path] = utf8.encode('{');
+    }
+    final report = await service.disable(await service.read());
+    expect(report.failed, 0);
+    expect(
+      [report.categoryCount, report.tagCount, report.placeCount],
+      [1, 1, 1],
+    );
+    for (final entry in records.entries) {
+      expect(
+        await SyncCipher.plaintext.decode(
+          entry.key,
+          backend.objects[entry.key]!,
+        ),
+        entry.value,
+      );
+    }
+  });
 
   test(
     'a failed sentinel write keeps the local key for disable retry',

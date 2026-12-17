@@ -25,6 +25,7 @@ import 'package:moodiary_sync/src/data/sync_stores.dart';
 final class FakeRemoteBackend implements IRemoteSyncBackend {
   FakeRemoteBackend({
     this.backendId = 'webdav',
+    this.supportsFileObjects = true,
     Map<String, Uint8List>? objects,
   }) : objects = objects ?? {};
 
@@ -81,7 +82,7 @@ final class FakeRemoteBackend implements IRemoteSyncBackend {
   }
 
   @override
-  bool get supportsFileObjects => true;
+  final bool supportsFileObjects;
 
   @override
   Future<bool> readObjectToFile(String key, String filePath) async {
@@ -501,12 +502,30 @@ Future<SyncTestEnv> setUpSyncEnv({IRemoteSyncBackend? activeBackend}) async {
     }
     return plain;
   };
+  SyncCipher.openFile = (dek, path, input, output) async {
+    final bytes = await SyncCipher.open(
+      dek,
+      path,
+      await File(input).readAsBytes(),
+    );
+    await File(output).writeAsBytes(bytes);
+  };
+  SyncCipher.sealFile = (dek, path, input, output) async {
+    final bytes = await SyncCipher.seal(
+      dek,
+      path,
+      await File(input).readAsBytes(),
+    );
+    await File(output).writeAsBytes(bytes);
+  };
   return SyncTestEnv(container, logger);
 }
 
 Future<void> tearDownSyncEnv() async {
   SyncCipher.seal = SyncFrame.seal;
   SyncCipher.open = SyncFrame.open;
+  SyncCipher.openFile = SyncFrame.openFile;
+  SyncCipher.sealFile = SyncFrame.sealFile;
   RemoteLease.confirmationTime = DateTime.timestamp;
   RemoteLease.resetCasProbeCache();
   RemoteLease.readbackSettleDelay = null;

@@ -392,6 +392,7 @@
   "autoSyncSubtitleDetail": "关闭日记后几秒内推送；每 {interval} 检查其它设备的变更",
   "reasonRecovered": "远端恢复可达",
   "logFilterProblems": "仅问题",
+  "logRunInterrupted": "已中断",
   "logRunStopped": "已停止",
   "logRunFailed": "失败",
   "logRunPartial": "未完成",
