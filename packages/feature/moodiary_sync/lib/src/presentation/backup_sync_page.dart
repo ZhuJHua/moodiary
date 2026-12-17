@@ -348,7 +348,7 @@ class _NetworkSection extends ConsumerWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           return MSheetScaffold<int>(
-            title: l10n.sync.concurrency,
+            title: ctx.l10n.sync.concurrency,
             subtitle: '${value.round()}',
             icon: LucideIcons.server,
             actions: [
@@ -365,7 +365,7 @@ class _NetworkSection extends ConsumerWidget {
               crossAxisAlignment: .start,
               children: [
                 Text(
-                  l10n.sync.concurrencyNote,
+                  ctx.l10n.sync.concurrencyNote,
                   style: ctx.theme.typography.bodySmall.textMuted,
                 ),
                 MSlider(

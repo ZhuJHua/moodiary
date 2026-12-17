@@ -698,11 +698,10 @@ class IncrementalSyncEngine {
 
   Future<Uint8List> _commitManifest(
     SyncManifest updated,
-    Uint8List? baseBytes, {
-    SyncCipher? cipher,
-  }) async {
+    Uint8List? baseBytes,
+  ) async {
     final token = _newWriteToken();
-    final manifestBytes = await (cipher ?? await _cipher()).encode(
+    final manifestBytes = await (await _cipher()).encode(
       SyncKeys.manifestPath,
       updated.withWriteToken(token).toJson(),
     );

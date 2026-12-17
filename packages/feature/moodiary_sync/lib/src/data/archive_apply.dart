@@ -628,9 +628,6 @@ class ArchiveApplier {
             throw SyncException(l10n.sync.errDecryptFailed);
           }
           if (bytes == null) {
-            if ((await _cipher()).encrypted) {
-              throw SyncException(l10n.sync.errDecryptFailed);
-            }
             return;
           }
           final decoded = await _decode(SyncKeys.placeObjectPath(id), bytes);
