@@ -9,15 +9,14 @@ import 'package:moodiary_sync/src/data/model/sync_provider.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
 import 'package:moodiary_sync/src/presentation/manual_sync.dart';
+import 'package:moodiary_sync/src/presentation/widget/cloud_status_card.dart';
 import 'package:moodiary_sync/src/presentation/widget/s3_form_sheet.dart';
-import 'package:moodiary_sync/src/presentation/widget/sync_key_guard.dart';
 import 'package:moodiary_sync/src/presentation/widget/sync_labels.dart';
 import 'package:moodiary_sync/src/presentation/widget/user_key_tile.dart';
 import 'package:moodiary_sync/src/presentation/widget/webdav_form_sheet.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 
 import '../application/user_key_controller.dart';
-import '../data/cloud_state.dart';
 
 class BackupSyncPage extends StatelessWidget {
   const BackupSyncPage({super.key});
@@ -30,6 +29,7 @@ class BackupSyncPage extends StatelessWidget {
         padding: const .symmetric(horizontal: 8.0),
         child: CustomScrollView(
           slivers: [
+            const SliverToBoxAdapter(child: CloudStatusCard()),
             const _RemoteSection(),
             const _LanSection(),
             const _EncryptionSection(),
@@ -51,23 +51,6 @@ class _RemoteSection extends ConsumerStatefulWidget {
 }
 
 class _RemoteSectionState extends ConsumerState<_RemoteSection> {
-  Future<void> _unlockRemoteKey() async {
-    try {
-      await ref
-          .read(syncOperationGuardProvider)
-          .tryWithOperation(
-            (operation) => ensureSyncKeyReady(
-              operation: operation,
-              context: context,
-              ref: ref,
-              backend: ref.read(activeSyncBackendProvider),
-            ),
-          );
-    } on SyncException catch (error) {
-      if (mounted) toast.error(message: error.message);
-    }
-  }
-
   Future<void> _syncNow() async {
     final result = await triggerManualSync(
       context: context,
@@ -129,7 +112,6 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
     final stopping = status.stopping;
     final backend = ref.watch(activeSyncBackendProvider);
     final id = backend.persistentBackendId;
-    final cloud = ref.watch(cloudStatusProvider).value;
     final report = status.last?.report;
     final migrated = ref.watch(kvValueProvider(MoodiaryKVs.syncMigrated));
     if (migrated) {
@@ -143,22 +125,6 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
     return MSliverSettingGroup(
       title: context.l10n.sync.cloudSection,
       children: [
-        if (cloud != null && (!cloud.ready || cloud.needsLocalPassword))
-          MListTile(
-            title: cloud.needsLocalPassword
-                ? context.l10n.sync.cloudWrap
-                : cloud.message,
-            subtitle: cloud.kind == CloudKind.wipe
-                ? context.l10n.sync.cloudRetry
-                : null,
-            leading: const Icon(LucideIcons.triangleAlert),
-            onTap:
-                busy ||
-                    cloud.kind == CloudKind.update ||
-                    cloud.kind == CloudKind.recovery
-                ? null
-                : _unlockRemoteKey,
-          ),
         if (report != null &&
             report.destination == id &&
             report.rejected.isNotEmpty)
@@ -199,9 +165,8 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
                   final ok = current == .webdav
                       ? await WebDavFormSheet.show(context, ref)
                       : await S3FormSheet.show(context, ref);
-                  if (ok != true || !mounted) return;
-                  if (ref.read(activeSyncProviderTypeProvider) == current) {
-                    await _unlockRemoteKey();
+                  if (ok == true && mounted) {
+                    ref.invalidate(cloudStatusProvider);
                   }
                 },
         ),

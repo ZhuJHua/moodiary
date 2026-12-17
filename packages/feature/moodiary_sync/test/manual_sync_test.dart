@@ -13,6 +13,10 @@ import 'package:moodiary_sync/src/data/sync_key_manager.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
+import 'sync/data/sync_key_manager_test.dart'
+    show fakeDecrypt, fakeDerive, fakeEncrypt;
+import 'sync/sync_test_harness.dart';
+
 class _Backend extends Fake implements IRemoteSyncBackend {
   @override
   String? get persistentBackendId => null;
@@ -99,7 +103,7 @@ class _ManualController extends SyncController {
 
 void main() {
   testWidgets(
-    'distinguishes contention, hidden or dismissed prompts, and preparation errors',
+    'manual sync respects visibility, reports a blocked cloud and skips sync',
     (tester) async {
       SecureKVStore.installForTesting(MemorySecureKVStorage());
       SyncKeyManager.resetForTest();
@@ -108,12 +112,14 @@ void main() {
       late WidgetRef ref;
       late BuildContext context;
       final backend = _Backend();
+      final controller = _ManualController();
       final navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
         ProviderScope(
           retry: (_, _) => null,
           overrides: [
             activeSyncBackendProvider.overrideWithValue(backend),
+            syncControllerProvider.overrideWith(() => controller),
             configuredCloudBackendIdsProvider.overrideWith((_) async => {}),
           ],
           child: MuiTestApp(
@@ -154,12 +160,12 @@ void main() {
       expect(await hidden, isA<ManualSyncCancelled>());
 
       visible = true;
-      final dismissed = trigger();
+      final blocked = trigger();
       await tester.pumpAndSettle();
       expect(find.text(l10n.sync.keyMissingTitle), findsOneWidget);
-      Navigator.of(context).pop(false);
-      await tester.pumpAndSettle();
-      expect(await dismissed, isA<ManualSyncCancelled>());
+      expect(await blocked, isA<ManualSyncCancelled>());
+      expect(controller.runs, 0);
+      expect(find.byType(EditableText), findsNothing);
       final error = StateError('offline');
       backend.readinessError = error;
       expect(
@@ -173,6 +179,67 @@ void main() {
       expect(guard.isBusy, isFalse);
     },
   );
+
+  testWidgets('publishes the missing wrapper before starting manual sync', (
+    tester,
+  ) async {
+    final backend = FakeRemoteBackend();
+    await setUpSyncEnv();
+    addTearDown(tearDownSyncEnv);
+    SyncKeyManager.deriveKey = fakeDerive;
+    SyncKeyManager.aeadEncrypt = fakeEncrypt;
+    SyncKeyManager.aeadDecrypt = fakeDecrypt;
+    final dek = List.filled(32, 1);
+    await SyncKeyManager.storeDek(dek);
+    final controller = _ManualController();
+    final logger = SyncLogger.memory();
+    addTearDown(logger.dispose);
+    late BuildContext context;
+    late WidgetRef ref;
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          activeSyncBackendProvider.overrideWithValue(backend),
+          syncLoggerProvider.overrideWithValue(logger),
+          syncControllerProvider.overrideWith(() => controller),
+        ],
+        child: TranslationProvider(
+          child: MuiTestApp(
+            home: Consumer(
+              builder: (ctx, widgetRef, _) {
+                context = ctx;
+                ref = widgetRef;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    final result = triggerManualSync(
+      context: context,
+      ref: ref,
+      isOnline: () async => true,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.sync.cloudWrap), findsOneWidget);
+    expect(controller.runs, 0);
+    expect(ref.read(syncOperationGuardProvider).isBusy, isTrue);
+    await tester.enterText(find.byType(EditableText), 'new password');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(await result, isA<ManualSyncCompleted>());
+    expect(controller.runs, 1);
+    expect(ref.read(syncOperationGuardProvider).isBusy, isFalse);
+    expect(
+      await SyncKeyManager.unwrapDek(
+        keyfile: (await readRemoteKeyfile(backend))!,
+        passphrase: 'new password',
+      ),
+      dek,
+    );
+  });
 
   group('manual sync reachability', () {
     late WidgetRef ref;
