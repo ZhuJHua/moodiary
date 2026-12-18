@@ -1,13 +1,18 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_sync/src/application/sync_controller.dart';
+import 'package:moodiary_sync/src/application/sync_log_runs.dart';
 import 'package:moodiary_sync/src/application/sync_runner.dart';
+import 'package:moodiary_sync/src/data/cloud_state.dart';
+import 'package:moodiary_sync/src/data/model/manifest.dart';
 import 'package:moodiary_sync/src/data/model/sync_event.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
+import 'package:moodiary_sync/src/data/sync_key_manager.dart';
 import 'package:moodiary_sync/src/data/sync_logger.dart';
 
 import '../sync_test_harness.dart';
@@ -42,6 +47,57 @@ void main() {
   });
 
   tearDown(tearDownSyncEnv);
+
+  for (final direction in [
+    SyncDirection.push,
+    SyncDirection.pull,
+    SyncDirection.sync,
+  ]) {
+    test(
+      'automatic $direction waiting for a password closes its log as paused',
+      () async {
+        await SyncKeyManager.storeDek(List.filled(32, 1));
+        expect(
+          (await CloudStateClassifier.read(backend)).needsLocalPassword,
+          isTrue,
+        );
+        final events = <SyncEvent>[];
+        final sub = logger.events.listen(events.add);
+        addTearDown(sub.cancel);
+        final outcome = await run(direction, trigger: .poll);
+        expect(outcome!.kind, SyncOutcomeKind.paused);
+        expect(backend.objects, isEmpty);
+        await pumpEventQueue();
+        final grouped = groupSyncRuns(events).whereType<SyncLogRun>().single;
+        expect(grouped.open, isFalse);
+        expect(grouped.outcome, SyncOutcomeKind.paused);
+        expect(grouped.hasProblem, isFalse);
+      },
+    );
+  }
+  test(
+    'automatic sync pauses under the lease without replacing the last outcome',
+    () async {
+      final previous = await run(.push, trigger: .manual);
+      final health = status().health;
+      backend.objects[SyncKeys.manifestPath] = utf8.encode(
+        '{"version":5,"state":{"kind":"wipe","opId":"run"}}',
+      );
+      backend.ops.clear();
+      backend.beforeOp = (op, key) {
+        if (key == SyncKeys.manifestPath) {
+          expect(backend.hasObject(SyncKeys.lockPath), isTrue);
+        }
+      };
+      final result = await run(.sync, trigger: .poll);
+      expect(result!.kind, SyncOutcomeKind.paused);
+      expect(status().last, same(previous));
+      expect(status().health, health);
+      expect(backend.opCount('read', SyncKeys.manifestPath), 1);
+      expect(backend.opCount('write', SyncKeys.manifestPath), 0);
+      expect(backend.hasObject(SyncKeys.lockPath), isFalse);
+    },
+  );
 
   test('空远端 push：跑完 → 空闲，last 为 upToDate，健康可达', () async {
     final seen = <bool>[];

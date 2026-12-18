@@ -2,10 +2,34 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_editor/src/application/edit_controller.dart';
+import 'package:moodiary_editor/src/data/weather_repository.dart';
+import 'package:moodiary_editor/src/editor_providers.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+import 'package:mui/mui.dart';
+
+class _Tombstones extends Fake implements TombstoneRepository {
+  SyncTombstone? row;
+  @override
+  Future<SyncTombstone?> getByKey(String key) async => row;
+}
+
+class _MountedContext extends Fake implements BuildContext {
+  @override
+  bool get mounted => true;
+}
+
+class _Weather extends Fake implements WeatherRepository {
+  final completion = Completer<WeatherResult>();
+  @override
+  Future<WeatherResult> getWeather({
+    required BuildContext context,
+    required LatLng coords,
+  }) => completion.future;
+}
 
 class _WriteGate {
   final started = Completer<void>();
@@ -86,13 +110,21 @@ class _Repository implements DiaryRepository {
 
 void main() {
   late _Repository repository;
+  late _Tombstones tombstones;
+  late _Weather weather;
   late ProviderContainer container;
 
   setUp(() {
     repository = _Repository();
+    tombstones = _Tombstones();
+    weather = _Weather();
     container = ProviderContainer.test(
       retry: (_, _) => null,
-      overrides: [diaryRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        diaryRepositoryProvider.overrideWithValue(repository),
+        tombstoneRepositoryProvider.overrideWithValue(tombstones),
+        weatherRepositoryProvider.overrideWithValue(weather),
+      ],
     );
   });
 
@@ -113,6 +145,44 @@ void main() {
     return provider;
   }
 
+  test(
+    'entering edit refreshes persisted content and refuses a remote deletion',
+    () async {
+      final provider = await open();
+      final editor = container.read(provider.notifier);
+      repository.stored = repository.stored!.copyWith(
+        content: 'remote',
+        lastModified: DateTime.now().add(const Duration(days: 1)),
+      );
+      expect((await editor.reloadForEditing())?.content, 'remote');
+      expect(container.read(provider).value?.content, 'remote');
+      tombstones.row = SyncTombstone.forDiary(
+        repository.stored!.id,
+        at: DateTime.timestamp(),
+      );
+      expect(await editor.reloadForEditing(), isNull);
+      tombstones.row = null;
+      repository.stored = null;
+      expect(await editor.reloadForEditing(), isNull);
+    },
+  );
+  test('a weather response after leaving edit mode is discarded', () async {
+    final provider = await open();
+    final editor = container.read(provider.notifier);
+    var editing = true;
+    final pending = editor.fetchWeather(
+      _MountedContext(),
+      coords: const LatLng(31, 120),
+      canApply: () => editing,
+    );
+    editing = false;
+    weather.completion.complete((
+      weather: const DiaryWeather(icon: '100', text: 'clear'),
+      failure: null,
+    ));
+    expect((await pending).weather, isNotNull);
+    expect(container.read(provider).value?.weather, isNull);
+  });
   test('date edits preserve local wall time and time edits preserve the local date', () async {
     final original = DateTime(2024, 3, 9, 23, 45, 12, 345, 678);
     final diary = Diary.empty(type: .markdown).copyWith(time: original.toUtc());

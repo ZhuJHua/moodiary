@@ -5,6 +5,7 @@ import '../data/incremental_engine.dart';
 import '../data/model/manifest.dart';
 import '../data/model/sync_event.dart';
 import '../data/sync.dart';
+import '../data/sync_cancellation_token.dart';
 import '../data/sync_data_providers.dart';
 import 'sync_operation_guard.dart';
 import 'sync_runner.dart';
@@ -16,7 +17,13 @@ class SyncController extends _$SyncController {
   @override
   SyncStatus build() => const SyncStatus();
 
-  late final _runner = SyncRunner((backend, token, trigger) {
+  late final _runner = SyncRunner(_engine);
+
+  IncrementalSyncEngine _engine(
+    IRemoteSyncBackend backend,
+    SyncCancellationToken token,
+    SyncTrigger trigger,
+  ) {
     final stores = ref.read(syncArchiveStoresProvider);
     return IncrementalSyncEngine(
       backend,
@@ -34,7 +41,7 @@ class SyncController extends _$SyncController {
       configuredBackends: () =>
           ref.read(configuredCloudBackendIdsProvider.future),
     );
-  });
+  }
 
   Future<SyncOutcome?> push() => _manual(.push);
   Future<SyncOutcome?> pull() => _manual(.pull);
@@ -77,6 +84,7 @@ class SyncController extends _$SyncController {
     SyncOutcome? outcome;
     try {
       outcome = await result;
+      if (outcome.kind == .paused) return outcome;
       final error = outcome.error;
       if (error == null) {
         _setHealth(.reachable);
@@ -87,7 +95,7 @@ class SyncController extends _$SyncController {
     } finally {
       state = state.copyWith(
         running: null,
-        last: outcome ?? state.last,
+        last: outcome?.kind == .paused ? state.last : outcome ?? state.last,
         stopping: false,
       );
     }

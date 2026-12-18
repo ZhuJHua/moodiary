@@ -177,7 +177,12 @@ class LanReceiverService {
     final manifest = await _manifestBuilder();
     final body = await _crypto.encrypt(
       _key,
-      utf8.encode(jsonEncode(manifest.toJson())),
+      utf8.encode(
+        jsonEncode({
+          ...manifest.toJson(),
+          'version': SyncManifest.archiveVersion,
+        }),
+      ),
     );
     return .ok(body, contentType: 'application/octet-stream');
   }
@@ -202,7 +207,10 @@ class LanReceiverService {
         await inlineSpool.writeAsBytes(request.body);
         zipPath = inlineSpool.path;
       }
-      final report = await _archiveApplier(zipPath, lanZipPassword(_key));
+      final report = (await _archiveApplier(
+        zipPath,
+        lanZipPassword(_key),
+      )).forTransfer();
       _onState(LanReceiveDone(report));
       final body = await _crypto.encrypt(
         _key,

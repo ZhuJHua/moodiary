@@ -104,25 +104,19 @@ void main() {
     expect(await local.readAsBytes(), equals(Uint8List.fromList(payload)));
   });
 
-  test('远端是 0 字节对象时不落盘，留给下次重试', () async {
+  test('空附件可通过文件路径上传下载', () async {
     final backend = FakeRemoteBackend();
+    await putLocal('file', 'empty.txt', const []);
+    final file = File(p.join(root.path, 'file', 'empty.txt'));
     await engineOn(
       backend,
       FakeDiaryStore([
-        buildDiary(id: 'd3', images: const ['c.jpg']),
+        buildDiary(id: 'd3', files: ['empty.txt']),
       ]),
     ).push();
-    await putLocal('image', 'c.jpg', const [1, 2, 3]);
-    backend.objects['media/image/c.jpg'] = Uint8List(0);
-    await File(p.join(root.path, 'image', 'c.jpg')).delete();
-
-    await engineOn(backend, FakeDiaryStore(const [])).pull();
-
-    expect(
-      await File(p.join(root.path, 'image', 'c.jpg')).exists(),
-      isFalse,
-      reason: '0 字节对象不能落成本地媒体——exists() 之后就再也不会重下了',
-    );
+    await file.delete();
+    await engineOn(backend, FakeDiaryStore()).pull();
+    expect(await file.readAsBytes(), isEmpty);
   });
 
   test('并发下载不会因临时文件撞名而互相踩', () async {

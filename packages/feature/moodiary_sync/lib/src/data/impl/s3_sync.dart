@@ -8,12 +8,14 @@ import 'package:moodiary_sync/src/data/model/sync_provider.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:synchronized/synchronized.dart';
 
+import '../sync_data_providers.dart';
+
 class S3SyncBackend implements IRemoteSyncBackend {
   static const String _root = 'moodiary';
 
   S3SyncBackend(this._options);
 
-  final Future<List<String>> _options;
+  final SecureOptions _options;
   final _clientLock = Lock();
   rust.S3Client? _cachedClient;
 
@@ -29,13 +31,13 @@ class S3SyncBackend implements IRemoteSyncBackend {
   SyncProviderType get type => .s3;
 
   @override
-  String get persistentBackendId => SyncProviderType.s3.value;
+  String? get persistentBackendId => _options.id;
 
   @override
   String get displayName => type.label;
 
   @override
-  Future<bool> isReady() async => _ready(await _options);
+  Future<bool> isReady() async => _ready(await _options.values());
 
   Future<rust.S3Client> _client() async {
     return _cachedClient ??
@@ -45,7 +47,7 @@ class S3SyncBackend implements IRemoteSyncBackend {
   }
 
   Future<rust.S3Client> _buildClient() async {
-    final opts = await _options;
+    final opts = await _options.values();
     await rust.FastCore.ensureInitialized();
     final region = _at(opts, 1);
     return rust.S3Client.newInstance(
@@ -62,7 +64,7 @@ class S3SyncBackend implements IRemoteSyncBackend {
 
   @override
   Future<void> testConnection() async {
-    final opts = await _options;
+    final opts = await _options.values();
     if (!_ready(opts)) throw notReadyError;
     try {
       final client = await _client();
@@ -206,5 +208,5 @@ class S3SyncBackend implements IRemoteSyncBackend {
       SyncException(l10n.sync.errS3Config, kind: .notConfigured);
 
   @override
-  Future<List<String>> savedOptions() => _options;
+  Future<List<String>> savedOptions() => _options.values();
 }

@@ -73,7 +73,7 @@ class FastCryptoLib
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 356826922;
+  int get rustContentHash => 866645511;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -123,6 +123,41 @@ abstract class FastCryptoLibApi extends BaseApi {
     required String hash,
     required String password,
   });
+
+  Future<Uint8List> crateApiCryptoHkdfSha256({
+    required List<int> salt,
+    required List<int> ikm,
+    required List<int> info,
+    required int length,
+  });
+
+  Future<Uint8List> crateApiCryptoOpenV2({
+    required List<int> dek,
+    required String path,
+    required List<int> data,
+  });
+
+  Future<void> crateApiCryptoOpenV2File({
+    required List<int> dek,
+    required String path,
+    required String inPath,
+    required String outPath,
+  });
+
+  Future<Uint8List> crateApiCryptoSealV2({
+    required List<int> dek,
+    required String path,
+    required List<int> data,
+  });
+
+  Future<void> crateApiCryptoSealV2File({
+    required List<int> dek,
+    required String path,
+    required String inPath,
+    required String outPath,
+  });
+
+  Future<Uint8List> crateApiCryptoV2KeyId({required List<int> dek});
 }
 
 class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
@@ -148,7 +183,7 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
         },
         codec: DcoCodec(
           decodeSuccessData: dco_decode_list_prim_u_8_strict,
-          decodeErrorData: dco_decode_AnyhowException,
+          decodeErrorData: dco_decode_crypto_error,
         ),
         constMeta: kCrateApiCryptoAesDecryptConstMeta,
         argValues: [key, encryptedData],
@@ -186,7 +221,7 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
         },
         codec: DcoCodec(
           decodeSuccessData: dco_decode_unit,
-          decodeErrorData: dco_decode_AnyhowException,
+          decodeErrorData: dco_decode_crypto_error,
         ),
         constMeta: kCrateApiCryptoAesDecryptFileConstMeta,
         argValues: [key, inPath, outPath, skipPrefix],
@@ -228,7 +263,7 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
         },
         codec: DcoCodec(
           decodeSuccessData: dco_decode_list_prim_u_8_strict,
-          decodeErrorData: dco_decode_AnyhowException,
+          decodeErrorData: dco_decode_crypto_error,
         ),
         constMeta: kCrateApiCryptoAesDeriveKeyConstMeta,
         argValues: [salt, userKey, mCostKib, tCost, pCost],
@@ -256,7 +291,7 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
         },
         codec: DcoCodec(
           decodeSuccessData: dco_decode_list_prim_u_8_strict,
-          decodeErrorData: dco_decode_AnyhowException,
+          decodeErrorData: dco_decode_crypto_error,
         ),
         constMeta: kCrateApiCryptoAesEncryptConstMeta,
         argValues: [key, data],
@@ -292,7 +327,7 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
         },
         codec: DcoCodec(
           decodeSuccessData: dco_decode_unit,
-          decodeErrorData: dco_decode_AnyhowException,
+          decodeErrorData: dco_decode_crypto_error,
         ),
         constMeta: kCrateApiCryptoAesEncryptFileConstMeta,
         argValues: [key, inPath, outPath, prefix],
@@ -361,6 +396,212 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
     argNames: ["hash", "password"],
   );
 
+  @override
+  Future<Uint8List> crateApiCryptoHkdfSha256({
+    required List<int> salt,
+    required List<int> ikm,
+    required List<int> info,
+    required int length,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          var arg0 = cst_encode_list_prim_u_8_loose(salt);
+          var arg1 = cst_encode_list_prim_u_8_loose(ikm);
+          var arg2 = cst_encode_list_prim_u_8_loose(info);
+          var arg3 = cst_encode_u_32(length);
+          return wire.wire__crate__api__crypto__hkdf_sha256(
+            port_,
+            arg0,
+            arg1,
+            arg2,
+            arg3,
+          );
+        },
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_list_prim_u_8_strict,
+          decodeErrorData: dco_decode_crypto_error,
+        ),
+        constMeta: kCrateApiCryptoHkdfSha256ConstMeta,
+        argValues: [salt, ikm, info, length],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCryptoHkdfSha256ConstMeta => const TaskConstMeta(
+    debugName: "hkdf_sha256",
+    argNames: ["salt", "ikm", "info", "length"],
+  );
+
+  @override
+  Future<Uint8List> crateApiCryptoOpenV2({
+    required List<int> dek,
+    required String path,
+    required List<int> data,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          var arg0 = cst_encode_list_prim_u_8_loose(dek);
+          var arg1 = cst_encode_String(path);
+          var arg2 = cst_encode_list_prim_u_8_loose(data);
+          return wire.wire__crate__api__crypto__open_v2(
+            port_,
+            arg0,
+            arg1,
+            arg2,
+          );
+        },
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_list_prim_u_8_strict,
+          decodeErrorData: dco_decode_crypto_error,
+        ),
+        constMeta: kCrateApiCryptoOpenV2ConstMeta,
+        argValues: [dek, path, data],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCryptoOpenV2ConstMeta => const TaskConstMeta(
+    debugName: "open_v2",
+    argNames: ["dek", "path", "data"],
+  );
+
+  @override
+  Future<void> crateApiCryptoOpenV2File({
+    required List<int> dek,
+    required String path,
+    required String inPath,
+    required String outPath,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          var arg0 = cst_encode_list_prim_u_8_loose(dek);
+          var arg1 = cst_encode_String(path);
+          var arg2 = cst_encode_String(inPath);
+          var arg3 = cst_encode_String(outPath);
+          return wire.wire__crate__api__crypto__open_v2_file(
+            port_,
+            arg0,
+            arg1,
+            arg2,
+            arg3,
+          );
+        },
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_unit,
+          decodeErrorData: dco_decode_crypto_error,
+        ),
+        constMeta: kCrateApiCryptoOpenV2FileConstMeta,
+        argValues: [dek, path, inPath, outPath],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCryptoOpenV2FileConstMeta => const TaskConstMeta(
+    debugName: "open_v2_file",
+    argNames: ["dek", "path", "inPath", "outPath"],
+  );
+
+  @override
+  Future<Uint8List> crateApiCryptoSealV2({
+    required List<int> dek,
+    required String path,
+    required List<int> data,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          var arg0 = cst_encode_list_prim_u_8_loose(dek);
+          var arg1 = cst_encode_String(path);
+          var arg2 = cst_encode_list_prim_u_8_loose(data);
+          return wire.wire__crate__api__crypto__seal_v2(
+            port_,
+            arg0,
+            arg1,
+            arg2,
+          );
+        },
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_list_prim_u_8_strict,
+          decodeErrorData: dco_decode_crypto_error,
+        ),
+        constMeta: kCrateApiCryptoSealV2ConstMeta,
+        argValues: [dek, path, data],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCryptoSealV2ConstMeta => const TaskConstMeta(
+    debugName: "seal_v2",
+    argNames: ["dek", "path", "data"],
+  );
+
+  @override
+  Future<void> crateApiCryptoSealV2File({
+    required List<int> dek,
+    required String path,
+    required String inPath,
+    required String outPath,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          var arg0 = cst_encode_list_prim_u_8_loose(dek);
+          var arg1 = cst_encode_String(path);
+          var arg2 = cst_encode_String(inPath);
+          var arg3 = cst_encode_String(outPath);
+          return wire.wire__crate__api__crypto__seal_v2_file(
+            port_,
+            arg0,
+            arg1,
+            arg2,
+            arg3,
+          );
+        },
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_unit,
+          decodeErrorData: dco_decode_crypto_error,
+        ),
+        constMeta: kCrateApiCryptoSealV2FileConstMeta,
+        argValues: [dek, path, inPath, outPath],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCryptoSealV2FileConstMeta => const TaskConstMeta(
+    debugName: "seal_v2_file",
+    argNames: ["dek", "path", "inPath", "outPath"],
+  );
+
+  @override
+  Future<Uint8List> crateApiCryptoV2KeyId({required List<int> dek}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          var arg0 = cst_encode_list_prim_u_8_loose(dek);
+          return wire.wire__crate__api__crypto__v2_key_id(port_, arg0);
+        },
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_list_prim_u_8_strict,
+          decodeErrorData: dco_decode_crypto_error,
+        ),
+        constMeta: kCrateApiCryptoV2KeyIdConstMeta,
+        argValues: [dek],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCryptoV2KeyIdConstMeta =>
+      const TaskConstMeta(debugName: "v2_key_id", argNames: ["dek"]);
+
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -381,6 +622,30 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
+  CryptoError dco_decode_crypto_error(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return CryptoError(
+      kind: dco_decode_crypto_error_kind(arr[0]),
+      message: dco_decode_String(arr[1]),
+    );
+  }
+
+  @protected
+  CryptoErrorKind dco_decode_crypto_error_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return CryptoErrorKind.values[raw as int];
+  }
+
+  @protected
+  int dco_decode_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
   }
@@ -448,6 +713,27 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
   }
 
   @protected
+  CryptoError sse_decode_crypto_error(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_crypto_error_kind(deserializer);
+    var var_message = sse_decode_String(deserializer);
+    return CryptoError(kind: var_kind, message: var_message);
+  }
+
+  @protected
+  CryptoErrorKind sse_decode_crypto_error_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return CryptoErrorKind.values[inner];
+  }
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getInt32();
+  }
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -490,13 +776,19 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
   }
 
   @protected
-  int sse_decode_i_32(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getInt32();
+  bool cst_encode_bool(bool raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw;
   }
 
   @protected
-  bool cst_encode_bool(bool raw) {
+  int cst_encode_crypto_error_kind(CryptoErrorKind raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_i_32(raw.index);
+  }
+
+  @protected
+  int cst_encode_i_32(int raw) {
     // Codec=Cst (C-struct based), see doc to use other codecs
     return raw;
   }
@@ -547,6 +839,28 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
   }
 
   @protected
+  void sse_encode_crypto_error(CryptoError self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_crypto_error_kind(self.kind, serializer);
+    sse_encode_String(self.message, serializer);
+  }
+
+  @protected
+  void sse_encode_crypto_error_kind(
+    CryptoErrorKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putInt32(self);
+  }
+
+  @protected
   void sse_encode_list_prim_u_8_loose(
     List<int> self,
     SseSerializer serializer,
@@ -593,11 +907,5 @@ class FastCryptoLibApiImpl extends FastCryptoLibApiImplPlatform
   @protected
   void sse_encode_unit(void self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-  }
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putInt32(self);
   }
 }

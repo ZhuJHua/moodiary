@@ -210,7 +210,7 @@ final class ActiveSyncProviderTypeProvider
 }
 
 String _$activeSyncProviderTypeHash() =>
-    r'aabcf09cce7bbaf11230c28d6ab6690d64596432';
+    r'694edd1383c0c5b3f64ed168aa778b82474f3674';
 
 abstract class _$ActiveSyncProviderType extends $Notifier<SyncProviderType> {
   SyncProviderType build();
@@ -370,7 +370,7 @@ final class SyncBackendProvider
   }
 }
 
-String _$syncBackendHash() => r'4aaf8d823789d7583c3d8ab6b0c2425aae25410f';
+String _$syncBackendHash() => r'9c4ebff3f28babc8090a53942fe526674d00e33f';
 
 final class SyncBackendFamily extends $Family
     with $FunctionalFamilyOverride<IRemoteSyncBackend, SyncProviderType> {
@@ -508,7 +508,7 @@ final class ConfiguredCloudBackendIdsProvider
 }
 
 String _$configuredCloudBackendIdsHash() =>
-    r'fecf9529aab59fd6ee151ec2f141839477f7a890';
+    r'7bdca45483848950e8ab0e3a2290eb02832059ab';
 
 @ProviderFor(syncArchiveStores)
 final syncArchiveStoresProvider = SyncArchiveStoresProvider._();

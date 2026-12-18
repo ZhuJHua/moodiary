@@ -35,7 +35,7 @@ class SyncBackupArchive implements IBackupArchive {
       categoryCount: report.categoryCount,
       tagCount: report.tagCount,
       mediaCount: report.pulled.mediaFiles,
-      failed: report.failed,
+      failed: report.failed + report.deferred,
       cancelled: report.cancelled,
       skipped: report.skipped,
     );

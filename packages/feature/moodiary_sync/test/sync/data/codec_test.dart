@@ -12,11 +12,11 @@ void main() {
     const cipher = SyncCipher.plaintext;
 
     test('encode → decode round-trips a map and is bare utf8 json', () async {
-      final bytes = await cipher.encode({'a': 1, 'b': 'x'});
+      final bytes = await cipher.encode('obj', {'a': 1, 'b': 'x'});
       expect(SyncCipher.isCipherText(bytes), isFalse);
       expect(jsonDecode(utf8.decode(bytes)), {'a': 1, 'b': 'x'});
 
-      final decoded = await cipher.decode(bytes);
+      final decoded = await cipher.decode('obj', bytes);
       expect(decoded, {'a': 1, 'b': 'x'});
     });
 
@@ -24,8 +24,8 @@ void main() {
       'encryptBytes / decryptBytes are identity in plaintext mode',
       () async {
         final data = Uint8List.fromList([1, 2, 3, 4]);
-        expect(await cipher.encryptBytes(data), data);
-        expect(await cipher.decryptBytes(data), data);
+        expect(await cipher.encryptBytes('obj', data), data);
+        expect(await cipher.decryptBytes('obj', data), data);
       },
     );
 
@@ -37,12 +37,12 @@ void main() {
         9,
       ]);
       expect(SyncCipher.isCipherText(ciphertext), isTrue);
-      expect(cipher.decode(ciphertext), throwsA(isA<SyncException>()));
+      expect(cipher.decode('obj', ciphertext), throwsA(isA<SyncException>()));
     });
 
     test('decode of invalid json throws SyncException', () async {
       final garbage = Uint8List.fromList(utf8.encode('{not json'));
-      expect(cipher.decode(garbage), throwsA(isA<SyncException>()));
+      expect(cipher.decode('obj', garbage), throwsA(isA<SyncException>()));
     });
 
     test('isCipherText needs the full magic header', () {
@@ -70,11 +70,11 @@ void main() {
       await src.writeAsBytes(payload);
 
       final enc = p.join(dir.path, 'enc.bin');
-      await cipher.encryptFileTo(src.path, enc);
+      await cipher.encryptFileTo('obj', src.path, enc);
       expect(await File(enc).readAsBytes(), payload);
 
       final dec = p.join(dir.path, 'dec.bin');
-      await cipher.decryptFileTo(enc, dec);
+      await cipher.decryptFileTo('obj', enc, dec);
       expect(await File(dec).readAsBytes(), payload);
     });
 
@@ -84,7 +84,7 @@ void main() {
       await enc.writeAsBytes([...utf8.encode(SyncCipher.magic), 1, 2, 3, 4]);
 
       await expectLater(
-        cipher.decryptFileTo(enc.path, p.join(dir.path, 'out.bin')),
+        cipher.decryptFileTo('obj', enc.path, p.join(dir.path, 'out.bin')),
         throwsA(isA<SyncException>()),
       );
       expect(File(p.join(dir.path, 'out.bin')).existsSync(), isFalse);

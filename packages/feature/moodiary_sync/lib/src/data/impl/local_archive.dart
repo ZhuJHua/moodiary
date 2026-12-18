@@ -168,7 +168,7 @@ class LocalArchive {
       );
     }
     return SyncManifest(
-      version: SyncManifest.currentVersion,
+      version: SyncManifest.archiveVersion,
       updatedAtMs: DateTime.now().millisecondsSinceEpoch,
       entries: entries,
     );
@@ -235,25 +235,37 @@ class LocalArchive {
         }
         await sink.addBytes(
           SyncKeys.diaryObjectPath(id),
-          await cipher.encode(diaryById[id]!.toJson()),
+          await cipher.encode(
+            SyncKeys.diaryObjectPath(id),
+            diaryById[id]!.toJson(),
+          ),
         );
       } else if (entry.key.startsWith(SyncKeys.categoryPrefix)) {
         final id = entry.key.substring(SyncKeys.categoryPrefix.length);
         await sink.addBytes(
           SyncKeys.categoryObjectPath(id),
-          await cipher.encode(categoryById[id]!.toJson()),
+          await cipher.encode(
+            SyncKeys.categoryObjectPath(id),
+            categoryById[id]!.toJson(),
+          ),
         );
       } else if (entry.key.startsWith(SyncKeys.tagPrefix)) {
         final id = entry.key.substring(SyncKeys.tagPrefix.length);
         await sink.addBytes(
           SyncKeys.tagObjectPath(id),
-          await cipher.encode(tagById[id]!.toJson()),
+          await cipher.encode(
+            SyncKeys.tagObjectPath(id),
+            tagById[id]!.toJson(),
+          ),
         );
       } else if (entry.key.startsWith(SyncKeys.placePrefix)) {
         final id = entry.key.substring(SyncKeys.placePrefix.length);
         await sink.addBytes(
           SyncKeys.placeObjectPath(id),
-          await cipher.encode(placeById[id]!.toJson()),
+          await cipher.encode(
+            SyncKeys.placeObjectPath(id),
+            placeById[id]!.toJson(),
+          ),
         );
       }
     }
@@ -261,8 +273,9 @@ class LocalArchive {
     await sink.addBytes(
       SyncKeys.manifestPath,
       await cipher.encode(
+        SyncKeys.manifestPath,
         SyncManifest(
-          version: SyncManifest.currentVersion,
+          version: SyncManifest.archiveVersion,
           updatedAtMs: manifest.updatedAtMs,
           entries: included,
         ).toJson(),
@@ -336,10 +349,10 @@ class LocalArchive {
       throw SyncException(l10n.sync.errNotBackup);
     }
     final backend = LocalArchiveBackend(dir);
-    final cipher = cipherProvider ?? SyncCipher.current;
+    final cipher = cipherProvider ?? () async => SyncCipher.plaintext;
     final bytes = await backend.readObject(SyncKeys.manifestPath);
     if (bytes == null) throw SyncException(l10n.sync.errNotBackup);
-    final decoded = await (await cipher()).decode(bytes);
+    final decoded = await (await cipher()).decode(SyncKeys.manifestPath, bytes);
     if (decoded is! Map<String, dynamic>) {
       throw SyncException(l10n.sync.errManifestCorrupt);
     }

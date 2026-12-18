@@ -242,7 +242,7 @@ class _StatusLine extends StatelessWidget {
           Text(context.l10n.sync.lanDone, style: typography.titleMedium.text),
           const SizedBox(height: 6),
           Text(
-            _summary(report),
+            [_summary(report), ?report.warning].join('\n'),
             textAlign: .center,
             style: report.failed > 0 || report.cancelled
                 ? typography.bodyMedium.dangerText

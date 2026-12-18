@@ -23,7 +23,7 @@ enum SyncHealth {
   };
 }
 
-enum SyncOutcomeKind { upToDate, changed, partial, stopped, failed }
+enum SyncOutcomeKind { upToDate, changed, partial, stopped, paused, failed }
 
 @freezed
 abstract class SyncActivity with _$SyncActivity {
@@ -115,7 +115,7 @@ class SyncRunner {
         direction: direction,
         kind: report.cancelled
             ? .stopped
-            : report.failed > 0
+            : report.failed > 0 || report.deferred > 0
             ? .partial
             : report.changedNothing
             ? .upToDate
@@ -123,7 +123,29 @@ class SyncRunner {
         report: report,
         elapsed: report.elapsed,
       );
+    } on SyncPausedException catch (e) {
+      return SyncOutcome(
+        at: DateTime.now(),
+        trigger: trigger,
+        direction: direction,
+        kind: .paused,
+        error: e,
+        elapsed: DateTime.now().difference(startedAt),
+      );
     } on SyncException catch (e) {
+      if (token.isRequested) {
+        return SyncOutcome(
+          at: DateTime.now(),
+          trigger: trigger,
+          direction: direction,
+          kind: SyncOutcomeKind.stopped,
+          elapsed: DateTime.now().difference(startedAt),
+          report: SyncReport(
+            elapsed: DateTime.now().difference(startedAt),
+            cancelled: true,
+          ),
+        );
+      }
       return _failed(e, trigger, direction, startedAt);
     } catch (e, st) {
       logger.e('sync failed (${trigger.name})', error: e, stackTrace: st);

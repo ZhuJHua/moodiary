@@ -12,6 +12,7 @@ import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_sync/src/data/archive_apply.dart';
 import 'package:moodiary_sync/src/data/codec.dart';
+import 'package:moodiary_sync/src/data/impl/backup_archive_impl.dart';
 import 'package:moodiary_sync/src/data/impl/local_archive.dart';
 import 'package:moodiary_sync/src/data/incremental_engine.dart';
 import 'package:moodiary_sync/src/data/model/manifest.dart';
@@ -197,7 +198,7 @@ void main() {
       expect(sink.entries.containsKey('media/audio/audio-1.m4a'), isFalse);
 
       final manifest = SyncManifest.fromJson(sink.json('manifest.json'));
-      expect(manifest.version, SyncManifest.currentVersion);
+      expect(manifest.version, SyncManifest.archiveVersion);
       final d1 = manifest.entries['d:d1']!;
       expect(d1.deleted, isFalse);
       expect(d1.timeMs, atMs(100).millisecondsSinceEpoch);
@@ -980,6 +981,33 @@ void main() {
       expect(diaryStore.diaries['oops']!.contentText, 'from-archive');
     });
 
+    test('a cloud key does not change archive decoding or allow overwriting an editor', () async {
+      await installTestKey(List.filled(32, 8));
+      final dir = await buildArchiveDir(
+        diaries: [
+          buildDiary(id: 'a'),
+          buildDiary(id: 'b'),
+        ],
+      );
+      final thisToken = Object();
+      final registry = env.container.read(openDiaryRegistryProvider);
+      await registry.beginEditing('a', thisToken);
+      final diaries = FakeDiaryStore();
+      final report = await makeArchive(diaries: diaries).importDirectory(
+        dir,
+        cancellation: SyncCancellationToken(),
+        policy: const RestorePolicy(),
+        mediaFiles: FakeMediaFiles(),
+      );
+      expect(report.deferredEditing, 1);
+      final backup = SyncBackupArchive.withDependencies(
+        () async => dir,
+        (_) async => report,
+      );
+      expect((await backup.import(dir)).failed, 1);
+      expect(diaries.diaries.keys, ['b']);
+      registry.setEditing('a', editing: false, token: thisToken);
+    });
     test('恢复模式下本机更新的编辑仍然赢，并计入 skipped', () async {
       final dir = await buildArchiveDir(
         diaries: [buildDiary(id: 'd1', modifiedMs: 1000, text: 'from-archive')],

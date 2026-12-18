@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_models/moodiary_models.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -38,4 +40,9 @@ Widget muiTestApp(
       ),
     ),
   );
+}
+
+class EmptyTombstones extends Fake implements TombstoneRepository {
+  @override
+  Future<SyncTombstone?> getByKey(String key) async => null;
 }

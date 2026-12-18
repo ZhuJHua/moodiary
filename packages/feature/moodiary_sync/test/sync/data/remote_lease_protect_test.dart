@@ -18,6 +18,83 @@ void main() {
   });
   tearDown(tearDownSyncEnv);
 
+  for (final late in [true, false]) {
+    test(
+      late
+          ? 'late renewal cannot revive an expired lease'
+          : 'renewal verifies ownership after writing',
+      () {
+        fakeAsync((async) {
+          final backend = FakeRemoteBackend();
+          var now = DateTime.timestamp();
+          RemoteLease.confirmationTime = () => now;
+          var wrote = false;
+          Object? error;
+          RemoteLease.protect(backend, () async {
+            backend.beforeOp = (op, key) {
+              if (key != SyncKeys.lockPath) return;
+              if (op == 'write') {
+                wrote = true;
+                if (late) now = now.add(RemoteLease.ttl);
+              } else if (op == 'read' && wrote && !late) {
+                backend.objects[key] = LeasePayload(
+                  owner: 'other',
+                  acquiredAt: now,
+                  ttl: RemoteLease.ttl,
+                ).toBytes();
+              }
+            };
+            await Future<void>.delayed(
+              RemoteLease.renewInterval + const Duration(seconds: 1),
+            );
+            RemoteLease.check();
+          }, logger: logger).catchError((Object e) {
+            error = e;
+          });
+          async.elapse(RemoteLease.renewInterval + const Duration(seconds: 2));
+          expect(wrote, isTrue);
+          expect(error, isA<SyncException>());
+          expect(backend.hasObject(SyncKeys.lockPath), isTrue);
+        });
+      },
+    );
+  }
+
+  test('a slow renewal readback does not extend the lease past its TTL', () {
+    fakeAsync((async) {
+      final backend = FakeRemoteBackend();
+      final start = DateTime.timestamp();
+      RemoteLease.confirmationTime = () => start.add(async.elapsed);
+      var renewals = 0;
+      var delayNextRead = false;
+      Object? error;
+      RemoteLease.protect(backend, () async {
+        backend.beforeOp = (op, key) {
+          if (key == SyncKeys.lockPath && op == 'write') {
+            renewals++;
+            delayNextRead = true;
+          }
+        };
+        backend.beforeRead = (key) async {
+          if (key != SyncKeys.lockPath || !delayNextRead) return;
+          delayNextRead = false;
+          await Future<void>.delayed(
+            renewals == 1
+                ? const Duration(seconds: 130)
+                : const Duration(hours: 1),
+          );
+        };
+        await Future<void>.delayed(const Duration(seconds: 345));
+        RemoteLease.check();
+      }, logger: logger).catchError((Object e) {
+        error = e;
+      });
+      async.elapse(const Duration(hours: 2));
+      expect(renewals, 2);
+      expect(error, isA<SyncException>());
+    });
+  });
+
   test('acquires the lock, runs body, then releases it', () {
     fakeAsync((async) {
       final backend = FakeRemoteBackend();
@@ -39,7 +116,7 @@ void main() {
     fakeAsync((async) {
       final backend = FakeRemoteBackend();
       backend.objects[SyncKeys.lockPath] = LeasePayload(
-        owner: 'test-device',
+        owner: 'test-device:previous',
         acquiredAt: DateTime.now().toUtc(),
         ttl: RemoteLease.ttl,
       ).toBytes();
@@ -146,7 +223,20 @@ void main() {
     fakeAsync((async) {
       final backend = FakeRemoteBackend();
       final completer = Completer<int>();
-      RemoteLease.protect(backend, () => completer.future, logger: logger);
+      Object? lost;
+      RemoteLease.protect(backend, () async {
+        await completer.future;
+        RemoteLease.check();
+        await backend.writeObject(
+          'diary/late.json',
+          backend.objects[SyncKeys.lockPath]!,
+        );
+      }, logger: logger).then<void>(
+        (_) {},
+        onError: (Object e) {
+          lost = e;
+        },
+      );
       async.elapse(const Duration(seconds: 1));
 
       backend.objects[SyncKeys.lockPath] = LeasePayload(
@@ -164,6 +254,8 @@ void main() {
 
       completer.complete(1);
       async.elapse(const Duration(seconds: 1));
+      expect(lost, isA<SyncException>());
+      expect(backend.objects, isNot(contains('diary/late.json')));
       expect(
         LeasePayload.fromBytes(backend.objects[SyncKeys.lockPath]!)!.owner,
         'other-device',

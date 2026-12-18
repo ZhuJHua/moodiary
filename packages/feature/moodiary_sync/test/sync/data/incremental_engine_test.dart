@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
@@ -12,8 +14,10 @@ import 'package:moodiary_sync/src/data/codec.dart';
 import 'package:moodiary_sync/src/data/incremental_engine.dart';
 import 'package:moodiary_sync/src/data/model/manifest.dart';
 import 'package:moodiary_sync/src/data/model/sync_event.dart';
+import 'package:moodiary_sync/src/data/remote_lease.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_cancellation_token.dart';
+import 'package:moodiary_sync/src/data/sync_data_providers.dart';
 import 'package:moodiary_sync/src/data/sync_key_manager.dart';
 import 'package:moodiary_sync/src/data/sync_keyfile.dart';
 import 'package:moodiary_sync/src/data/sync_logger.dart';
@@ -43,6 +47,7 @@ void main() {
     Future<SyncCipher> Function()? cipherProvider,
     SyncCancellationToken? cancellation,
     int concurrency = 4,
+    Set<String>? configured,
   }) {
     final tombstoneStore =
         tombstones ??
@@ -56,7 +61,11 @@ void main() {
       openDiaries: env.container.read(openDiaryRegistryProvider),
       dirty: env.container.read(syncDirtyDiaryIdsProvider.notifier),
       pending: env.container.read(syncPendingStateProvider.notifier),
-      configuredBackends: env.configuredBackends,
+      configuredBackends: () async =>
+          configured ??
+          (await env.configuredBackends())
+              .map((id) => id.split(':').first)
+              .toSet(),
       diaryStore: diaries ?? FakeDiaryStore(const [], tombstoneStore),
       categoryStore: categories ?? FakeCategoryStore(const [], tombstoneStore),
       tagStore: tags ?? FakeTagStore(),
@@ -81,7 +90,9 @@ void main() {
       openDiaries: env.container.read(openDiaryRegistryProvider),
       dirty: env.container.read(syncDirtyDiaryIdsProvider.notifier),
       pending: env.container.read(syncPendingStateProvider.notifier),
-      configuredBackends: env.configuredBackends,
+      configuredBackends: () async => (await env.configuredBackends())
+          .map((id) => id.split(':').first)
+          .toSet(),
       diaryStore: FakeDiaryStore(diaries.cast()),
       categoryStore: FakeCategoryStore(cats.cast()),
       tagStore: FakeTagStore(),
@@ -301,37 +312,20 @@ void main() {
     },
   );
 
-  test('pull preserves plaintext when upgrading v3 with a local DEK', () async {
+  test('pull pauses before migrating plaintext with a local DEK', () async {
     final backend = FakeRemoteBackend();
     backend.objects[SyncKeys.manifestPath] = jsonBytes({
       'version': 3,
       'entries': {},
     });
     await SyncKeyManager.storeDek(SyncKeyManager.generateDek());
-    await SyncKeyManager.writeRemoteKeyfile(
-      backend,
-      const SyncKeyfile(
-        kdfMemoryKiB: SyncKeyManager.kdfMemoryKiB,
-        kdfIterations: SyncKeyManager.kdfIterations,
-        kdfParallelism: SyncKeyManager.kdfParallelism,
-        saltB64: 'c2FsdA==',
-        wrappedDekB64: 'd3JhcHBlZA==',
-      ),
+    final before = Map.of(backend.objects);
+    await expectLater(
+      engineOn(backend, cipherProvider: SyncCipher.current).pull(),
+      throwsA(isA<SyncKeyConflictException>()),
     );
-
-    final report = await engineOn(
-      backend,
-      cipherProvider: SyncCipher.current,
-    ).pull();
-
-    expect(report.failed, 0);
-    expect(
-      SyncCipher.isCipherText(backend.objects[SyncKeys.manifestPath]!),
-      isFalse,
-    );
-    expect(backend.manifest()!.version, 4);
+    expect(backend.objects, before);
   });
-
   for (final interruption in ['none', 'before', 'readback']) {
     test('v3 format barrier with interruption $interruption', () async {
       final backend = FakeRemoteBackend();
@@ -365,7 +359,7 @@ void main() {
           throw StateError('interrupted');
         }
         if (op == 'read' &&
-            backend.manifest()!.version == 4 &&
+            backend.manifest()!.version == 5 &&
             interruption == 'readback') {
           throw StateError('interrupted');
         }
@@ -376,12 +370,12 @@ void main() {
         final writes = backend.ops.where(
           (op) => op.startsWith('write ') && op != 'write sync.lock',
         );
-        expect(writes.first, 'write manifest.json');
+        expect(writes.first, 'write keys.json');
         expect(writes.last, 'write manifest.json');
         expect(backend.manifest()!.version, greaterThan(3));
       } else {
         await expectLater(run, throwsA(isA<StateError>()));
-        expect(backend.manifest()!.version, interruption == 'before' ? 3 : 4);
+        expect(backend.manifest()!.version, interruption == 'before' ? 3 : 5);
         expect(backend.manifest()!.entries.keys, ['d:old']);
         expect(
           backend.objects.keys.where((key) => key.startsWith('tag/')),
@@ -392,7 +386,7 @@ void main() {
   }
 
   group('push — first sync', () {
-    test('uploads all diaries + categories and writes a v4 manifest', () async {
+    test('uploads all diaries + categories and writes a v5 manifest', () async {
       final backend = FakeRemoteBackend();
       final store = FakeDiaryStore([
         buildDiary(id: 'a', modifiedMs: 100, text: 'A'),
@@ -420,12 +414,13 @@ void main() {
       expect(MoodiaryKVs.lastSyncTime.get(), greaterThan(0));
     });
 
-    test('does not write manifest when there is nothing to push', () async {
+    test('initializes an empty destination before first push', () async {
       final backend = FakeRemoteBackend();
       final report = await engineOn(backend).push();
       expect(report.diaryCount, 0);
-      expect(backend.opCount('write', SyncKeys.manifestPath), 0);
-      expect(backend.manifest(), isNull);
+      expect(backend.opCount('write', SyncKeys.manifestPath), 1);
+      expect(backend.manifest()!.entries, isEmpty);
+      expect(backend.objects[SyncKeys.keysPath], SyncKeyfile.sentinel);
     });
   });
 
@@ -436,9 +431,13 @@ void main() {
         buildDiary(id: 'open', modifiedMs: 100, text: 'editing'),
         buildDiary(id: 'closed', modifiedMs: 100, text: 'done'),
       ]);
-      env.container.read(openDiaryRegistryProvider).open('open');
+      env.container
+          .read(openDiaryRegistryProvider)
+          .setEditing('open', editing: true);
       addTearDown(
-        () => env.container.read(openDiaryRegistryProvider).close('open'),
+        () => env.container
+            .read(openDiaryRegistryProvider)
+            .setEditing('open', editing: false),
       );
 
       final report = await engineOn(backend, diaries: store).push();
@@ -454,15 +453,21 @@ void main() {
       final backend = FakeRemoteBackend();
       final store = FakeDiaryStore([buildDiary(id: 'a', modifiedMs: 100)]);
 
-      env.container.read(openDiaryRegistryProvider).open('a');
+      env.container
+          .read(openDiaryRegistryProvider)
+          .setEditing('a', editing: true);
       addTearDown(
-        () => env.container.read(openDiaryRegistryProvider).close('a'),
+        () => env.container
+            .read(openDiaryRegistryProvider)
+            .setEditing('a', editing: false),
       );
       final first = await engineOn(backend, diaries: store).push();
       expect(first.diaryCount, 0);
       expect(backend.hasObject(SyncKeys.diaryObjectPath('a')), isFalse);
 
-      env.container.read(openDiaryRegistryProvider).close('a');
+      env.container
+          .read(openDiaryRegistryProvider)
+          .setEditing('a', editing: false);
       final second = await engineOn(backend, diaries: store).push();
       expect(second.diaryCount, 1);
       expect(backend.hasObject(SyncKeys.diaryObjectPath('a')), isTrue);
@@ -515,7 +520,9 @@ void main() {
         openDiaries: env.container.read(openDiaryRegistryProvider),
         dirty: env.container.read(syncDirtyDiaryIdsProvider.notifier),
         pending: env.container.read(syncPendingStateProvider.notifier),
-        configuredBackends: env.configuredBackends,
+        configuredBackends: () async => (await env.configuredBackends())
+            .map((id) => id.split(':').first)
+            .toSet(),
         diaryStore: FakeDiaryStore(const []),
         categoryStore: FakeCategoryStore(const []),
         tagStore: FakeTagStore(),
@@ -558,10 +565,14 @@ void main() {
       final backend = FakeRemoteBackend();
       final store = FakeDiaryStore([buildDiary(id: 'a', modifiedMs: 100)]);
       env.container.read(syncDirtyDiaryIdsProvider.notifier).markDirty('a');
-      env.container.read(openDiaryRegistryProvider).open('a');
+      env.container
+          .read(openDiaryRegistryProvider)
+          .setEditing('a', editing: true);
       addTearDown(() {
         env.container.read(syncDirtyDiaryIdsProvider.notifier).clearDirty('a');
-        env.container.read(openDiaryRegistryProvider).close('a');
+        env.container
+            .read(openDiaryRegistryProvider)
+            .setEditing('a', editing: false);
       });
 
       await engineOn(backend, diaries: store).push();
@@ -662,10 +673,13 @@ void main() {
     final store = FakeDiaryStore([buildDiary(id: 'b', modifiedMs: 200)]);
 
     await expectLater(
-      engineOn(backend, diaries: store).sync(),
+      engineOn(
+        backend,
+        diaries: store,
+        cipherProvider: SyncCipher.current,
+      ).sync(),
       throwsA(isA<SyncKeyConflictException>()),
     );
-    expect(SyncKeyManager.hasKeyConflict(backend.persistentBackendId), isTrue);
     expect(backend.objects, before);
   });
 
@@ -705,6 +719,9 @@ void main() {
         buildDiary(id: 'a', modifiedMs: 100, images: ['img-1.jpg']),
       ]);
 
+      backend.objects[SyncKeys.manifestPath] = jsonBytes(
+        SyncManifest.empty().toJson(),
+      );
       SyncKeyManager.markForceMediaReupload('webdav');
       await engineOn(backend, diaries: store, media: media).push();
 
@@ -721,19 +738,38 @@ void main() {
       );
     });
 
-    test('没有强制重传标记时，同名远端媒体仍按 stat 兜底跳过（省流量的既有行为）', () async {
-      final backend = FakeRemoteBackend();
-      final stale = Uint8List.fromList(utf8.encode('OLD-DEK-CIPHERTEXT'));
-      backend.objects['media/image/img-1.jpg'] = stale;
-      final media = FakeMediaFiles()..put('image', 'img-1.jpg');
-      final store = FakeDiaryStore([
-        buildDiary(id: 'a', modifiedMs: 100, images: ['img-1.jpg']),
-      ]);
+    test(
+      'encrypted push replaces unreferenced media without trusting stat',
+      () async {
+        final dek = SyncKeyManager.generateDek();
+        final file = await installTestKey(dek);
+        final cipher = SyncCipher.withKey(dek);
+        final backend = FakeRemoteBackend();
+        final stale = Uint8List.fromList(utf8.encode('OLD-DEK-CIPHERTEXT'));
+        backend.objects[SyncKeys.keysPath] = file.toBytes();
+        backend.objects[SyncKeys.manifestPath] = await cipher.encode(
+          SyncKeys.manifestPath,
+          SyncManifest.empty().toJson(),
+        );
+        backend.objects['media/image/img-1.jpg'] = stale;
+        final media = FakeMediaFiles()..put('image', 'img-1.jpg');
+        final store = FakeDiaryStore([
+          buildDiary(id: 'a', modifiedMs: 100, images: ['img-1.jpg']),
+        ]);
 
-      await engineOn(backend, diaries: store, media: media).push();
-
-      expect(backend.objects['media/image/img-1.jpg'], stale);
-    });
+        await engineOn(
+          backend,
+          diaries: store,
+          media: media,
+          cipherProvider: () async => cipher,
+        ).push();
+        expect(backend.opCount('stat', 'media/image/img-1.jpg'), 0);
+        expect(
+          SyncCipher.isV2(backend.objects['media/image/img-1.jpg']!),
+          isTrue,
+        );
+      },
+    );
 
     test(
       'locally-missing media is skipped, not claimed in manifest, no failure',
@@ -906,12 +942,13 @@ void main() {
       },
     );
 
-    test('empty remote returns a warning and changes nothing', () async {
+    test('empty remote initializes without changing local data', () async {
       final backend = FakeRemoteBackend();
       final local = FakeDiaryStore([buildDiary(id: 'x', modifiedMs: 1)]);
       final report = await engineOn(backend, diaries: local).pull();
       expect(report.diaryCount, 0);
-      expect(report.warning, isNotNull);
+      expect(report.warning, isNull);
+      expect(backend.manifest()!.entries, isEmpty);
       expect(local.diaries.containsKey('x'), isTrue);
     });
   });
@@ -1085,6 +1122,7 @@ void main() {
       );
 
       final report = await engineOn(backend, diaries: local).pull();
+      expect(report.deferredOpen, 1);
       expect(report.diaryCount, 0);
       expect(
         local.diaries.containsKey('a'),
@@ -1101,6 +1139,315 @@ void main() {
     });
   });
 
+  test('an old acknowledgement cannot resurrect, acknowledge or remove a newer deletion', () async {
+    final db = MoodiaryDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = TombstoneRepository(db);
+    const row = SyncTombstone(
+      key: 'd:x',
+      timeMs: 1,
+      pushedBackends: ['webdav:123'],
+    );
+    await repo.acknowledge([row]);
+    expect(await repo.getAll(), isEmpty);
+    final recent = row.copyWith(timeMs: 2, pushedBackends: []);
+    await repo.putAll([recent]);
+    await repo.acknowledge([row]);
+    await repo.acknowledge([row], remove: true);
+    expect(await repo.getByKey(row.key), recent);
+  });
+  test(
+    'entering edit while media is blocked defers only the final write',
+    () async {
+      final store = FakeRemoteBackend();
+      final registry = env.container.read(openDiaryRegistryProvider);
+      final remote = buildDiary(id: 'x', modifiedMs: 300, files: ['x.txt']);
+      await seedRemote(
+        store,
+        diaries: [remote],
+        media: FakeMediaFiles()..put('file', 'x.txt'),
+      );
+      final local = FakeDiaryStore([buildDiary(id: 'x', modifiedMs: 100)]);
+      final waiting = Completer<void>(), release = Completer<void>();
+      store.beforeRead = (key) async {
+        if (key == 'media/file/x.txt') {
+          waiting.complete();
+          await release.future;
+        }
+      };
+      final pending = engineOn(store, diaries: local).pull();
+      await waiting.future;
+      final waitForWrite = registry.beginEditing('x', 1);
+      release.complete();
+      expect(waitForWrite, isNull);
+      expect((await pending).deferredEditing, 1);
+      expect(local.diaries['x']!.lastModified, atMs(100));
+      registry.setEditing('x', editing: false, token: 1);
+    },
+  );
+  test('an older category copy cannot override the manifest version', () async {
+    final store = FakeRemoteBackend();
+    await seedRemote(store, cats: [buildCategory(id: 'c', modifiedMs: 300)]);
+    store.objects[SyncKeys.categoryObjectPath('c')] = jsonBytes(
+      buildCategory(id: 'c', modifiedMs: 100, name: 'old').toJson(),
+    );
+    final local = FakeCategoryStore([
+      buildCategory(id: 'c', modifiedMs: 200, name: 'local'),
+    ]);
+    final report = await engineOn(store, categories: local).pull();
+    expect(report.failed, 1);
+    expect(local.categories['c']!.categoryName, 'local');
+  });
+  test(
+    'an empty plaintext image stays missing so a later pull retries',
+    () async {
+      final store = FakeRemoteBackend();
+      await seedRemote(
+        store,
+        diaries: [
+          buildDiary(id: 'x', modifiedMs: 300, images: ['x.jpg']),
+        ],
+        media: FakeMediaFiles()..put('image', 'x.jpg', [1, 2]),
+      );
+      store.objects['media/image/x.jpg'] = Uint8List(0);
+      final media = FakeMediaFiles();
+      final report = await engineOn(store, media: media).pull();
+      expect(report.failed, 1);
+      expect(await media.exists('image', 'x.jpg'), isFalse);
+    },
+  );
+  for (final scenario in ['optional', 'confirmed', 'empty ciphertext']) {
+    test('encrypted media response: $scenario', () async {
+      final store = FakeRemoteBackend();
+      final dek = List.filled(32, 7);
+      final cipher = SyncCipher.withKey(dek);
+      final diary = buildDiary(id: 'x', modifiedMs: 300, files: ['x.txt']);
+      store.objects[SyncKeys.keysPath] = (await installTestKey(dek)).toBytes();
+      store.objects[SyncKeys.manifestPath] = await cipher.encode(
+        SyncKeys.manifestPath,
+        {
+          'version': 5,
+          'entries': {
+            'd:x': {
+              't': atMs(300).millisecondsSinceEpoch,
+              if (scenario == 'confirmed') 'm': ['file/x.txt'],
+            },
+          },
+        },
+      );
+      final path = SyncKeys.diaryObjectPath('x');
+      store.objects[path] = await cipher.encode(path, diary.toJson());
+      if (scenario == 'empty ciphertext') {
+        store.objects['media/file/x.txt'] = Uint8List(0);
+      }
+      final report = await engineOn(
+        store,
+        cipherProvider: SyncCipher.current,
+      ).pull();
+      expect(report.failed, scenario == 'optional' ? 0 : 1);
+      expect(store.opCount('read', 'media/file/x.txt'), 1);
+    });
+  }
+  test('an encrypted empty image payload is not installed', () async {
+    final store = FakeRemoteBackend();
+    final dek = List.filled(32, 7);
+    final cipher = SyncCipher.withKey(dek);
+    final diary = buildDiary(id: 'x', modifiedMs: 300, images: ['x.jpg']);
+    store.objects[SyncKeys.keysPath] = (await installTestKey(dek)).toBytes();
+    store.objects[SyncKeys.manifestPath] = await cipher.encode(
+      SyncKeys.manifestPath,
+      {
+        'version': 5,
+        'entries': {
+          'd:x': {
+            't': atMs(300).millisecondsSinceEpoch,
+            'm': ['image/x.jpg'],
+          },
+        },
+      },
+    );
+    final path = SyncKeys.diaryObjectPath('x');
+    store.objects[path] = await cipher.encode(path, diary.toJson());
+    store.objects['media/image/x.jpg'] = await cipher.encryptBytes(
+      'media/image/x.jpg',
+      Uint8List(0),
+    );
+    final media = FakeMediaFiles();
+    final report = await engineOn(
+      store,
+      media: media,
+      cipherProvider: SyncCipher.current,
+    ).pull();
+    expect(report.failed, 1);
+    expect(await media.exists('image', 'x.jpg'), isFalse);
+  });
+  test('lease renewal is not queued behind transfers that hold every slot', () {
+    fakeAsync((async) {
+      final store = FakeRemoteBackend();
+      final release = Completer<void>();
+      store.beforeRead = (key) async {
+        if (key == SyncKeys.manifestPath) await release.future;
+      };
+      final start = DateTime.timestamp();
+      RemoteLease.confirmationTime = () => start.add(async.elapsed);
+      Object? error;
+      engineOn(store, concurrency: 1).pull().then<void>(
+        (_) {},
+        onError: (Object e) {
+          error = e;
+        },
+      );
+      async.elapse(const Duration(seconds: 1));
+      expect(store.opCount('read', SyncKeys.manifestPath), 1);
+      final writes = store.opCount('write', SyncKeys.lockPath);
+      final reads = store.opCount('read', SyncKeys.lockPath);
+      async.elapse(RemoteLease.ttl);
+      expect(store.opCount('read', SyncKeys.lockPath), greaterThan(reads));
+      expect(store.opCount('write', SyncKeys.lockPath), greaterThan(writes));
+      release.complete();
+      async.elapse(const Duration(seconds: 1));
+      expect(error, isNull);
+    });
+  });
+  test(
+    'editing defers a cloud update and allows a full retry on release',
+    () async {
+      final store = FakeRemoteBackend();
+      final registry = env.container.read(openDiaryRegistryProvider);
+      final token = Object();
+      await seedRemote(store, diaries: [buildDiary(id: 'x', modifiedMs: 300)]);
+      final local = FakeDiaryStore([buildDiary(id: 'x', modifiedMs: 100)]);
+      await registry.beginEditing('x', token);
+      final before = MoodiaryKVs.lastSyncTime.get();
+      final report = await engineOn(store, diaries: local).sync();
+      expect(report.deferredEditing, 1);
+      expect(registry.deferredPull, isTrue);
+      expect(local.diaries['x']!.lastModified, atMs(100));
+      expect(MoodiaryKVs.lastSyncTime.get(), before);
+      registry.setEditing('x', editing: false, token: token);
+      expect((await engineOn(store, diaries: local).sync()).deferred, 0);
+      expect(local.diaries['x']!.lastModified, atMs(300));
+    },
+  );
+  test('editing an up-to-date diary permits missing media and ignores older deletions', () async {
+    final store = FakeRemoteBackend();
+    await installTestKey(List.filled(32, 3));
+    final diary = buildDiary(id: 'x', modifiedMs: 300, files: ['empty.txt']);
+    final local = FakeDiaryStore([diary]);
+    final media = FakeMediaFiles()..put('file', 'empty.txt', []);
+    final engine = engineOn(
+      store,
+      diaries: local,
+      media: media,
+      cipherProvider: SyncCipher.current,
+    );
+    await engine.push();
+    media.files.clear();
+    final registry = env.container.read(openDiaryRegistryProvider)..open('x');
+    await registry.beginEditing('x', 1);
+    final report = await engine.pull();
+    expect(report.deferred, 0);
+    expect(report.failed, 0);
+    expect(await media.read('file', 'empty.txt'), isEmpty);
+    final cipher = await SyncCipher.current();
+    store.objects[SyncKeys.manifestPath] = await cipher.encode(
+      SyncKeys.manifestPath,
+      {
+        'version': 5,
+        'entries': {
+          'd:x': {'t': atMs(100).millisecondsSinceEpoch, 'd': true},
+        },
+      },
+    );
+    expect((await engine.pull()).deferred, 0);
+    expect(registry.deferredPull, isFalse);
+    expect(local.diaries, contains('x'));
+    registry.setEditing('x', editing: false, token: 1);
+    registry.close('x');
+  });
+  for (final injection in ['plaintext', 'v1', 'path', 'key', 'rollback']) {
+    test('encrypted pull rejects $injection before any media', () async {
+      final store = FakeRemoteBackend();
+      final dek = List.filled(32, 4);
+      await installTestKey(dek);
+      final cipher = SyncCipher.withKey(dek);
+      final diary = buildDiary(id: 'x', modifiedMs: 300, images: ['x.jpg']);
+      final source = FakeDiaryStore([diary]);
+      final media = FakeMediaFiles()..put('image', 'x.jpg');
+      final path = SyncKeys.diaryObjectPath('x');
+      IncrementalSyncEngine engine(FakeDiaryStore diaries) => engineOn(
+        store,
+        diaries: diaries,
+        media: media,
+        cipherProvider: SyncCipher.current,
+      );
+      await engine(source).push();
+      final keys = store.objects[SyncKeys.keysPath];
+      store.objects[path] = switch (injection) {
+        'plaintext' => jsonBytes(diary.toJson()),
+        'v1' => Uint8List.fromList([
+          ...SyncCipher.magic.codeUnits,
+          ...List.filled(64, 1),
+        ]),
+        'path' => await cipher.encode('diary/y.json', diary.toJson()),
+        'key' => await SyncCipher.withKey(
+          List.filled(32, 5),
+        ).encode(path, diary.toJson()),
+        _ => await cipher.encode(
+          path,
+          diary.copyWith(lastModified: atMs(1)).toJson(),
+        ),
+      };
+      store.ops.clear();
+      MoodiaryKVs.lastSyncTime.set(7);
+      final local = FakeDiaryStore();
+      final report = await engine(local).pull();
+      expect(report.rejected, {path});
+      expect(report.failed, 1);
+      expect(MoodiaryKVs.lastSyncTime.get(), 7);
+      expect(local.diaries, isEmpty);
+      expect(store.ops, isNot(contains('read media/image/x.jpg')));
+      expect(store.objects[SyncKeys.keysPath], keys);
+    });
+  }
+  for (final data in [
+    null,
+    Uint8List(0),
+    Uint8List.fromList([1, 2, 3]),
+  ]) {
+    test(
+      'encrypted media requires an authenticated response (length ${data?.length})',
+      () async {
+        final store = FakeRemoteBackend();
+        await installTestKey(List.filled(32, 1));
+        final source = FakeDiaryStore([
+          buildDiary(id: 'x', images: ['x.jpg']),
+        ]);
+        final media = FakeMediaFiles()..put('image', 'x.jpg');
+        await engineOn(
+          store,
+          diaries: source,
+          media: media,
+          cipherProvider: SyncCipher.current,
+        ).push();
+        const path = 'media/image/x.jpg';
+        if (data == null) {
+          store.objects.remove(path);
+        } else {
+          store.objects[path] = data;
+        }
+        final fresh = FakeMediaFiles();
+        final report = await engineOn(
+          store,
+          media: fresh,
+          cipherProvider: SyncCipher.current,
+        ).pull();
+        expect(report.failed, 1);
+        expect(report.rejected, {path});
+        expect(fresh.files, isEmpty);
+      },
+    );
+  }
   group('cancellation', () {
     test(
       'a requested stop skips remaining items and does not advance sync time',
@@ -1129,6 +1476,34 @@ void main() {
   });
 
   group('multi-backend tombstone (never lose a deletion before all backends)', () {
+    test('a different WebDAV account needs a fresh ack and unreadable slots block GC', () async {
+      final first = destinationId(.webdav, ['https://host', 'alice']);
+      final second = destinationId(.webdav, ['https://host', 'bob']);
+      final backend = FakeRemoteBackend(backendId: second);
+      await seedRemote(
+        backend,
+        diaries: [buildDiary(id: 'a', modifiedMs: 100)],
+      );
+      final tombstones = FakeTombstoneStore([
+        buildDiaryTombstone('a', modifiedMs: 200, pushed: [first, 'webdav']),
+      ]);
+      await engineOn(
+        backend,
+        tombstones: tombstones,
+        configured: {second, '!'},
+      ).push();
+      final manifest = SyncManifest.fromJson(
+        jsonDecode(utf8.decode(backend.objects[SyncKeys.manifestPath]!)),
+      );
+      expect(manifest.entries['d:a']?.deleted, isTrue);
+      expect(tombstones.rows['d:a']!.pushedBackends, contains(second));
+      await engineOn(
+        backend,
+        tombstones: tombstones,
+        configured: {second},
+      ).push();
+      expect(tombstones.rows, isEmpty);
+    });
     test(
       'hard-deletes only after EVERY configured backend received the tombstone',
       () async {
@@ -1716,6 +2091,38 @@ void main() {
         });
       }
     }
+
+    test('a missing m: object does not block an encrypted pull', () async {
+      final backend = FakeRemoteBackend();
+      final dek = List.filled(32, 7);
+      final cipher = SyncCipher.withKey(dek);
+      seedLegacyRemote(backend, docOf(v2: false));
+      backend.objects.remove(SyncKeys.mediaInfoObjectPath(audio));
+      for (final path in [
+        SyncKeys.manifestPath,
+        SyncKeys.diaryObjectPath('a'),
+      ]) {
+        final decoded = jsonDecode(
+          utf8.decode(backend.objects[path]!),
+        ) as Map<String, dynamic>;
+        backend.objects[path] = await cipher.encode(path, {
+          ...decoded,
+          if (path == SyncKeys.manifestPath) 'version': 5,
+        });
+      }
+      backend.objects[SyncKeys.keysPath] = (await installTestKey(dek))
+          .toBytes();
+      final local = FakeDiaryStore();
+
+      final report = await engineOn(
+        backend,
+        diaries: local,
+        cipherProvider: SyncCipher.current,
+      ).pull();
+
+      expect(report.failed, 0);
+      expect(local.diaries, contains('a'));
+    });
 
     for (final missing in ['object', 'name', 'blank name']) {
       test(

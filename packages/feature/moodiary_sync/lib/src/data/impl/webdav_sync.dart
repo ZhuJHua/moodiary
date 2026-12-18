@@ -8,10 +8,12 @@ import 'package:moodiary_sync/src/data/model/sync_provider.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:synchronized/synchronized.dart';
 
+import '../sync_data_providers.dart';
+
 class WebDavSyncBackend implements IRemoteSyncBackend {
   WebDavSyncBackend(this._options);
 
-  final Future<List<String>> _options;
+  final SecureOptions _options;
   final _clientLock = Lock();
   rust.DavClient? _cachedClient;
 
@@ -24,13 +26,13 @@ class WebDavSyncBackend implements IRemoteSyncBackend {
   SyncProviderType get type => .webdav;
 
   @override
-  String get persistentBackendId => SyncProviderType.webdav.value;
+  String? get persistentBackendId => _options.id;
 
   @override
   String get displayName => type.label;
 
   @override
-  Future<bool> isReady() async => _ready(await _options);
+  Future<bool> isReady() async => _ready(await _options.values());
 
   Future<rust.DavClient> _client() async {
     return _cachedClient ??
@@ -40,7 +42,7 @@ class WebDavSyncBackend implements IRemoteSyncBackend {
   }
 
   Future<rust.DavClient> _buildClient() async {
-    final opts = await _options;
+    final opts = await _options.values();
     await rust.FastCore.ensureInitialized();
     return rust.DavClient.newInstance(
       baseUrl: _at(opts, 0),
@@ -184,5 +186,5 @@ class WebDavSyncBackend implements IRemoteSyncBackend {
       SyncException(l10n.sync.errWebdavConfig, kind: .notConfigured);
 
   @override
-  Future<List<String>> savedOptions() => _options;
+  Future<List<String>> savedOptions() => _options.values();
 }

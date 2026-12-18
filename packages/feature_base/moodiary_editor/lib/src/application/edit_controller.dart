@@ -48,6 +48,25 @@ class EditController extends _$EditController {
     return _attach(ref, diary, repository);
   }
 
+  Future<Diary?> reloadForEditing() async {
+    final current = _latest;
+    if (current == null || !_persisted) return current;
+    final stored = await ref
+        .read(diaryRepositoryProvider)
+        .getDiaryByBusinessId(current.id);
+    if (!ref.mounted || stored == null) return null;
+    final tombstone = await ref
+        .read(tombstoneRepositoryProvider)
+        .getByKey(SyncTombstone.diaryKey(current.id));
+    if (!ref.mounted || tombstone != null) return null;
+    if (stored.lastModified.isAfter(current.lastModified) ||
+        identical(current, _saved)) {
+      _saved = _latest = stored;
+      state = .data(stored);
+    }
+    return _latest;
+  }
+
   Future<Diary> _loadExisting(
     Ref operationRef,
     DiaryRepository repository,
@@ -161,13 +180,16 @@ class EditController extends _$EditController {
     BuildContext context, {
     LatLng? coords,
     bool onlyIfUnset = false,
+    bool Function()? canApply,
   }) async {
     final operationRef = ref;
     try {
       final geo = await operationRef
           .read(geoRepositoryProvider)
           .getGeo(context, coords: coords);
-      if (!operationRef.mounted) return (place: null, failure: null);
+      if (!operationRef.mounted || canApply?.call() == false) {
+        return (place: null, failure: null);
+      }
       final name = geo.name;
       final at = geo.coords;
       if (name == null || at == null) {
@@ -175,9 +197,13 @@ class EditController extends _$EditController {
       }
       final places = operationRef.read(placeRepositoryProvider);
       var place = await places.getPlaceById(Place.idForName(name));
-      if (!operationRef.mounted) return (place: null, failure: null);
+      if (!operationRef.mounted || canApply?.call() == false) {
+        return (place: null, failure: null);
+      }
       place ??= await places.getPlaceByName(name);
-      if (!operationRef.mounted) return (place: null, failure: null);
+      if (!operationRef.mounted || canApply?.call() == false) {
+        return (place: null, failure: null);
+      }
       if (place == null) {
         place = Place.forName(
           name,
@@ -186,7 +212,9 @@ class EditController extends _$EditController {
         );
         await places.insertAPlace(place);
       }
-      if (!operationRef.mounted) return (place: place, failure: null);
+      if (!operationRef.mounted || canApply?.call() == false) {
+        return (place: place, failure: null);
+      }
       if (!onlyIfUnset || state.value?.placeId == null) changePlace(place.id);
       return (place: place, failure: null);
     } catch (_) {
@@ -198,6 +226,7 @@ class EditController extends _$EditController {
     BuildContext context, {
     LatLng? coords,
     bool onlyIfUnset = false,
+    bool Function()? canApply,
   }) async {
     final operationRef = ref;
     try {
@@ -215,7 +244,7 @@ class EditController extends _$EditController {
       final result = await operationRef
           .read(weatherRepositoryProvider)
           .getWeather(context: context, coords: at);
-      if (!operationRef.mounted) return result;
+      if (!operationRef.mounted || canApply?.call() == false) return result;
       final weather = result.weather;
       if (weather != null && (!onlyIfUnset || state.value?.weather == null)) {
         changeWeather(weather);

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:fast_crypto/fast_crypto.dart';
 import 'package:fast_image/fast_image.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_content/moodiary_content.dart';
@@ -141,8 +143,30 @@ class ArchiveApplier {
     if (_trigger != null) 'trigger': _trigger.name,
   };
 
+  final _rejected = <String>{};
+  void _reject(String path) {
+    _rejected.add(path);
+    _logger.error(
+      .error,
+      payload: {'path': path, 'detail': l10n.sync.errDecryptFailed},
+    );
+  }
+
+  Future<dynamic> _decode(String path, Uint8List bytes) async {
+    try {
+      return await (await _cipher()).decode(path, bytes);
+    } on CryptoError catch (e) {
+      if (e.kind != .io) _reject(path);
+      rethrow;
+    } on SyncException {
+      _reject(path);
+      rethrow;
+    }
+  }
+
   Future<SyncReport> apply(SyncManifest manifest) async {
     final restoring = _restoring;
+    final confirmedMedia = manifest.referencedMedia();
     final sw = Stopwatch()..start();
     _mediaFailed = 0;
     _mediaDownloaded = 0;
@@ -214,6 +238,7 @@ class ArchiveApplier {
     final fromSync = trackingId != null;
 
     int skipped = 0;
+    int deferredEditing = 0, deferredOpen = 0;
     int diaryChanged = 0;
     int categoryChanged = 0;
     int tagChanged = 0;
@@ -229,50 +254,13 @@ class ArchiveApplier {
       try {
         if (key.startsWith(SyncKeys.diaryPrefix)) {
           final id = key.substring(SyncKeys.diaryPrefix.length);
-          if (isTombstone) {
-            if (restoring) return;
-            final tombstoneMs = entry.value.timeMs;
-            Diary? local = localDiaries[id];
-            if (local != null) {
-              local = await diaryRepo.getDiaryByBusinessId(id);
-            }
-            if (local != null &&
-                local.lastModified.millisecondsSinceEpoch > tombstoneMs) {
-              _logger.info(
-                .diarySkip,
-                reason: .localNewer,
-                payload: {
-                  'diaryId': id,
-                  'localLastModified': local.lastModified.toIso8601String(),
-                  'tombstoneMs': tombstoneMs,
-                },
-              );
-              return;
-            }
-            if (local != null && _openDiaries.contains(id)) {
-              _logger.info(
-                .diarySkip,
-                reason: .openDiary,
-                payload: {'diaryId': id},
-              );
-              return;
-            }
-            if (local != null) {
-              tombstones.add(
-                await diaryRepo.tombstoneDiary(local, fromSync: fromSync),
-              );
-              await _deleteLocalMedia(local);
-              diaryChanged++;
-              _logger.info(.diaryTombstonePull, payload: {'diaryId': id});
-            }
-            if (trackingId != null) tombstones.markPushed(key, trackingId);
-            return;
-          }
           final remoteMs = entry.value.timeMs;
           final localMs =
               localDiaries[id]?.lastModified.millisecondsSinceEpoch ??
               (restoring ? null : tombstones[key]?.timeMs);
-          if (localMs != null && remoteMs <= localMs) {
+          if (isTombstone) {
+            if (restoring || localMs != null && localMs > remoteMs) return;
+          } else if (localMs != null && remoteMs <= localMs) {
             skipped++;
             _logger.info(
               .diarySkip,
@@ -280,91 +268,160 @@ class ArchiveApplier {
               payload: {'diaryId': id},
             );
             final local = localDiaries[id];
-            if (local != null) await _pullDiaryMedia(local);
+            if (local != null) await _pullDiaryMedia(local, confirmedMedia);
             return;
           }
-          final bytes = await backend.readObject(SyncKeys.diaryObjectPath(id));
-          if (bytes == null) return;
-          final decoded = await (await _cipher()).decode(bytes);
-          if (decoded is! Map<String, dynamic>) return;
-          await _adoptLegacyPosition(decoded);
-          await _adoptLegacyAudioNames(decoded, manifest, legacyAudioNames);
-          if (LegacyMood.fromName(decoded['mood'] as String?)
-              case final legacy?) {
-            decoded['mood'] = legacy.mood?.name;
-            if (legacy.scene case final scene?) {
-              final tags = List<String>.from(decoded['tags'] as List? ?? []);
-              final tag = scene.labelOf(l10n);
-              if (!tags.contains(tag)) tags.add(tag);
-              decoded['tags'] = tags;
+          late final Map<String, dynamic> decoded;
+          late Diary diary;
+          Diary? previous;
+          if (!isTombstone) {
+            final bytes = await backend.readObject(
+              SyncKeys.diaryObjectPath(id),
+            );
+            if (bytes == null && (await _cipher()).encrypted) {
+              _reject(SyncKeys.diaryObjectPath(id));
+              throw SyncException(l10n.sync.errDecryptFailed);
+            }
+            if (bytes == null) {
+              return;
+            }
+            final data = await _decode(SyncKeys.diaryObjectPath(id), bytes);
+            if (data is! Map<String, dynamic>) {
+              throw SyncException(l10n.sync.errDecryptFailed);
+            }
+
+            decoded = data;
+            await _adoptLegacyAudioNames(decoded, manifest, legacyAudioNames);
+            if (LegacyMood.fromName(decoded['mood'] as String?)
+                case final legacy?) {
+              decoded['mood'] = legacy.mood?.name;
+              if (legacy.scene case final scene?) {
+                final tags = List<String>.from(decoded['tags'] as List? ?? []);
+                final tag = scene.labelOf(l10n);
+                if (!tags.contains(tag)) tags.add(tag);
+                decoded['tags'] = tags;
+              }
+            }
+            _adoptLegacyDocument(decoded);
+            diary = Diary.fromJson(decoded);
+            if (diary.id != id ||
+                (!restoring &&
+                    diary.lastModified.millisecondsSinceEpoch < remoteMs)) {
+              _reject(SyncKeys.diaryObjectPath(id));
+              failed++;
+              _logger.error(
+                .diaryDownload,
+                payload: {'key': key, 'objectId': diary.id},
+              );
+              return;
+            }
+            await _pullDiaryMedia(diary, confirmedMedia);
+          }
+          final result = await _openDiaries.runRemoteWrite(id, () async {
+            if (isTombstone) {
+              final tombstoneMs = entry.value.timeMs;
+              final local = await diaryRepo.getDiaryByBusinessId(id);
+              if (local != null &&
+                  local.lastModified.millisecondsSinceEpoch > tombstoneMs) {
+                _logger.info(
+                  .diarySkip,
+                  reason: .localNewer,
+                  payload: {
+                    'diaryId': id,
+                    'localLastModified': local.lastModified.toIso8601String(),
+                    'tombstoneMs': tombstoneMs,
+                  },
+                );
+                return;
+              }
+              if (local != null) {
+                tombstones.add(
+                  await diaryRepo.tombstoneDiary(local, fromSync: fromSync),
+                );
+                previous = local;
+                diaryChanged++;
+                _logger.info(.diaryTombstonePull, payload: {'diaryId': id});
+              }
+              if (trackingId != null) tombstones.markPushed(key, trackingId);
+              return;
+            }
+            Future<({Diary? local, bool stale})> fresh() async {
+              final local = await diaryRepo.getDiaryByBusinessId(id);
+              final ms =
+                  local?.lastModified.millisecondsSinceEpoch ??
+                  (restoring
+                      ? null
+                      : (await _tombstoneStore.getByKey(key))?.timeMs);
+              return (local: local, stale: ms != null && remoteMs <= ms);
+            }
+
+            void skip() {
+              skipped++;
+              pending.completeDiary(id);
+              _logger.info(
+                .diarySkip,
+                reason: .upToDate,
+                payload: {'diaryId': id},
+              );
+            }
+
+            var check = await fresh();
+            if (check.stale) return skip();
+            if (decoded['position'] is Map && decoded['placeId'] == null) {
+              await _adoptLegacyPosition(decoded);
+              diary = diary.copyWith(placeId: decoded['placeId'] as String?);
+              check = await fresh();
+              if (check.stale) return skip();
+            }
+            if (decoded['tags'] case final List names
+                when !decoded.containsKey('tagIds')) {
+              diary = diary.copyWith(
+                tagIds: await _tagStore.adoptLegacyTags(
+                  List<String>.from(names),
+                  fromSync: fromSync,
+                  restoring: restoring,
+                ),
+              );
+              // Adoption runs its own transaction; a local write may land meanwhile.
+              check = await fresh();
+              if (check.stale) return skip();
+            }
+            final oldDiary = check.local;
+            await diaryRepo.insertADiary(
+              restoring && oldDiary == null
+                  ? diary.copyWith(lastModified: DateTime.timestamp())
+                  : diary,
+              fromSync: fromSync,
+            );
+            tombstones.remove(key);
+            previous = oldDiary;
+            pending.completeDiary(id);
+            diaryChanged++;
+            _logger.info(
+              .diaryDownload,
+              payload: {
+                'diaryId': id,
+                'lastModified': diary.lastModified.toIso8601String(),
+              },
+            );
+          }, deferIfOpen: isTombstone);
+          if (previous case final old?) {
+            if (isTombstone) {
+              await _deleteLocalMedia(old);
+            } else {
+              await _mediaFiles.cleanUpReplaced(old, diary);
             }
           }
-          _adoptLegacyDocument(decoded);
-          var diary = Diary.fromJson(decoded);
-          if (diary.id != id) {
-            failed++;
-            _logger.error(
-              .diaryDownload,
-              payload: {'key': key, 'objectId': diary.id},
-            );
-            return;
-          }
-          await _pullDiaryMedia(diary);
-          Future<({Diary? local, bool stale})> fresh() async {
-            final local = await diaryRepo.getDiaryByBusinessId(id);
-            final ms =
-                local?.lastModified.millisecondsSinceEpoch ??
-                (restoring
-                    ? null
-                    : (await _tombstoneStore.getByKey(key))?.timeMs);
-            return (local: local, stale: ms != null && remoteMs <= ms);
-          }
-
-          void skip() {
-            skipped++;
-            pending.completeDiary(id);
+          if (result == .deferredEditing) deferredEditing++;
+          if (result == .deferredOpen) deferredOpen++;
+          if (result != .applied) {
+            if (fromSync) _openDiaries.deferredPull = true;
             _logger.info(
               .diarySkip,
-              reason: .upToDate,
+              reason: .openDiary,
               payload: {'diaryId': id},
             );
           }
-
-          var check = await fresh();
-          if (check.stale) return skip();
-          if (decoded['tags'] case final List names
-              when !decoded.containsKey('tagIds')) {
-            diary = diary.copyWith(
-              tagIds: await _tagStore.adoptLegacyTags(
-                List<String>.from(names),
-                fromSync: fromSync,
-                restoring: restoring,
-              ),
-            );
-            // Adoption runs its own transaction; a local write may land meanwhile.
-            check = await fresh();
-            if (check.stale) return skip();
-          }
-          final oldDiary = check.local;
-          await diaryRepo.insertADiary(
-            restoring && oldDiary == null
-                ? diary.copyWith(lastModified: DateTime.timestamp())
-                : diary,
-            fromSync: fromSync,
-          );
-          tombstones.remove(key);
-          if (oldDiary != null) {
-            await _mediaFiles.cleanUpReplaced(oldDiary, diary);
-          }
-          pending.completeDiary(id);
-          diaryChanged++;
-          _logger.info(
-            .diaryDownload,
-            payload: {
-              'diaryId': id,
-              'lastModified': diary.lastModified.toIso8601String(),
-            },
-          );
         } else if (key.startsWith(SyncKeys.categoryPrefix)) {
           final id = key.substring(SyncKeys.categoryPrefix.length);
           if (isTombstone) {
@@ -406,9 +463,13 @@ class ArchiveApplier {
           final bytes = await backend.readObject(
             SyncKeys.categoryObjectPath(id),
           );
+          if (bytes == null && (await _cipher()).encrypted) {
+            _reject(SyncKeys.categoryObjectPath(id));
+            throw SyncException(l10n.sync.errDecryptFailed);
+          }
           final decoded = bytes == null
               ? null
-              : await (await _cipher()).decode(bytes);
+              : await _decode(SyncKeys.categoryObjectPath(id), bytes);
           if (decoded is! Map<String, dynamic>) {
             failed++;
             _logger.error(
@@ -433,7 +494,10 @@ class ArchiveApplier {
             return;
           }
           final category = Category.fromJson(decoded);
-          if (category.id != id) {
+          if (category.id != id ||
+              !restoring &&
+                  category.lastModified.millisecondsSinceEpoch < remoteMs) {
+            _reject(SyncKeys.categoryObjectPath(id));
             failed++;
             _logger.error(
               .categoryDownload,
@@ -473,6 +537,10 @@ class ArchiveApplier {
             return;
           }
           final bytes = await backend.readObject(SyncKeys.tagObjectPath(id));
+          if (bytes == null && (await _cipher()).encrypted) {
+            _reject(SyncKeys.tagObjectPath(id));
+            throw SyncException(l10n.sync.errDecryptFailed);
+          }
           if (bytes == null) {
             failed++;
             _logger.error(
@@ -482,9 +550,12 @@ class ArchiveApplier {
             );
             return;
           }
-          final decoded = await (await _cipher()).decode(bytes);
+          final decoded = await _decode(SyncKeys.tagObjectPath(id), bytes);
           final tag = Tag.fromJson(decoded as Map<String, dynamic>);
-          if (tag.id != id) {
+          if (tag.id != id ||
+              !restoring &&
+                  tag.lastModified.millisecondsSinceEpoch < remoteMs) {
+            _reject(SyncKeys.tagObjectPath(id));
             failed++;
             _logger.error(
               .tagDownload,
@@ -552,9 +623,17 @@ class ArchiveApplier {
             return;
           }
           final bytes = await backend.readObject(SyncKeys.placeObjectPath(id));
-          if (bytes == null) return;
-          final decoded = await (await _cipher()).decode(bytes);
-          if (decoded is! Map<String, dynamic>) return;
+          if (bytes == null && (await _cipher()).encrypted) {
+            _reject(SyncKeys.placeObjectPath(id));
+            throw SyncException(l10n.sync.errDecryptFailed);
+          }
+          if (bytes == null) {
+            return;
+          }
+          final decoded = await _decode(SyncKeys.placeObjectPath(id), bytes);
+          if (decoded is! Map<String, dynamic>) {
+            throw SyncException(l10n.sync.errDecryptFailed);
+          }
           final freshLocal = await placeRepo.getPlaceById(id);
           final freshMs =
               freshLocal?.lastModified.millisecondsSinceEpoch ??
@@ -570,7 +649,10 @@ class ArchiveApplier {
             return;
           }
           final place = Place.fromJson(decoded);
-          if (place.id != id) {
+          if (place.id != id ||
+              !restoring &&
+                  place.lastModified.millisecondsSinceEpoch < remoteMs) {
+            _reject(SyncKeys.placeObjectPath(id));
             failed++;
             _logger.error(
               .placeDownload,
@@ -643,6 +725,8 @@ class ArchiveApplier {
         'mediaCount': _mediaDownloaded,
         'failed': failed,
         'mediaFailed': _mediaFailed,
+        'deferredEditing': deferredEditing,
+        'deferredOpen': deferredOpen,
         'cancelled': stopped,
         'elapsedMs': sw.elapsedMilliseconds,
       },
@@ -663,7 +747,11 @@ class ArchiveApplier {
       ),
       elapsed: sw.elapsed,
       warning: warnings.isEmpty ? null : warnings,
+      destination: backend.persistentBackendId,
+      rejected: _rejected,
       failed: totalFailed,
+      deferredEditing: deferredEditing,
+      deferredOpen: deferredOpen,
       cancelled: stopped,
       skipped: skipped,
     );
@@ -728,11 +816,12 @@ class ArchiveApplier {
   }
 
   Future<String?> _readLegacyAudioName(String src) async {
-    // Missing metadata is compatible; read/decode failures must block the diary
-    // write so the unchanged remote timestamp remains eligible for a retry.
-    final bytes = await backend.readObject(SyncKeys.mediaInfoObjectPath(src));
+    final path = SyncKeys.mediaInfoObjectPath(src);
+    final bytes = await backend.readObject(path);
+    // Only the audio name is lost, so a missing sidecar must not block the
+    // diary.
     if (bytes == null) return null;
-    final info = await (await _cipher()).decode(bytes);
+    final info = await _decode(path, bytes);
     final name = info is Map ? info['name'] : null;
     final trimmed = name is String ? name.trim() : '';
     return trimmed.isEmpty ? null : trimmed;
@@ -764,20 +853,40 @@ class ArchiveApplier {
     decoded['placeId'] = place.id;
   }
 
-  Future<void> _pullDiaryMedia(Diary diary) async {
+  Future<void> _pullDiaryMedia(Diary diary, Set<String> confirmedMedia) async {
     final entries = collectDiaryMediaEntries(diary);
     await Future.wait(
-      entries.map((e) => _downloadMediaIfNeeded(e.$1, e.$2)),
+      entries.map(
+        (e) => _downloadMediaIfNeeded(
+          e.$1,
+          e.$2,
+          confirmedMedia.contains(SyncKeys.mediaRef(e.$1, e.$2)),
+        ),
+      ),
       eagerError: false,
     );
   }
 
-  Future<void> _downloadMediaIfNeeded(String type, String filename) async {
+  final _downloads = <String, Future<void>>{};
+  Future<void> _downloadMediaIfNeeded(
+    String type,
+    String filename,
+    bool confirmed,
+  ) async {
     if (await _mediaFiles.exists(type, filename)) return;
-    await _mediaGate.withResource(() => _downloadMediaNow(type, filename));
+    final path = SyncKeys.mediaObjectPath(type, filename);
+    await (_downloads[path] ??= _mediaGate
+        .withResource(() => _downloadMediaNow(type, filename, confirmed))
+        .whenComplete(() {
+          _downloads.remove(path);
+        }));
   }
 
-  Future<void> _downloadMediaNow(String type, String filename) async {
+  Future<void> _downloadMediaNow(
+    String type,
+    String filename,
+    bool confirmed,
+  ) async {
     try {
       if (await _mediaFiles.exists(type, filename)) {
         _logger.info(
@@ -790,10 +899,20 @@ class ArchiveApplier {
 
       final remotePath = SyncKeys.mediaObjectPath(type, filename);
       final localPath = _mediaFiles.realPath(type, filename);
+      // Only attachments may legitimately be empty; an empty image, audio or
+      // video is a failed upload and must stay retryable.
+      final allowEmpty = type == MediaType.file.value;
       final int bytes;
       if (localPath != null && backend.supportsFileObjects) {
-        final size = await _downloadMediaByFile(remotePath, localPath);
+        final size = await _downloadMediaByFile(
+          remotePath,
+          localPath,
+          allowEmpty: allowEmpty,
+        );
         if (size == null) {
+          if (confirmed) {
+            throw SyncException(l10n.sync.errDecryptFailed);
+          }
           _logger.warn(
             .mediaSkip,
             reason: .remoteMissing,
@@ -804,7 +923,10 @@ class ArchiveApplier {
         bytes = size;
       } else {
         final encrypted = await backend.readObject(remotePath);
-        if (encrypted == null || encrypted.isEmpty) {
+        if (encrypted == null || encrypted.isEmpty && !allowEmpty) {
+          if (confirmed) {
+            throw SyncException(l10n.sync.errDecryptFailed);
+          }
           _logger.warn(
             .mediaSkip,
             reason: .remoteMissing,
@@ -812,7 +934,13 @@ class ArchiveApplier {
           );
           return;
         }
-        final plain = await (await _cipher()).decryptBytes(encrypted);
+        final plain = await (await _cipher()).decryptBytes(
+          remotePath,
+          encrypted,
+        );
+        if (plain.isEmpty && !allowEmpty) {
+          throw SyncException(l10n.sync.errDecryptFailed);
+        }
         await _mediaFiles.write(type, filename, plain);
         bytes = plain.length;
       }
@@ -825,6 +953,10 @@ class ArchiveApplier {
         unawaited(FastImageDerivatives.warm(localPath));
       }
     } catch (e) {
+      if (e is CryptoError && e.kind != CryptoErrorKind.io ||
+          e is SyncException && e.message == l10n.sync.errDecryptFailed) {
+        _reject(SyncKeys.mediaObjectPath(type, filename));
+      }
       _mediaFailed++;
       _logger.error(
         .mediaDownload,
@@ -833,15 +965,23 @@ class ArchiveApplier {
     }
   }
 
-  Future<int?> _downloadMediaByFile(String remotePath, String localPath) async {
+  Future<int?> _downloadMediaByFile(
+    String remotePath,
+    String localPath, {
+    required bool allowEmpty,
+  }) async {
     final temp = await _mediaTempFile('dec');
     try {
       if (!await backend.readObjectToFile(remotePath, temp.path)) return null;
-      if (await temp.length() == 0) return null;
+      if (!allowEmpty && await temp.length() == 0) return null;
+
       await File(localPath).parent.create(recursive: true);
-      final part = File('$localPath.part');
+      final part = File('$localPath.${uuidV7()}.part');
       try {
-        await (await _cipher()).decryptFileTo(temp.path, part.path);
+        await (await _cipher()).decryptFileTo(remotePath, temp.path, part.path);
+        if (!allowEmpty && await part.length() == 0) {
+          throw SyncException(l10n.sync.errDecryptFailed);
+        }
         await part.rename(localPath);
       } catch (_) {
         try {
@@ -885,7 +1025,7 @@ class ArchiveApplier {
 class TombstoneBatch {
   final Map<String, SyncTombstone> _rows;
   final Set<String> _dirty = {};
-  final Set<String> _removed = {};
+  final _removed = <String, SyncTombstone>{};
 
   TombstoneBatch(List<SyncTombstone> all)
     : _rows = {for (final t in all) t.key: t};
@@ -911,15 +1051,19 @@ class TombstoneBatch {
   }
 
   void remove(String key) {
-    if (_rows.remove(key) != null) {
+    if (_rows.remove(key) case final row?) {
       _dirty.remove(key);
-      _removed.add(key);
+      _removed[key] = row;
     }
   }
 
   Future<void> flush(SyncTombstoneStore store) async {
-    await store.putAll([for (final key in _dirty) _rows[key]!]);
-    await store.deleteByKeys(_removed.toList());
+    if (_dirty.isNotEmpty) {
+      await store.putAll([for (final key in _dirty) _rows[key]!]);
+    }
+    if (_removed.isNotEmpty) {
+      await store.deleteAcknowledged(_removed.values.toList());
+    }
     _dirty.clear();
     _removed.clear();
   }

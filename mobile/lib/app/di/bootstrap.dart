@@ -76,7 +76,7 @@ Future<void> resumeDataStartup(Ref ref) async {
 void runStartupMaintenance(Ref ref) {
   WidgetsBinding.instance.addPostFrameCallback((_) async {
     if (!ref.mounted) return;
-    unawaited(purgeExpiredTombstones(ref.read(tombstoneRepositoryProvider)));
+    unawaited(purgeExpiredTombstones(ref));
     unawaited(ref.read(syncOperationGuardProvider).tryRun(purgeSyncMediaTemp));
     unawaited(ref.read(embedIndexServiceProvider).drain());
     if (!Platform.isAndroid) return;

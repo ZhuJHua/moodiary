@@ -1,9 +1,18 @@
-use anyhow::{Result, anyhow, bail};
+use crate::api::crypto::{CryptoError, CryptoErrorKind as Kind};
 use ring::{
     aead::{AES_256_GCM, Aad, LessSafeKey, MAX_TAG_LEN, NONCE_LEN, Nonce, UnboundKey},
     rand::{self, SecureRandom},
 };
 use std::io::{Read, Seek, Write};
+
+type Result<T> = std::result::Result<T, CryptoError>;
+
+fn err(kind: Kind, message: impl Into<String>) -> CryptoError {
+    CryptoError {
+        kind,
+        message: message.into(),
+    }
+}
 
 pub fn derive_key(
     salt: &str,
@@ -20,27 +29,28 @@ pub fn derive_key(
         p_cost.unwrap_or(4),
         Some(OUT_LEN),
     )
-    .map_err(|e| anyhow!("Argon2 参数无效: {}", e))?;
+    .map_err(|e| err(Kind::InvalidInput, format!("argon2 params: {e}")))?;
     let kdf = argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params);
     let mut out = [0u8; OUT_LEN];
     kdf.hash_password_into(user_key.as_bytes(), salt.as_bytes(), &mut out)
-        .map_err(|e| anyhow!("Argon2id 派生密钥失败: {}", e))?;
+        .map_err(|e| err(Kind::InvalidInput, format!("argon2id: {e}")))?;
     Ok(out.to_vec())
 }
 
 pub fn encrypt(key: Vec<u8>, mut data: Vec<u8>) -> Result<Vec<u8>> {
-    let key = UnboundKey::new(&AES_256_GCM, &key).map_err(|_| anyhow!("密钥无效"))?;
+    let key =
+        UnboundKey::new(&AES_256_GCM, &key).map_err(|_| err(Kind::InvalidInput, "invalid key"))?;
     let key = LessSafeKey::new(key);
 
     let mut nonce_bytes = [0u8; 12];
     let rng = rand::SystemRandom::new();
     rng.fill(&mut nonce_bytes)
-        .map_err(|_| anyhow!("随机数生成失败"))?;
+        .map_err(|_| err(Kind::Io, "rng failed"))?;
     let nonce = Nonce::assume_unique_for_key(nonce_bytes);
 
     data.reserve(16);
     key.seal_in_place_append_tag(nonce, Aad::empty(), &mut data)
-        .map_err(|_| anyhow!("加密失败"))?;
+        .map_err(|_| err(Kind::InvalidInput, "seal failed"))?;
 
     let mut encrypted_data = nonce_bytes.to_vec();
     encrypted_data.extend_from_slice(&data);
@@ -49,25 +59,27 @@ pub fn encrypt(key: Vec<u8>, mut data: Vec<u8>) -> Result<Vec<u8>> {
 
 pub fn decrypt(key: Vec<u8>, mut encrypted_data: Vec<u8>) -> Result<Vec<u8>> {
     if encrypted_data.len() < NONCE_LEN + MAX_TAG_LEN {
-        bail!("数据长度过短");
+        return Err(err(Kind::InvalidFrame, "ciphertext too short"));
     }
 
-    let key = UnboundKey::new(&AES_256_GCM, &key).map_err(|_| anyhow!("密钥无效"))?;
+    let key =
+        UnboundKey::new(&AES_256_GCM, &key).map_err(|_| err(Kind::InvalidInput, "invalid key"))?;
     let key = LessSafeKey::new(key);
 
     let nonce = Nonce::try_assume_unique_for_key(&encrypted_data[..NONCE_LEN])
-        .map_err(|_| anyhow!("Nonce 无效"))?;
+        .map_err(|_| err(Kind::InvalidFrame, "invalid nonce"))?;
 
     let plain_len = key
         .open_within(nonce, Aad::empty(), &mut encrypted_data, NONCE_LEN..)
-        .map_err(|_| anyhow!("解密失败"))?
+        .map_err(|_| err(Kind::AuthFailed, "authentication failed"))?
         .len();
     encrypted_data.truncate(plain_len);
     Ok(encrypted_data)
 }
 
 pub fn encrypt_file(key: Vec<u8>, in_path: &str, out_path: &str, prefix: &[u8]) -> Result<()> {
-    let key = UnboundKey::new(&AES_256_GCM, &key).map_err(|_| anyhow!("密钥无效"))?;
+    let key =
+        UnboundKey::new(&AES_256_GCM, &key).map_err(|_| err(Kind::InvalidInput, "invalid key"))?;
     let key = LessSafeKey::new(key);
 
     let meta = std::fs::metadata(in_path)?;
@@ -77,13 +89,13 @@ pub fn encrypt_file(key: Vec<u8>, in_path: &str, out_path: &str, prefix: &[u8]) 
     let mut nonce_bytes = [0u8; 12];
     rand::SystemRandom::new()
         .fill(&mut nonce_bytes)
-        .map_err(|_| anyhow!("随机数生成失败"))?;
+        .map_err(|_| err(Kind::Io, "rng failed"))?;
     key.seal_in_place_append_tag(
         Nonce::assume_unique_for_key(nonce_bytes),
         Aad::empty(),
         &mut data,
     )
-    .map_err(|_| anyhow!("加密失败"))?;
+    .map_err(|_| err(Kind::InvalidInput, "seal failed"))?;
 
     let mut out = std::io::BufWriter::new(std::fs::File::create(out_path)?);
     out.write_all(prefix)?;
@@ -94,22 +106,37 @@ pub fn encrypt_file(key: Vec<u8>, in_path: &str, out_path: &str, prefix: &[u8]) 
 }
 
 pub fn decrypt_file(key: Vec<u8>, in_path: &str, out_path: &str, skip_prefix: u64) -> Result<()> {
-    let key = UnboundKey::new(&AES_256_GCM, &key).map_err(|_| anyhow!("密钥无效"))?;
+    let key =
+        UnboundKey::new(&AES_256_GCM, &key).map_err(|_| err(Kind::InvalidInput, "invalid key"))?;
     let key = LessSafeKey::new(key);
 
     let mut file = std::fs::File::open(in_path)?;
     file.seek(std::io::SeekFrom::Start(skip_prefix))?;
     let mut data = Vec::new();
-    file.read_to_end(&mut data)?;
+    let len = usize::try_from(
+        file.metadata()?
+            .len()
+            .checked_sub(skip_prefix)
+            .ok_or_else(|| err(Kind::InvalidFrame, "short file"))?,
+    )
+    .map_err(|_| err(Kind::InvalidInput, "file too large"))?;
+    data.try_reserve_exact(len)
+        .map_err(|_| err(Kind::Io, "out of memory"))?;
+    data.resize(len, 0);
+    file.read_exact(&mut data)?;
+    if file.read(&mut [0])? != 0 {
+        return Err(err(Kind::Io, "file changed"));
+    }
     if data.len() < 12 + 16 {
-        bail!("数据长度过短");
+        return Err(err(Kind::InvalidFrame, "ciphertext too short"));
     }
 
     let (nonce_bytes, body) = data.split_at_mut(12);
-    let nonce = Nonce::try_assume_unique_for_key(nonce_bytes).map_err(|_| anyhow!("Nonce 无效"))?;
+    let nonce = Nonce::try_assume_unique_for_key(nonce_bytes)
+        .map_err(|_| err(Kind::InvalidFrame, "invalid nonce"))?;
     let plain_len = key
         .open_in_place(nonce, Aad::empty(), body)
-        .map_err(|_| anyhow!("解密失败"))?
+        .map_err(|_| err(Kind::AuthFailed, "authentication failed"))?
         .len();
 
     let mut out = std::io::BufWriter::new(std::fs::File::create(out_path)?);
@@ -142,7 +169,8 @@ mod tests {
     #[test]
     fn derive_key_rejects_short_salt() {
         let err = derive_key("short", "any", None, None, None).unwrap_err();
-        assert!(err.to_string().contains("salt"));
+        assert_eq!(err.kind, Kind::InvalidInput);
+        assert!(err.message.contains("salt"));
     }
 
     #[test]
@@ -204,7 +232,47 @@ mod tests {
     }
 
     #[test]
-    fn decrypt_short_input_fails() {
-        assert!(decrypt(vec![0u8; 32], vec![1, 2, 3]).is_err());
+    fn decrypt_short_input_is_invalid_frame() {
+        let err = decrypt(vec![0u8; 32], vec![1, 2, 3]).unwrap_err();
+        assert_eq!(err.kind, Kind::InvalidFrame);
+    }
+
+    #[test]
+    fn decrypt_tampered_or_wrong_key_is_auth_failed() {
+        let key = vec![7u8; 32];
+        let mut sealed = encrypt(key.clone(), b"hello".to_vec()).unwrap();
+        assert_eq!(
+            decrypt(vec![8u8; 32], sealed.clone()).unwrap_err().kind,
+            Kind::AuthFailed
+        );
+        let last = sealed.len() - 1;
+        sealed[last] ^= 1;
+        assert_eq!(decrypt(key, sealed).unwrap_err().kind, Kind::AuthFailed);
+    }
+
+    #[test]
+    fn decrypt_file_truncated_is_auth_failed_and_missing_is_io() {
+        let dir = std::env::temp_dir().join(format!("fc-trunc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (src, enc, dec) = (dir.join("s"), dir.join("e"), dir.join("d"));
+        std::fs::write(&src, vec![1u8; 4096]).unwrap();
+        let key = vec![3u8; 32];
+        let p = |p: &std::path::Path| p.to_str().unwrap().to_owned();
+        encrypt_file(key.clone(), &p(&src), &p(&enc), b"").unwrap();
+        let sealed = std::fs::read(&enc).unwrap();
+        std::fs::write(&enc, &sealed[..sealed.len() / 2]).unwrap();
+        assert_eq!(
+            decrypt_file(key.clone(), &p(&enc), &p(&dec), 0)
+                .unwrap_err()
+                .kind,
+            Kind::AuthFailed
+        );
+        assert_eq!(
+            decrypt_file(key, &p(&dir.join("missing")), &p(&dec), 0)
+                .unwrap_err()
+                .kind,
+            Kind::Io
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

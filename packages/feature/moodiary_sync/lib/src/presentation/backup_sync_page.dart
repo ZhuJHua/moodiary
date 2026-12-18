@@ -9,12 +9,14 @@ import 'package:moodiary_sync/src/data/model/sync_provider.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
 import 'package:moodiary_sync/src/presentation/manual_sync.dart';
+import 'package:moodiary_sync/src/presentation/widget/cloud_status_card.dart';
+import 'package:moodiary_sync/src/presentation/widget/encryption_section.dart';
 import 'package:moodiary_sync/src/presentation/widget/s3_form_sheet.dart';
-import 'package:moodiary_sync/src/presentation/widget/sync_key_guard.dart';
 import 'package:moodiary_sync/src/presentation/widget/sync_labels.dart';
-import 'package:moodiary_sync/src/presentation/widget/user_key_tile.dart';
 import 'package:moodiary_sync/src/presentation/widget/webdav_form_sheet.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
+
+import '../application/user_key_controller.dart';
 
 class BackupSyncPage extends StatelessWidget {
   const BackupSyncPage({super.key});
@@ -27,9 +29,10 @@ class BackupSyncPage extends StatelessWidget {
         padding: const .symmetric(horizontal: 8.0),
         child: CustomScrollView(
           slivers: [
+            const CloudStatusCard(),
             const _RemoteSection(),
             const _LanSection(),
-            const _EncryptionSection(),
+            const EncryptionSection(),
             const _AutoSyncSection(),
             const _NetworkSection(),
             SliverGap(context.safeBottom),
@@ -48,23 +51,6 @@ class _RemoteSection extends ConsumerStatefulWidget {
 }
 
 class _RemoteSectionState extends ConsumerState<_RemoteSection> {
-  Future<void> _unlockRemoteKey() async {
-    try {
-      await ref
-          .read(syncOperationGuardProvider)
-          .tryWithOperation(
-            (operation) => ensureSyncKeyReady(
-              operation: operation,
-              context: context,
-              ref: ref,
-              backend: ref.read(activeSyncBackendProvider),
-            ),
-          );
-    } on SyncException catch (error) {
-      if (mounted) toast.error(message: error.message);
-    }
-  }
-
   Future<void> _syncNow() async {
     final result = await triggerManualSync(
       context: context,
@@ -121,15 +107,33 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
     final current = ref.watch(activeSyncProviderTypeProvider);
     final configured = ref.watch(syncBackendReadyProvider).value ?? false;
     final busy = ref.watch(syncOperationBusyProvider);
-    final conflicts = ref.watch(
-      kvValueOrProvider(MoodiaryKVs.syncKeyConflictBackends, const <String>[]),
-    );
     final millis = ref.watch(kvValueProvider(MoodiaryKVs.lastSyncTime));
     final status = ref.watch(syncControllerProvider);
     final stopping = status.stopping;
+    final backend = ref.watch(activeSyncBackendProvider);
+    final id = backend.persistentBackendId;
+    final report = status.last?.report;
+    final migrated = ref.watch(kvValueProvider(MoodiaryKVs.syncMigrated));
+    if (migrated) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && MoodiaryKVs.syncMigrated.get() == true) {
+          MoodiaryKVs.syncMigrated.set(false);
+          toast.info(message: l10n.sync.cloudOther);
+        }
+      });
+    }
     return MSliverSettingGroup(
       title: context.l10n.sync.cloudSection,
       children: [
+        if (report != null &&
+            report.destination == id &&
+            report.rejected.isNotEmpty)
+          MListTile(
+            title: context.l10n.sync.cloudRejected(
+              count: report.rejected.length,
+            ),
+            subtitle: context.l10n.sync.cloudSource,
+          ),
         MListTile.select<SyncProviderType>(
           title: context.l10n.sync.method,
           leading: const Icon(LucideIcons.arrowRightLeft),
@@ -161,23 +165,11 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
                   final ok = current == .webdav
                       ? await WebDavFormSheet.show(context, ref)
                       : await S3FormSheet.show(context, ref);
-                  if (ok != true || !mounted) return;
-                  if (ref.read(activeSyncProviderTypeProvider) == current) {
-                    await _unlockRemoteKey();
+                  if (ok == true && mounted) {
+                    ref.invalidate(cloudStatusProvider);
                   }
                 },
         ),
-        if (conflicts.contains(current.value))
-          MListTile(
-            title: context.l10n.sync.keyConflictTitle,
-            subtitle: context.l10n.sync.keyConflictSubtitle,
-            leading: Icon(
-              LucideIcons.lockKeyhole,
-              color: context.theme.colors.danger.text,
-            ),
-            trailing: const Icon(LucideIcons.chevronRight),
-            onTap: busy ? null : _unlockRemoteKey,
-          ),
         MListTile(
           title: context.l10n.sync.testConnection,
           leading: const Icon(LucideIcons.plugZap),
@@ -255,18 +247,6 @@ class _LanSection extends StatelessWidget {
           onTap: () => const LanReceiveRoute().push(context),
         ),
       ],
-    );
-  }
-}
-
-class _EncryptionSection extends StatelessWidget {
-  const _EncryptionSection();
-
-  @override
-  Widget build(BuildContext context) {
-    return MSliverSettingGroup(
-      title: context.l10n.sync.encryptionSection,
-      children: const [UserKeyTile()],
     );
   }
 }
@@ -368,7 +348,7 @@ class _NetworkSection extends ConsumerWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           return MSheetScaffold<int>(
-            title: l10n.sync.concurrency,
+            title: ctx.l10n.sync.concurrency,
             subtitle: '${value.round()}',
             icon: LucideIcons.server,
             actions: [
@@ -385,7 +365,7 @@ class _NetworkSection extends ConsumerWidget {
               crossAxisAlignment: .start,
               children: [
                 Text(
-                  l10n.sync.concurrencyNote,
+                  ctx.l10n.sync.concurrencyNote,
                   style: ctx.theme.typography.bodySmall.textMuted,
                 ),
                 MSlider(

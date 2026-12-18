@@ -82,6 +82,8 @@ class RemoteLease {
 
   @visibleForTesting
   static Duration? readbackSettleDelay;
+  @visibleForTesting
+  static DateTime Function() confirmationTime = DateTime.timestamp;
 
   static Future<String> _ensureDeviceId() async {
     final existing = MoodiaryKVs.syncDeviceId.get();
@@ -97,28 +99,75 @@ class RemoteLease {
     return .fromBytes(bytes);
   }
 
+  static final _activeOwners = <String>{};
+  static final _guard = Object();
+  static void check() {
+    (Zone.current[_guard] as void Function()?)?.call();
+  }
+
   static Future<T> protect<T>(
     RemoteObjectStore backend,
     Future<T> Function() body, {
     required SyncLogger logger,
   }) async {
     final log = logger;
-    final owner = await _ensureDeviceId();
-    await _acquire(backend, owner, log);
+    final owner = '${await _ensureDeviceId()}:${uuidV7()}';
+    _activeOwners.add(owner);
+    try {
+      await _acquire(backend, owner, log);
+      return await _whileHeld(backend, owner, log, body);
+    } finally {
+      _activeOwners.remove(owner);
+    }
+  }
 
+  static Future<T> _whileHeld<T>(
+    RemoteObjectStore backend,
+    String owner,
+    SyncLogger log,
+    Future<T> Function() body,
+  ) async {
     Timer? renewTimer;
     Future<void>? pendingRenew;
     var held = true;
+    var confirmed = confirmationTime();
+    bool stillHeld() {
+      if (confirmationTime().difference(confirmed) >= ttl - clockSkewMargin) {
+        held = false;
+      }
+      if (!held) renewTimer?.cancel();
+      return held;
+    }
+
+    void checkHeld() {
+      if (!stillHeld()) {
+        throw SyncException(l10n.sync.errManifestRace, kind: .locked);
+      }
+    }
+
     try {
       renewTimer = .periodic(renewInterval, (_) {
-        pendingRenew = _renew(backend, owner, log).then((kept) {
-          if (!kept) {
-            held = false;
-            renewTimer?.cancel();
-          }
-        });
+        if (!stillHeld() || pendingRenew != null) return;
+        // The remote TTL runs from the renewal payload, not from its readback.
+        final started = confirmationTime();
+        pendingRenew =
+            runZoned(
+                  () => _renew(backend, owner, log, stillHeld),
+                  zoneValues: {_guard: checkHeld},
+                )
+                .then((kept) {
+                  if (!stillHeld()) return;
+                  if (kept == true) confirmed = started;
+                  if (kept == false) {
+                    held = false;
+                    renewTimer?.cancel();
+                  }
+                })
+                .whenComplete(() => pendingRenew = null);
       });
-      return await body();
+      final result = await runZoned(body, zoneValues: {_guard: checkHeld});
+      checkHeld();
+      return result;
     } finally {
       renewTimer?.cancel();
       await pendingRenew;
@@ -126,18 +175,19 @@ class RemoteLease {
     }
   }
 
-  static Future<bool> _renew(
+  static Future<bool?> _renew(
     RemoteObjectStore backend,
     String owner,
     SyncLogger log,
+    bool Function() stillHeld,
   ) async {
     try {
       final current = await _read(backend);
-      if (current != null && current.owner != owner) {
+      if (!stillHeld() || current?.owner != owner) {
         log.warn(
           .lockRelease,
           reason: .renewFailed,
-          payload: {'holder': current.owner},
+          payload: {'holder': current?.owner},
         );
         return false;
       }
@@ -149,14 +199,14 @@ class RemoteLease {
           ttl: ttl,
         ).toBytes(),
       );
-      return true;
+      return stillHeld() && (await _read(backend))?.owner == owner;
     } catch (e) {
       log.warn(
         .lockRelease,
         reason: .renewFailed,
         payload: {'detail': e.toString()},
       );
-      return true;
+      return null;
     }
   }
 
@@ -232,8 +282,10 @@ class RemoteLease {
           }
         } else {
           unreadable = 0;
-          if (existing.owner == owner) {
+          if (!_activeOwners.contains(existing.owner) &&
+              existing.owner.split(':').first == owner.split(':').first) {
             await backend.writeObject(SyncKeys.lockPath, payload.toBytes());
+            if ((await _read(backend))?.owner != owner) continue;
             log.info(
               .lockAcquire,
               reason: .takeover,

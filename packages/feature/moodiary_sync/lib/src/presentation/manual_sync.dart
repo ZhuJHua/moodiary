@@ -80,7 +80,9 @@ Future<ManualSyncResult> triggerManualSync({
         );
       },
     );
-    if (result != null) return ManualSyncCompleted(result);
+    if (result != null) {
+      return ManualSyncCompleted(result);
+    }
     return entered ? const ManualSyncCancelled() : const ManualSyncBusy();
   } on SyncException catch (error) {
     return error.kind.isUnreachable
@@ -94,13 +96,15 @@ Future<ManualSyncResult> triggerManualSync({
 void showManualSyncToast(ManualSyncResult result) {
   switch (result) {
     case ManualSyncCompleted(:final outcome):
-      switch (outcome.kind) {
-        case .failed:
-          toast.error(message: l10n.sync.failedToast(message: outcome.message));
-        case .partial || .stopped:
-          toast.error(message: outcome.message);
-        case .changed || .upToDate:
-          toast.success(message: l10n.sync.doneToast(message: outcome.message));
+      final message = switch (outcome.kind) {
+        .failed => l10n.sync.failedToast(message: outcome.message),
+        .partial || .stopped || .paused => outcome.message,
+        .changed || .upToDate => l10n.sync.doneToast(message: outcome.message),
+      };
+      if (outcome.ok) {
+        toast.success(message: message);
+      } else if (outcome.kind != .paused) {
+        toast.error(message: message);
       }
     case ManualSyncUnreachable():
       toast.error(message: l10n.sync.pullUnreachable);

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -83,12 +84,10 @@ class ActiveSyncProviderType extends _$ActiveSyncProviderType {
       if (options == null) {
         await store._clear();
       } else {
-        if (await SyncKeyManager.loadDek() != null) {
-          await SyncKeyManager.markPendingUpload([type.value]);
-        }
         await store._save(options);
       }
       MoodiaryKVs.syncManifestStat.remove();
+      ref.invalidate(syncSecureOptionsProvider(type));
       ref.invalidate(syncBackendProvider(type));
       RemoteLease.resetCasProbeCache();
       ref.invalidate(configuredCloudBackendIdsProvider);
@@ -113,8 +112,8 @@ SecureOptions syncSecureOptions(Ref ref, SyncProviderType type) =>
 IRemoteSyncBackend syncBackend(Ref ref, SyncProviderType type) {
   final options = ref.watch(syncSecureOptionsProvider(type));
   return switch (type) {
-    .webdav => WebDavSyncBackend(options.read()),
-    .s3 => S3SyncBackend(options.read()),
+    .webdav => WebDavSyncBackend(options),
+    .s3 => S3SyncBackend(options),
   };
 }
 
@@ -128,19 +127,20 @@ Future<bool> syncBackendReady(Ref ref) =>
 
 @riverpod
 Future<Set<String>> configuredCloudBackendIds(Ref ref) async {
-  final backends = [
+  final stores = [
     for (final type in SyncProviderType.values)
-      ref.watch(syncBackendProvider(type)),
+      ref.watch(syncSecureOptionsProvider(type)),
   ];
-  final link = ref.keepAlive();
-  try {
-    return {
-      for (final backend in backends)
-        if (await backend.isReady()) ?backend.persistentBackendId,
-    };
-  } finally {
-    link.close();
+  final ids = <String>{};
+  for (final store in stores) {
+    final result = await store.read();
+    if (result.status == OptionStatus.corrupt ||
+        result.status == OptionStatus.failed) {
+      ids.add('!');
+    }
+    if (result.status == OptionStatus.valid) ids.add(store.id!);
   }
+  return ids;
 }
 
 @Riverpod(keepAlive: true)

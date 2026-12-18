@@ -7,13 +7,10 @@ import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_sync/src/data/codec.dart';
-import 'package:moodiary_sync/src/data/model/manifest.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_keyfile.dart';
 
-enum RemoteKeyfileCheck { safe, conflict, unknown }
-
-enum RemoteKeyStatus { plaintext, unlocked, locked, keyfileMissing, unknown }
+import 'cloud_state.dart';
 
 typedef DeriveKeyFn = Future<List<int>> Function({
   required String salt,
@@ -31,6 +28,10 @@ typedef AeadFn = Future<List<int>> Function({
 class SyncKeyManager {
   SyncKeyManager._();
 
+  @visibleForTesting
+  static var keyIdBytes = crypto.SyncFrame.keyId;
+  static Future<String> keyId(List<int> dek) async =>
+      base64Encode(await keyIdBytes(dek));
   static const int kdfMemoryKiB = 64 * 1024;
   static const int kdfIterations = 3;
   static const int kdfParallelism = 4;
@@ -61,6 +62,8 @@ class SyncKeyManager {
     required List<int> data,
   }) => crypto.Aes.encrypt(key: key, data: data);
 
+  static Future<List<int>> openLegacy(List<int> dek, Uint8List bytes) =>
+      aeadDecrypt(key: dek, data: bytes);
   static Future<List<int>> _rustDecrypt({
     required List<int> key,
     required List<int> data,
@@ -92,13 +95,33 @@ class SyncKeyManager {
       kdfParallelism: kdfParallelism,
       saltB64: saltB64,
       wrappedDekB64: base64Encode(wrapped),
-    );
+    ).upgrade(await keyId(dek));
   }
 
   static Future<List<int>> unwrapDek({
     required SyncKeyfile keyfile,
     required String passphrase,
   }) async {
+    if (keyfile.version == 2) {
+      for (final wrapper in keyfile.passwords) {
+        final List<int> dek;
+        try {
+          dek = await unwrapDek(keyfile: wrapper, passphrase: passphrase);
+        } on SyncException {
+          continue;
+        }
+        if (await keyId(dek) != keyfile.keyId) {
+          throw SyncKeyConflictException(l10n.sync.errKeyConflict);
+        }
+        return dek;
+      }
+      throw SyncException(
+        keyfile.passwords.isEmpty
+            ? l10n.sync.cloudRecovery
+            : l10n.sync.errWrongKeyPassword,
+      );
+    }
+    SyncKeyfile.fromJson({...keyfile.toJson(), 'version': 1});
     final List<int> kek;
     try {
       kek = await deriveKey(
@@ -145,14 +168,20 @@ class SyncKeyManager {
     required Set<String> configured,
   }) async {
     final previous = await loadDek();
+    if (configured.contains('!') &&
+        previous != null &&
+        !listEquals(previous, dek)) {
+      throw SyncException(l10n.sync.cloudOptions);
+    }
+    MoodiaryKVs.syncKeyfileCache.set('');
+    await storeDek(dek);
+    cacheKeyfile(keyfile);
     if (previous != null && !listEquals(previous, dek)) {
       markForceMediaReupload(backendId);
     }
-    await storeDek(dek);
-    cacheKeyfile(keyfile);
-    await markPendingUpload(configured);
-    if (backendId != null) await clearPendingUpload(backendId);
-    clearKeyConflict(backendId);
+    if (!listEquals(previous, dek)) {
+      MoodiaryKVs.syncKeyfilePendingBackends.set([]);
+    }
   }
 
   static Future<void> clearDek() async {
@@ -161,7 +190,6 @@ class SyncKeyManager {
     _dekLoaded = true;
     MoodiaryKVs.syncKeyfileCache.set('');
     MoodiaryKVs.syncKeyfilePendingBackends.set(const <String>[]);
-    MoodiaryKVs.syncKeyConflictBackends.set(const <String>[]);
   }
 
   static Future<SyncCipher> currentCipher() async => .withKey(await loadDek());
@@ -170,6 +198,7 @@ class SyncKeyManager {
   static void resetForTest() {
     _dekCache = null;
     _dekLoaded = false;
+    keyIdBytes = crypto.SyncFrame.keyId;
     deriveKey = _rustDeriveKey;
     aeadEncrypt = _rustEncrypt;
     aeadDecrypt = _rustDecrypt;
@@ -185,29 +214,23 @@ class SyncKeyManager {
     }
   }
 
+  static SyncKeyfile? localEnvelope(String keyId, {CloudState? legacy}) {
+    final cached = cachedKeyfile();
+    if (cached == null) return null;
+    if (cached.keyId == keyId) return cached;
+    if (cached.version == 1 &&
+        legacy != null &&
+        listEquals(cached.toBytes(), legacy.keys)) {
+      return cached.upgrade(keyId);
+    }
+    return null;
+  }
+
   static void cacheKeyfile(SyncKeyfile keyfile) =>
-      MoodiaryKVs.syncKeyfileCache.set(jsonEncode(keyfile.toJson()));
+      MoodiaryKVs.syncKeyfileCache.set(utf8.decode(keyfile.toBytes()));
 
   static List<String> pendingUploadBackends() =>
       MoodiaryKVs.syncKeyfilePendingBackends.get() ?? const <String>[];
-
-  static List<String> keyConflictBackends() =>
-      MoodiaryKVs.syncKeyConflictBackends.get() ?? const <String>[];
-
-  static bool hasKeyConflict(String? backendId) =>
-      backendId != null && keyConflictBackends().contains(backendId);
-
-  static void markKeyConflict(String? backendId) {
-    if (backendId == null) return;
-    final merged = {...keyConflictBackends(), backendId};
-    MoodiaryKVs.syncKeyConflictBackends.set(merged.toList());
-  }
-
-  static void clearKeyConflict(String? backendId) {
-    if (backendId == null) return;
-    final rest = keyConflictBackends().where((b) => b != backendId).toList();
-    MoodiaryKVs.syncKeyConflictBackends.set(rest);
-  }
 
   static bool hasForceMediaReupload(String? backendId) =>
       backendId != null &&
@@ -232,154 +255,24 @@ class SyncKeyManager {
     MoodiaryKVs.syncForceMediaReuploadBackends.set(rest);
   }
 
-  static Future<void> markPendingUpload(Iterable<String> backendIds) async {
-    final merged = {...pendingUploadBackends(), ...backendIds};
-    MoodiaryKVs.syncKeyfilePendingBackends.set(merged.toList());
-  }
+  static void setPendingUploads(Iterable<String> ids) =>
+      MoodiaryKVs.syncKeyfilePendingBackends.set(ids.toList());
 
-  static Future<void> clearPendingUpload(String backendId) async {
+  static void clearPendingUpload(String backendId) {
     final rest = pendingUploadBackends().where((b) => b != backendId).toList();
-    MoodiaryKVs.syncKeyfilePendingBackends.set(rest);
+    setPendingUploads(rest);
   }
 
-  static Future<SyncKeyfile?> readRemoteKeyfile(
-    RemoteObjectStore backend,
-  ) async {
-    final bytes = await backend.readObject(SyncKeys.keysPath);
-    if (bytes == null) return null;
-    return .fromBytes(bytes);
-  }
-
-  static Future<void> writeRemoteKeyfile(
-    RemoteObjectStore backend,
-    SyncKeyfile keyfile,
-  ) => backend.writeObject(SyncKeys.keysPath, keyfile.toBytes());
-
-  static Future<bool> claimRemoteKeyfile(
-    RemoteObjectStore backend,
-    SyncKeyfile keyfile, {
-    bool replaceStale = false,
-  }) async {
-    final bytes = keyfile.toBytes();
-    if (replaceStale) await backend.deleteObject(SyncKeys.keysPath);
-    final outcome = await backend.tryCreateExclusive(SyncKeys.keysPath, bytes);
-    if (outcome == ExclusiveCreate.unsupported) {
-      if (await backend.readObject(SyncKeys.keysPath) != null) return false;
-      await backend.writeObject(SyncKeys.keysPath, bytes);
-    }
-    final remote = await readRemoteKeyfile(backend);
-    return remote != null &&
-        remote.saltB64 == keyfile.saltB64 &&
-        remote.wrappedDekB64 == keyfile.wrappedDekB64;
-  }
-
-  static Future<void> deleteRemoteKeyfile(RemoteObjectStore backend) =>
-      backend.deleteObject(SyncKeys.keysPath);
-
-  static Future<RemoteKeyfileCheck> checkRemoteKeyfile(
-    RemoteObjectStore backend,
-  ) async {
-    final SyncKeyfile? remote;
-    final Uint8List? manifestBytes;
-    try {
-      remote = await readRemoteKeyfile(backend);
-      manifestBytes = await backend.readObject(SyncKeys.manifestPath);
-    } catch (_) {
-      return .unknown;
-    }
-    if (remote == null) {
-      final plaintextCloud =
-          manifestBytes != null &&
-          manifestBytes.isNotEmpty &&
-          !SyncCipher.isCipherText(manifestBytes);
-      return plaintextCloud ? .unknown : .safe;
-    }
-    final cached = cachedKeyfile();
-    if (cached != null &&
-        cached.saltB64 == remote.saltB64 &&
-        cached.wrappedDekB64 == remote.wrappedDekB64) {
-      return .safe;
-    }
-    if (manifestBytes == null || manifestBytes.isEmpty) return .unknown;
-    if (!SyncCipher.isCipherText(manifestBytes)) return .safe;
-    final dek = await loadDek();
-    if (dek == null) return .conflict;
-    try {
-      await SyncCipher.withKey(dek).decode(manifestBytes);
-      return .safe;
-    } catch (_) {
-      return .conflict;
-    }
-  }
-
-  static Future<void> uploadPendingKeyfile(RemoteObjectStore backend) async {
-    final backendId = backend.persistentBackendId;
-    if (backendId == null || !pendingUploadBackends().contains(backendId)) {
-      return;
-    }
-    final keyfile = cachedKeyfile();
-    if (keyfile == null) {
-      await clearPendingUpload(backendId);
-      return;
-    }
-    switch (await checkRemoteKeyfile(backend)) {
-      case .conflict:
-        markKeyConflict(backendId);
-        throw SyncKeyConflictException(l10n.sync.errKeyConflict);
-      case .unknown:
-        return;
-      case .safe:
-        await writeRemoteKeyfile(backend, keyfile);
-        await clearPendingUpload(backendId);
-        clearKeyConflict(backendId);
-    }
-  }
-
-  static Future<bool> remoteDecryptedElsewhere(
-    RemoteObjectStore backend,
-    Uint8List manifest,
-  ) async {
-    final id = backend.persistentBackendId;
-    if (id == null || manifest.isEmpty || SyncCipher.isCipherText(manifest)) {
-      return false;
-    }
-    if (await loadDek() == null) return false;
-    final remote = await readRemoteKeyfile(backend);
-    if (remote == null) return true;
-    if (!hasKeyConflict(id)) return false;
-    final local = cachedKeyfile();
-    return local != null &&
-        local.saltB64 == remote.saltB64 &&
-        local.wrappedDekB64 == remote.wrappedDekB64;
-  }
-
-  static Future<RemoteKeyStatus> probeRemote(RemoteObjectStore backend) async {
-    final Uint8List? manifest;
-    try {
-      manifest = await backend.readObject(SyncKeys.manifestPath);
-    } catch (_) {
-      return .unknown;
-    }
-    if (manifest == null || !SyncCipher.isCipherText(manifest)) {
-      return .plaintext;
-    }
-    final dek = await loadDek();
-    if (dek != null && await _opens(dek, manifest)) return .unlocked;
-    try {
-      return await readRemoteKeyfile(backend) == null
-          ? .keyfileMissing
-          : .locked;
-    } catch (_) {
-      return .unknown;
-    }
-  }
-
-  static Future<bool> _opens(List<int> dek, Uint8List bytes) async {
-    try {
-      await SyncCipher.withKey(dek).decryptBytes(bytes);
-      return true;
-    } on SyncException {
-      return false;
+  static void migrate(String slot, String? id) {
+    for (final key in [
+      MoodiaryKVs.syncForceMediaReuploadBackends,
+      MoodiaryKVs.syncKeyfilePendingBackends,
+    ]) {
+      final values = {...?key.get()};
+      if (values.remove(slot)) {
+        if (id != null) values.add(id);
+        key.set(values.toList());
+      }
     }
   }
 }

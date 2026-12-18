@@ -35,11 +35,10 @@ enum MoodiaryKVs<T extends Object> {
 
   syncPendingLocal<bool>(defaultValue: true),
 
+  syncMigrated<bool>(defaultValue: false),
   syncKeyfileCache<String>(defaultValue: ''),
 
   syncKeyfilePendingBackends<List<String>>(),
-
-  syncKeyConflictBackends<List<String>>(),
 
   syncForceMediaReuploadBackends<List<String>>(),
 

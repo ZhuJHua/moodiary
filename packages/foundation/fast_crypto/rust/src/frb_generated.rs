@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueNom,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 356826922;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 866645511;
 
 // Section: executor
 
@@ -62,13 +62,10 @@ fn wire__crate__api__crypto__aes_decrypt_impl(
             let api_key = key.cst_decode();
             let api_encrypted_data = encrypted_data.cst_decode();
             move |context| {
-                transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
-                    (move || {
-                        let output_ok =
-                            crate::api::crypto::aes_decrypt(api_key, api_encrypted_data)?;
-                        std::result::Result::Ok(output_ok)
-                    })(),
-                )
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::aes_decrypt(api_key, api_encrypted_data)?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )
@@ -92,17 +89,15 @@ fn wire__crate__api__crypto__aes_decrypt_file_impl(
             let api_out_path = out_path.cst_decode();
             let api_skip_prefix = skip_prefix.cst_decode();
             move |context| {
-                transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
-                    (move || {
-                        let output_ok = crate::api::crypto::aes_decrypt_file(
-                            api_key,
-                            api_in_path,
-                            api_out_path,
-                            api_skip_prefix,
-                        )?;
-                        std::result::Result::Ok(output_ok)
-                    })(),
-                )
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::aes_decrypt_file(
+                        api_key,
+                        api_in_path,
+                        api_out_path,
+                        api_skip_prefix,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )
@@ -128,18 +123,16 @@ fn wire__crate__api__crypto__aes_derive_key_impl(
             let api_t_cost = t_cost.cst_decode();
             let api_p_cost = p_cost.cst_decode();
             move |context| {
-                transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
-                    (move || {
-                        let output_ok = crate::api::crypto::aes_derive_key(
-                            api_salt,
-                            api_user_key,
-                            api_m_cost_kib,
-                            api_t_cost,
-                            api_p_cost,
-                        )?;
-                        std::result::Result::Ok(output_ok)
-                    })(),
-                )
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::aes_derive_key(
+                        api_salt,
+                        api_user_key,
+                        api_m_cost_kib,
+                        api_t_cost,
+                        api_p_cost,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )
@@ -159,12 +152,10 @@ fn wire__crate__api__crypto__aes_encrypt_impl(
             let api_key = key.cst_decode();
             let api_data = data.cst_decode();
             move |context| {
-                transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
-                    (move || {
-                        let output_ok = crate::api::crypto::aes_encrypt(api_key, api_data)?;
-                        std::result::Result::Ok(output_ok)
-                    })(),
-                )
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::aes_encrypt(api_key, api_data)?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )
@@ -188,17 +179,15 @@ fn wire__crate__api__crypto__aes_encrypt_file_impl(
             let api_out_path = out_path.cst_decode();
             let api_prefix = prefix.cst_decode();
             move |context| {
-                transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
-                    (move || {
-                        let output_ok = crate::api::crypto::aes_encrypt_file(
-                            api_key,
-                            api_in_path,
-                            api_out_path,
-                            api_prefix,
-                        )?;
-                        std::result::Result::Ok(output_ok)
-                    })(),
-                )
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::aes_encrypt_file(
+                        api_key,
+                        api_in_path,
+                        api_out_path,
+                        api_prefix,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )
@@ -251,12 +240,195 @@ fn wire__crate__api__crypto__argon2_verify_impl(
         },
     )
 }
+fn wire__crate__api__crypto__hkdf_sha256_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    salt: impl CstDecode<Vec<u8>>,
+    ikm: impl CstDecode<Vec<u8>>,
+    info: impl CstDecode<Vec<u8>>,
+    length: impl CstDecode<u32>,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "hkdf_sha256",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let api_salt = salt.cst_decode();
+            let api_ikm = ikm.cst_decode();
+            let api_info = info.cst_decode();
+            let api_length = length.cst_decode();
+            move |context| {
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok =
+                        crate::api::crypto::hkdf_sha256(api_salt, api_ikm, api_info, api_length)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__crypto__open_v2_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    dek: impl CstDecode<Vec<u8>>,
+    path: impl CstDecode<String>,
+    data: impl CstDecode<Vec<u8>>,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "open_v2",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let api_dek = dek.cst_decode();
+            let api_path = path.cst_decode();
+            let api_data = data.cst_decode();
+            move |context| {
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::open_v2(api_dek, api_path, api_data)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__crypto__open_v2_file_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    dek: impl CstDecode<Vec<u8>>,
+    path: impl CstDecode<String>,
+    in_path: impl CstDecode<String>,
+    out_path: impl CstDecode<String>,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "open_v2_file",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let api_dek = dek.cst_decode();
+            let api_path = path.cst_decode();
+            let api_in_path = in_path.cst_decode();
+            let api_out_path = out_path.cst_decode();
+            move |context| {
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::open_v2_file(
+                        api_dek,
+                        api_path,
+                        api_in_path,
+                        api_out_path,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__crypto__seal_v2_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    dek: impl CstDecode<Vec<u8>>,
+    path: impl CstDecode<String>,
+    data: impl CstDecode<Vec<u8>>,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "seal_v2",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let api_dek = dek.cst_decode();
+            let api_path = path.cst_decode();
+            let api_data = data.cst_decode();
+            move |context| {
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::seal_v2(api_dek, api_path, api_data)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__crypto__seal_v2_file_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    dek: impl CstDecode<Vec<u8>>,
+    path: impl CstDecode<String>,
+    in_path: impl CstDecode<String>,
+    out_path: impl CstDecode<String>,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "seal_v2_file",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let api_dek = dek.cst_decode();
+            let api_path = path.cst_decode();
+            let api_in_path = in_path.cst_decode();
+            let api_out_path = out_path.cst_decode();
+            move |context| {
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::seal_v2_file(
+                        api_dek,
+                        api_path,
+                        api_in_path,
+                        api_out_path,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__crypto__v2_key_id_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    dek: impl CstDecode<Vec<u8>>,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "v2_key_id",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let api_dek = dek.cst_decode();
+            move |context| {
+                transform_result_dco::<_, _, crate::api::crypto::CryptoError>((move || {
+                    let output_ok = crate::api::crypto::v2_key_id(api_dek)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 
 // Section: dart2rust
 
 impl CstDecode<bool> for bool {
     // Codec=Cst (C-struct based), see doc to use other codecs
     fn cst_decode(self) -> bool {
+        self
+    }
+}
+impl CstDecode<crate::api::crypto::CryptoErrorKind> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> crate::api::crypto::CryptoErrorKind {
+        match self {
+            0 => crate::api::crypto::CryptoErrorKind::WrongMagic,
+            1 => crate::api::crypto::CryptoErrorKind::InvalidFrame,
+            2 => crate::api::crypto::CryptoErrorKind::KeyIdMismatch,
+            3 => crate::api::crypto::CryptoErrorKind::AuthFailed,
+            4 => crate::api::crypto::CryptoErrorKind::InvalidInput,
+            5 => crate::api::crypto::CryptoErrorKind::Io,
+            _ => unreachable!("Invalid variant for CryptoErrorKind: {}", self),
+        }
+    }
+}
+impl CstDecode<i32> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> i32 {
         self
     }
 }
@@ -292,6 +464,41 @@ impl SseDecode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_u8().unwrap() != 0
+    }
+}
+
+impl SseDecode for crate::api::crypto::CryptoError {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_kind = <crate::api::crypto::CryptoErrorKind>::sse_decode(deserializer);
+        let mut var_message = <String>::sse_decode(deserializer);
+        return crate::api::crypto::CryptoError {
+            kind: var_kind,
+            message: var_message,
+        };
+    }
+}
+
+impl SseDecode for crate::api::crypto::CryptoErrorKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::crypto::CryptoErrorKind::WrongMagic,
+            1 => crate::api::crypto::CryptoErrorKind::InvalidFrame,
+            2 => crate::api::crypto::CryptoErrorKind::KeyIdMismatch,
+            3 => crate::api::crypto::CryptoErrorKind::AuthFailed,
+            4 => crate::api::crypto::CryptoErrorKind::InvalidInput,
+            5 => crate::api::crypto::CryptoErrorKind::Io,
+            _ => unreachable!("Invalid variant for CryptoErrorKind: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for i32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_i32::<NativeEndian>().unwrap()
     }
 }
 
@@ -337,13 +544,6 @@ impl SseDecode for () {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {}
 }
 
-impl SseDecode for i32 {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        deserializer.cursor.read_i32::<NativeEndian>().unwrap()
-    }
-}
-
 fn pde_ffi_dispatcher_primary_impl(
     func_id: i32,
     port: flutter_rust_bridge::for_generated::MessagePort,
@@ -371,6 +571,53 @@ fn pde_ffi_dispatcher_sync_impl(
 
 // Section: rust2dart
 
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::crypto::CryptoError {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.kind.into_into_dart().into_dart(),
+            self.message.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::crypto::CryptoError
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::crypto::CryptoError>
+    for crate::api::crypto::CryptoError
+{
+    fn into_into_dart(self) -> crate::api::crypto::CryptoError {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::crypto::CryptoErrorKind {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::WrongMagic => 0.into_dart(),
+            Self::InvalidFrame => 1.into_dart(),
+            Self::KeyIdMismatch => 2.into_dart(),
+            Self::AuthFailed => 3.into_dart(),
+            Self::InvalidInput => 4.into_dart(),
+            Self::Io => 5.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::crypto::CryptoErrorKind
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::crypto::CryptoErrorKind>
+    for crate::api::crypto::CryptoErrorKind
+{
+    fn into_into_dart(self) -> crate::api::crypto::CryptoErrorKind {
+        self
+    }
+}
+
 impl SseEncode for flutter_rust_bridge::for_generated::anyhow::Error {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -389,6 +636,41 @@ impl SseEncode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_u8(self as _).unwrap();
+    }
+}
+
+impl SseEncode for crate::api::crypto::CryptoError {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::crypto::CryptoErrorKind>::sse_encode(self.kind, serializer);
+        <String>::sse_encode(self.message, serializer);
+    }
+}
+
+impl SseEncode for crate::api::crypto::CryptoErrorKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::crypto::CryptoErrorKind::WrongMagic => 0,
+                crate::api::crypto::CryptoErrorKind::InvalidFrame => 1,
+                crate::api::crypto::CryptoErrorKind::KeyIdMismatch => 2,
+                crate::api::crypto::CryptoErrorKind::AuthFailed => 3,
+                crate::api::crypto::CryptoErrorKind::InvalidInput => 4,
+                crate::api::crypto::CryptoErrorKind::Io => 5,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for i32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_i32::<NativeEndian>(self).unwrap();
     }
 }
 
@@ -429,13 +711,6 @@ impl SseEncode for u8 {
 impl SseEncode for () {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {}
-}
-
-impl SseEncode for i32 {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        serializer.cursor.write_i32::<NativeEndian>(self).unwrap();
-    }
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -479,6 +754,15 @@ mod io {
             unsafe { *flutter_rust_bridge::for_generated::box_from_leak_ptr(self) }
         }
     }
+    impl CstDecode<crate::api::crypto::CryptoError> for wire_cst_crypto_error {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::crypto::CryptoError {
+            crate::api::crypto::CryptoError {
+                kind: self.kind.cst_decode(),
+                message: self.message.cst_decode(),
+            }
+        }
+    }
     impl CstDecode<Vec<u8>> for *mut wire_cst_list_prim_u_8_loose {
         // Codec=Cst (C-struct based), see doc to use other codecs
         fn cst_decode(self) -> Vec<u8> {
@@ -495,6 +779,19 @@ mod io {
                 let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
                 flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
             }
+        }
+    }
+    impl NewWithNullPtr for wire_cst_crypto_error {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                kind: Default::default(),
+                message: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_crypto_error {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
         }
     }
 
@@ -570,6 +867,67 @@ mod io {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_fast_crypto_wire__crate__api__crypto__hkdf_sha256(
+        port_: i64,
+        salt: *mut wire_cst_list_prim_u_8_loose,
+        ikm: *mut wire_cst_list_prim_u_8_loose,
+        info: *mut wire_cst_list_prim_u_8_loose,
+        length: u32,
+    ) {
+        wire__crate__api__crypto__hkdf_sha256_impl(port_, salt, ikm, info, length)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_fast_crypto_wire__crate__api__crypto__open_v2(
+        port_: i64,
+        dek: *mut wire_cst_list_prim_u_8_loose,
+        path: *mut wire_cst_list_prim_u_8_strict,
+        data: *mut wire_cst_list_prim_u_8_loose,
+    ) {
+        wire__crate__api__crypto__open_v2_impl(port_, dek, path, data)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_fast_crypto_wire__crate__api__crypto__open_v2_file(
+        port_: i64,
+        dek: *mut wire_cst_list_prim_u_8_loose,
+        path: *mut wire_cst_list_prim_u_8_strict,
+        in_path: *mut wire_cst_list_prim_u_8_strict,
+        out_path: *mut wire_cst_list_prim_u_8_strict,
+    ) {
+        wire__crate__api__crypto__open_v2_file_impl(port_, dek, path, in_path, out_path)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_fast_crypto_wire__crate__api__crypto__seal_v2(
+        port_: i64,
+        dek: *mut wire_cst_list_prim_u_8_loose,
+        path: *mut wire_cst_list_prim_u_8_strict,
+        data: *mut wire_cst_list_prim_u_8_loose,
+    ) {
+        wire__crate__api__crypto__seal_v2_impl(port_, dek, path, data)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_fast_crypto_wire__crate__api__crypto__seal_v2_file(
+        port_: i64,
+        dek: *mut wire_cst_list_prim_u_8_loose,
+        path: *mut wire_cst_list_prim_u_8_strict,
+        in_path: *mut wire_cst_list_prim_u_8_strict,
+        out_path: *mut wire_cst_list_prim_u_8_strict,
+    ) {
+        wire__crate__api__crypto__seal_v2_file_impl(port_, dek, path, in_path, out_path)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_fast_crypto_wire__crate__api__crypto__v2_key_id(
+        port_: i64,
+        dek: *mut wire_cst_list_prim_u_8_loose,
+    ) {
+        wire__crate__api__crypto__v2_key_id_impl(port_, dek)
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_fast_crypto_cst_new_box_autoadd_u_32(value: u32) -> *mut u32 {
         flutter_rust_bridge::for_generated::new_leak_box_ptr(value)
     }
@@ -596,6 +954,12 @@ mod io {
         flutter_rust_bridge::for_generated::new_leak_box_ptr(ans)
     }
 
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_crypto_error {
+        kind: i32,
+        message: *mut wire_cst_list_prim_u_8_strict,
+    }
     #[repr(C)]
     #[derive(Clone, Copy)]
     pub struct wire_cst_list_prim_u_8_loose {

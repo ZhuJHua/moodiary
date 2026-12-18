@@ -26,6 +26,10 @@ import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:path/path.dart' as p;
 import 'package:pool/pool.dart';
 
+import 'cloud_state.dart';
+import 'remote_keyfile.dart';
+import 'sync_keyfile.dart';
+
 @internal
 class IncrementalSyncEngine {
   final RemoteObjectStore backend;
@@ -75,7 +79,7 @@ class IncrementalSyncEngine {
   }) {
     final n = concurrency ?? resolveConcurrency();
     return IncrementalSyncEngine._(
-      _GatedBackend(backend, n),
+      _GatedBackend(backend, n, cancellation),
       n,
       logger,
       diaryStore,
@@ -148,6 +152,12 @@ class IncrementalSyncEngine {
       (_) => RemoteLease.protect(backend, () async {
         try {
           return await body();
+        } on SyncPausedException {
+          _logger.info(
+            .syncEnd,
+            payload: {..._backendPayload(), 'paused': true},
+          );
+          rethrow;
         } catch (e) {
           _logger.error(
             .syncEnd,
@@ -161,8 +171,14 @@ class IncrementalSyncEngine {
   }
 
   Future<SyncReport> pull({bool markSynced = true}) async {
+    if (_cancellation.isRequested) {
+      return const SyncReport(elapsed: Duration.zero, cancelled: true);
+    }
     final report = await _exclusive(_pull);
-    if (markSynced && report.failed == 0 && !report.cancelled) {
+    if (markSynced &&
+        report.failed == 0 &&
+        report.deferred == 0 &&
+        !report.cancelled) {
       _markSynced();
     }
     return report;
@@ -173,7 +189,6 @@ class IncrementalSyncEngine {
   Future<(SyncReport, SyncManifest?, Uint8List?)> _pullCore() async {
     final sw = Stopwatch()..start();
     final (manifest, manifestBytes) = await _readCurrentManifest();
-    await _uploadPendingKeyfile();
     if (manifest == null) {
       sw.stop();
       _logger.info(
@@ -219,16 +234,25 @@ class IncrementalSyncEngine {
       cacheDirectory: _cacheDirectory,
       trigger: _trigger,
     ).apply(manifest);
+    if (!report.cancelled) _openDiaries.deferredPull = report.deferred > 0;
     return (report, manifest, manifestBytes);
   }
 
   Future<SyncReport> push() async {
+    if (_cancellation.isRequested) {
+      return const SyncReport(elapsed: Duration.zero, cancelled: true);
+    }
     final report = await _exclusive(_push);
-    if (report.failed == 0 && !report.cancelled) _markSynced();
+    if (report.failed == 0 && report.deferred == 0 && !report.cancelled) {
+      _markSynced();
+    }
     return report;
   }
 
   Future<SyncReport> sync() async {
+    if (_cancellation.isRequested) {
+      return const SyncReport(elapsed: Duration.zero, cancelled: true);
+    }
     final report = await _exclusive(() async {
       final sw = Stopwatch()..start();
       final (pulled, manifest, manifestBytes) = await _pullCore();
@@ -239,6 +263,10 @@ class IncrementalSyncEngine {
           elapsed: sw.elapsed,
           warning: pulled.warning,
           failed: pulled.failed,
+          deferredOpen: pulled.deferredOpen,
+          deferredEditing: pulled.deferredEditing,
+          rejected: pulled.rejected,
+          destination: backend.persistentBackendId,
           cancelled: true,
         );
       }
@@ -262,10 +290,16 @@ class IncrementalSyncEngine {
         warning: warnings.isEmpty ? null : warnings,
         failed: pulled.failed + pushed.failed,
         cancelled: pushed.cancelled,
+        rejected: pulled.rejected,
+        destination: backend.persistentBackendId,
         skippedOpen: pushed.skippedOpen,
+        deferredOpen: pulled.deferredOpen,
+        deferredEditing: pulled.deferredEditing,
       );
     });
-    if (report.failed == 0 && !report.cancelled) _markSynced();
+    if (report.failed == 0 && report.deferred == 0 && !report.cancelled) {
+      _markSynced();
+    }
     return report;
   }
 
@@ -294,16 +328,12 @@ class IncrementalSyncEngine {
     );
     SyncManifest? read = preloaded;
     var baseBytes = preloadedBytes;
-    var virginRemote = false;
+
     if (read == null) {
       (read, baseBytes) = await _readCurrentManifest();
-      virginRemote = read == null;
     }
-    await _uploadPendingKeyfile();
     final manifest = read ?? .empty();
-    if (virginRemote && (await _cipher()).encrypted) {
-      await _ensureKeyfileOnVirginRemote();
-    }
+
     _logger.info(.manifestRead, payload: {'entries': manifest.entries.length});
     final updated = manifest.copyForUpdate();
 
@@ -312,7 +342,7 @@ class IncrementalSyncEngine {
     bool stillReferenced(String ref) =>
         updated.entries.values.any((e) => !e.deleted && e.media.contains(ref));
 
-    final openSnapshot = _openDiaries.snapshot();
+    final openSnapshot = _openDiaries.editingSnapshot();
     final allDiaries = await _diaryStore.getAllDiaries();
     final diaries = allDiaries
         .where((d) => !openSnapshot.contains(d.id))
@@ -368,9 +398,13 @@ class IncrementalSyncEngine {
 
       try {
         final confirmedRefs = await _pushDiaryMedia(diary, remoteMedia);
-        final bytes = await (await _cipher()).encode(diary.toJson());
+        final bytes = await (await _cipher()).encode(
+          SyncKeys.diaryObjectPath(diary.id),
+          diary.toJson(),
+        );
         await backend.writeObject(SyncKeys.diaryObjectPath(diary.id), bytes);
         updated.entries[key] = ManifestEntry(
+          extra: manifest.entries[key]?.extra ?? {},
           timeMs: diary.lastModified.millisecondsSinceEpoch,
           media: confirmedRefs,
         );
@@ -414,9 +448,13 @@ class IncrementalSyncEngine {
         return;
       }
       try {
-        final bytes = await (await _cipher()).encode(tag.toJson());
+        final bytes = await (await _cipher()).encode(
+          SyncKeys.tagObjectPath(tag.id),
+          tag.toJson(),
+        );
         await backend.writeObject(SyncKeys.tagObjectPath(tag.id), bytes);
         updated.entries[key] = ManifestEntry(
+          extra: manifest.entries[key]?.extra ?? {},
           timeMs: tag.lastModified.millisecondsSinceEpoch,
         );
         tagChanged++;
@@ -456,12 +494,16 @@ class IncrementalSyncEngine {
         return;
       }
       try {
-        final bytes = await (await _cipher()).encode(category.toJson());
+        final bytes = await (await _cipher()).encode(
+          SyncKeys.categoryObjectPath(category.id),
+          category.toJson(),
+        );
         await backend.writeObject(
           SyncKeys.categoryObjectPath(category.id),
           bytes,
         );
         updated.entries[key] = ManifestEntry(
+          extra: manifest.entries[key]?.extra ?? {},
           timeMs: category.lastModified.millisecondsSinceEpoch,
         );
         categoryChanged++;
@@ -495,9 +537,13 @@ class IncrementalSyncEngine {
         return;
       }
       try {
-        final bytes = await (await _cipher()).encode(place.toJson());
+        final bytes = await (await _cipher()).encode(
+          SyncKeys.placeObjectPath(place.id),
+          place.toJson(),
+        );
         await backend.writeObject(SyncKeys.placeObjectPath(place.id), bytes);
         updated.entries[key] = ManifestEntry(
+          extra: manifest.entries[key]?.extra ?? {},
           timeMs: place.lastModified.millisecondsSinceEpoch,
         );
         placeChanged++;
@@ -557,7 +603,11 @@ class IncrementalSyncEngine {
         );
         return;
       }
-      updated.entries[key] = ManifestEntry(timeMs: t.timeMs, deleted: true);
+      updated.entries[key] = ManifestEntry(
+        timeMs: t.timeMs,
+        deleted: true,
+        extra: remoteEntry.extra,
+      );
       if (kind == .diary) {
         deferredObjectDeletes.add(SyncKeys.diaryObjectPath(t.entityId));
         final staleRefs = remoteEntry.media
@@ -648,11 +698,11 @@ class IncrementalSyncEngine {
 
   Future<Uint8List> _commitManifest(
     SyncManifest updated,
-    Uint8List? baseBytes, {
-    SyncCipher? cipher,
-  }) async {
+    Uint8List? baseBytes,
+  ) async {
     final token = _newWriteToken();
-    final manifestBytes = await (cipher ?? await _cipher()).encode(
+    final manifestBytes = await (await _cipher()).encode(
+      SyncKeys.manifestPath,
       updated.withWriteToken(token).toJson(),
     );
     if (!listEquals(
@@ -676,31 +726,27 @@ class IncrementalSyncEngine {
     return manifestBytes;
   }
 
-  Future<void> _ensureKeyfileOnVirginRemote() async {
-    switch (await SyncKeyManager.checkRemoteKeyfile(backend)) {
-      case .conflict:
-        SyncKeyManager.markKeyConflict(backend.persistentBackendId);
-        throw SyncKeyConflictException(l10n.sync.errKeyConflict);
-      case .unknown:
-        throw SyncException(l10n.sync.errKeyfileOwnerUnknown);
-      case .safe:
-        break;
+  Future<void> _uploadPendingKeyfile(CloudState state, List<int> dek) async {
+    final id = backend.persistentBackendId;
+    if (id == null || !SyncKeyManager.pendingUploadBackends().contains(id)) {
+      return;
     }
-    final keyfile = SyncKeyManager.cachedKeyfile();
-    if (keyfile == null) {
-      throw SyncException(l10n.sync.errKeyfileNoLocalCache);
-    }
-    await SyncKeyManager.writeRemoteKeyfile(backend, keyfile);
-    final backendId = backend.persistentBackendId;
-    if (backendId != null) {
-      await SyncKeyManager.clearPendingUpload(backendId);
-    }
-    _logger.info(.keyfileUpload, payload: _backendPayload());
-  }
-
-  Future<void> _uploadPendingKeyfile() async {
     try {
-      await SyncKeyManager.uploadPendingKeyfile(backend);
+      final keyId = await SyncKeyManager.keyId(dek);
+      final remote = state.envelope;
+      final cached = SyncKeyManager.localEnvelope(keyId);
+      if (remote == null ||
+          remote.keyId != keyId ||
+          cached == null ||
+          cached.passwords.isEmpty) {
+        return;
+      }
+      await replaceKeys(
+        backend,
+        state.keys,
+        remote.replacePassword(cached).toBytes(),
+      );
+      SyncKeyManager.clearPendingUpload(id);
     } on SyncKeyConflictException catch (e) {
       _logger.error(
         .keyConflict,
@@ -716,27 +762,50 @@ class IncrementalSyncEngine {
   }
 
   Future<(SyncManifest?, Uint8List?)> _readCurrentManifest() async {
-    final (manifest, bytes) = await _readManifestBytes();
-    if (manifest == null || manifest.version == SyncManifest.currentVersion) {
-      return (manifest, bytes);
+    final cipher = await _cipher();
+    final inner = (backend as _GatedBackend)._inner;
+    final state = await CloudStateClassifier.read(
+      backend,
+      cipher: cipher,
+      listing: inner is IRemoteSyncBackend ? inner : null,
+    );
+    if (!state.ready) {
+      if (_trigger != null && _trigger != SyncTrigger.manual) {
+        throw SyncPausedException(state.message);
+      }
+      state.requireReady();
     }
-    final upgraded = manifest.copyForUpdate();
-    // Encryption changes belong to CloudReCipher, so the version bump keeps the stored encoding.
-    final cipher = SyncCipher.isCipherText(bytes!)
-        ? null
-        : SyncCipher.plaintext;
-    return (upgraded, await _commitManifest(upgraded, bytes, cipher: cipher));
-  }
-
-  Future<(SyncManifest?, Uint8List?)> _readManifestBytes() async {
-    final bytes = await backend.readObject(SyncKeys.manifestPath);
-    if (bytes == null) return (null, null);
-    if (await SyncKeyManager.remoteDecryptedElsewhere(backend, bytes)) {
-      SyncKeyManager.markKeyConflict(backend.persistentBackendId);
-      _logger.error(.keyConflict, payload: _backendPayload());
-      throw SyncKeyConflictException(l10n.sync.errRemoteDecrypted);
+    if (!cipher.encrypted) {
+      if (state.envelope?.plaintext != true) {
+        await replaceKeys(backend, state.keys, SyncKeyfile.sentinel);
+      }
+    } else if (state.envelope?.keyId == null) {
+      final next = SyncKeyManager.localEnvelope(
+        await SyncKeyManager.keyId(cipher.aesKey!),
+        legacy: state,
+      );
+      if (next == null) {
+        if (_trigger != null && _trigger != SyncTrigger.manual) {
+          throw SyncPausedException(l10n.sync.cloudWrap);
+        }
+        throw SyncException(l10n.sync.errKeyfileNoLocalCache);
+      }
+      await publishEnvelope(backend, state, next);
+      SyncKeyManager.cacheKeyfile(next);
+      if (backend.persistentBackendId case final id?) {
+        SyncKeyManager.clearPendingUpload(id);
+      }
+    } else {
+      await _uploadPendingKeyfile(state, cipher.aesKey!);
     }
-    return (await _decodeManifest(bytes), bytes);
+    final manifest = state.manifest;
+    if (manifest != null && manifest.version == 5) {
+      return (manifest, state.baseline);
+    }
+    final updated = manifest?.copyForUpdate() ?? SyncManifest.empty();
+    final bytes = await _commitManifest(updated, state.baseline);
+    if (manifest != null) MoodiaryKVs.syncMigrated.set(true);
+    return (updated, bytes);
   }
 
   Future<SyncManifest?> _readManifest() async {
@@ -746,7 +815,10 @@ class IncrementalSyncEngine {
   }
 
   Future<SyncManifest> _decodeManifest(Uint8List bytes) async {
-    final decoded = await (await _cipher()).decode(bytes);
+    final decoded = await (await _cipher()).decode(
+      SyncKeys.manifestPath,
+      bytes,
+    );
     if (decoded is! Map<String, dynamic>) {
       throw SyncException(l10n.sync.errManifestCorrupt, kind: .manifestCorrupt);
     }
@@ -808,7 +880,7 @@ class IncrementalSyncEngine {
       // stat 失败照常上传：无 ListBucket 权限的 S3 回 403、反代回 405/429，都不是 404
       String? remoteModified;
       try {
-        remoteModified = _distrustRemoteMedia
+        remoteModified = _distrustRemoteMedia || (await _cipher()).encrypted
             ? null
             : await backend.statObject(remotePath);
       } catch (e) {
@@ -834,7 +906,10 @@ class IncrementalSyncEngine {
         bytes = await _uploadMediaByFile(localPath, remotePath);
       } else {
         final plain = await _mediaFiles.read(type, filename);
-        final encrypted = await (await _cipher()).encryptBytes(plain);
+        final encrypted = await (await _cipher()).encryptBytes(
+          remotePath,
+          plain,
+        );
         await backend.writeObject(remotePath, encrypted);
         bytes = encrypted.length;
       }
@@ -880,7 +955,7 @@ class IncrementalSyncEngine {
   Future<int> _uploadMediaByFile(String localPath, String remotePath) async {
     final temp = await _mediaTempFile('enc');
     try {
-      await (await _cipher()).encryptFileTo(localPath, temp.path);
+      await (await _cipher()).encryptFileTo(remotePath, localPath, temp.path);
       await backend.writeObjectFile(remotePath, temp.path);
       return await temp.length();
     } finally {
@@ -906,38 +981,48 @@ class _GatedBackend implements RemoteObjectStore {
   final RemoteObjectStore _inner;
   final Pool _gate;
 
-  _GatedBackend(this._inner, int concurrency) : _gate = Pool(concurrency);
+  final SyncCancellationToken token;
+  Future<T> _run<T>(Future<T> Function() action) => _gate.withResource(() {
+    RemoteLease.check();
+    if (token.isRequested) throw SyncException(l10n.sync.warnStopped);
+    return action();
+  });
+  _GatedBackend(this._inner, int concurrency, this.token)
+    : _gate = Pool(concurrency);
 
   @override
-  Future<Uint8List?> readObject(String key) =>
-      _gate.withResource(() => _inner.readObject(key));
+  Future<Uint8List?> readObject(String key) => key == SyncKeys.lockPath
+      ? _inner.readObject(key)
+      : _run(() => _inner.readObject(key));
 
   @override
   Future<void> writeObject(String key, Uint8List bytes) =>
-      _gate.withResource(() => _inner.writeObject(key, bytes));
+      key == SyncKeys.lockPath
+      ? _inner.writeObject(key, bytes)
+      : _run(() => _inner.writeObject(key, bytes));
 
   @override
   bool get supportsFileObjects => _inner.supportsFileObjects;
 
   @override
   Future<bool> readObjectToFile(String key, String filePath) =>
-      _gate.withResource(() => _inner.readObjectToFile(key, filePath));
+      _run(() => _inner.readObjectToFile(key, filePath));
 
   @override
   Future<void> writeObjectFile(String key, String filePath) =>
-      _gate.withResource(() => _inner.writeObjectFile(key, filePath));
+      _run(() => _inner.writeObjectFile(key, filePath));
 
   @override
   Future<ExclusiveCreate> tryCreateExclusive(String key, Uint8List bytes) =>
-      _gate.withResource(() => _inner.tryCreateExclusive(key, bytes));
+      _run(() => _inner.tryCreateExclusive(key, bytes));
 
   @override
-  Future<void> deleteObject(String key) =>
-      _gate.withResource(() => _inner.deleteObject(key));
+  Future<void> deleteObject(String key) => key == SyncKeys.lockPath
+      ? _inner.deleteObject(key)
+      : _run(() => _inner.deleteObject(key));
 
   @override
-  Future<String?> statObject(String key) =>
-      _gate.withResource(() => _inner.statObject(key));
+  Future<String?> statObject(String key) => _run(() => _inner.statObject(key));
 
   @override
   String get displayName => _inner.displayName;

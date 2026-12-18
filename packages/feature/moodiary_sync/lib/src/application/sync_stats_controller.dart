@@ -1,6 +1,6 @@
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
-import 'package:moodiary_sync/src/data/codec.dart';
+import 'package:moodiary_sync/src/data/cloud_state.dart';
 import 'package:moodiary_sync/src/data/media_refs.dart';
 import 'package:moodiary_sync/src/data/model/manifest.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
@@ -61,27 +61,16 @@ Future<SyncStats> syncStats(Ref ref) async {
     remoteError = l10n.sync.errNoBackend;
   } else {
     try {
-      final bytes = await backend.readObject(SyncKeys.manifestPath);
-      if (bytes == null) {
-        remoteDiaries = 0;
-        remoteCategories = 0;
-        remoteTags = 0;
-        remoteMedia = 0;
-      } else {
-        final decoded = await (await SyncCipher.current()).decode(bytes);
-        if (decoded is! Map<String, dynamic>) {
-          remoteError = l10n.sync.errManifestBroken;
-        } else {
-          final manifest = SyncManifest.fromJson(decoded);
-          int countByPrefix(String prefix) => manifest.entries.entries
-              .where((e) => e.key.startsWith(prefix) && !e.value.deleted)
-              .length;
-          remoteDiaries = countByPrefix(SyncKeys.diaryPrefix);
-          remoteCategories = countByPrefix(SyncKeys.categoryPrefix);
-          remoteTags = countByPrefix(SyncKeys.tagPrefix);
-          remoteMedia = manifest.referencedMedia().length;
-        }
-      }
+      final state = await CloudStateClassifier.read(backend);
+      state.requireReady();
+      final manifest = state.manifest ?? SyncManifest.empty();
+      int countByPrefix(String prefix) => manifest.entries.entries
+          .where((e) => e.key.startsWith(prefix) && !e.value.deleted)
+          .length;
+      remoteDiaries = countByPrefix(SyncKeys.diaryPrefix);
+      remoteCategories = countByPrefix(SyncKeys.categoryPrefix);
+      remoteTags = countByPrefix(SyncKeys.tagPrefix);
+      remoteMedia = manifest.referencedMedia().length;
     } on SyncException catch (e) {
       remoteError = e.message;
     } catch (e) {

@@ -35,6 +35,15 @@ abstract class FastCryptoLibApiImplPlatform
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
+  CryptoError dco_decode_crypto_error(dynamic raw);
+
+  @protected
+  CryptoErrorKind dco_decode_crypto_error_kind(dynamic raw);
+
+  @protected
+  int dco_decode_i_32(dynamic raw);
+
+  @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
 
   @protected
@@ -65,6 +74,15 @@ abstract class FastCryptoLibApiImplPlatform
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
+  CryptoError sse_decode_crypto_error(SseDeserializer deserializer);
+
+  @protected
+  CryptoErrorKind sse_decode_crypto_error_kind(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer);
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
 
   @protected
@@ -81,9 +99,6 @@ abstract class FastCryptoLibApiImplPlatform
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
-
-  @protected
-  int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
   ffi.Pointer<wire_cst_list_prim_u_8_strict> cst_encode_AnyhowException(
@@ -132,7 +147,22 @@ abstract class FastCryptoLibApiImplPlatform
   }
 
   @protected
+  void cst_api_fill_to_wire_crypto_error(
+    CryptoError apiObj,
+    wire_cst_crypto_error wireObj,
+  ) {
+    wireObj.kind = cst_encode_crypto_error_kind(apiObj.kind);
+    wireObj.message = cst_encode_String(apiObj.message);
+  }
+
+  @protected
   bool cst_encode_bool(bool raw);
+
+  @protected
+  int cst_encode_crypto_error_kind(CryptoErrorKind raw);
+
+  @protected
+  int cst_encode_i_32(int raw);
 
   @protected
   int cst_encode_u_32(int raw);
@@ -159,6 +189,18 @@ abstract class FastCryptoLibApiImplPlatform
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_crypto_error(CryptoError self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_crypto_error_kind(
+    CryptoErrorKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
 
   @protected
@@ -178,9 +220,6 @@ abstract class FastCryptoLibApiImplPlatform
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
 }
 
 // Section: wire_class
@@ -501,6 +540,210 @@ class FastCryptoLibWire implements BaseWire {
               ffi.Pointer<wire_cst_list_prim_u_8_strict>,
             )
           >();
+
+  void wire__crate__api__crypto__hkdf_sha256(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> salt,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> ikm,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> info,
+    int length,
+  ) {
+    return _wire__crate__api__crypto__hkdf_sha256(
+      port_,
+      salt,
+      ikm,
+      info,
+      length,
+    );
+  }
+
+  late final _wire__crate__api__crypto__hkdf_sha256Ptr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            ffi.Uint32,
+          )
+        >
+      >('frbgen_fast_crypto_wire__crate__api__crypto__hkdf_sha256');
+  late final _wire__crate__api__crypto__hkdf_sha256 =
+      _wire__crate__api__crypto__hkdf_sha256Ptr
+          .asFunction<
+            void Function(
+              int,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+              int,
+            )
+          >();
+
+  void wire__crate__api__crypto__open_v2(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> dek,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> path,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> data,
+  ) {
+    return _wire__crate__api__crypto__open_v2(port_, dek, path, data);
+  }
+
+  late final _wire__crate__api__crypto__open_v2Ptr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+          )
+        >
+      >('frbgen_fast_crypto_wire__crate__api__crypto__open_v2');
+  late final _wire__crate__api__crypto__open_v2 =
+      _wire__crate__api__crypto__open_v2Ptr
+          .asFunction<
+            void Function(
+              int,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            )
+          >();
+
+  void wire__crate__api__crypto__open_v2_file(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> dek,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> path,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> in_path,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> out_path,
+  ) {
+    return _wire__crate__api__crypto__open_v2_file(
+      port_,
+      dek,
+      path,
+      in_path,
+      out_path,
+    );
+  }
+
+  late final _wire__crate__api__crypto__open_v2_filePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_fast_crypto_wire__crate__api__crypto__open_v2_file');
+  late final _wire__crate__api__crypto__open_v2_file =
+      _wire__crate__api__crypto__open_v2_filePtr
+          .asFunction<
+            void Function(
+              int,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  void wire__crate__api__crypto__seal_v2(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> dek,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> path,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> data,
+  ) {
+    return _wire__crate__api__crypto__seal_v2(port_, dek, path, data);
+  }
+
+  late final _wire__crate__api__crypto__seal_v2Ptr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+          )
+        >
+      >('frbgen_fast_crypto_wire__crate__api__crypto__seal_v2');
+  late final _wire__crate__api__crypto__seal_v2 =
+      _wire__crate__api__crypto__seal_v2Ptr
+          .asFunction<
+            void Function(
+              int,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            )
+          >();
+
+  void wire__crate__api__crypto__seal_v2_file(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> dek,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> path,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> in_path,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> out_path,
+  ) {
+    return _wire__crate__api__crypto__seal_v2_file(
+      port_,
+      dek,
+      path,
+      in_path,
+      out_path,
+    );
+  }
+
+  late final _wire__crate__api__crypto__seal_v2_filePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_fast_crypto_wire__crate__api__crypto__seal_v2_file');
+  late final _wire__crate__api__crypto__seal_v2_file =
+      _wire__crate__api__crypto__seal_v2_filePtr
+          .asFunction<
+            void Function(
+              int,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  void wire__crate__api__crypto__v2_key_id(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> dek,
+  ) {
+    return _wire__crate__api__crypto__v2_key_id(port_, dek);
+  }
+
+  late final _wire__crate__api__crypto__v2_key_idPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+          )
+        >
+      >('frbgen_fast_crypto_wire__crate__api__crypto__v2_key_id');
+  late final _wire__crate__api__crypto__v2_key_id =
+      _wire__crate__api__crypto__v2_key_idPtr
+          .asFunction<
+            void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_loose>)
+          >();
 }
 
 typedef DartPort = ffi.Int64;
@@ -515,6 +758,21 @@ typedef DartDartPostCObjectFnTypeFunction = bool Function(
   DartDartPort port_id,
   ffi.Pointer<ffi.Void> message,
 );
+
+final class wire_cst_crypto_error extends ffi.Struct {
+  @ffi.Int32()
+  external int kind;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> message;
+
+  static ffi.Pointer<wire_cst_crypto_error> $allocate(
+    ffi.Allocator $allocator, {
+    required int kind,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> message,
+  }) => $allocator<wire_cst_crypto_error>()
+    ..ref.kind = kind
+    ..ref.message = message;
+}
 
 final class wire_cst_list_prim_u_8_loose extends ffi.Struct {
   external ffi.Pointer<ffi.Uint8> ptr;

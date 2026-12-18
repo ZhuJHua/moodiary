@@ -19,6 +19,17 @@ void main() {
     payload: payload,
   );
 
+  for (final key in ['mediaFailed', 'deferredEditing', 'deferredOpen']) {
+    test('pull with only $key is partial', () {
+      final run =
+          groupSyncRuns([
+                ev(0, .syncStart, payload: {'direction': 'pull'}),
+                ev(1, .syncEnd, payload: {'direction': 'pull', key: 1}),
+              ]).single
+              as SyncLogRun;
+      expect(run.outcome, SyncOutcomeKind.partial);
+    });
+  }
   test('双向同步：抢锁、读清单、pull、push、释放锁折成一段', () {
     final entries = groupSyncRuns([
       ev(0, .lockAcquire),
@@ -99,14 +110,39 @@ void main() {
     expect(entries[0].hasProblem, isTrue);
   });
 
-  test('没等到释放锁的段：open，结果未知', () {
-    final entries = groupSyncRuns([
+  test('a new lease owner separates an interrupted run from the next run', () {
+    final runs = groupSyncRuns([
+      ev(0, .lockAcquire, reason: .casUnsupported),
+      ev(1, .lockAcquire, payload: {'owner': 'device:1'}),
+      ev(2, .lockAcquire, reason: .casVerified),
+      ev(3, .syncStart),
+      ev(4, .lockAcquire, payload: {'owner': 'device:2'}),
+      ev(5, .syncStart),
+      ev(6, .syncEnd),
+      ev(7, .lockRelease),
+    ], active: true).cast<SyncLogRun>();
+    expect(runs, hasLength(2));
+    expect(runs.last.events, hasLength(4));
+    expect(runs.last.interrupted, isTrue);
+    expect(runs.last.open, isFalse);
+    expect(runs.last.hasProblem, isTrue);
+    expect(runs.first.interrupted, isFalse);
+    expect(runs.first.outcome, SyncOutcomeKind.upToDate);
+  });
+
+  test('only an active operation keeps the last unfinished run open', () {
+    final events = [
       ev(0, .lockAcquire),
       ev(1, .syncStart, payload: {'direction': 'pull'}),
       ev(2, .manifestRead),
-    ]);
-    final run = entries.single as SyncLogRun;
+    ];
+    final interrupted = groupSyncRuns(events).single as SyncLogRun;
+    expect(interrupted.interrupted, isTrue);
+    expect(interrupted.open, isFalse);
+    expect(interrupted.outcome, isNull);
+    final run = groupSyncRuns(events, active: true).single as SyncLogRun;
     expect(run.open, isTrue);
+    expect(run.interrupted, isFalse);
     expect(run.outcome, isNull);
   });
 

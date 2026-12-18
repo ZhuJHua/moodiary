@@ -65,9 +65,9 @@ void main() {
       expect(restored.entries['c:cat']!.media, isEmpty);
     });
 
-    test('accepts v1 through v3 and writes v4', () {
-      expect(SyncManifest.currentVersion, 4);
-      for (final version in [SyncManifest.legacyVersion, 2, 3]) {
+    test('accepts v1 through v4 and writes v5', () {
+      expect(SyncManifest.currentVersion, 5);
+      for (final version in [SyncManifest.legacyVersion, 2, 3, 4]) {
         final m = SyncManifest.fromJson(validJson()..['version'] = version);
         expect(m.version, version);
         expect(m.copyForUpdate().version, SyncManifest.currentVersion);
@@ -109,17 +109,17 @@ void main() {
             reason: 'entries $bad must be rejected, never silently empty',
           );
         }
-        final m = SyncManifest.fromJson(validJson()..remove('entries'));
-        expect(m.entries, isEmpty);
+        expect(
+          () => SyncManifest.fromJson(validJson()..remove('entries')),
+          throwsA(isA<SyncException>()),
+        );
       },
     );
 
-    test('drops malformed entries instead of failing whole manifest', () {
+    test('rejects malformed entries before rewriting the manifest', () {
       final json = validJson();
       (json['entries'] as Map<String, dynamic>)['d:bad'] = 'deleted@legacy';
-      final manifest = SyncManifest.fromJson(json);
-      expect(manifest.entries.containsKey('d:bad'), isFalse);
-      expect(manifest.entries.length, 3);
+      expect(() => SyncManifest.fromJson(json), throwsA(isA<SyncException>()));
     });
 
     test('referencedMedia unions non-tombstone entries only', () {

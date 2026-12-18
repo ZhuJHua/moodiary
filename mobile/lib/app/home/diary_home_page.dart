@@ -61,6 +61,7 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
           status: .warning,
           message: l10n.sync.pullPartial,
         ),
+        .paused => null,
         .stopped => MRefreshOutcome(message: l10n.sync.pullStopped),
         .failed => MRefreshOutcome(
           status: .error,

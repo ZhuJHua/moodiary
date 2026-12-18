@@ -68,7 +68,7 @@ void main() {
     unawaited(root.navigator!.push(cover));
     await tester.pumpAndSettle();
     work.complete(42);
-    expect(await result, (value: 42, error: null));
+    expect(await result, 42);
     await tester.pumpAndSettle();
     expect(cover.isCurrent, isTrue);
     expect(route.isActive, isFalse);
@@ -94,7 +94,7 @@ void main() {
     await tester.pumpAndSettle();
     update(1, 2, 'late');
     work.completeError(const SyncException('failed'));
-    expect(await result, (value: null, error: 'failed'));
+    await expectLater(result, throwsA(isA<SyncException>()));
     await tester.pumpAndSettle();
     expect(find.text('key'), findsNothing);
   });

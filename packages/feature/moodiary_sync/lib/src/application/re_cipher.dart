@@ -1,6 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:fast_crypto/fast_crypto.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -15,6 +18,13 @@ import 'package:moodiary_sync/src/data/sync_logger.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:path/path.dart' as p;
 
+import '../data/archive_apply.dart';
+import '../data/cloud_state.dart';
+import '../data/remote_keyfile.dart';
+import '../data/sync_cancellation_token.dart';
+import '../data/sync_key_manager.dart';
+import '../data/sync_keyfile.dart';
+import '../data/sync_stores.dart';
 import 'sync_operation_guard.dart';
 
 class ReCipherReport {
@@ -24,6 +34,7 @@ class ReCipherReport {
   final int placeCount;
   final int mediaCount;
   final int failed;
+  final bool cleanupIncomplete;
   final Duration elapsed;
 
   const ReCipherReport({
@@ -34,6 +45,7 @@ class ReCipherReport {
     required this.mediaCount,
     required this.failed,
     required this.elapsed,
+    this.cleanupIncomplete = false,
   });
 
   @override
@@ -53,13 +65,30 @@ class ReCipherReport {
 
 typedef ReCipherProgress = void Function(int done, int total, String label);
 
-class CloudReCipher {
+class CloudConversion {
   final RemoteObjectStore backend;
   final SyncLogger _logger;
 
+  final cancellation = SyncCancellationToken();
+  void _check() {
+    RemoteLease.check();
+    if (cancellation.isRequested) throw SyncException(l10n.sync.warnStopped);
+  }
+
   static int _seq = 0;
 
-  CloudReCipher(this.backend, this._logger);
+  CloudConversion(this.backend, this._logger, {this.mediaFiles});
+
+  final SyncMediaFiles? mediaFiles;
+  late final SyncMediaFiles _mediaFiles = mediaFiles ?? DiskSyncMediaFiles();
+
+  void _recovered(String path) {
+    _logger.warn(.reCipher, payload: {'path': path, 'recovered': true});
+  }
+
+  static bool _damaged(Object error) =>
+      error is CryptoError &&
+      (error.kind == .invalidFrame || error.kind == .authFailed);
 
   Map<String, Object?> _backendPayload() => {
     'backend': backend.displayName,
@@ -70,13 +99,23 @@ class CloudReCipher {
     SyncOperation operation, {
     required SyncCipher from,
     required SyncCipher to,
+    SyncKeyfile? candidate,
+    CloudState? expected,
+    Set<String> configured = const {},
     ReCipherProgress? onProgress,
   }) {
     operation.checkActive();
     return IncrementalSyncEngine.runExclusive(
       () => RemoteLease.protect(backend, () async {
         try {
-          return await _run(from: from, to: to, onProgress: onProgress);
+          return await _run(
+            from: from,
+            to: to,
+            candidate: candidate,
+            expected: expected,
+            configured: configured,
+            onProgress: onProgress,
+          );
         } catch (error) {
           _logger.error(
             .syncEnd,
@@ -96,6 +135,9 @@ class CloudReCipher {
   Future<ReCipherReport?> _run({
     required SyncCipher from,
     required SyncCipher to,
+    SyncKeyfile? candidate,
+    CloudState? expected,
+    Set<String> configured = const {},
     ReCipherProgress? onProgress,
   }) async {
     if (!from.encrypted && !to.encrypted) return null;
@@ -111,30 +153,122 @@ class CloudReCipher {
       },
     );
 
-    final mfBytes = await backend.readObject(SyncKeys.manifestPath);
-    if (mfBytes == null) {
-      _logger.info(
-        .syncEnd,
-        reason: .remoteMissing,
-        payload: {..._backendPayload(), 'direction': 're-cipher'},
+    final cipher = to.encrypted ? to : from;
+    final dek = cipher.aesKey!;
+    final keyId = await SyncKeyManager.keyId(dek);
+    final id = backend.persistentBackendId;
+    CloudState state;
+    SyncManifest manifest;
+    Uint8List baseline;
+    final used = <String>{};
+    final optionalMissing = <String>{};
+    var cleanupIncomplete = false;
+    String? operationId;
+    while (true) {
+      _check();
+      // A new enable candidate is still private. Compare the observation
+      // against the installed key before using the candidate for conversion.
+      final initial = operationId == null ? expected : null;
+      state = await CloudStateClassifier.read(
+        backend,
+        cipher: initial == null ? cipher : null,
       );
-      return null;
-    }
-    final mfDecoded = await from.decode(mfBytes);
-    if (mfDecoded is! Map<String, dynamic>) {
-      throw SyncException(l10n.sync.errManifestReCipher);
-    }
-    var manifest = SyncManifest.fromJson(mfDecoded);
-    var baseline = mfBytes;
-    if (manifest.version < SyncManifest.currentVersion) {
-      manifest = manifest.copyForUpdate();
-      baseline = await _commitManifest(
-        manifest,
+      initial?.requireUnchanged(state);
+      final kind = to.encrypted
+          ? switch (state.kind) {
+              CloudKind.legacy || CloudKind.upgrade => CloudKind.upgrade,
+              CloudKind.plain ||
+              CloudKind.downgrade ||
+              CloudKind.ambiguous ||
+              CloudKind.enable ||
+              CloudKind.empty => CloudKind.enable,
+              _ => throw SyncException(state.message),
+            }
+          : switch (state.kind) {
+              CloudKind.encrypted ||
+              CloudKind.ambiguous ||
+              CloudKind.disable ||
+              CloudKind.empty => CloudKind.disable,
+              _ => throw SyncException(state.message),
+            };
+      manifest = state.manifest?.copyForUpdate() ?? SyncManifest.empty();
+      final op = operationId ??= state.opId ?? uuidV7();
+      if (state.opId != null && state.opId != op) {
+        throw SyncException(l10n.sync.errManifestRace);
+      }
+      if (to.encrypted) {
+        final envelope = state.envelope;
+        if (envelope?.keyId != keyId ||
+            candidate != null && kind == CloudKind.upgrade) {
+          if (kind == CloudKind.enable && envelope?.keyId != null) {
+            throw SyncKeyConflictException(l10n.sync.errKeyConflict);
+          }
+          final upgraded =
+              candidate ?? SyncKeyManager.localEnvelope(keyId, legacy: state);
+          if (upgraded == null || upgraded.keyId != keyId) {
+            throw SyncException(l10n.sync.errKeyfileNoLocalCache);
+          }
+          if (!listEquals(
+            await backend.readObject(SyncKeys.manifestPath),
+            state.baseline,
+          )) {
+            continue;
+          }
+          _check();
+          if (state.keys == null) {
+            if (!await claimRemoteKeyfile(backend, upgraded)) {
+              throw SyncKeyConflictException(l10n.sync.errKeyConflict);
+            }
+          } else {
+            await replaceKeys(backend, state.keys, upgraded.toBytes());
+          }
+          if (candidate != null && kind == CloudKind.enable) {
+            await SyncKeyManager.installKey(
+              dek: dek,
+              keyfile: upgraded,
+              backendId: id,
+              configured: configured,
+            );
+          } else {
+            SyncKeyManager.cacheKeyfile(upgraded);
+          }
+          if (id != null) SyncKeyManager.clearPendingUpload(id);
+        }
+      }
+      if (state.opId != null) {
+        baseline = state.baseline!;
+        break;
+      }
+      final sealed = await cipher.encode(CloudStateClassifier.statePath, {
+        'kind': kind.name,
+        'opId': op,
+        'inner': manifest.toJson()['entries'],
+        if (manifest.extra.isNotEmpty) 'extra': manifest.extra,
+      });
+      baseline = utf8.encode(
+        jsonEncode({
+          'version': 5,
+          'state': {'kind': kind.name, 'opId': op},
+          'sealed': base64Encode(sealed),
+        }),
+      );
+      if (!listEquals(
+        await backend.readObject(SyncKeys.manifestPath),
+        state.baseline,
+      )) {
+        continue;
+      }
+      _check();
+      await backend.writeObject(SyncKeys.manifestPath, baseline);
+      if (!listEquals(
+        await backend.readObject(SyncKeys.manifestPath),
         baseline,
-        SyncCipher.isCipherText(mfBytes) ? from : SyncCipher.plaintext,
-      );
+      )) {
+        continue;
+      }
+      break;
     }
-
+    _check();
     final diaryIds = <String>[];
     final categoryIds = <String>[];
     final tagIds = <String>[];
@@ -154,9 +288,9 @@ class CloudReCipher {
         mediaInfoIds.add(entry.key.substring(SyncKeys.mediaInfoPrefix.length));
       }
     }
-    final mediaRefs = manifest.referencedMedia();
+    final confirmedMedia = manifest.referencedMedia();
+    final mediaRefs = {...confirmedMedia};
 
-    int diaryCount = 0;
     int mediaCount = 0;
     int failed = 0;
 
@@ -170,54 +304,48 @@ class CloudReCipher {
     void emitProgress(String label) => onProgress?.call(done, total, label);
     emitProgress(l10n.sync.stepPrepare);
 
+    bool skipAmbiguous(String path) {
+      if (!ambiguousObjectPath(path)) return false;
+      cleanupIncomplete = true;
+      _logger.warn(
+        .reCipher,
+        payload: {'path': path, 'detail': l10n.sync.cloudCleanup},
+      );
+      return true;
+    }
+
     Future<bool?> reEncodeJson(
       String path, {
-      bool requireObject = false,
+      bool optional = false,
       void Function(Map<String, dynamic> decoded)? onDecoded,
     }) async {
+      _check();
+      used.add(path);
+      if (skipAmbiguous(path)) return null;
       final bytes = await backend.readObject(path);
-      if (bytes == null) return requireObject ? false : null;
-      if (_alreadyConverted(SyncCipher.isCipherText(bytes), from, to)) {
-        final converted = await to.decode(bytes);
-        if (converted is Map<String, dynamic>) onDecoded?.call(converted);
+      if (bytes == null) {
+        if (!optional) return false;
+        optionalMissing.add(path);
         return null;
       }
-      final Object? decoded;
-      try {
-        decoded = await from.decode(bytes);
-      } on SyncException {
-        await to.decode(bytes);
-        return null;
-      }
+      // Legacy clouds can contain plaintext after an interrupted toggle. V1
+      // provides no way to distinguish these objects from original user data.
+      final plain = await CloudStateClassifier.source(cipher, path, bytes);
+      final decoded = jsonDecode(utf8.decode(plain));
       if (decoded is! Map<String, dynamic>) {
         _logger.warn(.reCipher, reason: .decodeFailed, payload: {'path': path});
         return false;
       }
-      await backend.writeObject(path, await to.encode(decoded));
       onDecoded?.call(decoded);
-      return true;
-    }
-
-    for (final id in diaryIds) {
-      try {
-        final ok = await reEncodeJson(
-          SyncKeys.diaryObjectPath(id),
-          onDecoded: (json) => _collectMediaRefs(json, mediaRefs),
-        );
-        if (ok == true) {
-          diaryCount++;
-        } else if (ok == false) {
-          failed++;
-        }
-      } catch (e) {
-        failed++;
-        _logger.error(
-          .reCipher,
-          payload: {'diaryId': id, 'detail': e.toString()},
-        );
+      if (to.encrypted
+          ? SyncCipher.isV2(bytes)
+          : !SyncCipher.isCipherText(bytes)) {
+        return null;
       }
-      done++;
-      emitProgress(l10n.sync.stepDiary(id: id));
+      final encoded = await to.encryptBytes(path, plain);
+      _check();
+      await backend.writeObject(path, encoded);
+      return true;
     }
 
     Future<int> reEncodeObjects(
@@ -225,14 +353,17 @@ class CloudReCipher {
       String Function(String) objectPath,
       String idKey,
       String Function(String) label, {
-      bool requireObject = false,
+      bool optional = false,
+      void Function(Map<String, dynamic> decoded)? onDecoded,
     }) async {
       var converted = 0;
       for (final id in ids) {
+        _check();
         try {
           final ok = await reEncodeJson(
             objectPath(id),
-            requireObject: requireObject,
+            optional: optional,
+            onDecoded: onDecoded,
           );
           if (ok == true) {
             converted++;
@@ -252,6 +383,13 @@ class CloudReCipher {
       return converted;
     }
 
+    final diaryCount = await reEncodeObjects(
+      diaryIds,
+      SyncKeys.diaryObjectPath,
+      'diaryId',
+      (id) => l10n.sync.stepDiary(id: id),
+      onDecoded: (json) => _collectMediaRefs(json, mediaRefs),
+    );
     final categoryCount = await reEncodeObjects(
       categoryIds,
       SyncKeys.categoryObjectPath,
@@ -263,7 +401,6 @@ class CloudReCipher {
       SyncKeys.tagObjectPath,
       'tagId',
       (id) => l10n.sync.stepTag(id: id),
-      requireObject: true,
     );
     final placeCount = await reEncodeObjects(
       placeIds,
@@ -271,46 +408,110 @@ class CloudReCipher {
       'placeId',
       (id) => l10n.sync.stepPlace(id: id),
     );
-
-    for (final id in mediaInfoIds) {
-      try {
-        final ok = await reEncodeJson(SyncKeys.mediaInfoObjectPath(id));
-        if (ok == false) {
-          failed++;
-        }
-      } catch (e) {
-        failed++;
-        _logger.error(
-          .reCipher,
-          payload: {'mediaFileName': id, 'detail': e.toString()},
-        );
-      }
-      done++;
-      emitProgress(l10n.sync.stepMediaInfo(id: id));
-    }
+    await reEncodeObjects(
+      mediaInfoIds,
+      SyncKeys.mediaInfoObjectPath,
+      'mediaFileName',
+      (id) => l10n.sync.stepMediaInfo(id: id),
+      // Legacy audio metadata is optional; old clouds can reference a missing
+      // sidecar while the diary and recording are intact.
+      optional: true,
+    );
 
     total += mediaRefs.length;
-    for (final ref in mediaRefs) {
-      try {
-        final path = SyncKeys.mediaObjectPathFromRef(ref);
-        final rewritten = backend.supportsFileObjects
-            ? await _reEncryptMediaByFile(path, from, to)
-            : await _reEncryptMediaByBytes(path, from, to);
-        if (!rewritten) {
-          done++;
-          continue;
+    await runPooled(
+      mediaRefs.toList(),
+      IncrementalSyncEngine.resolveConcurrency(),
+      (ref) async {
+        _check();
+        try {
+          final path = SyncKeys.mediaObjectPathFromRef(ref);
+          _check();
+          used.add(path);
+          if (skipAmbiguous(path)) {
+            done++;
+            emitProgress(l10n.sync.stepMedia(ref: ref));
+            return;
+          }
+          final rewritten = backend.supportsFileObjects
+              ? await _reEncryptMediaByFile(ref, cipher, to)
+              : await _reEncryptMediaByBytes(ref, cipher, to);
+          if (rewritten == null) {
+            if (!confirmedMedia.contains(ref)) {
+              optionalMissing.add(path);
+            } else if (await _recoverMissingMedia(ref, to)) {
+              mediaCount++;
+            }
+          } else if (rewritten) {
+            mediaCount++;
+          }
+        } catch (e) {
+          failed++;
+          _logger.error(
+            .reCipher,
+            payload: {'ref': ref, 'detail': e.toString()},
+          );
         }
-        mediaCount++;
-      } catch (e) {
-        failed++;
-        _logger.error(.reCipher, payload: {'ref': ref, 'detail': e.toString()});
-      }
-      done++;
-      emitProgress(l10n.sync.stepMedia(ref: ref));
-    }
+        done++;
+        emitProgress(l10n.sync.stepMedia(ref: ref));
+      },
+    );
 
     emitProgress(l10n.sync.stepManifest);
-    await _commitManifest(manifest, baseline, to);
+    _check();
+    if (failed == 0) {
+      if (to.encrypted && backend is IRemoteSyncBackend) {
+        try {
+          final all = (await (backend as IRemoteSyncBackend).listObjects())
+              .toSet();
+          final live = manifest.entries.values
+              .where((entry) => !entry.deleted)
+              .length;
+          final orphans = all.difference(used).where(deletableAppObject);
+          if (!all.containsAll({
+                ...used.difference(optionalMissing),
+                SyncKeys.keysPath,
+                SyncKeys.manifestPath,
+              }) ||
+              optionalMissing.any(all.contains) ||
+              diaryIds.length +
+                      categoryIds.length +
+                      tagIds.length +
+                      placeIds.length +
+                      mediaInfoIds.length !=
+                  live ||
+              live == 0 && orphans.isNotEmpty) {
+            throw SyncException(l10n.sync.cloudCleanup);
+          }
+          if (!listEquals(
+            await backend.readObject(SyncKeys.manifestPath),
+            baseline,
+          )) {
+            throw SyncException(l10n.sync.errManifestRace);
+          }
+          for (final path in orphans) {
+            _check();
+            await backend.deleteObject(path);
+          }
+        } catch (e) {
+          cleanupIncomplete = true;
+          _logger.warn(.reCipher, payload: {'detail': e.toString()});
+        }
+      }
+      _check();
+      final committed = await _commitManifest(manifest, baseline, to);
+      if (!to.encrypted) {
+        if (!listEquals(
+          await backend.readObject(SyncKeys.manifestPath),
+          committed,
+        )) {
+          throw SyncException(l10n.sync.errManifestRace);
+        }
+        _check();
+        await replaceKeys(backend, state.keys, SyncKeyfile.sentinel);
+        await SyncKeyManager.clearDek();
+      }
+    }
 
     sw.stop();
     _logger.info(
@@ -336,6 +537,7 @@ class CloudReCipher {
       mediaCount: mediaCount,
       failed: failed,
       elapsed: sw.elapsed,
+      cleanupIncomplete: cleanupIncomplete,
     );
   }
 
@@ -348,18 +550,22 @@ class CloudReCipher {
         'recipher:${MoodiaryKVs.syncDeviceId.get() ?? ''}:'
         '${DateTime.now().microsecondsSinceEpoch}:${_seq++}';
     final updated = manifest.withWriteToken(token);
-    final newMfBytes = await cipher.encode(updated.toJson());
+    final newMfBytes = await cipher.encode(
+      SyncKeys.manifestPath,
+      updated.toJson(),
+    );
     if (!listEquals(
       await backend.readObject(SyncKeys.manifestPath),
       baseline,
     )) {
       throw SyncException(l10n.sync.errManifestRace, kind: .manifestRace);
     }
+    _check();
     await backend.writeObject(SyncKeys.manifestPath, newMfBytes);
     final verifyBytes = await backend.readObject(SyncKeys.manifestPath);
     final verifyDecoded = verifyBytes == null
         ? null
-        : await cipher.decode(verifyBytes);
+        : await cipher.decode(SyncKeys.manifestPath, verifyBytes);
     final verifyToken = verifyDecoded is Map<String, dynamic>
         ? SyncManifest.fromJson(verifyDecoded).writeToken
         : null;
@@ -369,31 +575,134 @@ class CloudReCipher {
     return newMfBytes;
   }
 
-  Future<bool> _reEncryptMediaByFile(
-    String path,
-    SyncCipher from,
+  // Only the one-shot V1 decryption stage needs exclusive access for large inputs.
+  final _decoders = <Future<void>>{};
+  Future<void>? _largeDecoder;
+  Future<void> _decryptLegacy(File src, File output, SyncCipher cipher) async {
+    final large = await src.length() > 32 * 1024 * 1024;
+    final done = Completer<void>();
+    final previous = large ? Future.wait(_decoders.toList()) : _largeDecoder;
+    if (large) _largeDecoder = done.future;
+    _decoders.add(done.future);
+    try {
+      if (previous != null) await previous;
+      _check();
+      await Aes.decryptFile(
+        key: cipher.aesKey!,
+        inPath: src.path,
+        outPath: output.path,
+        skipPrefix: SyncCipher.magic.length,
+      );
+    } finally {
+      done.complete();
+      _decoders.remove(done.future);
+      if (_largeDecoder == done.future) _largeDecoder = null;
+    }
+  }
+
+  Future<bool> _recoverMedia(
+    String ref,
+    SyncCipher to, {
+    File? out,
+    int? plainLength,
+  }) async {
+    final path = SyncKeys.mediaObjectPathFromRef(ref);
+    final parts = ref.split('/');
+    if (parts.length != 2 ||
+        !MediaType.values.any((type) => type.value == parts.first) ||
+        parts.last.isEmpty ||
+        parts.last == '.' ||
+        parts.last == '..' ||
+        !await _mediaFiles.exists(parts.first, parts.last)) {
+      if (plainLength != null) return false;
+      throw SyncException(l10n.sync.errDecryptFailed);
+    }
+    final [type, name] = parts;
+    final local = _mediaFiles.realPath(type, name);
+    if (plainLength != null &&
+        local != null &&
+        await File(local).length() == plainLength) {
+      return false;
+    }
+    if (local != null && out != null) {
+      if (to.encrypted) await to.encryptFileTo(path, local, out.path);
+      _check();
+      await backend.writeObjectFile(path, to.encrypted ? out.path : local);
+    } else {
+      final bytes = await _mediaFiles.read(type, name);
+      if (bytes.length == plainLength) return false;
+      final encoded = await to.encryptBytes(path, bytes);
+      _check();
+      await backend.writeObject(path, encoded);
+    }
+    _recovered(path);
+    return true;
+  }
+
+  Future<bool> _recoverMissingMedia(String ref, SyncCipher to) async {
+    final out = await _tempFile('rc-out');
+    try {
+      return await _recoverMedia(
+        ref,
+        to,
+        out: backend.supportsFileObjects ? out : null,
+      );
+    } finally {
+      try {
+        await out.delete();
+      } catch (_) {}
+    }
+  }
+
+  // Only attachments may legitimately be empty; any other empty object is an
+  // interrupted upload.
+  static bool _emptyMedia(String ref, Uint8List head) =>
+      head.isEmpty && !ref.startsWith('${MediaType.file.value}/');
+
+  Future<bool?> _reEncryptMediaByFile(
+    String ref,
+    SyncCipher cipher,
     SyncCipher to,
   ) async {
+    final path = SyncKeys.mediaObjectPathFromRef(ref);
     final src = await _tempFile('rc-src');
     final plain = await _tempFile('rc-plain');
     final out = await _tempFile('rc-out');
     try {
-      if (!await backend.readObjectToFile(path, src.path)) return false;
-      if (_alreadyConverted(
-        await SyncCipher.isCipherFile(src.path),
-        from,
-        to,
-      )) {
-        return false;
+      if (!await backend.readObjectToFile(path, src.path)) return null;
+      final head = await SyncCipher.head(src.path);
+      if (_emptyMedia(ref, head)) {
+        return await _recoverMedia(ref, to, out: out);
       }
-      try {
-        await from.decryptFileTo(src.path, plain.path);
-      } on SyncException {
-        await to.decryptFileTo(src.path, plain.path);
-        return false;
+      if (SyncCipher.isCipherText(head)) {
+        try {
+          if (SyncCipher.isV1(head)) {
+            await _decryptLegacy(src, plain, cipher);
+          } else {
+            await cipher.decryptFileTo(path, src.path, plain.path);
+            if (to.encrypted) return false;
+          }
+        } catch (error) {
+          if (!_damaged(error)) rethrow;
+          return await _recoverMedia(ref, to, out: out);
+        }
+      } else {
+        final repaired = await _recoverMedia(
+          ref,
+          to,
+          out: out,
+          plainLength: await src.length(),
+        );
+        if (repaired || !to.encrypted) return repaired;
+        await src.rename(plain.path);
       }
-      await to.encryptFileTo(plain.path, out.path);
-      await backend.writeObjectFile(path, out.path);
+      if (await src.exists()) await src.delete();
+      if (to.encrypted) {
+        await to.encryptFileTo(path, plain.path, out.path);
+        await plain.delete();
+      }
+      _check();
+      await backend.writeObjectFile(path, to.encrypted ? out.path : plain.path);
       return true;
     } finally {
       for (final f in [src, plain, out]) {
@@ -404,32 +713,32 @@ class CloudReCipher {
     }
   }
 
-  Future<bool> _reEncryptMediaByBytes(
-    String path,
-    SyncCipher from,
+  Future<bool?> _reEncryptMediaByBytes(
+    String ref,
+    SyncCipher cipher,
     SyncCipher to,
   ) async {
+    final path = SyncKeys.mediaObjectPathFromRef(ref);
     final bytes = await backend.readObject(path);
-    if (bytes == null) return false;
-    if (_alreadyConverted(SyncCipher.isCipherText(bytes), from, to)) {
-      return false;
+    if (bytes == null) return null;
+    if (_emptyMedia(ref, bytes)) return _recoverMedia(ref, to);
+    if (!SyncCipher.isCipherText(bytes)) {
+      final repaired = await _recoverMedia(ref, to, plainLength: bytes.length);
+      if (repaired || !to.encrypted) return repaired;
     }
     final Uint8List plain;
     try {
-      plain = await from.decryptBytes(bytes);
-    } on SyncException {
-      await to.decryptBytes(bytes);
-      return false;
+      plain = await CloudStateClassifier.source(cipher, path, bytes);
+    } catch (error) {
+      if (!_damaged(error)) rethrow;
+      return _recoverMedia(ref, to);
     }
-    await backend.writeObject(path, await to.encryptBytes(plain));
+    if (to.encrypted && SyncCipher.isV2(bytes)) return false;
+    final encoded = await to.encryptBytes(path, plain);
+    _check();
+    await backend.writeObject(path, encoded);
     return true;
   }
-
-  static bool _alreadyConverted(
-    bool isCipher,
-    SyncCipher from,
-    SyncCipher to,
-  ) => from.encrypted != to.encrypted && isCipher == to.encrypted;
 
   Future<File> _tempFile(String tag) async {
     final dir = Directory(

@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_storage/moodiary_storage.dart';
+import 'package:moodiary_storage/testing.dart';
 import 'package:moodiary_sync/src/application/sync_controller.dart';
 import 'package:moodiary_sync/src/application/sync_runner.dart';
 import 'package:moodiary_sync/src/data/model/manifest.dart';
@@ -17,6 +19,21 @@ void main() {
   });
   tearDown(tearDownSyncEnv);
 
+  test('unavailable or corrupt credentials prevent collection and retry on the next read', () async {
+    final storage = SecureKVStore.instance as MemorySecureKVStorage;
+    final key = MoodiarySecureKVs.webDavOption.name;
+    storage.failingReads.add(key);
+    final options = env.container.read(syncSecureOptionsProvider(.webdav));
+    expect((await options.read()).status, OptionStatus.failed);
+    expect(await env.configuredBackends(), contains('!'));
+    storage.failingReads.clear();
+    storage.data[key] = 'invalid';
+    expect((await options.read()).status, OptionStatus.corrupt);
+    storage.data.remove(key);
+    expect((await options.read()).status, OptionStatus.unset);
+    storage.data[key] = '["https://example.com", "a", "p"]';
+    expect((await options.read()).status, OptionStatus.valid);
+  });
   group('configuredCloudBackendIds', () {
     test('is empty when nothing is configured', () async {
       expect(await env.configuredBackends(), isEmpty);
@@ -24,9 +41,12 @@ void main() {
 
     test('reflects each configured backend', () async {
       await env.configureBackend(.webdav);
-      expect(await env.configuredBackends(), {'webdav'});
+      expect((await env.configuredBackends()).single, startsWith('webdav:'));
       await env.configureBackend(.s3);
-      expect(await env.configuredBackends(), {'webdav', 's3'});
+      expect(
+        await env.configuredBackends(),
+        unorderedEquals([startsWith('webdav:'), startsWith('s3:')]),
+      );
     });
   });
 
@@ -73,7 +93,7 @@ void main() {
     },
   );
   test(
-    'changing buckets rebuilds S3 and schedules the keyfile again',
+    'changing buckets rebuilds S3 and does not schedule a password change',
     () async {
       await env.configureBackend(.s3);
       final settings = env.container.read(
@@ -108,13 +128,7 @@ void main() {
       expect(await current.isReady(), isTrue);
       expect((await old.savedOptions())[4], 'bucket');
       expect((await current.savedOptions())[4], 'new-bucket');
-      expect(SyncKeyManager.pendingUploadBackends(), contains('s3'));
-      final newBucket = FakeRemoteBackend(backendId: 's3');
-      await SyncKeyManager.uploadPendingKeyfile(newBucket);
-      expect(
-        newBucket.objects[SyncKeys.keysPath],
-        orderedEquals(keyfile.toBytes()),
-      );
+      expect(current.persistentBackendId, isNot(old.persistentBackendId));
       expect(SyncKeyManager.pendingUploadBackends(), isEmpty);
     },
   );
