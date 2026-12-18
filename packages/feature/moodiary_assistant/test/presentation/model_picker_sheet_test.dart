@@ -164,4 +164,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(choice?.modelId, 'a');
   });
+
+  testWidgets('预设供应商尚未下载目录时，不误标“目录中已无此模型”', (tester) async {
+    final preset = LlmProvider.create(
+      name: 'Anthropic Claude',
+      presetId: 'anthropic',
+      type: AssistantProviderType.openaiCompletions,
+      baseUrl: 'https://api.anthropic.com/v1',
+      defaultModel: 'claude-sonnet-4-5',
+      sortOrder: 0,
+    );
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MuiTestApp(
+          locale: const Locale('zh'),
+          home: MScaffold(
+            body: Builder(
+              builder: (context) => MButton(
+                variant: .plain,
+                label: 'open',
+                onPressed: () async {
+                  choice = await showGlobalModelPicker(
+                    context,
+                    groups: [
+                      (provider: preset, options: const [], hasKey: true),
+                    ],
+                    providerId: preset.id,
+                    modelId: 'claude-sonnet-4-5',
+                    level: null,
+                    catalogUpdatedAt: 0,
+                    onDownloadCatalog: () async => const [],
+                    onManageProviders: () {},
+                    onFillKey: (_) {},
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('claude-sonnet-4-5'), findsOneWidget);
+    expect(find.text('目录中已无此模型'), findsNothing);
+  });
 }

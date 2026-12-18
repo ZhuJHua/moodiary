@@ -1,14 +1,18 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_assistant/src/assistant_providers.dart';
 import 'package:moodiary_assistant/src/presentation/provider_logo.dart';
+import 'package:moodiary_components/desktop.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
+
+part 'desktop_assistant_provider_list_page.dart';
 
 class AssistantProviderListPage extends ConsumerStatefulWidget {
   const AssistantProviderListPage({super.key});

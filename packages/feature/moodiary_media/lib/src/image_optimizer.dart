@@ -4,6 +4,7 @@ import 'package:fast_image/fast_image.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
+import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 
 class ImageOptimizer {
@@ -14,6 +15,7 @@ class ImageOptimizer {
   static Future<ImageOptimizeReport> run({
     required DiaryRepository repo,
     required IHeifDecoder decoder,
+    Future<void> Function(Diary)? onWritten,
     void Function(int done, int total)? onProgress,
   }) => runMediaExclusive(() async {
     final heicDiaries = await repo.getDiariesReferencingMedia(
@@ -31,6 +33,7 @@ class ImageOptimizer {
 
     var converted = 0;
     var failed = 0;
+    final originals = <String>{};
     for (final diary in heicDiaries) {
       final renamed = <String, String>{};
       for (final old in diary.imageName.where(_isHeif)) {
@@ -46,16 +49,19 @@ class ImageOptimizer {
       if (renamed.isEmpty) continue;
       var content = diary.content;
       renamed.forEach((old, next) => content = content.replaceAll(old, next));
-      await repo.updateADiary(
-        newDiary: withDerivedMedia(touched(diary.copyWith(content: content))),
+      final updated = withDerivedMedia(
+        touched(diary.copyWith(content: content)),
       );
-      for (final old in renamed.keys) {
-        final file = File(AppFiles.getRealPath('image', old));
-        if (await file.exists()) await file.delete();
-      }
+      await repo.updateADiary(newDiary: updated);
+      await onWritten?.call(updated);
+      originals.addAll(renamed.keys);
     }
 
     final images = (await repo.collectReferencedMedia()).images;
+    for (final old in originals.difference(images)) {
+      final file = File(AppFiles.getRealPath('image', old));
+      if (await file.exists()) await file.delete();
+    }
     for (final name in images) {
       final path = AppFiles.getRealPath('image', name);
       if (await File(path).exists()) await FastImageDerivatives.warm(path);

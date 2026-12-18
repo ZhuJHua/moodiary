@@ -12,6 +12,7 @@ export 'src/presentation/reminder_edit_sheet.dart';
 export 'src/presentation/reminder_labels.dart';
 export 'src/presentation/reminder_navigation.dart';
 export 'src/presentation/reminder_page.dart';
+export 'src/presentation/reminder_permission.dart';
 
 List<RouteBase> reminderRoutes() => [
   moodiaryRoute(

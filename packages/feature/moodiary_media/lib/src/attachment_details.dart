@@ -71,6 +71,23 @@ Future<File> stageAttachmentCopy(
       await entry.delete(recursive: true);
     }
   }
+  return _copyIntoTemp(cache, source, displayName, prefix);
+}
+
+// External applications retain their own working copies. Only the startup
+// cache sweep may reclaim them, never another launch in this session.
+Future<File> stageExternalAttachment(
+  Directory cache,
+  File source,
+  String displayName,
+) => _copyIntoTemp(cache, source, displayName, AppFiles.externalOpenPrefix);
+
+Future<File> _copyIntoTemp(
+  Directory cache,
+  File source,
+  String displayName,
+  String prefix,
+) async {
   final directory = await cache.createTemp(prefix);
   try {
     final name = attachmentShareName(displayName, path.basename(source.path));

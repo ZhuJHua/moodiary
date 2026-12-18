@@ -21,6 +21,20 @@ class ProviderLogo extends StatelessWidget {
       ),
     );
     final url = logoUrl;
+    if (context.theme.density.mode == .pointer && size <= 20) {
+      return SizedBox.square(
+        dimension: size,
+        child: url == null || url.isEmpty
+            ? const Icon(LucideIcons.monitor, size: 16)
+            : CachedImage(
+                url: url,
+                fit: .contain,
+                svgColor: scheme.text,
+                placeholder: fallback,
+                errorWidget: fallback,
+              ),
+      );
+    }
     return SizedBox(
       width: size,
       height: size,

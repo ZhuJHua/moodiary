@@ -12,3 +12,7 @@ export 'src/service/mcp_startup.dart';
 List<RouteBase> mcpRoutes() => [
   moodiaryRoute(path: McpRoute.path, builder: (_, _) => const McpPage()),
 ];
+
+List<RouteBase> desktopMcpRoutes() => [
+  moodiaryRoute(path: McpRoute.path, builder: (_, _) => const DesktopMcpPage()),
+];
