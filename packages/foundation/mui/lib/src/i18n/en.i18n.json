@@ -49,5 +49,7 @@
   "previousPage": "Previous page",
   "dialogLabel": "Dialog",
   "modalBarrierDismissLabel": "Dismiss",
-  "bottomSheetLabel": "Bottom sheet"
+  "bottomSheetLabel": "Bottom sheet",
+  "pinCode": "${count: int}-digit PIN",
+  "resizePane": "Resize pane"
 }

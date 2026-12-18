@@ -16,6 +16,8 @@ class _CenteredSheetRoute<T> extends RawDialogRoute<T> {
     required this.style,
     required WidgetBuilder builder,
     required double width,
+    required double? height,
+    required EdgeInsets? dialogInsets,
   }) : super(
          requestFocus: true,
          traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
@@ -41,7 +43,11 @@ class _CenteredSheetRoute<T> extends RawDialogRoute<T> {
          pageBuilder: (context, _, _) => themes.wrap(
            MPredictiveBack(
              child: ModalDialogShell(
-               constraints: BoxConstraints.tightFor(width: width),
+               constraints: BoxConstraints.tightFor(
+                 width: width,
+                 height: height,
+               ),
+               margin: dialogInsets,
                semanticLabel: labels.dialogLabel,
                disableAnimations: style == AnimationStyle.noAnimation,
                child: Builder(builder: builder),

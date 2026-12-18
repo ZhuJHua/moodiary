@@ -233,5 +233,39 @@ void main() {
         );
       }
     });
+
+    testWidgets(
+      'fitWidth scales 53 weeks into a 650px desktop container without overflow',
+      (tester) async {
+        await tester.pumpWidget(
+          MuiTestApp(
+            home: MScaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 650,
+                  child: MHeatmap(
+                    startDate: DateTime(2026, 1, 1),
+                    endDate: DateTime(2026, 12, 31),
+                    weeks: 53,
+                    fitWidth: true,
+                    monthLabel: (m) => 'm${m.month}',
+                    semanticsLabel: 'year',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final scrollable = tester.widget<Scrollable>(
+          find.descendant(
+            of: find.byType(MHeatmap),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        expect(scrollable.controller!.position.maxScrollExtent, 0);
+        expect(tester.getSize(_grid).width, closeTo(650, 0.01));
+      },
+    );
   });
 }

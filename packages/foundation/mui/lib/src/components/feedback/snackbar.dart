@@ -55,17 +55,24 @@ final class _SnackbarSlot {
 class _MSnackbarHostState extends State<MSnackbarHost> {
   final _portal = OverlayPortalController();
   final _pending = Queue<_SnackbarSlot>();
-  _ToastSlot? _toast;
+  final _toasts = Queue<_ToastSlot>();
   _SnackbarSlot? _snackbar;
 
   void showToast(_ToastSlot toast) {
-    _toast = toast;
+    final limit =
+        context.theme.density.mode == .pointer &&
+            MWindowClass.of(context) != MWindowClass.compact
+        ? 3
+        : 1;
+    while (_toasts.length >= limit) {
+      _toasts.removeFirst();
+    }
+    _toasts.add(toast);
     _syncPortal();
   }
 
   void removeToast(_ToastSlot toast) {
-    if (_toast != toast) return;
-    _toast = null;
+    if (!_toasts.remove(toast)) return;
     _syncPortal();
   }
 
@@ -141,7 +148,7 @@ class _MSnackbarHostState extends State<MSnackbarHost> {
 
   void _syncPortal() {
     _syncShortcut();
-    if (_toast == null && _snackbar == null) {
+    if (_toasts.isEmpty && _snackbar == null) {
       _portal.hide();
     } else if (_portal.isShowing) {
       setState(() {});
@@ -156,7 +163,7 @@ class _MSnackbarHostState extends State<MSnackbarHost> {
     final viewInsets = MediaQuery.viewInsetsOf(context);
     final viewPadding = MediaQuery.viewPaddingOf(context);
     final compact = MWindowClass.of(context) == MWindowClass.compact;
-    final toast = _toast;
+    final toast = _toasts.lastOrNull;
     final snackbar = _snackbar;
 
     final List<Widget> children;
@@ -208,7 +215,7 @@ class _MSnackbarHostState extends State<MSnackbarHost> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 spacing: 8,
                 children: [
-                  if (toast != null) toast.builder(false),
+                  for (final item in _toasts) item.builder(false),
                   if (snackbar != null) snackbar.builder(),
                 ],
               ),
@@ -252,8 +259,8 @@ abstract final class MSnackbar {
       }
     } else if (host._snackbar != null) {
       host.removeSnackbar(host._snackbar!);
-    } else if (host._toast != null) {
-      host.removeToast(host._toast!);
+    } else if (host._toasts.isNotEmpty) {
+      host.removeToast(host._toasts.last);
     }
   }
 
@@ -782,7 +789,7 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
 
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxWidth: 420,
+        maxWidth: theme.density.mode == .pointer ? 360 : 420,
         minHeight: controlHeight + inset * 2,
       ),
       child: AnimatedBuilder(
@@ -890,13 +897,34 @@ class _SnackbarState extends State<_Snackbar> with TickerProviderStateMixin {
                                     ),
                                     alignment: .center,
                                     padding: const .symmetric(horizontal: 12),
-                                    child: Text(
-                                      action.label,
-                                      style: theme
-                                          .typography
-                                          .labelLarge
-                                          .emphasized
-                                          .text,
+                                    child: Row(
+                                      mainAxisSize: .min,
+                                      spacing: 4,
+                                      children: [
+                                        Text(
+                                          action.label,
+                                          style: theme
+                                              .typography
+                                              .labelLarge
+                                              .emphasized
+                                              .text,
+                                        ),
+                                        if (hosted &&
+                                            theme.density.mode == .pointer)
+                                          Text(
+                                            MKeys.label(
+                                              MKeys.primary(
+                                                LogicalKeyboardKey.keyZ,
+                                                platform: theme.platform,
+                                              ),
+                                              platform: theme.platform,
+                                            ),
+                                            style: theme
+                                                .typography
+                                                .bodySmall
+                                                .textMuted,
+                                          ),
+                                      ],
                                     ),
                                   ),
                                 ),

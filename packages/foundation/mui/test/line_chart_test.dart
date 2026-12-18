@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
@@ -68,6 +69,86 @@ Future<bool> _hasInk(WidgetTester tester, int x, int y) async {
 }
 
 void main() {
+  testWidgets('chart activates only recorded samples by mouse and keyboard', (
+    tester,
+  ) async {
+    final selected = <int>[];
+    await tester.pumpWidget(
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        home: Center(
+          child: SizedBox(
+            width: 300,
+            child: MLineChart(
+              values: const [1, null, 3],
+              yMin: 0,
+              yMax: 4,
+              pointColor: (_, _) => MColors.black,
+              tooltipBuilder: (i, v) => Text('$v'),
+              onPointSelected: selected.add,
+              semanticsLabel: 'trend',
+            ),
+          ),
+        ),
+      ),
+    );
+    final start = tester.getTopLeft(find.byType(MLineChart));
+    await tester.tapAt(start + const Offset(150, 100));
+    await tester.tapAt(start + const Offset(290, 60));
+    expect(selected, [2]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(selected, [2, 0, 2]);
+  });
+
+  testWidgets(
+    'hover anchors a tooltip to the point, skipping missing values and clearing on exit',
+    (tester) async {
+      await tester.pumpWidget(
+        MuiTestApp(
+          density: const MuiDensity.pointer(),
+          home: Center(
+            child: SizedBox(
+              width: 300,
+              child: MLineChart(
+                values: const [1, null, 3],
+                yMin: 0,
+                yMax: 4,
+                pointColor: (_, _) => MColors.black,
+                tooltipBuilder: (i, v) => Text('point $i: $v'),
+                semanticsLabel: 'trend',
+              ),
+            ),
+          ),
+        ),
+      );
+      final mouse = await tester.createGesture(
+        kind: ui.PointerDeviceKind.mouse,
+      );
+      addTearDown(mouse.removePointer);
+      final start = tester.getTopLeft(find.byType(MLineChart));
+      await mouse.addPointer(location: start + const Offset(17, 144));
+      await tester.pumpAndSettle();
+      expect(find.text('point 0: 1.0'), findsOneWidget);
+      final anchor = tester.getTopLeft(find.textContaining('point'));
+      await mouse.moveTo(start + const Offset(25, 100));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.textContaining('point')), anchor);
+      await mouse.moveTo(start + const Offset(150, 100));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('point'), findsNothing);
+      await mouse.moveTo(start + const Offset(290, 60));
+      await tester.pumpAndSettle();
+      expect(find.text('point 2: 3.0'), findsOneWidget);
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('point'), findsNothing);
+    },
+  );
+
   group('MLineChart', () {
     testWidgets(
       'large Y ranges keep both endpoints with bounded tick density',
