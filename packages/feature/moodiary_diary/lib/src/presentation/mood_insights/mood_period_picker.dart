@@ -10,12 +10,14 @@ import 'package:moodiary_logging/moodiary_logging.dart';
 import 'mood_calendar.dart';
 
 class MoodPeriodPicker extends StatefulWidget {
+  final bool popover;
   final MoodInsightsScope scope;
   final DateTime anchor;
   final MoodInsightsRepository repository;
 
   const MoodPeriodPicker({
     super.key,
+    this.popover = false,
     required this.scope,
     required this.anchor,
     required this.repository,
@@ -64,71 +66,95 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
   });
 
   @override
-  Widget build(BuildContext context) => MSheetScaffold<DateTime>(
-    title: switch (widget.scope) {
-      .month => context.l10n.insights.selectMonth,
-      .year => context.l10n.insights.selectYear,
-      .week => context.l10n.insights.selectWeek,
-    },
-    icon: LucideIcons.calendarDays,
-    child: FutureBuilder<Map<DateTime, double?>>(
-      future: _future,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Column(
-            children: [
-              Text(context.l10n.insights.loadError),
-              MButton(
-                variant: .plain,
-                label: context.l10n.insights.retry,
-                onPressed: () => setState(() => _future = _load()),
-              ),
-            ],
-          );
-        }
-        final ready = snapshot.connectionState == .done;
-        final averages = ready ? snapshot.requireData : <DateTime, double?>{};
-        return Padding(
-          padding: const .only(bottom: 8),
-          child: Column(
-            mainAxisSize: .min,
-            children: [
-              if (widget.scope != .year) _navigation(context, ready),
-              const SizedBox(height: 8),
-              if (widget.scope == .week)
-                _weeks(context)
-              else
-                GridView.count(
-                  shrinkWrap: true,
-                  primary: false,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: widget.scope == .month ? 4 : 3,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  mainAxisExtent: 68,
-                  children: [
-                    if (widget.scope == .month)
-                      for (var month = 1; month <= 12; month++)
-                        _cell(
-                          context,
-                          DateTime(_month.year, month),
-                          averages,
-                          ready,
-                        )
-                    else
-                      for (
-                        var year = (_earliest ?? _today).year;
-                        year <= _today.year;
-                        year++
-                      )
-                        _cell(context, DateTime(year), averages, ready),
-                  ],
-                ),
-            ],
+  Widget build(BuildContext context) => widget.popover
+      ? ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 320,
+            maxHeight: MediaQuery.sizeOf(context).height * .7,
           ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              mainAxisSize: .min,
+              crossAxisAlignment: .stretch,
+              children: [
+                _content(),
+                MButton(
+                  variant: .tonal,
+                  label: context.l10n.diary.calendarBackToToday,
+                  onPressed: () => Navigator.of(context).pop(_today),
+                ),
+              ],
+            ),
+          ),
+        )
+      : MSheetScaffold<DateTime>(
+          title: switch (widget.scope) {
+            .month => context.l10n.insights.selectMonth,
+            .year => context.l10n.insights.selectYear,
+            .week => context.l10n.insights.selectWeek,
+          },
+          icon: LucideIcons.calendarDays,
+          child: _content(),
         );
-      },
-    ),
+
+  Widget _content() => FutureBuilder<Map<DateTime, double?>>(
+    future: _future,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return Column(
+          children: [
+            Text(context.l10n.insights.loadError),
+            MButton(
+              variant: .plain,
+              label: context.l10n.insights.retry,
+              onPressed: () => setState(() => _future = _load()),
+            ),
+          ],
+        );
+      }
+      final ready = snapshot.connectionState == .done;
+      final averages = ready ? snapshot.requireData : <DateTime, double?>{};
+      return Padding(
+        padding: const .only(bottom: 8),
+        child: Column(
+          mainAxisSize: .min,
+          children: [
+            if (widget.scope != .year) _navigation(context, ready),
+            const SizedBox(height: 8),
+            if (widget.scope == .week)
+              _weeks(context)
+            else
+              GridView.count(
+                shrinkWrap: true,
+                primary: false,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: widget.scope == .month ? 4 : 3,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                mainAxisExtent: 68,
+                children: [
+                  if (widget.scope == .month)
+                    for (var month = 1; month <= 12; month++)
+                      _cell(
+                        context,
+                        DateTime(_month.year, month),
+                        averages,
+                        ready,
+                      )
+                  else
+                    for (
+                      var year = (_earliest ?? _today).year;
+                      year <= _today.year;
+                      year++
+                    )
+                      _cell(context, DateTime(year), averages, ready),
+                ],
+              ),
+          ],
+        ),
+      );
+    },
   );
 
   Widget _navigation(BuildContext context, bool ready) {
@@ -199,9 +225,13 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
           onTap: enabled ? () => Navigator.of(context).pop(date) : null,
           child: Container(
             decoration: MuiShape.decoration(
-              color: selected ? colors.selected : colors.fill,
+              color: selected
+                  ? colors.selected
+                  : widget.popover
+                  ? colors.fillSubtle
+                  : colors.fill,
               borderRadius: radius,
-              side: selected
+              side: selected && !widget.popover
                   ? BorderSide(color: colors.accentText, width: 1.5)
                   : BorderSide.none,
             ),
@@ -278,7 +308,7 @@ class _MoodPeriodPickerState extends State<MoodPeriodPicker> {
             decoration: MuiShape.decoration(
               color: selected ? colors.selected : null,
               borderRadius: radius,
-              side: selected
+              side: selected && !widget.popover
                   ? BorderSide(color: colors.accentText, width: 1.5)
                   : BorderSide.none,
             ),

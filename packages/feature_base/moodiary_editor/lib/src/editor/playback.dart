@@ -23,6 +23,15 @@ class _MediaPlayback extends ChangeNotifier {
       notifyListeners();
       try {
         await controller.prepare();
+        if (!disposed && host._configuration.compactHeader) {
+          final durations = host._configuration.controller?._audioDurations;
+          final duration = controller.progress.value.duration;
+          if (durations != null &&
+              duration > Duration.zero &&
+              durations.value[name] != duration) {
+            durations.value = {...durations.value, name: duration};
+          }
+        }
       } catch (error, stack) {
         _log('audio metadata read failed', error: error, stack: stack);
       }

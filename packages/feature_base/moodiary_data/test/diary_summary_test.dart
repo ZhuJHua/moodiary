@@ -83,6 +83,24 @@ void main() {
   });
 
   test(
+    'place pages exclude recycled entries but deletion counts them',
+    () async {
+      await insertDiary('trash', text: 'recycled', show: false);
+      await insertDiary('other');
+      expect(await repo.referencedPlaceIds(), {'home'});
+      expect(await repo.getDiarySummariesByCategory(placeId: 'home'), isEmpty);
+      await insertDiary('new', text: 'new', time: 50);
+      await insertDiary('old', text: 'old', time: 10);
+      final page = await repo.getDiarySummariesByCategory(
+        placeId: 'home',
+        offset: 1,
+        limit: 1,
+      );
+      expect(page.single.id, 'old');
+    },
+  );
+
+  test(
     'home summaries match full diaries for filters, sorts and pages',
     () async {
       await db

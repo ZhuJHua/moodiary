@@ -264,3 +264,48 @@ final class PlaceFootprintsProvider
 }
 
 String _$placeFootprintsHash() => r'bf348af07d41852d54bf93ab0e44c976194c38bf';
+
+/// Includes recycled diaries, which still prevent deletion.
+
+@ProviderFor(referencedPlaceIds)
+final referencedPlaceIdsProvider = ReferencedPlaceIdsProvider._();
+
+/// Includes recycled diaries, which still prevent deletion.
+
+final class ReferencedPlaceIdsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<Set<String>>,
+          Set<String>,
+          FutureOr<Set<String>>
+        >
+    with $FutureModifier<Set<String>>, $FutureProvider<Set<String>> {
+  /// Includes recycled diaries, which still prevent deletion.
+  ReferencedPlaceIdsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'referencedPlaceIdsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$referencedPlaceIdsHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<Set<String>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<Set<String>> create(Ref ref) {
+    return referencedPlaceIds(ref);
+  }
+}
+
+String _$referencedPlaceIdsHash() =>
+    r'2c644222cf667346ac951b4bc4ffcd5862468648';

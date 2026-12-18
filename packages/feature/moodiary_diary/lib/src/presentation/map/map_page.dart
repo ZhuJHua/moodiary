@@ -19,6 +19,7 @@ import 'map_tile_source.dart';
 import 'map_tiles.dart';
 
 part 'map_page.g.dart';
+part 'desktop_footprint_map.dart';
 
 typedef Footprint = ({Place place, PlaceFootprint stat});
 

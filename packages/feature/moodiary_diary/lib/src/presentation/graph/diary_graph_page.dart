@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:fast_core/graph.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
@@ -13,8 +14,12 @@ import 'package:moodiary_diary/src/presentation/widget/diary_nav.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
+import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'diary_ego_graph_page.dart';
+
+part 'desktop_diary_graph_page.dart';
 part 'diary_graph_page.g.dart';
 
 @riverpod
@@ -143,7 +148,17 @@ class _GraphView extends ConsumerStatefulWidget {
   final DiaryGraphData graph;
   final _GraphLayout layout;
 
-  const _GraphView({required this.graph, required this.layout});
+  final DesktopDiaryGraphPage? desktop;
+  final ValueChanged<String?>? changeCenter;
+  final String? center;
+  const _GraphView({
+    super.key,
+    required this.graph,
+    required this.layout,
+    this.desktop,
+    this.center,
+    this.changeCenter,
+  });
 
   @override
   ConsumerState<_GraphView> createState() => _GraphViewState();
@@ -173,6 +188,9 @@ class _GraphViewState extends ConsumerState<_GraphView> {
   void initState() {
     super.initState();
     _sub = filterGraph(widget.graph);
+    if (widget.desktop != null && !_sub.isEmpty) {
+      _selected = _sub.centerIndex ?? 0;
+    }
   }
 
   @override
@@ -206,6 +224,13 @@ class _GraphViewState extends ConsumerState<_GraphView> {
     );
   }
 
+  void _selectNode(int index) => setState(() => _selected = index);
+  void _filter(String? category, _TimeFilter time) => setState(() {
+    _categoryId = category;
+    _time = time;
+    _invalidate(keepSelection: true);
+  });
+
   void _invalidate({bool relayout = true, bool keepSelection = false}) {
     final selectedId =
         keepSelection && _selected != null && _selected! < _sub.nodeCount
@@ -224,6 +249,9 @@ class _GraphViewState extends ConsumerState<_GraphView> {
       final i = _sub.nodes.indexWhere((n) => n.id == selectedId);
       _selected = i < 0 ? null : i;
     }
+    if (widget.desktop != null && !_sub.isEmpty) {
+      _selected ??= _sub.centerIndex ?? 0;
+    }
     _pendingLayout = relayout;
   }
 
@@ -236,7 +264,9 @@ class _GraphViewState extends ConsumerState<_GraphView> {
       return;
     }
     final springLength = GraphTuning.springLength(_density);
-    final seed = seedByBfs(scene, springLength);
+    final seed = scene.centerIndex == 0
+        ? layoutEgoRadial(scene).positions
+        : seedByBfs(scene, springLength);
     var reused = 0;
     for (var i = 0; i < scene.nodeCount; i++) {
       final p = _memory[scene.nodes[i].id];
@@ -271,7 +301,7 @@ class _GraphViewState extends ConsumerState<_GraphView> {
             frameDelayMs: GraphTuning.frameDelayMs,
             initialAlpha: warm ? GraphTuning.refreshAlpha : 1.0,
             minStep: GraphTuning.minStepRatio,
-            pinnedCount: 0,
+            pinnedCount: scene.centerIndex == 0 ? 1 : 0,
             normalizeScale: true,
           ),
         )
@@ -333,6 +363,7 @@ class _GraphViewState extends ConsumerState<_GraphView> {
     }
     final scene = _scene!;
     final palette = _palette!;
+    if (widget.desktop case final host?) return _desktop(host, scene, palette);
 
     return Column(
       children: [
@@ -496,34 +527,35 @@ class _GraphViewState extends ConsumerState<_GraphView> {
                   mainAxisSize: .min,
                   crossAxisAlignment: .stretch,
                   children: [
-                    _SheetGroup(
-                      label: l10n.diary.rangeAll,
-                      icon: LucideIcons.clock,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final value in _TimeFilter.values)
-                            MChip(
-                              maxLines: 2,
-                              label: switch (value) {
-                                _TimeFilter.all => l10n.diary.rangeAll,
-                                _TimeFilter.last30 => l10n.diary.rangeLast30,
-                                _TimeFilter.thisYear =>
-                                  l10n.diary.rangeThisYear,
-                                _TimeFilter.last365 =>
-                                  l10n.diary.graphTimeLast365,
-                              },
-                              selected: _time == value,
-                              onTap: () {
-                                if (_time != value) {
-                                  apply(() => _time = value, relayout: true);
-                                }
-                              },
-                            ),
-                        ],
+                    if (widget.desktop == null)
+                      _SheetGroup(
+                        label: l10n.diary.rangeAll,
+                        icon: LucideIcons.clock,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final value in _TimeFilter.values)
+                              MChip(
+                                maxLines: 2,
+                                label: switch (value) {
+                                  _TimeFilter.all => l10n.diary.rangeAll,
+                                  _TimeFilter.last30 => l10n.diary.rangeLast30,
+                                  _TimeFilter.thisYear =>
+                                    l10n.diary.rangeThisYear,
+                                  _TimeFilter.last365 =>
+                                    l10n.diary.graphTimeLast365,
+                                },
+                                selected: _time == value,
+                                onTap: () {
+                                  if (_time != value) {
+                                    apply(() => _time = value, relayout: true);
+                                  }
+                                },
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
                     const SizedBox(height: 16),
                     _SheetGroup(
                       label: l10n.diary.graphStyle,

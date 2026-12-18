@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:drift/native.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -149,7 +150,7 @@ Future<void> _pumpUntil(WidgetTester tester, bool Function() ready) async {
 
 Future<GoRouter> _openDiary(
   WidgetTester tester,
-  _TrackingRepository repo,
+  DiaryRepository repo,
   MoodiaryRouteBase route,
 ) async {
   final registry = OpenDiaryRegistry();
@@ -195,6 +196,65 @@ void main() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (_) async => null);
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  });
+
+  testWidgets('editing a retained diary preserves the renamed attachment', (
+    tester,
+  ) async {
+    final db = MoodiaryDatabase.forTesting(
+      NativeDatabase.memory(
+        setup: (raw) => raw.execute('PRAGMA foreign_keys = ON'),
+      ),
+    );
+    addTearDown(db.close);
+    final repo = DiaryRepository(db);
+    addTearDown(repo.dispose);
+    final diary = withDerivedMedia(
+      _diary('existing', 'Original').copyWith(
+        content: jsonEncode({
+          'type': 'doc',
+          'attrs': {'v': 3},
+          'content': [
+            {
+              'type': 'paragraph',
+              'content': [
+                {'type': 'text', 'text': 'Original'},
+              ],
+            },
+            {
+              'type': 'attachment',
+              'attrs': {'src': 'file-1.pdf', 'name': 'Old.pdf', 'size': 1},
+            },
+          ],
+        }),
+      ),
+    );
+    await repo.insertADiary(diary, index: .skip);
+    await _openDiary(tester, repo, DiaryRoute(diaryId: diary.id, edit: true));
+    final registry = ProviderScope.containerOf(
+      tester.element(find.byType(DiaryPage)),
+      listen: false,
+    ).read(openDiaryRegistryProvider);
+    expect(await registry.flushPendingEdits(), isTrue);
+    expect(
+      await repo.renameMedia(
+        .file,
+        'file-1.pdf',
+        'New.pdf',
+        onWritten: registry.reloadMedia,
+      ),
+      1,
+    );
+    await tester.pump();
+    await _body(tester).editorController!.focus();
+    await tester.pump();
+    _type(tester, 'Edited ');
+    await tester.pump();
+    expect(await registry.flushPendingEdits(), isTrue);
+    final saved = (await repo.getDiaryByBusinessId(diary.id))!;
+    expect(saved.contentText, contains('Edited'));
+    expect(saved.content, contains('New.pdf'));
+    expect(saved.content, isNot(contains('Old.pdf')));
   });
 
   testWidgets(

@@ -166,3 +166,10 @@ Future<Map<String, PlaceFootprint>> placeFootprints(Ref ref) async {
   });
   return diaryRepo.placeFootprints();
 }
+
+/// Includes recycled diaries, which still prevent deletion.
+@riverpod
+Future<Set<String>> referencedPlaceIds(Ref ref) async {
+  ref.watch(placeFootprintsProvider.future);
+  return ref.watch(diaryRepositoryProvider).referencedPlaceIds();
+}

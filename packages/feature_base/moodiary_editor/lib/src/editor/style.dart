@@ -51,8 +51,10 @@ ft.TiptapEditorStyle buildEditorStyle({
   String? fontFamily,
   double fontScale = 1,
   bool firstLineIndent = false,
+  bool desktop = false,
 }) {
-  final dark = brightness == Brightness.dark, body = 17 * fontScale;
+  final dark = brightness == Brightness.dark,
+      body = (desktop ? 16 : 17) * fontScale;
   // UIKit's public system-font alias resolves in Flutter; the hidden .SF UI
   // Mono name falls back to a proportional font.
   final mono =
@@ -66,11 +68,12 @@ ft.TiptapEditorStyle buildEditorStyle({
       accentText = palette.accentText,
       outline = palette.divider,
       container = palette.fill,
-      surface = palette.background;
+      surface = palette.background,
+      opaqueContainer = Color.alphaBlend(container, surface);
   final base = _textStyle(
     family: fontFamily,
     size: body,
-    height: 1.65,
+    height: desktop ? 1.5 : 1.65,
     color: textColor,
   ).copyWith(leadingDistribution: TextLeadingDistribution.even);
   return ft.TiptapEditorStyle(
@@ -78,13 +81,16 @@ ft.TiptapEditorStyle buildEditorStyle({
     exactLineHeight: true,
     textRuns: _textRuns,
     taskMinHeight: body * (1.2 + .275),
-    blockGap: (previous, next) => _blockGap(previous, next, body, fontScale),
+    blockGap: (previous, next) =>
+        desktop && previous?.type == 'paragraph' && next?.type == 'paragraph'
+        ? 14 * fontScale
+        : _blockGap(previous, next, body, fontScale),
     cellBlockGap: (previous, next) =>
         _blockGap(previous, next, body, fontScale, cell: true),
     codeBlockPadding: const EdgeInsets.fromLTRB(12, 38, 12, 12),
     tableCellPadding: const EdgeInsets.fromLTRB(10, 6 + 1 / 3, 10, 6 + 1 / 3),
     tableMinRowHeight: 0,
-    tableMinColumnWidth: 100 * fontScale,
+    tableMinColumnWidth: (desktop ? 76 : 100) * fontScale,
     overflowBackground: surface,
     overflowIndicatorColor: variant.withValues(alpha: .55),
     taskIndent: body * 1.2 + 10,
@@ -104,7 +110,7 @@ ft.TiptapEditorStyle buildEditorStyle({
           fontSize: body * size,
           letterSpacing: _appleSystemTracking(body * size, fontFamily),
           fontVariations: _appleOpticalSize(body * size, fontFamily),
-          height: 1.4,
+          height: desktop && i == 0 ? 32 / 24 : 1.4,
           fontWeight: i < 2 ? FontWeight.w700 : FontWeight.w600,
         ),
     ],
@@ -128,9 +134,9 @@ ft.TiptapEditorStyle buildEditorStyle({
     magnifierShadowColor: (colors?.shadow ?? const Color(0xff000000))
         .withValues(alpha: dark ? .42 : .12),
     composingColor: accentText,
-    codeBackground: container,
+    codeBackground: opaqueContainer,
     codeHeaderDivider: outline,
-    opaqueBackground: container,
+    opaqueBackground: opaqueContainer,
     opaqueBorder: outline,
     taskFillColor: textColor,
     taskCheckColor: surface,

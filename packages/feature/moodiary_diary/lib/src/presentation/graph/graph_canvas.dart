@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui show Vertices;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:moodiary_diary/src/presentation/graph/graph_scene.dart';
 import 'package:moodiary_diary/src/presentation/graph/graph_style.dart';
@@ -29,6 +30,8 @@ class GraphFrame extends ChangeNotifier {
 
 class GraphCanvasController extends ChangeNotifier {
   VoidCallback? _onFit;
+  ValueChanged<double>? _onZoom;
+  void zoom(double factor) => _onZoom?.call(factor);
   bool _userMoved = false;
 
   bool get userMoved => _userMoved;
@@ -49,6 +52,8 @@ class GraphCanvas extends StatefulWidget {
   final int? selected;
   final ValueChanged<int?> onSelect;
   final bool showLabels;
+  final bool desktop;
+  final bool directionalHighlights;
   final GraphCanvasController? controller;
 
   final List<EgoDirection?>? egoDirections;
@@ -63,10 +68,18 @@ class GraphCanvas extends StatefulWidget {
     required this.selected,
     required this.onSelect,
     this.showLabels = true,
+    this.desktop = false,
+    this.directionalHighlights = false,
     this.controller,
     this.egoDirections,
     this.preferredExtent,
   });
+
+  @visibleForTesting
+  Color highlightedEdgeColor({required int source, required int focus}) {
+    if (!directionalHighlights) return scene.colors[source];
+    return source == focus ? palette.outgoing : palette.incoming;
+  }
 
   @override
   State<GraphCanvas> createState() => _GraphCanvasState();
@@ -141,6 +154,7 @@ class _GraphCanvasState extends State<GraphCanvas>
     )..addListener(_onCameraTick);
     widget.frame.addListener(_onFrame);
     widget.controller?._onFit = _animateFit;
+    widget.controller?._onZoom = _zoom;
     if (widget.selected != null) _focusCtl.value = 1;
     if (widget.frame.settled) _settleCtl.value = 1;
     _onFrame();
@@ -156,7 +170,9 @@ class _GraphCanvasState extends State<GraphCanvas>
     }
     if (old.controller != widget.controller) {
       old.controller?._onFit = null;
+      old.controller?._onZoom = null;
       widget.controller?._onFit = _animateFit;
+      widget.controller?._onZoom = _zoom;
     }
     final sceneChanged = !identical(old.scene, widget.scene);
     if (sceneChanged) {
@@ -195,6 +211,7 @@ class _GraphCanvasState extends State<GraphCanvas>
     if (sceneChanged ||
         old.selected != widget.selected ||
         old.palette != widget.palette ||
+        old.directionalHighlights != widget.directionalHighlights ||
         old.showLabels != widget.showLabels ||
         !identical(old.egoDirections, widget.egoDirections)) {
       _rebuildBuffers();
@@ -206,6 +223,7 @@ class _GraphCanvasState extends State<GraphCanvas>
   void dispose() {
     widget.frame.removeListener(_onFrame);
     widget.controller?._onFit = null;
+    widget.controller?._onZoom = null;
     _stopFling();
     _focusCtl.dispose();
     _exitCtl.dispose();
@@ -305,7 +323,7 @@ class _GraphCanvasState extends State<GraphCanvas>
       var width = widget.egoDirections != null ? 0.9 : GraphTuning.edgeWidth;
       if (sel != null) {
         if (a == sel || b == sel) {
-          base = scene.colors[a];
+          base = widget.highlightedEdgeColor(source: a, focus: sel);
           width = GraphTuning.edgeWidthHi;
         } else {
           base = palette.dimEdge(base);
@@ -420,17 +438,30 @@ class _GraphCanvasState extends State<GraphCanvas>
       if (y > maxY) maxY = y;
     }
     if (!minX.isFinite || !minY.isFinite) return;
-    const pad = GraphTuning.fitPad;
+    final pad = widget.desktop ? 96.0 : GraphTuning.fitPad;
+    final maxFit = widget.desktop ? 2.4 : GraphTuning.maxInitialFit;
     final w = maxX - minX, h = maxY - minY;
-    final sx = w <= 0 ? GraphTuning.maxInitialFit : (size.width - pad * 2) / w;
-    final sy = h <= 0 ? GraphTuning.maxInitialFit : (size.height - pad * 2) / h;
-    _scale = math
-        .min(sx, sy)
-        .clamp(GraphTuning.minScale, GraphTuning.maxInitialFit)
-        .toDouble();
+    final sx = w <= 0 ? maxFit : (size.width - pad * 2) / w;
+    final sy = h <= 0 ? maxFit : (size.height - pad * 2) / h;
+    _scale = math.min(sx, sy).clamp(GraphTuning.minScale, maxFit).toDouble();
     _translate =
         size.center(.zero) -
         Offset((minX + maxX) / 2, (minY + maxY) / 2) * _scale;
+  }
+
+  void _zoom(double factor, [Offset? pointer]) {
+    final focal = pointer ?? _viewport.center(Offset.zero);
+    _stopFling();
+    _cameraCtl.stop();
+    _autoFit = false;
+    widget.controller?._setMoved(true);
+    final next = (_scale * factor).clamp(
+      GraphTuning.minScale,
+      GraphTuning.maxScale,
+    );
+    _translate = focal - (focal - _translate) * (next / _scale);
+    _scale = next;
+    _bump();
   }
 
   void _animateFit() {
@@ -565,7 +596,7 @@ class _GraphCanvasState extends State<GraphCanvas>
           _shaderSize = .zero;
           if (_autoFit) _fitCamera(size);
         }
-        return GestureDetector(
+        final canvas = GestureDetector(
           behavior: .opaque,
           onScaleStart: (d) {
             _stopFling();
@@ -595,6 +626,22 @@ class _GraphCanvasState extends State<GraphCanvas>
           child: RepaintBoundary(
             child: CustomPaint(size: .infinite, painter: _GraphPainter(this)),
           ),
+        );
+        if (!widget.desktop) return canvas;
+        return Listener(
+          onPointerSignal: (event) {
+            if (event is PointerScrollEvent && event.scrollDelta.dy != 0) {
+              GestureBinding.instance.pointerSignalResolver.register(event, (
+                _,
+              ) {
+                _zoom(
+                  math.exp(-event.scrollDelta.dy / 360),
+                  event.localPosition,
+                );
+              });
+            }
+          },
+          child: canvas,
         );
       },
     );
@@ -626,7 +673,9 @@ class _GraphPainter extends CustomPainter {
     final exit = (rawExit != null && rawExit < n) ? rawExit : null;
     final exitT = exit == null ? 0.0 : s._exitT;
 
-    _paintBackground(canvas, size, palette, scale, tx, ty);
+    if (!s.widget.desktop) {
+      _paintBackground(canvas, size, palette, scale, tx, ty);
+    }
 
     canvas.save();
     canvas.translate(tx, ty);
@@ -674,7 +723,7 @@ class _GraphPainter extends CustomPainter {
       }
     }
     final vignette = s._vignetteShader;
-    if (vignette != null) {
+    if (!s.widget.desktop && vignette != null) {
       canvas.drawRect(Offset.zero & size, Paint()..shader = vignette);
     }
   }

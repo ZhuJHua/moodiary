@@ -26,14 +26,15 @@ import 'ime/ime_panel.dart';
 import 'media.dart';
 import 'toolbar/editor_command.dart';
 import 'toolbar/editor_state.dart';
+import 'toolbar/insert_panel.dart';
 import 'toolbar/link_sheet.dart';
 
 part 'editor/apple_tracking.dart';
+part 'editor/commands.dart';
+part 'editor/derived_state.dart';
+part 'editor/document_load.dart';
 part 'editor/header.dart';
 part 'editor/host.dart';
-part 'editor/document_load.dart';
-part 'editor/derived_state.dart';
-part 'editor/commands.dart';
 part 'editor/media_controls.dart';
 part 'editor/meta_options.dart';
 part 'editor/nodes.dart';
@@ -217,6 +218,38 @@ class MoodiaryEditorController {
   /// Optional clipboard adapter for hosts with native image clipboard support.
   Future<bool> Function()? pasteImages;
 
+  /// File-picker insertion pipeline for native file drops.
+  Future<void> Function(InsertItem kind, String path)? insertFile;
+
+  /// Snap block media to the nearest edge without moving the live selection
+  /// during hover. The returned y coordinate is in window coordinates.
+  double? dropBoundary(Offset global, {bool select = false}) {
+    final host = _host;
+    if (host == null || host.readOnly || host._loading) return null;
+    final view = host.editorKey.currentState;
+    final geometry = view?.geometry;
+    if (geometry == null || geometry is! RenderBox) return null;
+    final box = geometry as RenderBox;
+    if (!box.attached) return null;
+    final local = box.globalToLocal(global);
+    final position = geometry.positionForOffset(local);
+    final rect = geometry.rowRect(position);
+    final after = local.dy >= rect.center.dy;
+    if (select) {
+      view?.finishComposition();
+      final doc = host.editor.state.doc;
+      final resolved = doc.resolve(position.clamp(0, doc.content.size));
+      final boundary = resolved.depth > 0
+          ? (after ? resolved.after(1) : resolved.before(1))
+          : position + (after ? resolved.nodeAfter?.nodeSize ?? 0 : 0);
+      host._held = null;
+      host._heldDocument = null;
+      host.editor.setSelection(ft.GapSelection(boundary));
+      host.bodyFocus.requestFocus();
+    }
+    return box.localToGlobal(after ? rect.bottomLeft : rect.topLeft).dy;
+  }
+
   Future<void> insertPng(Uint8List bytes) async {
     await _host?.importImage(
       TransferredImage(bytes: bytes, mime: 'image/png', name: 'image.png'),
@@ -224,6 +257,7 @@ class MoodiaryEditorController {
   }
 
   bool Function()? dismissTransient;
+  ValueChanged<InsertItem>? insertItem;
 
   Future<void> editLink(BuildContext context) async {
     final host = _host;
@@ -306,6 +340,16 @@ class MoodiaryEditorController {
   EditorFocusTarget _searchSource = .none;
   ft.Selection? _searchSelection;
   ft.Node? _searchDocument;
+  final _replaceOpen = ValueNotifier(false);
+  ValueListenable<bool> get replaceOpen => _replaceOpen;
+
+  void toggleReplace() => _replaceOpen.value = !_replaceOpen.value;
+
+  void openReplace() {
+    _replaceOpen.value = true;
+    openSearch();
+  }
+
   void openSearch() {
     _focusPending = false;
     if (_searchOpen.value) return;
@@ -320,6 +364,7 @@ class MoodiaryEditorController {
 
   Future<void> closeSearch() async {
     _searchOpen.value = false;
+    _replaceOpen.value = false;
     _search.value = null;
     await exec(.clearSearch);
     final source = _searchSource;
@@ -418,6 +463,25 @@ class MoodiaryEditorController {
     await _appResumed();
     if (_suspensions > 0 || _focus.value != .none) return;
     await focus();
+  }
+
+  final _audioDurations = ValueNotifier<Map<String, Duration>>(const {});
+  ValueListenable<Map<String, Duration>> get audioDurations => _audioDurations;
+
+  void scrollToAudio(String name) {
+    final host = _host;
+    final geometry = host?.editorKey.currentState?.geometry;
+    if (host == null || geometry == null) return;
+    int? target;
+    host.editor.state.doc.descendants((node, position, parent, index) {
+      if (node.type == 'audio' && node.attrs['src'] == name) {
+        target ??= position;
+      }
+      return target == null;
+    });
+    if (target case final position?) {
+      host.setScrollY(geometry.rowRect(position).top + geometry.scrollOffset);
+    }
   }
 
   Future<void> scrollToHeading(int index) async {
