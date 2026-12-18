@@ -3,6 +3,7 @@ import 'dart:io';
 
 const _base = 'develop';
 const _pubspecPath = 'mobile/pubspec.yaml';
+const _desktopPubspecPath = 'desktop/pubspec.yaml';
 final _fullShaPattern = RegExp(r'^[0-9a-f]{40}$');
 final _semverPattern = RegExp(r'^(\d+)\.(\d+)\.(\d+)$');
 final _positiveIntPattern = RegExp(r'^[1-9]\d*$');
@@ -433,6 +434,11 @@ Future<void> _runPrepare(PrepareCommand cmd) async {
   final pubspecFile = File(_pubspecPath);
   final source = pubspecFile.readAsStringSync();
   final parsed = parsePubspecVersion(source);
+  final desktopFile = File(_desktopPubspecPath);
+  final desktopSource = desktopFile.readAsStringSync();
+  if (parsePubspecVersion(desktopSource) != parsed) {
+    _fail('$_desktopPubspecPath 与 $_pubspecPath 的 version 不一致');
+  }
   if ((await _capture('git', [
     'tag',
     '--list',
@@ -475,12 +481,17 @@ Future<void> _runPrepare(PrepareCommand cmd) async {
 
   await _run('git', ['switch', '-c', releaseBranch]);
 
-  pubspecFile.writeAsStringSync(
-    source.replaceFirst(
-      RegExp(r'^version:\s*\d+\.\d+\.\d+\+\d+\s*$', multiLine: true),
-      'version: $next+$nextBuild',
-    ),
-  );
+  for (final (file, contents) in [
+    (pubspecFile, source),
+    (desktopFile, desktopSource),
+  ]) {
+    file.writeAsStringSync(
+      contents.replaceFirst(
+        RegExp(r'^version:[^\n]+', multiLine: true),
+        'version: $next+$nextBuild',
+      ),
+    );
+  }
 
   await _run('git-cliff', [
     '--config',
@@ -502,7 +513,7 @@ Future<void> _runPrepare(PrepareCommand cmd) async {
     }
   }
 
-  await _run('git', ['add', 'CHANGELOG.md', _pubspecPath]);
+  await _run('git', ['add', 'CHANGELOG.md', _pubspecPath, _desktopPubspecPath]);
   await _run('git', ['commit', '-m', 'chore(release): $next']);
   await _run('git', ['push', '-u', 'origin', releaseBranch]);
 

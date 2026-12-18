@@ -13,15 +13,21 @@ Future<CategoryDraft?> showCategoryEditor(
   required String initialName,
   required int? initialColor,
 }) async {
+  final pointer = context.theme.density.mode == .pointer;
   final draft = _CategoryDraft(name: initialName, color: initialColor);
   final contentKey = GlobalKey<_CategoryEditorContentState>();
   final confirmed = await MAlert.show<bool>(
     context,
+    title: pointer
+        ? (initialName.isEmpty
+              ? context.l10n.diary.categoryNew
+              : context.l10n.desktop.editCategory)
+        : null,
     content: _CategoryEditorContent(key: contentKey, draft: draft),
     actions: [
       MAction(label: context.l10n.common.cancel, role: .cancel, value: false),
       MAction(
-        label: context.l10n.common.ok,
+        label: pointer ? context.l10n.common.save : context.l10n.common.ok,
         role: .confirm,
         value: true,
         isPrimary: true,
@@ -70,6 +76,7 @@ class _CategoryEditorContentState extends State<_CategoryEditorContent> {
 
   @override
   Widget build(BuildContext context) {
+    final pointer = context.theme.density.mode == .pointer;
     final selected = widget.draft.color == null
         ? MColors.transparent
         : Color(widget.draft.color!);
@@ -78,6 +85,7 @@ class _CategoryEditorContentState extends State<_CategoryEditorContent> {
       crossAxisAlignment: .start,
       children: [
         MField(
+          label: pointer ? context.l10n.diary.categoryNameHint : null,
           controller: _controller,
           autofocus: true,
           showClear: false,
@@ -100,11 +108,15 @@ class _CategoryEditorContentState extends State<_CategoryEditorContent> {
           style: context.theme.typography.labelMedium.textMuted,
         ),
         const SizedBox(height: 8),
-        MSwatchGrid(
-          swatches: kCategoryPalette,
-          selected: selected,
-          onSelected: (color) =>
-              setState(() => widget.draft.color = color.toARGB32()),
+        SizedBox(
+          width: pointer ? 260 : null,
+          child: MSwatchGrid(
+            selectionRing: pointer,
+            swatches: kCategoryPalette,
+            selected: selected,
+            onSelected: (color) =>
+                setState(() => widget.draft.color = color.toARGB32()),
+          ),
         ),
       ],
     );

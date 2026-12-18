@@ -1,9 +1,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:fast_core/http.dart' show CancelToken;
+import 'package:fast_core/http.dart' show CancelToken, FastCore;
 
 export 'package:fast_core/http.dart' show CancelToken;
+
+Future<CancelToken> createHttpCancelToken() async {
+  await FastCore.ensureInitialized();
+  return CancelToken();
+}
 
 enum HttpMethod { get, post, put, delete, patch, head, options }
 

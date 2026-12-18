@@ -111,6 +111,63 @@ void main() {
     ];
   });
 
+  test('startup reclaims stale external copies and reset erases even recent copies', () async {
+    File workingCopy(String name) =>
+        File('${root.path}/cache/external-open-$name/private.pdf')
+          ..createSync(recursive: true)
+          ..writeAsStringSync('private');
+    final recent = workingCopy('recent');
+    final stale = workingCopy('old');
+    final unrelated = File('${root.path}/cache/unrelated')
+      ..writeAsStringSync('keep');
+    stale.setLastModifiedSync(DateTime(2000));
+    final stamp = Platform.isWindows
+        ? await Process.run(
+            'powershell.exe',
+            [
+              '-NoProfile',
+              '-Command',
+              r'(Get-Item -LiteralPath $env:WORKSPACE_DIR).LastWriteTime = [datetime]"2000-01-01"',
+            ],
+            environment: {'WORKSPACE_DIR': stale.parent.path},
+          )
+        : await Process.run('touch', ['-t', '200001010000', stale.parent.path]);
+    expect(stamp.exitCode, 0, reason: stamp.stderr.toString());
+    await bootstrapPlatform(ref);
+    expect(stale.parent.existsSync(), isFalse);
+    expect(recent.readAsStringSync(), 'private');
+    expect(unrelated.existsSync(), isTrue);
+    await resetAllData(ref);
+    expect(recent.parent.existsSync(), isFalse);
+  });
+
+  if (Platform.isMacOS) {
+    test('reset reports an external workspace that cannot be erased', () async {
+      final file = File('${root.path}/cache/external-open-busy/private.pdf')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('private');
+      final dir = file.parent;
+      try {
+        final result = await Process.run('chmod', ['500', dir.path]);
+        expect(result.exitCode, 0);
+        await expectLater(
+          resetAllData(ref),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'step',
+              contains('cache.clear'),
+            ),
+          ),
+        );
+        expect(file.existsSync(), isTrue);
+      } finally {
+        await Process.run('chmod', ['700', dir.path]);
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      }
+    });
+  }
+
   test('reset before opening removes SQLite and sidecars without opening the database', () async {
     final mmkvDir = Directory('${root.path}/support/mmkv')
       ..createSync(recursive: true);

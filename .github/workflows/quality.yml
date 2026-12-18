@@ -115,6 +115,7 @@ jobs:
             yq -i ".hooks.user_defines.$p.build_assets = false" pubspec.yaml
           done
           yq -i '.hooks.user_defines.moodiary_mobile.licenses = false' pubspec.yaml
+          yq -i '.hooks.user_defines.moodiary_desktop.licenses = false' pubspec.yaml
 
       - name: Test
         # package:test defaults to half the cores.

@@ -1,5 +1,7 @@
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mui/mui.dart' show MPage;
@@ -287,7 +289,14 @@ class ExportFormatRoute extends MoodiaryRouteBase {
 class ImportMarkdownRoute extends MoodiaryRouteBase {
   static const String path = '/setting/export/import-markdown';
 
-  const ImportMarkdownRoute() : super(path);
+  const ImportMarkdownRoute({this.filePath, this.filePaths}) : super(path);
+  final List<String>? filePaths;
+  final String? filePath;
+  @override
+  Map<String, dynamic> get params => {
+    if (filePaths != null) 'file_paths': jsonEncode(filePaths),
+    if (filePath != null) 'file_path': filePath,
+  };
 }
 
 class SyncLogRoute extends MoodiaryRouteBase {
@@ -324,6 +333,12 @@ class AssistantNotesRoute extends MoodiaryRouteBase {
   static const String path = '/setting/assistant/notes';
 
   const AssistantNotesRoute() : super(path);
+}
+
+class AssistantToolsRoute extends MoodiaryRouteBase {
+  static const String path = '/setting/assistant/tools';
+
+  const AssistantToolsRoute() : super(path);
 }
 
 class AssistantConversationRoute extends MoodiaryRouteBase {

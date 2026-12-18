@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_data/moodiary_data.dart';
@@ -18,9 +19,47 @@ import 'legacy_data_exporter.dart';
 import 'legacy_database_guard.dart';
 import 'migration_providers.dart';
 
-class EditorMigrationPage extends ConsumerStatefulWidget {
-  const EditorMigrationPage({required this.resumeStartup, super.key});
+/// Presentation snapshot. The gate retains ownership of migration and recovery.
+class MigrationView {
+  const MigrationView({
+    required this.phase,
+    required this.stages,
+    required this.completed,
+    required this.active,
+    required this.failed,
+    required this.done,
+    required this.total,
+    required this.failures,
+    required this.diaries,
+    required this.categories,
+    required this.start,
+    required this.shareLog,
+  });
 
+  final MigrationPhase phase;
+  final List<MigrationStage> stages;
+  final Set<MigrationStage> completed;
+  final MigrationStage? active;
+  final MigrationStage? failed;
+  final int done;
+  final int total;
+  final int failures;
+  final int diaries;
+  final int categories;
+  final VoidCallback start;
+  final VoidCallback? shareLog;
+}
+
+typedef MigrationViewBuilder = Widget Function(BuildContext, MigrationView);
+
+class EditorMigrationPage extends ConsumerStatefulWidget {
+  const EditorMigrationPage({
+    required this.resumeStartup,
+    this.viewBuilder,
+    super.key,
+  });
+
+  final MigrationViewBuilder? viewBuilder;
   final Future<void> Function() resumeStartup;
 
   @override
@@ -28,21 +67,21 @@ class EditorMigrationPage extends ConsumerStatefulWidget {
       _EditorMigrationPageState();
 }
 
-enum _Phase { landing, running, failed, done }
+enum MigrationPhase { landing, running, failed, done }
 
-enum _Stage { editor, content }
+enum MigrationStage { editor, content }
 
 class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
-  _Phase _phase = .landing;
+  MigrationPhase _phase = .landing;
 
-  late final List<_Stage> _stages = [
+  late final List<MigrationStage> _stages = [
     if (EditorMigrationService.hasLegacyDiaries) .editor,
     if (EditorMigrationService.requiresContentUpgrade) .content,
   ];
 
-  _Stage? _activeStage;
-  final Set<_Stage> _completed = {};
-  _Stage? _failedStage;
+  MigrationStage? _activeStage;
+  final Set<MigrationStage> _completed = {};
+  MigrationStage? _failedStage;
   int _done = 0;
   int _total = 0;
 
@@ -74,7 +113,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
     });
   }
 
-  void _enter(_Stage stage, {int total = 0}) {
+  void _enter(MigrationStage stage, {int total = 0}) {
     if (!mounted) return;
     setState(() {
       _activeStage = stage;
@@ -83,7 +122,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
     });
   }
 
-  void _complete(_Stage stage) {
+  void _complete(MigrationStage stage) {
     if (!mounted) return;
     setState(() {
       _completed.add(stage);
@@ -119,7 +158,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
       if (!mounted) return;
       if (report.failed > 0) {
         final logPath = await _writeFailureLog(
-          stage: _Stage.editor.name,
+          stage: MigrationStage.editor.name,
           failures: report.failures,
         );
         if (!mounted) return;
@@ -144,7 +183,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
     } catch (e, s) {
       final redacted = EditorMigrationService.redactDbError(e);
       logger.e('forced migration failed', error: redacted, stackTrace: s);
-      final failed = _activeStage ?? _Stage.editor;
+      final failed = _activeStage ?? MigrationStage.editor;
       String? logPath;
       try {
         logPath = await _writeFailureLog(
@@ -164,7 +203,7 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
       return;
     }
     if (!mounted) return;
-    final contentOnly = !_stages.contains(_Stage.editor);
+    final contentOnly = !_stages.contains(MigrationStage.editor);
     _coordinator.completeEditorMigration();
     var diaries = 0;
     var categories = 0;
@@ -213,6 +252,10 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
   Future<void> _shareLog() async {
     final path = _logPath;
     if (path == null) return;
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      await AttachmentLauncher.openPath(path, mime: 'text/plain');
+      return;
+    }
     await SharePlus.instance.share(
       ShareParams(files: [XFile(path, mimeType: 'text/plain')]),
     );
@@ -235,6 +278,25 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
     if (_legacyGate || !gate.canStartData) {
       return _LegacyDataGate(resumeStartup: _resumeStartup);
     }
+    if (widget.viewBuilder case final builder?) {
+      return builder(
+        context,
+        MigrationView(
+          phase: _phase,
+          stages: List.unmodifiable(_stages),
+          completed: Set.unmodifiable(_completed),
+          active: _activeStage,
+          failed: _failedStage,
+          done: _done,
+          total: _total,
+          failures: _editorFailed,
+          diaries: _summaryDiaries,
+          categories: _summaryCategories,
+          start: _run,
+          shareLog: _logPath == null ? null : _shareLog,
+        ),
+      );
+    }
     return MScaffold(
       body: SafeArea(
         child: Padding(
@@ -250,17 +312,18 @@ class _EditorMigrationPageState extends ConsumerState<EditorMigrationPage> {
     );
   }
 
-  static IconData _stageIcon(_Stage stage) => switch (stage) {
+  static IconData _stageIcon(MigrationStage stage) => switch (stage) {
     .editor => LucideIcons.fileText,
     .content => LucideIcons.fileCog,
   };
 
-  String _stageTitle(BuildContext context, _Stage stage) => switch (stage) {
-    .editor => context.l10n.editor.migrationStepEditor,
-    .content => context.l10n.editor.migrationStepContent,
-  };
+  String _stageTitle(BuildContext context, MigrationStage stage) =>
+      switch (stage) {
+        .editor => context.l10n.editor.migrationStepEditor,
+        .content => context.l10n.editor.migrationStepContent,
+      };
 
-  String _stageDescription(BuildContext context, _Stage stage) =>
+  String _stageDescription(BuildContext context, MigrationStage stage) =>
       switch (stage) {
         .editor => context.l10n.editor.migrationStepEditorDesc,
         .content => context.l10n.editor.migrationStepContentDesc,
@@ -620,6 +683,18 @@ class _LegacyDataGateState extends ConsumerState<_LegacyDataGate> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
+      if (defaultTargetPlatform == TargetPlatform.macOS) {
+        final opened = await AttachmentLauncher.openPath(
+          _archive!,
+          mime: 'application/zip',
+        );
+        if (mounted && opened) {
+          setState(() => _shared = true);
+        } else if (mounted) {
+          toast.error(message: context.l10n.editor.legacyShareFailed);
+        }
+        return;
+      }
       final result = await SharePlus.instance.share(
         ShareParams(files: [XFile(_archive!, mimeType: 'application/zip')]),
       );

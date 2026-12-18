@@ -1,4 +1,9 @@
 {
+  "graphGlobal": "All entries",
+  "graphEgo": "Local graph",
+  "graphPreview": "Node preview",
+  "graphBack": "Back to diaries",
+  "graphFit": "Fit",
   "tabViewEmpty": "Nothing here yet",
   "pageViewModeButton": "View mode",
   "categoryNoCategory": "No category",
