@@ -101,6 +101,8 @@ class EmbeddingModelManager {
   static void debugHoldPartialDownload(String path, {bool held = true}) =>
       held ? _activeParts.add(path) : _activeParts.remove(path);
 
+  Future<CancelToken> createDownloadToken() => createHttpCancelToken();
+
   Future<void> download(
     EmbeddingModelSpec spec, {
     void Function(int received, int total)? onProgress,
@@ -114,7 +116,13 @@ class EmbeddingModelManager {
     try {
       await _download(spec, modelPath, tokenizerPath, onProgress, cancel);
     } finally {
-      _activeParts.removeAll(parts);
+      try {
+        if (cancel?.isCancelled() ?? false) {
+          await Future.wait(parts.map(AppFiles.deleteFile));
+        }
+      } finally {
+        _activeParts.removeAll(parts);
+      }
     }
   }
 
@@ -135,6 +143,7 @@ class EmbeddingModelManager {
         silent: true,
         cancel: cancel,
       );
+      if (cancel?.isCancelled() ?? false) return;
       await File(tokenizerPart).rename(tokenizerPath);
     }
 
@@ -146,6 +155,7 @@ class EmbeddingModelManager {
       silent: true,
       cancel: cancel,
     );
+    if (cancel?.isCancelled() ?? false) return;
     try {
       await _probe(spec, modelPart, tokenizerPath);
     } catch (e, s) {
@@ -153,6 +163,7 @@ class EmbeddingModelManager {
       await AppFiles.deleteFile(modelPart);
       rethrow;
     }
+    if (cancel?.isCancelled() ?? false) return;
     await File(modelPart).rename(modelPath);
   }
 

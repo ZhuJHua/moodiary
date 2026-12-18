@@ -103,12 +103,14 @@ class DiaryController extends _$DiaryController
     String? categoryId,
     bool uncategorized = false,
     String? tagName,
+    String? placeId,
+    DiarySort? sortOverride,
   }) {
     _hiddenFromWindow.clear();
     _repository = ref.watch(diaryRepositoryProvider);
-    _sort = DiarySort.getType(
-      ref.watch(kvValueProvider(MoodiaryKVs.homeSortMode)),
-    );
+    _sort =
+        sortOverride ??
+        DiarySort.getType(ref.watch(kvValueProvider(MoodiaryKVs.homeSortMode)));
     final sub = _repository.diaryEvents.listen(_applyChange);
     ref.onDispose(sub.cancel);
     final operationRef = ref;
@@ -178,6 +180,7 @@ class DiaryController extends _$DiaryController
       categoryId: categoryId,
       uncategorized: uncategorized,
       tagName: tagName,
+      placeId: placeId,
       limit: limit,
       offset: offset,
       sort: _sort,
@@ -197,6 +200,7 @@ class DiaryController extends _$DiaryController
     markPrefixMutated();
     bool belongs(Diary d) =>
         d.show &&
+        (placeId == null || d.placeId == placeId) &&
         (tagName != null
             ? d.tagIds.any(_tagIdsForName.contains)
             : uncategorized

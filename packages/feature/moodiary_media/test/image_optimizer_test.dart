@@ -70,7 +70,16 @@ void main() {
       await original.writeAsBytes([1, 2, 3]);
       final decoder = _Decoder();
       final repository = _Repository();
-      final optimizing = ImageOptimizer.run(repo: repository, decoder: decoder);
+      final reloading = Completer<void>(), swapped = Completer<void>();
+      final optimizing = ImageOptimizer.run(
+        repo: repository,
+        decoder: decoder,
+        onWritten: (updated) async {
+          expect(updated.imageName, ['image-test.jpg']);
+          reloading.complete();
+          await swapped.future;
+        },
+      );
       await decoder.converted.future;
       var cleaned = false;
       final cleanup = runMediaExclusive(() async {
@@ -85,6 +94,10 @@ void main() {
       await pumpEventQueue();
       expect(cleaned, isFalse);
       decoder.release.complete();
+      await reloading.future;
+      await pumpEventQueue();
+      expect(original.existsSync(), isTrue);
+      swapped.complete();
       final result = await optimizing;
       expect(result.heicConverted, 1);
       expect(result.heicFailed, 0);

@@ -15,5 +15,7 @@ class DiarySelection extends _$DiarySelection {
     state = next;
   }
 
+  void selectAll(Iterable<String> ids) => state = ids.toSet();
+
   void clear() => state = const {};
 }

@@ -7,11 +7,18 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'bootstrap.dart';
 import 'route_error_page.dart';
 
-GoRouter createAppRouter(Ref ref, List<RouteBase> routes) {
+GoRouter createAppRouter(
+  Ref ref,
+  List<RouteBase> routes, {
+  MigrationViewBuilder? migrationBuilder,
+}) {
   final router = GoRouter(
     routes: [
       ...routes,
-      ...migrationRoutes(resumeStartup: () => resumeDataStartup(ref)),
+      ...migrationRoutes(
+        viewBuilder: migrationBuilder,
+        resumeStartup: () => resumeDataStartup(ref),
+      ),
     ],
     initialLocation: ref.read(appLockEnabledProvider)
         ? LockRoute.path

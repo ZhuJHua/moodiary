@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:fast_press/fast_press.dart' as press;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_components/desktop.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -13,11 +14,16 @@ import 'package:share_plus/share_plus.dart';
 import '../data/export_options.dart';
 import '../data/export_scope.dart';
 import '../data/export_service.dart';
-import 'export_page.dart' show shareExported;
+import 'desktop_export_footer.dart';
+import 'desktop_files.dart';
+import 'export_page.dart';
+import 'export_warnings.dart';
 import 'image_card/card_style.dart';
 import 'image_export_page.dart';
 import 'pdf_font_page.dart';
 import 'scope_picker_page.dart';
+
+part 'desktop_format_export_page.dart';
 
 class FormatExportPage extends ConsumerStatefulWidget {
   final ExportFormat format;
@@ -51,8 +57,11 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
   }
 
   Future<void> _refreshCount() async {
-    final diaries = await ref.read(exportServiceProvider).resolve(_scope);
-    if (mounted) setState(() => _scopeCount = diaries.length);
+    final scope = _scope;
+    final diaries = await ref.read(exportServiceProvider).resolve(scope);
+    if (mounted && identical(scope, _scope)) {
+      setState(() => _scopeCount = diaries.length);
+    }
   }
 
   void _update(ExportSettings next) {
@@ -115,10 +124,11 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
     );
   }
 
-  Widget _scopeSection() {
+  Widget _scopeSection({bool desktop = false}) {
     final l10n = context.l10n;
     final theme = context.theme;
     return MSliverSettingGroup(
+      first: desktop,
       title: l10n.export.sectionScope,
       children: [
         MListTile(
@@ -165,9 +175,16 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
 
   Future<void> _pickScope() async {
     final picked = await Navigator.of(context).push<ExportScope>(
-      MPageRoute(builder: (_) => ScopePickerPage(initial: _scope)),
+      MPageRoute(
+        builder: (_) => widget is DesktopFormatExportPage
+            ? DesktopScopePickerPage(
+                initial: _scope,
+                parent: _titleOf(context.l10n),
+              )
+            : ScopePickerPage(initial: _scope),
+      ),
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       _scope = picked;
       _scopeCount = null;
@@ -334,62 +351,115 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
             trailing: const Icon(LucideIcons.chevronRight),
             onTap: () => _editFontName(eastAsia: false),
           ),
-        MListTile.select<double>(
-          title: l10n.export.fontSize,
-          leading: const Icon(LucideIcons.aLargeSmall),
-          value: layout.fontSizePt,
-          placeholder: l10n.export.fontSizeValue(
-            size: layout.fontSizePt.toStringAsFixed(0),
-          ),
-          options: [
-            for (final size in _fontSizes)
-              MSelectOption(
-                value: size,
-                label: l10n.export.fontSizeValue(size: size.toStringAsFixed(0)),
+        if (isPdf && widget is DesktopFormatExportPage)
+          MListTile(
+            title: l10n.export.layoutOptions,
+            subtitle: [
+              l10n.export.fontSizeValue(
+                size: layout.fontSizePt.toStringAsFixed(0),
               ),
-          ],
-          onChanged: (picked) =>
-              _updateLayout(layout.copyWith(fontSizePt: picked)),
-        ),
-        MListTile.select<double>(
-          title: l10n.export.lineSpacing,
-          leading: const Icon(LucideIcons.alignJustify),
-          value: layout.lineSpacing,
-          placeholder: l10n.export.lineSpacingValue(
-            value: layout.lineSpacing.toStringAsFixed(2),
-          ),
-          options: [
-            for (final spacing in _lineSpacings)
-              MSelectOption(
-                value: spacing,
-                label: l10n.export.lineSpacingValue(
-                  value: spacing.toStringAsFixed(2),
-                ),
+              l10n.export.lineSpacingValue(
+                value: layout.lineSpacing.toStringAsFixed(2),
               ),
-          ],
-          onChanged: (picked) =>
-              _updateLayout(layout.copyWith(lineSpacing: picked)),
-        ),
-        MListTile.switchTile(
-          value: layout.firstLineIndent,
-          title: l10n.export.firstLineIndent,
-          leading: const Icon(LucideIcons.indentIncrease),
-          onChanged: (v) => _updateLayout(layout.copyWith(firstLineIndent: v)),
-        ),
-        MListTile.select<ExportPaper>(
-          title: l10n.export.paper,
-          leading: const Icon(LucideIcons.layoutTemplate),
-          value: layout.paper,
-          options: [
-            for (final paper in ExportPaper.values)
-              MSelectOption(value: paper, label: paper.label),
-          ],
-          onChanged: (picked) => _updateLayout(layout.copyWith(paper: picked)),
-        ),
+              layout.paper.label,
+            ].join(' · '),
+            trailing: const Icon(LucideIcons.chevronRight),
+            onTap: () => _showLayout(context),
+          )
+        else
+          ..._layoutControls(l10n, layout, _updateLayout),
       ],
     );
   }
 
+  void _showLayout(BuildContext context) {
+    var draft = _layout;
+    MSheet.show<void>(
+      context,
+      width: 440,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, refresh) => MSheetScaffold<void>(
+          title: ctx.l10n.export.layoutOptions,
+          actions: [
+            MAction(label: ctx.l10n.common.cancel, role: .cancel),
+            MAction(
+              label: ctx.l10n.common.ok,
+              role: .confirm,
+              isPrimary: true,
+              onPressed: () {
+                if (mounted) _updateLayout(draft);
+                Navigator.of(ctx).pop();
+              },
+            ),
+          ],
+          child: MListGroup(
+            children: _layoutControls(
+              ctx.l10n,
+              draft,
+              (value) => refresh(() => draft = value),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _layoutControls(
+    Translations l10n,
+    LayoutExportOptions layout,
+    ValueChanged<LayoutExportOptions> update,
+  ) => [
+    MListTile.select<double>(
+      title: l10n.export.fontSize,
+      leading: const Icon(LucideIcons.aLargeSmall),
+      value: layout.fontSizePt,
+      placeholder: l10n.export.fontSizeValue(
+        size: layout.fontSizePt.toStringAsFixed(0),
+      ),
+      options: [
+        for (final size in _fontSizes)
+          MSelectOption(
+            value: size,
+            label: l10n.export.fontSizeValue(size: size.toStringAsFixed(0)),
+          ),
+      ],
+      onChanged: (picked) => update(layout.copyWith(fontSizePt: picked)),
+    ),
+    MListTile.select<double>(
+      title: l10n.export.lineSpacing,
+      leading: const Icon(LucideIcons.alignJustify),
+      value: layout.lineSpacing,
+      placeholder: l10n.export.lineSpacingValue(
+        value: layout.lineSpacing.toStringAsFixed(2),
+      ),
+      options: [
+        for (final spacing in _lineSpacings)
+          MSelectOption(
+            value: spacing,
+            label: l10n.export.lineSpacingValue(
+              value: spacing.toStringAsFixed(2),
+            ),
+          ),
+      ],
+      onChanged: (picked) => update(layout.copyWith(lineSpacing: picked)),
+    ),
+    MListTile.switchTile(
+      value: layout.firstLineIndent,
+      title: l10n.export.firstLineIndent,
+      leading: const Icon(LucideIcons.indentIncrease),
+      onChanged: (v) => update(layout.copyWith(firstLineIndent: v)),
+    ),
+    MListTile.select<ExportPaper>(
+      title: l10n.export.paper,
+      leading: const Icon(LucideIcons.layoutTemplate),
+      value: layout.paper,
+      options: [
+        for (final paper in ExportPaper.values)
+          MSelectOption(value: paper, label: paper.label),
+      ],
+      onChanged: (picked) => update(layout.copyWith(paper: picked)),
+    ),
+  ];
   Future<void> _editFontName({required bool eastAsia}) async {
     final l10n = context.l10n;
     final value = await MAlert.prompt(
@@ -410,10 +480,12 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
   Future<void> _pickPdfFont() async {
     final picked = await Navigator.of(context).push<String>(
       MPageRoute(
-        builder: (_) => PdfFontPage(selected: _settings.pdf.eastAsiaFont),
+        builder: (_) => widget is DesktopFormatExportPage
+            ? DesktopPdfFontPage(selected: _settings.pdf.eastAsiaFont)
+            : PdfFontPage(selected: _settings.pdf.eastAsiaFont),
       ),
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     _update(
       _settings.copyWith(pdf: _settings.pdf.copyWith(eastAsiaFont: picked)),
     );
@@ -530,14 +602,29 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
 
   Future<void> _run() async {
     final l10n = context.l10n;
-    await press.FastPress.ensureInitialized();
-    if (!mounted) return;
+    if (_running) return;
+    try {
+      await press.FastPress.ensureInitialized();
+    } catch (error) {
+      toast.error(message: l10n.export.failed(error: '$error'));
+      return;
+    }
+    if (!mounted || _running) return;
     final token = press.CancelToken();
     setState(() {
       _running = true;
       _cancel = token;
       _progress = const ExportProgress(.converting, 0, 1);
     });
+    final finish = TransferScope.begin(
+      context,
+      .export,
+      cancel: _cancelRun,
+      progress: () {
+        final p = _progress;
+        return p == null || p.total <= 0 ? null : '${p.done} / ${p.total}';
+      },
+    );
     try {
       final outcome = await ref
           .read(exportServiceProvider)
@@ -555,7 +642,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
               if (mounted) setState(() => _progress = progress);
             },
           );
-      if (mounted) await _reportAndShare(outcome, l10n);
+      if (mounted) await _reportAndShare(outcome, l10n, token);
     } on ExportException catch (e) {
       toast.error(
         message: switch (e.error) {
@@ -566,6 +653,7 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
     } catch (e) {
       toast.error(message: l10n.export.failed(error: '$e'));
     } finally {
+      finish?.call();
       token.dispose();
       if (mounted) {
         setState(() {
@@ -591,22 +679,27 @@ class _FormatExportPageState extends ConsumerState<FormatExportPage> {
     );
   }
 
-  Future<void> _reportAndShare(ExportOutcome outcome, Translations l10n) async {
-    final notes = [
-      if (outcome.skippedMedia > 0)
-        l10n.export.skippedMedia(count: outcome.skippedMedia),
-      if (outcome.unsupportedNodes.isNotEmpty)
-        l10n.export.unsupportedNodes(
-          count: outcome.unsupportedNodes.length,
-          types: outcome.unsupportedNodes.join('、'),
-        ),
-    ];
+  Future<void> _reportAndShare(
+    ExportOutcome outcome,
+    Translations l10n,
+    press.CancelToken token,
+  ) async {
+    final notes = outcome.warnings(l10n, _scope);
     if (notes.isNotEmpty && mounted) {
       await MAlert.notice(
         context,
         title: l10n.export.partialTitle,
         message: notes.join('\n'),
       );
+    }
+    if (!mounted) return;
+    if (widget case DesktopFormatExportPage(:final files)) {
+      await files.save(
+        outcome.images.isEmpty ? [outcome.path] : outcome.images,
+        l10n,
+        isCancelled: token.isCancelled,
+      );
+      return;
     }
     if (outcome.images.isNotEmpty && mounted) {
       await _deliverImages(outcome.images, l10n);

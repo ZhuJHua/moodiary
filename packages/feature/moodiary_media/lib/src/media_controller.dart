@@ -53,12 +53,24 @@ class MediaItems extends _$MediaItems
   };
 
   Future<void> rename(String fileName, String name) async {
+    await tryRename(fileName, name);
+  }
+
+  Future<bool> tryRename(String fileName, String name) async {
     final operationRef = ref;
     try {
-      await ref.read(diaryRepositoryProvider).renameMedia(type, fileName, name);
+      final editors = ref.read(openDiaryRegistryProvider);
+      if (!await editors.flushPendingEdits() || !operationRef.mounted) {
+        return false;
+      }
+      final count = await ref
+          .read(diaryRepositoryProvider)
+          .renameMedia(type, fileName, name, onWritten: editors.reloadMedia);
+      return count > 0;
     } catch (e, s) {
-      if (!operationRef.mounted) return;
+      if (!operationRef.mounted) return false;
       logger.e('rename media failed: $fileName', error: e, stackTrace: s);
+      return false;
     }
   }
 
@@ -100,8 +112,8 @@ class MediaItems extends _$MediaItems
             ),
         ];
         if (page.hasMore &&
-            without.isNotEmpty &&
-            MediaItem.compare(fresh.first, without.last) > 0) {
+            list.isNotEmpty &&
+            MediaItem.compare(fresh.first, list.last) > 0) {
           if (removed) update(without);
           return;
         }

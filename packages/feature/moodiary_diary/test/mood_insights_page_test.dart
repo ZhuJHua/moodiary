@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_content/moodiary_content.dart';
@@ -90,6 +91,9 @@ class _Diaries implements DiaryRepository {
   Completer<List<Diary>>? pending;
   List<Diary> rows = [];
   @override
+  Future<List<Diary>> getDiariesByIds(List<String> ids) async =>
+      rows.where((d) => ids.contains(d.id)).toList();
+  @override
   Future<List<Diary>> getDiariesByDateRange(
     DateTime start,
     DateTime end, {
@@ -122,6 +126,83 @@ void main() {
       diaryRepositoryProvider.overrideWithValue(diaries),
     ];
   });
+
+  for (final narrow in [false, true]) {
+    _testWidgets(
+      'desktop filters hydrated entries and drills into days and periods (narrow: $narrow)',
+      (tester) async {
+        if (narrow) {
+          await LocaleSettings.setLocale(AppLocale.en);
+          addTearDown(() => LocaleSettings.setLocale(AppLocale.zh));
+        }
+        tester.view.physicalSize = narrow
+            ? const Size(810, 560)
+            : const Size(1200, 860);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final today = moodDayKey(clock.now());
+        repository.rows = [
+          MoodInsightEntry(id: 'a', time: today, mood: .great),
+          MoodInsightEntry(
+            id: 'b',
+            time: moodDayOffset(today, -1),
+            mood: .okay,
+          ),
+        ];
+        diaries.rows = [
+          _textDiary('First').copyWith(id: 'a'),
+          _textDiary('Second').copyWith(id: 'b'),
+        ];
+        String? opened;
+        DateTime? calendar;
+        await tester.pumpWidget(
+          muiTestApp(
+            DesktopMoodInsightsPage(
+              details: true,
+              showDetails: () {},
+              calendar: (date) => calendar = date,
+              create: (_) {},
+              diaryRow: (d, compact) =>
+                  MButton(label: d.contentText, onPressed: () => opened = d.id),
+            ),
+            overrides: overrides,
+            density: const MuiDensity.pointer(),
+            brightness: narrow ? .light : .dark,
+            locale: narrow ? const Locale('en') : const Locale('zh'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Second'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey(DiaryMood.great)));
+        await tester.pumpAndSettle();
+        expect(find.text('Second'), findsNothing);
+        await tester.tap(find.text('First'));
+        expect(opened, 'a');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('Second'), findsOneWidget);
+        await tester.tap(find.text(l10n.insights.week));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey(today)));
+        await tester.pumpAndSettle();
+        expect(find.text('Second'), findsNothing);
+        await tester.tap(find.text(l10n.insights.inCalendar));
+        expect(calendar, today);
+        await tester.tap(find.text(l10n.insights.year));
+        await tester.pumpAndSettle();
+        expect(find.byType(MHeatmap), findsOneWidget);
+        await tester.tap(find.byTooltip(l10n.insights.previousPeriod));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.insights.empty), findsOneWidget);
+        await tester.tap(find.byIcon(LucideIcons.chevronDown).first);
+        await tester.pumpAndSettle();
+        expect(find.byType(MoodPeriodPicker), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+      },
+    );
+  }
 
   Future<void> openPage(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);

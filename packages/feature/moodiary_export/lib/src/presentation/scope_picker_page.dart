@@ -1,12 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_components/desktop.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
-import 'package:mui/mui.dart';
 
 import '../data/export_scope.dart';
+import 'desktop_export_footer.dart';
+
+part 'desktop_scope_picker_page.dart';
 
 class ScopePickerPage extends ConsumerStatefulWidget {
   final ExportScope initial;
@@ -60,7 +63,11 @@ class _ScopePickerPageState extends ConsumerState<ScopePickerPage> {
         .where((id) => id.isNotEmpty)
         .toSet();
     final categories = (await repository.getAllCategories())
-        .where((category) => ids.contains(category.id))
+        .where(
+          (category) => widget is DesktopScopePickerPage
+              ? category.id.isNotEmpty
+              : ids.contains(category.id),
+        )
         .toList();
     categories.sort((a, b) => a.categoryName.compareTo(b.categoryName));
 

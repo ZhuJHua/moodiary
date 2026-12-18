@@ -1,0 +1,4 @@
+"NSMicrophoneUsageDescription" = "Moodiary 使用麦克风录制语音和视频声音，并添加到日记中。";
+"NSPhotoLibraryUsageDescription" = "Moodiary 读取照片图库，以便你将照片和视频添加到日记中。";
+"NSPhotoLibraryAddUsageDescription" = "Moodiary 将你导出的照片和视频保存到照片图库。";
+"NSLocalNetworkUsageDescription" = "Moodiary 使用本地网络，在同一 Wi-Fi 下与你的其它设备互传日记数据。";

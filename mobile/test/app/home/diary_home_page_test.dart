@@ -48,6 +48,7 @@ class _Diaries extends Fake implements DiaryRepository {
     String? categoryId,
     bool uncategorized = false,
     String? tagName,
+    String? placeId,
     int? offset,
     int? limit,
     DiarySort sort = .timeDesc,

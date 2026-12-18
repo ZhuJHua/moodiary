@@ -89,6 +89,7 @@ Future<void> _exportSingle(
     ExportFormat.pdf => 'PDF',
     ExportFormat.image => l10n.share.optionImage,
   };
+  final finish = TransferScope.begin(context, .export);
   final task = MBlockingTask.run(
     context,
     label: l10n.share.generating(format: label),
@@ -108,6 +109,7 @@ Future<void> _exportSingle(
         attachmentLabel: l10n.export.mediaAttachment,
       );
     } finally {
+      finish?.call();
       await task.done();
     }
     await shareExported(outcome.path, l10n);

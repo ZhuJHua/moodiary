@@ -6,9 +6,20 @@ import 'package:video_player/video_player.dart';
 
 class VideoPlayerPluginPort implements VideoPlaybackPort {
   VideoPlayerPluginPort(this.source) {
+    // Desktop playback owners handle suspension. The plugin's lifecycle
+    // observer can resume a locked player or leak when creation fails.
+    final options = Platform.isMacOS || Platform.isWindows
+        ? VideoPlayerOptions(allowBackgroundPlayback: true)
+        : null;
     _controller = switch (source) {
-      VideoFileSource(:final path) => VideoPlayerController.file(File(path)),
-      VideoNetworkSource(:final uri) => VideoPlayerController.networkUrl(uri),
+      VideoFileSource(:final path) => VideoPlayerController.file(
+        File(path),
+        videoPlayerOptions: options,
+      ),
+      VideoNetworkSource(:final uri) => VideoPlayerController.networkUrl(
+        uri,
+        videoPlayerOptions: options,
+      ),
     };
     _controller.addListener(_emit);
   }
@@ -76,8 +87,9 @@ class VideoPlayerPluginPort implements VideoPlaybackPort {
     if (_closed) return;
     _closed = true;
     _controller.removeListener(_emit);
-    await _out.close();
-    await _controller.dispose();
+    // Begin cleanup immediately, even if a paused subscription delays close.
+    // The plugin waits for an in-flight native creation before releasing it.
+    await Future.wait([_controller.dispose(), _out.close()]);
   }
 }
 

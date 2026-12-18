@@ -5,15 +5,17 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
-import 'package:moodiary_components/moodiary_components.dart' show StatusDot;
+import 'package:moodiary_components/desktop.dart';
+import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
-import 'package:mui/mui.dart';
 
 import '../service/mcp_keep_alive.dart';
 import '../service/mcp_service.dart';
 import 'mcp_keep_alive_sheet.dart';
+
+part 'desktop_mcp_page.dart';
 
 /// Lowest port the settings page accepts; anything below is privileged.
 const int _minPort = 1024;
@@ -351,13 +353,13 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
             value: local,
             label: l10n.mcpAddressLocal,
             subtitle: local.authority,
-            icon: LucideIcons.smartphone,
+            icon: widget is DesktopMcpPage ? null : LucideIcons.smartphone,
           ),
           MMenuEntry(
             value: lan,
             label: l10n.mcpAddressLan,
             subtitle: lan.authority,
-            icon: LucideIcons.wifi,
+            icon: widget is DesktopMcpPage ? null : LucideIcons.wifi,
           ),
         ],
       );
@@ -403,6 +405,8 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
         final confirmed = await MAlert.confirm(
           context,
           title: context.l10n.app.mcpLanConfirmTitle,
+          icon: widget is DesktopMcpPage ? LucideIcons.triangleAlert : null,
+          pointerIconStatus: .warning,
           message: context.l10n.app.mcpLanConfirmMessage,
           confirmLabel: context.l10n.app.mcpLanConfirm,
         );
@@ -419,9 +423,12 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
     final token = await _ensureToken();
     if (!mounted || token == null) return;
     final l10n = context.l10n.app;
+    final desktop = widget is DesktopMcpPage;
     final action = await MSheet.show<_TokenAction>(
       context,
+      width: 480,
       builder: (context) => MSheetScaffold<_TokenAction>(
+        showCloseButton: true,
         title: l10n.mcpTokenTitle,
         subtitle: l10n.mcpSecurityHint,
         icon: LucideIcons.key,
@@ -434,13 +441,31 @@ class _McpPageState extends ConsumerState<McpPage> with WidgetsBindingObserver {
             isPrimary: true,
           ),
         ],
-        child: MSurface(
-          color: context.theme.colors.fill,
-          padding: const .all(12),
-          child: Text(
-            token,
-            style: context.theme.typography.bodyMedium.text.tabular,
-          ),
+        child: Column(
+          mainAxisSize: .min,
+          crossAxisAlignment: .stretch,
+          spacing: 10,
+          children: [
+            MSurface(
+              color: desktop
+                  ? context.theme.colors.fillSubtle
+                  : context.theme.colors.fill,
+              padding: const .all(12),
+              child: Text(
+                token,
+                style: desktop
+                    ? context.theme.typography.bodyMedium.text.copyWith(
+                        fontFamily: 'monospace',
+                      )
+                    : context.theme.typography.bodyMedium.text.tabular,
+              ),
+            ),
+            if (desktop)
+              Text(
+                context.l10n.desktop.mcpTokenHint,
+                style: context.theme.typography.bodySmall.textMuted,
+              ),
+          ],
         ),
       ),
     );

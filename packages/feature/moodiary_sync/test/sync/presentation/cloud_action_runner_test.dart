@@ -8,7 +8,6 @@ import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
 import 'package:moodiary_sync/src/application/cloud_key_service.dart';
 import 'package:moodiary_sync/src/application/sync_stats_controller.dart';
-import 'package:moodiary_sync/src/application/user_key_controller.dart';
 import 'package:moodiary_sync/src/data/cloud_state.dart';
 import 'package:moodiary_sync/src/data/codec.dart';
 import 'package:moodiary_sync/src/data/model/manifest.dart';

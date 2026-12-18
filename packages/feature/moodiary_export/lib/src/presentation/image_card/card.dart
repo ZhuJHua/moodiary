@@ -78,7 +78,7 @@ class ImageCard extends StatelessWidget {
   List<Widget> _meta(ExportDoc doc) {
     final chips = <Widget>[
       if (doc.mood case final mood?) _moodChip(mood),
-      if (doc.weather case final w?)
+      if (doc.weather case final w? when style.includeWeather)
         _metaItem(LucideIcons.cloudSun, w.displayText),
       if (doc.categoryName case final name? when name.isNotEmpty)
         _metaItem(LucideIcons.folder, name),
@@ -200,13 +200,22 @@ class ImageCard extends StatelessWidget {
         Container(height: 1, color: style.hairline),
         Padding(
           padding: const EdgeInsets.only(top: 14),
-          child: Center(
-            child: RawImage(
-              image: mark,
-              width: kBrandMarkSize,
-              height: kBrandMarkSize,
-              filterQuality: FilterQuality.medium,
-            ),
+          child: Row(
+            mainAxisAlignment: .center,
+            spacing: 6,
+            children: [
+              RawImage(
+                image: mark,
+                width: kBrandMarkSize,
+                height: kBrandMarkSize,
+                filterQuality: FilterQuality.medium,
+              ),
+              if (style.wordCount case final count?) ...[
+                Text(l10n.common.appName, style: style.metaStrong),
+                const Spacer(),
+                Text(l10n.diary.wordCount(count: count), style: style.meta),
+              ],
+            ],
           ),
         ),
       ],

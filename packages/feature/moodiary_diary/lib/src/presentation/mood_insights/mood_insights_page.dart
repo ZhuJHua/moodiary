@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:moodiary_components/moodiary_components.dart';
@@ -18,6 +19,9 @@ import 'mood_calendar.dart';
 import 'mood_patterns.dart';
 import 'mood_period_header.dart';
 import 'mood_period_picker.dart';
+
+part 'desktop_mood_insights_page.dart';
+part 'desktop_mood_charts.dart';
 
 class MoodInsightsPage extends ConsumerStatefulWidget {
   const MoodInsightsPage({super.key});
@@ -75,42 +79,8 @@ class _MoodInsightsPageState extends ConsumerState<MoodInsightsPage>
     }
   }
 
-  Future<_InsightsData> _load() async {
-    final scope = _scope;
-    final bounds = moodPeriodBounds(_anchor, scope);
-    final previous = moodPeriodBounds(moodDayOffset(bounds.start, -1), scope);
-    final patternStart = scope == .month
-        ? moodDayOffset(bounds.end, -90)
-        : bounds.start;
-    final start = patternStart.isBefore(previous.start)
-        ? patternStart
-        : previous.start;
-    try {
-      final rows = await _repository.entries(start, bounds.end);
-      List<MoodInsightEntry> between(DateTime from, DateTime to) =>
-          rows.where((e) {
-            final day = moodDayKey(e.time);
-            return !day.isBefore(from) && day.isBefore(to);
-          }).toList();
-      final periodRows = between(bounds.start, bounds.end);
-      return _InsightsData(
-        scope: scope,
-        start: bounds.start,
-        end: bounds.end,
-        rows: periodRows,
-        summary: summarizeMood(periodRows),
-        previous: summarizeMood(between(previous.start, previous.end)),
-        weekdays: moodWeekdayAverages(
-          rows,
-          start: patternStart,
-          end: bounds.end,
-        ),
-      );
-    } catch (e, s) {
-      logger.e('Mood insights load failed', error: e, stackTrace: s);
-      rethrow;
-    }
-  }
+  Future<_InsightsData> _load() =>
+      _InsightsData.load(_repository, _anchor, _scope);
 
   void _jump(DateTime anchor, {MoodInsightsScope? scope}) {
     final targetScope = scope ?? _scope;
@@ -273,7 +243,7 @@ class _MoodInsightsPageState extends ConsumerState<MoodInsightsPage>
                             title: scope == .year
                                 ? context.l10n.insights.monthlyTrend
                                 : context.l10n.insights.trend,
-                            child: _trend(data, period.start, period.end),
+                            child: _trend(data),
                           ),
                           if (scope == .week)
                             _Block(
@@ -308,38 +278,8 @@ class _MoodInsightsPageState extends ConsumerState<MoodInsightsPage>
     );
   }
 
-  Widget _trend(_InsightsData data, DateTime start, DateTime end) {
-    final List<DateTime> dates;
-    final List<double?> values;
-    final List<(int, String)> labels;
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    if (data.scope == .year) {
-      dates = [for (var m = 1; m <= 12; m++) DateTime(start.year, m)];
-      final averages = moodMonthAverages(data.rows);
-      values = [for (final date in dates) averages[date]];
-      labels = [
-        for (final i in [0, 3, 6, 9])
-          (i, DateFormat.MMM(locale).format(dates[i])),
-      ];
-    } else {
-      dates = [
-        for (
-          var date = start;
-          date.isBefore(end);
-          date = moodDayOffset(date, 1)
-        )
-          date,
-      ];
-      values = [for (final date in dates) data.summary.days[date]?.average];
-      labels = data.scope == .week
-          ? [
-              for (var i = 0; i < 7; i++)
-                (i, TimeFormat.weekdayNarrow(dates[i])),
-            ]
-          : [
-              for (final i in {0, 7, 14, 21, dates.length - 1}) (i, '${i + 1}'),
-            ];
-    }
+  Widget _trend(_InsightsData data) {
+    final (_, values, labels) = data.series(context);
     return MLineChart(
       values: values,
       connectGaps: true,
@@ -509,6 +449,83 @@ class _InsightsData {
     required this.previous,
     required this.weekdays,
   });
+
+  static Future<_InsightsData> load(
+    MoodInsightsRepository repository,
+    DateTime anchor,
+    MoodInsightsScope scope,
+  ) async {
+    final bounds = moodPeriodBounds(anchor, scope);
+    final previous = moodPeriodBounds(moodDayOffset(bounds.start, -1), scope);
+    final patternStart = scope == .month
+        ? moodDayOffset(bounds.end, -90)
+        : bounds.start;
+    final start = patternStart.isBefore(previous.start)
+        ? patternStart
+        : previous.start;
+    try {
+      final rows = await repository.entries(start, bounds.end);
+      List<MoodInsightEntry> between(DateTime from, DateTime to) =>
+          rows.where((e) {
+            final day = moodDayKey(e.time);
+            return !day.isBefore(from) && day.isBefore(to);
+          }).toList();
+      final periodRows = between(bounds.start, bounds.end);
+      return _InsightsData(
+        scope: scope,
+        start: bounds.start,
+        end: bounds.end,
+        rows: periodRows,
+        summary: summarizeMood(periodRows),
+        previous: summarizeMood(between(previous.start, previous.end)),
+        weekdays: moodWeekdayAverages(
+          rows,
+          start: patternStart,
+          end: bounds.end,
+        ),
+      );
+    } catch (e, s) {
+      logger.e('Mood insights load failed', error: e, stackTrace: s);
+      rethrow;
+    }
+  }
+
+  (List<DateTime>, List<double?>, List<(int, String)>) series(
+    BuildContext context,
+  ) {
+    final List<DateTime> dates;
+    final List<double?> values;
+    final List<(int, String)> labels;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    if (scope == .year) {
+      dates = [for (var m = 1; m <= 12; m++) DateTime(start.year, m)];
+      final averages = moodMonthAverages(rows);
+      values = [for (final date in dates) averages[date]];
+      labels = [
+        for (final i in [0, 3, 6, 9])
+          (i, DateFormat.MMM(locale).format(dates[i])),
+      ];
+    } else {
+      dates = [
+        for (
+          var date = start;
+          date.isBefore(end);
+          date = moodDayOffset(date, 1)
+        )
+          date,
+      ];
+      values = [for (final date in dates) summary.days[date]?.average];
+      labels = scope == .week
+          ? [
+              for (var i = 0; i < 7; i++)
+                (i, TimeFormat.weekdayNarrow(dates[i])),
+            ]
+          : [
+              for (final i in {0, 7, 14, 21, dates.length - 1}) (i, '${i + 1}'),
+            ];
+    }
+    return (dates, values, labels);
+  }
 
   factory _InsightsData.placeholder(
     MoodInsightsScope scope,

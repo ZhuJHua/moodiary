@@ -27,6 +27,10 @@ typedef DiaryPaneData = ({
   String saveStatus,
   DateTime? lastSavedAt,
   ValueListenable<int?> characterCount,
+  ValueListenable<int> elapsed,
+  int incoming,
+  int outgoing,
+  VoidCallback onNewPlace,
   ValueChanged<BuildContext>? onPickDate,
   ValueChanged<BuildContext>? onPickTime,
   VoidCallback? onPickCategory,
@@ -138,6 +142,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
 
   late final _registry = ref.read(openDiaryRegistryProvider);
   late final VoidCallback _unregisterFlush;
+  late final VoidCallback _unregisterMedia;
   final _editorController = MoodiaryEditorController();
 
   final ValueNotifier<int> _activeHeading = ValueNotifier<int>(-1);
@@ -159,6 +164,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _editorController.onDocumentEdited = _registry.markEdited;
+    _unregisterMedia = _registry.registerMediaReload(_reloadMedia);
     _unregisterFlush = _registry.registerFlush(() async {
       await _flushOnBackground();
       return !_active || !_dirty;
@@ -185,7 +191,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         }
       }, fireImmediately: true);
     }
-    if (widget.startInEdit) unawaited(_enterEdit());
+    if (widget.startInEdit) {
+      unawaited(_enterEdit(focus: widget.diaryId == null));
+    }
     _linksSub = ref.read(diaryRepositoryProvider).diaryEvents.listen((event) {
       if (_mode != .edit) {
         _linksDebounce?.cancel();
@@ -258,7 +266,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     _elapsed.value = 0;
     _activeHeading.value = -1;
     _syncEditing();
-    if (widget.startInEdit) unawaited(_enterEdit());
+    if (widget.startInEdit) {
+      unawaited(_enterEdit(focus: widget.diaryId == null));
+    }
   }
 
   // 编辑中的日记不做语义索引，退出编辑后再排空
@@ -300,6 +310,25 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     );
   }
 
+  Future<void> _reloadMedia(Diary diary) async {
+    if (!_active ||
+        _mode != .edit ||
+        diary.id != (_hopTarget?.id ?? _guardId)) {
+      return;
+    }
+    if (diary.content == _shownContent) return;
+    // A concurrent change must not be discarded or allow a referenced
+    // original to be deleted during optimization.
+    if (_dirty) throw StateError('Diary changed during media update');
+    if (_hopTarget?.id == diary.id) setState(() => _hopTarget = diary);
+    _shownContent = diary.content;
+    await _editorController.swapDocument(
+      content: diary.content,
+      contentText: diary.contentText,
+      scrollY: _editorController.getScrollY(),
+    );
+  }
+
   void _followExternalEdit(Diary diary) {
     final targetId = _hopTarget?.id ?? _guardId;
     if (!_active || _mode != .read || diary.id != targetId) return;
@@ -332,6 +361,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   void dispose() {
     moodiaryRouteObserver.unsubscribe(this);
     WidgetsBinding.instance.removeObserver(this);
+    _unregisterMedia();
     _unregisterFlush();
     _activeHeading.dispose();
     _headings.dispose();
@@ -719,6 +749,10 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
             _lastSavedAt ??
             (_notifier.isPersisted ? diary?.lastModified : null),
         characterCount: _characterCount,
+        elapsed: _elapsed,
+        incoming: _inLinks.length,
+        outgoing: _outLinks.length,
+        onNewPlace: _onNewPlace,
         onPickDate: diary == null ? null : (a) => _onPickDate(diary, a),
         onPickTime: diary == null ? null : (a) => _onPickTime(diary, a),
         onPickCategory: diary == null ? null : () => _onPickCategory(diary),
@@ -981,7 +1015,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   }
 
   bool _entering = false;
-  Future<void> _enterEdit() async {
+  Future<void> _enterEdit({bool focus = true}) async {
     if (_entering || _mode == .edit) return;
     _entering = true;
     final provider = _provider;
@@ -1018,7 +1052,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         if (_hopTarget != null) _hopTarget = fresh;
       });
       _editingId = id;
-      _editorController.focusWhenReady();
+      if (focus) _editorController.focusWhenReady();
     } finally {
       _entering = false;
       if (id != null && _editingId != id) {
@@ -1050,7 +1084,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   }
 
   Widget _buildBody(Diary diary, {bool desktopPane = false}) {
-    if (_mode == .read && !_entering) _ensureLinksLoaded(diary.id);
+    if ((_mode == .read && !_entering) || desktopPane) {
+      _ensureLinksLoaded(diary.id);
+    }
     if ((_mode == .edit || desktopPane) &&
         !_statusBarMounted &&
         _characterCount.value == null &&

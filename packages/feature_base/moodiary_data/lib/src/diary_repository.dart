@@ -337,7 +337,12 @@ class DiaryRepository {
     _events.add(DiaryUpdated(newDiary, fromSync: fromSync));
   }
 
-  Future<int> renameMedia(MediaType type, String fileName, String? name) async {
+  Future<int> renameMedia(
+    MediaType type,
+    String fileName,
+    String? name, {
+    Future<void> Function(Diary)? onWritten,
+  }) async {
     final trimmed = name?.trim();
     final value = trimmed == null || trimmed.isEmpty ? null : trimmed;
     final nodeType = type == .file ? 'attachment' : type.value;
@@ -374,6 +379,7 @@ class DiaryRepository {
     for (final diary in written) {
       _events.add(DiaryUpdated(diary));
     }
+    if (onWritten != null) await Future.wait(written.map(onWritten));
     return written.length;
   }
 
@@ -548,6 +554,7 @@ class DiaryRepository {
     String? categoryId,
     bool uncategorized = false,
     String? tagName,
+    String? placeId,
     int? offset,
     int? limit,
     DiarySort sort = .timeDesc,
@@ -574,6 +581,7 @@ class DiaryRepository {
       ..where(diary.show.equals(1))
       ..orderBy([for (final order in _diaryOrdering(sort)) order(diary)]);
     final filter = _homeFilter(categoryId, uncategorized, tagName);
+    if (placeId != null) query.where(diary.placeId.equals(placeId));
     if (filter != null) query.where(filter);
     if (limit != null) query.limit(limit, offset: offset);
     final rows = await query.get();
@@ -852,6 +860,14 @@ class DiaryRepository {
     }
   }
 
+  Future<Set<String>> referencedPlaceIds() async {
+    final d = _db.diaries;
+    final query = _db.selectOnly(d, distinct: true)
+      ..addColumns([d.placeId])
+      ..where(d.placeId.isNotNull());
+    return {for (final row in await query.get()) row.read(d.placeId)!};
+  }
+
   Future<Map<String, PlaceFootprint>> placeFootprints() async {
     final d = _db.diaries;
     final count = countAll();
@@ -1002,10 +1018,12 @@ class DiaryRepository {
     Diaries d,
     String? categoryId,
     String? tagName,
+    String? placeId,
     DateTime? start,
     DateTime? end,
   ) {
     var where = d.show.equals(1);
+    if (placeId != null) where = where & d.placeId.equals(placeId);
     if (tagName != null) where = where & _hasLiveTag(tagName);
     if (categoryId != null) where = where & d.categoryId.equals(categoryId);
     if (start != null) {
@@ -1020,15 +1038,28 @@ class DiaryRepository {
     required String query,
     String? categoryId,
     String? tagName,
+    String? placeId,
     DateTime? start,
     DateTime? end,
   }) async {
     final match = await _matchExpression(query);
-    if (match.isEmpty && tagName == null) return 0;
+    if (match.isEmpty &&
+        tagName == null &&
+        placeId == null &&
+        (query.isNotEmpty || (start == null && categoryId == null))) {
+      return 0;
+    }
     final fts = _db.diaryFts;
     final d = _db.diaries;
     final count = countAll();
-    final predicate = _searchPredicate(d, categoryId, tagName, start, end);
+    final predicate = _searchPredicate(
+      d,
+      categoryId,
+      tagName,
+      placeId,
+      start,
+      end,
+    );
     final select = _db.selectOnly(d)
       ..addColumns([count])
       ..where(predicate);
@@ -1045,6 +1076,7 @@ class DiaryRepository {
     required String query,
     String? categoryId,
     String? tagName,
+    String? placeId,
     DateTime? start,
     DateTime? end,
     SearchSort sort = .relevance,
@@ -1054,9 +1086,20 @@ class DiaryRepository {
     final match = await _matchExpression(query);
     final fts = _db.diaryFts;
     final d = _db.diaries;
-    final predicate = _searchPredicate(d, categoryId, tagName, start, end);
+    final predicate = _searchPredicate(
+      d,
+      categoryId,
+      tagName,
+      placeId,
+      start,
+      end,
+    );
     if (match.isEmpty) {
-      if (tagName == null) return const [];
+      if (tagName == null &&
+          placeId == null &&
+          (query.isNotEmpty || (start == null && categoryId == null))) {
+        return const [];
+      }
       const excerptLength = 120;
       final select = _db.select(d)..where((_) => predicate);
       _orderBy(select, sort == .timeAsc ? .timeAsc : .timeDesc);

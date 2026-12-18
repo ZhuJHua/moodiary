@@ -143,7 +143,12 @@ Future<Place?> showPlaceEditor(
   );
   final confirmed = await MSheet.show<bool>(
     context,
-    builder: (_) => _PlaceEditorSheet(draft: draft, existing: existing),
+    width: 520,
+    builder: (_) => _PlaceEditorSheet(
+      draft: draft,
+      existing: existing,
+      manual: context.theme.density.mode == .pointer,
+    ),
   );
   if (confirmed != true || !context.mounted) return null;
 
@@ -196,7 +201,12 @@ class _PlaceEditorSheet extends ConsumerStatefulWidget {
   final _PlaceDraft draft;
   final Place? existing;
 
-  const _PlaceEditorSheet({required this.draft, required this.existing});
+  final bool manual;
+  const _PlaceEditorSheet({
+    required this.manual,
+    required this.draft,
+    required this.existing,
+  });
 
   @override
   ConsumerState<_PlaceEditorSheet> createState() => _PlaceEditorSheetState();
@@ -215,7 +225,7 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
   @override
   void initState() {
     super.initState();
-    if (_draft.latitude == null) {
+    if (_draft.latitude == null && !widget.manual) {
       _locating = true;
       _fetchLocation();
     }
@@ -268,11 +278,52 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
     if (!hasGesture) return;
     _draft.latitude = camera.center.latitude;
     _draft.longitude = camera.center.longitude;
+    if (widget.manual) setState(() {});
+  }
+
+  String get _coordinates => _draft.latitude == null
+      ? ''
+      : '${_draft.latitude!.toStringAsFixed(6)}, ${_draft.longitude!.toStringAsFixed(6)}';
+
+  Future<void> _enterCoordinates() async {
+    final t = context.l10n.desktop;
+    LatLng? parse(String input) {
+      final parts = input.replaceAll('，', ',').split(',');
+      if (parts.length != 2) return null;
+      final lat = double.tryParse(parts.first.trim());
+      final lon = double.tryParse(parts.last.trim());
+      if (lat == null ||
+          lon == null ||
+          !(lat.abs() <= 90 && lon.abs() <= 180)) {
+        return null;
+      }
+      return LatLng(lat, lon);
+    }
+
+    final value = await MAlert.prompt(
+      context,
+      title: t.coordinates,
+      initialValue: _coordinates,
+      hintText: t.coordinateHint,
+      validator: (v) => parse(v) == null ? t.invalidCoordinates : null,
+    );
+    if (!mounted || value == null) return;
+    final point = parse(value)!;
+    setState(() {
+      _draft.latitude = point.latitude;
+      _draft.longitude = point.longitude;
+      _draft.relocate = false;
+    });
+    _moveMap();
   }
 
   Future<bool> _submit() async {
     if (_draft.name.trim().isEmpty) {
       setState(() => _edited = true);
+      return false;
+    }
+    if (widget.manual && _draft.latitude == null) {
+      await _enterCoordinates();
       return false;
     }
     if (_draft.latitude != null && !_draft.relocate) return true;
@@ -308,7 +359,7 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
       actions: [
         MAction(label: l10n.common.cancel, role: .cancel, value: false),
         MAction(
-          label: l10n.common.ok,
+          label: widget.manual ? l10n.common.save : l10n.common.ok,
           role: .confirm,
           value: true,
           isPrimary: true,
@@ -339,6 +390,26 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
                 : null,
           ),
           const SizedBox(height: 16),
+          if (widget.manual) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _coordinates.isEmpty
+                        ? l10n.desktop.coordinateHint
+                        : _coordinates,
+                    style: theme.typography.bodySmall.textMuted.tabular,
+                  ),
+                ),
+                MButton(
+                  label: l10n.desktop.enterCoordinates,
+                  variant: .plain,
+                  onPressed: _locating ? null : _enterCoordinates,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
           Text(
             l10n.diary.placeIconLabel,
             style: theme.typography.labelMedium.textMuted,
@@ -356,7 +427,7 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
                 ),
             ],
           ),
-          if (!showMap && widget.existing != null) ...[
+          if (!widget.manual && !showMap && widget.existing != null) ...[
             const SizedBox(height: 12),
             MSwitchField(
               label: l10n.diary.placeRelocate,
@@ -472,18 +543,19 @@ class _PlaceEditorSheetState extends ConsumerState<_PlaceEditorSheet> {
               bottom: 8,
               child: MapAttribution(source: source),
             ),
-            Positioned(
-              right: 8,
-              bottom: 8,
-              child: MCircleButton(
-                tone: .overlay,
-                elevated: true,
-                size: 36,
-                tooltip: context.l10n.diary.placeRelocate,
-                icon: const Icon(LucideIcons.locateFixed),
-                onPressed: _locating ? null : _locate,
+            if (!widget.manual)
+              Positioned(
+                right: 8,
+                bottom: 8,
+                child: MCircleButton(
+                  tone: .overlay,
+                  elevated: true,
+                  size: 36,
+                  tooltip: context.l10n.diary.placeRelocate,
+                  icon: const Icon(LucideIcons.locateFixed),
+                  onPressed: _locating ? null : _locate,
+                ),
               ),
-            ),
           ],
         ),
       ),

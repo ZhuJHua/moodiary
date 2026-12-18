@@ -38,6 +38,9 @@ import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 
+part 'desktop_assistant_page.dart';
+part 'desktop_composer.dart';
+
 const double _kComposerControlSize = 40;
 
 const double _kComposerPadding = 8;
@@ -135,7 +138,8 @@ class AssistantPage extends ConsumerStatefulWidget {
   );
 
   @override
-  ConsumerState<AssistantPage> createState() => _AssistantPageState();
+  ConsumerState<AssistantPage> createState() =>
+      _AssistantPageState<AssistantPage>();
 }
 
 String _sessionTitle(ChatSession? session, Translations l10n) {
@@ -143,7 +147,7 @@ String _sessionTitle(ChatSession? session, Translations l10n) {
   return title.isEmpty ? l10n.assistant.newChat : title;
 }
 
-class _AssistantPageState extends ConsumerState<AssistantPage> {
+class _AssistantPageState<T extends AssistantPage> extends ConsumerState<T> {
   final _inputController = TextEditingController();
   final _inputFocusNode = FocusNode();
   final _chatScroll = ScrollController();
@@ -221,6 +225,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
   ChatSession? _session;
 
   bool _disclaimerAccepted = false;
+  ProviderSubscription<bool>? _disclaimerSub;
 
   String _stagedProviderId = '';
 
@@ -237,6 +242,8 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     }
     return l10n.assistant.newChat;
   }
+
+  bool get _promptOnOpen => true;
 
   void _onInputFocusChanged() {
     if (_inputFocusNode.hasFocus) _listKey.currentState?.pinToBottom();
@@ -320,11 +327,19 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     );
     _disclaimerAccepted =
         MoodiaryKVs.assistantDisclaimerAccepted.get() ?? false;
+    _disclaimerSub = ref.listenManual(
+      kvValueProvider(MoodiaryKVs.assistantDisclaimerAccepted),
+      (_, next) {
+        if (mounted && _disclaimerAccepted != next) {
+          setState(() => _disclaimerAccepted = next);
+        }
+      },
+    );
     _reasoningLevel = MoodiaryKVs.assistantReasoningEffort.get();
     if (widget.initialSessionId == null) _citedDiaryId = widget.citedDiaryId;
     _chat.addListener(_syncDerivedFromItems);
     _inputFocusNode.addListener(_onInputFocusChanged);
-    if (!_disclaimerAccepted) {
+    if (!_disclaimerAccepted && _promptOnOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _showDisclaimer();
       });
@@ -346,6 +361,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
 
   @override
   void dispose() {
+    _disclaimerSub?.close();
     _approvalGate.declineAll();
     _chat.removeListener(_syncDerivedFromItems);
     _inputFocusNode.removeListener(_onInputFocusChanged);
@@ -461,7 +477,6 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
   }
 
   Future<void> _pickModel() async {
-    final chats = ref.read(chatRepositoryProvider);
     final presets = ref.read(llmPresetRepositoryProvider);
     if (_sending) return;
     final groups = await _providerGroups();
@@ -488,8 +503,12 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
       },
       onFillKey: (provider) => _fillKey(provider.id),
     );
-    if (choice == null || !mounted) return;
-    if (!await _confirmSwitch(choice) || !mounted) return;
+    if (choice != null && mounted) await _applyModel(choice);
+  }
+
+  Future<bool> _applyModel(GlobalModelChoice choice) async {
+    final chats = ref.read(chatRepositoryProvider);
+    if (!await _confirmSwitch(choice) || !mounted) return false;
     final level = choice.level;
     final session = _session;
     if (session != null) {
@@ -499,7 +518,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
         reasoningEffort: level ?? reasoningFollowValue,
       );
       await chats.upsertSession(updated);
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => _session = updated);
     }
     final levelChanged = level != _reasoningLevel;
@@ -518,7 +537,8 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
       }
     }
     await _refreshReady();
-    unawaited(_maybeCompact());
+    if (mounted) unawaited(_maybeCompact());
+    return true;
   }
 
   Future<void> _fillKey(String providerId) async {
@@ -673,7 +693,8 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     );
     final current = _session;
     if (updated == null || !mounted || current?.id != session.id) return;
-    final merged = current!.copyWith(title: updated.title);
+    if (current!.title != session.title) return;
+    final merged = current.copyWith(title: updated.title);
     await chats.upsertSession(merged);
     if (!mounted || _session?.id != session.id) return;
     setState(() => _session = merged);
@@ -1162,6 +1183,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     final queued = _queuedText;
     _queuedText = null;
     if (queued != null) _inputController.text = queued;
+    _disclaimerSub?.close();
     _approvalGate.declineAll();
     _generation++;
     _streamSub?.cancel();
@@ -1171,6 +1193,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
   }
 
   void _finalizeStreaming({required bool persist}) {
+    _disclaimerSub?.close();
     _approvalGate.declineAll();
     _approval = null;
     _approvalPreview = null;
@@ -1765,10 +1788,20 @@ class _ModelChip extends StatelessWidget {
               ),
               if (modelMissing) ...[
                 const SizedBox(width: 6),
-                Text(
-                  l10n.assistant.modelNotInCatalog,
-                  style: typography.labelSmall.dangerText,
-                ),
+                if (context.theme.density.mode == .pointer)
+                  MTooltip(
+                    message: l10n.assistant.modelNotInCatalog,
+                    child: Icon(
+                      LucideIcons.triangleAlert,
+                      size: 14,
+                      color: scheme.danger.text,
+                    ),
+                  )
+                else
+                  Text(
+                    l10n.assistant.modelNotInCatalog,
+                    style: typography.labelSmall.dangerText,
+                  ),
               ] else if (catalogMissing) ...[
                 const SizedBox(width: 6),
                 Icon(LucideIcons.cloudOff, size: 14, color: scheme.textMuted),
@@ -1777,6 +1810,15 @@ class _ModelChip extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text('· $levelLabel', style: typography.labelSmall.textMuted),
               ],
+              if (context.theme.density.mode == .pointer && onTap != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Icon(
+                    LucideIcons.chevronDown,
+                    size: 12,
+                    color: scheme.textMuted,
+                  ),
+                ),
             ],
           ),
         ),
@@ -2134,6 +2176,7 @@ class _ComposerImagePreview extends StatelessWidget {
     final scheme = theme.colors;
     final outer = MuiRadius.of(context) ?? theme.containerBorderRadius(.modal);
     final concentric = MuiRadius.inside(outer, _kComposerPadding);
+    final size = theme.density.mode == .pointer ? 56.0 : 72.0;
     final previewRadius = BorderRadius.circular(
       math.min(theme.radii.sm, concentric.topLeft.x),
     );
@@ -2148,10 +2191,10 @@ class _ComposerImagePreview extends StatelessWidget {
               borderRadius: previewRadius,
               child: Image.file(
                 File(AppFiles.getRealPath('image', imageName)),
-                width: 72,
-                height: 72,
+                width: size,
+                height: size,
                 fit: .cover,
-                errorBuilder: (_, _, _) => _brokenImage(scheme, 72),
+                errorBuilder: (_, _, _) => _brokenImage(scheme, size),
               ),
             ),
             Positioned(
@@ -2223,7 +2266,8 @@ class _UserBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.theme.colors;
-    final maxWidth = MediaQuery.sizeOf(context).width * 0.82;
+    final desktop = context.theme.density.mode == .pointer;
+    final maxWidth = desktop ? 600.0 : MediaQuery.sizeOf(context).width * 0.82;
     final hasImage = imageName.isNotEmpty;
     final hasText = text.isNotEmpty;
 
@@ -2231,7 +2275,10 @@ class _UserBubble extends StatelessWidget {
     if (citedDiaryId case final cited?) {
       parts.add(
         ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth, minWidth: 180),
+          constraints: BoxConstraints(
+            maxWidth: desktop ? 236 : maxWidth,
+            minWidth: 180,
+          ),
           child: DiaryCitations(ids: [cited]),
         ),
       );
@@ -2279,9 +2326,33 @@ class _UserBubble extends StatelessWidget {
               bottomRight: tailCorner,
             ),
           ),
-          child: MSelectionArea(
-            child: Text(text, style: context.theme.typography.bodyMedium.text),
-          ),
+          child: desktop
+              ? MInkWell(
+                  semanticButton: false,
+                  onSecondaryTapAt: (position) => MMenu.showAt(
+                    context,
+                    position,
+                    entries: [
+                      MMenuEntry(
+                        value: 'copy',
+                        label: context.l10n.assistant.copyTooltip,
+                        icon: LucideIcons.copy,
+                        onSelected: () =>
+                            Clipboard.setData(ClipboardData(text: text)),
+                      ),
+                    ],
+                  ),
+                  child: Text(
+                    text,
+                    style: context.theme.typography.bodyMedium.text,
+                  ),
+                )
+              : MSelectionArea(
+                  child: Text(
+                    text,
+                    style: context.theme.typography.bodyMedium.text,
+                  ),
+                ),
         ),
       );
     }

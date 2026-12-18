@@ -69,10 +69,13 @@ class AppFiles {
     }
   }
 
+  static const externalOpenPrefix = 'external-open-';
+
   /// These workspaces can outlive the page that started the job (including
   /// files still owned by the share sheet). Retain them without a job lease.
   static bool isProtectedCacheEntry(String name) =>
       const {'sync-media', 'export', 'import'}.contains(name) ||
+      name.startsWith(externalOpenPrefix) ||
       name.startsWith('backup-import-') ||
       (name.startsWith('moodiary-backup-') && name.endsWith('.zip'));
 
@@ -81,6 +84,42 @@ class AppFiles {
 
   /// Mirror FastImageDerivatives' grace period for incomplete downloads.
   static const partialDownloadGrace = Duration(hours: 1);
+
+  /// External applications may still have a working copy open after restart.
+  /// Only startup uses the grace period. Explicit erasure must report failures.
+  static Future<void> sweepExternalCopies() {
+    final path = _cachePath;
+    return Isolate.run(() {
+      final cutoff = DateTime.now().subtract(const Duration(days: 7));
+      final List<FileSystemEntity> entries;
+      try {
+        entries = Directory(path).listSync(followLinks: false);
+      } on FileSystemException {
+        return;
+      }
+      for (final dir in entries) {
+        if (dir is! Directory ||
+            !basename(dir.path).startsWith(externalOpenPrefix)) {
+          continue;
+        }
+        try {
+          if (!dir.statSync().modified.isBefore(cutoff)) continue;
+          final copies = dir.listSync(followLinks: false);
+          if (!copies.every(
+            (copy) => copy is File && copy.lastModifiedSync().isBefore(cutoff),
+          )) {
+            continue;
+          }
+          for (final copy in copies) {
+            copy.deleteSync();
+          }
+          dir.deleteSync();
+        } on FileSystemException {
+          // A sharing lock or a new file can leave the workspace for next time.
+        }
+      }
+    });
+  }
 
   static Future<int> clearCache({
     String? cachePath,

@@ -137,7 +137,7 @@ class ExportService {
             categories,
             tags,
             places,
-            media,
+            format == .markdown ? null : media,
             includePosition: settings.common.includePosition,
           ),
         );
@@ -301,16 +301,24 @@ class ExportService {
     press.CancelToken token,
   ) async {
     final options = MarkdownOptions(
+      media: settings.common.media,
       includeMetaLine: settings.common.includeMeta,
     );
 
     final outDir = Directory(p.join(workDir.path, 'out'))
       ..createSync(recursive: true);
 
+    // Only serialize links after their targets have been staged successfully.
+    Future<String> render(ExportDoc doc) async {
+      _throwIfCancelled(token);
+      final staged = options.media == .embed ? await media.apply(doc) : doc;
+      return MarkdownWriter.write(staged, options);
+    }
+
     if (settings.common.merge) {
       final buffer = StringBuffer();
       for (final doc in docs) {
-        buffer.writeln(MarkdownWriter.write(doc, options));
+        buffer.writeln(await render(doc));
         buffer.writeln();
         buffer.writeln('---');
         buffer.writeln();
@@ -320,17 +328,16 @@ class ExportService {
     } else {
       final used = <String>{};
       for (final doc in docs) {
-        final name = _uniqueName(
+        final name = _reserveName(
+          outDir,
           _fileName(doc, settings.common.nameTemplate),
           'md',
           used,
         );
-        File(p.join(outDir.path, name))
-            .writeAsStringSync(MarkdownWriter.write(doc, options));
+        File(p.join(outDir.path, name)).writeAsStringSync(await render(doc));
       }
     }
 
-    await media.copyAssetsInto(outDir);
     final entries = outDir.listSync();
     if (entries.length == 1 && entries.single is File) {
       return (entries.single as File).path;
@@ -389,7 +396,8 @@ class ExportService {
     final used = <String>{};
     for (final doc in docs) {
       _throwIfCancelled(token);
-      final name = _uniqueName(
+      final name = _reserveName(
+        outDir,
         _fileName(doc, settings.common.nameTemplate),
         'docx',
         used,
@@ -459,7 +467,8 @@ class ExportService {
     onProgress?.call(ExportProgress(.writing, 0, docs.length));
     for (final doc in docs) {
       _throwIfCancelled(token);
-      final name = _uniqueName(
+      final name = _reserveName(
+        outDir,
         _fileName(doc, settings.common.nameTemplate),
         'pdf',
         used,
@@ -518,7 +527,8 @@ class ExportService {
     onProgress?.call(ExportProgress(.writing, 0, docs.length));
     for (var i = 0; i < docs.length; i++) {
       _throwIfCancelled(token);
-      final name = _uniqueName(
+      final name = _reserveName(
+        outDir,
         _fileName(docs[i], settings.common.nameTemplate),
         'png',
         used,
@@ -590,18 +600,28 @@ class ExportService {
     return buf.toString().trimRight();
   }
 
-  static String _uniqueName(String raw, String extension, Set<String> used) {
+  static String _reserveName(
+    Directory outDir,
+    String raw,
+    String extension,
+    Set<String> used,
+  ) {
     var base = raw.replaceAll(RegExp(r'[/\\:*?"<>|\x00-\x1f]'), '_').trim();
     base = _clipFileNameBase(base);
     if (base.isEmpty) base = 'diary';
 
-    var name = '$base.$extension';
-    var n = 2;
-    while (!used.add(name)) {
-      name = '$base ($n).$extension';
-      n++;
+    // Keep ZIP entries distinct even when extracted on a case-insensitive
+    // volume. Let the staging filesystem catch additional aliases (e.g. NFC).
+    for (var n = 1; ; n++) {
+      final name = n == 1 ? '$base.$extension' : '$base ($n).$extension';
+      if (!used.add(name.toLowerCase())) continue;
+      try {
+        File(p.join(outDir.path, name)).createSync(exclusive: true);
+        return name;
+      } on PathExistsException {
+        continue;
+      }
     }
-    return name;
   }
 
   static String _stamp() {
@@ -667,7 +687,7 @@ class _MediaStage {
   final bool copyOriginals;
   final Map<String, String?> _converted = {};
 
-  final Map<String, String> _assets = {};
+  final _copied = <String, bool>{};
 
   int skipped = 0;
 
@@ -753,10 +773,14 @@ class _MediaStage {
         );
 
       case IrBlock_Media():
+        if (copyOriginals &&
+            !_copyAsset(block.path, '${block.kind}/${block.filename}')) {
+          skipped++;
+          return null;
+        }
         final cover = block.coverPath == null || _policy == .placeholder
             ? null
             : await _stageImage(block.coverPath!);
-        _rememberAsset(block.path, '${block.kind}/${block.filename}');
         return .media(
           kind: block.kind,
           name: block.name,
@@ -767,7 +791,11 @@ class _MediaStage {
         );
 
       case IrBlock_Attachment():
-        _rememberAsset(block.path, 'file/${block.filename}');
+        if (copyOriginals &&
+            !_copyAsset(block.path, 'file/${block.filename}')) {
+          skipped++;
+          return null;
+        }
         return block;
 
       default:
@@ -783,9 +811,8 @@ class _MediaStage {
       return null;
     }
     if (copyOriginals) {
-      _converted[source] = source;
-      _assets[source] = 'image/${p.basename(source)}';
-      return source;
+      return _converted[source] =
+          _copyAsset(source, 'image/${p.basename(source)}') ? source : null;
     }
 
     final name = '${p.basenameWithoutExtension(source)}.jpg';
@@ -803,25 +830,26 @@ class _MediaStage {
       return null;
     }
     _converted[source] = target;
-    _assets[target] = 'image/$name';
     return target;
   }
 
-  void _rememberAsset(String path, String relative) {
-    if (File(path).existsSync()) _assets[path] = relative;
-  }
-
-  Future<void> copyAssetsInto(Directory outDir) async {
-    if (_assets.isEmpty) return;
-    final assets = Directory(p.join(outDir.path, 'assets'));
-    for (final entry in _assets.entries) {
-      final source = File(entry.key);
-      if (!source.existsSync()) continue;
-      final target = File(p.join(assets.path, entry.value));
-      target.parent.createSync(recursive: true);
-      source.copySync(target.path);
-    }
-  }
+  bool _copyAsset(String path, String relative) =>
+      _copied.putIfAbsent(path, () {
+        final source = File(path);
+        if (!source.existsSync()) return false;
+        final target = File(p.join(_workDir.path, 'out', 'assets', relative));
+        target.parent.createSync(recursive: true);
+        try {
+          source.copySync(target.path);
+          return true;
+        } on FileSystemException {
+          // Only a disappearing source is a recoverable omission. Disk errors
+          // must still fail the export.
+          if (source.existsSync()) rethrow;
+          if (target.existsSync()) target.deleteSync();
+          return false;
+        }
+      });
 
   ExportDoc _rebuild(ExportDoc doc, List<IrBlock> blocks) => ExportDoc(
     id: doc.id,

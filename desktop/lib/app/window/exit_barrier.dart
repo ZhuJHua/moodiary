@@ -1,0 +1,311 @@
+import 'dart:async';
+
+import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_logging/moodiary_logging.dart';
+
+enum ExitDecision { cancel, saved, discard }
+
+/// Window close and application exit can arrive during the same write or alert.
+class ExitBarrier {
+  ExitBarrier({required this.flush, required this.reveal});
+
+  final Future<bool> Function() flush;
+  final VoidCallback reveal;
+  final blocked = ValueNotifier(false);
+  GlobalKey<NavigatorState>? navigatorKey;
+  Future<ExitDecision>? _pending;
+
+  final _writes = <Future<bool>>{};
+
+  /// Register before starting a write so close and session-end flushes wait
+  /// even when there is no longer a mounted editor.
+  Future<void> runWrite(Future<void> Function() write) async {
+    if (_pending != null || blocked.value) return;
+    final done = Completer<bool>();
+    _writes.add(done.future);
+    try {
+      await write();
+      done.complete(true);
+    } catch (_) {
+      done.complete(false);
+      rethrow;
+    } finally {
+      _writes.remove(done.future);
+    }
+  }
+
+  bool _resetting = false;
+
+  Future<void> runReset(Future<void> Function() reset) async {
+    _resetting = true;
+    try {
+      await reset();
+    } finally {
+      _resetting = false;
+    }
+  }
+
+  bool Function()? cloudWriteInProgress;
+  String? Function()? syncBackend;
+  VoidCallback? stopSync;
+  final _transfers =
+      <Object, (TransferKind, String? Function()?, TransferCancel?)>{};
+  bool _hideOnly = false;
+  bool _presenting = false;
+  Route<dynamic>? _alert;
+
+  // An archive operation can already have a blocking indicator on the
+  // window navigator. Only the exit confirmation may cover that indicator.
+  bool coversTasks(Route<dynamic> route) {
+    if (_presenting) _alert = route;
+    return identical(_alert, route);
+  }
+
+  VoidCallback register(
+    TransferKind kind, {
+    String? Function()? progress,
+    TransferCancel? cancel,
+  }) {
+    final key = Object();
+    _transfers[key] = (kind, progress, cancel);
+    return () => _transfers.remove(key);
+  }
+
+  Future<ExitDecision> request({bool hideOnly = false}) {
+    if (_pending == null || !hideOnly) _hideOnly = hideOnly;
+    if (_resetting) return Future.value(ExitDecision.cancel);
+    return _pending ??= _decide().whenComplete(() => _pending = null);
+  }
+
+  // A required session notification has no close decision to make. In
+  // particular it must never block input or authorize a subsequent close.
+  Future<void> flushForSessionEnd() async {
+    if (!_resetting && _pending == null) await _tryFlush();
+  }
+
+  Future<bool> _tryFlush() async {
+    try {
+      // Only the bounded result can decide the exit. The underlying editor
+      // keeps its normal save lifecycle if the user cancels after a timeout.
+      final results = await Future.wait([..._writes, flush()])
+          .timeout(const Duration(seconds: 4), onTimeout: () => [false]);
+      return !results.contains(false);
+    } catch (error, stack) {
+      logger.e('Window flush failed', error: error, stackTrace: stack);
+      return false;
+    }
+  }
+
+  Future<ExitDecision> _decide() async {
+    blocked.value = true;
+    MBlockingTaskHandle? indicator;
+    final delay = Timer(const Duration(milliseconds: 300), () {
+      final context = navigatorKey?.currentState?.overlay?.context;
+      if (context != null && context.mounted) {
+        indicator = MBlockingTask.run(
+          context,
+          label: l10n.desktop.savingChanges,
+        );
+      }
+    });
+    final saved = await _tryFlush();
+    delay.cancel();
+    // Removal is synchronous. A hidden window may never paint another frame.
+    unawaited(indicator?.done());
+    final tasks = <_Task>[];
+    try {
+      if (!saved) tasks.add(const _Task(.edits));
+      if (!_hideOnly) {
+        if (cloudWriteInProgress?.call() == true) {
+          blocked.value = false;
+          reveal();
+          return .cancel;
+        }
+        if (syncBackend?.call() case final name?) tasks.add(_Task(.sync, name));
+        for (final (kind, progress, _) in _transfers.values) {
+          tasks.add(
+            _Task(switch (kind) {
+              .backup => .backup,
+              .restore => .restore,
+              .markdownImport => .markdownImport,
+              .export => .export,
+              .send => .send,
+              .receive => .receive,
+            }, progress?.call()),
+          );
+        }
+      }
+    } catch (error, stack) {
+      logger.e('Reading exit tasks failed', error: error, stackTrace: stack);
+      blocked.value = false;
+      return .cancel;
+    }
+    if (tasks.isEmpty && !_resetting) return .saved;
+
+    // The modal route takes over input. Destructive mui alerts focus Cancel.
+    blocked.value = false;
+    if (_resetting) return .cancel;
+    try {
+      reveal();
+      final context = navigatorKey?.currentState?.overlay?.context;
+      if (context == null || !context.mounted) return .cancel;
+      final d = l10n.desktop;
+      final single = tasks.length == 1 ? tasks.single : null;
+      _presenting = true;
+      final result = MAlert.confirm(
+        context,
+        title: single?.title ?? d.exitTasks,
+        message: single?.message ?? d.exitMessage,
+        icon: single?.icon ?? LucideIcons.triangleAlert,
+        content: single == null
+            ? Column(
+                mainAxisSize: .min,
+                children: [
+                  for (final (index, task) in tasks.indexed) ...[
+                    if (index > 0) const MListDivider(indent: 0),
+                    task.row(context),
+                  ],
+                ],
+              )
+            : null,
+        cancelLabel: single?.cancel ?? d.stay,
+        confirmLabel: single?.confirm ?? d.quitAnyway,
+        isDestructive: true,
+      );
+      _presenting = false;
+      final discard = await result;
+      if (!discard || _resetting || cloudWriteInProgress?.call() == true) {
+        return .cancel;
+      }
+      if (tasks.any((task) => task.kind == .sync)) stopSync?.call();
+      blocked.value = true;
+      if (!_hideOnly) {
+        // Cancellation may unregister a transfer synchronously. Signal every
+        // owner before waiting for their staging handles to close.
+        await Future.wait<void>([
+          for (final (_, _, cancel) in _transfers.values.toList())
+            if (cancel != null) Future<void>.sync(cancel),
+        ]);
+      }
+      return .discard;
+    } catch (error, stack) {
+      blocked.value = false;
+      logger.e('Exit confirmation failed', error: error, stackTrace: stack);
+      return .cancel;
+    } finally {
+      _presenting = false;
+      _alert = null;
+    }
+  }
+}
+
+enum _Kind {
+  edits,
+  sync,
+  backup,
+  restore,
+  export,
+  send,
+  receive,
+  markdownImport,
+}
+
+class _Task {
+  const _Task(this.kind, [this.detail]);
+  final _Kind kind;
+  final String? detail;
+  IconData get icon => switch (kind) {
+    .edits => LucideIcons.triangleAlert,
+    .sync => LucideIcons.cloud,
+    .backup || .export => LucideIcons.fileOutput,
+    .restore => LucideIcons.rotateCcw,
+    .markdownImport => LucideIcons.fileInput,
+    .send || .receive => LucideIcons.radioTower,
+  };
+  String get title => switch (kind) {
+    .edits => l10n.diary.saveFailed,
+    .sync => l10n.desktop.exitSync,
+    .backup => l10n.desktop.exitExport,
+    .export => l10n.desktop.exportRunning,
+    .restore => l10n.desktop.exitRestore,
+    .markdownImport => l10n.export.importTitle,
+    .send || .receive => l10n.desktop.exitLan,
+  };
+  Widget row(BuildContext context) {
+    final type = context.theme.typography;
+    final c = context.theme.colors;
+    final failure = kind == .edits;
+    final label = switch (kind) {
+      .edits => l10n.desktop.pendingChanges,
+      .send => l10n.sync.lanSendTitle,
+      .receive => l10n.sync.lanReceiveTitle,
+      _ => title,
+    };
+    final status = failure ? l10n.diary.saveFailed : detail;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        spacing: 10,
+        children: [
+          Icon(
+            failure ? LucideIcons.circleAlert : icon,
+            size: 16,
+            color: failure ? c.danger.text : c.textMuted,
+          ),
+          Expanded(child: Text(label, style: type.labelLarge.text)),
+          if (status != null)
+            Flexible(
+              child: Text(
+                status,
+                style: failure
+                    ? type.bodySmall.withColor(c.danger.text)
+                    : type.bodySmall.textMuted.tabular,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String get message {
+    final text = switch (kind) {
+      .edits => l10n.desktop.unsavedEdits,
+      .sync => l10n.desktop.exitSyncMessage,
+      .backup || .export => l10n.desktop.exitExportMessage,
+      .restore => l10n.desktop.exitRestoreMessage,
+      .markdownImport => l10n.desktop.exitMessage,
+      .send || .receive => l10n.desktop.exitLanMessage,
+    };
+    return detail == null ? text : '$detail\n$text';
+  }
+
+  String get cancel => switch (kind) {
+    .edits => l10n.common.cancel,
+    .backup || .export => l10n.desktop.continueExport,
+    _ => l10n.desktop.wait,
+  };
+  String get confirm => switch (kind) {
+    .edits => l10n.desktop.quitAnyway,
+    .sync => l10n.desktop.stopQuit,
+    .backup || .export => l10n.desktop.cancelQuit,
+    _ => l10n.desktop.interruptQuit,
+  };
+}
+
+class ExitInputGuard extends StatelessWidget {
+  const ExitInputGuard({super.key, required this.barrier, required this.child});
+
+  final ExitBarrier barrier;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: barrier.blocked,
+    child: TransferScope(register: barrier.register, child: child),
+    builder: (_, blocked, child) => ExcludeFocus(
+      excluding: blocked,
+      child: AbsorbPointer(absorbing: blocked, child: child),
+    ),
+  );
+}

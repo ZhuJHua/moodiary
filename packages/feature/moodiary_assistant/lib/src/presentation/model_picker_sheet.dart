@@ -1,5 +1,6 @@
 library;
 
+import 'package:flutter/services.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
 import 'package:moodiary_assistant/src/data/model_resolver.dart';
 import 'package:moodiary_assistant/src/presentation/catalog_error.dart';
@@ -9,6 +10,8 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
+
+part 'desktop_model_picker.dart';
 
 typedef GlobalModelChoice = ({
   String providerId,
@@ -30,6 +33,7 @@ Future<String?> showModelPicker(
 }) {
   return MSheet.show<String>(
     context,
+    width: 520,
     builder: (sheetContext) => _ModelPickerBody(
       providerName: providerName,
       options: options,
@@ -75,6 +79,7 @@ class _GlobalModelPickerBody extends StatefulWidget {
   final ValueChanged<LlmProvider> onFillKey;
 
   const _GlobalModelPickerBody({
+    super.key,
     required this.groups,
     required this.providerId,
     required this.modelId,
@@ -86,7 +91,8 @@ class _GlobalModelPickerBody extends StatefulWidget {
   });
 
   @override
-  State<_GlobalModelPickerBody> createState() => _GlobalModelPickerBodyState();
+  State<_GlobalModelPickerBody> createState() =>
+      _GlobalModelPickerBodyState<_GlobalModelPickerBody>();
 }
 
 typedef _ModelGroup = ({
@@ -95,7 +101,8 @@ typedef _ModelGroup = ({
   String? missingId,
 });
 
-class _GlobalModelPickerBodyState extends State<_GlobalModelPickerBody> {
+class _GlobalModelPickerBodyState<T extends _GlobalModelPickerBody>
+    extends State<T> {
   final _search = TextEditingController();
   final _currentKey = GlobalKey();
 
@@ -183,10 +190,11 @@ class _GlobalModelPickerBodyState extends State<_GlobalModelPickerBody> {
           ),
         );
       }
+      final catalogLoaded = !g.provider.isPreset || g.options.isNotEmpty;
       groups.add((
         group: g,
         options: matched,
-        missingId: pinnedMissing ? widget.modelId : null,
+        missingId: pinnedMissing && catalogLoaded ? widget.modelId : null,
       ));
     }
     return groups;
@@ -572,6 +580,7 @@ class _ModelPickerBodyState extends State<_ModelPickerBody> {
     final l10n = context.l10n;
     final typography = context.theme.typography;
     final visible = _visible;
+    final desktop = context.theme.density.mode == .pointer;
 
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -579,16 +588,34 @@ class _ModelPickerBodyState extends State<_ModelPickerBody> {
       ),
       child: MSheetScaffold<String>(
         title: l10n.assistant.modelProviderPickModel,
-        subtitle: widget.providerName,
+        showCloseButton: true,
+        subtitle: desktop
+            ? [
+                widget.providerName,
+                l10n.desktop.availableModels(
+                  count: widget.options.where((o) => !o.deprecated).length,
+                ),
+              ].join(' · ')
+            : widget.providerName,
+        leadingAction: desktop
+            ? Text(
+                l10n.desktop.modelChoiceHint,
+                style: typography.bodySmall.textMuted,
+              )
+            : null,
         icon: LucideIcons.cpu,
         actions: [MAction(label: l10n.common.cancel, role: .cancel)],
         slivers: [
-          if (widget.options.length > 6)
+          if (desktop || widget.options.length > 6)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const .only(bottom: 8),
                 child: MField(
                   controller: _search,
+                  autofocus: desktop,
+                  leading: desktop
+                      ? const Icon(LucideIcons.search, size: 16)
+                      : null,
                   hintText: l10n.assistant.modelProviderSearchModelHint,
                   onChanged: (v) => setState(() => _query = v),
                 ),
@@ -611,13 +638,19 @@ class _ModelPickerBodyState extends State<_ModelPickerBody> {
               color: context.theme.colors.fill,
               children: [
                 for (final option in visible)
-                  _ModelTile(
-                    option: option,
-                    selected: option.id == widget.modelId,
-                    missing: false,
-                    onTap: () => Navigator.of(context).pop(option.id),
-                    below: null,
-                  ),
+                  if (desktop)
+                    _DesktopModelTile(
+                      option: option,
+                      selected: option.id == widget.modelId,
+                    )
+                  else
+                    _ModelTile(
+                      option: option,
+                      selected: option.id == widget.modelId,
+                      missing: false,
+                      onTap: () => Navigator.of(context).pop(option.id),
+                      below: null,
+                    ),
               ],
             ),
         ],

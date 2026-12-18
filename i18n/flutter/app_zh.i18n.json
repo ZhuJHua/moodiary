@@ -121,6 +121,8 @@
   "semanticModelTitle": "嵌入模型",
   "semanticStateOff": "未启用",
   "semanticDownloading": "下载中 {percent}%",
+  "semanticCancelDownload": "取消下载",
+  "semanticDownloadProgress": "下载中 {percent}% · {received} / {total} MB",
   "semanticVerifying": "校验模型中…",
   "semanticEnableTitle": "启用语义检索",
   "semanticEnableConfirm": "下载并启用",

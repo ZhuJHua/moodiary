@@ -38,7 +38,7 @@ migrate_working_dir/
 .cursor/
 
 # ============================================
-# Dart / Pub (workspace-wide; app-specific artifacts are in app/.gitignore)
+# Dart / Pub (workspace-wide; app artifacts are in mobile/ and desktop/ .gitignore)
 # ============================================
 .dart_tool/
 .pub-cache/

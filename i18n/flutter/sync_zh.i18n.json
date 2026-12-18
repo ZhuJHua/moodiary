@@ -219,6 +219,7 @@
   "rowTag": "标签",
   "rowMedia": "媒体",
   "statusRunning": "正在同步",
+  "lanTransferEncrypted": "传输全程加密",
   "lanSendTitle": "局域网发送",
   "lanSendIntro": "只发送对方缺少的内容，按最后修改时间自动合并，重复发送不会产生重复数据。",
   "lanNearbyDevices": "附近的设备",

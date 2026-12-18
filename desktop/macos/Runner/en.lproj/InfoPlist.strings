@@ -1,0 +1,4 @@
+"NSMicrophoneUsageDescription" = "Moodiary uses the microphone to record voice notes and video sound for your diary entries.";
+"NSPhotoLibraryUsageDescription" = "Moodiary reads your photo library so you can add photos and videos to your diary entries.";
+"NSPhotoLibraryAddUsageDescription" = "Moodiary saves the photos and videos you export to your photo library.";
+"NSLocalNetworkUsageDescription" = "Moodiary uses the local network to transfer diary data with your other devices on the same Wi-Fi.";

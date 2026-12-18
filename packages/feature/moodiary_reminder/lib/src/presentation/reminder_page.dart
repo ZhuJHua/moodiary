@@ -43,28 +43,15 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
     }
   }
 
-  Future<void> _edit([Reminder? reminder]) async {
-    final items = _service.reminders;
-    final id =
-        reminder?.id ??
-        List.generate(
-          Reminder.maxCount,
-          (index) => index + 1,
-        ).firstWhere((id) => !items.any((item) => item.id == id));
-    final result = await MSheet.show<ReminderEditResult>(
+  Future<void> _edit([Reminder? reminder]) => editReminder(
+    context,
+    _service,
+    reminder: reminder,
+    present: (id) => MSheet.show<ReminderEditResult>(
       context,
       builder: (_) => ReminderEditSheet(id: id, reminder: reminder),
-    );
-    if (result == null || !mounted) return;
-    if (result.deleted) {
-      await _service.remove(id);
-    } else if (result.reminder case final updated?) {
-      final allowed =
-          items.isEmpty && await ensureReminderPermission(context, _service);
-      await _service.save(updated);
-      if (allowed) await _service.setEnabled(true);
-    }
-  }
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {

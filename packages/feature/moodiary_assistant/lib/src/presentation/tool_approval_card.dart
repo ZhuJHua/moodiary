@@ -101,13 +101,38 @@ class ToolApprovalCard extends StatelessWidget {
                       ),
                     ),
                   if (preview.warning case final warning?)
-                    Padding(
-                      padding: const .only(top: 2),
-                      child: Text(
-                        warning,
-                        style: typography.labelSmall.dangerText,
+                    if (context.theme.density.mode == .pointer)
+                      MSurface(
+                        color: colors.danger.subtle,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          spacing: 6,
+                          children: [
+                            Icon(
+                              LucideIcons.triangleAlert,
+                              size: 14,
+                              color: colors.danger.text,
+                            ),
+                            Expanded(
+                              child: Text(
+                                warning,
+                                style: typography.bodySmall.dangerText,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const .only(top: 2),
+                        child: Text(
+                          warning,
+                          style: typography.labelSmall.dangerText,
+                        ),
                       ),
-                    ),
                 ],
               ],
             ),

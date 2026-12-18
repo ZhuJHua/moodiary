@@ -9,6 +9,7 @@ import 'src/presentation/assistant_provider_list_page.dart';
 import 'src/presentation/assistant_provider_picker_page.dart';
 import 'src/presentation/assistant_setting_page.dart';
 import 'src/presentation/memory_list_page.dart';
+import 'src/presentation/services_page.dart';
 
 export 'src/assistant_providers.dart';
 export 'src/data/assistant.dart';
@@ -45,5 +46,40 @@ List<RouteBase> assistantRoutes() => [
   moodiaryRoute(
     path: AssistantConversationRoute.path,
     builder: (_, state) => AssistantPage.fromRoute(state),
+  ),
+];
+
+List<RouteBase> desktopAssistantRoutes() => [
+  moodiaryRoute(
+    path: AssistantSettingRoute.path,
+    builder: (_, _) => const DesktopAssistantSettingPage(),
+  ),
+  moodiaryRoute(
+    path: AssistantMemoriesRoute.path,
+    builder: (_, _) => const DesktopMemoryListPage(),
+  ),
+  moodiaryRoute(
+    path: AssistantNotesRoute.path,
+    builder: (_, _) => const DesktopAssistantNotesPage(),
+  ),
+  moodiaryRoute(
+    path: AssistantProvidersRoute.path,
+    builder: (_, _) => const DesktopAssistantProviderListPage(),
+  ),
+  moodiaryRoute(
+    path: AssistantProviderPickerRoute.path,
+    builder: (_, _) => const DesktopAssistantProviderPickerPage(),
+  ),
+  moodiaryRoute(
+    path: AssistantProviderEditRoute.path,
+    builder: (_, state) => DesktopAssistantProviderEditPage.fromRoute(state),
+  ),
+  moodiaryRoute(
+    path: AssistantToolsRoute.path,
+    builder: (_, _) => const DesktopAssistantToolsPage(),
+  ),
+  moodiaryRoute(
+    path: ServicesRoute.path,
+    builder: (_, _) => const DesktopServicesPage(),
   ),
 ];

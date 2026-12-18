@@ -7,14 +7,12 @@ import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
 import 'package:mui/mui.dart';
 
-import 'storage_palette.dart';
-
 String storageSize(num bytes) {
   final value = AppFiles.bytesToUnits(bytes.round());
   return '${value['size']} ${value['unit']}';
 }
 
-const _areas = <List<StorageArea>>[
+const storageAreas = <List<StorageArea>>[
   [.model],
   [.image, .audio, .video],
   [.cache],
@@ -23,7 +21,7 @@ const _areas = <List<StorageArea>>[
   [.font],
   [.file],
 ];
-String _areaName(BuildContext context, int index) => switch (index) {
+String storageAreaName(BuildContext context, int index) => switch (index) {
   0 => context.l10n.storage.model,
   1 => context.l10n.storage.media,
   2 => context.l10n.storage.cache,
@@ -33,22 +31,35 @@ String _areaName(BuildContext context, int index) => switch (index) {
   _ => context.l10n.storage.file,
 };
 
-String _itemName(BuildContext context, Reclaimable item) => switch (item.kind) {
-  .retiredModel => context.l10n.storage.retiredMood,
-  .unusedModel => context.l10n.storage.unusedModel,
-  .partialDownload => context.l10n.storage.partial,
-  .cache => context.l10n.storage.cache,
-  .unusedMedia => context.l10n.storage.unusedMedia,
-  .legacyBackup => context.l10n.storage.legacy,
-};
+String storageItemName(BuildContext context, Reclaimable item) =>
+    switch (item.kind) {
+      .retiredModel => context.l10n.storage.retiredMood,
+      .unusedModel => context.l10n.storage.unusedModel,
+      .partialDownload => context.l10n.storage.partial,
+      .cache => context.l10n.storage.cache,
+      .unusedMedia => context.l10n.storage.unusedMedia,
+      .legacyBackup => context.l10n.storage.legacy,
+    };
 
-class _StorageView {
+class StorageViewState {
   final StorageDisplay display;
   final List<Reclaimable> items;
   final StorageSelectionState selection;
 
-  const _StorageView(this.display, this.items, this.selection);
+  const StorageViewState(this.display, this.items, this.selection);
 
+  factory StorageViewState.watch(WidgetRef ref) {
+    final display = ref.watch(storageDisplayControllerProvider);
+    return StorageViewState(
+      display,
+      storageReclaimables(
+        display.report,
+        syncBusy: ref.watch(syncOperationBusyProvider),
+        canClean: display.canClean,
+      ),
+      ref.watch(storageSelectionProvider),
+    );
+  }
   StorageReport? get progress => display.report;
   Set<StorageCleanupKind> get checked => selection.checked;
   bool get cleaning => selection.cleaning;
@@ -68,16 +79,8 @@ class StoragePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final display = ref.watch(storageDisplayControllerProvider);
-    final state = _StorageView(
-      display,
-      storageReclaimables(
-        display.report,
-        syncBusy: ref.watch(syncOperationBusyProvider),
-        canClean: display.canClean,
-      ),
-      ref.watch(storageSelectionProvider),
-    );
+    final state = StorageViewState.watch(ref);
+    final display = state.display;
     final items = state.items;
     final selected = state.selected;
     final label = state.hasError
@@ -147,7 +150,7 @@ class StoragePage extends ConsumerWidget {
   Future<void> _clean(
     BuildContext context,
     WidgetRef ref,
-    _StorageView state,
+    StorageViewState state,
   ) async {
     final confirmedItems = List<Reclaimable>.unmodifiable(state.selected);
     if (state.needsConfirmation) {
@@ -163,7 +166,10 @@ class StoragePage extends ConsumerWidget {
           crossAxisAlignment: .stretch,
           children: [
             for (final item in confirmedItems)
-              _SheetLine(name: _itemName(context, item), bytes: item.bytes),
+              _SheetLine(
+                name: storageItemName(context, item),
+                bytes: item.bytes,
+              ),
             const MListDivider(),
             _SheetLine(
               name: context.l10n.storage.total,
@@ -175,7 +181,7 @@ class StoragePage extends ConsumerWidget {
               title: context.l10n.storage.warning(
                 names: confirmedItems
                     .where((i) => i.safety == .careful)
-                    .map((i) => _itemName(context, i))
+                    .map((i) => storageItemName(context, i))
                     .join(context.l10n.storage.listSeparator),
               ),
             ),
@@ -196,19 +202,19 @@ class StoragePage extends ConsumerWidget {
 }
 
 class _Overview extends StatelessWidget {
-  final _StorageView state;
+  final StorageViewState state;
   const _Overview({required this.state});
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
     final progress = state.progress;
     final values = [
-      for (final areas in _areas)
+      for (final areas in storageAreas)
         areas.fold(0, (sum, a) => sum + (progress?.bytes[a] ?? 0)).toDouble(),
     ];
     final current = progress == null
         ? 0
-        : _areas.indexWhere((areas) => areas.contains(progress.area));
+        : storageAreas.indexWhere((areas) => areas.contains(progress.area));
     return Padding(
       padding: const .all(16),
       child: Column(
@@ -261,7 +267,10 @@ class _Overview extends StatelessWidget {
                 child: Text(
                   state.scanning
                       ? context.l10n.storage.scanning(
-                          area: _areaName(context, current < 0 ? 4 : current),
+                          area: storageAreaName(
+                            context,
+                            current < 0 ? 4 : current,
+                          ),
                         )
                       : state.hasError
                       ? context.l10n.storage.failed
@@ -285,7 +294,7 @@ class _Overview extends StatelessWidget {
 }
 
 class _Categories extends StatelessWidget {
-  final _StorageView state;
+  final StorageViewState state;
   const _Categories({required this.state});
 
   @override
@@ -295,19 +304,21 @@ class _Categories extends StatelessWidget {
     return MSliverSettingGroup(
       children: [
         _Overview(state: state),
-        for (var i = 0; i < _areas.length; i++)
+        for (var i = 0; i < storageAreas.length; i++)
           _Category(
             index: i,
-            bytes: _areas[i].fold(
+            bytes: storageAreas[i].fold(
               0,
               (sum, a) => sum + (progress?.bytes[a] ?? 0),
             ),
-            done: progress != null && _areas[i].every(progress.done.contains),
+            done:
+                progress != null &&
+                storageAreas[i].every(progress.done.contains),
             reclaimable: state.items
                 .where(
                   (item) => !item.status.isLoading && !item.status.hasError,
                 )
-                .fold(0, (sum, item) => sum + item.bytesIn(_areas[i])),
+                .fold(0, (sum, item) => sum + item.bytesIn(storageAreas[i])),
           ),
       ],
     );
@@ -369,7 +380,7 @@ class _Category extends ConsumerWidget {
           borderRadius: .circular(context.theme.radii.sm),
         ),
       ),
-      title: _areaName(context, index),
+      title: storageAreaName(context, index),
       trailing: route == null
           ? size
           : Row(
@@ -389,7 +400,7 @@ class _Category extends ConsumerWidget {
 
 class _ReclaimTile extends ConsumerWidget {
   final Reclaimable item;
-  final _StorageView state;
+  final StorageViewState state;
   const _ReclaimTile({required this.item, required this.state});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -414,7 +425,7 @@ class _ReclaimTile extends ConsumerWidget {
         ? context.l10n.storage.counting
         : parts.join(' · ');
     return MListTile.checkbox(
-      title: _itemName(context, item),
+      title: storageItemName(context, item),
       subtitle: subtitle,
       value: state.checked.contains(item.kind),
       onChanged: enabled
