@@ -1,12 +1,30 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart'
     show DragStartBehavior, kDoubleTapSlop, kDoubleTapTimeout;
 import 'package:mui/mui.dart';
 
+@immutable
+class MWindowBarLeadingRegion {
+  const MWindowBarLeadingRegion({
+    required this.width,
+    this.color,
+    this.child,
+    this.showDivider = true,
+  }) : assert(width >= 0 && width < double.infinity);
+
+  final double width;
+  final Color? color;
+  final Widget? child;
+  final bool showDivider;
+}
+
 class MWindowBar extends StatelessWidget implements PreferredSizeWidget {
   const MWindowBar({
     super.key,
+    this.height = defaultHeight,
+    this.leadingRegion,
     this.leading,
     this.title,
     this.actions = const [],
@@ -14,9 +32,11 @@ class MWindowBar extends StatelessWidget implements PreferredSizeWidget {
     this.rightInset,
     this.onDragStart,
     this.onDoubleTap,
-  });
+  }) : assert(height > 0 && height < double.infinity);
 
-  static const height = 40.0;
+  static const defaultHeight = 40.0;
+  final double height;
+  final MWindowBarLeadingRegion? leadingRegion;
   final Widget? leading;
   final Widget? title;
   final List<Widget> actions;
@@ -26,7 +46,7 @@ class MWindowBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onDoubleTap;
 
   @override
-  Size get preferredSize => const Size.fromHeight(height);
+  Size get preferredSize => Size.fromHeight(height);
 
   Widget _dragRegion({Widget? child}) => _WindowBarDragRegion(
     onDragStart: onDragStart,
@@ -36,41 +56,123 @@ class MWindowBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final platform = context.theme.platform;
+    final theme = context.theme;
+    final colors = theme.colors;
+    final platform = theme.platform;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final dividerStroke = MDivider.strokeOf(context);
+    final region = leadingRegion;
     return SizedBox(
       height: height,
       child: MSurface(
-        color: context.theme.colors.background,
+        color: colors.background,
         radius: 0,
         clipBehavior: Clip.none,
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: leftInset ?? (platform == TargetPlatform.macOS ? 72 : 0),
-            right: rightInset ?? (platform == TargetPlatform.windows ? 138 : 0),
-          ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              _dragRegion(),
-              Row(
-                children: [
-                  if (leading != null)
-                    Listener(behavior: HitTestBehavior.opaque, child: leading),
-                  Expanded(
-                    child: Row(
-                      children: [
-                        if (title != null)
-                          Flexible(child: _dragRegion(child: title)),
-                        const Spacer(),
-                      ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final rawRegionWidth = region?.width ?? 0.0;
+            final regionWidth = constraints.maxWidth.isFinite
+                ? math.min(rawRegionWidth, constraints.maxWidth)
+                : rawRegionWidth;
+            final hasRegion = region != null && regionWidth > 0;
+            final windowLeftInset =
+                leftInset ?? (platform == TargetPlatform.macOS ? 80.0 : 0.0);
+            final windowRightInset =
+                rightInset ??
+                (platform == TargetPlatform.windows ? 138.0 : 0.0);
+            final mainLeftInset = rtl
+                ? windowLeftInset
+                : math.max(0.0, windowLeftInset - regionWidth);
+            final mainRightInset = rtl
+                ? math.max(0.0, windowRightInset - regionWidth)
+                : windowRightInset;
+            final regionLeftInset = hasRegion && !rtl
+                ? math.min(windowLeftInset, regionWidth)
+                : 0.0;
+            final regionRightInset = hasRegion && rtl
+                ? math.min(windowRightInset, regionWidth)
+                : 0.0;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                if (hasRegion)
+                  PositionedDirectional(
+                    start: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: regionWidth,
+                    child: IgnorePointer(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: ColoredBox(
+                              color: region.color ?? colors.fillSubtle,
+                            ),
+                          ),
+                          if (region.showDivider)
+                            SizedBox(
+                              width: dividerStroke,
+                              child: ColoredBox(
+                                color: MDivider.colorOf(context),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                  for (final action in actions)
-                    Listener(behavior: HitTestBehavior.opaque, child: action),
-                ],
-              ),
-            ],
-          ),
+                _dragRegion(),
+                Row(
+                  children: [
+                    if (hasRegion)
+                      SizedBox(
+                        width: regionWidth,
+                        child: region.child == null
+                            ? null
+                            : Padding(
+                                padding: EdgeInsets.only(
+                                  left: regionLeftInset,
+                                  right: regionRightInset,
+                                ),
+                                child: region.child,
+                              ),
+                      ),
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          left: mainLeftInset,
+                          right: mainRightInset,
+                        ),
+                        child: Row(
+                          children: [
+                            if (leading != null)
+                              Listener(
+                                behavior: HitTestBehavior.opaque,
+                                child: leading,
+                              ),
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  if (title != null)
+                                    Flexible(child: _dragRegion(child: title)),
+                                  const Spacer(),
+                                ],
+                              ),
+                            ),
+                            for (final action in actions)
+                              Listener(
+                                behavior: HitTestBehavior.opaque,
+                                child: action,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

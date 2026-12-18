@@ -60,11 +60,13 @@ sealed class MMenuEntry<T> {
     required T value,
     required String label,
     String? subtitle,
+    String? trailingText,
     IconData? icon,
     ShortcutActivator? shortcut,
     bool isDestructive,
     bool enabled,
     bool? selected,
+    bool checkOnly,
     bool closeOnSelect,
     List<MMenuEntry<T>> submenu,
     VoidCallback? onSelected,
@@ -73,11 +75,15 @@ sealed class MMenuEntry<T> {
   T get value;
   String get label => '';
   String? get subtitle => null;
+  String? get trailingText => null;
   IconData? get icon => null;
   ShortcutActivator? get shortcut => null;
   bool get enabled => false;
   bool get isDestructive => false;
   bool? get selected => null;
+
+  /// On pointer layouts, use just a check for independent setting groups.
+  bool get checkOnly => false;
   bool get closeOnSelect => true;
   List<MMenuEntry<T>> get submenu => const [];
   VoidCallback? get onSelected => null;
@@ -110,6 +116,8 @@ class _Entry<T> extends MMenuEntry<T> {
   @override
   final String? subtitle;
   @override
+  final String? trailingText;
+  @override
   final IconData? icon;
   @override
   final ShortcutActivator? shortcut;
@@ -121,12 +129,15 @@ class _Entry<T> extends MMenuEntry<T> {
   @override
   final bool? selected;
   @override
+  final bool checkOnly;
+  @override
   final bool closeOnSelect;
 
   const _Entry({
     required this.value,
     required this.label,
     this.subtitle,
+    this.trailingText,
     this.icon,
     this.shortcut,
     this.submenu = const [],
@@ -134,6 +145,7 @@ class _Entry<T> extends MMenuEntry<T> {
     this.isDestructive = false,
     this.enabled = true,
     this.selected,
+    this.checkOnly = false,
     this.closeOnSelect = true,
   }) : super._();
 }

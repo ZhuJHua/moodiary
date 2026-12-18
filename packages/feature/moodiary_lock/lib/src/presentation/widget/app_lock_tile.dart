@@ -6,7 +6,9 @@ import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
 class AppLockTile extends ConsumerStatefulWidget {
-  const AppLockTile({super.key});
+  const AppLockTile({super.key, this.lockPolicy});
+
+  final Widget? lockPolicy;
 
   @override
   ConsumerState<AppLockTile> createState() => _AppLockTileState();
@@ -97,18 +99,19 @@ class _AppLockTileState extends ConsumerState<AppLockTile> {
               leading: const Icon(LucideIcons.keyRound),
               onTap: _changePassword,
             ),
-            ValueListenableBuilder(
-              valueListenable: MoodiaryKVs.lockNow.getNotifier(),
-              builder: (context, lockNow, _) {
-                return MListTile.switchTile(
-                  title: context.l10n.lock.lockNow,
-                  subtitle: context.l10n.lock.lockNowSubtitle,
-                  leading: const Icon(LucideIcons.lockKeyhole),
-                  value: lockNow,
-                  onChanged: (v) => MoodiaryKVs.lockNow.set(v),
-                );
-              },
-            ),
+            widget.lockPolicy ??
+                ValueListenableBuilder(
+                  valueListenable: MoodiaryKVs.lockNow.getNotifier(),
+                  builder: (context, lockNow, _) {
+                    return MListTile.switchTile(
+                      title: context.l10n.lock.lockNow,
+                      subtitle: context.l10n.lock.lockNowSubtitle,
+                      leading: const Icon(LucideIcons.lockKeyhole),
+                      value: lockNow,
+                      onChanged: (v) => MoodiaryKVs.lockNow.set(v),
+                    );
+                  },
+                ),
             if (snapshot.data case final icon?)
               ValueListenableBuilder(
                 valueListenable: MoodiaryKVs.supportBiometrics.getNotifier(),

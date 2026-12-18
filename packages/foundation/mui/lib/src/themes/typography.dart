@@ -110,6 +110,7 @@ const Map<String, _MuiWeight> _weights = {
   'headlineMedium': .regular,
   'headlineSmall': .regular,
   'titleLarge': .regular,
+  'titlePage': .medium,
   'titleMedium': .medium,
   'titleSmall': .medium,
   'bodyLarge': .regular,
@@ -128,6 +129,7 @@ const Map<String, (double, double, double)> _geometry = {
   'headlineMedium': (28, 1.29, 0),
   'headlineSmall': (24, 1.33, 0),
   'titleLarge': (22, 1.27, 0),
+  'titlePage': (18, 26 / 18, 0),
   'titleMedium': (16, 1.50, 0.15),
   'titleSmall': (14, 1.43, 0.1),
   'bodyLarge': (16, 1.50, 0.5),
@@ -149,7 +151,7 @@ String _platformFamily(double baseSize, TargetPlatform platform) =>
       TargetPlatform.iOS =>
         baseSize >= 22 ? 'CupertinoSystemDisplay' : 'CupertinoSystemText',
       TargetPlatform.macOS => '.AppleSystemUIFont',
-      TargetPlatform.windows => 'Segoe UI',
+      TargetPlatform.windows => 'Segoe UI Variable',
     };
 
 TextStyle _styleOf(
@@ -162,6 +164,13 @@ TextStyle _styleOf(
   return TextStyle(
     inherit: false,
     fontFamily: font.family ?? _platformFamily(baseSize, platform),
+    fontFamilyFallback: platform == TargetPlatform.windows
+        ? [
+            if (font.family != null) 'Segoe UI Variable',
+            'Segoe UI',
+            'Microsoft YaHei UI',
+          ]
+        : null,
     fontSize: baseSize,
     height: height,
     letterSpacing: spacing,
@@ -258,6 +267,7 @@ class MuiTypography with MuiValue {
   late final MuiTextRole headlineMedium = _role('headlineMedium');
   late final MuiTextRole headlineSmall = _role('headlineSmall');
   late final MuiTextRole titleLarge = _role('titleLarge');
+  late final MuiTextRole titlePage = _role('titlePage');
   late final MuiTextRole titleMedium = _role('titleMedium');
   late final MuiTextRole titleSmall = _role('titleSmall');
   late final MuiTextRole bodyLarge = _role('bodyLarge');
@@ -280,6 +290,7 @@ class MuiTypography with MuiValue {
     'headlineMedium',
     'headlineSmall',
     'titleLarge',
+    'titlePage',
     'titleMedium',
     'titleSmall',
     'bodyLarge',
@@ -298,6 +309,7 @@ class MuiTypography with MuiValue {
     'headlineMedium' => headlineMedium,
     'headlineSmall' => headlineSmall,
     'titleLarge' => titleLarge,
+    'titlePage' => titlePage,
     'titleMedium' => titleMedium,
     'titleSmall' => titleSmall,
     'bodyLarge' => bodyLarge,

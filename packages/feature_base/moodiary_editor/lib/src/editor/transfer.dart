@@ -67,6 +67,8 @@ extension _HostTransfer on MoodiaryEditorHost {
     if (readOnly) return false;
     final generation = _generation, revision = editor.revision;
     try {
+      final pasteImages = _configuration.controller?.pasteImages;
+      if (pasteImages != null) return await pasteImages();
       HtmlClipboardContent? content;
       try {
         content = await HtmlClipboardApi().read();

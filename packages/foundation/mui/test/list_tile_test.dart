@@ -5,6 +5,39 @@ import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
 void main() {
+  testWidgets('secondary action does not toggle the row switch', (
+    tester,
+  ) async {
+    var changes = 0, actions = 0;
+    await tester.pumpWidget(
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        home: Center(
+          child: MListTile.switchTile(
+            title: 'Memory',
+            value: true,
+            onChanged: (_) => changes++,
+            secondaryTrailing: MButton(
+              label: 'Manage',
+              onPressed: () => actions++,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getCenter(find.text('Manage')).dx,
+      lessThan(tester.getCenter(find.byType(MSwitch)).dx),
+    );
+    await tester.tap(find.text('Manage'));
+    await tester.pumpAndSettle();
+    expect(actions, 1);
+    expect(changes, 0);
+    await tester.tap(find.text('Memory'));
+    await tester.pumpAndSettle();
+    expect(changes, 1);
+  });
+
   group('MListTile', () {
     testWidgets(
       'handles tap, long-press, and trailing accessory independently',
@@ -52,25 +85,34 @@ void main() {
                 onTap: () {},
                 contextMenu: const [MMenuEntry(value: 0, label: 'Action')],
                 hoverActions: const [Text('Action')],
+                replaceSecondaryOnHover: true,
+                secondaryTrailing: const Text('Value'),
+                trailing: const Text('Handle'),
               ),
             ),
           ),
         );
         expect(find.text('Action'), findsNothing);
+        expect(find.text('Value'), findsOneWidget);
 
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
         await mouse.addPointer(location: const Offset(790, 590));
         await mouse.moveTo(tester.getCenter(find.text('Item')));
         await tester.pumpAndSettle();
         expect(find.text('Action'), findsOneWidget);
+        expect(find.text('Value'), findsNothing);
+        expect(find.text('Handle'), findsOneWidget);
 
         await mouse.removePointer();
         await tester.pumpAndSettle();
         expect(find.text('Action'), findsNothing);
+        expect(find.text('Value'), findsOneWidget);
 
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pumpAndSettle();
         expect(find.text('Action'), findsOneWidget);
+        expect(find.text('Value'), findsNothing);
+        expect(find.text('Handle'), findsOneWidget);
       },
     );
   });

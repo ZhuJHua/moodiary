@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
 /// A discrete, nullable series. Missing samples break the line by default.
@@ -17,6 +18,13 @@ class MLineChart extends StatelessWidget {
   final String semanticsLabel;
   final double height;
 
+  /// Detail for a non-missing sample, shown on hover or keyboard navigation.
+  final Widget Function(int index, double value)? tooltipBuilder;
+
+  /// Activate an inspected sample by clicking it or pressing Enter.
+  /// Requires [tooltipBuilder] so pointer and keyboard share the same target.
+  final ValueChanged<int>? onPointSelected;
+
   const MLineChart({
     super.key,
     required this.values,
@@ -30,7 +38,10 @@ class MLineChart extends StatelessWidget {
     this.ringColor,
     required this.semanticsLabel,
     this.height = 220,
-  }) : assert(yMax > yMin);
+    this.tooltipBuilder,
+    this.onPointSelected,
+  }) : assert(yMax > yMin),
+       assert(onPointSelected == null || tooltipBuilder != null);
 
   List<int> _ticks(double plotHeight) {
     if (!yMin.isFinite || !yMax.isFinite) return const [];
@@ -81,7 +92,7 @@ class MLineChart extends StatelessWidget {
               double y(double value) =>
                   plot.bottom -
                   plot.height * ((value - yMin) / (yMax - yMin)).clamp(0, 1);
-              return Stack(
+              final chart = Stack(
                 children: [
                   Positioned.fill(
                     child: CustomPaint(
@@ -134,6 +145,17 @@ class MLineChart extends StatelessWidget {
                         ),
                       ),
                 ],
+              );
+              if (tooltipBuilder == null || plot.isEmpty || values.isEmpty) {
+                return chart;
+              }
+              return _ChartInspector(
+                plot: plot,
+                values: values,
+                point: (index) => Offset(x(index), y(values[index]!)),
+                builder: tooltipBuilder!,
+                onSelected: onPointSelected,
+                child: chart,
               );
             },
           ),
@@ -239,4 +261,181 @@ class _LinePainter extends CustomPainter {
       line != oldDelegate.line ||
       ring != oldDelegate.ring ||
       !listEquals(pointColors, oldDelegate.pointColors);
+}
+
+class _ChartInspector extends StatefulWidget {
+  const _ChartInspector({
+    required this.plot,
+    required this.values,
+    required this.point,
+    required this.builder,
+    required this.onSelected,
+    required this.child,
+  });
+
+  final Rect plot;
+  final List<double?> values;
+  final Offset Function(int) point;
+  final Widget Function(int, double) builder;
+  final ValueChanged<int>? onSelected;
+  final Widget child;
+
+  @override
+  State<_ChartInspector> createState() => _ChartInspectorState();
+}
+
+class _ChartInspectorState extends State<_ChartInspector> {
+  final _portal = OverlayPortalController();
+  int? _index;
+
+  void _show(int? index) {
+    if (_index == index) return;
+    setState(() => _index = index);
+    if (index == null) {
+      _portal.hide();
+    } else {
+      _portal.show();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_ChartInspector oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_index case final i?
+        when i >= widget.values.length || widget.values[i] == null) {
+      _index = null;
+      _portal.hide();
+    }
+  }
+
+  int? _sample(Offset local) {
+    final plot = widget.plot;
+    if (!plot.inflate(8).contains(local)) return null;
+    final last = widget.values.length - 1;
+    final i = ((local.dx - plot.left) * last / plot.width).round().clamp(
+      0,
+      last,
+    );
+    return widget.values[i] == null ? null : i;
+  }
+
+  void _step(int direction) {
+    final count = widget.values.length;
+    var i = _index ?? (direction > 0 ? -1 : count);
+    for (i += direction; i >= 0 && i < count; i += direction) {
+      if (widget.values[i] != null) return _show(i);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    onFocusChange: (focused) {
+      if (!focused) {
+        _show(null);
+      } else if (_index == null) {
+        _step(1);
+      }
+    },
+    onKeyEvent: (_, event) {
+      if (event is KeyUpEvent) return KeyEventResult.ignored;
+      switch (event.logicalKey) {
+        case LogicalKeyboardKey.arrowLeft:
+          _step(-1);
+        case LogicalKeyboardKey.arrowRight:
+          _step(1);
+        case LogicalKeyboardKey.enter
+            when _index != null && widget.onSelected != null:
+          if (event is KeyDownEvent) widget.onSelected!(_index!);
+        case LogicalKeyboardKey.escape when _index != null:
+          _show(null);
+        default:
+          return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    },
+    child: MouseRegion(
+      onEnter: (event) => _show(_sample(event.localPosition)),
+      onHover: (event) => _show(_sample(event.localPosition)),
+      onExit: (_) => _show(null),
+      child: OverlayPortal.overlayChildLayoutBuilder(
+        controller: _portal,
+        overlayChildBuilder: (context, info) {
+          final index = _index!;
+          final point = MatrixUtils.transformPoint(
+            info.childPaintTransform,
+            widget.point(index),
+          );
+          return IgnorePointer(
+            child: CustomSingleChildLayout(
+              delegate: _PointPlacement(point),
+              child: MSurface.floating(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 9,
+                ),
+                child: widget.builder(index, widget.values[index]!),
+              ),
+            ),
+          );
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            widget.child,
+            if (widget.onSelected case final select?)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (event) {
+                    if (_sample(event.localPosition) case final index?) {
+                      select(index);
+                    }
+                  },
+                ),
+              ),
+            if (_index case final i?)
+              Positioned.fromRect(
+                rect: Rect.fromCircle(center: widget.point(i), radius: 9),
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: .circle,
+                      border: Border.all(color: context.theme.colors.text),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _PointPlacement extends SingleChildLayoutDelegate {
+  const _PointPlacement(this.point);
+  final Offset point;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen().deflate(const EdgeInsets.all(8));
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final right = point.dx + 16;
+    final x = right + childSize.width + 8 <= size.width
+        ? right
+        : point.dx - childSize.width - 16;
+    return Offset(
+      x.clamp(8, math.max(8.0, size.width - childSize.width - 8)),
+      (point.dy - 24).clamp(
+        8,
+        math.max(8.0, size.height - childSize.height - 8),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_PointPlacement oldDelegate) =>
+      point != oldDelegate.point;
 }

@@ -42,6 +42,9 @@ class MHeatmap extends StatefulWidget {
 
   final String semanticsLabel;
 
+  /// Scales week columns to fill the available horizontal width when possible.
+  final bool fitWidth;
+
   const MHeatmap({
     super.key,
     required this.endDate,
@@ -55,6 +58,7 @@ class MHeatmap extends StatefulWidget {
     this.onMonthSelected,
     this.selected,
     this.onDaySelected,
+    this.fitWidth = false,
   });
 
   static Color emptyColor(BuildContext context) => levelColor(context, 0);
@@ -118,16 +122,17 @@ class _MHeatmapState extends State<MHeatmap> {
 
   DateTime? _tappedDay;
 
-  DateTime? _dayAt(Offset point, double width, bool rtl) {
-    if (!(Offset.zero & Size(width, 7 * _kSlotSize)).contains(point)) {
+  DateTime? _dayAt(Offset point, double width, double slotSize, bool rtl) {
+    if (!(Offset.zero & Size(width, 7 * slotSize)).contains(point)) {
       return null;
     }
-    final column = point.dx ~/ _kSlotSize;
+    final column = (point.dx ~/ slotSize).clamp(0, _days.length ~/ 7 - 1);
     final week = rtl ? _days.length ~/ 7 - 1 - column : column;
-    return _days[week * 7 + point.dy ~/ _kSlotSize];
+    final row = (point.dy ~/ slotSize).clamp(0, 6);
+    return _days[week * 7 + row];
   }
 
-  Widget _grid(double width) {
+  Widget _grid(double width, double slotSize, double cellSize) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final colors = context.theme.colors;
     final now = clock.now();
@@ -154,6 +159,8 @@ class _MHeatmapState extends State<MHeatmap> {
       painter: _GridPainter(
         days: days,
         rtl: rtl,
+        slotSize: slotSize,
+        cellSize: cellSize,
         fills: _fills ??= days.map(fill).toList(growable: false),
         divider: colors.divider,
         border: colors.border,
@@ -165,17 +172,27 @@ class _MHeatmapState extends State<MHeatmap> {
     final callback = widget.onDaySelected;
     return Skeleton.replace(
       width: width,
-      height: 7 * _kSlotSize,
+      height: 7 * slotSize,
       replacement: CustomPaint(
-        painter: _GridPainter(days: days, rtl: rtl, bone: colors.fill),
+        painter: _GridPainter(
+          days: days,
+          rtl: rtl,
+          slotSize: slotSize,
+          cellSize: cellSize,
+          bone: colors.fill,
+        ),
       ),
       child: RepaintBoundary(
         child: callback == null
             ? grid
             : GestureDetector(
                 behavior: .opaque,
-                onTapDown: (details) =>
-                    _tappedDay = _dayAt(details.localPosition, width, rtl),
+                onTapDown: (details) => _tappedDay = _dayAt(
+                  details.localPosition,
+                  width,
+                  slotSize,
+                  rtl,
+                ),
                 onTap: () {
                   final day = _tappedDay;
                   _tappedDay = null;
@@ -204,12 +221,18 @@ class _MHeatmapState extends State<MHeatmap> {
     final firstColumn = _weekStart(
       _addDays(widget.endDate, -(widget.weeks - 1) * 7),
     );
-    final contentWidth = widget.weeks * _kSlotSize;
 
     if (_days.isEmpty) _updateDays(firstColumn);
-    final grid = _grid(contentWidth);
     return LayoutBuilder(
       builder: (context, constraints) {
+        final slotSize = widget.fitWidth && constraints.maxWidth.isFinite
+            ? (constraints.maxWidth / widget.weeks).clamp(10.5, 18.0)
+            : _kSlotSize;
+        final cellSize = widget.fitWidth && constraints.maxWidth.isFinite
+            ? (slotSize - 3.0).clamp(7.5, 14.0)
+            : _kCellSize;
+        final contentWidth = widget.weeks * slotSize;
+        final grid = _grid(contentWidth, slotSize, cellSize);
         _controller ??= ScrollController(
           initialScrollOffset: (contentWidth - constraints.maxWidth).clamp(
             0.0,
@@ -230,6 +253,7 @@ class _MHeatmapState extends State<MHeatmap> {
                     _MonthLabels(
                       firstColumn: firstColumn,
                       weeks: widget.weeks,
+                      slotSize: slotSize,
                       label: widget.monthLabel,
                       startDate: widget.startDate,
                       onSelected: widget.onMonthSelected,
@@ -249,6 +273,7 @@ class _MHeatmapState extends State<MHeatmap> {
 class _MonthLabels extends StatelessWidget {
   final DateTime firstColumn;
   final int weeks;
+  final double slotSize;
   final String Function(DateTime month) label;
   final DateTime? startDate;
   final ValueChanged<DateTime>? onSelected;
@@ -256,6 +281,7 @@ class _MonthLabels extends StatelessWidget {
   const _MonthLabels({
     required this.firstColumn,
     required this.weeks,
+    required this.slotSize,
     required this.label,
     required this.startDate,
     required this.onSelected,
@@ -279,11 +305,11 @@ class _MonthLabels extends StatelessWidget {
       lastMonth = start.month;
       if (w > weeks - 3 && !(w == 0 && startDate != null)) continue;
       // A month with one or two columns on screen yields to the next label.
-      if (marks.isNotEmpty && w * _kSlotSize - marks.last.$1 < 3 * _kSlotSize) {
+      if (marks.isNotEmpty && w * slotSize - marks.last.$1 < 3 * slotSize) {
         marks.removeLast();
       }
       marks.add((
-        w * _kSlotSize,
+        w * slotSize,
         DateTime(start.year, start.month),
         label(start),
       ));
@@ -304,7 +330,7 @@ class _MonthLabels extends StatelessWidget {
                     ? Text(text, style: style, maxLines: 1)
                     : ConstrainedBox(
                         constraints: BoxConstraints(
-                          maxWidth: weeks * _kSlotSize - x,
+                          maxWidth: weeks * slotSize - x,
                         ),
                         child: GestureDetector(
                           behavior: .opaque,
@@ -324,6 +350,8 @@ class _GridPainter extends CustomPainter {
   _GridPainter({
     required this.days,
     required this.rtl,
+    required this.slotSize,
+    required this.cellSize,
     this.fills = const [],
     this.bone,
     this.divider,
@@ -335,6 +363,7 @@ class _GridPainter extends CustomPainter {
 
   final List<DateTime?> days;
   final bool rtl;
+  final double slotSize, cellSize;
   final List<Color?> fills;
   final Color? bone, divider, border, text;
   final DateTime? end, selected;
@@ -343,29 +372,28 @@ class _GridPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const inset = (_kSlotSize - _kCellSize) / 2;
+    final inset = (slotSize - cellSize) / 2;
     for (var i = 0; i < days.length; i++) {
       final day = days[i];
       if (day == null) continue;
-      final x = (i ~/ 7) * _kSlotSize;
+      final x = (i ~/ 7) * slotSize;
       final offset = Offset(
-        (rtl ? size.width - _kSlotSize - x : x) + inset,
-        (i % 7) * _kSlotSize + inset,
+        (rtl ? size.width - slotSize - x : x) + inset,
+        (i % 7) * slotSize + inset,
       );
-      final rect = _kCellBorderRadius.toRRect(
-        offset & const Size.square(_kCellSize),
-      );
+      final rect = _kCellBorderRadius.toRRect(offset & Size.square(cellSize));
       final fill = bone ?? fills[i];
       if (fill != null) {
         canvas.drawRRect(rect, _fill..color = fill);
       } else {
         canvas.save();
         canvas.translate(offset.dx, offset.dy);
+        canvas.scale(cellSize / _kCellSize, cellSize / _kCellSize);
         canvas.drawPath(
           _DashedCellPainter.outline,
           _stroke
             ..color = divider!
-            ..strokeWidth = 1,
+            ..strokeWidth = _kCellSize / cellSize,
         );
         canvas.restore();
       }
@@ -385,6 +413,8 @@ class _GridPainter extends CustomPainter {
   bool shouldRepaint(_GridPainter old) =>
       days != old.days ||
       rtl != old.rtl ||
+      slotSize != old.slotSize ||
+      cellSize != old.cellSize ||
       selected != old.selected ||
       end != old.end ||
       bone != old.bone ||

@@ -195,6 +195,10 @@ class MuiColors with MuiValue {
   final Color chartIncoming;
   final Color chartOutgoing;
 
+  /// Windows caption controls use the system close treatment in both themes.
+  Color get windowsCloseHover => const Color(0xFFC42B1C);
+  Color get onWindowsCloseHover => MColors.white;
+
   /// Opaque endpoints of the heatmap color scale.
   final Color chartLow;
   final Color chartHigh;

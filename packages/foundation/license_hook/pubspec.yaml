@@ -1,0 +1,15 @@
+name: license_hook
+description: "Builds the third-party license manifest for Moodiary apps."
+version: 0.0.1
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ">=3.14.0" # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
+
+dependencies:
+  hooks: 2.2.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
+
+dev_dependencies:
+  moodiary_lint: 0.0.1

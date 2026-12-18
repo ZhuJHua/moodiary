@@ -5,7 +5,16 @@ import 'package:flutter/rendering.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/primitives/button_surface.dart';
 
-enum MButtonVariant { filled, tonal, outlined, plain, danger, dangerFilled }
+enum MButtonVariant {
+  filled,
+  tonal,
+  neutral,
+  outlined,
+  plain,
+  danger,
+  dangerSubtle,
+  dangerFilled,
+}
 
 class MButton extends StatelessWidget {
   const MButton({
@@ -49,6 +58,12 @@ class MButton extends StatelessWidget {
         colors.accentSoftPressed,
         colors.onAccentSoft,
       ),
+      .neutral => (
+        colors.fill,
+        colors.fillHover,
+        colors.fillPressed,
+        colors.text,
+      ),
       .outlined => (
         MColors.transparent,
         colors.accentSoftSubtle,
@@ -65,6 +80,12 @@ class MButton extends StatelessWidget {
         MColors.transparent,
         danger.subtle,
         danger.subtleHover,
+        danger.text,
+      ),
+      .dangerSubtle => (
+        danger.subtle,
+        danger.subtleHover,
+        danger.subtlePressed,
         danger.text,
       ),
       .dangerFilled => (
@@ -120,7 +141,7 @@ enum MIconButtonShape { circle, square }
 
 enum MIconButtonSize { sm, md }
 
-enum MIconButtonTone { plain, filled, tonal, overlay }
+enum MIconButtonTone { plain, filled, tonal, overlay, selected }
 
 class MIconButton extends StatelessWidget {
   const MIconButton({
@@ -162,6 +183,12 @@ class MIconButton extends StatelessWidget {
             ? MIconButtonShape.square
             : MIconButtonShape.circle);
     final (fill, hover, pressed, ink) = switch (tone) {
+      .selected => (
+        colors.selected,
+        colors.selected,
+        colors.fillPressed,
+        colors.text,
+      ),
       .filled => (
         colors.accent,
         colors.accentHover,

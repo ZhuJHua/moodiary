@@ -31,7 +31,7 @@ class MuiDensity with MuiValue {
       rowTwoLineMin = 56,
       menuItemMin = 32,
       icon = 16,
-      iconLg = 20,
+      iconLg = 16,
       containerScale = 0.5,
       scrollbarThickness = 8;
 

@@ -145,12 +145,13 @@ class MenuPanelRow<T> extends StatelessWidget {
         );
     final radius = MuiRadius.inside(outerRadius, inset);
     final active = OptionHighlight.of(context)!;
+    final emphasize = selected && !(pointer && entry.checkOnly);
     final Color background;
     if (active) {
       background = entry.isDestructive
           ? scheme.danger.subtle
           : scheme.fillHover;
-    } else if (selected || submenuOpen) {
+    } else if (submenuOpen || emphasize) {
       background = scheme.fill;
     } else {
       background = MColors.transparent;
@@ -180,7 +181,7 @@ class MenuPanelRow<T> extends StatelessWidget {
     final baseLabelStyle = pointer
         ? theme.typography.bodyMedium
         : theme.typography.bodyLarge;
-    final labelStyle = (selected ? baseLabelStyle.emphasized : baseLabelStyle)
+    final labelStyle = (emphasize ? baseLabelStyle.emphasized : baseLabelStyle)
         .withColor(fg);
     final subtitleStyle = theme.typography.bodySmall.withColor(
       enabled ? scheme.textMuted : theme.disabledForeground,
@@ -256,6 +257,13 @@ class MenuPanelRow<T> extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (entry.trailingText case final text? when pointer) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    text,
+                    style: theme.typography.bodySmall.textMuted.tabular,
+                  ),
+                ],
                 if (entry.shortcut case final shortcut? when showShortcut) ...[
                   const SizedBox(width: 12),
                   ConstrainedBox(

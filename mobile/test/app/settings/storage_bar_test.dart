@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodiary_mobile/app/settings/storage/storage_bar.dart';
+import 'package:moodiary_sync/moodiary_sync.dart';
 
 void main() {
   double sum(List<double> w) => w.fold(0.0, (a, b) => a + b);

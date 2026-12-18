@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
@@ -161,140 +160,22 @@ class LanPinBoxes extends StatelessWidget {
   }
 }
 
-class LanPinInput extends StatefulWidget {
+class LanPinInput extends StatelessWidget {
   final TextEditingController controller;
   final bool enabled;
 
   const LanPinInput({super.key, required this.controller, this.enabled = true});
 
   @override
-  State<LanPinInput> createState() => _LanPinInputState();
-}
-
-class _LanPinInputState extends State<LanPinInput> {
-  late final _focusNode = FocusNode(canRequestFocus: widget.enabled);
-  final _editableKey = GlobalKey<EditableTextState>();
-
-  @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(_refresh);
-    _focusNode.addListener(_refresh);
-  }
-
-  void _refresh() => setState(() {});
-
-  @override
-  void didUpdateWidget(LanPinInput oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _focusNode.canRequestFocus = widget.enabled;
-    if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.removeListener(_refresh);
-      widget.controller.addListener(_refresh);
-    }
-  }
-
-  void _requestKeyboard() => _editableKey.currentState!.requestKeyboard();
-
-  @override
-  void dispose() {
-    widget.controller.removeListener(_refresh);
-    _focusNode.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.theme.colors;
-    final text = widget.controller.text;
-    final activeIndex = text.length.clamp(0, 5);
-    return SizedBox(
-      height: 56,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              excludeFromSemantics: true,
-              onTap: widget.enabled ? _requestKeyboard : null,
-              child: Opacity(
-                opacity: 0,
-                alwaysIncludeSemantics: true,
-                child: Semantics(
-                  enabled: widget.enabled,
-                  label: context.l10n.sync.lanPin,
-                  onTap: widget.enabled ? _requestKeyboard : null,
-                  child: EditableText(
-                    key: _editableKey,
-                    controller: widget.controller,
-                    focusNode: _focusNode,
-                    readOnly: !widget.enabled,
-                    rendererIgnoresPointer: true,
-                    style: context.theme.typography.bodyLarge.text,
-                    cursorColor: scheme.accentText,
-                    backgroundCursorColor: MColors.transparent,
-                    keyboardType: .number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(6),
-                    ],
-                    enableInteractiveSelection: false,
-                    showCursor: false,
-                    autocorrect: false,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          IgnorePointer(
-            child: ExcludeSemantics(
-              child: Row(
-                mainAxisAlignment: .center,
-                children: [
-                  for (var i = 0; i < 6; i++) ...[
-                    if (i == 3) const SizedBox(width: 14),
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      width: 44,
-                      height: 56,
-                      margin: .only(left: i == 0 || i == 3 ? 0 : 8),
-                      decoration: MuiShape.decoration(
-                        color: scheme.fill,
-                        borderRadius: .circular(MuiRadius.forHeight(56)),
-                        side: BorderSide(
-                          width: 2,
-                          color: scheme.focus.withValues(
-                            alpha:
-                                widget.enabled &&
-                                    _focusNode.hasFocus &&
-                                    i == activeIndex
-                                ? 1
-                                : 0,
-                          ),
-                        ),
-                      ),
-                      child: Center(
-                        child: Text(
-                          i < text.length ? text[i] : '',
-                          style: context
-                              .theme
-                              .typography
-                              .headlineSmall
-                              .emphasized
-                              .text
-                              .copyWith(
-                                fontFeatures: const [.tabularFigures()],
-                              ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MPinField(
+    controller: controller,
+    length: 6,
+    obscureText: false,
+    enabled: enabled,
+    cellHeight: 56,
+    spacing: 8,
+    groupSize: 3,
+    groupSpacing: 14,
+    semanticLabel: context.l10n.sync.lanPin,
+  );
 }

@@ -32,7 +32,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
   (Brightness, String?, double, bool)? _styleKey;
   late final ft.TiptapCodeHighlighter _codeHighlight = _highlight;
   (String, String?)? _fontKey;
-  (String?, double, String?, bool, bool)? _headerKey;
+  (String?, double, String?, bool, bool, bool)? _headerKey;
   Widget? _header;
   late final ft.TiptapNodeViewBuilder _codeBlockHeader = _buildCodeHeader;
   MMenuPanelController? _languageMenu;
@@ -243,6 +243,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
       widget.metaJson,
       host.readOnly,
       widget.metaReady,
+      widget.compactHeader,
     );
     if (_header == null || _headerKey != headerKey) {
       _headerKey = headerKey;
@@ -251,6 +252,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
         font: font?.family,
         scale: widget.fontScale,
         metaReady: widget.metaReady,
+        compact: widget.compactHeader,
       );
     }
     return MSurface(

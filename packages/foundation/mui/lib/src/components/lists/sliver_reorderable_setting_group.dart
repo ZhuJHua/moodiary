@@ -18,6 +18,9 @@ typedef MReorderableItemBuilder<T> = Widget Function(
 
 class MSliverReorderableSettingGroup<T extends Object> extends StatelessWidget {
   final String? title;
+  final bool first;
+  final Widget? trailing;
+  final double? dividerIndent;
 
   final List<T> items;
 
@@ -29,37 +32,36 @@ class MSliverReorderableSettingGroup<T extends Object> extends StatelessWidget {
   final Color? color;
 
   final bool reorderable;
+  final bool alwaysShowHandle;
 
   const MSliverReorderableSettingGroup({
     super.key,
     this.title,
+    this.first = false,
+    this.trailing,
+    this.dividerIndent,
     required this.items,
     required this.itemBuilder,
     required this.onReorder,
     this.color,
     this.reorderable = true,
+    this.alwaysShowHandle = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final pointer = context.theme.density.mode == MuiDensityMode.pointer;
     return SettingGroupScope(
       hideLeadingIcons: false,
+      dividerIndent: dividerIndent,
       child: SliverMainAxisGroup(
         slivers: [
           if (title case final label?)
             SliverToBoxAdapter(
-              child: pointer
-                  ? Column(
-                      mainAxisSize: .min,
-                      crossAxisAlignment: .stretch,
-                      children: [
-                        MListHeader(title: label),
-                        const MDivider(space: 0, indent: 8, endIndent: 8),
-                        const SizedBox(height: 4),
-                      ],
-                    )
-                  : MListHeader(title: label),
+              child: MListHeader(
+                title: label,
+                first: first,
+                trailing: trailing,
+              ),
             ),
           SliverToBoxAdapter(
             child: _ReorderableGroup<T>(
@@ -68,6 +70,7 @@ class MSliverReorderableSettingGroup<T extends Object> extends StatelessWidget {
               onReorder: onReorder,
               color: color,
               reorderable: reorderable,
+              alwaysShowHandle: alwaysShowHandle,
             ),
           ),
         ],
@@ -105,12 +108,14 @@ class _ReorderableGroup<T extends Object> extends StatefulWidget {
   final void Function(int from, int to) onReorder;
   final Color? color;
   final bool reorderable;
+  final bool alwaysShowHandle;
 
   const _ReorderableGroup({
     required this.items,
     required this.itemBuilder,
     required this.onReorder,
     required this.reorderable,
+    required this.alwaysShowHandle,
     this.color,
   });
 
@@ -451,7 +456,7 @@ class _ReorderableGroupState<T extends Object>
         key: _keyOf(item),
         enabled: widget.reorderable,
         handle: handle(i),
-        hoverHandle: pointer,
+        hoverHandle: pointer && !widget.alwaysShowHandle,
         onMove: (delta) => _moveBy(i, delta),
         builder: buildRow,
       );
@@ -471,7 +476,7 @@ class _ReorderableGroupState<T extends Object>
             Transform.translate(offset: Offset(0, dy), child: child),
         child: row(
           i,
-          pointer
+          pointer && slot == last
               ? null
               : AnimatedOpacity(
                   opacity: slot == last || aboveHole ? 0 : 1,
@@ -540,7 +545,7 @@ class _ReorderableGroupState<T extends Object>
                   ),
             child: row(
               drag.from,
-              pointer
+              pointer && slot == last
                   ? null
                   : FadeTransition(
                       opacity: slot == last

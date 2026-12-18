@@ -21,17 +21,21 @@ import 'toolbar_tools.dart';
 class EditorToolbarHost extends StatefulWidget {
   final MoodiaryEditorController controller;
   final bool editable;
+  final bool canTakePhoto;
   final Future<void> Function(InsertItem item) onInsertMedia;
   final Widget child;
   final Widget? statusBar;
+  final bool showBottomToolbar;
 
   const EditorToolbarHost({
     super.key,
     required this.controller,
     required this.editable,
+    this.canTakePhoto = true,
     required this.onInsertMedia,
     required this.child,
     this.statusBar,
+    this.showBottomToolbar = true,
   });
 
   @override
@@ -349,7 +353,13 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
         ColoredBox(color: colors.fillSubtle, child: child);
     return switch (panel) {
       .block => const SizedBox.shrink(),
-      .insert => sheet(InsertPanel(inTable: s.inTable, onInsert: _onInsert)),
+      .insert => sheet(
+        InsertPanel(
+          inTable: s.inTable,
+          canTakePhoto: widget.canTakePhoto,
+          onInsert: _onInsert,
+        ),
+      ),
       .format => sheet(
         ValueListenableBuilder(
           valueListenable: _c.state,
@@ -393,60 +403,63 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
             ],
           ),
         ),
-        ListenableBuilder(
-          listenable: changes,
-          builder: (context, _) {
-            if (!_editable) return const SizedBox.shrink();
-            final inCode = _state.inCodeBlock;
-            final toolbarContext = buildToolbarContext(
-              context,
-              state: _state,
-              exec: _exec,
-              popover: _popover,
-              onTogglePopover: _togglePopover,
-              onRenameMedia: () => unawaited(_renameMedia()),
-            );
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.statusBar case final status?)
-                  Container(
-                    height: 28,
-                    padding: const .symmetric(horizontal: 16),
-                    color: colors.background,
-                    child: status,
+        if (widget.showBottomToolbar)
+          ListenableBuilder(
+            listenable: changes,
+            builder: (context, _) {
+              if (!_editable) return const SizedBox.shrink();
+              final inCode = _state.inCodeBlock;
+              final toolbarContext = buildToolbarContext(
+                context,
+                state: _state,
+                exec: _exec,
+                popover: _popover,
+                onTogglePopover: _togglePopover,
+                onRenameMedia: () => unawaited(_renameMedia()),
+              );
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.statusBar case final status?)
+                    Container(
+                      height: 28,
+                      padding: const .symmetric(horizontal: 16),
+                      color: colors.background,
+                      child: status,
+                    ),
+                  if (_editing)
+                    EditorToolbar(
+                      contextKind: toolbarContext.kind,
+                      contextItems: toolbarContext.items,
+                      tools: switch (toolbarContext.kind) {
+                        .text => ToolbarTool.selection,
+                        .block => const [],
+                        _ => [
+                          for (final tool in _tools)
+                            if ((widget.canTakePhoto || tool != .camera) &&
+                                !(inCode && _markTools.contains(tool)))
+                              tool,
+                        ],
+                      },
+                      toneOf: _toneOf,
+                      enabledOf: _enabledOf,
+                      onTool: _onTool,
+                      keyboardShown: _panel.type == .keyboard,
+                      onKeyboardToggle: () => unawaited(_onKeyboardToggle()),
+                    ),
+                  ImePanelContainer<EditorPanel>(
+                    controller: _panel,
+                    target: _c.imeTarget,
+                    compact: (panel) => panel == .block,
+                    panelBuilder: _buildPanel,
+                    backgroundColor: _c.panelOpen
+                        ? colors.fillSubtle
+                        : colors.background,
                   ),
-                if (_editing)
-                  EditorToolbar(
-                    contextKind: toolbarContext.kind,
-                    contextItems: toolbarContext.items,
-                    tools: switch (toolbarContext.kind) {
-                      .text => ToolbarTool.selection,
-                      .block => const [],
-                      _ => [
-                        for (final tool in _tools)
-                          if (!(inCode && _markTools.contains(tool))) tool,
-                      ],
-                    },
-                    toneOf: _toneOf,
-                    enabledOf: _enabledOf,
-                    onTool: _onTool,
-                    keyboardShown: _panel.type == .keyboard,
-                    onKeyboardToggle: () => unawaited(_onKeyboardToggle()),
-                  ),
-                ImePanelContainer<EditorPanel>(
-                  controller: _panel,
-                  target: _c.imeTarget,
-                  compact: (panel) => panel == .block,
-                  panelBuilder: _buildPanel,
-                  backgroundColor: _c.panelOpen
-                      ? colors.fillSubtle
-                      : colors.background,
-                ),
-              ],
-            );
-          },
-        ),
+                ],
+              );
+            },
+          ),
       ],
     );
   }

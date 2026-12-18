@@ -1,20 +1,25 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
 import '../toolbar/editor_toolbar.dart';
 import '../toolbar/toolbar_tools.dart';
 
-class ToolbarSettingPage extends StatefulWidget {
+class ToolbarSettingPage extends ConsumerStatefulWidget {
   const ToolbarSettingPage({super.key});
 
   @override
-  State<ToolbarSettingPage> createState() => _ToolbarSettingPageState();
+  ConsumerState<ToolbarSettingPage> createState() => _ToolbarSettingPageState();
 }
 
 enum _Menu { reset }
 
-class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
-  List<ToolbarTool> _shown = ToolbarPrefs.load();
+class _ToolbarSettingPageState extends ConsumerState<ToolbarSettingPage> {
+  late final _canTakePhoto = ref.read(filePickerProvider).canTakePhoto;
+  bool _supported(ToolbarTool tool) => _canTakePhoto || tool != .camera;
+  List<ToolbarTool> _load() => ToolbarPrefs.load().where(_supported).toList();
+  late List<ToolbarTool> _shown = _load();
 
   Set<ToolbarTool>? _removing;
 
@@ -25,7 +30,7 @@ class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
 
   void _reset() {
     ToolbarPrefs.reset();
-    setState(() => _shown = ToolbarPrefs.load());
+    setState(() => _shown = _load());
   }
 
   void _reorder(int from, int to) {
@@ -54,7 +59,7 @@ class _ToolbarSettingPageState extends State<ToolbarSettingPage> {
     final removing = _removing;
     final available = [
       for (final tool in ToolbarTool.values)
-        if (!_shown.contains(tool)) tool,
+        if (_supported(tool) && !_shown.contains(tool)) tool,
     ];
     return PopScope(
       canPop: removing == null,

@@ -60,7 +60,9 @@ melos:
         build_runner: 2.17.1
         drift: 2.35.4
         ffigen: 23.0.0
+        flutter_riverpod: 3.5.0
         freezed: 4.0.3
+        intl: 0.20.3
         json_serializable: 6.15.2
         riverpod_generator: 4.0.10
         sqlite3_vec: 0.1.3

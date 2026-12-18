@@ -15,6 +15,7 @@ export 'src/data/assistant.dart';
 export 'src/data/impl/rig_assistant.dart';
 export 'src/presentation/assistant_page.dart';
 export 'src/presentation/assistant_summary_tile.dart';
+export 'src/presentation/services_page.dart';
 
 List<RouteBase> assistantRoutes() => [
   moodiaryRoute(

@@ -183,4 +183,10 @@ class MuiLocalizationsData with BaseTranslations<MuiLocale, MuiLocalizationsData
 
 	/// zh: '底部动作条'
 	String get bottomSheetLabel => '底部动作条';
+
+	/// zh: '${count: int} 位数字密码'
+	String pinCode({required int count}) => '${count} 位数字密码';
+
+	/// zh: '调整面板宽度'
+	String get resizePane => '调整面板宽度';
 }
