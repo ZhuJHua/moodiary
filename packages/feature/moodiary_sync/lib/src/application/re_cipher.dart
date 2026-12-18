@@ -654,15 +654,10 @@ class CloudConversion {
     }
   }
 
-  // An interrupted upload leaves an empty object or a partial frame header.
-  // Only attachments may legitimately be empty.
-  static bool _interrupted(String ref, Uint8List head) {
-    if (head.isEmpty) return !ref.startsWith('${MediaType.file.value}/');
-    if (head.length >= SyncCipher.magicV2.length) return false;
-    final prefix = String.fromCharCodes(head);
-    return SyncCipher.magic.startsWith(prefix) ||
-        SyncCipher.magicV2.startsWith(prefix);
-  }
+  // Only attachments may legitimately be empty; any other empty object is an
+  // interrupted upload.
+  static bool _emptyMedia(String ref, Uint8List head) =>
+      head.isEmpty && !ref.startsWith('${MediaType.file.value}/');
 
   Future<bool?> _reEncryptMediaByFile(
     String ref,
@@ -676,7 +671,7 @@ class CloudConversion {
     try {
       if (!await backend.readObjectToFile(path, src.path)) return null;
       final head = await SyncCipher.head(src.path);
-      if (_interrupted(ref, head)) {
+      if (_emptyMedia(ref, head)) {
         return await _recoverMedia(ref, to, out: out);
       }
       if (SyncCipher.isCipherText(head)) {
@@ -726,7 +721,7 @@ class CloudConversion {
     final path = SyncKeys.mediaObjectPathFromRef(ref);
     final bytes = await backend.readObject(path);
     if (bytes == null) return null;
-    if (_interrupted(ref, bytes)) return _recoverMedia(ref, to);
+    if (_emptyMedia(ref, bytes)) return _recoverMedia(ref, to);
     if (!SyncCipher.isCipherText(bytes)) {
       final repaired = await _recoverMedia(ref, to, plainLength: bytes.length);
       if (repaired || !to.encrypted) return repaired;

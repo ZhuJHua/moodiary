@@ -176,7 +176,6 @@ void main() {
         () async {
           for (final remote in <Uint8List?>[
             Uint8List(0),
-            utf8.encode('MD-EN'),
             photo.sublist(0, 2),
             null,
           ]) {
