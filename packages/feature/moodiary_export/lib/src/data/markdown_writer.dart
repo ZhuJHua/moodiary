@@ -1,6 +1,7 @@
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 
 import 'export_doc.dart';
+import 'export_options.dart';
 
 enum MarkdownDialect { commonMark, gfm }
 
@@ -14,6 +15,7 @@ class MarkdownOptions {
   final bool includeMetaLine;
 
   final MarkdownMediaMode mediaMode;
+  final ExportMediaPolicy media;
 
   final String assetsDir;
 
@@ -22,6 +24,7 @@ class MarkdownOptions {
     this.frontMatter = true,
     this.includeMetaLine = false,
     this.mediaMode = .relative,
+    this.media = .embed,
     this.assetsDir = 'assets',
   });
 }
@@ -134,6 +137,26 @@ class MarkdownWriter {
     required String indent,
     bool skipTrailingBlank = false,
   }) {
+    if (o.media != .embed) {
+      final description = switch (block) {
+        IrBlock_Image(:final alt) => (l10n.media.typeImage, alt),
+        IrBlock_Media(:final kind, :final name) => (
+          kind == 'video' ? l10n.export.mediaVideo : l10n.export.mediaAudio,
+          name,
+        ),
+        IrBlock_Attachment(:final name) => (l10n.export.mediaAttachment, name),
+        _ => null,
+      };
+      if (description != null) {
+        if (o.media == .placeholder) {
+          final (label, name) = description;
+          final text = name == null || name.isEmpty ? label : '$label：$name';
+          _writeIndented(buf, _escape(text), indent);
+          buf.writeln();
+        }
+        return;
+      }
+    }
     switch (block) {
       case IrBlock_Paragraph(:final spans):
         final text = _spans(spans, o);

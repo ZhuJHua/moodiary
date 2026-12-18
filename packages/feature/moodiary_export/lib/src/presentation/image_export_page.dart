@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_components/desktop.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_files/moodiary_files.dart';
@@ -18,7 +19,11 @@ import '../data/export_options.dart';
 import '../data/export_scope.dart';
 import '../data/export_service.dart';
 import '../data/image_composer.dart';
+import 'desktop_export_footer.dart';
+import 'desktop_files.dart';
 import 'image_card/card_style.dart';
+
+part 'desktop_image_export_page.dart';
 
 class ImageExportPage extends ConsumerStatefulWidget {
   final String? diaryId;
@@ -165,11 +170,16 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
 
   Future<void> _saveToAlbum() async {
     final l10n = context.l10n;
+    final finish = TransferScope.begin(context, .export);
     setState(() => _busy = true);
     try {
       final path = await _composeFile();
       if (path == null) {
         toast.error(message: l10n.export.artifactMissing);
+        return;
+      }
+      if (widget case DesktopImageExportPage(:final files)) {
+        await files.save([path], l10n);
         return;
       }
       final ok = await MediaManager.saveToGallery(path: path, type: .image);
@@ -181,12 +191,14 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
     } catch (e) {
       toast.error(message: l10n.share.renderFailed(error: '$e'));
     } finally {
+      finish?.call();
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _share() async {
     final l10n = context.l10n;
+    final finish = TransferScope.begin(context, .export);
     setState(() => _busy = true);
     try {
       final path = await _composeFile();
@@ -203,6 +215,7 @@ class _ImageExportPageState extends ConsumerState<ImageExportPage> {
     } catch (e) {
       toast.error(message: l10n.share.renderFailed(error: '$e'));
     } finally {
+      finish?.call();
       if (mounted) setState(() => _busy = false);
     }
   }

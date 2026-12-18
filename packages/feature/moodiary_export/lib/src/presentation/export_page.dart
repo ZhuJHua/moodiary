@@ -2,14 +2,18 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
+import 'package:moodiary_components/desktop.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
-import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../data/export_options.dart';
+import 'desktop_files.dart';
+import 'restore_backup.dart';
+
+part 'desktop_export_page.dart';
 
 class ExportPage extends StatelessWidget {
   const ExportPage({super.key});
@@ -34,11 +38,13 @@ class ExportPage extends StatelessWidget {
 }
 
 class _ExportSection extends StatelessWidget {
-  const _ExportSection();
+  const _ExportSection({this.desktop = false});
+  final bool desktop;
 
   @override
   Widget build(BuildContext context) {
     return MSliverSettingGroup(
+      first: desktop,
       title: context.l10n.export.sectionExport,
       children: [
         MListTile(
@@ -96,65 +102,14 @@ class _MarkdownImportSection extends StatelessWidget {
 }
 
 class _BackupSection extends ConsumerWidget {
-  const _BackupSection();
-
-  Future<void> _restoreBackup(BuildContext context, WidgetRef ref) async {
-    final l10n = context.l10n;
-    final file = await ref
-        .read(filePickerProvider)
-        .pickFile(allowedExtensions: ['zip']);
-    if (file == null || !context.mounted) return;
-
-    final confirmed = await MAlert.confirm(
-      context,
-      title: l10n.export.restoreFromBackup,
-      message: l10n.export.restoreConfirmMessage,
-      confirmLabel: l10n.export.restoreConfirmLabel,
-    );
-    if (!confirmed || !context.mounted) return;
-
-    final task = MBlockingTask.run(context, label: l10n.export.restoring);
-    try {
-      final BackupImportResult result;
-      try {
-        result = await ref.read(backupArchiveProvider).import(file.path);
-      } finally {
-        await task.done();
-      }
-      final base = l10n.export.restoreSummary(
-        diary: result.diaryCount,
-        category: result.categoryCount,
-        tag: result.tagCount,
-        media: result.mediaCount,
-      );
-      final withSkipped = result.skipped > 0
-          ? l10n.export.restoreSummarySkipped(
-              base: base,
-              skipped: result.skipped,
-            )
-          : base;
-      final summary = result.failed > 0
-          ? l10n.export.restoreSummaryFailed(
-              base: withSkipped,
-              failed: result.failed,
-            )
-          : withSkipped;
-      if (result.cancelled) {
-        toast.error(message: l10n.export.restoreStopped(summary: summary));
-      } else if (result.failed > 0) {
-        toast.error(message: l10n.export.restorePartial(summary: summary));
-      } else {
-        toast.success(message: l10n.export.restoreDone(summary: summary));
-      }
-    } catch (e) {
-      toast.error(message: l10n.export.restoreFailed(error: '$e'));
-    }
-  }
+  const _BackupSection({this.files});
+  final DesktopExportFiles? files;
 
   Future<void> _exportBackup(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
     if (!await AppAuth.verify(context, .dataExport) || !context.mounted) return;
     final task = MBlockingTask.run(context, label: l10n.export.packingBackup);
+    final finish = TransferScope.begin(context, .backup);
     final String zipPath;
     try {
       try {
@@ -162,9 +117,15 @@ class _BackupSection extends ConsumerWidget {
       } finally {
         await task.done();
       }
+      if (files case final destination?) {
+        await destination.save([zipPath], l10n);
+        return;
+      }
     } catch (e) {
       toast.error(message: l10n.export.failed(error: '$e'));
       return;
+    } finally {
+      finish?.call();
     }
     await _share(zipPath, 'application/zip', l10n.export.backupReady);
   }
@@ -178,15 +139,27 @@ class _BackupSection extends ConsumerWidget {
           title: context.l10n.export.backupExport,
           subtitle: context.l10n.export.backupExportSubtitle,
           leading: const Icon(LucideIcons.archive),
-          trailing: const Icon(LucideIcons.chevronRight),
+          trailing: files == null
+              ? const Icon(LucideIcons.chevronRight)
+              : MButton(
+                  variant: .neutral,
+                  label: context.l10n.export.sectionExport,
+                  onPressed: () => _exportBackup(context, ref),
+                ),
           onTap: () => _exportBackup(context, ref),
         ),
         MListTile(
           title: context.l10n.export.restoreFromBackup,
           subtitle: context.l10n.export.backupRestoreSubtitle,
           leading: const Icon(LucideIcons.archiveRestore),
-          trailing: const Icon(LucideIcons.chevronRight),
-          onTap: () => _restoreBackup(context, ref),
+          trailing: files == null
+              ? const Icon(LucideIcons.chevronRight)
+              : MButton(
+                  variant: .neutral,
+                  label: context.l10n.export.importPickFile,
+                  onPressed: () => restoreBackup(context, ref, desktop: true),
+                ),
+          onTap: () => restoreBackup(context, ref, desktop: files != null),
         ),
       ],
     );

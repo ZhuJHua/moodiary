@@ -11,7 +11,7 @@ environment:
 
 dependencies:
   bonsoir: 7.1.6
-  crypto: 3.0.8
+  crypto: 3.0.8 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   fast_core: 0.0.1
   fast_crypto: 0.0.1
   fast_image: 0.0.1

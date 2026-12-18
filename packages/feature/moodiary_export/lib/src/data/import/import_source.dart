@@ -29,17 +29,38 @@ class MarkdownImportSource {
   static Future<MarkdownImportSource> open(
     String path, {
     archive.CancelToken? cancel,
+    Iterable<String> additional = const [],
   }) async {
-    await clearWorkspace();
+    // A desktop import can outlive its settings window.
+    final workspace = Directory(_workspaceRoot());
+    if (await workspace.exists()) {
+      await for (final dir in workspace.list(followLinks: false)) {
+        if (dir is Directory && !_active.contains(dir.path)) {
+          await _deleteQuietly(dir);
+        }
+      }
+    }
     final workDir = Directory(
       p.join(
         _workspaceRoot(),
         DateTime.now().microsecondsSinceEpoch.toString(),
       ),
     );
-    await workDir.create(recursive: true);
-
+    _active.add(workDir.path);
     try {
+      await workDir.create(recursive: true);
+      if (additional.isNotEmpty) {
+        final entries = <MarkdownEntryFile>[];
+        for (final file in [path, ...additional]) {
+          if (!_isMarkdown(file)) throw ArgumentError.value(file);
+          // Keep the original basename for date inference, even for duplicates.
+          final folder = await workDir.createTemp('entry-');
+          final copy = await File(file)
+              .copy(p.join(folder.path, p.basename(file)));
+          entries.add(MarkdownEntryFile(copy.path));
+        }
+        return MarkdownImportSource._(workDir, entries, workDir);
+      }
       if (_isMarkdown(path)) {
         await File(path).copy(p.join(workDir.path, p.basename(path)));
       } else {
@@ -53,6 +74,7 @@ class MarkdownImportSource {
       final root = _resolveRoot(workDir);
       return MarkdownImportSource._(root, _scan(root), workDir);
     } catch (_) {
+      _active.remove(workDir.path);
       await _deleteQuietly(workDir);
       rethrow;
     }
@@ -89,7 +111,11 @@ class MarkdownImportSource {
   static bool _ignored(String name) =>
       name.startsWith('.') || name == '__MACOSX';
 
-  Future<void> dispose() => _deleteQuietly(_workDir);
+  static final _active = <String>{};
+  Future<void> dispose() async {
+    _active.remove(_workDir.path);
+    await _deleteQuietly(_workDir);
+  }
 
   static String _workspaceRoot() =>
       p.join(PlatformService.get().applicationCachePath, 'import');

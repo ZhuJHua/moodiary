@@ -1,19 +1,30 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_components/desktop.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
-import 'package:mui/mui.dart';
+import 'package:moodiary_router/moodiary_router.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/import/import_media_stage.dart';
 import '../data/import/import_source.dart';
+import '../data/import/markdown_front_matter.dart';
 import '../data/import/markdown_importer.dart';
+import 'desktop_export_footer.dart';
+import 'desktop_files.dart';
+
+part 'desktop_markdown_import_page.dart';
 
 class MarkdownImportPage extends ConsumerStatefulWidget {
-  const MarkdownImportPage({super.key});
+  const MarkdownImportPage({super.key, this.filePath});
+  factory MarkdownImportPage.fromRoute(GoRouterState state) =>
+      MarkdownImportPage(filePath: state.params['file_path'] as String?);
+  final String? filePath;
 
   @override
   ConsumerState<MarkdownImportPage> createState() => _MarkdownImportPageState();
@@ -29,7 +40,7 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
 
   @override
   void dispose() {
-    _source?.dispose();
+    if (!_running) _source?.dispose();
     super.dispose();
   }
 
@@ -149,22 +160,52 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
     );
   }
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget case DesktopMarkdownImportPage(filePaths: final paths?)
+        when paths.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scan(paths.first, additional: paths.skip(1));
+      });
+    } else if (widget.filePath case final path?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scan(path);
+      });
+    }
+  }
+
   Future<void> _pickFile() async {
-    final l10n = context.l10n;
     final file = await ref
         .read(filePickerProvider)
         .pickFile(allowedExtensions: ['zip', 'md']);
     if (file == null || !mounted) return;
 
+    await _scan(file.path);
+  }
+
+  Future<void> _preview(MarkdownImportSource source, String path) async {}
+  void _onEntry(MarkdownEntryOutcome outcome) {}
+  Future<void> _scan(
+    String path, {
+    Iterable<String> additional = const [],
+  }) async {
+    if (_running || _scanning) return;
+    final l10n = context.l10n;
     final previous = _source;
     setState(() {
       _scanning = true;
       _source = null;
-      _fileName = p.basename(file.path);
+      _fileName = p.basename(path);
     });
-    await previous?.dispose();
+    MarkdownImportSource? opened;
     try {
-      final source = await MarkdownImportSource.open(file.path);
+      await previous?.dispose();
+      final source = opened = await MarkdownImportSource.open(
+        path,
+        additional: additional,
+      );
+      if (mounted) await _preview(source, path);
       if (!mounted) {
         await source.dispose();
         return;
@@ -172,6 +213,7 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
       setState(() => _source = source);
       if (source.count == 0) toast.info(message: l10n.export.importEmpty);
     } catch (e) {
+      await opened?.dispose();
       toast.error(message: l10n.export.importRunFailed(error: '$e'));
     } finally {
       if (mounted) setState(() => _scanning = false);
@@ -233,12 +275,21 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
   Future<void> _run() async {
     final l10n = context.l10n;
     final source = _source;
-    if (source == null) return;
+    if (source == null || _running) return;
     setState(() {
       _running = true;
       _cancelRequested = false;
       _progress = (0, source.count);
     });
+    final finish = widget is DesktopMarkdownImportPage
+        ? TransferScope.begin(
+            context,
+            .markdownImport,
+            cancel: _cancelRun,
+            progress: () =>
+                _progress == null ? null : '${_progress!.$1} / ${source.count}',
+          )
+        : null;
     try {
       final importer = MarkdownImporter(
         diaries: ref.read(diaryRepositoryProvider),
@@ -250,14 +301,22 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
       final report = await importer.run(
         source,
         isCancelled: () => _cancelRequested,
+        onEntry: _onEntry,
         onProgress: (done, total) {
-          if (mounted) setState(() => _progress = (done, total));
+          _progress = (done, total);
+          if (mounted) setState(() {});
         },
       );
-      if (mounted) await _report(report, l10n);
+      if (mounted) {
+        await _report(report, l10n);
+      } else {
+        toast.info(message: _summary(report, l10n));
+      }
     } catch (e) {
       toast.error(message: l10n.export.importRunFailed(error: '$e'));
     } finally {
+      finish?.call();
+      if (!mounted) await source.dispose();
       if (mounted) {
         setState(() {
           _running = false;
@@ -267,7 +326,7 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
     }
   }
 
-  Future<void> _report(MarkdownImportReport report, Translations l10n) async {
+  String _summary(MarkdownImportReport report, Translations l10n) {
     final base = l10n.export.importSummary(
       diary: report.diaries,
       category: report.categories,
@@ -282,12 +341,19 @@ class _MarkdownImportPageState extends ConsumerState<MarkdownImportPage> {
             failed: report.failed,
           )
         : withSkipped;
-    if (report.cancelled) {
-      toast.error(message: l10n.export.importStopped(summary: summary));
-    } else if (report.failed > 0) {
-      toast.error(message: l10n.export.importPartial(summary: summary));
+    return report.cancelled
+        ? l10n.export.importStopped(summary: summary)
+        : report.failed > 0
+        ? l10n.export.importPartial(summary: summary)
+        : l10n.export.importDone(summary: summary);
+  }
+
+  Future<void> _report(MarkdownImportReport report, Translations l10n) async {
+    final summary = _summary(report, l10n);
+    if (report.cancelled || report.failed > 0) {
+      toast.error(message: summary);
     } else {
-      toast.success(message: l10n.export.importDone(summary: summary));
+      toast.success(message: summary);
     }
     if (report.missingMedia > 0 && mounted) {
       await MAlert.notice(

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_components/desktop.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_http/moodiary_http.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -12,9 +13,10 @@ import 'package:moodiary_sync/src/data/lan/lan_receiver.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:moodiary_sync/src/data/sync_data_providers.dart';
 import 'package:moodiary_sync/src/presentation/widget/lan_widgets.dart';
-import 'package:mui/mui.dart';
 
 import '../data/sync_cancellation_token.dart';
+
+part 'desktop_lan_receive_page.dart';
 
 class LanReceivePage extends ConsumerStatefulWidget {
   const LanReceivePage({super.key});
@@ -31,6 +33,15 @@ class _LanReceivePageState extends ConsumerState<LanReceivePage> {
   List<String> _ips = const [];
   String? _startError;
   bool _ready = false;
+  VoidCallback? _finish;
+
+  String? _progress() => switch (_state) {
+    LanReceiveReceiving(:final received, :final total) =>
+      total == null
+          ? lanFmtBytes(received)
+          : '${lanFmtBytes(received)} / ${lanFmtBytes(total)}',
+    _ => null,
+  };
 
   @override
   void initState() {
@@ -46,7 +57,18 @@ class _LanReceivePageState extends ConsumerState<LanReceivePage> {
         cancellation: SyncCancellationToken(),
       ),
       onState: (state) {
-        if (mounted) setState(() => _state = state);
+        if (!mounted) return;
+        if (state is LanReceiveReceiving || state is LanReceiveImporting) {
+          _finish ??= TransferScope.begin(
+            context,
+            .receive,
+            progress: _progress,
+          );
+        } else {
+          _finish?.call();
+          _finish = null;
+        }
+        setState(() => _state = state);
       },
     );
     _start();
@@ -79,7 +101,7 @@ class _LanReceivePageState extends ConsumerState<LanReceivePage> {
   @override
   void dispose() {
     _advertiser.stop();
-    _service.stop();
+    _service.stop().whenComplete(() => _finish?.call());
     super.dispose();
   }
 
