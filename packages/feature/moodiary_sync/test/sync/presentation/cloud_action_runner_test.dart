@@ -7,6 +7,7 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
 import 'package:moodiary_sync/src/application/cloud_key_service.dart';
+import 'package:moodiary_sync/src/application/sync_stats_controller.dart';
 import 'package:moodiary_sync/src/application/user_key_controller.dart';
 import 'package:moodiary_sync/src/data/cloud_state.dart';
 import 'package:moodiary_sync/src/data/codec.dart';
@@ -45,6 +46,7 @@ void main() {
     WidgetTester tester, {
     Widget child = const SliverToBoxAdapter(),
     CloudState? status,
+    FutureOr<SyncStats> Function(Ref)? stats,
   }) async {
     navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
@@ -59,6 +61,7 @@ void main() {
           syncOperationGuardProvider.overrideWithValue(env.guard),
           if (status != null)
             cloudStatusProvider.overrideWithBuild((_, _) => status),
+          if (stats != null) syncStatsProvider.overrideWith(stats),
         ],
         child: TranslationProvider(
           child: MuiTestApp(
@@ -452,6 +455,36 @@ void main() {
       },
     );
   }
+
+  testWidgets('a finished cloud action refreshes the sync overview', (
+    tester,
+  ) async {
+    final file = await SyncKeyManager.wrapDek(
+      dek: local,
+      passphrase: 'password',
+    );
+    backend.objects[SyncKeys.keysPath] = file.toBytes();
+    var reads = 0;
+    await mount(
+      tester,
+      child: const CloudStatusCard(),
+      stats: (_) {
+        reads++;
+        return const SyncStats(
+          localDiaries: 0,
+          localCategories: 0,
+          localTags: 0,
+          localMedia: 0,
+        );
+      },
+    );
+    ref.listenManual(syncStatsProvider, (_, _) {});
+    expect(reads, 1);
+    await tap(tester, l10n.sync.keyGuardConfirm);
+    await submit(tester);
+    expect(await SyncKeyManager.loadDek(), local);
+    expect(reads, 2);
+  });
 
   testWidgets('a spliced key routes unlock to the refreshed conflict actions', (
     tester,

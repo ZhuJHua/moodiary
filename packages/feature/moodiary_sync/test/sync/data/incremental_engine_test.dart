@@ -2092,6 +2092,38 @@ void main() {
       }
     }
 
+    test('a missing m: object does not block an encrypted pull', () async {
+      final backend = FakeRemoteBackend();
+      final dek = List.filled(32, 7);
+      final cipher = SyncCipher.withKey(dek);
+      seedLegacyRemote(backend, docOf(v2: false));
+      backend.objects.remove(SyncKeys.mediaInfoObjectPath(audio));
+      for (final path in [
+        SyncKeys.manifestPath,
+        SyncKeys.diaryObjectPath('a'),
+      ]) {
+        final decoded = jsonDecode(
+          utf8.decode(backend.objects[path]!),
+        ) as Map<String, dynamic>;
+        backend.objects[path] = await cipher.encode(path, {
+          ...decoded,
+          if (path == SyncKeys.manifestPath) 'version': 5,
+        });
+      }
+      backend.objects[SyncKeys.keysPath] = (await installTestKey(dek))
+          .toBytes();
+      final local = FakeDiaryStore();
+
+      final report = await engineOn(
+        backend,
+        diaries: local,
+        cipherProvider: SyncCipher.current,
+      ).pull();
+
+      expect(report.failed, 0);
+      expect(local.diaries, contains('a'));
+    });
+
     for (final missing in ['object', 'name', 'blank name']) {
       test(
         'missing legacy $missing still allows the diary to be pulled',

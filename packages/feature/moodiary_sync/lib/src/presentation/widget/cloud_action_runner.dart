@@ -5,6 +5,7 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import '../../application/cloud_key_service.dart';
 import '../../application/re_cipher.dart';
 import '../../application/sync_operation_guard.dart';
+import '../../application/sync_stats_controller.dart';
 import '../../application/user_key_controller.dart';
 import '../../data/cloud_state.dart';
 import '../../data/sync.dart';
@@ -41,7 +42,10 @@ Future<bool> _withService(
     toast.error(message: l10n.sync.keyWriteFailed(error: '$error'));
   } finally {
     if (operation == null) active.release();
-    if (context.mounted) ref.invalidate(cloudStatusProvider);
+    if (context.mounted) {
+      ref.invalidate(cloudStatusProvider);
+      ref.invalidate(syncStatsProvider);
+    }
   }
   return false;
 }

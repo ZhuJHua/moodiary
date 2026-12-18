@@ -818,11 +818,9 @@ class ArchiveApplier {
   Future<String?> _readLegacyAudioName(String src) async {
     final path = SyncKeys.mediaInfoObjectPath(src);
     final bytes = await backend.readObject(path);
-    if (bytes == null) {
-      if (!(await _cipher()).encrypted) return null;
-      _reject(path);
-      throw SyncException(l10n.sync.errDecryptFailed);
-    }
+    // Only the audio name is lost, so a missing sidecar must not block the
+    // diary.
+    if (bytes == null) return null;
     final info = await _decode(path, bytes);
     final name = info is Map ? info['name'] : null;
     final trimmed = name is String ? name.trim() : '';
