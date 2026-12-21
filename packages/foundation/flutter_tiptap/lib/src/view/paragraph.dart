@@ -486,53 +486,130 @@ base class _BlockLayout extends LinkedListEntry<_BlockLayout> {
     return (0, 0);
   }
 
-  _CaretGeometry caretGeometry(int offset, double width, double factor) {
+  (m.Node?, m.Node?) _inlinesAt(int offset) {
+    m.Node? before, after;
+    var start = 0;
+    for (final inline in node.content) {
+      final end = start + inline.nodeSize;
+      if (start < offset && offset <= end) before = inline;
+      if (offset < end) {
+        after = inline;
+        break;
+      }
+      start = end;
+    }
+    return (before, after);
+  }
+
+  ({bool leading, int from, int length})? _codeProbe(
+    _ParagraphChunk chunk,
+    int local,
+    m.Node? before,
+    m.Node? after,
+    List<m.Mark>? activeMarks,
+  ) {
+    if (activeMarks == null) return null;
+    final activeCode = _hasCode(activeMarks);
+    if (chunk.codeBoxes.isNotEmpty &&
+        !identical(before, after) &&
+        _hasCode(before?.marks) != _hasCode(after?.marks)) {
+      final leading = _hasCode(after?.marks);
+      for (final pill in chunk.codeBoxes) {
+        final boundary = leading ? pill.$1 : pill.$2;
+        if (chunk.documentOffset(boundary) != local) continue;
+        // Use the glyph inside the pill or its padding placeholder outside.
+        // They may lie on different lines, so take both axes from this range.
+        final length = activeCode
+            ? (leading
+                      ? m.graphemeAfter(text, chunk.start + local).length
+                      : m.graphemeBefore(text, chunk.start + local).length)
+                  .clamp(1, math.max<int>(1, pill.$2 - pill.$1))
+            : 1;
+        final chunkLength = chunk.paragraphOffset(chunk.end - chunk.start);
+        final from = (leading == activeCode ? boundary : boundary - length)
+            .clamp(0, chunkLength - length);
+        return (leading: leading, from: from, length: length);
+      }
+    }
+    return null;
+  }
+
+  _CaretGeometry caretGeometry(
+    int offset,
+    double width,
+    double factor, {
+    List<m.Mark>? activeMarks,
+  }) {
     final (index, y) = chunkAt(offset);
     final chunk = chunks[index], paragraph = chunk.paragraph!;
     final local = (offset - chunk.start).clamp(0, chunk.end - chunk.start);
     final endsInBreak = local > 0 && text[chunk.start + local - 1] == '\n';
     final at = chunk.paragraphOffset(local);
-    var line = paragraph.getLineNumberAt(at);
-    line ??=
+    var line =
+        paragraph.getLineNumberAt(at) ??
         (paragraph.getLineNumberAt(math.max(0, at - 1)) ?? 0) +
-        (endsInBreak ? 1 : 0);
-    final metric =
-        paragraph.getLineMetricsAt(line) ?? paragraph.computeLineMetrics().last;
+            (endsInBreak ? 1 : 0);
     final base = chunk.base!;
     var font = base;
     var sample = ' ';
     // The insertion font follows the preceding grapheme; at a line/paragraph
     // start use the following run, or the block's font on an empty line.
     final probe = endsInBreak ? -1 : (offset > 0 ? offset - 1 : 0);
-    if (probe >= 0) {
-      var start = 0;
-      for (final inline in node.content) {
-        final end = start + inline.nodeSize;
-        if (probe < end) {
-          if (inline.isText) {
-            font = style!.forInline(inline, base);
-            final (probeIndex, _) = chunkAt(probe);
-            final probeChunk = chunks[probeIndex];
-            final range = probeChunk.paragraph!
-                .getGlyphInfoAt(
-                  probeChunk.paragraphOffset(probe - probeChunk.start),
-                )
-                ?.graphemeClusterCodeUnitRange;
-            if (range != null) {
-              final from =
-                  (probeChunk.start + probeChunk.documentOffset(range.start))
-                      .clamp(0, text.length);
-              final to =
-                  (probeChunk.start + probeChunk.documentOffset(range.end))
-                      .clamp(from, text.length);
-              sample = text.substring(from, to);
-            }
-          }
-          break;
-        }
-        start = end;
+    final (before, after) = _inlinesAt(offset);
+    final probed = endsInBreak
+        ? null
+        : offset > 0
+        ? before
+        : after;
+    if (probed != null && probed.isText) {
+      font = style!.forInline(probed, base);
+      final (probeIndex, _) = chunkAt(probe);
+      final probeChunk = chunks[probeIndex];
+      final range = probeChunk.paragraph!
+          .getGlyphInfoAt(probeChunk.paragraphOffset(probe - probeChunk.start))
+          ?.graphemeClusterCodeUnitRange;
+      if (range != null) {
+        final from = (probeChunk.start + probeChunk.documentOffset(range.start))
+            .clamp(0, text.length);
+        final to = (probeChunk.start + probeChunk.documentOffset(range.end))
+            .clamp(from, text.length);
+        sample = text.substring(from, to);
       }
     }
+    if (activeMarks != null && node.type != 'codeBlock') {
+      font = activeMarks.isEmpty
+          ? base
+          : style!.forInline(
+              node.schema.node('text', text: ' ', marks: activeMarks),
+              base,
+            );
+      if (_hasCode(probed?.marks) != _hasCode(activeMarks)) sample = ' ';
+    }
+    Rect? edge;
+    if (_codeProbe(chunk, local, before, after, activeMarks) case (
+      :final leading,
+      :final from,
+      :final length,
+    )) {
+      final boxes = paragraph.getBoxesForRange(
+        from,
+        from + length,
+        boxHeightStyle: ui.BoxHeightStyle.strut,
+      );
+      if (boxes.isNotEmpty) {
+        final box = leading ? boxes.first : boxes.last;
+        final x = leading == (box.direction == TextDirection.ltr)
+            ? box.left
+            : box.right;
+        final left = x
+            .clamp(-width / 2, math.max(0.0, this.width! - width / 2))
+            .toDouble();
+        edge = Rect.fromLTWH(left, 0, width, 0);
+        line = paragraph.getLineNumberAt(from) ?? line;
+      }
+    }
+    final metric =
+        paragraph.getLineMetricsAt(line) ?? paragraph.computeLineMetrics().last;
     final natural = font.copyWith(height: ui.kTextHeightNone);
     final key = (natural, sample);
     final (ascent, descent) = _caretFonts.putIfAbsent(key, () {
@@ -547,7 +624,7 @@ base class _BlockLayout extends LinkedListEntry<_BlockLayout> {
     final baseline = y + metric.baseline;
     final top = baseline - ascent, bottom = baseline + descent;
     final extra = (bottom - top) * (factor - 1) / 2;
-    final horizontal = caret(offset, width);
+    final horizontal = edge ?? caret(offset, width);
     return _CaretGeometry(
       Rect.fromLTRB(
         horizontal.left,
@@ -731,14 +808,20 @@ base class _BlockLayout extends LinkedListEntry<_BlockLayout> {
     return result;
   }
 
-  TextRange boundary(int offset, {required bool word}) {
+  TextRange boundary(
+    int offset, {
+    required bool word,
+    List<m.Mark>? activeMarks,
+  }) {
     final (index, _) = chunkAt(offset);
     final chunk = chunks[index];
-    final position = TextPosition(
-      offset: chunk.paragraphOffset(
-        (offset - chunk.start).clamp(0, chunk.end - chunk.start),
-      ),
-    );
+    final local = (offset - chunk.start).clamp(0, chunk.end - chunk.start);
+    var at = chunk.paragraphOffset(local);
+    if (!word && activeMarks != null && chunk.codeBoxes.isNotEmpty) {
+      final (before, after) = _inlinesAt(offset);
+      at = _codeProbe(chunk, local, before, after, activeMarks)?.from ?? at;
+    }
+    final position = TextPosition(offset: at);
     final range = word
         ? chunk.paragraph!.getWordBoundary(position)
         : chunk.paragraph!.getLineBoundary(position);

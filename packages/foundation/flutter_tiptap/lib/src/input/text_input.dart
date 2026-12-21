@@ -20,10 +20,15 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   (String?, double, FontWeight?, TextDirection, TextAlign)? _lastStyle;
   TextEditingValue _value = TextEditingValue.empty;
   TextEditingValue? _platformValue;
+  // Native text before the platform acknowledges an input rule's rewrite.
+  TextEditingValue? _rulePlatformValue;
+  // Undoing a wrap restores a selection where the IME still sees one caret.
+  ({TextEditingValue native, m.EditorState restored})? _restoredPlatformRange;
   _InputWindow? _window;
   bool _applying = false, _freshComposition = false;
   int _serial = 0;
   int? _composition;
+  List<m.Mark>? _compositionMarks;
   int? _batchDocumentOffset;
   int? _selectedToInBatch;
   m.Selection? _selectionAtBatchStart;
@@ -36,10 +41,8 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   bool get _floatingDragging => _floatingPreviousOffset != null;
   bool get _hasFloatingState =>
       _floatingDragging || _floatingDrainTimer != null;
-  int? get _activeComposition {
-    final marked = controller.composing;
-    return marked.isValid && !marked.isCollapsed ? _composition : null;
-  }
+  int? get _activeComposition =>
+      controller.composing._hasMarkedText ? _composition : null;
 
   TiptapController get controller => owner.widget.controller;
   bool get attached => _connection?.attached == true;
@@ -90,16 +93,28 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
 
   void close({bool commit = true}) {
     _clearFloatingCursor();
-    if (commit) finishComposition();
+    if (commit) {
+      finishComposition();
+    } else {
+      cancelComposition();
+    }
     _connection?.close();
     _connection = null;
     _platformValue = null;
+    _rulePlatformValue = null;
+    _restoredPlatformRange = null;
+  }
+
+  void _clearCompositionState() {
+    _composition = null;
+    _compositionMarks = null;
+    _freshComposition = false;
   }
 
   void cancelComposition() {
-    _composition = null;
-    _freshComposition = false;
-    _window = null;
+    _restoredPlatformRange = null;
+    _rulePlatformValue = null;
+    _clearCompositionState();
   }
 
   /// Commits the composition and returns how the commit moved document
@@ -111,12 +126,10 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     final marked = controller.composing;
     final commit = controller.exec('commitComposition', {
       'composition': _composition,
-      if (marked.isValid && !marked.isCollapsed)
-        'marked': (from: marked.start, to: marked.end),
+      if (marked._hasMarkedText) 'marked': (from: marked.start, to: marked.end),
     });
     controller._setComposing(TextRange.empty);
-    _composition = null;
-    _freshComposition = false;
+    _clearCompositionState();
     _value = _value.copyWith(composing: TextRange.empty);
     _applying = applying;
     if (!applying) synchronize();
@@ -124,7 +137,19 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   }
 
   void synchronize() {
-    if (_applying) return;
+    if (!controller.state.canUndoInputRule) _rulePlatformValue = null;
+    if (_applying && _window != null) return;
+    if (!identical(_restoredPlatformRange?.restored, controller.state)) {
+      _restoredPlatformRange = null;
+    }
+    _readWindow();
+    if (attached && !_sameEditingState(_value, _platformValue)) {
+      _connection!.setEditingState(_value);
+      _platformValue = _value;
+    }
+  }
+
+  void _readWindow() {
     final state = controller.state,
         selection = state.selection,
         doc = state.doc;
@@ -164,10 +189,6 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         composing: comp,
       );
     }
-    if (attached && !_sameEditingState(_value, _platformValue)) {
-      _connection!.setEditingState(_value);
-      _platformValue = _value;
-    }
   }
 
   // A collapsed composing range and TextRange.empty both mean no marked text.
@@ -177,25 +198,29 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
       a.selection.baseOffset == b.selection.baseOffset &&
       a.selection.extentOffset == b.selection.extentOffset &&
       (a.composing == b.composing ||
-          ((!a.composing.isValid || a.composing.isCollapsed) &&
-              (!b.composing.isValid || b.composing.isCollapsed)));
+          (!a.composing._hasMarkedText && !b.composing._hasMarkedText));
+
+  ({int prefix, int suffix}) _commonAffixes(String a, String b) {
+    var prefix = 0, suffix = 0;
+    while (prefix < a.length &&
+        prefix < b.length &&
+        a.codeUnitAt(prefix) == b.codeUnitAt(prefix)) {
+      prefix++;
+    }
+    while (suffix < a.length - prefix &&
+        suffix < b.length - prefix &&
+        a.codeUnitAt(a.length - suffix - 1) ==
+            b.codeUnitAt(b.length - suffix - 1)) {
+      suffix++;
+    }
+    return (prefix: prefix, suffix: suffix);
+  }
 
   // Rebase an IME offset over the editor's intervening replacement. Native
   // deltas can still refer to the state preceding an outbound setEditingState.
   int _rebaseOffset(String before, String after, int offset) {
     if (offset < 0 || before == after) return offset;
-    var prefix = 0, suffix = 0;
-    while (prefix < before.length &&
-        prefix < after.length &&
-        before.codeUnitAt(prefix) == after.codeUnitAt(prefix)) {
-      prefix++;
-    }
-    while (suffix < before.length - prefix &&
-        suffix < after.length - prefix &&
-        before.codeUnitAt(before.length - suffix - 1) ==
-            after.codeUnitAt(after.length - suffix - 1)) {
-      suffix++;
-    }
+    final (:prefix, :suffix) = _commonAffixes(before, after);
     final oldEnd = before.length - suffix, newEnd = after.length - suffix;
     if (offset < prefix) return offset;
     if (offset > oldEnd) return offset + after.length - before.length;
@@ -253,14 +278,14 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
 
   bool _isPureSelectionDeltaBatch(List<TextEditingDelta> deltas) {
     final composing = _value.composing;
-    final hasMarkedText = composing.isValid && !composing.isCollapsed;
+    final hasMarkedText = composing._hasMarkedText;
     return deltas.isNotEmpty &&
         deltas.every(
           (d) =>
               d is TextEditingDeltaNonTextUpdate &&
               (hasMarkedText
                   ? d.oldText == _value.text && d.composing == composing
-                  : !d.composing.isValid || d.composing.isCollapsed),
+                  : !d.composing._hasMarkedText),
         );
   }
 
@@ -298,11 +323,23 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     _batchDocumentOffset = null;
     _selectedToInBatch = null;
     _selectionAtBatchStart = controller.state.selection;
+    TextEditingValue? lastNativeNext;
     try {
       for (var i = 0; i < textEditingDeltas.length; i++) {
         final delta = textEditingDeltas[i];
         final nativeNext = delta.apply(TextEditingValue(text: delta.oldText));
-        if (fromPlatform) _platformValue = nativeNext;
+        if (fromPlatform) _platformValue = lastNativeNext = nativeNext;
+        if (!fromPlatform || delta.oldText == _value.text) {
+          _rulePlatformValue = null;
+          _restoredPlatformRange = null;
+        }
+        final backspace = _selectsBackspace(
+          delta,
+          textEditingDeltas.elementAtOrNull(i + 1),
+        );
+        final pending = _restoredPlatformRange;
+        if (pending != null && backspace) continue;
+        _restoredPlatformRange = null;
         int? from, to;
         var text = '';
         switch (delta) {
@@ -319,6 +356,23 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
           case TextEditingDeltaNonTextUpdate():
             break;
         }
+        if (pending != null &&
+            delta.oldText == pending.native.text &&
+            from != null &&
+            to != null) {
+          _editRestoredRange(pending.native, nativeNext, from, to, text);
+          continue;
+        }
+        // Rebasing the deleted delimiter can collapse both ends of its
+        // range. Recognize a delayed Backspace in native coordinates first.
+        if (text.isEmpty &&
+            from != null &&
+            to != null &&
+            _isRuleBackspace(delta.oldText, from, to)) {
+          _rulePlatformValue = null;
+          _undoRule(nativeNext);
+          continue;
+        }
         var next = nativeNext;
         if (delta.oldText != _value.text) {
           final before = _value.text;
@@ -334,37 +388,101 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
               : before.replaceRange(from, to!, text);
           int position(int offset) =>
               _rebaseOffset(nativeNext.text, rebased, offset);
-          next = TextEditingValue(
-            text: rebased,
-            selection: nativeNext.selection.copyWith(
-              baseOffset: position(nativeNext.selection.baseOffset),
-              extentOffset: position(nativeNext.selection.extentOffset),
-            ),
-            composing: nativeNext.composing.isValid
-                ? TextRange(
-                    start: position(nativeNext.composing.start),
-                    end: position(nativeNext.composing.end),
-                  )
-                : TextRange.empty,
-          );
+          next = _mapEditingValue(nativeNext, rebased, position);
         }
-        _process(
-          next,
-          from,
-          to,
-          text,
-          backspace: _selectsBackspace(
-            delta,
-            textEditingDeltas.elementAtOrNull(i + 1),
-          ),
-        );
+        _process(next, from, to, text, backspace: backspace);
       }
     } finally {
       _applying = false;
       _batchDocumentOffset = null;
     }
+    _rulePlatformValue = controller.state.canUndoInputRule
+        ? lastNativeNext
+        : null;
     synchronize();
     owner._scheduleGeometry(reveal: true);
+  }
+
+  void _editRestoredRange(
+    TextEditingValue native,
+    TextEditingValue next,
+    int from,
+    int to,
+    String text,
+  ) {
+    final caret = native.selection.extentOffset;
+    if (text.isEmpty && _isBackspace(native.text, from, to, caret)) {
+      controller.exec('deleteBackward');
+      controller._setComposing(TextRange.empty);
+      _value = next;
+      _batchDocumentOffset =
+          controller.state.selection.head - next.selection.extentOffset;
+      return;
+    }
+
+    // Insertion at the gap replaces the selection. Prefix and suffix edits
+    // attach to opposite sides, including when the selection is backward.
+    final range = _value.selection;
+    final insertion = from == caret && to == caret;
+    final suffixShift = range.end - caret;
+    final start = insertion
+        ? range.start
+        : from < caret
+        ? from
+        : from + suffixShift;
+    final end = insertion || to > caret ? to + suffixShift : to;
+    final rebased = _value.text.replaceRange(start, end, text);
+    int mapped(int offset) => offset < from
+        ? offset
+        : (offset + start - from).clamp(0, rebased.length);
+    _process(_mapEditingValue(next, rebased, mapped), start, end, text);
+  }
+
+  TextEditingValue _mapEditingValue(
+    TextEditingValue native,
+    String text,
+    int Function(int) position,
+  ) => TextEditingValue(
+    text: text,
+    selection: native.selection.copyWith(
+      baseOffset: position(native.selection.baseOffset),
+      extentOffset: position(native.selection.extentOffset),
+    ),
+    composing: native.composing.isValid
+        ? TextRange(
+            start: position(native.composing.start),
+            end: position(native.composing.end),
+          )
+        : TextRange.empty,
+  );
+
+  void _undoRule(TextEditingValue native) {
+    controller.exec('undoInputRule');
+    controller._setComposing(TextRange.empty);
+    final state = controller.state;
+    if (!state.selection.empty &&
+        native.selection.isCollapsed &&
+        native.selection.isValid) {
+      _restoredPlatformRange = (native: native, restored: state);
+      _readWindow();
+      _batchDocumentOffset = null;
+    } else {
+      _value = native;
+      _batchDocumentOffset = state.selection.to - native.selection.extentOffset;
+    }
+  }
+
+  bool _isBackspace(String text, int start, int end, int caret) =>
+      start < end &&
+      end == caret &&
+      m.graphemeBefore(text, end).length == end - start;
+
+  bool _isRuleBackspace(String oldText, int start, int end) {
+    final rule = _rulePlatformValue;
+    return rule != null &&
+        controller.state.canUndoInputRule &&
+        oldText == rule.text &&
+        _isBackspace(oldText, start, end, rule.selection.extentOffset);
   }
 
   // iOS Backspace selects the grapheme before the caret, then deletes it in
@@ -375,20 +493,51 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   bool _selectsBackspace(TextEditingDelta delta, TextEditingDelta? next) {
     if (delta is! TextEditingDeltaNonTextUpdate ||
         next is! TextEditingDeltaDeletion ||
-        delta.oldText != _value.text ||
-        next.oldText != _value.text ||
+        next.oldText != delta.oldText ||
         _window?.placeholder != false ||
-        (delta.composing.isValid && !delta.composing.isCollapsed)) {
+        delta.composing._hasMarkedText) {
       return false;
     }
     final range = next.deletedRange, selection = controller.state.selection;
-    return delta.selection.start == range.start &&
-        delta.selection.end == range.end &&
-        m.graphemeBefore(_value.text, range.end).length ==
+    if (delta.selection.start != range.start ||
+        delta.selection.end != range.end) {
+      return false;
+    }
+    if (delta.oldText != _value.text) {
+      final pending = _restoredPlatformRange?.native;
+      return pending != null &&
+              pending.text == delta.oldText &&
+              _isBackspace(
+                delta.oldText,
+                range.start,
+                range.end,
+                pending.selection.extentOffset,
+              ) ||
+          _isRuleBackspace(delta.oldText, range.start, range.end);
+    }
+    final end = _batchDocumentOffset == null
+        ? _window!.start + range.end - 1
+        : (range.end + _batchDocumentOffset!).clamp(
+            0,
+            controller.state.doc.content.size,
+          );
+    return m.graphemeBefore(_value.text, range.end).length ==
             range.end - range.start &&
         selection is m.TextSelection &&
         selection.empty &&
-        selection.head == _window!.start + range.end - 1;
+        selection.head == end;
+  }
+
+  void _syncSelection(m.EditorState temporary) {
+    final state = controller.state;
+    if (temporary.selection != state.selection ||
+        !listEquals(temporary.storedMarks, state.storedMarks)) {
+      controller.apply(
+        state.tr
+            .setSelection(temporary.selection)
+            .setStoredMarks(temporary.storedMarks),
+      );
+    }
   }
 
   void _process(
@@ -398,6 +547,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     String text, {
     bool backspace = false,
   }) {
+    if (_window == null) synchronize();
     var window = _window!;
     if (from == null && !backspace && next.selection.baseOffset == 0) {
       _selectedToInBatch = next.selection.extentOffset;
@@ -420,9 +570,8 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
       controller.exec('selectAll');
       window = const _InputWindow(0, true);
     }
-    final wasComposing =
-        _value.composing.isValid && !_value.composing.isCollapsed;
-    final composing = next.composing.isValid && !next.composing.isCollapsed;
+    final wasComposing = _value.composing._hasMarkedText;
+    final composing = next.composing._hasMarkedText;
     if (defaultTargetPlatform == TargetPlatform.iOS &&
         wasComposing &&
         (text == '\n' || text == '\r' || text == '\r\n')) {
@@ -434,9 +583,32 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
           controller.state.selection.head - next.selection.extentOffset;
       return;
     }
+    int docOffset(int offset, {bool end = false}) =>
+        (_batchDocumentOffset != null
+                ? offset + _batchDocumentOffset!
+                : window.placeholder
+                ? (end
+                      ? controller.state.selection.to
+                      : controller.state.selection.from)
+                : window.start + math.max<int>(0, offset - 1))
+            .clamp(0, controller.state.doc.content.size);
+
     if (composing && _composition == null) {
       _composition = ++_serial;
       _freshComposition = true;
+      // Reconversion of earlier text must use the marks there, not at the caret.
+      final state = controller.state;
+      _compositionMarks =
+          from != null &&
+              to != null &&
+              !window.placeholder &&
+              state.selection is m.TextSelection &&
+              state.selection.empty &&
+              docOffset(from) == state.selection.from &&
+              docOffset(to) == state.selection.to &&
+              docOffset(next.composing.start) == state.selection.from
+          ? state.storedMarks
+          : null;
     }
     var base = window.start, structural = false, rule = false;
     if (from != null && to != null) {
@@ -460,9 +632,9 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
           from < to &&
           !window.placeholder &&
           controller.state.canUndoInputRule &&
-          window.start + to - 1 == controller.state.selection.head) {
-        controller.exec('undoInputRule');
-        structural = true;
+          docOffset(to, end: true) == controller.state.selection.head) {
+        _undoRule(next);
+        return;
       } else if (from == 0 && to == 1 && text.isEmpty && !window.placeholder) {
         controller.exec('deleteBackward');
         structural = true;
@@ -473,34 +645,33 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         controller.exec('deleteBackward');
         structural = true;
       } else {
-        final selection = controller.state.selection;
-        final a =
-            (_batchDocumentOffset != null
-                    ? from + _batchDocumentOffset!
-                    : window.placeholder
-                    ? selection.from
-                    : window.start + math.max<int>(0, from - 1))
-                .clamp(0, controller.state.doc.content.size);
-        final b =
-            (_batchDocumentOffset != null
-                    ? to + _batchDocumentOffset!
-                    : window.placeholder
-                    ? selection.to
-                    : window.start + math.max<int>(0, to - 1))
-                .clamp(0, controller.state.doc.content.size);
+        final a = docOffset(from), b = docOffset(to, end: true);
         final state = controller.state;
         final same = a == state.selection.from && b == state.selection.to;
-        final temporary = state.apply(
-          state.tr
-              .setSelection(
-                window.placeholder &&
-                        (state.selection is m.NodeSelection ||
-                            state.selection is m.GapSelection)
-                    ? state.selection
-                    : m.TextSelection(a, b),
-              )
-              .setStoredMarks(same ? state.storedMarks : null),
-        );
+        final wrapSelection =
+            same &&
+            !state.selection.empty &&
+            state.selection is m.TextSelection &&
+            !composing &&
+            !wasComposing;
+        final currentMarks = same ? state.storedMarks : null;
+        final preservedMarks =
+            _composition != null && (composing || wasComposing)
+            ? _compositionMarks ?? currentMarks
+            : currentMarks;
+        final temporary = wrapSelection
+            ? state
+            : state.apply(
+                state.tr
+                    .setSelection(
+                      window.placeholder &&
+                              (state.selection is m.NodeSelection ||
+                                  state.selection is m.GapSelection)
+                          ? state.selection
+                          : m.TextSelection(a, b),
+                    )
+                    .setStoredMarks(preservedMarks),
+              );
         if (text == '\t' && !composing) {
           final tab = controller.commands.execute(temporary, 'tab');
           if (tab.docChanged || tab.selectionSet) {
@@ -515,7 +686,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
             !wasComposing &&
             controller._isCopied(text)) {
           // The iOS menu's Paste inserts only the clipboard's plain text.
-          controller.setSelection(temporary.selection);
+          _syncSelection(temporary);
           controller._pasteCopied(text);
           structural = true;
         } else if (text == '\n' || text == '\r' || text == '\r\n') {
@@ -524,12 +695,13 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
           );
           structural = true;
         } else if (text.contains('\n') || text.contains('\r')) {
-          controller.setSelection(temporary.selection);
+          _syncSelection(temporary);
           controller.insertCommittedLines(text, owner.widget.onPasteText);
           structural = true;
         } else {
           final tr = controller.commands.execute(temporary, 'insertText', {
             'text': text,
+            'wrapSelection': wrapSelection,
             'committed': text.isNotEmpty && !composing && !wasComposing,
             'composition': _composition,
           });
@@ -566,10 +738,12 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
           position(next.selection.extentOffset),
         );
         if (selection != controller.state.selection) {
-          controller.apply(
-            controller.state.tr.setSelection(selection)
-              ..setMeta('composition', _composition),
-          );
+          final tr = controller.state.tr.setSelection(selection)
+            ..setMeta('composition', _composition);
+          if (composing && _composition != null && _compositionMarks != null) {
+            tr.setStoredMarks(_compositionMarks);
+          }
+          controller.apply(tr);
         }
       }
       controller._setComposing(
@@ -588,36 +762,30 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         'composition': _composition,
       });
       rule = rule || committed.metadata['inputRule'] == true;
-      _composition = null;
-      _freshComposition = false;
+      _clearCompositionState();
       controller._setComposing(TextRange.empty);
     }
     if (rule || (from != null && (window.placeholder || structural))) {
       _batchDocumentOffset =
-          controller.state.selection.head - next.selection.extentOffset;
+          controller.state.selection.to - next.selection.extentOffset;
       _window = _InputWindow(base, false);
     }
   }
 
   @override
   void updateEditingValue(TextEditingValue value) {
-    var from = 0, suffix = 0;
-    while (from < value.text.length &&
-        from < _value.text.length &&
-        value.text.codeUnitAt(from) == _value.text.codeUnitAt(from)) {
-      from++;
-    }
-    while (suffix < value.text.length - from &&
-        suffix < _value.text.length - from &&
-        value.text.codeUnitAt(value.text.length - suffix - 1) ==
-            _value.text.codeUnitAt(_value.text.length - suffix - 1)) {
-      suffix++;
-    }
+    final (:prefix, :suffix) = _commonAffixes(value.text, _value.text);
     updateEditingValueWithDeltas([
       TextEditingDeltaReplacement(
         oldText: _value.text,
-        replacedRange: TextRange(start: from, end: _value.text.length - suffix),
-        replacementText: value.text.substring(from, value.text.length - suffix),
+        replacedRange: TextRange(
+          start: prefix,
+          end: _value.text.length - suffix,
+        ),
+        replacementText: value.text.substring(
+          prefix,
+          value.text.length - suffix,
+        ),
         selection: value.selection,
         composing: value.composing,
       ),
@@ -637,7 +805,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     );
     _connection!.setCaretRect(caret);
     final composing = controller.composing;
-    final rects = composing.isValid && !composing.isCollapsed
+    final rects = composing._hasMarkedText
         ? render.selectionRects(composing.start, composing.end)
         : <Rect>[];
     _connection!.setComposingRect(

@@ -2,36 +2,64 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 
+import 'editor_command.dart';
+import 'insert_panel.dart';
+
 enum ToolbarTool {
   insert(LucideIcons.plus, shownByDefault: true),
   format(LucideIcons.type, shownByDefault: true),
-  task(LucideIcons.listTodo, shownByDefault: true),
-  image(LucideIcons.image, shownByDefault: true),
+  task(
+    LucideIcons.listTodo,
+    command: EditorCommand.toggleTaskList,
+    shownByDefault: true,
+  ),
+  image(LucideIcons.image, media: InsertItem.gallery, shownByDefault: true),
   link(LucideIcons.link, shownByDefault: true),
-  diaryLink(LucideIcons.bookOpen, shownByDefault: true),
-  bold(LucideIcons.bold),
-  italic(LucideIcons.italic),
-  underline(LucideIcons.underline),
-  strike(LucideIcons.strikethrough),
-  highlight(LucideIcons.highlighter),
-  inlineCode(LucideIcons.code),
-  bulletList(LucideIcons.list),
-  orderedList(LucideIcons.listOrdered),
-  quote(LucideIcons.textQuote),
-  codeBlock(LucideIcons.squareCode),
-  table(LucideIcons.table),
-  divider(LucideIcons.separatorHorizontal),
-  camera(LucideIcons.camera),
-  video(LucideIcons.video),
-  record(LucideIcons.mic),
-  audio(LucideIcons.fileAudio),
-  attachment(LucideIcons.paperclip),
-  clearFormat(LucideIcons.removeFormatting);
+  diaryLink(
+    LucideIcons.bookOpen,
+    command: EditorCommand.insertDiaryLink,
+    shownByDefault: true,
+  ),
+  bold(LucideIcons.bold, command: EditorCommand.toggleBold),
+  italic(LucideIcons.italic, command: EditorCommand.toggleItalic),
+  underline(LucideIcons.underline, command: EditorCommand.toggleUnderline),
+  strike(LucideIcons.strikethrough, command: EditorCommand.toggleStrike),
+  highlight(LucideIcons.highlighter, command: EditorCommand.toggleHighlight),
+  inlineCode(LucideIcons.code, command: EditorCommand.toggleCode),
+  bulletList(LucideIcons.list, command: EditorCommand.toggleBulletList),
+  orderedList(
+    LucideIcons.listOrdered,
+    command: EditorCommand.toggleOrderedList,
+  ),
+  quote(LucideIcons.textQuote, command: EditorCommand.toggleBlockquote),
+  codeBlock(LucideIcons.squareCode, command: EditorCommand.toggleCodeBlock),
+  table(LucideIcons.table, command: EditorCommand.insertTable),
+  divider(
+    LucideIcons.separatorHorizontal,
+    command: EditorCommand.insertHorizontalRule,
+  ),
+  camera(LucideIcons.camera, media: InsertItem.camera),
+  video(LucideIcons.video, media: InsertItem.video),
+  record(LucideIcons.mic, media: InsertItem.record),
+  audio(LucideIcons.fileAudio, media: InsertItem.audio),
+  attachment(LucideIcons.paperclip, media: InsertItem.attachment),
+  clearFormat(
+    LucideIcons.removeFormatting,
+    command: EditorCommand.clearFormatting,
+  );
 
   final IconData icon;
   final bool shownByDefault;
 
-  const ToolbarTool(this.icon, {this.shownByDefault = false});
+  final EditorCommand? command;
+  final InsertItem? media;
+
+  const ToolbarTool(
+    this.icon, {
+    this.shownByDefault = false,
+    this.command,
+    this.media,
+  });
 
   String label(BuildContext context) {
     final t = context.l10n.editor.toolbar;

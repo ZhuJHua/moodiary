@@ -2,6 +2,17 @@ part of '../model.dart';
 
 final _replacementToken = RegExp(r'\$([$&\d+])');
 
+final Type _realTimerType = Zone.root.run(
+  () => (Timer(Duration.zero, () {})..cancel()).runtimeType,
+);
+
+@internal
+Future<void> yieldSearchSlice() =>
+    identical(Zone.current, Zone.root) ||
+        (Timer(Duration.zero, () {})..cancel()).runtimeType == _realTimerType
+    ? Future<void>.delayed(Duration.zero)
+    : Future<void>.value();
+
 class SearchMatch {
   const SearchMatch(this.from, this.to);
   final int from, to;
@@ -104,9 +115,9 @@ class SearchIndex {
         result.addAll(
           _textMatches(part, needle, base: chunk, end: end - chunk),
         );
-        if (budget.elapsedMicroseconds >= 1500) {
+        if (end < haystack.length && budget.elapsedMicroseconds >= 1500) {
           onYield?.call();
-          await Future<void>.delayed(Duration.zero);
+          await yieldSearchSlice();
           budget.reset();
         }
       }
@@ -254,11 +265,13 @@ class SearchIndex {
     String replacement, {
     List<SearchMatch>? matches,
   }) async {
-    final tr = state.tr, watch = Stopwatch()..start();
-    for (final match in (matches ?? findAll(state.doc)).reversed) {
-      _replaceMatch(tr, match, replacement);
-      if (watch.elapsedMicroseconds >= 1500) {
-        await Future<void>.delayed(Duration.zero);
+    final tr = state.tr,
+        watch = Stopwatch()..start(),
+        targets = (matches ?? findAll(state.doc)).reversed.toList();
+    for (var i = 0; i < targets.length; i++) {
+      _replaceMatch(tr, targets[i], replacement);
+      if (i + 1 < targets.length && watch.elapsedMicroseconds >= 1500) {
+        await yieldSearchSlice();
         watch.reset();
       }
     }

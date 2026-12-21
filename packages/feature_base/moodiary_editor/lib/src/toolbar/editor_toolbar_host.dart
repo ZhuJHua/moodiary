@@ -213,55 +213,20 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
   }
 
   void _onTool(ToolbarTool tool) {
+    if (tool.command case final command?) return _exec(command);
+    if (tool.media case final item?) {
+      unawaited(widget.onInsertMedia(item));
+      return;
+    }
     switch (tool) {
       case .insert:
         _togglePanel(.insert);
       case .format:
         _togglePanel(.format);
-      case .task:
-        _exec(.toggleTaskList);
-      case .image:
-        unawaited(widget.onInsertMedia(.gallery));
       case .link:
         unawaited(_editLink());
-      case .diaryLink:
-        _exec(.insertDiaryLink);
-      case .bold:
-        _exec(.toggleBold);
-      case .italic:
-        _exec(.toggleItalic);
-      case .underline:
-        _exec(.toggleUnderline);
-      case .strike:
-        _exec(.toggleStrike);
-      case .highlight:
-        _exec(.toggleHighlight);
-      case .inlineCode:
-        _exec(.toggleCode);
-      case .bulletList:
-        _exec(.toggleBulletList);
-      case .orderedList:
-        _exec(.toggleOrderedList);
-      case .quote:
-        _exec(.toggleBlockquote);
-      case .codeBlock:
-        _exec(.toggleCodeBlock);
-      case .table:
-        _exec(.insertTable);
-      case .divider:
-        _exec(.insertHorizontalRule);
-      case .camera:
-        unawaited(widget.onInsertMedia(.camera));
-      case .video:
-        unawaited(widget.onInsertMedia(.video));
-      case .record:
-        unawaited(widget.onInsertMedia(.record));
-      case .audio:
-        unawaited(widget.onInsertMedia(.audio));
-      case .attachment:
-        unawaited(widget.onInsertMedia(.attachment));
-      case .clearFormat:
-        _exec(.clearFormatting);
+      default:
+        break;
     }
   }
 
@@ -275,35 +240,16 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
   };
 
   ToolbarButtonTone _toneOf(ToolbarTool tool) {
-    final s = _state;
     final on = switch (tool) {
       .insert => _panel.panel == .insert,
       .format => _panel.panel == .format,
       _ => false,
     };
     if (on) return .on;
-    final active = switch (tool) {
-      .task => s.list == .task,
-      .link => s.link != null,
-      .bold => s.has(.bold),
-      .italic => s.has(.italic),
-      .underline => s.has(.underline),
-      .strike => s.has(.strike),
-      .highlight => s.has(.highlight),
-      .inlineCode => s.has(.code),
-      .bulletList => s.list == .bullet,
-      .orderedList => s.list == .ordered,
-      .quote => s.block == .blockquote,
-      .codeBlock => s.block == .codeBlock,
-      _ => false,
-    };
-    return active ? .active : .plain;
+    return _state.isToolActive(tool) ? .active : .plain;
   }
 
-  bool _enabledOf(ToolbarTool tool) => switch (tool) {
-    .table => !_state.inTable,
-    _ => true,
-  };
+  bool _enabledOf(ToolbarTool tool) => _state.isToolEnabled(tool);
 
   Widget? _floating() {
     final s = _state;

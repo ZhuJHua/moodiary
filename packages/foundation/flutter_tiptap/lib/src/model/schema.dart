@@ -114,12 +114,12 @@ class Schema {
         keepOnSplit: false,
         attrs: {'href': null},
       ),
-      'bold': MarkSpec(),
-      'code': MarkSpec(excludes: {'*'}),
-      'italic': MarkSpec(),
-      'strike': MarkSpec(),
-      'underline': MarkSpec(),
-      'highlight': MarkSpec(attrs: {'color': null}),
+      'bold': MarkSpec(keepOnSplit: false),
+      'code': MarkSpec(keepOnSplit: false, excludes: {'*'}),
+      'italic': MarkSpec(keepOnSplit: false),
+      'strike': MarkSpec(keepOnSplit: false),
+      'underline': MarkSpec(keepOnSplit: false),
+      'highlight': MarkSpec(keepOnSplit: false, attrs: {'color': null}),
     },
   );
 

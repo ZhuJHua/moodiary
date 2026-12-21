@@ -23,6 +23,8 @@ class TiptapContextMenuDetails {
 }
 
 extension _ContextMenu on TiptapEditorState {
+  // As in Flutter's text fields, a menu copy ends the selection on Android
+  // and keeps it elsewhere.
   Future<void> _copyFromMenu({bool cut = false}) async {
     final controller = widget.controller;
     final revision = controller.revision;
@@ -42,29 +44,39 @@ extension _ContextMenu on TiptapEditorState {
     );
   }
 
-  void _selectAllFromMenu() {
+  void _selectAllFromMenu({required bool dismiss}) {
     widget.controller.exec('selectAll');
-    _showContextMenu();
+    if (dismiss) {
+      _hideContextMenu();
+    } else {
+      _showContextMenu();
+    }
   }
 
-  void _showContextMenu() {
+  void _showContextMenu({Offset? anchor}) {
     final render = _render;
     if (!mounted || render == null || !render.hasSize) return;
     final selection = widget.controller.state.selection;
-    final viewport = Offset.zero & render.size;
-    final rects = selection.empty
-        ? <Rect>[]
-        : render
-              .selectionRects(selection.from, selection.to)
-              .where((rect) => rect.overlaps(viewport))
-              .map((rect) => rect.intersect(viewport))
-              .toList();
-    final first = rects.isEmpty
-        ? render._caretForInput(selection.from).intersect(viewport)
-        : rects.first;
-    final last = rects.isEmpty ? first : rects.last;
-    final above = render.localToGlobal(first.topCenter),
-        below = render.localToGlobal(last.bottomCenter);
+    final Offset above, below;
+    if (anchor != null) {
+      above = anchor;
+      below = anchor;
+    } else {
+      final viewport = Offset.zero & render.size;
+      final rects = selection.empty
+          ? <Rect>[]
+          : render
+                .selectionRects(selection.from, selection.to)
+                .where((rect) => rect.overlaps(viewport))
+                .map((rect) => rect.intersect(viewport))
+                .toList();
+      final first = rects.isEmpty
+          ? render._caretForInput(selection.from).intersect(viewport)
+          : rects.first;
+      final last = rects.isEmpty ? first : rects.last;
+      above = render.localToGlobal(first.topCenter);
+      below = render.localToGlobal(last.bottomCenter);
+    }
     final strings = WidgetsLocalizations.of(context);
     final details = TiptapContextMenuDetails(
       anchorAbove: above,
@@ -74,7 +86,9 @@ extension _ContextMenu on TiptapEditorState {
           : () => unawaited(_copyFromMenu(cut: true)),
       copy: selection.empty ? null : () => unawaited(_copyFromMenu()),
       paste: widget.readOnly ? null : () => unawaited(_paste()),
-      selectAll: _selectsAll ? null : _selectAllFromMenu,
+      selectAll: _selectsAll
+          ? null
+          : () => _selectAllFromMenu(dismiss: anchor != null),
       hide: _hideContextMenu,
     );
     final actions = <(String, VoidCallback)>[

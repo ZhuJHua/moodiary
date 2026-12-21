@@ -26,6 +26,32 @@ final _allowedLinkUri = RegExp(
   caseSensitive: false,
 );
 
+final _explicitLink = RegExp(
+  r'^(?:https?://\S+|(?:mailto|tel|sms):\S+)$',
+  caseSensitive: false,
+);
+
+String? _markdownHref(String raw) {
+  final href = normalizeHref(raw);
+  if (href.isEmpty || !_isAllowedLink(href)) return null;
+  if (_explicitLink.hasMatch(raw.trim())) {
+    if (!_contactScheme.hasMatch(href)) {
+      final uri = Uri.tryParse(href);
+      if (uri == null || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
+        return null;
+      }
+    }
+    return href;
+  }
+  if (!_shouldAutoLink(raw)) return null;
+  final tokens = _linkDetector.tokenize(raw);
+  if (tokens.length != 1 || !tokens.first.isLink || tokens.first.value != raw) {
+    return null;
+  }
+  final linked = tokens.first.toHref('https');
+  return _isAllowedLink(linked) ? linked : null;
+}
+
 bool _shouldAutoLink(String value) {
   if (_linkSchemeWithSlashes.hasMatch(value) ||
       (_linkScheme.hasMatch(value) && !value.contains('@'))) {
@@ -103,6 +129,11 @@ LinkRange? linkAt(Node doc, int position, [int? to]) {
 }
 
 extension _LinkCommands on EditorCommands {
+  List<Mark> _withoutLink(Iterable<Mark> marks) => [
+    for (final mark in marks)
+      if (mark.type != 'link') mark,
+  ];
+
   void _removeLinks(Transaction tr, int from, int to) {
     final marks = <Mark>{};
     _visitSelected(
@@ -114,19 +145,34 @@ extension _LinkCommands on EditorCommands {
     }
   }
 
-  void _editLink(Transaction tr, String command, Map<String, dynamic> args) {
+  void _editLink(
+    EditorState state,
+    Transaction tr,
+    String command,
+    Map<String, dynamic> args,
+  ) {
     _caretAfterSelectedNode(tr);
-    final sel = tr.selection,
-        range = linkAt(tr.doc, tr.selection.from, tr.selection.to);
+    final sel = tr.selection, range = linkAt(tr.doc, sel.from, sel.to);
     final from = sel.empty ? range?.from ?? sel.from : sel.from;
     final to = sel.empty ? range?.to ?? sel.to : sel.to;
+    final activeMarks = sel.empty
+        ? tr.storedMarks ?? tr.doc.resolve(sel.from).marks
+        : null;
+    final current =
+        identical(tr.doc, state.doc) &&
+            sel == state.selection &&
+            identical(tr.storedMarks, state.storedMarks)
+        ? state
+        : EditorState(doc: tr.doc, selection: sel, storedMarks: tr.storedMarks);
+    if (current.toolbar.activeMarks.contains('code')) return;
     if (command == 'toggleLink') {
       final href = args['href'] as String? ?? '';
       if (normalizeHref(href).isEmpty ||
           tr.doc.resolve(sel.from).parent.type == 'codeBlock') {
         return;
       }
-      final marks = tr.storedMarks ?? tr.doc.resolve(sel.head).marks;
+      final marks =
+          activeMarks ?? tr.storedMarks ?? tr.doc.resolve(sel.head).marks;
       var active = marks.any(
         (m) => m.type == 'link' && m.attrs['href'] == href,
       );
@@ -145,7 +191,7 @@ extension _LinkCommands on EditorCommands {
       }
       if (active) {
         _removeLinks(tr, from, to);
-        tr.setStoredMarks(marks.where((m) => m.type != 'link').toList());
+        tr.setStoredMarks(_withoutLink(marks));
       } else if (sel.empty) {
         tr.setStoredMarks(
           tr.doc.schema.addMark(
@@ -164,15 +210,9 @@ extension _LinkCommands on EditorCommands {
       }
       return;
     }
-    if (command == 'unsetLink' || command == 'toggleLink' && range != null) {
+    if (command == 'unsetLink') {
       _removeLinks(tr, from, to);
-      tr.setStoredMarks(
-        tr.doc
-            .resolve(tr.selection.head)
-            .marks
-            .where((m) => m.type != 'link')
-            .toList(),
-      );
+      tr.setStoredMarks(_withoutLink(tr.doc.resolve(tr.selection.head).marks));
       return;
     }
     final href = normalizeHref(args['href'] as String? ?? '');
@@ -193,10 +233,8 @@ extension _LinkCommands on EditorCommands {
         AddMarkStep(from, to, tr.doc.schema.mark('link', {'href': href})),
       );
     } else {
-      final marks = tr.doc
-          .resolve(from)
-          .marks
-          .where((m) => m.type != 'link')
+      final marks = (activeMarks ?? tr.doc.resolve(from).marks)
+          .where((m) => m.type != 'link' && m.type != 'code')
           .toList();
       tr.replace(
         from,
@@ -218,13 +256,7 @@ extension _LinkCommands on EditorCommands {
       );
     }
     tr.setSelection(TextSelection(from + text.length));
-    tr.setStoredMarks(
-      tr.doc
-          .resolve(tr.selection.head)
-          .marks
-          .where((m) => m.type != 'link')
-          .toList(),
-    );
+    tr.setStoredMarks(_withoutLink(tr.doc.resolve(tr.selection.head).marks));
   }
 
   void _autolink(Transaction tr, {({int from, int to})? insertedRange}) {
@@ -277,11 +309,7 @@ extension _LinkCommands on EditorCommands {
       tr.step(RemoveMarkStep(from, range.to, mark));
     }
     if (tr.selection.empty && tr.selection.head == range.to) {
-      tr.setStoredMarks(
-        (tr.storedMarks ?? end.marks)
-            .where((mark) => mark.type != 'link')
-            .toList(),
-      );
+      tr.setStoredMarks(_withoutLink(tr.storedMarks ?? end.marks));
     }
   }
 

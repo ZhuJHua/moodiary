@@ -19,6 +19,7 @@ class Transaction {
   Selection selection;
   List<Mark>? storedMarks;
   final List<Step> _steps = [];
+  final List<BlockRange> _stepBlocks = [];
   final List<NestedRange> _nestedReplacements = [];
 
   /// One range per step, addressed in that step's before/after documents.
@@ -74,21 +75,12 @@ class Transaction {
       );
     }
     _steps.add(step);
+    _stepBlocks.add(result.blocks);
     doc = result.doc;
     _documents.add(doc);
     selection = selection.map(doc, Mapping([map]));
     mapping = mapping.append(map);
-    final r = result.blocks, prev = _replacedBlocks;
-    if (prev == null) {
-      _replacedBlocks = r;
-    } else {
-      final delta = prev.newTo - prev.oldTo;
-      _replacedBlocks = BlockRange(
-        math.min(prev.from, r.from),
-        math.max(prev.oldTo, r.oldTo - delta),
-        math.max(r.newTo, prev.newTo + r.newTo - r.oldTo),
-      );
-    }
+    _replacedBlocks = _combineBlocks(_replacedBlocks, result.blocks);
     return this;
   }
 
@@ -115,6 +107,17 @@ class Transaction {
     metadata[key] = value;
     return this;
   }
+}
+
+// Each step addresses the document left by its predecessor.
+BlockRange _combineBlocks(BlockRange? prev, BlockRange r) {
+  if (prev == null) return r;
+  final delta = prev.newTo - prev.oldTo;
+  return BlockRange(
+    math.min(prev.from, r.from),
+    math.max(prev.oldTo, r.oldTo - delta),
+    math.max(r.newTo, prev.newTo + r.newTo - r.oldTo),
+  );
 }
 
 class _Snapshot {
@@ -166,12 +169,14 @@ class _InputRuleUndo {
   const _InputRuleUndo(
     this.typed,
     this.selection,
-    this.blockIndex,
+    this.storedMarks,
+    this.blocks,
     this.mapping,
   );
   final Node typed;
   final Selection selection;
-  final int blockIndex;
+  final List<Mark>? storedMarks;
+  final BlockRange blocks;
   final Mapping mapping;
 }
 
@@ -246,41 +251,33 @@ class EditorState {
               (now - previous.time < h.groupDelay && adjacent));
       final done = [...h._done];
       final before = group ? done.removeLast().before : _snapshot;
-      final blocks = transaction.replacedBlocks!;
-      final previousBlocks = group ? previous.blocks : null;
-      final combined = previousBlocks == null
-          ? blocks
-          : BlockRange(
-              math.min(previousBlocks.from, blocks.from),
-              math.max(
-                previousBlocks.oldTo,
-                blocks.oldTo - (previousBlocks.newTo - previousBlocks.oldTo),
-              ),
-              math.max(
-                blocks.newTo,
-                previousBlocks.newTo + blocks.newTo - blocks.oldTo,
-              ),
-            );
-      final mapping = group
-          ? Mapping([...previous.mapping.maps, ...transaction.mapping.maps])
-          : transaction.mapping;
-      done.add(
-        _HistoryEvent(
-          before,
-          next,
-          now,
-          from,
-          to,
-          composition,
-          combined,
-          mapping,
-          blockMove: transaction.blockMove,
-          nested: _combineNestedRanges([
-            if (group && previous.nested != null) previous.nested!,
-            ...transaction.nestedReplacements,
-          ], invalid: group && previous.nested == null),
-        ),
-      );
+      if (!group ||
+          !identical(before.doc, next.doc) ||
+          before.selection != next.selection) {
+        final blocks = transaction.replacedBlocks!;
+        final previousBlocks = group ? previous.blocks : null;
+        final combined = _combineBlocks(previousBlocks, blocks);
+        final mapping = group
+            ? Mapping([...previous.mapping.maps, ...transaction.mapping.maps])
+            : transaction.mapping;
+        done.add(
+          _HistoryEvent(
+            before,
+            next,
+            now,
+            from,
+            to,
+            composition,
+            combined,
+            mapping,
+            blockMove: transaction.blockMove,
+            nested: _combineNestedRanges([
+              if (group && previous.nested != null) previous.nested!,
+              ...transaction.nestedReplacements,
+            ], invalid: group && previous.nested == null),
+          ),
+        );
+      }
       if (done.length > h.depth) done.removeRange(0, done.length - h.depth);
       h = History._(h.depth, h.groupDelay, List.unmodifiable(done), const []);
     }

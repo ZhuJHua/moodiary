@@ -27,6 +27,7 @@ extension _HostCommands on MoodiaryEditorHost {
       EditorCommand.clearSearch,
     };
     if (readOnly && !safe.contains(command)) return;
+    if (!readOnly) editorKey.currentState?.finishComposition();
     _restore();
     if (const {
           EditorCommand.insertTable,

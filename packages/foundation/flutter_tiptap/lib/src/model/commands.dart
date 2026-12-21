@@ -54,11 +54,16 @@ class EditorCommands {
       case 'setLink':
       case 'unsetLink':
       case 'toggleLink':
-        _editLink(tr, name, args);
+        _editLink(state, tr, name, args);
       case 'insertReference':
         _insertReference(tr, args);
       case 'pasteText':
-        _pasteText(tr, args['text'] as String, plain: args['plain'] == true);
+        _pasteText(
+          state,
+          tr,
+          args['text'] as String,
+          plain: args['plain'] == true,
+        );
       case 'insertCommittedLines':
         _insertCommittedLines(
           state,
@@ -74,6 +79,7 @@ class EditorCommands {
           tr,
           args['text'] as String,
           committed: args['committed'] != false,
+          wrapSelection: args['wrapSelection'] != false,
           composition: args['composition'],
         );
       case 'commitComposition':
@@ -317,11 +323,7 @@ class EditorCommands {
         (state.doc.resolve(state.selection.to).parentOffset > 0
             ? state.doc.resolve(state.selection.from).marks
             : const <Mark>[]);
-    tr.setStoredMarks(
-      marks
-          .where((m) => tr.doc.schema.marks[m.type]?.keepOnSplit != false)
-          .toList(),
-    );
+    _keepSplitMarks(tr, marks);
   }
 
   // Clears what precedes [position] within its code block, table cell or the

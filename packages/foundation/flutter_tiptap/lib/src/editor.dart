@@ -37,6 +37,10 @@ part 'view/decorations.dart';
 part 'input/text_input.dart';
 part 'input/shortcuts.dart';
 
+extension on TextRange {
+  bool get _hasMarkedText => isValid && !isCollapsed;
+}
+
 /// Maps document positions to geometry in the editor viewport.
 abstract interface class TiptapGeometry {
   int positionForOffset(Offset offset);

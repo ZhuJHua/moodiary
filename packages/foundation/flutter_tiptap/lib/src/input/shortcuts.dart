@@ -6,26 +6,25 @@ class _EditorIntent extends Intent {
   final Map<String, dynamic> args;
 }
 
+bool _blockedWhileComposing(String name) =>
+    name.startsWith('delete') ||
+    const {
+      'move',
+      'splitBlock',
+      'hardBreak',
+      'exitCode',
+      'tab',
+      'shiftTab',
+    }.contains(name);
+
 class _EditorAction extends Action<_EditorIntent> {
   _EditorAction(this.owner);
   final TiptapEditorState owner;
   @override
-  bool isEnabled(_EditorIntent intent) {
-    if (!owner._focusNode.hasPrimaryFocus) return false;
-    final composing = owner.widget.controller.composing;
-    if (composing.isValid &&
-        !composing.isCollapsed &&
-        (intent.name == 'move' ||
-            intent.name == 'splitBlock' ||
-            intent.name == 'hardBreak' ||
-            intent.name == 'exitCode' ||
-            intent.name == 'tab' ||
-            intent.name == 'shiftTab' ||
-            intent.name.startsWith('delete'))) {
-      return false;
-    }
-    return true;
-  }
+  bool isEnabled(_EditorIntent intent) =>
+      owner._focusNode.hasPrimaryFocus &&
+      (!owner.widget.controller.composing._hasMarkedText ||
+          !_blockedWhileComposing(intent.name));
 
   @override
   Object? invoke(_EditorIntent intent) {
@@ -201,8 +200,7 @@ Map<ShortcutActivator, Intent> _editorShortcuts() {
 extension on TiptapEditorState {
   KeyEventResult _routeTextInputKey(FocusNode node, KeyEvent event) {
     if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
-    final composing = widget.controller.composing;
-    final isComposing = composing.isValid && !composing.isCollapsed;
+    final isComposing = widget.controller.composing._hasMarkedText;
     final mobile =
         defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.android;
@@ -325,16 +323,8 @@ extension on TiptapEditorState {
   }
 
   void _perform(String name, [Map<String, dynamic> args = const {}]) {
-    final composing = widget.controller.composing;
-    if (composing.isValid &&
-        !composing.isCollapsed &&
-        (name == 'exitCode' ||
-            name == 'tab' ||
-            name == 'shiftTab' ||
-            name == 'move' ||
-            name == 'splitBlock' ||
-            name == 'hardBreak' ||
-            name.startsWith('delete'))) {
+    if (widget.controller.composing._hasMarkedText &&
+        _blockedWhileComposing(name)) {
       return;
     }
     if (name == 'find' || name == 'editLink') {
@@ -361,9 +351,7 @@ extension on TiptapEditorState {
       if (widget.controller.handleReferenceSuggestionKey(key)) return;
     }
     if (name == 'dismissSuggestion') {
-      if (_menu.isShown || _systemMenuVisible) {
-        _hideContextMenu();
-      } else if (widget.controller.state.selection
+      if (widget.controller.state.selection
           case final m.NodeSelection selection) {
         widget.controller.setSelection(
           m.Selection.beside(widget.controller.state.doc, selection.to),
@@ -423,21 +411,48 @@ extension on TiptapEditorState {
       return;
     }
     if (name.startsWith('deleteWord') || name.startsWith('deleteLine')) {
-      final backward = name.endsWith('Backward'),
-          selection = widget.controller.state.selection;
+      final controller = widget.controller, state = controller.state;
+      final backward = name.endsWith('Backward'), selection = state.selection;
+      final command = backward ? 'deleteBackward' : 'deleteForward';
       if (selection.empty) {
-        final target = name.startsWith('deleteWord')
+        if (geometry == null) return;
+        final lineDelete = name.startsWith('deleteLine');
+        final target = !lineDelete
             ? _wordPosition(backward)
             : (backward
                   ? geometry!.lineBoundary(selection.head).start
                   : geometry!.lineBoundary(selection.head).end);
-        if (target != selection.head) {
-          widget.controller.setSelection(
-            m.TextSelection(selection.head, target),
-          );
+        if (selection is m.TextSelection) {
+          final pos = state.doc.resolve(selection.head);
+          if (target == selection.head) {
+            // A soft wrap isn't a block boundary. Don't cross it to delete.
+            if (lineDelete &&
+                (backward
+                    ? pos.parentOffset != 0
+                    : pos.parentOffset != pos.parent.content.size)) {
+              return;
+            }
+          } else {
+            final range = state.apply(
+              state.tr.setSelection(m.TextSelection(selection.head, target)),
+            );
+            final tr = controller.commands.execute(range, command);
+            final sides = _codeSides(tr.doc.resolve(tr.selection.head));
+            if (sides != null && tr.selection.empty) {
+              tr.setStoredMarks(
+                _hasCode(state.storedMarks ?? pos.marks)
+                    ? sides.inside
+                    : sides.outside,
+              );
+            }
+            controller.apply(tr);
+            return;
+          }
+        } else if (target != selection.head) {
+          controller.setSelection(m.TextSelection(selection.head, target));
         }
       }
-      widget.controller.exec(backward ? 'deleteBackward' : 'deleteForward');
+      controller.exec(command);
     } else {
       widget.controller.exec(name, args);
     }
@@ -514,6 +529,16 @@ extension on TiptapEditorState {
         selection = controller.state.selection;
     final geometry = this.geometry;
     if (geometry == null) return;
+    Rect navigationCaret(int position) {
+      final render = _render;
+      return selection.empty && render != null
+          ? render._targetCaretRect(selection)
+          : geometry.caretRect(position);
+    }
+
+    // Only consecutive vertical moves share a column. A controller selection
+    // change (for example, Find) starts a new sequence at the visible caret.
+    if (_goalRevision != controller.revision) _goalX = null;
     var target = selection.head;
     final horizontal = direction == 'left' || direction == 'right';
     if (direction.startsWith('scroll')) {
@@ -541,7 +566,7 @@ extension on TiptapEditorState {
           bias: backward ? -1 : 1,
         );
         if (!horizontal && next is m.TextSelection) {
-          _goalX ??= geometry.caretRect(selection.from).left;
+          _goalX ??= navigationCaret(selection.from).left;
           next = m.TextSelection(
             geometry.positionForOffset(
               Offset(_goalX!, geometry.caretRect(next.head).center.dy),
@@ -549,6 +574,7 @@ extension on TiptapEditorState {
           );
         }
         controller.setSelection(next);
+        _goalRevision = controller.revision;
         requestKeyboard();
         _scheduleGeometry(reveal: true);
         return;
@@ -582,6 +608,56 @@ extension on TiptapEditorState {
       if (geometry.lineBoundary(selection.head).start == first.head &&
           widget.onBoundaryNavigation?.call('up') == true) {
         return;
+      }
+    }
+    final stepMarks =
+        !widget.readOnly &&
+        !extend &&
+        !word &&
+        selection is m.TextSelection &&
+        selection.empty;
+    List<m.Mark>? verticalMarks;
+    void probeVertical(Offset probe) {
+      target = geometry.positionForOffset(probe);
+      verticalMarks = stepMarks ? _render?._marksForHit(probe, target) : null;
+    }
+
+    if (stepMarks && horizontal) {
+      final state = controller.state, pos = doc.resolve(selection.head);
+      if (pos.parent.isTextblock &&
+          pos.parent.type != 'codeBlock' &&
+          pos.textOffset == 0) {
+        // A pill has two insertion points at the same document offset.
+        final right = direction == 'right';
+        final before = _inclusive(doc, pos.nodeBefore?.marks);
+        final after = _inclusive(doc, pos.nodeAfter?.marks);
+        final leaving = right ? before : after,
+            entering = right ? after : before;
+        final current = _inclusive(doc, state.storedMarks ?? pos.marks);
+        final atStart = pos.parentOffset == 0;
+        final atEnd = pos.parentOffset == pos.parent.content.size;
+        List<m.Mark>? next;
+        if (_hasCode(leaving) != _hasCode(entering) &&
+            _hasCode(current) == _hasCode(leaving)) {
+          next = entering;
+        } else if ((right ? atEnd : atStart) &&
+            leaving.isNotEmpty &&
+            current.isNotEmpty) {
+          next = const [];
+        } else if ((right ? atStart : atEnd) &&
+            !_hasCode(entering) &&
+            entering.isNotEmpty &&
+            current.isEmpty) {
+          next = entering;
+        }
+        if (next != null) {
+          _goalX = null;
+          controller.apply(
+            state.tr.setSelection(selection).setStoredMarks(next),
+          );
+          _scheduleGeometry(reveal: true);
+          return;
+        }
       }
     }
     final cell = m.tableContext(doc, selection.head);
@@ -666,9 +742,9 @@ extension on TiptapEditorState {
       }
       _goalX = null;
     } else if (direction == 'pageUp' || direction == 'pageDown') {
-      final caret = geometry.caretRect(target);
+      final caret = navigationCaret(target);
       _goalX ??= caret.left;
-      target = geometry.positionForOffset(
+      probeVertical(
         Offset(
           _goalX!,
           caret.center.dy +
@@ -686,7 +762,7 @@ extension on TiptapEditorState {
           return;
         }
       }
-      final caret = geometry.caretRect(target);
+      final caret = navigationCaret(target);
       _goalX ??= caret.left;
       final pos = doc.resolve(target), text = widget.style.forBlock(pos.parent);
       final step =
@@ -694,10 +770,13 @@ extension on TiptapEditorState {
           (text.height ?? 1.5) *
           (direction == 'up' ? -1 : 1);
       for (var i = 1; i <= 3; i++) {
-        target = geometry.positionForOffset(
-          Offset(_goalX!, caret.center.dy + step * i),
-        );
-        if (target != selection.head) break;
+        probeVertical(Offset(_goalX!, caret.center.dy + step * i));
+        if (target != selection.head ||
+            verticalMarks != null &&
+                _hasCode(verticalMarks) !=
+                    _hasCode(controller.state.storedMarks ?? pos.marks)) {
+          break;
+        }
       }
     } else {
       _goalX = null;
@@ -709,7 +788,40 @@ extension on TiptapEditorState {
         _ => target,
       };
     }
-    if (extend) {
+    final lineMove = direction == 'lineStart' || direction == 'lineEnd';
+    var marks = verticalMarks;
+    if (stepMarks && lineMove) {
+      marks = _render?._marksForHit(
+        navigationCaret(selection.head).center,
+        target,
+        lineMove: true,
+      );
+    } else if (stepMarks && horizontal && target != selection.head) {
+      final dest = doc.resolve(target);
+      final sides = _codeSides(dest);
+      if (sides != null) {
+        if (dest.start() != doc.resolve(selection.head).start()) {
+          marks = sides.outside;
+        } else if (direction == 'left') {
+          // Arrive on the side of the grapheme just crossed.
+          marks = _inclusive(doc, dest.nodeAfter?.marks);
+        }
+      }
+    }
+    if (lineMove && !extend && selection.empty && target == selection.head) {
+      final current = _inclusive(
+        doc,
+        controller.state.storedMarks ?? doc.resolve(target).marks,
+      );
+      if (marks == null || listEquals(marks, current)) return;
+    }
+    if (marks != null) {
+      controller.apply(
+        controller.state.tr
+            .setSelection(m.TextSelection(target))
+            .setStoredMarks(marks),
+      );
+    } else if (extend) {
       controller.setSelection(m.TextSelection(selection.anchor, target));
     } else {
       controller.setSelection(
@@ -720,6 +832,7 @@ extension on TiptapEditorState {
         ),
       );
     }
+    _goalRevision = controller.revision;
     _scheduleGeometry(reveal: true);
   }
 

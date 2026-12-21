@@ -536,11 +536,17 @@ final class _TableRowLayout extends _BlockLayout {
   }
 
   @override
-  _CaretGeometry caretGeometry(int offset, double width, double factor) =>
+  _CaretGeometry caretGeometry(
+    int offset,
+    double width,
+    double factor, {
+    List<m.Mark>? activeMarks,
+  }) =>
       _inBlock(
         offset,
-        (block, local, origin) =>
-            block.layout.caretGeometry(local, width, factor).shift(origin),
+        (block, local, origin) => block.layout
+            .caretGeometry(local, width, factor, activeMarks: activeMarks)
+            .shift(origin),
       ) ??
       _CaretGeometry(Rect.fromLTWH(0, 0, width, 24), 18, 18, 6);
 
@@ -612,7 +618,11 @@ final class _TableRowLayout extends _BlockLayout {
   }
 
   @override
-  TextRange boundary(int offset, {required bool word}) {
+  TextRange boundary(
+    int offset, {
+    required bool word,
+    List<m.Mark>? activeMarks,
+  }) {
     final found = _block(offset + 1);
     if (found == null) return const TextRange.collapsed(0);
     final block = found.$1;
@@ -622,6 +632,7 @@ final class _TableRowLayout extends _BlockLayout {
     final range = block.layout.boundary(
       (offset - block.position).clamp(0, block.layout.node.content.size),
       word: word,
+      activeMarks: activeMarks,
     );
     return TextRange(
       start: range.start + block.position,

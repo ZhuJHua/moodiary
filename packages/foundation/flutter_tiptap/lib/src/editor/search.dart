@@ -69,6 +69,8 @@ extension _SearchController on TiptapController {
         if (pending is Future<void>) await pending;
         if (cancelled()) break;
       }
+      var scanned = 0;
+      final totalRows = doc.rowCount;
       for (final value in doc.rows()) {
         if (_disposed || generation != _searchGeneration) break;
         final pending = index.prepare(
@@ -85,10 +87,10 @@ extension _SearchController on TiptapController {
             end = hit.to;
           }
         }
-        if (watch.elapsedMicroseconds >= 1500) {
+        if (++scanned < totalRows && watch.elapsedMicroseconds >= 1500) {
           _publishSearch(false);
           _searchNotify();
-          await Future<void>.delayed(Duration.zero);
+          await m.yieldSearchSlice();
           watch.reset();
         }
       }

@@ -1,5 +1,29 @@
 part of '../editor.dart';
 
+bool _hasCode(List<m.Mark>? marks) =>
+    marks?.any((mark) => mark.type == 'code') == true;
+
+List<m.Mark> _inclusive(m.Node doc, List<m.Mark>? marks) => [
+  if (marks != null)
+    for (final mark in marks)
+      if (doc.schema.marks[mark.type]?.inclusive != false) mark,
+];
+
+({List<m.Mark> inside, List<m.Mark> outside})? _codeSides(m.ResolvedPos pos) {
+  if (!pos.parent.isTextblock ||
+      pos.parent.type == 'codeBlock' ||
+      pos.textOffset != 0) {
+    return null;
+  }
+  final before = pos.nodeBefore?.marks, after = pos.nodeAfter?.marks;
+  if (_hasCode(before) == _hasCode(after)) return null;
+  final leading = _hasCode(after);
+  return (
+    inside: _inclusive(pos.doc, leading ? after : before),
+    outside: _inclusive(pos.doc, leading ? before : after),
+  );
+}
+
 extension _ViewportHitTest on _RenderEditorViewport {
   int? _taskAt(Offset point) {
     if (_heights == null || _doc.rowCount == 0) return null;
@@ -50,10 +74,13 @@ extension _ViewportHitTest on _RenderEditorViewport {
   Rect _caretForInput(int position) {
     if (_heights == null || _doc.rowCount == 0) return caretRect(position);
     final i = _indexForPosition(position);
-    if (i >= _firstVisible && i < _lastVisible) return caretRect(position);
     final cached = _layouts[_row(i).node];
-    if (cached?.width == _contentWidth && identical(cached?.style, _style)) {
-      return caretRect(position);
+    if (i >= _firstVisible && i < _lastVisible ||
+        cached?.width == _contentWidth && identical(cached?.style, _style)) {
+      final selection = _controller.state.selection;
+      return selection.empty && position == selection.head
+          ? _targetCaretRect(selection)
+          : caretRect(position);
     }
     final text = _style.forBlock(_row(i).node);
     return _origin(i) &
@@ -71,7 +98,16 @@ extension _ViewportHitTest on _RenderEditorViewport {
       ? _gapCaretRect(selection.head)
       : _textCaretGeometry(selection.head)?.rect ?? caretRect(selection.head);
 
-  _CaretGeometry? _textCaretGeometry(int position) {
+  List<m.Mark>? _activeMarksAt(int position) {
+    final state = _controller.state;
+    return state.selection is m.TextSelection &&
+            state.selection.empty &&
+            position == state.selection.head
+        ? state.storedMarks ?? state.doc.resolve(position).marks
+        : null;
+  }
+
+  _CaretGeometry? _textCaretGeometry(int position, {List<m.Mark>? marks}) {
     if (_doc.rowCount == 0 || _heights == null) return null;
     final i = _indexForPosition(position), row = _row(i);
     if (row.value.isAtomRow) return null;
@@ -81,6 +117,7 @@ extension _ViewportHitTest on _RenderEditorViewport {
           (position - row.position - 1).clamp(0, layout.node.content.size),
           _style.caretWidth,
           _style.caretHeightFactor,
+          activeMarks: marks ?? _activeMarksAt(position),
         )
         .shift(origin);
   }
@@ -95,6 +132,7 @@ extension _ViewportHitTest on _RenderEditorViewport {
     final range = layout.boundary(
       (position - start - 1).clamp(0, layout.node.content.size),
       word: word,
+      activeMarks: word ? null : _activeMarksAt(position),
     );
     return TextRange(
       start: start + 1 + math.max(0, range.start),

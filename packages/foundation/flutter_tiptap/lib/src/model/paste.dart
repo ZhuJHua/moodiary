@@ -50,7 +50,12 @@ extension _PasteCommands on EditorCommands {
     tr.setMeta('composition', composition).setMeta('closeHistory', true);
   }
 
-  void _pasteText(Transaction tr, String text, {bool plain = false}) {
+  void _pasteText(
+    EditorState state,
+    Transaction tr,
+    String text, {
+    bool plain = false,
+  }) {
     text = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
     final pos = tr.doc.resolve(tr.selection.from), schema = tr.doc.schema;
     if (pos.parent.type == 'codeBlock') {
@@ -93,7 +98,9 @@ extension _PasteCommands on EditorCommands {
       );
       return;
     }
-    final marks = pos.marks;
+    final marks = tr.selection.empty
+        ? tr.storedMarks ?? state.storedMarks ?? pos.marks
+        : pos.marks;
     final content = Fragment(
       parts.map(
         (s) => schema.node(
@@ -110,7 +117,14 @@ extension _PasteCommands on EditorCommands {
     final end = tr.mapping.map(to, 1).clamp(0, tr.doc.content.size);
     tr.setSelection(Selection.near(tr.doc, end));
     if (start >= end) return;
-    if (!plain) _pasteLinks(tr, start, end);
+    if (!plain) {
+      _pasteLinks(
+        tr,
+        start,
+        end,
+        preserveLinks: marks.any((m) => m.type == 'link'),
+      );
+    }
     _unlinkTrailingWhitespace(tr, (from: start, to: end));
   }
 
