@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
@@ -27,6 +30,126 @@ Future<void> _pump(
 
 void main() {
   group('MSegmentedControl', () {
+    testWidgets(
+      'dark pointer thumb has a single brighter pixel outside the fill',
+      (tester) async {
+        const key = ValueKey('track');
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.pointer(),
+            brightness: .dark,
+            home: Center(
+              child: RepaintBoundary(
+                key: key,
+                child: ColoredBox(
+                  color: MColors.black,
+                  child: SizedBox(
+                    width: 200,
+                    child: MSegmentedControl<int>(
+                      selected: 0,
+                      onChanged: (_) {},
+                      options: const [
+                        MSegmentOption(value: 0, label: 'A'),
+                        MSegmentOption(value: 1, label: 'B'),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(key),
+        );
+        await tester.runAsync(() async {
+          final image = await boundary.toImage();
+          addTearDown(image.dispose);
+          final bytes = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          int gray(int x, int y) => bytes.getUint8((image.width * y + x) * 4);
+          expect(gray(50, 0), gray(150, 0));
+          expect(gray(50, 1), greaterThan(gray(50, 2)));
+          expect(gray(50, 2), greaterThan(gray(150, 2)));
+          expect(gray(50, 2), gray(50, 3));
+        });
+      },
+    );
+    for (final (density, inset, track) in const [
+      (MuiDensity.pointer(), 12.0, 2.0),
+      (MuiDensity.touch(), 16.0, 4.0),
+    ]) {
+      testWidgets(
+        'intrinsic and stretched segments pad equally at ${density.mode}',
+        (tester) async {
+          final control = MSegmentedControl<int>(
+            selected: 0,
+            onChanged: (_) {},
+            options: const [
+              MSegmentOption(value: 0, label: 'A'),
+              MSegmentOption(value: 1, label: 'Long'),
+            ],
+          );
+          for (final parent in [
+            Row(children: [control]),
+            FittedBox(fit: .scaleDown, child: control),
+            SizedBox(width: 400, child: control),
+          ]) {
+            await tester.pumpWidget(
+              MuiTestApp(
+                density: density,
+                home: Center(child: parent),
+              ),
+            );
+            final segments = find.byType(MSegment);
+            final first = tester.getRect(segments.first);
+            final last = tester.getRect(segments.last);
+            final label = tester.getRect(find.text('Long'));
+            expect(first.width, closeTo(last.width, .01));
+            expect(last.center.dx, closeTo(label.center.dx, .01));
+            final width = parent is SizedBox
+                ? 400.0
+                : 2 * (track + label.width + 2 * inset);
+            expect(
+              tester.getSize(find.byType(MSegmentGroup)).width,
+              closeTo(width, .01),
+            );
+            expect(label.left - last.left, greaterThanOrEqualTo(inset - .01));
+          }
+        },
+      );
+    }
+    testWidgets(
+      'a compact touch control uses spare padding before shrinking labels',
+      (tester) async {
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.touch(),
+            home: Center(
+              child: SizedBox(
+                width: 132,
+                child: MSegmentedControl<int>(
+                  height: 32,
+                  selected: 0,
+                  onChanged: (_) {},
+                  options: const [
+                    MSegmentOption(value: 0, label: 'A'),
+                    MSegmentOption(value: 1, label: 'AB'),
+                    MSegmentOption(value: 2, label: 'C'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(
+          tester.getRect(find.text('AB')).height,
+          tester.getRect(find.text('A')).height,
+        );
+      },
+    );
+
     testWidgets('selects on tap and semantics tap, and disables when null', (
       tester,
     ) async {

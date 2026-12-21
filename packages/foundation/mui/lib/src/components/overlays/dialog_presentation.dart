@@ -13,12 +13,14 @@ class ModalDialogShell extends StatelessWidget {
     required this.constraints,
     required this.semanticLabel,
     this.disableAnimations = false,
+    this.margin,
     required this.child,
   });
 
   final BoxConstraints constraints;
   final String semanticLabel;
   final bool disableAnimations;
+  final EdgeInsets? margin;
   final Widget child;
 
   @override
@@ -48,10 +50,11 @@ class ModalDialogShell extends StatelessWidget {
         curve: Curves.easeOut,
         padding:
             insets +
-            EdgeInsets.symmetric(
-              horizontal: horizontal,
-              vertical: _kDialogVerticalMargin,
-            ),
+            (margin ??
+                EdgeInsets.symmetric(
+                  horizontal: horizontal,
+                  vertical: _kDialogVerticalMargin,
+                )),
         child: Builder(
           builder: (context) => MediaQuery.removeViewInsets(
             context: context,

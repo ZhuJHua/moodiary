@@ -169,6 +169,7 @@ class MSwatchGrid extends StatefulWidget {
     required this.onSelected,
     this.labelFor,
     this.maxSwatchSize,
+    this.selectionRing = false,
     this.spacing = 10,
   });
 
@@ -177,6 +178,7 @@ class MSwatchGrid extends StatefulWidget {
   final ValueChanged<Color> onSelected;
   final String Function(Color)? labelFor;
   final double? maxSwatchSize;
+  final bool selectionRing;
   final double spacing;
 
   @override
@@ -295,6 +297,9 @@ class _MSwatchGridState extends State<MSwatchGrid> {
               child: DecoratedBox(
                 decoration: MuiShape.decoration(
                   color: swatch,
+                  side: isSelected && widget.selectionRing
+                      ? BorderSide(color: context.theme.colors.text, width: 2)
+                      : BorderSide.none,
                   borderRadius: radius,
                 ),
                 child: MInkWell(

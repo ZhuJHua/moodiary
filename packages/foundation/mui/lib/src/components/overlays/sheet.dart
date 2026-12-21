@@ -8,15 +8,20 @@ import 'package:mui/src/foundation/back_gesture.dart';
 part 'sheet_routes.dart';
 part 'sheet_scroll.dart';
 
-const double _kSheetDefaultWidth = 560;
 const double _kSheetActionHeight = 52;
 const double _kSheetActionGap = 12;
 const double _kSheetPadding = 20;
 const double _kPanelTopPadding = 16;
 
 abstract final class MSheet {
+  static const double regularWidth = 560;
+  static const double wideWidth = 760;
+
   /// Shows a modal sheet (bottom sheet in touch density, centered dialog in
   /// pointer density).
+  ///
+  /// [width] and optional fixed [height] are clamped to the space inside
+  /// the dialog margins. Touch sheets ignore both dimensions.
   ///
   /// Desktop dialog top spacing is supplied by [MSheetScaffold]; custom
   /// non-scaffold builders own their own top padding.
@@ -24,7 +29,9 @@ abstract final class MSheet {
     BuildContext context, {
     required WidgetBuilder builder,
     bool showHandle = true,
-    double width = _kSheetDefaultWidth,
+    double width = regularWidth,
+    double? height,
+    EdgeInsets? dialogInsets,
     AnimationStyle? animationStyle,
     bool barrierDismissible = true,
     bool enableDrag = true,
@@ -49,6 +56,8 @@ abstract final class MSheet {
           style: style,
           builder: builder,
           width: width,
+          height: height,
+          dialogInsets: dialogInsets,
         ),
       );
     }
@@ -128,6 +137,18 @@ class MSheetScaffold<T> extends StatelessWidget {
   final List<MAction<T>> actions;
   final MActionsLayout actionsLayout;
 
+  /// Optional controls for a pointer dialog. Touch sheets keep their usual
+  /// drag handle and full-width actions.
+  final bool showCloseButton;
+
+  /// Pointer-only content insets. A split view can use [slivers] with
+  /// [SliverFillRemaining] to fill a fixed-height dialog below the header.
+  final EdgeInsets? bodyPadding;
+  final EdgeInsets? headerPadding;
+
+  /// A leading action or status hint beside the pointer dialog buttons.
+  final Widget? leadingAction;
+
   const MSheetScaffold({
     super.key,
     this.title,
@@ -138,6 +159,10 @@ class MSheetScaffold<T> extends StatelessWidget {
     this.slivers,
     this.actions = const [],
     this.actionsLayout = .auto,
+    this.showCloseButton = false,
+    this.bodyPadding,
+    this.headerPadding,
+    this.leadingAction,
   }) : assert((child == null) != (slivers == null));
 
   static const double _kFoldHeaderBelow = 240;
@@ -158,19 +183,27 @@ class MSheetScaffold<T> extends StatelessWidget {
   Widget _build(BuildContext context, {required bool foldHeader}) {
     final scheme = context.theme.colors;
     final typography = context.theme.typography;
-    final hasHeader = title != null || subtitle != null || icon != null;
     final pointer = context.theme.density.mode == MuiDensityMode.pointer;
+    final hasHeader =
+        title != null ||
+        subtitle != null ||
+        icon != null ||
+        (pointer && showCloseButton);
 
+    // A custom pointer header owns its insets even inside the scroll view.
+    final separateHeader =
+        pointer && (headerPadding != null || bodyPadding != null);
     final header = hasHeader
         ? Padding(
-            padding: foldHeader
+            padding: foldHeader && !separateHeader
                 ? EdgeInsets.zero
-                : EdgeInsets.fromLTRB(
-                    _kSheetPadding,
-                    pointer ? _kPanelTopPadding : 0,
-                    _kSheetPadding,
-                    0,
-                  ),
+                : (pointer ? headerPadding : null) ??
+                      EdgeInsets.fromLTRB(
+                        _kSheetPadding,
+                        pointer ? _kPanelTopPadding : 0,
+                        _kSheetPadding,
+                        0,
+                      ),
             child: Row(
               children: [
                 if (icon != null) ...[
@@ -209,21 +242,37 @@ class MSheetScaffold<T> extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (pointer && showCloseButton)
+                  MIconButton(
+                    diameter: 28,
+                    icon: const Icon(LucideIcons.x, size: 16),
+                    tooltip: context.muiL10n.close,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
               ],
             ),
           )
         : null;
 
-    final padding = EdgeInsets.fromLTRB(
-      _kSheetPadding,
-      hasHeader && !foldHeader
-          ? 16
-          : pointer
-          ? _kPanelTopPadding
-          : 8,
-      _kSheetPadding,
-      actions.isEmpty ? 20 : 4,
+    final actionBar = MActionBar<T>(
+      actions: actions,
+      layout: actionsLayout,
+      trailing: pointer,
+      height: pointer ? context.theme.density.controlMd : _kSheetActionHeight,
+      gap: _kSheetActionGap,
     );
+    final padding =
+        (pointer ? bodyPadding : null) ??
+        EdgeInsets.fromLTRB(
+          _kSheetPadding,
+          hasHeader && !foldHeader
+              ? 16
+              : pointer
+              ? _kPanelTopPadding
+              : 8,
+          _kSheetPadding,
+          actions.isEmpty ? 20 : 4,
+        );
     return Column(
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
@@ -235,11 +284,13 @@ class MSheetScaffold<T> extends StatelessWidget {
                   primary: false,
                   shrinkWrap: true,
                   slivers: [
+                    if (foldHeader && separateHeader && header != null)
+                      SliverToBoxAdapter(child: header),
                     SliverPadding(
                       padding: padding,
                       sliver: SliverMainAxisGroup(
                         slivers: [
-                          if (foldHeader && header != null)
+                          if (foldHeader && !separateHeader && header != null)
                             SliverToBoxAdapter(
                               child: Padding(
                                 padding: const EdgeInsets.only(bottom: 16),
@@ -253,16 +304,21 @@ class MSheetScaffold<T> extends StatelessWidget {
                   ],
                 )
               : SingleChildScrollView(
-                  padding: padding,
+                  padding: separateHeader ? null : padding,
                   child: Column(
                     mainAxisSize: .min,
                     crossAxisAlignment: .stretch,
                     children: [
                       if (foldHeader && header != null) ...[
                         header,
-                        const SizedBox(height: 16),
+                        if (!separateHeader) const SizedBox(height: 16),
                       ],
-                      KeyedSubtree(key: _bodyKey, child: child!),
+                      KeyedSubtree(
+                        key: _bodyKey,
+                        child: separateHeader
+                            ? Padding(padding: padding, child: child!)
+                            : child!,
+                      ),
                     ],
                   ),
                 ),
@@ -270,15 +326,26 @@ class MSheetScaffold<T> extends StatelessWidget {
         if (actions.isNotEmpty)
           Padding(
             padding: const .fromLTRB(_kSheetPadding, 16, _kSheetPadding, 16),
-            child: MActionBar<T>(
-              actions: actions,
-              layout: actionsLayout,
-              trailing: pointer,
-              height: pointer
-                  ? context.theme.density.controlMd
-                  : _kSheetActionHeight,
-              gap: _kSheetActionGap,
-            ),
+            child: pointer && leadingAction != null
+                ? Row(
+                    spacing: 8,
+                    children: [
+                      Flexible(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          heightFactor: 1,
+                          child: DefaultTextStyle(
+                            style: typography.bodySmall.textMuted,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            child: leadingAction!,
+                          ),
+                        ),
+                      ),
+                      Expanded(child: actionBar),
+                    ],
+                  )
+                : actionBar,
           ),
       ],
     );

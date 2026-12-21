@@ -255,7 +255,9 @@ class _LockPinPadState extends State<LockPinPad>
                         children: [
                           widget.showBiometric
                               ? _IconButton(
-                                  enabled: widget.enabled,
+                                  enabled:
+                                      widget.enabled &&
+                                      widget.onBiometric != null,
                                   icon: widget.biometricIcon,
                                   onTap: () {
                                     if (widget.enabled) {

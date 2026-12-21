@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/widgets.dart';
 import 'package:mui/src/themes/value.dart';
 
@@ -11,6 +12,26 @@ abstract final class MColors {
   static const white = Color(0xFFFFFFFF);
   static const white54 = Color(0x8AFFFFFF);
   static const white70 = Color(0xB3FFFFFF);
+}
+
+/// Premultiplied-alpha interpolation so transitions between opaque surfaces
+/// (e.g. `fillSubtle`) and translucent inks (e.g. `fill`) composite linearly
+/// without a mid-animation luminance spike or dip.
+@internal
+Color lerpPremultiplied(Color a, Color b, double t) {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  final s = 1 - t;
+  final alpha = (a.a * s + b.a * t).clamp(0.0, 1.0);
+  if (alpha <= 0) return MColors.transparent;
+  final inv = 1 / alpha;
+  return Color.from(
+    alpha: alpha,
+    red: ((a.r * a.a * s + b.r * b.a * t) * inv).clamp(0.0, 1.0),
+    green: ((a.g * a.a * s + b.g * b.a * t) * inv).clamp(0.0, 1.0),
+    blue: ((a.b * a.a * s + b.b * b.a * t) * inv).clamp(0.0, 1.0),
+    colorSpace: a.colorSpace,
+  );
 }
 
 enum MuiStatus { info, success, warning, danger }
@@ -194,6 +215,10 @@ class MuiColors with MuiValue {
   final Color shadow;
   final Color chartIncoming;
   final Color chartOutgoing;
+
+  /// Windows caption controls use the system close treatment in both themes.
+  Color get windowsCloseHover => const Color(0xFFC42B1C);
+  Color get onWindowsCloseHover => MColors.white;
 
   /// Opaque endpoints of the heatmap color scale.
   final Color chartLow;

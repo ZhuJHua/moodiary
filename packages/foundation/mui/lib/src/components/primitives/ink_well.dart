@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/colors.dart' show lerpPremultiplied;
 
 const Duration _kMinPressed = Duration(milliseconds: 100);
 
@@ -646,8 +647,8 @@ class _InkPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final h = feedback.hover?.value ?? 0;
     final p = feedback.press?.value ?? 0;
-    final base = h == 0 ? rest : Color.lerp(rest, hover, h)!;
-    final color = p == 0 ? base : Color.lerp(base, pressed, p)!;
+    final base = h == 0 ? rest : lerpPremultiplied(rest, hover, h);
+    final color = p == 0 ? base : lerpPremultiplied(base, pressed, p);
     if (color.a == 0) return;
     _paint.color = color;
     final rect = Offset.zero & size;

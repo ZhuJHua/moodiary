@@ -259,6 +259,58 @@ void main() {
 
   group('multiline', () {
     testWidgets(
+      'multiline Enter ignores composition, Shift replaces selection, Enter submits once',
+      (tester) async {
+        final controller = TextEditingController();
+        addTearDown(controller.dispose);
+        final sent = <String>[];
+        final changes = <String>[];
+        await tester.pumpWidget(
+          _host(
+            MField(
+              controller: controller,
+              maxLines: 5,
+              autofocus: true,
+              submitOnEnter: true,
+              onSubmitted: sent.add,
+              onChanged: changes.add,
+            ),
+            density: const MuiDensity.pointer(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        controller.value = const TextEditingValue(
+          text: 'ni',
+          selection: TextSelection.collapsed(offset: 2),
+          composing: TextRange(start: 0, end: 2),
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(sent, isEmpty);
+        expect(controller.text, 'ni');
+        controller.value = const TextEditingValue(
+          text: 'A B',
+          selection: TextSelection(baseOffset: 1, extentOffset: 2),
+        );
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        expect(changes, ['A\nB']);
+        expect(controller.selection, const TextSelection.collapsed(offset: 2));
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+        expect(sent, ['A\nB']);
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .focusNode
+              .hasFocus,
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
       'grows up to maxLines, scrolls overflow, and supports expands',
       (tester) async {
         final controller = TextEditingController();

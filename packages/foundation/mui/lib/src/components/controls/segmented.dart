@@ -162,6 +162,10 @@ class _MSegmentGroupState extends State<MSegmentGroup>
               ? _current
               : selected ?? enabled.firstOrNull);
     final single = widget._selectOnMove;
+    // Touch headers and repeat pickers can be narrower than the preferred
+    // inset. Center supplies the extra space before we scale down their text.
+    final inset = single ? density.controlSm / 2 : 0.0;
+    final minimum = density.mode == .touch ? math.min(inset, 4.0) : inset;
     final slotRadius = MuiRadius.inside(radius, padding);
     final theme = context.theme;
     if (single) _moveThumb(chosen);
@@ -174,6 +178,7 @@ class _MSegmentGroupState extends State<MSegmentGroup>
         height: height,
         padding: padding,
         spacing: single ? 0 : 2,
+        preferredExtra: inset - minimum,
         direction: Directionality.of(context),
         position: single ? _position : null,
         track: MuiShape.decoration(
@@ -186,6 +191,15 @@ class _MSegmentGroupState extends State<MSegmentGroup>
                     ? theme.colors.thumb
                     : theme.colors.fill,
                 borderRadius: slotRadius,
+                side:
+                    theme.density.mode == .pointer &&
+                        theme.brightness == .dark &&
+                        enabled.isNotEmpty
+                    ? BorderSide(
+                        color: theme.colors.divider,
+                        strokeAlign: BorderSide.strokeAlignOutside,
+                      )
+                    : BorderSide.none,
                 shadows: enabled.isNotEmpty ? theme.elevations.low : null,
               )
             : null,
@@ -198,6 +212,7 @@ class _MSegmentGroupState extends State<MSegmentGroup>
                 node: _nodes[index],
                 radius: slotRadius,
                 single: single,
+                inset: minimum,
                 child: child,
               ),
             ),
@@ -212,6 +227,7 @@ class _SegmentedTrack extends MultiChildRenderObjectWidget {
     required this.height,
     required this.padding,
     required this.spacing,
+    required this.preferredExtra,
     required this.direction,
     required this.position,
     required this.track,
@@ -220,7 +236,7 @@ class _SegmentedTrack extends MultiChildRenderObjectWidget {
   });
 
   final double? height;
-  final double padding, spacing;
+  final double padding, spacing, preferredExtra;
   final TextDirection direction;
   final Animation<double>? position;
   final ShapeDecoration track;
@@ -262,6 +278,7 @@ class _RenderSegmentedTrack extends RenderBox
     if (old.height != next.height ||
         old.padding != next.padding ||
         old.spacing != next.spacing ||
+        old.preferredExtra != next.preferredExtra ||
         old.direction != next.direction) {
       markNeedsLayout();
     }
@@ -317,13 +334,13 @@ class _RenderSegmentedTrack extends RenderBox
 
   double _intrinsicWidth(double height, {required bool min}) {
     final inner = math.max(0.0, (_config.height ?? height) - _vertical);
-    return _horizontal +
-        childCount *
-            _largest(
-              (child) => min
-                  ? child.getMinIntrinsicWidth(inner)
-                  : child.getMaxIntrinsicWidth(inner),
-            );
+    final content = _largest(
+      (child) => min
+          ? child.getMinIntrinsicWidth(inner)
+          : child.getMaxIntrinsicWidth(inner),
+    );
+    final extra = min ? 0.0 : 2 * _config.preferredExtra;
+    return _horizontal + childCount * (content + extra);
   }
 
   @override
@@ -423,15 +440,18 @@ class _SegmentSlot extends InheritedWidget {
     required this.node,
     required this.radius,
     required this.single,
+    required this.inset,
     required super.child,
   });
   final FocusNode node;
   final BorderRadius radius;
   final bool single;
+  final double inset;
   @override
   bool updateShouldNotify(_SegmentSlot oldWidget) =>
       node != oldWidget.node ||
       radius != oldWidget.radius ||
+      inset != oldWidget.inset ||
       single != oldWidget.single;
 }
 
@@ -500,7 +520,14 @@ class MSegment extends StatelessWidget {
             textHeightBehavior: defaults.textHeightBehavior,
             child: IconTheme.merge(
               data: IconThemeData(color: foreground),
-              child: ExcludeSemantics(child: child),
+              child: ExcludeSemantics(
+                child: single
+                    ? Padding(
+                        padding: EdgeInsets.symmetric(horizontal: slot!.inset),
+                        child: child,
+                      )
+                    : child,
+              ),
             ),
           ),
         ),
@@ -519,8 +546,11 @@ class MSegmentText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final slot = context.dependOnInheritedWidgetOfExactType<_SegmentSlot>();
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: slot?.single == true
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(horizontal: 4),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(

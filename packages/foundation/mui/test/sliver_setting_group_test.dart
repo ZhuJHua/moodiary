@@ -55,7 +55,7 @@ void main() {
     });
 
     testWidgets(
-      'pointer density omits row dividers and Icon leadings unless opted in',
+      'pointer density insets row dividers and omits Icon leadings unless opted in',
       (tester) async {
         const swatchKey = ValueKey('swatch');
         List<Widget> rows() => [
@@ -78,7 +78,14 @@ void main() {
             children: rows(),
           ),
         );
-        expect(find.byType(MListDivider), findsNothing);
+        expect(find.byType(MListDivider), findsOneWidget);
+        final divider = tester.widget<MDivider>(
+          find.descendant(
+            of: find.byType(MListDivider),
+            matching: find.byType(MDivider),
+          ),
+        );
+        expect((divider.indent, divider.endIndent), (8.0, 8.0));
         expect(find.byIcon(LucideIcons.palette), findsNothing);
         expect(find.byKey(swatchKey), findsOneWidget);
 

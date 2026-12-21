@@ -407,4 +407,10 @@ const _icons = <String, IconData>{
   '9999': IconData(0xF1CB, fontFamily: _family, fontPackage: _package),
 };
 
-IconData? qweatherIcon(String? code) => code == null ? null : _icons[code];
+IconData? qweatherIcon(String? code) {
+  if (code == null) return null;
+  final normalized = code.trim();
+  if (normalized.isEmpty) return null;
+  return _icons[normalized] ??
+      (normalized.startsWith('qi-') ? _icons[normalized.substring(3)] : null);
+}

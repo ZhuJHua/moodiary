@@ -8,6 +8,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(400, 800),
     Widget? body,
+    MuiDensity density = const MuiDensity.touch(),
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -16,6 +17,7 @@ void main() {
     final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MuiTestApp(
+        density: density,
         navigatorKey: navigatorKey,
         builder: (_, child) =>
             MToastHost(navigatorKey: navigatorKey, child: child!),
@@ -25,6 +27,66 @@ void main() {
   }
 
   group('toast', () {
+    testWidgets('pointer feedback stacks three toasts above the undo bar', (
+      tester,
+    ) async {
+      await pumpHost(
+        tester,
+        size: const Size(900, 600),
+        density: const MuiDensity.pointer(),
+      );
+      final context = tester.element(find.byType(MScaffold));
+      MSnackbar.show(
+        context,
+        message: 'Deleted',
+        action: MSnackbarAction(label: 'Undo', onPressed: () {}),
+      );
+      toast.info(message: 'Old');
+      await tester.pump();
+      toast.error(message: 'Invalid');
+      toast.info(message: 'Copied');
+      toast.success(message: 'Uploaded');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Old'), findsNothing);
+      final positions = [
+        for (final text in ['Invalid', 'Copied', 'Uploaded', 'Deleted'])
+          tester.getCenter(find.text(text)).dy,
+      ];
+      expect(positions, orderedEquals([...positions]..sort()));
+      final rect = tester.getRect(
+        find
+            .ancestor(of: find.text('Deleted'), matching: find.byType(MClip))
+            .first,
+      );
+      expect(rect.width, 360);
+      expect(rect.bottomRight, const Offset(876, 576));
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Copied'), findsNothing);
+      expect(find.text('Deleted'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('pointer blocking task shows a horizontal floating label', (
+      tester,
+    ) async {
+      await pumpHost(
+        tester,
+        size: const Size(900, 600),
+        density: const MuiDensity.pointer(),
+      );
+      final handle = toast.block(message: 'Saving');
+      await tester.pump();
+      expect(
+        tester.getCenter(find.byType(MSpinner)).dy,
+        tester.getCenter(find.text('Saving')).dy,
+      );
+      final done = handle.done();
+      await tester.pumpAndSettle();
+      await done;
+    });
+
     testWidgets('is a safe no-op without a mounted MToastHost', (tester) async {
       expect(() => toast.info(message: 'Hello'), returnsNormally);
       final task = toast.block();
