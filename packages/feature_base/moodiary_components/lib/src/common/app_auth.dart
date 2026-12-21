@@ -121,7 +121,10 @@ class _PasscodeGateState extends State<PasscodeGate> {
   IconData _bioIcon = LucideIcons.fingerprintPattern;
 
   bool get _biometric =>
-      (Platform.isAndroid || Platform.isIOS) &&
+      (Platform.isAndroid ||
+          Platform.isIOS ||
+          Platform.isMacOS ||
+          Platform.isWindows) &&
       MoodiaryKVs.supportBiometrics.get() == true;
 
   @override

@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodiary_diary/moodiary_diary.dart';
+import 'package:moodiary_assistant/moodiary_assistant.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_ml/moodiary_ml.dart';
-import 'package:moodiary_mobile/app/settings/presentation/services_page.dart';
+import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';

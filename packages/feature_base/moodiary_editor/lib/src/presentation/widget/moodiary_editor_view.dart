@@ -60,6 +60,8 @@ class MoodiaryEditorView extends ConsumerStatefulWidget {
   final VoidCallback? onOpenGraph;
 
   final Widget? statusBar;
+  final bool showBottomToolbar;
+  final bool compactHeader;
 
   const MoodiaryEditorView({
     super.key,
@@ -94,6 +96,8 @@ class MoodiaryEditorView extends ConsumerStatefulWidget {
     this.onClearPosition,
     this.onOpenGraph,
     this.statusBar,
+    this.showBottomToolbar = true,
+    this.compactHeader = false,
   });
 
   @override
@@ -313,10 +317,12 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
   @override
   Widget build(BuildContext context) {
     return EditorToolbarHost(
+      canTakePhoto: ref.watch(filePickerProvider).canTakePhoto,
       controller: _controller,
       editable: widget.editable,
       onInsertMedia: _onInsertMedia,
       statusBar: widget.statusBar,
+      showBottomToolbar: widget.showBottomToolbar,
       child: _buildEditor(),
     );
   }
@@ -364,6 +370,7 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
       fontScale: widget.fontScale,
       fontResolver: () => editorFont,
       mediaResolver: appMediaResolver,
+      compactHeader: widget.compactHeader,
     );
   }
 }

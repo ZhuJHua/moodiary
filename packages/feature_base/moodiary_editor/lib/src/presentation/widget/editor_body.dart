@@ -1,10 +1,10 @@
 import 'package:moodiary_content/moodiary_content.dart';
-import 'package:moodiary_editor/moodiary_editor.dart'
-    show MoodiaryEditorController;
-import 'package:moodiary_editor/src/presentation/widget/moodiary_editor_view.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
+
+import '../../moodiary_editor.dart' show MoodiaryEditorController;
+import 'moodiary_editor_view.dart';
 
 class EditorBody extends StatefulWidget {
   final DiaryType type;
@@ -42,6 +42,8 @@ class EditorBody extends StatefulWidget {
   final VoidCallback? onOpenGraph;
 
   final Widget? statusBar;
+  final bool showBottomToolbar;
+  final bool compactHeader;
 
   const EditorBody({
     super.key,
@@ -74,6 +76,8 @@ class EditorBody extends StatefulWidget {
     this.onClearPosition,
     this.onOpenGraph,
     this.statusBar,
+    this.showBottomToolbar = true,
+    this.compactHeader = false,
   });
 
   @override
@@ -141,6 +145,8 @@ class _EditorBodyState extends State<EditorBody> {
         onClearPosition: widget.onClearPosition,
         onOpenGraph: widget.onOpenGraph,
         statusBar: widget.statusBar,
+        showBottomToolbar: widget.showBottomToolbar,
+        compactHeader: widget.compactHeader,
       ),
     );
   }
