@@ -450,8 +450,9 @@ class DiaryRepository {
   Future<bool> hardDeleteDiary(String id) async {
     final diary = await getDiaryByBusinessId(id);
     if (diary == null) return false;
-    await deleteDiariesByIds([id]);
+    await _db.transaction(() => _deleteRow(id));
     await _cleanLocalMedia(diary);
+    _events.add(DiaryDeleted(id));
     return true;
   }
 
