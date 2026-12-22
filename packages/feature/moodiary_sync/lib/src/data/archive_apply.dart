@@ -273,7 +273,6 @@ class ArchiveApplier {
           }
           late final Map<String, dynamic> decoded;
           late Diary diary;
-          Diary? previous;
           if (!isTombstone) {
             final bytes = await backend.readObject(
               SyncKeys.diaryObjectPath(id),
@@ -338,7 +337,6 @@ class ArchiveApplier {
                 tombstones.add(
                   await diaryRepo.tombstoneDiary(local, fromSync: fromSync),
                 );
-                previous = local;
                 diaryChanged++;
                 _logger.info(.diaryTombstonePull, payload: {'diaryId': id});
               }
@@ -394,7 +392,6 @@ class ArchiveApplier {
               fromSync: fromSync,
             );
             tombstones.remove(key);
-            previous = oldDiary;
             pending.completeDiary(id);
             diaryChanged++;
             _logger.info(
@@ -405,13 +402,6 @@ class ArchiveApplier {
               },
             );
           }, deferIfOpen: isTombstone);
-          if (previous case final old?) {
-            if (isTombstone) {
-              await _deleteLocalMedia(old);
-            } else {
-              await _mediaFiles.cleanUpReplaced(old, diary);
-            }
-          }
           if (result == .deferredEditing) deferredEditing++;
           if (result == .deferredOpen) deferredOpen++;
           if (result != .applied) {
@@ -995,19 +985,6 @@ class ArchiveApplier {
         await temp.delete();
       } catch (_) {}
     }
-  }
-
-  Future<void> _deleteLocalMedia(Diary diary) async {
-    final entries = collectDiaryMediaEntries(diary);
-    await Future.wait(
-      entries.map((e) async {
-        try {
-          await _mediaFiles.delete(e.$1, e.$2);
-          _logger.info(.mediaDelete, payload: {'type': e.$1, 'filename': e.$2});
-        } catch (_) {}
-      }),
-      eagerError: false,
-    );
   }
 
   Future<File> _mediaTempFile(String tag) async {

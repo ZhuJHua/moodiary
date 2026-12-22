@@ -1,14 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:fast_image/fast_image.dart';
 import 'package:file/file.dart';
 import 'package:file/local.dart';
 import 'package:moodiary_data/moodiary_data.dart';
-import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
-import 'package:moodiary_sync/src/data/media_refs.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:path/path.dart' as p;
 
@@ -61,11 +58,8 @@ abstract interface class SyncMediaFiles {
   Future<bool> exists(String type, String filename);
   Future<Uint8List> read(String type, String filename);
   Future<void> write(String type, String filename, Uint8List bytes);
-  Future<void> delete(String type, String filename);
 
   String? realPath(String type, String filename);
-
-  Future<void> cleanUpReplaced(Diary oldDiary, Diary newDiary);
 }
 
 class RepoSyncDiaryStore implements SyncDiaryStore {
@@ -213,37 +207,5 @@ class DiskSyncMediaFiles implements SyncMediaFiles {
     final file = _file(type, filename);
     await file.parent.create(recursive: true);
     await file.writeAsBytes(bytes);
-  }
-
-  @override
-  Future<void> delete(String type, String filename) async {
-    final file = _file(type, filename);
-    if (await file.exists()) await file.delete();
-    if (type == MediaType.image.value && _fs is LocalFileSystem) {
-      await FastImageDerivatives.deleteFor(filename);
-    }
-  }
-
-  @override
-  Future<void> cleanUpReplaced(Diary oldDiary, Diary newDiary) async {
-    Future<void> drop(
-      List<String> oldNames,
-      List<String> newNames,
-      String type,
-    ) async {
-      for (final name in oldNames) {
-        if (!newNames.contains(name)) await delete(type, name);
-      }
-    }
-
-    await drop(oldDiary.imageName, newDiary.imageName, 'image');
-    await drop(oldDiary.audioName, newDiary.audioName, 'audio');
-    await drop(oldDiary.videoName, newDiary.videoName, 'video');
-    await drop(oldDiary.fileName, newDiary.fileName, 'file');
-    for (final name in oldDiary.videoName) {
-      if (newDiary.videoName.contains(name)) continue;
-      final thumb = videoThumbnailName(name);
-      if (thumb != null) await delete('video', thumb);
-    }
   }
 }

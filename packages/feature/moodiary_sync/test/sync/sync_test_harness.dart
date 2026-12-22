@@ -364,8 +364,6 @@ final class FakeMediaFiles implements SyncMediaFiles {
   final Map<String, Uint8List> files = {};
   final List<String> ops = [];
 
-  void Function(String type, String filename)? onDelete;
-
   FakeMediaFiles([Map<String, Uint8List>? seed]) {
     if (seed != null) files.addAll(seed);
   }
@@ -392,31 +390,6 @@ final class FakeMediaFiles implements SyncMediaFiles {
   Future<void> write(String type, String filename, Uint8List bytes) async {
     ops.add('write ${_k(type, filename)}');
     files[_k(type, filename)] = bytes;
-  }
-
-  @override
-  Future<void> delete(String type, String filename) async {
-    ops.add('delete ${_k(type, filename)}');
-    onDelete?.call(type, filename);
-    files.remove(_k(type, filename));
-  }
-
-  @override
-  Future<void> cleanUpReplaced(Diary oldDiary, Diary newDiary) async {
-    Future<void> drop(
-      List<String> oldNames,
-      List<String> newNames,
-      String t,
-    ) async {
-      for (final name in oldNames) {
-        if (!newNames.contains(name)) await delete(t, name);
-      }
-    }
-
-    await drop(oldDiary.imageName, newDiary.imageName, 'image');
-    await drop(oldDiary.audioName, newDiary.audioName, 'audio');
-    await drop(oldDiary.videoName, newDiary.videoName, 'video');
-    await drop(oldDiary.fileName, newDiary.fileName, 'file');
   }
 
   @override

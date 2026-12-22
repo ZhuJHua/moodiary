@@ -1020,7 +1020,7 @@ void main() {
   });
 
   group('pull — tombstone', () {
-    test('soft-deletes a local diary and deletes its media', () async {
+    test('deletes a local diary and records its tombstone', () async {
       final backend = FakeRemoteBackend();
       backend.objects[SyncKeys.manifestPath] = jsonBytes({
         'version': SyncManifest.currentVersion,
@@ -1029,16 +1029,9 @@ void main() {
           'd:a': {'t': atMs(2000).millisecondsSinceEpoch, 'd': true},
         },
       });
-      final local = FakeDiaryStore([
-        buildDiary(id: 'a', modifiedMs: 1000, images: ['p.jpg']),
-      ]);
-      final media = FakeMediaFiles()..put('image', 'p.jpg');
+      final local = FakeDiaryStore([buildDiary(id: 'a', modifiedMs: 1000)]);
 
-      final report = await engineOn(
-        backend,
-        diaries: local,
-        media: media,
-      ).pull();
+      final report = await engineOn(backend, diaries: local).pull();
       expect(report.diaryCount, 1);
       expect(
         local.diaries.containsKey('a'),
@@ -1050,7 +1043,6 @@ void main() {
         isTrue,
         reason: '删除事实落墓碑表',
       );
-      expect(await media.exists('image', 'p.jpg'), isFalse);
     });
 
     test(
@@ -1076,33 +1068,6 @@ void main() {
           reason: '本地比 tombstone 新 → 保留本地活跃版本',
         );
         expect(local.tombstones.rows, isEmpty);
-      },
-    );
-
-    test(
-      'writes the tombstone record BEFORE deleting media (fix [2] ordering)',
-      () async {
-        final backend = FakeRemoteBackend();
-        backend.objects[SyncKeys.manifestPath] = jsonBytes({
-          'version': SyncManifest.currentVersion,
-          'updatedAt': 1,
-          'entries': {
-            'd:a': {'t': atMs(2000).millisecondsSinceEpoch, 'd': true},
-          },
-        });
-        final local = FakeDiaryStore([
-          buildDiary(id: 'a', modifiedMs: 1000, images: ['p.jpg']),
-        ]);
-        final media = FakeMediaFiles()..put('image', 'p.jpg');
-        bool? tombstonedAtMediaDelete;
-        media.onDelete = (type, name) {
-          tombstonedAtMediaDelete =
-              !local.diaries.containsKey('a') &&
-              local.tombstones.rows.containsKey('d:a');
-        };
-
-        await engineOn(backend, diaries: local, media: media).pull();
-        expect(tombstonedAtMediaDelete, isTrue);
       },
     );
 

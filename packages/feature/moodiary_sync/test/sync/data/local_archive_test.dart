@@ -885,7 +885,7 @@ void main() {
       expect(mediaFiles.files['image/img-1.png'], utf8.encode('img-1.png'));
     });
 
-    test('归档 tombstone 较新 → 删本地落墓碑并清媒体；本地较新 → 保留', () async {
+    test('归档 tombstone 较新 → 删本地落墓碑；本地较新 → 保留', () async {
       final dir = await buildArchiveDir(
         diaries: const [],
         tombstones: [
@@ -894,10 +894,9 @@ void main() {
         ],
       );
       final diaryStore = FakeDiaryStore([
-        buildDiary(id: 'dead', modifiedMs: 1000, images: ['img-1.png']),
+        buildDiary(id: 'dead', modifiedMs: 1000),
         buildDiary(id: 'alive', modifiedMs: 2000),
       ]);
-      final mediaFiles = FakeMediaFiles()..put('image', 'img-1.png');
       final report =
           await makeArchive(
             diaries: diaryStore,
@@ -905,7 +904,7 @@ void main() {
           ).importDirectory(
             dir,
             cancellation: SyncCancellationToken(),
-            mediaFiles: mediaFiles,
+            mediaFiles: FakeMediaFiles(),
           );
       expect(report.failed, 0);
       expect(diaryStore.diaries.containsKey('dead'), isFalse);
@@ -915,7 +914,6 @@ void main() {
         isFalse,
         reason: '归档导入应用的删除仍需推送到云端',
       );
-      expect(mediaFiles.files.containsKey('image/img-1.png'), isFalse);
       expect(
         diaryStore.diaries.containsKey('alive'),
         isTrue,

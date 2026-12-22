@@ -450,23 +450,28 @@ class DiaryRepository {
   Future<bool> hardDeleteDiary(String id) async {
     final diary = await getDiaryByBusinessId(id);
     if (diary == null) return false;
+    await _db.transaction(() => _deleteRow(id));
     await _cleanLocalMedia(diary);
-    await deleteDiariesByIds([id]);
+    _events.add(DiaryDeleted(id));
     return true;
   }
 
-  static Future<void> _cleanLocalMedia(Diary diary) async {
+  Future<void> _cleanLocalMedia(Diary diary) async {
+    final used = await collectReferencedMedia();
     for (final name in diary.imageName) {
+      if (used.images.contains(name)) continue;
       try {
         await AppFiles.deleteImage(name);
       } catch (_) {}
     }
     for (final name in diary.audioName) {
+      if (used.audios.contains(name)) continue;
       try {
         await AppFiles.deleteFile(AppFiles.getRealPath('audio', name));
       } catch (_) {}
     }
     for (final name in diary.videoName) {
+      if (used.videos.contains(name)) continue;
       try {
         await AppFiles.deleteFile(AppFiles.getRealPath('video', name));
         final thumbName = AppFiles.thumbnailNameOf(name);
@@ -476,6 +481,7 @@ class DiaryRepository {
       } catch (_) {}
     }
     for (final name in diary.fileName) {
+      if (used.files.contains(name)) continue;
       try {
         await AppFiles.deleteFile(AppFiles.getRealPath('file', name));
       } catch (_) {}
