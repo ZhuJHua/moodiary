@@ -14,8 +14,8 @@
   the existing manifest, a probe or an upload. Missing local files must not create
   unconfirmed references; failed media uploads must block that diary's update.
 - Defer obsolete remote deletions and persistence of tombstone coverage until
-  after any required manifest commit and verification. On pull, write the diary
-  tombstone before deleting its local media.
+  after any required manifest commit and verification. Pull never deletes local
+  media: other diaries may share the file, and storage cleanup reclaims unused files.
 - Preserve both the manifest baseline-byte check and `writeToken` readback.
   These checks detect races but do not provide atomic compare-and-swap or rollback.
 - Preserve tombstone coverage across the currently configured cloud backends.
