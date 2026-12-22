@@ -27,6 +27,16 @@ fn dav_is_not_found(e: &reqwest_dav::Error) -> bool {
     dav_status(e) == Some(404)
 }
 
+fn dav_read_is_missing(e: &reqwest_dav::Error) -> bool {
+    // Some servers return this DAV exception for GET under a missing collection.
+    dav_is_not_found(e)
+        || matches!(
+            e,
+            reqwest_dav::Error::Decode(reqwest_dav::DecodeError::Server(error))
+                if error.response_code == 409 && error.exception == "AncestorsNotFound"
+        )
+}
+
 fn wants_repair(status: Option<u16>) -> bool {
     matches!(status, Some(404) | Some(409))
 }
@@ -172,7 +182,7 @@ impl DavClient {
         let path = self.full_path(&key);
         let resp = match self.client.get(&path).await {
             Ok(r) => r,
-            Err(e) if dav_is_not_found(&e) => return Ok(None),
+            Err(e) if dav_read_is_missing(&e) => return Ok(None),
             Err(e) => return Err(dav_err(e, format!("Failed to read {key}"))),
         };
         crate::http::client::read_body(resp)
@@ -185,7 +195,7 @@ impl DavClient {
         let path = self.full_path(&key);
         let resp = match self.client.get(&path).await {
             Ok(r) => r,
-            Err(e) if dav_is_not_found(&e) => return Ok(false),
+            Err(e) if dav_read_is_missing(&e) => return Ok(false),
             Err(e) => return Err(dav_err(e, format!("Failed to read {key}"))),
         };
         crate::http::client::write_body_to_file(resp, &file_path).await?;
@@ -599,6 +609,41 @@ mod tests {
         });
         let (mut server, client) = serve(handler, "listoutside").await;
         assert!(client.list_objects().await.is_err());
+        server.stop();
+    }
+
+    #[tokio::test]
+    async fn first_manifest_read_accepts_missing_ancestors_but_not_other_conflicts() {
+        let state = FakeDav::new();
+        let write = FakeDav::handler(state.clone());
+        let handler: HandlerFn = Arc::new(move |req: HttpServerRequest| {
+            if req.method != "GET" {
+                return write(req);
+            }
+            Box::pin(async move {
+                let body = if req.path == "/moodiary/manifest.json" {
+                    "<error><exception>AncestorsNotFound</exception><message>The ancestors of this location does not found</message></error>"
+                } else {
+                    "<error><exception>OtherConflict</exception><message>Conflict</message></error>"
+                };
+                HttpServerResponse {
+                    status: 409,
+                    headers: vec![],
+                    body: body.as_bytes().to_vec(),
+                }
+            })
+        });
+        let (mut server, client) = serve(handler, "missing-ancestors").await;
+        assert_eq!(
+            client.read_object("manifest.json".into()).await.unwrap(),
+            None
+        );
+        assert!(client.read_object("other.json".into()).await.is_err());
+        client
+            .write_object("manifest.json".into(), b"{}".to_vec())
+            .await
+            .unwrap();
+        assert_eq!(state.mkcols.load(Ordering::Relaxed), 1);
         server.stop();
     }
 
