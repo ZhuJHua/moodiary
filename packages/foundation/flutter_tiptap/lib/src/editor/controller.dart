@@ -1,6 +1,5 @@
 part of '../editor.dart';
 
-/// Layout counters for inspecting viewport work and per-node cache reuse.
 @visibleForTesting
 class TiptapDiagnostics {
   int blockLayouts = 0;
@@ -17,13 +16,10 @@ class TiptapDiagnostics {
   }
 }
 
-/// The conversion applied to pasted text before insertion.
 enum TiptapPasteConversion { markdown, richText }
 
-/// Owns editor state, commands, search and reference suggestions.
-/// Listeners run synchronously; document change callbacks run once per frame.
+/// Listeners run synchronously; document change callbacks once per frame.
 class TiptapController extends ChangeNotifier {
-  /// Creates an editor from a state or document, or an empty paragraph.
   TiptapController({
     m.EditorState? state,
     m.Node? doc,
@@ -63,10 +59,8 @@ class TiptapController extends ChangeNotifier {
     const m.SearchStatus(),
   );
 
-  /// Search progress and the active match for a host search interface.
   ValueListenable<m.SearchStatus> get searchStatus => _searchStatus;
 
-  /// Completes when the current yielded search scan finishes.
   Future<void> get searchComplete => _searchDone;
 
   /// Starts a literal search and selects its first match after scanning.
@@ -78,13 +72,12 @@ class TiptapController extends ChangeNotifier {
       return;
     }
     _startSearchScan();
-    // Selection navigation follows the same yielded scan, never a synchronous
-    // whole-document query on the input callback.
+    // Follows the yielded scan instead of a synchronous whole-document query.
     final generation = _searchGeneration;
     unawaited(
       _searchDone.then((_) {
         if (!_disposed && generation == _searchGeneration) {
-          apply(_searchIndex.start(state));
+          _applySearch(_searchIndex.start(state));
         }
       }),
     );
@@ -103,16 +96,18 @@ class TiptapController extends ChangeNotifier {
     );
   }
 
-  /// Selects the next match, wrapping at the end of the document.
-  void findNext() => _withSearchReady(() => apply(_searchIndex.next(state)));
+  void _applySearch(m.Transaction tr) => apply(tr..setMeta('search', true));
 
-  /// Selects the previous match, wrapping at the start of the document.
-  void findPrev() =>
-      _withSearchReady(() => apply(_searchIndex.next(state, backwards: true)));
+  void findNext() =>
+      _withSearchReady(() => _applySearch(_searchIndex.next(state)));
 
-  /// Replaces the active search match.
-  void replaceCurrent(String text) =>
-      _withSearchReady(() => apply(_searchIndex.replaceCurrent(state, text)));
+  void findPrev() => _withSearchReady(
+    () => _applySearch(_searchIndex.next(state, backwards: true)),
+  );
+
+  void replaceCurrent(String text) => _withSearchReady(
+    () => _applySearch(_searchIndex.replaceCurrent(state, text)),
+  );
 
   /// Replaces every match after the current scan has finished.
   Future<void> replaceAll(String text) async {
@@ -126,11 +121,10 @@ class TiptapController extends ChangeNotifier {
       matches: _searchMatches,
     );
     if (!_disposed && identical(before, state.doc) && revision == _revision) {
-      apply(tr);
+      _applySearch(tr);
     }
   }
 
-  /// Cancels scanning and clears search highlights.
   void clearSearch() {
     _searchGeneration++;
     _searchDone = Future.value();
@@ -141,13 +135,11 @@ class TiptapController extends ChangeNotifier {
     _searchNotify();
   }
 
-  /// Supplies candidates for the active reference query.
   final TiptapReferenceCandidates? referenceCandidates;
   final ValueNotifier<TiptapReferenceSuggestion?> _suggestion = ValueNotifier(
     null,
   );
 
-  /// Reference popup state, or null when no suggestion is active.
   ValueListenable<TiptapReferenceSuggestion?> get suggestion => _suggestion;
   Timer? _suggestionTimer;
   TiptapCancellation? _suggestionCancellation;
@@ -227,7 +219,6 @@ class TiptapController extends ChangeNotifier {
     return true;
   }
 
-  /// Replaces the current reference query or selection with a reference chip.
   void insertReference(TiptapReferenceItem item) =>
       exec('insertReference', {'id': item.id, 'label': item.label});
 
@@ -246,7 +237,6 @@ class TiptapController extends ChangeNotifier {
     }
   }
 
-  /// Copies the selected slice as text and HTML, optionally cutting it.
   /// Supply [write] to use a host clipboard that supports HTML.
   Future<void> copy({
     bool cut = false,
@@ -397,7 +387,6 @@ class TiptapController extends ChangeNotifier {
     exec('pasteText', {'text': text, 'plain': true});
   }
 
-  /// Pastes the clipboard's text with no conversion.
   Future<void> pastePlainText({String? text, bool Function()? canPaste}) async {
     final revision = _revision;
     text ??= (await Clipboard.getData(Clipboard.kTextPlain))?.text;
@@ -410,7 +399,6 @@ class TiptapController extends ChangeNotifier {
     exec('pasteText', {'text': text, 'plain': true});
   }
 
-  /// Pastes text or a copied internal slice, with optional text conversion.
   /// [canPaste] guards insertion when asynchronous clipboard work finishes.
   Future<void> paste({
     TiptapPasteText? onPasteText,
@@ -443,18 +431,15 @@ class TiptapController extends ChangeNotifier {
   late m.EditorState _state;
   late final ValueNotifier<m.ToolbarState> _toolbar;
 
-  /// Command implementation used by [exec].
   final m.EditorCommands commands;
 
   /// Document changes are delivered once per frame; state listeners remain synchronous.
   ValueChanged<m.EditorState>? onChanged;
 
-  /// Called when pasted text was converted, so a host can offer
-  /// [restorePastedText].
+  /// Lets a host offer [restorePastedText].
   ValueChanged<TiptapPasteConversion>? onPasteConverted;
   String? _convertedText;
 
-  /// Layout counters populated by the attached editor viewport.
   @visibleForTesting
   final TiptapDiagnostics diagnostics = TiptapDiagnostics();
   m.Transaction? _lastTransaction;
@@ -463,32 +448,25 @@ class TiptapController extends ChangeNotifier {
   int _revision = 0;
   bool _disposed = false;
 
-  /// The current immutable document, selection and history.
   m.EditorState get state => _state;
 
-  /// The table context at the selection head, if any.
   m.TableContext? get table => m.tableContext(state.doc, state.selection.head);
 
-  /// Whether the selection head is inside a table.
   bool get inTable => table != null;
 
-  /// The enclosing table cell's document position, if any.
   @visibleForTesting
   int? get cellPosition => table?.cellPosition;
 
   /// The last applied transaction; null after replacing the document.
   m.Transaction? get lastTransaction => _lastTransaction;
 
-  /// Selection formatting and command availability for host toolbars.
   ValueListenable<m.ToolbarState> get toolbar => _toolbar;
 
   /// The current IME composing range in document coordinates.
   TextRange get composing => _composing;
 
-  /// A counter incremented on every state update.
   int get revision => _revision;
 
-  /// Serializes the current document as ProseMirror JSON.
   String get json => _state.doc.toJsonString();
   bool _changePending = false;
   void _notifyChange() {
@@ -503,8 +481,7 @@ class TiptapController extends ChangeNotifier {
 
   ({m.Node node, int percent})? _widthPreview;
 
-  /// Previews a selected image or video width without changing the document.
-  /// Pass null to clear the preview; values are clamped to 25–100 percent.
+  /// Clamped to 25–100 percent; null clears the preview.
   void previewNodeWidth(int? percent) {
     final selection = state.selection;
     final node = selection is m.NodeSelection
@@ -522,7 +499,6 @@ class TiptapController extends ChangeNotifier {
     }
   }
 
-  /// Executes a named command and applies its transaction.
   m.Transaction exec(String name, [Map<String, dynamic> args = const {}]) {
     if (name != 'commitComposition' && args['composition'] == null) {
       _commitActiveComposition();
@@ -532,7 +508,6 @@ class TiptapController extends ChangeNotifier {
     return transaction;
   }
 
-  /// Applies a transaction and updates listeners, suggestions and search.
   void apply(m.Transaction transaction) {
     if (_disposed) throw StateError('Controller is disposed');
     _widthPreview = null;
@@ -550,9 +525,15 @@ class TiptapController extends ChangeNotifier {
     if (transaction.docChanged) _notifyChange();
   }
 
-  /// Updates the selection without changing the document.
-  void setSelection(m.Selection selection) =>
-      apply(_state.tr.setSelection(selection));
+  void setSelection(
+    m.Selection selection, {
+    List<m.Mark>? storedMarks,
+    bool reveal = true,
+  }) {
+    final tr = _state.tr.setSelection(selection).setStoredMarks(storedMarks);
+    if (!reveal) tr.setMeta('reveal', false);
+    apply(tr);
+  }
 
   /// Replaces the document and resets selection, history and composition.
   void replaceDocument(m.Node doc) {
@@ -575,7 +556,6 @@ class TiptapController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Plain text for the selected range, including reference labels.
   String get selectedText => selectedTextPrefix();
 
   String selectedTextPrefix({int? maxLength}) {

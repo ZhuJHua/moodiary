@@ -153,8 +153,8 @@ extension _LinkCommands on EditorCommands {
   ) {
     _caretAfterSelectedNode(tr);
     final sel = tr.selection, range = linkAt(tr.doc, sel.from, sel.to);
-    final from = sel.empty ? range?.from ?? sel.from : sel.from;
-    final to = sel.empty ? range?.to ?? sel.to : sel.to;
+    var from = sel.empty ? range?.from ?? sel.from : sel.from;
+    var to = sel.empty ? range?.to ?? sel.to : sel.to;
     final activeMarks = sel.empty
         ? tr.storedMarks ?? tr.doc.resolve(sel.from).marks
         : null;
@@ -217,6 +217,10 @@ extension _LinkCommands on EditorCommands {
     }
     final href = normalizeHref(args['href'] as String? ?? '');
     if (href.isEmpty || tr.doc.resolve(from).parent.type == 'codeBlock') return;
+    if (sel is GapSelection) {
+      _paragraphAfter(sel.head, tr);
+      from = to = tr.selection.head;
+    }
     final content = tr.doc.slice(from, to).content;
     final oldText = content
         .map((n) => n.textContent)

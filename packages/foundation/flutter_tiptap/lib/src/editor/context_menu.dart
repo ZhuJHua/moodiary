@@ -1,12 +1,10 @@
 part of '../editor.dart';
 
-/// Builds a selection menu from viewport anchors and available actions.
 typedef TiptapContextMenuBuilder = Widget Function(
   BuildContext context,
   TiptapContextMenuDetails details,
 );
 
-/// Viewport anchors and callbacks for a custom selection menu.
 class TiptapContextMenuDetails {
   const TiptapContextMenuDetails({
     required this.anchorAbove,
@@ -23,8 +21,7 @@ class TiptapContextMenuDetails {
 }
 
 extension _ContextMenu on TiptapEditorState {
-  // As in Flutter's text fields, a menu copy ends the selection on Android
-  // and keeps it elsewhere.
+  // As in Flutter's text fields, copying ends the selection on Android.
   Future<void> _copyFromMenu({bool cut = false}) async {
     final controller = widget.controller;
     final revision = controller.revision;

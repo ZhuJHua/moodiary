@@ -1,6 +1,5 @@
 part of '../model.dart';
 
-/// Accumulates document steps and selection updates to apply to an editor state.
 class Transaction {
   Transaction(EditorState state)
     : _documents = [state.doc],
@@ -180,7 +179,6 @@ class _InputRuleUndo {
   final Mapping mapping;
 }
 
-/// An immutable snapshot of the document, selection, stored marks and undo history.
 class EditorState {
   EditorState({
     required Node doc,
@@ -210,7 +208,8 @@ class EditorState {
   Transaction get tr => Transaction(this);
   _Snapshot get _snapshot => _Snapshot(doc, selection, storedMarks);
   static Selection _firstSelection(Node doc) {
-    return Selection.near(doc, 0);
+    final first = Selection.near(doc, 0);
+    return first is NodeSelection ? Selection.beside(doc, first.from) : first;
   }
 
   EditorState apply(Transaction transaction, {int? time}) {
@@ -399,7 +398,6 @@ class ToolbarState {
   final SelectionKind selectionKind;
   final Set<String> activeNodes;
 
-  /// Checked state of the enclosing task at a collapsed selection.
   final bool? taskChecked;
   final int? cellPosition;
   bool get inTable => cellPosition != null;

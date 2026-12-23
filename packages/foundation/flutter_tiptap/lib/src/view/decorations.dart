@@ -69,8 +69,7 @@ extension on _RenderEditorViewport {
     final style = row.textStyle(_style).copyWith(color: _style.markerColor);
     final shape = _style.bulletGlyphs.indexOf(marker);
     if (shape >= 0) {
-      // List markers sit at half the first line's x-height, not half
-      // its ascent (which includes leading when line-height grows).
+      // Half the x-height: the ascent includes leading when line-height grows.
       final em = style.fontSize ?? 17, diameter = em * .35;
       return _ListMarkerLayout(
         Rect.fromLTWH(
@@ -421,8 +420,7 @@ class _ListMarkerLayout {
   final ui.Paragraph? paragraph;
 }
 
-// Paint inline backgrounds separately from glyph runs: padding and radius
-// must neither stretch monospace glyphs nor change the line metrics.
+// Painted apart from the glyphs, so padding can't change line metrics.
 void _prepareInlineChunk(_ParagraphChunk chunk, TiptapEditorStyle style) {
   final paragraph = chunk.paragraph!;
   void background(
@@ -447,8 +445,7 @@ void _prepareInlineChunk(_ParagraphChunk chunk, TiptapEditorStyle style) {
     final keys = lines.keys.toList()..sort();
     for (final line in keys) {
       final rect = lines[line]!, metric = paragraph.getLineMetricsAt(line)!;
-      // Inline backgrounds use half-leading around the font box. Flutter's
-      // proportional leading can put the glyph baseline lower; do not move it.
+      // Half-leading, though Flutter's glyph baseline can sit lower.
       final lineHeight = style.exactLineHeight
           ? (chunk.base!.fontSize ?? 17) * (chunk.base!.height ?? 1.5)
           : metric.ascent + metric.descent;
@@ -536,8 +533,7 @@ void _paintInlineChunk(
       RRect.fromRectAndRadius(rect, Radius.circular(style.referenceRadius)),
       Paint()..color = style.referenceBackground,
     );
-    // Keep fractional baseline placement in the transform; SkParagraph snaps
-    // a fractional paint offset before positioning its glyphs.
+    // SkParagraph snaps a fractional paint offset; keep it in the transform.
     canvas.save();
     canvas.translate(rect.left + style.referencePadding, rect.top);
     canvas.drawParagraph(chip, Offset.zero);

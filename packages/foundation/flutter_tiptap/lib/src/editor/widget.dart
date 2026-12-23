@@ -1,8 +1,6 @@
 part of '../editor.dart';
 
-/// A virtualized rich text editor with platform text input and selection.
 class TiptapEditor extends StatefulWidget {
-  /// Creates an editor connected to [controller].
   const TiptapEditor({
     super.key,
     required this.controller,
@@ -35,43 +33,31 @@ class TiptapEditor extends StatefulWidget {
     this.onCopyClipboard,
   });
 
-  /// Custom widget builders keyed by document node type.
   final Map<String, TiptapNodeViewBuilder> nodeViews;
 
-  /// Estimates custom node heights before their widgets are mounted.
   final TiptapNodeHeightEstimator? nodeHeightEstimator;
 
-  /// Opens a tapped link URL or reference identifier.
   final ValueChanged<String>? onLinkTap, onReferenceTap;
 
-  /// Optionally converts clipboard text to document JSON.
   final TiptapPasteText? onPasteText;
 
-  /// Imports an image payload supplied by the platform or host.
   final FutureOr<void> Function(Object payload)? onPasteImage;
 
   /// Handles host clipboard formats; returns true when paste is handled.
   final Future<bool> Function()? onPasteClipboard;
 
-  /// Writes both text and HTML to the host clipboard.
   final Future<void> Function(String text, String html)? onCopyClipboard;
 
-  /// State and editing commands shared with the host.
   final TiptapController controller;
 
-  /// Supplies syntax colors while preserving the code text.
   final TiptapCodeHighlighter? codeHighlighter;
 
-  /// Typography, spacing and interaction colors for the document.
   final TiptapEditorStyle style;
 
-  /// Controls editing, initial focus and platform keyboard attachment.
   final bool readOnly, autofocus, keyboardEnabled;
 
-  /// Content placed before and after the document inside its scroll view.
   final Widget? header, footer;
 
-  /// Builds a header for each visible code block.
   final TiptapNodeViewBuilder? codeBlockHeader;
 
   /// Host actions for an editing tap, search shortcut and link editing.
@@ -83,7 +69,6 @@ class TiptapEditor extends StatefulWidget {
   /// Offers keys to a host overlay while the editor retains input focus.
   final KeyEventResult Function(KeyEvent)? onOverlayKey;
 
-  /// Handles keyboard navigation beyond a document boundary.
   final bool Function(String direction)? onBoundaryNavigation;
 
   /// Optional host-owned focus node; otherwise the editor owns one.
@@ -95,7 +80,6 @@ class TiptapEditor extends StatefulWidget {
   /// Builds a custom menu in place of the default selection menu.
   final TiptapContextMenuBuilder? contextMenuBuilder;
 
-  /// Text shown when the document is empty.
   final String placeholder;
 
   /// Optional host-owned controller for the vertical document scroll view.
@@ -104,7 +88,6 @@ class TiptapEditor extends StatefulWidget {
   TiptapEditorState createState() => TiptapEditorState();
 }
 
-/// Exposes keyboard, composition and viewport controls for an editor.
 class TiptapEditorState extends State<TiptapEditor>
     with WidgetsBindingObserver, TickerProviderStateMixin {
   late FocusNode _focusNode;
@@ -132,9 +115,7 @@ class TiptapEditorState extends State<TiptapEditor>
   double? _goalX;
   int? _goalRevision;
   double _lastKeyboardInset = 0;
-  // A keyboard animation moves the visible area every frame, and a far jump
-  // refines its estimate over a few layouts: both settle in step. Other
-  // reveals glide.
+  // A keyboard animation or a far jump settles in step; other reveals glide.
   bool _revealSnaps = false;
   double? _viewportHeight;
   double? _revealTarget;
@@ -168,10 +149,8 @@ class TiptapEditorState extends State<TiptapEditor>
   Duration _lastTap = Duration.zero;
   Offset _lastTapPosition = Offset.zero;
 
-  /// Viewport geometry once the editor has completed layout.
   TiptapGeometry? get geometry => _render?.hasSize == true ? _render : null;
 
-  /// The active vertical document scroll controller.
   ScrollController get scrollController => _scroll;
   @visibleForTesting
   ({Rect bounds, double baseline, double textBaseline, String kind})?
@@ -337,10 +316,16 @@ class TiptapEditorState extends State<TiptapEditor>
   @visibleForTesting
   List<Rect> get debugSearchHighlightRects => _render?._searchRects() ?? [];
 
-  /// Commits any active IME composition before a host editing action.
+  bool get contentEndVisible {
+    final render = _render;
+    if (render == null || !render.hasSize || render.rowCount == 0) return false;
+    final bottom = render._contentBottom;
+    return bottom >= 0 &&
+        bottom <= render.size.height - MediaQuery.viewPaddingOf(context).bottom;
+  }
+
   void finishComposition() => _input.finishComposition();
 
-  /// Focuses the editor and attaches its platform text input connection.
   void requestKeyboard() {
     if (widget.readOnly) return;
     _focusNode.requestFocus();
@@ -354,14 +339,19 @@ class TiptapEditorState extends State<TiptapEditor>
     _hideCaretHandle();
     final selection = widget.controller.state.selection;
     if (selection is m.TextSelection && !selection.empty) {
-      widget.controller.setSelection(m.TextSelection(selection.head));
+      widget.controller.setSelection(
+        m.TextSelection(selection.head),
+        reveal: false,
+      );
     } else if (selection is m.AllSelection) {
       widget.controller.setSelection(
         m.Selection.near(widget.controller.state.doc, selection.to, bias: -1),
+        reveal: false,
       );
     } else if (selection is m.NodeSelection) {
       widget.controller.setSelection(
         m.Selection.beside(widget.controller.state.doc, selection.to),
+        reveal: false,
       );
     }
   }
@@ -533,9 +523,12 @@ class TiptapEditorState extends State<TiptapEditor>
       if (_focusNode.hasPrimaryFocus && !widget.readOnly) _input.open();
     }
     _input.synchronize();
-    if (!_revealAllowed()) _reveal = false;
+    final tr = widget.controller.lastTransaction;
+    final reveal =
+        tr != null && tr.metadata['reveal'] != false && _revealAllowed();
+    if (!reveal) _reveal = false;
     _scheduleGeometry(
-      reveal: _revealAllowed() && !_dragging && !_input._floatingDragging,
+      reveal: reveal && !_dragging && !_input._floatingDragging,
     );
     if (mounted) setState(() {});
   }
@@ -560,7 +553,6 @@ class TiptapEditorState extends State<TiptapEditor>
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  /// Passes an image payload to the configured host import callback.
   Future<void> pasteImage(Object payload) async =>
       widget.onPasteImage?.call(payload);
 
@@ -569,8 +561,8 @@ class TiptapEditorState extends State<TiptapEditor>
     if (!mounted || render == null || !render.attached || !render.hasSize) {
       return;
     }
-    // A panel opened under a hardware keyboard shrinks the viewport without a
-    // metrics change; keep the caret in what is left.
+    // A panel under a hardware keyboard shrinks the viewport without a metrics
+    // change.
     final height = render.size.height;
     if (_viewportHeight case final previous?
         when height < previous - .5 && _focusNode.hasPrimaryFocus) {
@@ -630,8 +622,7 @@ class TiptapEditorState extends State<TiptapEditor>
         !_scroll.position.hasContentDimensions) {
       return false;
     }
-    // The spring owns an out-of-range position. Clamping a reveal target here
-    // would snap the document between pointer down and selection/IME geometry.
+    // The spring owns an out-of-range position; clamping would snap it.
     final position = _scroll.position;
     if (position.outOfRange ||
         render.scrollOffset < position.minScrollExtent ||
@@ -644,8 +635,7 @@ class TiptapEditorState extends State<TiptapEditor>
     );
     final selection = widget.controller.state.selection;
     final targetCaret = render._targetCaretRect(selection);
-    // Reserve the full line height around the insertion font, but never scroll
-    // to the other side of a code pad that wraps onto a different line.
+    // Reserve the line height, but stay on this side of a wrapped code pad.
     final line = render.caretRect(selection.head);
     final caret =
         selection is m.TextSelection &&
@@ -715,7 +705,6 @@ class TiptapEditorState extends State<TiptapEditor>
                 m.Selection.near(doc, doc.content.size, bias: -1).to;
   }
 
-  /// Runs the paste action, as the keyboard shortcut does.
   void paste() => _perform('paste', const {});
 
   @override
@@ -743,7 +732,8 @@ class TiptapEditorState extends State<TiptapEditor>
                       (render._referenceAt(point) != null ||
                           m.linkAt(widget.controller.state.doc, position) !=
                               null) ||
-                  m.isMediaNode(widget.controller.state.doc.nodeAt(position));
+                  m.isMediaNode(widget.controller.state.doc.nodeAt(position)) &&
+                      !render._trailingGapAt(point);
               final cursor = actionable
                   ? SystemMouseCursors.click
                   : SystemMouseCursors.text;

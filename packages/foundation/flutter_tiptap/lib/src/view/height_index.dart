@@ -27,7 +27,6 @@ class _HeightNode {
       measuredGeneration == generation ? measured : base + weight / width;
 }
 
-/// Tracks estimated row heights and maps vertical offsets to row indices.
 @visibleForTesting
 class TiptapHeightIndex {
   TiptapHeightIndex(

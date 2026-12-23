@@ -190,9 +190,8 @@ class _RenderEditorViewport extends RenderBox
   bool _inLayout = false;
   bool _resizing = false;
   bool _cacheReady = false;
-  // Keep the unrestricted (possibly negative or beyond max extent) offset of
-  // the frame actually painted. Row lookup may clamp an index, never this
-  // transform. Geometry, node children and text must share this translation.
+  // The painted frame's unrestricted offset. Row lookup may clamp an index,
+  // never this transform.
   double _layoutOffset = 0, _paintOffset = 0;
   @override
   int layoutGeneration = 0;
@@ -429,8 +428,7 @@ class _RenderEditorViewport extends RenderBox
     if (_layoutContentRow(row, layout, _contentWidth)) {
       _controller.diagnostics._record(node, index);
     }
-    // Geometry and paint may need an offscreen paragraph, but only layout may
-    // update row measurements or correct the scroll position.
+    // Only layout may update row measurements or correct the scroll position.
     if (!_inLayout) return layout;
     _visibleLayouts[index] = layout;
     if (layout is _TableRowLayout && layout.geometry.spans) {
@@ -744,8 +742,7 @@ class _RenderEditorViewport extends RenderBox
     return start + 1 + layout.position(offset - _origin(i));
   }
 
-  // A glyph and its padding can wrap independently. Compare baselines
-  // first because the two insertion fonts can have different heights.
+  // Compare baselines first: the two insertion fonts can differ in height.
   List<m.Mark>? _marksForHit(
     Offset local,
     int position, {
@@ -772,6 +769,12 @@ class _RenderEditorViewport extends RenderBox
 
   _CaretGeometry? _lastCaretGeometry;
 
+  double get _contentBottom =>
+      _contentTop +
+      _heights!.totalHeight -
+      _spacing(_doc.rowCount - 1) -
+      _paintOffset;
+
   Rect _gapCaretRect(int position) {
     if (_doc.rowCount == 0 || _heights == null) {
       return Rect.fromLTWH(
@@ -780,6 +783,9 @@ class _RenderEditorViewport extends RenderBox
         _style.caretWidth,
         24,
       );
+    }
+    if (position == _doc.content.size) {
+      return Rect.fromLTWH(_style.padding.left, _contentBottom - 2, 20, 2);
     }
     final pos = _doc.resolve(position);
     final after = pos.nodeAfter, before = pos.nodeBefore;

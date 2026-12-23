@@ -130,8 +130,7 @@ void main() {
       final box = tester.getRect(target),
           origin = tester.getTopLeft(find.byType(ft.TiptapEditor));
       final offset = scroll.offset;
-      // Public geometry reads must never remeasure an unvisited row and move the
-      // scroll position or the node view that was just painted.
+      // Geometry reads must not remeasure rows and move the scroll position.
       geometry.rowRect(controller.state.doc.content.positionAt(31));
       expect(scroll.offset, offset);
       expect(geometry.positionForOffset(box.center - origin), imagePosition);

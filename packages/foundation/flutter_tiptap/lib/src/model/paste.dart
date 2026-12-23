@@ -154,9 +154,8 @@ extension _PasteCommands on EditorCommands {
   }
 }
 
-// ProseMirror's replaceRange expansion for clipboard slices. The frontier fitter
-// alone intentionally drops open wrappers; paste must first preserve defining
-// list items, quotes, headings and code blocks. See NOTICE.
+// ProseMirror's replaceRange: the fitter alone drops open wrappers such as list
+// items and quotes. See NOTICE.
 bool _definesPasteContext(Node node) => const {
   'heading',
   'listItem',
@@ -236,8 +235,7 @@ void _replacePasteRange(Transaction tr, int from, int to, Slice slice) {
       final expand = target > 0;
       target = target.abs();
       final parent = a.node(target - 1), index = a.index(target - 1);
-      // canReplaceWith checks the type, without requiring the open content to
-      // already be valid. ContentMatch provides precisely that check here.
+      // Like canReplaceWith, checks the type, not whether the content is valid.
       final match = parent.contentMatchAt(index).matchType(insert.type);
       if (match?.matchFragment(parent.content, start: index)?.validEnd !=
           true) {

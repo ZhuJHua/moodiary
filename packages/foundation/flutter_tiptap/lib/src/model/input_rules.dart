@@ -89,7 +89,13 @@ extension _InputRulesHelpers on EditorCommands {
     }
     if (text.isNotEmpty && _leaveSelectedAtom(state, tr)) {
       _insertText(
-        EditorState(doc: tr.doc, selection: tr.selection),
+        EditorState(
+          doc: tr.doc,
+          selection: tr.selection,
+          storedMarks: state.selection is GapSelection
+              ? state.storedMarks
+              : null,
+        ),
         tr,
         text,
         committed: committed,
@@ -368,8 +374,7 @@ extension _InputRulesHelpers on EditorCommands {
 }
 
 extension _StructuralInputRules on EditorCommands {
-  // Enter never reaches the text input rules, so a fence typed alone on its
-  // line becomes a code block here, like the typed-space form.
+  // Enter never reaches the text input rules.
   bool _codeFenceEnter(Transaction tr) {
     final selection = tr.selection;
     if (selection is! TextSelection || !selection.empty) return false;
@@ -478,8 +483,7 @@ extension _StructuralInputRules on EditorCommands {
     if (hr) {
       tr.replace(start, tr.selection.head);
       tr.setSelection(TextSelection(start));
-      // The rule replaces the empty paragraph with the atom and adds no
-      // trailing paragraph.
+      // Adds no trailing paragraph after the atom.
       tr.replace(
         start - 1,
         start - 1,
@@ -539,9 +543,7 @@ extension _InputRulesDispatch on EditorCommands {
   ) {
     tr.setMeta('composition', args['composition']);
     final mapFrom = tr.mapping.maps.length;
-    // Marked text the editor ends is still the IME's display form; like
-    // UIKit text fields, keep its letters without iOS Pinyin's U+2006
-    // separators.
+    // Keep the IME's letters without iOS Pinyin's U+2006 separators.
     if (args['marked'] case (from: final int from, to: final int to)) {
       final separators = <int>[];
       tr.doc.nodesBetween(from, to, (node, position, _, _) {

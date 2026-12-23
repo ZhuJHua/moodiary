@@ -1,7 +1,6 @@
 part of '../model.dart';
 
-/// Fits a slice using ProseMirror's frontier algorithm. Returns null for no-op
-/// edits or slices that cannot be fitted into the schema.
+/// ProseMirror's frontier algorithm. Null for no-ops and unfittable slices.
 Step? replaceStep(Node doc, int from, int to, [Slice? slice]) {
   slice ??= Slice.empty;
   if (from == to && slice.size == 0) return null;
@@ -283,8 +282,7 @@ class _Fitter {
     Fragment? content,
     bool closing = false,
   ]) {
-    // During close(), leading fillers have already been placed. The old
-    // frontier is discarded after copying the target's open spine.
+    // close() has already placed the leading fillers.
     if (!closing) frontier.last.match = frontier.last.match.matchType(type)!;
     placed = _addToFragment(
       placed,

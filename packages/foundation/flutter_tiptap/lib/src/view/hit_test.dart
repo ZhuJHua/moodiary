@@ -63,12 +63,27 @@ extension _ViewportHitTest on _RenderEditorViewport {
     return null;
   }
 
+  bool _trailingGapAt(Offset point) {
+    if (_readOnly || _doc.rowCount == 0 || point.dy < _contentBottom) {
+      return false;
+    }
+    final last = _doc.content.last;
+    return m.isMediaNode(last) ||
+        last.type == 'table' ||
+        last.type == 'codeBlock';
+  }
+
   bool _inChrome(Offset point) {
-    final y = point.dy + _paintOffset - _style.padding.top;
-    return y >= 0 && y < _headerHeight ||
-        _heights != null &&
-            y >= _headerHeight + _heights!.totalHeight &&
-            y < _headerHeight + _heights!.totalHeight + _footerHeight;
+    final y = point.dy + _paintOffset;
+    if (y >= _style.padding.top && y < _style.padding.top + _headerHeight) {
+      return true;
+    }
+    if (_footerHeight == 0 || _heights == null) return false;
+    final footerTop = _contentTop + _heights!.totalHeight;
+    return y >= footerTop &&
+        y < footerTop + _footerHeight &&
+        (!_trailingGapAt(point) ||
+            hitTestChildren(BoxHitTestResult(), position: point));
   }
 
   Rect _caretForInput(int position) {

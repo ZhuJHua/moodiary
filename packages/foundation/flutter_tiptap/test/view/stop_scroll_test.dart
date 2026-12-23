@@ -125,8 +125,7 @@ void main() {
             expect((origin & geometry.viewportSize).contains(point), isTrue);
             final position = scroll.position as ScrollPositionWithSingleContext;
             if (drag) {
-              // Trackpad drag activities do not always set shouldIgnorePointer;
-              // the editor and host views must also honor isScrollingNotifier.
+              // Trackpad drags do not always set shouldIgnorePointer.
               position.drag(
                 DragStartDetails(
                   globalPosition: point,

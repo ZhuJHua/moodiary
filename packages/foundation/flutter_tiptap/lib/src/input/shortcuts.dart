@@ -219,14 +219,12 @@ extension on TiptapEditorState {
           LogicalKeyboardKey.delete,
           LogicalKeyboardKey.tab,
         ].contains(event.logicalKey);
-    // A focused editor can host a non-focusable overlay. Marked text keeps
-    // priority; an ignored overlay key follows its normal native/editing path.
+    // Marked text comes first; a key the overlay ignores continues as usual.
     if (!isComposing) {
       final result = widget.onOverlayKey?.call(event) ?? KeyEventResult.ignored;
       if (result != KeyEventResult.ignored) return result;
     }
-    // A selected atom holds keyboard focus without an IME connection. Printable
-    // hardware input can therefore leave the atom without racing native deltas.
+    // A selected atom has no IME connection, so no native delta can race this.
     if (!_input.attached &&
         !widget.readOnly &&
         widget.controller.state.selection is m.NodeSelection) {
@@ -266,8 +264,8 @@ extension on TiptapEditorState {
         (event.logicalKey == LogicalKeyboardKey.enter ||
             event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
         (event.character == null || event.character!.isEmpty)) {
-      // Some soft IMEs send KEYCODE_ENTER with Unicode 0. The adapter cannot
-      // insert a character for that event, even on a multiline connection.
+      // Some soft IMEs send KEYCODE_ENTER with Unicode 0, which inserts
+      // nothing.
       if (event is KeyDownEvent || event is KeyRepeatEvent) {
         _input.insertNewline();
       }
@@ -283,7 +281,6 @@ extension on TiptapEditorState {
         return KeyEventResult.ignored;
       }
       // InputConnectionAdaptor has no KEYCODE_DEL/FORWARD_DEL fallback.
-      // Handle the edit once, including live composition, and sync it to the IME.
       if (event is KeyDownEvent || event is KeyRepeatEvent) {
         _input.deleteFromKey(
           backward: event.logicalKey == LogicalKeyboardKey.backspace,
@@ -315,8 +312,7 @@ extension on TiptapEditorState {
           LogicalKeyboardKey.pageDown,
           LogicalKeyboardKey.tab,
         ].contains(event.logicalKey)) {
-      // Native deltas/actions must stay ordered with pending text. Ancestor
-      // shortcuts (including Tab traversal) must not consume these keys either.
+      // Keep native deltas in order, and these keys from ancestor shortcuts.
       return KeyEventResult.skipRemainingHandlers;
     }
     return KeyEventResult.ignored;
@@ -536,8 +532,7 @@ extension on TiptapEditorState {
           : geometry.caretRect(position);
     }
 
-    // Only consecutive vertical moves share a column. A controller selection
-    // change (for example, Find) starts a new sequence at the visible caret.
+    // Only consecutive vertical moves share a column.
     if (_goalRevision != controller.revision) _goalX = null;
     var target = selection.head;
     final horizontal = direction == 'left' || direction == 'right';
@@ -684,6 +679,9 @@ extension on TiptapEditorState {
       if (boundary &&
           (extend ||
               !horizontal ||
+              direction == 'right' &&
+                  cell.tablePosition + cell.table.nodeSize ==
+                      doc.content.size ||
               direction == 'left' &&
                   cell.tablePosition == 0 &&
                   cell.rect.top == 0 &&

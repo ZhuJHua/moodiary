@@ -39,8 +39,7 @@ class TableMap {
     if (table.type != 'table') throw ArgumentError('Expected table');
     var width = 0, activeWidth = 0;
     final ends = <int, int>{};
-    // The sum of all active earlier rowspans, kept by an expiry index rather
-    // than rescanning preceding rows in a tall table.
+    // Sum of active earlier rowspans, so tall tables need no rescans.
     for (var row = 0; row < table.childCount; row++) {
       activeWidth -= ends[row] ?? 0;
       var rowWidth = activeWidth;
@@ -323,8 +322,7 @@ Node createTable(
 
 final Expando<Node> _fixedTables = Expando<Node>();
 
-/// Repairs malformed grids and inconsistent column widths. Valid subtrees retain
-/// identity; normalization never flattens a merged cell's content.
+/// Repairs malformed grids; never flattens a merged cell's content.
 Node fixTables(Node doc) =>
     doc.isLeaf || doc.isTextblock ? doc : _fixedTables[doc] ??= _fixTables(doc);
 Node _fixTables(Node node) {
@@ -497,6 +495,7 @@ extension on EditorCommands {
     }.contains(name)) {
       return false;
     }
+    if (tr.selection is GapSelection) return true;
     final context = tableContext(tr.doc, tr.selection.head);
     if (context == null) return false;
     final table = context.table, map = context.map, start = context.tableStart;
@@ -531,6 +530,13 @@ extension on EditorCommands {
                   context.rect.top == 0 &&
                   context.rect.left == 0)) {
         tr.setSelection(const GapSelection(0));
+      } else if (direction > 0 &&
+          context.tablePosition + table.nodeSize == tr.doc.content.size &&
+          (axis == 'vert' && next == null ||
+              axis == 'horiz' &&
+                  selection ==
+                      Selection.near(tr.doc, tr.doc.content.size, bias: -1))) {
+        tr.setSelection(GapSelection(tr.doc.content.size));
       } else if (axis == 'horiz') {
         tr.setSelection(
           Selection.near(

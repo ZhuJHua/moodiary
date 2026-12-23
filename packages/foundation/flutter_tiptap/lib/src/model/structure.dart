@@ -513,8 +513,7 @@ extension _NestedCommands on EditorCommands {
       if (selection != null) tr.setSelection(selection);
       return true;
     }
-    // A new item must begin with a paragraph, so a later heading or code
-    // textblock cannot split into one.
+    // A new item must begin with a paragraph.
     if (pos.parent.type != 'paragraph') return false;
     if (!tr.selection.empty) {
       tr.replace(tr.selection.from, tr.selection.to);

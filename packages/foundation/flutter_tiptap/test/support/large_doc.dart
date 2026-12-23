@@ -49,8 +49,7 @@ Node generateLargeDocument(int characters, {Schema? schema, int seed = 17}) {
   return TestNodes(s).doc(blocks);
 }
 
-/// One top-level list, including a deterministic nested branch in each item.
-/// Used by the model benchmark.
+/// One top-level list with a nested branch per item, for the benchmark.
 Node generateLargeListDocument({
   int items = 10000,
   Schema? schema,
