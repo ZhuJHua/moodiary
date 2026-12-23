@@ -10,11 +10,10 @@ jobs:
   build-android:
     if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/')
     permissions:
-      contents: write
+      contents: read
     uses: ./.github/workflows/android-release.yml
     with:
       ref: ${{ github.event.pull_request.merge_commit_sha }}
-      publish_draft: true
     secrets: inherit
 
   build-ios:
@@ -25,3 +24,88 @@ jobs:
     with:
       ref: ${{ github.event.pull_request.merge_commit_sha }}
     secrets: inherit
+
+  build-macos:
+    if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/macos-release.yml
+    with:
+      ref: ${{ github.event.pull_request.merge_commit_sha }}
+    secrets: inherit
+
+  # Published releases are immutable, so the draft is created only once every asset is built.
+  create-draft:
+    name: Create Draft Release
+    needs: [ build-android, build-macos ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Read Version From Pubspec
+        run: |
+          version=$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' mobile/pubspec.yaml)
+          if [ -z "$version" ]; then
+            echo "could not read version from mobile/pubspec.yaml" >&2
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v${version}" >/dev/null 2>&1; then
+            echo "::error::Tag v${version} already exists on origin; refusing to overwrite." >&2
+            exit 1
+          fi
+          echo "Version detected: $version"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: artifacts
+
+      - name: Download DMG
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-dmg
+          path: artifacts
+
+      - name: Rename Artifacts & Checksums
+        run: |
+          apk="moodiary-${VERSION}-android-arm64.apk"
+          dmg="moodiary-${VERSION}-macos-universal.dmg"
+          mkdir release-assets
+          mv artifacts/app-production-release.apk "release-assets/$apk"
+          mv "artifacts/$dmg" "release-assets/$dmg"
+          (cd release-assets && sha256sum "$apk" "$dmg" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Extract Release Notes From Changelog
+        run: |
+          awk -v want="## [${VERSION}]" '
+            index($0, want) == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "no [${VERSION}] section in CHANGELOG.md" >&2
+            exit 1
+          fi
+          cat release-notes.md
+
+      - name: Create Draft Release
+        uses: ncipollo/release-action@v1
+        with:
+          artifacts: release-assets/*
+          artifactErrorsFailBuild: true
+          tag: v${{ env.VERSION }}
+          name: v${{ env.VERSION }}
+          bodyFile: release-notes.md
+          commit: ${{ github.event.pull_request.merge_commit_sha }}
+          draft: true
+          prerelease: false
+          allowUpdates: true
+          updateOnlyUnreleased: true
+          token: ${{ secrets.GITHUB_TOKEN }}

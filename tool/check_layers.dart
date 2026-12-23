@@ -43,7 +43,7 @@ Iterable<String> appImportTargets(
     'app/home' || 'app/me' || 'app/settings' => 2,
     'app/shell' => 3,
     'app/router' => 4,
-    'app/di/app_startup' || 'app/lifecycle' => 5,
+    'app/di/app_startup' => 5,
     'app/di/overrides.dart' => 6,
     'main.dart' => 7,
     _ => -1,
@@ -301,7 +301,7 @@ List<String> findManualRootContainerInDart(String content, String filePath) {
 const _mui = 'packages/foundation/mui/';
 const _pickerScope = 'mobile/lib/app/picker/picker_scope.dart';
 const _pinInput =
-    'packages/feature/moodiary_sync/lib/src/presentation/widget/lan_widgets.dart';
+    'packages/feature/moodiary_sync/lib/src/presentation/lan/lan_widgets.dart';
 const _widgetPrimitives = {
   'EditableText': 'MField',
   'SelectableRegion': 'MSelectionArea',
@@ -465,8 +465,7 @@ List<String> _checkUnusedWorkspaceDeps() {
         analysisOptionPkgs: _referencedAnalysisPkgs(
           File('${entry.key}/analysis_options.yaml'),
         ),
-        // Pull SQLite extension hooks and mui test assets
-        // into the root's single-process Flutter tests.
+        // Pulls the SQLite hooks and mui test assets into the root's test run.
         allowedDevDeps: entry.key == '.'
             ? const {'moodiary_data', 'mui'}
             : const {},
@@ -584,7 +583,7 @@ const Map<String, String> _themeAllowlist = {
   'packages/feature/moodiary_sync/lib/src/presentation/storage/storage_palette.dart':
       '存储分类色板：设计稿固定的分类编码，按主题明暗切换',
   'packages/foundation/mui/lib/src/themes/': 'mui 的主题层就是色板与 token 的定义处',
-  'packages/feature_base/moodiary_startup/lib/src/boot_failure_page.dart':
+  'packages/feature_base/moodiary_startup/lib/src/presentation/boot_failure_page.dart':
       '启动失败兜底页：主题系统此刻可能正是坏掉的那一环，刻意零依赖、硬编码配色',
   'mobile/lib/app/build_badge.dart': 'Alpha 环境角标，固定绿色，不随主题变化',
   'packages/foundation/fast_image/lib/src/tile_debug.dart':
@@ -664,7 +663,7 @@ const Set<String> _mobileOnlyPlugins = {
   'flutter_displaymode',
 };
 
-const _desktopOnlyPlugins = {'window_manager', 'nativeapi'};
+const _desktopOnlyPlugins = {'window_manager'};
 
 List<String> findPlatformPluginViolations(String dir, String pubspec) => [
   for (final plugin in {
@@ -681,6 +680,69 @@ List<String> _checkPlatformPlugins() => [
       dir,
       File('$dir/pubspec.yaml').readAsStringSync(),
     ),
+]..sort();
+
+const _sharedPages = {'BootFailurePage', 'RouteErrorPage', 'MVideoPlayerPage'};
+final _publicClass = RegExp(
+  r'^(?:(?:abstract|base|final|interface|sealed) )*class ([A-Z]\w*)',
+  multiLine: true,
+);
+final _platformPrefix = RegExp(r'^(Mobile|Desktop)[A-Z]');
+
+/// Folders name features; the platform is a prefix on the file and its classes.
+List<String> findPlatformNamingViolations(String rel, String source) {
+  final segments = rel.split('/');
+  final file = segments.last;
+  final platform = file.startsWith('mobile_')
+      ? 'Mobile'
+      : file.startsWith('desktop_')
+      ? 'Desktop'
+      : segments.first == 'mobile'
+      ? 'Mobile'
+      : segments.first == 'desktop'
+      ? 'Desktop'
+      : null;
+  final code = source
+      .split('\n')
+      .where((line) => !line.trimLeft().startsWith('//'))
+      .join('\n');
+  final shared = segments.first == 'packages';
+  final other = platform == 'Mobile' ? 'Desktop' : 'Mobile';
+  return [
+    if (shared)
+      for (final folder in {'mobile', 'desktop'})
+        if (segments.contains(folder)) '$rel: 按功能分文件夹，不设 $folder/',
+    if (shared)
+      for (final match in _publicClass.allMatches(code))
+        if (_platformPrefix.firstMatch(match[1]!)?[1] case final prefix?
+            when prefix != platform)
+          '$rel: ${match[1]} 应放在 ${prefix.toLowerCase()}_*.dart'
+        else if (match[1]!.endsWith('Page') &&
+            !_platformPrefix.hasMatch(match[1]!) &&
+            !_sharedPages.contains(match[1]))
+          '$rel: ${match[1]} 缺少 Mobile / Desktop 前缀，两端共用的页面加进 _sharedPages',
+    if (platform != null)
+      for (final name in {
+        for (final match in RegExp('\\b$other[A-Z]\\w*').allMatches(code))
+          match[0]!,
+      })
+        '$rel: $platform 代码引用了 $name',
+  ];
+}
+
+List<String> _checkPlatformNaming() => [
+  for (final root in [
+    for (final dir in _appDirs) '$dir/lib',
+    'packages/core',
+    'packages/feature_base',
+    'packages/feature',
+  ])
+    for (final entity in _dartFiles(root))
+      if (entity.path.replaceAll('\\', '/') case final rel
+          when rel.contains('/lib/') &&
+              !rel.endsWith('.g.dart') &&
+              !rel.endsWith('.freezed.dart'))
+        ...findPlatformNamingViolations(rel, entity.readAsStringSync()),
 ]..sort();
 
 final RegExp _testingImportRe = RegExp(
@@ -735,11 +797,11 @@ List<String> _checkEmptyTestDirs() {
 }
 
 const Map<String, String> _radiusAllowlist = {
-  'packages/feature_base/moodiary_startup/lib/src/boot_failure_page.dart':
+  'packages/feature_base/moodiary_startup/lib/src/presentation/boot_failure_page.dart':
       '启动失败兜底页无 MuiTheme，刻意零依赖',
   'packages/feature_base/moodiary_components/lib/src/common/mood_glyph.dart':
       '自定义矢量表情路径圆弧，不属组件圆角',
-  'packages/feature/moodiary_export/lib/src/presentation/image_card/card_style.dart':
+  'packages/feature/moodiary_export/lib/src/presentation/image/card_style.dart':
       '离屏分享长图固定像素排版规范',
 };
 
@@ -947,6 +1009,17 @@ void main(List<String> args) {
   } else {
     stderr.writeln('❌ 平台专属插件依赖违规 ${plugins.length} 处：');
     for (final v in plugins) {
+      stderr.writeln('  ✗ $v');
+    }
+    exit(1);
+  }
+
+  final naming = _checkPlatformNaming();
+  if (naming.isEmpty) {
+    stdout.writeln('✅ 平台专属界面的目录与命名检查通过。');
+  } else {
+    stderr.writeln('❌ 平台专属界面的目录或命名违规 ${naming.length} 处：');
+    for (final v in naming) {
       stderr.writeln('  ✗ $v');
     }
     exit(1);
