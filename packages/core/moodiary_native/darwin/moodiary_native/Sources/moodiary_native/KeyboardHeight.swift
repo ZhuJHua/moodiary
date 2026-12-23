@@ -1,8 +1,8 @@
+#if os(iOS)
 import Flutter
 import UIKit
 
-// The will-notifications carry the frame the keyboard animates to, so the
-// final height arrives when the animation starts.
+// The will-notifications already carry the final keyboard frame.
 final class KeyboardHeight: KeyboardHeightStreamHandler {
   private var sink: PigeonEventSink<Double>?
   private var observers: [NSObjectProtocol] = []
@@ -38,8 +38,7 @@ final class KeyboardHeight: KeyboardHeightStreamHandler {
     sink?.success(height)
   }
 
-  // Only a keyboard docked to the bottom of the window counts; a floating or
-  // undocked one covers nothing.
+  // A floating or undocked keyboard covers nothing.
   private static func height(_ note: Notification) -> Double {
     guard
       let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?
@@ -58,3 +57,4 @@ final class KeyboardHeight: KeyboardHeightStreamHandler {
       .first
   }
 }
+#endif

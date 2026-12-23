@@ -7,8 +7,7 @@ import android.view.View
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
 
-// Root insets already hold the final IME height when its animation starts, so
-// the first layout pass after a show or hide reports where the keyboard ends.
+// Root insets already hold the final IME height when its animation starts.
 class KeyboardHeight : KeyboardHeightStreamHandler() {
     var activity: Activity? = null
         set(value) {

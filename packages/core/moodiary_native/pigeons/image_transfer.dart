@@ -11,7 +11,7 @@ import 'package:pigeon/pigeon.dart';
       includeErrorClass: false,
     ),
     swiftOut:
-        'ios/moodiary_native/Sources/moodiary_native/ImageTransfer.g.swift',
+        'darwin/moodiary_native/Sources/moodiary_native/ImageTransfer.g.swift',
     swiftOptions: SwiftOptions(includeErrorClass: false),
   ),
 )
@@ -31,5 +31,7 @@ abstract class ImageTransferApi {
   @async
   Uint8List? readContentUri(String uri);
   @async
-  TransferredImage? readClipboardImage();
+  List<TransferredImage> readClipboardImages(int? maxCount);
+  @async
+  bool writeClipboardImage(String path);
 }

@@ -6,7 +6,7 @@ import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
 final class MmkvKVStorage extends IKVStorage {
-  // 改这个值等于丢弃全部现有配置
+  // Changing this value discards all existing settings.
   static const _mmapId = 'moodiary';
 
   static const _migratedKey = '__migrated_from_prefs';

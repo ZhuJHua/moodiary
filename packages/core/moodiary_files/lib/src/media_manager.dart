@@ -15,8 +15,7 @@ import 'mime_sniff.dart';
 class MediaManager {
   static final _thumbnail = FcNativeVideoThumbnail();
 
-  // A stored name always refers to a direct child of its managed directory.
-  // Resolve both sides so an escaping symlink cannot impersonate that child.
+  // Resolve both sides so an escaping symlink can't pass as a direct child.
   static Future<bool> _isManaged(String path, MediaType type) async {
     final name = basename(path);
     if (!name.startsWith('${type.value}-')) return false;
@@ -192,7 +191,7 @@ class MediaManager {
 
   static Future<bool> _getVideoThumbnail(XFile xFile, String destPath) async {
     MediaHolds.add(.video, basename(destPath));
-    // 1280 = 图片 m 档位宽度，封面与其同宽
+    // 1280 is the width of the medium image tier; covers match it.
     const size = 1280;
     return await _thumbnail.saveThumbnailToFile(
       srcFile: xFile.path,

@@ -21,6 +21,16 @@ class _Picker extends NativeFilePicker {
 }
 
 void main() {
+  test('drop and import filters match only complete file extensions', () {
+    expect(FileExtensions.isMarkdown('a.MD'), isTrue);
+    expect(FileExtensions.isMarkdown('b.Markdown'), isTrue);
+    expect(FileExtensions.isMarkdown('c.md.txt'), isFalse);
+    expect(FileExtensions.isZip('d.ZIP'), isTrue);
+    expect(FileExtensions.isAudio('e.Opus'), isTrue);
+    expect(FileExtensions.isImage('f.HEIF'), isTrue);
+    expect(FileExtensions.isImage('jpg'), isFalse);
+  });
+
   testWidgets(
     'desktop dialogs offer HEIF images and only supported video containers',
     (tester) async {

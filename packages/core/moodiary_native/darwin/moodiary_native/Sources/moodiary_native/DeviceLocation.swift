@@ -1,4 +1,7 @@
 import CoreLocation
+#if os(macOS)
+import AppKit
+#endif
 
 // Plugin registration creates the manager on main, so Core Location delivers its delegates there.
 final class DeviceLocation: NSObject, LocationApi, CLLocationManagerDelegate {
@@ -8,12 +11,19 @@ final class DeviceLocation: NSObject, LocationApi, CLLocationManagerDelegate {
     let deadline: DispatchWorkItem
   }
 
-  private static let freshSeconds: TimeInterval = 10
+  #if os(macOS)
+  // Stationary Macs reuse Wi-Fi fixes for several minutes.
+  private static let ordinaryFreshSeconds: TimeInterval = 300
+  private static let preciseFreshSeconds: TimeInterval = 15
+  #else
+  private static let ordinaryFreshSeconds: TimeInterval = 10
+  private static let preciseFreshSeconds: TimeInterval = 10
+  #endif
   private static let preciseMeters: CLLocationAccuracy = 100
   private static let sameMomentSeconds: TimeInterval = 120
 
   private let manager = CLLocationManager()
-  @MainActor private var authorizing: [CheckedContinuation<LocationAuthorization, Never>] = []
+  @MainActor private var authorizing: [UUID: CheckedContinuation<LocationAuthorization, Never>] = [:]
   @MainActor private var waiters: [UUID: Waiter] = [:]
   @MainActor private var candidates: [CLLocation] = []
 
@@ -25,8 +35,17 @@ final class DeviceLocation: NSObject, LocationApi, CLLocationManagerDelegate {
   @MainActor func requestPermission() async throws -> LocationAuthorization {
     if manager.authorizationStatus != .notDetermined { return authorization }
     return await withCheckedContinuation { continuation in
-      authorizing.append(continuation)
-      manager.requestWhenInUseAuthorization()
+      let id = UUID()
+      authorizing[id] = continuation
+      #if os(macOS)
+      DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [self] in
+        MainActor.assumeIsolated {
+          authorizing.removeValue(forKey: id)?.resume(returning: authorization)
+        }
+      }
+      NSApp.activate(ignoringOtherApps: true)
+      #endif
+      if authorizing.count == 1 { manager.requestWhenInUseAuthorization() }
     }
   }
 
@@ -35,8 +54,8 @@ final class DeviceLocation: NSObject, LocationApi, CLLocationManagerDelegate {
     MainActor.assumeIsolated {
       guard manager.authorizationStatus != .notDetermined else { return }
       let waiting = authorizing
-      authorizing = []
-      waiting.forEach { $0.resume(returning: authorization) }
+      authorizing.removeAll()
+      waiting.values.forEach { $0.resume(returning: authorization) }
     }
   }
 
@@ -46,6 +65,11 @@ final class DeviceLocation: NSObject, LocationApi, CLLocationManagerDelegate {
   }
 
   func lastKnown() throws -> LocationFix? {
+    if Thread.isMainThread { return cachedFix() }
+    return DispatchQueue.main.sync { cachedFix() }
+  }
+
+  private func cachedFix() -> LocationFix? {
     guard authorization == .granted,
       let location = manager.location,
       location.horizontalAccuracy >= 0
@@ -67,7 +91,7 @@ final class DeviceLocation: NSObject, LocationApi, CLLocationManagerDelegate {
       }
       waiters[id] = Waiter(precise: precise, continuation: continuation, deadline: deadline)
       updateAccuracy()
-      DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(timeoutMillis)), execute: deadline)
+      DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(max(1, Int(timeoutMillis))), execute: deadline)
       if first { manager.startUpdatingLocation() }
     }
     return location.map(Self.fix)
@@ -80,9 +104,13 @@ final class DeviceLocation: NSObject, LocationApi, CLLocationManagerDelegate {
       guard !waiters.isEmpty, !locations.isEmpty else { return }
       candidates.append(contentsOf: locations)
       let now = Date()
-      let fresh = locations.filter { now.timeIntervalSince($0.timestamp) <= Self.freshSeconds }
-      let ordinary = Self.best(fresh)
-      let precise = Self.best(fresh.filter { $0.horizontalAccuracy > 0 && $0.horizontalAccuracy <= Self.preciseMeters })
+      let ordinary = Self.best(locations.filter {
+        now.timeIntervalSince($0.timestamp) <= Self.ordinaryFreshSeconds
+      })
+      let precise = Self.best(locations.filter {
+        now.timeIntervalSince($0.timestamp) <= Self.preciseFreshSeconds
+          && $0.horizontalAccuracy > 0 && $0.horizontalAccuracy <= Self.preciseMeters
+      })
       for (id, waiter) in waiters {
         let needsPrecision = waiter.precise && manager.accuracyAuthorization != .reducedAccuracy
         if let fix = needsPrecision ? precise : ordinary { finish(id, with: fix) }
@@ -127,7 +155,10 @@ final class DeviceLocation: NSObject, LocationApi, CLLocationManagerDelegate {
 
   private var authorization: LocationAuthorization {
     switch manager.authorizationStatus {
-    case .authorizedAlways, .authorizedWhenInUse: return .granted
+    case .authorizedAlways: return .granted
+    #if os(iOS)
+    case .authorizedWhenInUse: return .granted
+    #endif
     case .notDetermined: return .denied
     // iOS never prompts twice; only Settings can change a denial.
     default: return .deniedForever

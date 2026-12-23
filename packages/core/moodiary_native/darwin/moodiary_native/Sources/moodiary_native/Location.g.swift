@@ -37,7 +37,7 @@ private func wrapError(_ error: Any) -> [Any?] {
   ]
 }
 
-enum ImageTransferPigeonInternal {
+enum LocationPigeonInternal {
   static func isNullish(_ value: Any?) -> Bool {
     guard let innerValue = value else {
       return true
@@ -166,66 +166,82 @@ private func nilOrValue<T>(_ value: Any?) -> T? {
 }
 
 
+enum LocationAuthorization: Int, CaseIterable {
+  case granted = 0
+  case denied = 1
+  case deniedForever = 2
+}
+
 /// Generated class from Pigeon that represents data sent in messages.
-struct TransferredImage: Hashable, CustomStringConvertible {
-  var bytes: FlutterStandardTypedData
-  var mime: String
-  var name: String
+struct LocationFix: Hashable, CustomStringConvertible {
+  var latitude: Double
+  var longitude: Double
+  /// How long ago the fix was taken, as the platform reports it.
+  var ageMillis: Int64
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
-  static func fromList(_ pigeonVar_list: [Any?]) -> TransferredImage? {
-    let bytes = pigeonVar_list[0] as! FlutterStandardTypedData
-    let mime = pigeonVar_list[1] as! String
-    let name = pigeonVar_list[2] as! String
+  static func fromList(_ pigeonVar_list: [Any?]) -> LocationFix? {
+    let latitude = pigeonVar_list[0] as! Double
+    let longitude = pigeonVar_list[1] as! Double
+    let ageMillis = pigeonVar_list[2] as! Int64
 
-    return TransferredImage(
-      bytes: bytes,
-      mime: mime,
-      name: name
+    return LocationFix(
+      latitude: latitude,
+      longitude: longitude,
+      ageMillis: ageMillis
     )
   }
   func toList() -> [Any?] {
     return [
-      bytes,
-      mime,
-      name,
+      latitude,
+      longitude,
+      ageMillis,
     ]
   }
-  static func == (lhs: TransferredImage, rhs: TransferredImage) -> Bool {
+  static func == (lhs: LocationFix, rhs: LocationFix) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return ImageTransferPigeonInternal.deepEquals(lhs.bytes, rhs.bytes) && ImageTransferPigeonInternal.deepEquals(lhs.mime, rhs.mime) && ImageTransferPigeonInternal.deepEquals(lhs.name, rhs.name)
+    return LocationPigeonInternal.deepEquals(lhs.latitude, rhs.latitude) && LocationPigeonInternal.deepEquals(lhs.longitude, rhs.longitude) && LocationPigeonInternal.deepEquals(lhs.ageMillis, rhs.ageMillis)
   }
 
   func hash(into hasher: inout Hasher) {
-    hasher.combine("TransferredImage")
-    ImageTransferPigeonInternal.deepHash(value: bytes, hasher: &hasher)
-    ImageTransferPigeonInternal.deepHash(value: mime, hasher: &hasher)
-    ImageTransferPigeonInternal.deepHash(value: name, hasher: &hasher)
+    hasher.combine("LocationFix")
+    LocationPigeonInternal.deepHash(value: latitude, hasher: &hasher)
+    LocationPigeonInternal.deepHash(value: longitude, hasher: &hasher)
+    LocationPigeonInternal.deepHash(value: ageMillis, hasher: &hasher)
   }
 
   public var description: String {
-    return "TransferredImage(bytes: \(String(describing: bytes)), mime: \(String(describing: mime)), name: \(String(describing: name)))"
+    return "LocationFix(latitude: \(String(describing: latitude)), longitude: \(String(describing: longitude)), ageMillis: \(String(describing: ageMillis)))"
   }
 }
 
-private class ImageTransferPigeonCodecReader: FlutterStandardReader {
+private class LocationPigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
     case 129:
-      return TransferredImage.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return LocationAuthorization(rawValue: enumResultAsInt)
+      }
+      return nil
+    case 130:
+      return LocationFix.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
   }
 }
 
-private class ImageTransferPigeonCodecWriter: FlutterStandardWriter {
+private class LocationPigeonCodecWriter: FlutterStandardWriter {
   override func writeValue(_ value: Any) {
-    if let value = value as? TransferredImage {
+    if let value = value as? LocationAuthorization {
       super.writeByte(129)
+      super.writeValue(value.rawValue)
+    } else if let value = value as? LocationFix {
+      super.writeByte(130)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -233,41 +249,45 @@ private class ImageTransferPigeonCodecWriter: FlutterStandardWriter {
   }
 }
 
-private class ImageTransferPigeonCodecReaderWriter: FlutterStandardReaderWriter {
+private class LocationPigeonCodecReaderWriter: FlutterStandardReaderWriter {
   override func reader(with data: Data) -> FlutterStandardReader {
-    return ImageTransferPigeonCodecReader(data: data)
+    return LocationPigeonCodecReader(data: data)
   }
 
   override func writer(with data: NSMutableData) -> FlutterStandardWriter {
-    return ImageTransferPigeonCodecWriter(data: data)
+    return LocationPigeonCodecWriter(data: data)
   }
 }
 
-class ImageTransferPigeonCodec: FlutterStandardMessageCodec, @unchecked Sendable {
-  static let shared = ImageTransferPigeonCodec(readerWriter: ImageTransferPigeonCodecReaderWriter())
+class LocationPigeonCodec: FlutterStandardMessageCodec, @unchecked Sendable {
+  static let shared = LocationPigeonCodec(readerWriter: LocationPigeonCodecReaderWriter())
 }
 
 
 /// Generated protocol from Pigeon that represents a handler of messages from Flutter.
-protocol ImageTransferApi {
-  func readContentUri(uri: String) async throws -> FlutterStandardTypedData?
-  func readClipboardImage() async throws -> TransferredImage?
+protocol LocationApi {
+  /// Prompts only when the user has not decided yet.
+  func requestPermission() async throws -> LocationAuthorization
+  func isServiceEnabled() async throws -> Bool
+  func lastKnown() throws -> LocationFix?
+  /// A fresh fix, or the best available one at the deadline. [precise] targets
+  /// 100 meters.
+  func current(precise: Bool, timeoutMillis: Int64) async throws -> LocationFix?
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
-class ImageTransferApiSetup {
-  static var codec: FlutterStandardMessageCodec { ImageTransferPigeonCodec.shared }
-  /// Sets up an instance of `ImageTransferApi` to handle messages through the `binaryMessenger`.
-  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: ImageTransferApi?, messageChannelSuffix: String = "") {
+class LocationApiSetup {
+  static var codec: FlutterStandardMessageCodec { LocationPigeonCodec.shared }
+  /// Sets up an instance of `LocationApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: LocationApi?, messageChannelSuffix: String = "") {
     let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
-    let readContentUriChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.ImageTransferApi.readContentUri\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    /// Prompts only when the user has not decided yet.
+    let requestPermissionChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.LocationApi.requestPermission\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
-      readContentUriChannel.setMessageHandler { message, reply in
-        let args = message as! [Any?]
-        let uriArg = args[0] as! String
+      requestPermissionChannel.setMessageHandler { _, reply in
         Task { @MainActor in
           do {
-            let result = try await api.readContentUri(uri: uriArg)
+            let result = try await api.requestPermission()
             reply(wrapResult(result))
           } catch {
             reply(wrapError(error))
@@ -275,14 +295,14 @@ class ImageTransferApiSetup {
         }
       }
     } else {
-      readContentUriChannel.setMessageHandler(nil)
+      requestPermissionChannel.setMessageHandler(nil)
     }
-    let readClipboardImageChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.ImageTransferApi.readClipboardImage\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    let isServiceEnabledChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.LocationApi.isServiceEnabled\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
-      readClipboardImageChannel.setMessageHandler { _, reply in
+      isServiceEnabledChannel.setMessageHandler { _, reply in
         Task { @MainActor in
           do {
-            let result = try await api.readClipboardImage()
+            let result = try await api.isServiceEnabled()
             reply(wrapResult(result))
           } catch {
             reply(wrapError(error))
@@ -290,7 +310,40 @@ class ImageTransferApiSetup {
         }
       }
     } else {
-      readClipboardImageChannel.setMessageHandler(nil)
+      isServiceEnabledChannel.setMessageHandler(nil)
+    }
+    let lastKnownChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.LocationApi.lastKnown\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      lastKnownChannel.setMessageHandler { _, reply in
+        do {
+          let result = try api.lastKnown()
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      lastKnownChannel.setMessageHandler(nil)
+    }
+    /// A fresh fix, or the best available one at the deadline. [precise] targets
+    /// 100 meters.
+    let currentChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.LocationApi.current\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      currentChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let preciseArg = args[0] as! Bool
+        let timeoutMillisArg = args[1] as! Int64
+        Task { @MainActor in
+          do {
+            let result = try await api.current(precise: preciseArg, timeoutMillis: timeoutMillisArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      currentChannel.setMessageHandler(nil)
     }
   }
 }

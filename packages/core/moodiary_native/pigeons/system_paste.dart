@@ -4,7 +4,8 @@ import 'package:pigeon/pigeon.dart';
   PigeonOptions(
     dartOut: 'lib/src/system_paste.g.dart',
     dartPackageName: 'moodiary_native',
-    swiftOut: 'ios/moodiary_native/Sources/moodiary_native/SystemPaste.g.swift',
+    swiftOut:
+        'darwin/moodiary_native/Sources/moodiary_native/SystemPaste.g.swift',
     swiftOptions: SwiftOptions(includeErrorClass: false),
   ),
 )

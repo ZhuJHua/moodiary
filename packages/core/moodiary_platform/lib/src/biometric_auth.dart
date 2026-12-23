@@ -50,7 +50,8 @@ class BiometricAuth {
 
   static Future<bool> canCheckBiometrics() async {
     try {
-      return await _authentication.canCheckBiometrics;
+      return await _authentication.canCheckBiometrics &&
+          await _authentication.isDeviceSupported();
     } catch (_) {
       return false;
     }

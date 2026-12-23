@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:moodiary_native/moodiary_native.dart';
 
 enum LocationFailure {
@@ -23,7 +24,11 @@ abstract final class LocationService {
 
   static const Duration _fixTimeout = Duration(seconds: 20);
 
-  static final LocationApi _api = LocationApi();
+  static LocationApi _api = LocationApi();
+
+  @visibleForTesting
+  static void setApiForTesting([LocationApi? api]) =>
+      _api = api ?? LocationApi();
 
   static Future<LocationResult> current({bool precise = false}) async {
     try {

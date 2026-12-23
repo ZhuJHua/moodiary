@@ -9,7 +9,7 @@ import 'package:pigeon/pigeon.dart';
       package: 'cn.yooss.moodiary_native',
       includeErrorClass: false,
     ),
-    swiftOut: 'ios/moodiary_native/Sources/moodiary_native/Location.g.swift',
+    swiftOut: 'darwin/moodiary_native/Sources/moodiary_native/Location.g.swift',
     swiftOptions: SwiftOptions(includeErrorClass: false),
   ),
 )
@@ -39,8 +39,8 @@ abstract class LocationApi {
 
   LocationFix? lastKnown();
 
-  /// Returns a fresh fix, targeting 100 meters when [precise] is requested.
-  /// At the deadline or once sources are exhausted, returns the best available fix.
+  /// A fresh fix, or the best available one at the deadline. [precise] targets
+  /// 100 meters.
   @async
   LocationFix? current(bool precise, int timeoutMillis);
 }

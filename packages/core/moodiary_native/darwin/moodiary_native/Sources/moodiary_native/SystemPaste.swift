@@ -1,10 +1,10 @@
+#if os(iOS)
 import Flutter
 import ObjectiveC
 import UIKit
 
-// Flutter's input view pastes only plain text and hides Paste for images.
-// Reading the clipboard after the system's Paste needs no permission prompt, so
-// the editor takes the action over while it has focus.
+// Flutter's input view hides Paste for images. Reading the clipboard after the
+// system's own Paste needs no permission prompt.
 final class SystemPaste: SystemPasteApi {
   private static weak var current: SystemPaste?
   private static let install: Void = {
@@ -68,3 +68,4 @@ final class SystemPaste: SystemPasteApi {
     method_setImplementation(method, imp_implementationWithBlock(replacement))
   }
 }
+#endif

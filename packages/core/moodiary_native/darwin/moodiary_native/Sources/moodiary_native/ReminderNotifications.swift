@@ -1,4 +1,8 @@
+#if os(iOS)
 import Flutter
+#elseif os(macOS)
+import FlutterMacOS
+#endif
 import UserNotifications
 
 final class ReminderNotifications: ReminderNotificationsApi {

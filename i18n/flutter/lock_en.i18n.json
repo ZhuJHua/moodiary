@@ -30,5 +30,17 @@
   "actionDataExport": "Export data",
   "actionBiometricEnable": "Turn on biometrics",
   "actionLanSend": "LAN send",
-  "actionSyncConfig": "Edit sync settings"
+  "actionSyncConfig": "Edit sync settings",
+  "idleLock": "Lock after inactivity",
+  "idleMinutes": "{count} min",
+  "sectionAppLock": "App Lock",
+  "enableTitle": "Enable app lock",
+  "changePasscodeShort": "Change passcode",
+  "pinSubtitle": "4-digit numeric passcode",
+  "touchIdTitle": "Unlock with Touch ID",
+  "onSleepTitle": "Lock on system sleep or screen lock",
+  "lockedTitle": "Moodiary is locked",
+  "reasonIdle": "Locked after {minutes} min of inactivity. Enter passcode to continue.",
+  "reasonLaunch": "Enter passcode to continue",
+  "setupAction": "Set up app lock"
 }

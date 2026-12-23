@@ -11,5 +11,9 @@
   "a11yUnselect": "Deselect",
   "capture": "Camera",
   "record": "Record",
-  "captureFailed": "Capture failed"
+  "captureFailed": "Capture failed",
+  "imagesSkipped(plural, param=count)": {
+    "one": "Selection limit reached. Skipped {count} image.",
+    "other": "Selection limit reached. Skipped {count} images."
+  }
 }

@@ -1,5 +1,5 @@
 {
-  "ok": "确认",
+  "ok": "确定",
   "openFailed": "没有可以打开它的应用",
   "weatherSunny": "晴",
   "weatherCloudy": "多云",
@@ -50,5 +50,13 @@
   "moodOkay": "一般",
   "moodGood": "不错",
   "moodGreat": "很棒",
-  "moodUnset": "未记录"
+  "moodUnset": "未记录",
+  "details": "详情",
+  "detailsPane": "详情栏",
+  "date": "日期",
+  "selectAll": "全选",
+  "done": "完成",
+  "clear": "清除",
+  "reset": "重置",
+  "dropMore": "+{count} 个文件"
 }

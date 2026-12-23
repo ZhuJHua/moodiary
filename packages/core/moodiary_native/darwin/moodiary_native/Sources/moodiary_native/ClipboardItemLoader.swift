@@ -1,7 +1,6 @@
 import Foundation
 
-// UIPasteboard may vend promised items (Photos, Safari) whose synchronous
-// representation is nil. Keep the provider alive until its data is delivered.
+// Promised items (Photos, Safari) load asynchronously: retain the provider.
 enum ClipboardItemLoader {
   static func load(_ provider: NSItemProvider, type: String) async throws -> Data? {
     try await withCheckedThrowingContinuation { continuation in

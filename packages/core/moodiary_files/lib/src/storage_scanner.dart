@@ -8,7 +8,6 @@ import 'package:path/path.dart' as p;
 import 'app_files.dart';
 import 'media_type.dart';
 
-/// Physical areas, independent of diary/domain models.
 enum StorageArea {
   model,
   database,
@@ -196,8 +195,7 @@ class StorageReport {
   bool get complete => done.length == StorageArea.values.length;
   bool finished(StorageCleanupKind kind) => done.containsAll(kind.areas);
 
-  /// This report as it will look once [kinds] are deleted: their candidates
-  /// are dropped and their bytes taken out of the areas they lived in.
+  /// This report as it will look once [kinds] are deleted.
   StorageReport without(Set<StorageCleanupKind> kinds) {
     final remaining = {...bytes};
     for (final kind in kinds) {
@@ -224,7 +222,6 @@ class StorageScanner {
   final String supportPath;
   final String cachePath;
 
-  /// Observes the delta payload arriving from the worker, before accumulation.
   @visibleForTesting
   final void Function(StorageReport)? onWorkerReport;
 
