@@ -584,6 +584,50 @@ void main() {
     },
   );
 
+  testWidgets('macOS candidate navigation replaces all marked text', (
+    tester,
+  ) async {
+    final ime = FakeIme(tester), c = document('');
+    await mount(tester, c);
+    // Marked text with its selected clause, as sent by the Zhuyin IME.
+    for (final (marked, start, end) in [
+      ('你好', 2, 2),
+      ('你好', 0, 1),
+      ('妳好', 0, 1),
+      ('👋好', 0, 2),
+      ('🙋好', 0, 2),
+      ('你好', 0, 1),
+      ('你好', 1, 1),
+    ]) {
+      final old = ime.value;
+      final composing = old.composing.isValid
+          ? old.composing
+          : const TextRange.collapsed(1);
+      final reported = old.selection.isCollapsed ? composing : old.selection;
+      ime.value = TextEditingValue(
+        text: old.text.replaceRange(composing.start, composing.end, marked),
+        selection: TextSelection(baseOffset: 1 + start, extentOffset: 1 + end),
+        composing: TextRange(start: 1, end: 1 + marked.length),
+      );
+      await ime.message('TextInputClient.updateEditingStateWithDeltas', {
+        'deltas': [
+          {
+            'oldText': old.text,
+            'deltaText': marked,
+            'deltaStart': reported.start,
+            'deltaEnd': reported.end,
+            'selectionBase': 1 + start,
+            'selectionExtent': 1 + end,
+            'composingBase': 1,
+            'composingExtent': 1 + marked.length,
+          },
+        ],
+      });
+      expect(c.state.doc.textContent, marked);
+      expect(c.state.selection, ft.TextSelection(1 + start, 1 + end));
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+
   testWidgets('toolbar interruption invalidates previous composing marks', (
     tester,
   ) async {
