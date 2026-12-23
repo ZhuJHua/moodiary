@@ -29,9 +29,7 @@ class MAppBar extends StatelessWidget implements PreferredSizeWidget {
   static double toolbarHeightOf(BuildContext context) =>
       context.theme.density.mode == .pointer ? _pointerHeight : _touchHeight;
 
-  /// Upper bound across density modes; the rendered height is
-  /// [toolbarHeightOf] (56 in touch, 48 in pointer) and [MScaffold] measures
-  /// the laid-out bar rather than tightening it to [preferredSize].
+  /// Upper bound; [MScaffold] measures the bar that was laid out.
   @override
   Size get preferredSize => const Size.fromHeight(_touchHeight);
 
@@ -57,8 +55,7 @@ class MAppBar extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  /// Bar icons are primary content: text color at the large icon size. The
-  /// title slot keeps its own icons (a search field's are secondary).
+  /// Bar icons are primary content; the title slot keeps its own.
   static Widget _icons(MuiThemeData theme, Widget child) => IconTheme.merge(
     data: IconThemeData(color: theme.colors.text, size: theme.density.iconLg),
     child: MIconButtonScope(

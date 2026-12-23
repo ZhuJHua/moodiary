@@ -1,14 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-/// `Bearer` plus one token, tolerating extra spaces and any letter case of the
-/// scheme (HTTP auth schemes are case insensitive).
+/// HTTP auth schemes are case insensitive.
 final RegExp _bearerPattern = RegExp(r'^Bearer +(\S+)$', caseSensitive: false);
 
-/// Compares two strings without returning early on the first mismatch.
-///
-/// The lengths still leak, the contents do not; that is the usual trade-off for
-/// a shared secret of fixed length.
+/// Constant-time for equal lengths; only the length leaks.
 bool constantTimeEquals(String a, String b) {
   final aBytes = utf8.encode(a);
   final bBytes = utf8.encode(b);
@@ -22,9 +18,7 @@ bool constantTimeEquals(String a, String b) {
   return difference == 0;
 }
 
-/// `true` when [request] carries exactly one `Authorization: Bearer <expected>`
-/// header. An empty [expected] token rejects everything: a transport that was
-/// given no secret must stay closed.
+/// Requires exactly one matching header. An empty [expected] rejects all.
 bool hasValidBearerToken(HttpRequest request, String expected) {
   if (expected.isEmpty) return false;
   final values = request.headers[HttpHeaders.authorizationHeader];

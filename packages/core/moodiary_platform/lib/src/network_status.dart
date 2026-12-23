@@ -1,9 +1,34 @@
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:network_info_plus/network_info_plus.dart';
 
 class NetworkStatus {
+  static const _virtualPrefixes = [
+    'utun',
+    'tun',
+    'tap',
+    'ppp',
+    'ipsec',
+    'wg',
+    'tailscale',
+  ];
+
+  @visibleForTesting
+  static bool isUsableLanIPv4(String ip, {String interfaceName = ''}) {
+    final lower = interfaceName.toLowerCase();
+    if (_virtualPrefixes.any(lower.startsWith)) return false;
+    final octets = [for (final part in ip.split('.')) ?int.tryParse(part)];
+    if (octets.length != 4 || octets.any((o) => o < 0 || o > 255)) return false;
+    final [a, b, _, _] = octets;
+    if (a == 0 || a == 127) return false;
+    // Link-local 169.254.0.0/16 and RFC 2544 / proxy fake-IP 198.18.0.0/15.
+    if (a == 169 && b == 254) return false;
+    if (a == 198 && (b == 18 || b == 19)) return false;
+    return true;
+  }
+
   static Stream<List<ConnectivityResult>> get changes =>
       Connectivity().onConnectivityChanged;
 
@@ -23,9 +48,13 @@ class NetworkStatus {
 
   static Future<List<String>> getLocalIPv4s() async {
     final interfaces = await NetworkInterface.list(type: .IPv4);
+    final seen = <String>{};
     return [
       for (final interface in interfaces)
-        for (final address in interface.addresses) address.address,
+        for (final address in interface.addresses)
+          if (isUsableLanIPv4(address.address, interfaceName: interface.name) &&
+              seen.add(address.address))
+            address.address,
     ];
   }
 
@@ -36,7 +65,7 @@ class NetworkStatus {
       return null;
     }
     if (connectivityResult.contains(ConnectivityResult.wifi)) {
-      // Android 13+ 权限拦截，getWifiIP() 会返回 null
+      // Android 13+ returns null from getWifiIP() without the permission.
       final ip = await NetworkInfo().getWifiIP();
       if (ip != null && ip.isNotEmpty) return ip;
     }

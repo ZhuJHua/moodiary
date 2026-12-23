@@ -5,7 +5,7 @@ abstract final class FastImageRuntime {
   static String? _thumbDir;
   static void Function(String message) _log = (_) {};
 
-  // 顺序依赖：先 init() 装载原生库，configure() 之后才能用 FastImageDerivatives / FastImage
+  // init() loads the library; configure() must follow before any use.
   static Future<void> init() => FastImageLib.init();
 
   static void configure({

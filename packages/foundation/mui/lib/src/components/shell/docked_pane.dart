@@ -62,8 +62,8 @@ class MDockedPane extends StatefulWidget {
   final ValueChanged<double>? onWidthChanged;
   final ValueChanged<bool>? onFitsChanged;
 
-  /// When provided, an expanded pane that cannot dock floats over [child].
-  /// Set [collapsed] to true in this callback to dismiss on Escape or scrim tap.
+  /// When set, a pane that can't dock floats over [child]. Set [collapsed] to
+  /// true here.
   final VoidCallback? onOverlayDismiss;
   final bool overlayOnly;
 

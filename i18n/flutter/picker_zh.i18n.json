@@ -11,5 +11,8 @@
   "a11yUnselect": "取消选择",
   "capture": "拍摄",
   "record": "录像",
-  "captureFailed": "拍摄失败"
+  "captureFailed": "拍摄失败",
+  "imagesSkipped(plural, param=count)": {
+    "other": "已达到选择上限，跳过了 {count} 张图片。"
+  }
 }

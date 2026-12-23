@@ -1,6 +1,5 @@
 import 'package:mui/mui.dart';
 
-/// Category colors in storage display order.
 abstract final class StoragePalette {
   static const _light = [
     Color(0xffc27428),

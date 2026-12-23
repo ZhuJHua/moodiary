@@ -65,8 +65,7 @@ class Toast {
   BuildContext? get _context {
     final context =
         _hosts.lastOrNull?.widget.navigatorKey.currentState?.overlay?.context;
-    // Without a mounted MToastHost (tests, helper trees) a toast is a no-op;
-    // log it so a missing host shows up.
+    // A no-op without a mounted MToastHost; log it so a missing host shows up.
     if (context == null) {
       debugPrint('toast ignored: no MToastHost with a mounted root Navigator.');
     }

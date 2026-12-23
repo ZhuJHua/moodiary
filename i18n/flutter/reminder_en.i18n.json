@@ -38,8 +38,24 @@
   "everyDay": "Every day",
   "workdays": "Weekdays",
   "weekend": "Weekends",
-  "weekdays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-  "weekdayShort": ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+  "weekdays": [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday"
+  ],
+  "weekdayShort": [
+    "Mo",
+    "Tu",
+    "We",
+    "Th",
+    "Fr",
+    "Sa",
+    "Su"
+  ],
   "daySeparator": ", ",
   "notifications": "Notifications",
   "tapAction": "When tapped",
@@ -60,5 +76,10 @@
   "continueAction": "Continue",
   "settingsMessage": "Turn on notifications in system settings.",
   "openSettings": "Open settings",
-  "failed": "Something went wrong. Try again."
+  "failed": "Something went wrong. Try again.",
+  "sectionTitle": "Reminders",
+  "enabledTimes": "Active reminders · {count}",
+  "noTimes": "No reminder times set",
+  "testNow": "Send",
+  "timeLabel": "Time"
 }

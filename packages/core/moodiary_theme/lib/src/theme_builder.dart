@@ -21,9 +21,7 @@ class BuiltTheme {
   final MuiFontConfig fontConfig;
   final ({String family, String path})? editorFont;
 
-  /// Neutral monochrome ([MuiAccent.gray]) touch-density theme used for
-  /// exported share cards and documents so exports stay independent of the
-  /// user's UI accent and device density.
+  /// Theme for exports, independent of the user's accent and density.
   MuiThemeData exportTheme(Brightness brightness) => buildMuiTheme(
     brightness: brightness,
     font: fontConfig,

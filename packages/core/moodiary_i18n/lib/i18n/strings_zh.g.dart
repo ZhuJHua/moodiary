@@ -39,6 +39,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$app$zh app = Translations$app$zh.internal(_root);
 	late final Translations$assistant$zh assistant = Translations$assistant$zh.internal(_root);
 	late final Translations$common$zh common = Translations$common$zh.internal(_root);
+	late final Translations$desktop$zh desktop = Translations$desktop$zh.internal(_root);
 	late final Translations$diary$zh diary = Translations$diary$zh.internal(_root);
 	late final Translations$editor$zh editor = Translations$editor$zh.internal(_root);
 	late final Translations$export$zh export = Translations$export$zh.internal(_root);
@@ -373,6 +374,9 @@ class Translations$app$zh {
 	/// zh: '需先配置和风天气'
 	String get qweatherRequired => '需先配置和风天气';
 
+	/// zh: '去配置'
+	String get qweatherSetup => '去配置';
+
 	/// zh: '在此填入您自有的第三方服务凭证，启用 AI 助手、天气与地图等能力。所有凭证仅保存在本机。'
 	String get servicesIntro => '在此填入您自有的第三方服务凭证，启用 AI 助手、天气与地图等能力。所有凭证仅保存在本机。';
 
@@ -426,6 +430,12 @@ class Translations$app$zh {
 
 	/// zh: '下载中 {percent}%'
 	String semanticDownloading({required Object percent}) => '下载中 ${percent}%';
+
+	/// zh: '取消下载'
+	String get semanticCancelDownload => '取消下载';
+
+	/// zh: '下载中 {percent}% · {received} / {total} MB'
+	String semanticDownloadProgress({required Object percent, required Object received, required Object total}) => '下载中 ${percent}% · ${received} / ${total} MB';
 
 	/// zh: '校验模型中…'
 	String get semanticVerifying => '校验模型中…';
@@ -822,6 +832,117 @@ class Translations$app$zh {
 
 	/// zh: '去开启'
 	String get mcpKeepAliveNotificationsTurnOn => '去开启';
+
+	/// zh: '偏好'
+	String get sectionPreferences => '偏好';
+
+	/// zh: '智能与服务'
+	String get sectionSmartServices => '智能与服务';
+
+	/// zh: '外观'
+	String get settingsAppearance => '外观';
+
+	/// zh: '日记与编辑器'
+	String get settingsDiaryAndEditor => '日记与编辑器';
+
+	/// zh: '隐私与锁定'
+	String get settingsPrivacyAndLock => '隐私与锁定';
+
+	/// zh: '同步与备份'
+	String get settingsSyncAndBackup => '同步与备份';
+
+	/// zh: '应用语言'
+	String get appLanguage => '应用语言';
+
+	/// zh: '系统默认'
+	String get fontSystemDefault => '系统默认';
+
+	/// zh: '黄水塘里游着白鸭， 高粱梗油青的刚高过头， 这跳动的心怎样安插， 田里一窄条路，八月里这忧愁？ 天是关注的，水是静止的， 只有风吹过田埂，带来一点凉意。'
+	String get fontSample => '黄水塘里游着白鸭，\n高粱梗油青的刚高过头，\n这跳动的心怎样安插，\n田里一窄条路，八月里这忧愁？\n天是关注的，水是静止的，\n只有风吹过田埂，带来一点凉意。';
+
+	/// zh: '预设配色'
+	String get accentPresets => '预设配色';
+
+	/// zh: '项目与法律信息'
+	String get aboutLegal => '项目与法律信息';
+
+	/// zh: '版本 {value}'
+	String aboutVersion({required Object value}) => '版本 ${value}';
+
+	/// zh: '搜索组件名称（共 {count} 项）'
+	String licenseSearchPackages({required Object count}) => '搜索组件名称（共 ${count} 项）';
+
+	/// zh: '{count} 份许可'
+	String licenseCount({required Object count}) => '${count} 份许可';
+
+	/// zh: '第 {index} / {total} 份'
+	String licenseIndex({required Object index, required Object total}) => '第 ${index} / ${total} 份';
+
+	/// zh: '复制全文'
+	String get licenseCopyAll => '复制全文';
+
+	/// zh: 'Moodiary 是遵循 GNU Affero General Public License v3.0 许可的自由软件。以下为本应用包含的开源 Dart、Rust 与 JavaScript 组件许可信息。'
+	String get licenseIntro => 'Moodiary 是遵循 GNU Affero General Public License v3.0 许可的自由软件。以下为本应用包含的开源 Dart、Rust 与 JavaScript 组件许可信息。';
+
+	/// zh: '重建'
+	String get semanticRebuildAction => '重建';
+
+	/// zh: '和风天气 API Key'
+	String get servicesQweatherKeyTitle => '和风天气 API Key';
+
+	/// zh: '用于为日记自动记录当日天气，密钥仅保存在本机钥匙串中'
+	String get servicesQweatherKeyHint => '用于为日记自动记录当日天气，密钥仅保存在本机钥匙串中';
+
+	/// zh: 'API Host'
+	String get servicesApiHost => 'API Host';
+
+	/// zh: '全部推理与索引均在本机完成，日记内容不会上传'
+	String get semanticModelPrivacy => '全部推理与索引均在本机完成，日记内容不会上传';
+
+	/// zh: '下载中 · {received} / {total} MB'
+	String semanticDownloadBytes({required Object received, required Object total}) => '下载中 · ${received} / ${total} MB';
+
+	/// zh: '关闭弹窗后下载将在后台继续'
+	String get semanticBackgroundDownload => '关闭弹窗后下载将在后台继续';
+
+	/// zh: '服务'
+	String get mcpService => '服务';
+
+	/// zh: '启用 MCP 服务'
+	String get mcpEnable => '启用 MCP 服务';
+
+	/// zh: '本机地址'
+	String get mcpLocalAddress => '本机地址';
+
+	/// zh: '局域网地址'
+	String get mcpLanAddress => '局域网地址';
+
+	/// zh: '客户端配置'
+	String get mcpClientConfig => '客户端配置';
+
+	/// zh: '包含 URL 与 Bearer 令牌，用于 Claude Desktop / Cursor'
+	String get mcpConfigHint => '包含 URL 与 Bearer 令牌，用于 Claude Desktop / Cursor';
+
+	/// zh: '开启服务后即可从 Claude Desktop / Cursor 连接本机日记库'
+	String get mcpOffHint => '开启服务后即可从 Claude Desktop / Cursor 连接本机日记库';
+
+	/// zh: '复制配置'
+	String get mcpCopyConfigShort => '复制配置';
+
+	/// zh: '仅在可信网络中开启'
+	String get mcpLanHint => '仅在可信网络中开启';
+
+	/// zh: '{port}（冲突）'
+	String mcpPortConflict({required Object port}) => '${port}（冲突）';
+
+	/// zh: '端口 {port} 已被占用，请在下方更换端口后重试'
+	String mcpPortHint({required Object port}) => '端口 ${port} 已被占用，请在下方更换端口后重试';
+
+	/// zh: '请将其作为 HTTP Header 中的 Authorization: Bearer 令牌使用。重新生成后旧令牌将立即失效。'
+	String get mcpTokenHint => '请将其作为 HTTP Header 中的 Authorization: Bearer 令牌使用。重新生成后旧令牌将立即失效。';
+
+	/// zh: '常规'
+	String get sectionGeneral => '常规';
 }
 
 // Path: assistant
@@ -831,6 +952,42 @@ class Translations$assistant$zh {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// zh: '对话'
+	String get chats => '对话';
+
+	/// zh: '切换对话列表'
+	String get toggleChats => '切换对话列表';
+
+	/// zh: '重命名对话'
+	String get renameChat => '重命名对话';
+
+	/// zh: '删除对话'
+	String get deleteChat => '删除对话';
+
+	/// zh: '待确认'
+	String get pendingApproval => '待确认';
+
+	/// zh: 'Enter 发送 · ⇧Enter 换行'
+	String get sendHint => 'Enter 发送 · ⇧Enter 换行';
+
+	/// zh: '在设置中添加第三方模型供应商并填写 API Key 后，即可让助手检索、整理和回顾你的本地日记。'
+	String get connectHint => '在设置中添加第三方模型供应商并填写 API Key 后，即可让助手检索、整理和回顾你的本地日记。';
+
+	/// zh: 'API Key 仅保存在本机安全存储，不会上传至 Moodiary 服务器'
+	String get keyPrivacy => 'API Key 仅保存在本机安全存储，不会上传至 Moodiary 服务器';
+
+	/// zh: '切换对话并停止生成？'
+	String get stopAndSwitch => '切换对话并停止生成？';
+
+	/// zh: '将保留已生成的回复。'
+	String get partialReply => '将保留已生成的回复。';
+
+	/// zh: '放弃当前草稿？'
+	String get discardDraft => '放弃当前草稿？';
+
+	/// zh: '切换对话会清空尚未发送的内容。'
+	String get discardHint => '切换对话会清空尚未发送的内容。';
 
 	/// zh: '智能助手'
 	String get settingFunctionAIAssistant => '智能助手';
@@ -1047,6 +1204,12 @@ class Translations$assistant$zh {
 
 	/// zh: '助手记忆'
 	String get memoryTitle => '助手记忆';
+
+	/// zh: '已记住的内容'
+	String get savedMemories => '已记住的内容';
+
+	/// zh: '{count} 条'
+	String memoryCount({required Object count}) => '${count} 条';
 
 	/// zh: '开启后助手才会记住你告诉它的事，只存在这台设备上'
 	String get memoryTileSubtitle => '开启后助手才会记住你告诉它的事，只存在这台设备上';
@@ -1291,8 +1454,8 @@ class Translations$assistant$zh {
 	/// zh: '例如 DeepSeek / 本地 Ollama'
 	String get modelProviderNameHint => '例如 DeepSeek / 本地 Ollama';
 
-	/// zh: 'baseUrl'
-	String get modelProviderBaseUrl => 'baseUrl';
+	/// zh: '接口地址'
+	String get modelProviderBaseUrl => '接口地址';
 
 	/// zh: '留空使用该协议官方端点'
 	String get modelProviderBaseUrlHint => '留空使用该协议官方端点';
@@ -1620,6 +1783,39 @@ class Translations$assistant$zh {
 
 	/// zh: '已清空'
 	String get approvalCleared => '已清空';
+
+	/// zh: '内置工具'
+	String get builtInTools => '内置工具';
+
+	/// zh: '{count} 项'
+	String availableToolsCount({required Object count}) => '${count} 项';
+
+	/// zh: '拖拽或按 {key}↑↓ 排序'
+	String sortOrderHint({required Object key}) => '拖拽或按 ${key}↑↓ 排序';
+
+	/// zh: '已配置 {count} 个'
+	String providerCount({required Object count}) => '已配置 ${count} 个';
+
+	/// zh: '搜索记忆（共 {count} 条）'
+	String searchMemoryCount({required Object count}) => '搜索记忆（共 ${count} 条）';
+
+	/// zh: 'API Key 仅保存在本机钥匙串，不参与同步与导出。'
+	String get providerKeysHint => 'API Key 仅保存在本机钥匙串，不参与同步与导出。';
+
+	/// zh: '设为默认'
+	String get makeDefault => '设为默认';
+
+	/// zh: '预设目录'
+	String get presetCatalog => '预设目录';
+
+	/// zh: '说明内容仅保存在本机，发起新对话时作为系统提示发送给当前选用的模型供应商。'
+	String get notesPrivacy => '说明内容仅保存在本机，发起新对话时作为系统提示发送给当前选用的模型供应商。';
+
+	/// zh: '已修改 · 按 {key} 保存'
+	String saveChangesKey({required Object key}) => '已修改 · 按 ${key} 保存';
+
+	/// zh: '共 {count} 个可用模型'
+	String availableModelsCount({required Object count}) => '共 ${count} 个可用模型';
 }
 
 // Path: common
@@ -1630,8 +1826,8 @@ class Translations$common$zh {
 
 	// Translations
 
-	/// zh: '确认'
-	String get ok => '确认';
+	/// zh: '确定'
+	String get ok => '确定';
 
 	/// zh: '没有可以打开它的应用'
 	String get openFailed => '没有可以打开它的应用';
@@ -1785,6 +1981,213 @@ class Translations$common$zh {
 
 	/// zh: '未记录'
 	String get moodUnset => '未记录';
+
+	/// zh: '详情'
+	String get details => '详情';
+
+	/// zh: '详情栏'
+	String get detailsPane => '详情栏';
+
+	/// zh: '日期'
+	String get date => '日期';
+
+	/// zh: '全选'
+	String get selectAll => '全选';
+
+	/// zh: '完成'
+	String get done => '完成';
+
+	/// zh: '清除'
+	String get clear => '清除';
+
+	/// zh: '重置'
+	String get reset => '重置';
+
+	/// zh: '+{count} 个文件'
+	String dropMore({required Object count}) => '+${count} 个文件';
+}
+
+// Path: desktop
+class Translations$desktop$zh {
+	Translations$desktop$zh.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh: '快捷键一览'
+	String get shortcuts => '快捷键一览';
+
+	/// zh: '打开快捷键一览'
+	String get openShortcuts => '打开快捷键一览';
+
+	/// zh: '撤销刚删除的日记'
+	String get undoRecycle => '撤销刚删除的日记';
+
+	/// zh: '通用与窗口'
+	String get generalWindow => '通用与窗口';
+
+	/// zh: '导航与布局'
+	String get navigationLayout => '导航与布局';
+
+	/// zh: '日记与列表'
+	String get diaryList => '日记与列表';
+
+	/// zh: '编辑与格式'
+	String get editingFormat => '编辑与格式';
+
+	/// zh: '切换上一篇 / 下一篇'
+	String get previousNext => '切换上一篇 / 下一篇';
+
+	/// zh: '立即锁定'
+	String get lockNow => '立即锁定';
+
+	/// zh: '关闭窗口'
+	String get closeWindow => '关闭窗口';
+
+	/// zh: '页内查找'
+	String get findPage => '页内查找';
+
+	/// zh: '查找与替换'
+	String get findReplace => '查找与替换';
+
+	/// zh: '粘贴为纯文本'
+	String get pastePlain => '粘贴为纯文本';
+
+	/// zh: '搜索日记'
+	String get searchDiaries => '搜索日记';
+
+	/// zh: '显示'
+	String get viewMenu => '显示';
+
+	/// zh: '导出当前日记…'
+	String get exportCurrent => '导出当前日记…';
+
+	/// zh: '插入图片…'
+	String get insertImage => '插入图片…';
+
+	/// zh: '录制语音…'
+	String get recordAudio => '录制语音…';
+
+	/// zh: '插入双链…'
+	String get insertLink => '插入双链…';
+
+	/// zh: '添加标签…'
+	String get addTag => '添加标签…';
+
+	/// zh: '复制日记文本'
+	String get copyDiaryText => '复制日记文本';
+
+	/// zh: '设置心情与天气'
+	String get moodWeather => '设置心情与天气';
+
+	/// zh: '使用文档'
+	String get documentation => '使用文档';
+
+	/// zh: '在访达中显示数据目录'
+	String get showDataFinder => '在访达中显示数据目录';
+
+	/// zh: '源码仓库'
+	String get repository => '源码仓库';
+
+	/// zh: '反馈问题…'
+	String get feedback => '反馈问题…';
+
+	/// zh: '仍然退出'
+	String get quitAnyway => '仍然退出';
+
+	/// zh: '部分日记修改未能保存。现在退出将丢失这些修改。'
+	String get unsavedEdits => '部分日记修改未能保存。现在退出将丢失这些修改。';
+
+	/// zh: '整理'
+	String get organize => '整理';
+
+	/// zh: '切换侧边栏'
+	String get sidebar => '切换侧边栏';
+
+	/// zh: '切换列表栏'
+	String get toggleList => '切换列表栏';
+
+	/// zh: '切换详情栏'
+	String get toggleMetadata => '切换详情栏';
+
+	/// zh: '窗口'
+	String get window => '窗口';
+
+	/// zh: '帮助'
+	String get help => '帮助';
+
+	/// zh: '剪切'
+	String get cut => '剪切';
+
+	/// zh: '粘贴'
+	String get paste => '粘贴';
+
+	/// zh: '设置…'
+	String get settingsMenu => '设置…';
+
+	/// zh: '正在保存修改…'
+	String get savingChanges => '正在保存修改…';
+
+	/// zh: '仍有任务正在进行'
+	String get exitTasks => '仍有任务正在进行';
+
+	/// zh: '现在退出可能丢失未保存的修改，或中断正在进行的同步与传输。'
+	String get exitMessage => '现在退出可能丢失未保存的修改，或中断正在进行的同步与传输。';
+
+	/// zh: '正在处理数据'
+	String get exitBlocked => '正在处理数据';
+
+	/// zh: '现在中断可能损坏数据，请等处理完成后再退出。'
+	String get exitBlockedMessage => '现在中断可能损坏数据，请等处理完成后再退出。';
+
+	/// zh: '留在本页'
+	String get stay => '留在本页';
+
+	/// zh: '未保存的编辑'
+	String get pendingChanges => '未保存的编辑';
+
+	/// zh: '正在同步到云端'
+	String get exitSync => '正在同步到云端';
+
+	/// zh: '现在退出会停止本次同步，未完成的内容将在下次打开时继续。'
+	String get exitSyncMessage => '现在退出会停止本次同步，未完成的内容将在下次打开时继续。';
+
+	/// zh: '等待完成'
+	String get wait => '等待完成';
+
+	/// zh: '停止并退出'
+	String get stopQuit => '停止并退出';
+
+	/// zh: '正在导出备份'
+	String get exitExport => '正在导出备份';
+
+	/// zh: '正在导出文件'
+	String get exportRunning => '正在导出文件';
+
+	/// zh: '现在退出将取消导出，文件不会保存。'
+	String get exitExportMessage => '现在退出将取消导出，文件不会保存。';
+
+	/// zh: '继续导出'
+	String get continueExport => '继续导出';
+
+	/// zh: '取消并退出'
+	String get cancelQuit => '取消并退出';
+
+	/// zh: '正在恢复备份'
+	String get exitRestore => '正在恢复备份';
+
+	/// zh: '现在退出将中断恢复，部分数据可能尚未导入。'
+	String get exitRestoreMessage => '现在退出将中断恢复，部分数据可能尚未导入。';
+
+	/// zh: '正在进行局域网传输'
+	String get exitLan => '正在进行局域网传输';
+
+	/// zh: '现在退出将中断连接，需要重新传输。'
+	String get exitLanMessage => '现在退出将中断连接，需要重新传输。';
+
+	/// zh: '中断并退出'
+	String get interruptQuit => '中断并退出';
 }
 
 // Path: diary
@@ -1794,6 +2197,21 @@ class Translations$diary$zh {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// zh: '全部日记'
+	String get graphGlobal => '全部日记';
+
+	/// zh: '当前日记'
+	String get graphEgo => '当前日记';
+
+	/// zh: '节点预览'
+	String get graphPreview => '节点预览';
+
+	/// zh: '返回日记'
+	String get graphBack => '返回日记';
+
+	/// zh: '全景'
+	String get graphFit => '全景';
 
 	/// zh: '这里一片荒芜'
 	String get tabViewEmpty => '这里一片荒芜';
@@ -1898,7 +2316,7 @@ class Translations$diary$zh {
 	String get graphColorBy => '着色';
 
 	/// zh: '时间'
-	String get graphColorByTime => '时间';
+	String get time => '时间';
 
 	/// zh: '素色'
 	String get graphColorByPlain => '素色';
@@ -1923,9 +2341,6 @@ class Translations$diary$zh {
 
 	/// zh: '清除筛选'
 	String get graphClearFilter => '清除筛选';
-
-	/// zh: '关系图'
-	String get graphLocal => '关系图';
 
 	/// zh: '出链'
 	String get graphOutgoing => '出链';
@@ -2022,6 +2437,9 @@ class Translations$diary$zh {
 
 	/// zh: '删除后无法恢复此标签。'
 	String get tagDeleteUnused => '删除后无法恢复此标签。';
+
+	/// zh: '标签名称'
+	String get tagNameHint => '标签名称';
 
 	/// zh: '标签名称不能为空'
 	String get tagNameEmpty => '标签名称不能为空';
@@ -2167,6 +2585,9 @@ class Translations$diary$zh {
 
 	/// zh: '当前筛选下没有日记'
 	String get managerEmpty => '当前筛选下没有日记';
+
+	/// zh: '已移入回收站'
+	String get movedToRecycle => '已移入回收站';
 
 	/// zh: '已移入回收站 {done} / {total}'
 	String managerRecycled({required Object done, required Object total}) => '已移入回收站 ${done} / ${total}';
@@ -2413,6 +2834,291 @@ class Translations$diary$zh {
 
 	/// zh: '月视图'
 	String get calendarMonthView => '月视图';
+
+	/// zh: '日记'
+	String get diaries => '日记';
+
+	/// zh: '移动分类…'
+	String get moveBatch => '移动分类…';
+
+	/// zh: '批量标签…'
+	String get batchTags => '批量标签…';
+
+	/// zh: '导出 {count} 篇…'
+	String exportBatch({required Object count}) => '导出 ${count} 篇…';
+
+	/// zh: '在日记中查看'
+	String get showInDiaries => '在日记中查看';
+
+	/// zh: '新建'
+	String get newItem => '新建';
+
+	/// zh: '写日记'
+	String get writeDiary => '写日记';
+
+	/// zh: '其他'
+	String get otherGroup => '其他';
+
+	/// zh: '未分类'
+	String get uncategorized => '未分类';
+
+	/// zh: '编辑分类'
+	String get editCategory => '编辑分类';
+
+	/// zh: '编辑颜色…'
+	String get editColor => '编辑颜色…';
+
+	/// zh: '删除分类'
+	String get deleteCategory => '删除分类';
+
+	/// zh: '未使用'
+	String get tagUnused => '未使用';
+
+	/// zh: '使用次数'
+	String get tagOrderByUsage => '使用次数';
+
+	/// zh: '最近使用'
+	String get tagOrderByLastUsed => '最近使用';
+
+	/// zh: '名称 A–Z'
+	String get tagOrderByName => '名称 A–Z';
+
+	/// zh: '最近 {date}'
+	String tagRecentDate({required Object date}) => '最近 ${date}';
+
+	/// zh: '定位在 {distance} 内将自动匹配此地点'
+	String emptyPlaceHint({required Object distance}) => '定位在 ${distance} 内将自动匹配此地点';
+
+	/// zh: '可将日记归入此分类'
+	String get emptyCategoryHint => '可将日记归入此分类';
+
+	/// zh: '「{name}」下还没有日记'
+	String emptyGroup({required Object name}) => '「${name}」下还没有日记';
+
+	/// zh: '这个地点还没有关联日记'
+	String get emptyPlace => '这个地点还没有关联日记';
+
+	/// zh: '编辑地点'
+	String get editPlace => '编辑地点';
+
+	/// zh: '合并后可通过底部提示条立即撤销。'
+	String get placeMergeUndoHint => '合并后可通过底部提示条立即撤销。';
+
+	/// zh: '坐标'
+	String get placeCoordinates => '坐标';
+
+	/// zh: '输入坐标…'
+	String get placeEnterCoordinates => '输入坐标…';
+
+	/// zh: '纬度, 经度'
+	String get placeCoordinateHint => '纬度, 经度';
+
+	/// zh: '请输入有效的纬度和经度，以逗号分隔。'
+	String get placeInvalidCoordinates => '请输入有效的纬度和经度，以逗号分隔。';
+
+	/// zh: '{distance} 匹配范围'
+	String placeMatchRadius({required Object distance}) => '${distance} 匹配范围';
+
+	/// zh: '不可撤销'
+	String get irreversible => '不可撤销';
+
+	/// zh: '合并到…'
+	String get mergeInto => '合并到…';
+
+	/// zh: '移入回收站'
+	String get recycleDiary => '移入回收站';
+
+	/// zh: '显示日记列表'
+	String get showList => '显示日记列表';
+
+	/// zh: '隐藏列表'
+	String get hideList => '隐藏列表';
+
+	/// zh: '搜索日记、标签、地点'
+	String get searchPlaceholder => '搜索日记、标签、地点';
+
+	/// zh: '排序与筛选'
+	String get sortAndFilter => '排序与筛选';
+
+	/// zh: '复制文本'
+	String get copyText => '复制文本';
+
+	/// zh: '导出与分享…'
+	String get exportDiary => '导出与分享…';
+
+	/// zh: '更新于 {time}'
+	String updatedAt({required Object time}) => '更新于 ${time}';
+
+	/// zh: '今天还没有写日记'
+	String get noDiaryToday => '今天还没有写日记';
+
+	/// zh: '(other) {今天已写 {count} 篇}'
+	String writtenTodayCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '今天已写 ${count} 篇',
+	);
+
+	/// zh: '(other) {本月已写 {count} 篇}'
+	String monthWrittenCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '本月已写 ${count} 篇',
+	);
+
+	/// zh: '(other) {连续记录 {count} 天}'
+	String streakDaysCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '连续记录 ${count} 天',
+	);
+
+	/// zh: '欢迎使用 Moodiary'
+	String get welcomeTitle => '欢迎使用 Moodiary';
+
+	/// zh: '日记默认保存在这台电脑上，可随时开启同步或应用锁'
+	String get welcomeSubtitle => '日记默认保存在这台电脑上，可随时开启同步或应用锁';
+
+	/// zh: '已经有日记了？'
+	String get welcomeAlreadyHaveDiaries => '已经有日记了？';
+
+	/// zh: '从云端同步'
+	String get welcomeSyncCloud => '从云端同步';
+
+	/// zh: '连接 WebDAV 或 S3，与手机上的 Moodiary 保持一致'
+	String get welcomeSyncCloudSubtitle => '连接 WebDAV 或 S3，与手机上的 Moodiary 保持一致';
+
+	/// zh: '从手机接收'
+	String get welcomeLanReceive => '从手机接收';
+
+	/// zh: '同一局域网内直接传输，不经过任何服务器'
+	String get welcomeLanReceiveSubtitle => '同一局域网内直接传输，不经过任何服务器';
+
+	/// zh: '从备份恢复'
+	String get welcomeRestoreBackup => '从备份恢复';
+
+	/// zh: '选择之前导出的 .zip 备份文件'
+	String get welcomeRestoreBackupSubtitle => '选择之前导出的 .zip 备份文件';
+
+	/// zh: '导入 Markdown'
+	String get welcomeImportMarkdown => '导入 Markdown';
+
+	/// zh: '从其他笔记应用导出的 .md 文件'
+	String get welcomeImportMarkdownSubtitle => '从其他笔记应用导出的 .md 文件';
+
+	/// zh: '视图'
+	String get listView => '视图';
+
+	/// zh: '紧凑列表'
+	String get compactList => '紧凑列表';
+
+	/// zh: '图文卡片'
+	String get photoCards => '图文卡片';
+
+	/// zh: '分组'
+	String get grouping => '分组';
+
+	/// zh: '按月分组'
+	String get groupByMonth => '按月分组';
+
+	/// zh: '不分组'
+	String get ungroup => '不分组';
+
+	/// zh: '多选'
+	String get multiSelect => '多选';
+
+	/// zh: '「{name}」下还没有日记，可清除筛选或直接新建。'
+	String filterEmpty({required Object name}) => '「${name}」下还没有日记，可清除筛选或直接新建。';
+
+	/// zh: '复制日记链接'
+	String get copyLink => '复制日记链接';
+
+	/// zh: '移动到分类'
+	String get moveCategory => '移动到分类';
+
+	/// zh: '新日记'
+	String get draftTitle => '新日记';
+
+	/// zh: '等待输入内容…'
+	String get draftWaiting => '等待输入内容…';
+
+	/// zh: '选择天气'
+	String get pickWeather => '选择天气';
+
+	/// zh: '添加地点'
+	String get addPlace => '添加地点';
+
+	/// zh: '清除心情'
+	String get clearMood => '清除心情';
+
+	/// zh: '关联日记'
+	String get relatedDiaries => '关联日记';
+
+	/// zh: '在这一天写日记'
+	String get writeOnDay => '在这一天写日记';
+
+	/// zh: '最近搜索'
+	String get recentSearches => '最近搜索';
+
+	/// zh: '按时间浏览'
+	String get browseByDate => '按时间浏览';
+
+	/// zh: '常用标签与地点'
+	String get frequentTagsPlaces => '常用标签与地点';
+
+	/// zh: '标签与地点'
+	String get tagsAndPlaces => '标签与地点';
+
+	/// zh: '查看全部 {count} 篇结果'
+	String viewAllResults({required Object count}) => '查看全部 ${count} 篇结果';
+
+	/// zh: '共 {count} 篇'
+	String resultCount({required Object count}) => '共 ${count} 篇';
+
+	/// zh: '相关：'
+	String get relatedSearch => '相关：';
+
+	/// zh: '全部地点'
+	String get allPlaces => '全部地点';
+
+	/// zh: '在日记中打开'
+	String get openInDiaries => '在日记中打开';
+
+	/// zh: '没有找到包含「{query}」的日记，可以放宽筛选条件或换个关键词试试。'
+	String searchNoMatch({required Object query}) => '没有找到包含「${query}」的日记，可以放宽筛选条件或换个关键词试试。';
+
+	/// zh: '在「{range}」内没有找到包含「{query}」的日记，可以放宽时间范围或换个关键词试试。'
+	String searchNoMatchDate({required Object range, required Object query}) => '在「${range}」内没有找到包含「${query}」的日记，可以放宽时间范围或换个关键词试试。';
+
+	/// zh: '放宽为全部时间'
+	String get searchAllTime => '放宽为全部时间';
+
+	/// zh: '移入回收站的日记保留在此，可随时恢复或彻底删除'
+	String get recycleEmptyHint => '移入回收站的日记保留在此，可随时恢复或彻底删除';
+
+	/// zh: '只读预览'
+	String get readOnlyPreview => '只读预览';
+
+	/// zh: '恢复后所有标签、地点与附件将一并还原'
+	String get recycleRestoreHint => '恢复后所有标签、地点与附件将一并还原';
+
+	/// zh: '已选 {count} 篇'
+	String selectedCount({required Object count}) => '已选 ${count} 篇';
+
+	/// zh: '已选 {count} 篇日记'
+	String selectedEntries({required Object count}) => '已选 ${count} 篇日记';
+
+	/// zh: '恢复后回到原日期，彻底删除将不可恢复'
+	String get recycleBatchHint => '恢复后回到原日期，彻底删除将不可恢复';
+
+	/// zh: '恢复 {count} 篇'
+	String recycleRestoreCount({required Object count}) => '恢复 ${count} 篇';
+
+	/// zh: '彻底删除 {count} 篇'
+	String recyclePurgeCount({required Object count}) => '彻底删除 ${count} 篇';
+
+	/// zh: '将永久删除 {count} 篇日记。此操作不可恢复。'
+	String recyclePurgeMany({required Object count}) => '将永久删除 ${count} 篇日记。此操作不可恢复。';
+
+	/// zh: '含 {photos}附件'
+	String recyclePurgeAttachment({required Object photos}) => '含 ${photos}附件';
+
+	/// zh: '写第一篇日记'
+	String get writeFirstDiary => '写第一篇日记';
 }
 
 // Path: editor
@@ -2651,6 +3357,75 @@ class Translations$editor$zh {
 	late final Translations$editor$toolbar$zh toolbar = Translations$editor$toolbar$zh.internal(_root);
 	late final Translations$editor$content$zh content = Translations$editor$content$zh.internal(_root);
 	late final Translations$editor$meta$zh meta = Translations$editor$meta$zh.internal(_root);
+
+	/// zh: '一级标题'
+	String get heading1 => '一级标题';
+
+	/// zh: '二级标题'
+	String get heading2 => '二级标题';
+
+	/// zh: '三级标题'
+	String get heading3 => '三级标题';
+
+	/// zh: '自定义工具栏…'
+	String get customizeToolbar => '自定义工具栏…';
+
+	/// zh: '当前工具栏布局'
+	String get toolbarCurrentLayout => '当前工具栏布局';
+
+	/// zh: '拖动调整顺序 · 点击 × 移除'
+	String get toolbarDragHint => '拖动调整顺序 · 点击 × 移除';
+
+	/// zh: '文本格式'
+	String get toolbarGroupText => '文本格式';
+
+	/// zh: '段落与列表'
+	String get toolbarGroupBlocks => '段落与列表';
+
+	/// zh: '快捷插入'
+	String get toolbarGroupInsert => '快捷插入';
+
+	/// zh: '已保存 {time}'
+	String savedAt({required Object time}) => '已保存 ${time}';
+
+	/// zh: '已启用 {count} 项'
+	String enabledToolCount({required Object count}) => '已启用 ${count} 项';
+
+	/// zh: '记录今天…'
+	String get draftHint => '记录今天…';
+
+	/// zh: '段落与标题'
+	String get paragraphStyle => '段落与标题';
+
+	/// zh: '松开以插入 {count} 个文件到当前位置'
+	String dropInsert({required Object count}) => '松开以插入 ${count} 个文件到当前位置';
+
+	/// zh: '图片自动内嵌，音频、视频与附件作为内容块插入'
+	String get dropInsertHint => '图片自动内嵌，音频、视频与附件作为内容块插入';
+
+	/// zh: '支持图片、音频、视频与常见附件；按 Esc 取消拖放'
+	String get dropCancel => '支持图片、音频、视频与常见附件；按 Esc 取消拖放';
+
+	/// zh: '正在将日记升级到新版编辑器格式，请保持应用开启，不要退出'
+	String get migrationDesktopIntro => '正在将日记升级到新版编辑器格式，请保持应用开启，不要退出';
+
+	/// zh: '已自动备份原文并转换全部旧格式正文'
+	String get migrationConverted => '已自动备份原文并转换全部旧格式正文';
+
+	/// zh: '正在升级富文本结构与搜索索引…'
+	String get migrationUpgrading => '正在升级富文本结构与搜索索引…';
+
+	/// zh: '校验数据并启动'
+	String get migrationVerify => '校验数据并启动';
+
+	/// zh: '核对条目总数并恢复主窗口'
+	String get migrationVerifyDetail => '核对条目总数并恢复主窗口';
+
+	/// zh: '等待中'
+	String get migrationWaiting => '等待中';
+
+	/// zh: '迁移成功前不会删除任何旧数据；如意外中断，下次打开会自动续传'
+	String get migrationDesktopNote => '迁移成功前不会删除任何旧数据；如意外中断，下次打开会自动续传';
 }
 
 // Path: export
@@ -2829,6 +3604,11 @@ class Translations$export$zh {
 	/// zh: '已取消导出'
 	String get cancelled => '已取消导出';
 
+	/// zh: '(other) {已导出 {count} 个文件}'
+	String exported({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '已导出 ${count} 个文件',
+	);
+
 	/// zh: '请先选择一个字体'
 	String get pickFontFirst => '请先选择一个字体';
 
@@ -2837,6 +3617,9 @@ class Translations$export$zh {
 
 	/// zh: '导出完成，但有几处没带上'
 	String get partialTitle => '导出完成，但有几处没带上';
+
+	/// zh: '所选 {requested} 篇日记中只有 {actual} 篇可导出。'
+	String partialEntries({required Object requested, required Object actual}) => '所选 ${requested} 篇日记中只有 ${actual} 篇可导出。';
 
 	/// zh: '{count} 个媒体文件找不到，已跳过'
 	String skippedMedia({required Object count}) => '${count} 个媒体文件找不到，已跳过';
@@ -2873,9 +3656,6 @@ class Translations$export$zh {
 
 	/// zh: '还没有选择'
 	String get nothingSelected => '还没有选择';
-
-	/// zh: '确定'
-	String get confirm => '确定';
 
 	/// zh: '未分类'
 	String get uncategorized => '未分类';
@@ -2937,14 +3717,8 @@ class Translations$export$zh {
 	/// zh: '图片'
 	String get sectionImage => '图片';
 
-	/// zh: '包含位置'
-	String get includePosition => '包含位置';
-
-	/// zh: '默认关闭 —— 导出的文件是要发给别人的'
-	String get includePositionSubtitle => '默认关闭 —— 导出的文件是要发给别人的';
-
-	/// zh: '明暗'
-	String get imageBrightness => '明暗';
+	/// zh: '包含地点'
+	String get includePosition => '包含地点';
 
 	/// zh: '跟随应用'
 	String get imageBrightnessSystem => '跟随应用';
@@ -2958,8 +3732,11 @@ class Translations$export$zh {
 	/// zh: '尺寸与清晰度'
 	String get imageSize => '尺寸与清晰度';
 
-	/// zh: '{width} dp · {scale}×（输出宽 {pixels} px）'
-	String imageSizeValue({required Object width, required Object scale, required Object pixels}) => '${width} dp · ${scale}×（输出宽 ${pixels} px）';
+	/// zh: '{width} dp · {scale}×'
+	String imageSizeValue({required Object width, required Object scale}) => '${width} dp · ${scale}×';
+
+	/// zh: '输出宽 {pixels} px'
+	String imagePixelWidth({required Object pixels}) => '输出宽 ${pixels} px';
 
 	/// zh: '显示 Moodiary 标识'
 	String get imageWatermark => '显示 Moodiary 标识';
@@ -3047,6 +3824,126 @@ class Translations$export$zh {
 
 	/// zh: '{count} 个媒体文件无法导入（缺失或无法读取），已按普通链接保留'
 	String importMissingMedia({required Object count}) => '${count} 个媒体文件无法导入（缺失或无法读取），已按普通链接保留';
+
+	/// zh: '导出范围'
+	String get scopeTitle => '导出范围';
+
+	/// zh: '选择分类'
+	String get chooseCategories => '选择分类';
+
+	/// zh: '字体与外观设置共用。可在「外观」中管理或删除字体。'
+	String get fontManagement => '字体与外观设置共用。可在「外观」中管理或删除字体。';
+
+	/// zh: '支持 .ttf'
+	String get fontSupport => '支持 .ttf';
+
+	/// zh: '字号与行距'
+	String get layoutOptions => '字号与行距';
+
+	/// zh: '拖入 .zip 或 .md 文件，或点击选择文件'
+	String get dropMarkdown => '拖入 .zip 或 .md 文件，或点击选择文件';
+
+	/// zh: '更换文件'
+	String get importChange => '更换文件';
+
+	/// zh: '待导入预览'
+	String get importPreview => '待导入预览';
+
+	/// zh: '正在导入…'
+	String get importing => '正在导入…';
+
+	/// zh: 'Front Matter'
+	String get frontMatter => 'Front Matter';
+
+	/// zh: '已处理'
+	String get importProcessed => '已处理';
+
+	/// zh: '由文件名识别日期'
+	String get importDateFromFile => '由文件名识别日期';
+
+	/// zh: '日记.zip ├── 2026-12-13-海边.md └── assets/image/beach.jpg --- title: 海边 time: 2026-12-13T15:20:00+08:00 mood: great category: 旅行 ---'
+	String get importExampleCompact => '日记.zip\n├── 2026-12-13-海边.md\n└── assets/image/beach.jpg\n\n---\ntitle: 海边\ntime: 2026-12-13T15:20:00+08:00\nmood: great\ncategory: 旅行\n---';
+
+	/// zh: '跳过已存在'
+	String get importSkipped => '跳过已存在';
+
+	/// zh: '导入失败'
+	String get importErrors => '导入失败';
+
+	/// zh: '继续导入'
+	String get importMore => '继续导入';
+
+	/// zh: '导入完成'
+	String get importFinished => '导入完成';
+
+	/// zh: '新增日记'
+	String get importDiaries => '新增日记';
+
+	/// zh: '新建分类'
+	String get importCategories => '新建分类';
+
+	/// zh: '新建地点'
+	String get importPlaces => '新建地点';
+
+	/// zh: '{count} 个媒体文件'
+	String importMediaCount({required Object count}) => '${count} 个媒体文件';
+
+	/// zh: '纯 Markdown'
+	String get plainMarkdown => '纯 Markdown';
+
+	/// zh: '图片选项'
+	String get imageOptions => '图片选项';
+
+	/// zh: '长图卡片 · 可直接复制'
+	String get pngHint => '长图卡片 · 可直接复制';
+
+	/// zh: '包含地点与天气'
+	String get includeLocationWeather => '包含地点与天气';
+
+	/// zh: '保存文件…'
+	String get saveFile => '保存文件…';
+
+	/// zh: '内容预览'
+	String get contentPreview => '内容预览';
+
+	/// zh: '预览第一篇日记'
+	String get batchPreview => '预览第一篇日记';
+
+	/// zh: '已选文件'
+	String get importSelectedFile => '已选文件';
+
+	/// zh: '共 {count} 篇 · 重复日记将自动跳过'
+	String importPreviewHint({required Object count}) => '共 ${count} 篇 · 重复日记将自动跳过';
+
+	/// zh: '已识别 {count} 篇日记 · 将自动创建缺失的分类与地点'
+	String importReady({required Object count}) => '已识别 ${count} 篇日记 · 将自动创建缺失的分类与地点';
+
+	/// zh: '导入进度'
+	String get importStatus => '导入进度';
+
+	/// zh: '成功导入 {count} 篇日记'
+	String importSuccess({required Object count}) => '成功导入 ${count} 篇日记';
+
+	/// zh: '请将文件拖至日记编辑区插入'
+	String get dropToEditor => '请将文件拖至日记编辑区插入';
+
+	/// zh: '松开以从备份恢复'
+	String get dropRestore => '松开以从备份恢复';
+
+	/// zh: '确认后将校验备份并合并日记、分类、标签与媒体'
+	String get dropRestoreHint => '确认后将校验备份并合并日记、分类、标签与媒体';
+
+	/// zh: '松开后不会立刻覆盖数据，会先弹出确认窗口'
+	String get dropConfirm => '松开后不会立刻覆盖数据，会先弹出确认窗口';
+
+	/// zh: '松开以导入 {count} 个 Markdown 文件'
+	String dropMarkdownCount({required Object count}) => '松开以导入 ${count} 个 Markdown 文件';
+
+	/// zh: '将打开导入预览，按每个 .md 文件创建一篇日记并自动解析日期与标题。'
+	String get dropMarkdownHint => '将打开导入预览，按每个 .md 文件创建一篇日记并自动解析日期与标题。';
+
+	/// zh: '也可直接拖入 .zip 备份或 .md 文件'
+	String get dropHint => '也可直接拖入 .zip 备份或 .md 文件';
 }
 
 // Path: insights
@@ -3056,6 +3953,48 @@ class Translations$insights$zh {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// zh: '本月日记'
+	String get monthDiaries => '本月日记';
+
+	/// zh: '本年日记'
+	String get yearDiaries => '本年日记';
+
+	/// zh: '点按心情筛选日记'
+	String get filterHint => '点按心情筛选日记';
+
+	/// zh: '清除筛选 Esc'
+	String get clearFilter => '清除筛选 Esc';
+
+	/// zh: '全部 {count} 篇'
+	String all({required Object count}) => '全部 ${count} 篇';
+
+	/// zh: '每日心情'
+	String get daily => '每日心情';
+
+	/// zh: '选中某天查看当日日记'
+	String get dayHint => '选中某天查看当日日记';
+
+	/// zh: '点按色块查看当日，点按月份下钻'
+	String get yearHint => '点按色块查看当日，点按月份下钻';
+
+	/// zh: '在日历中查看'
+	String get inCalendar => '在日历中查看';
+
+	/// zh: '近 90 天'
+	String get last90 => '近 90 天';
+
+	/// zh: '最低 {low} · 最高 {high}'
+	String extremes({required Object low, required Object high}) => '最低 ${low} · 最高 ${high}';
+
+	/// zh: '上期 {score}'
+	String previous({required Object score}) => '上期 ${score}';
+
+	/// zh: '包含「{mood}」的日期已高亮'
+	String match({required Object mood}) => '包含「${mood}」的日期已高亮';
+
+	/// zh: '{period} 没有包含心情的日记，可切换到其他时段'
+	String emptyPeriod({required Object period}) => '${period} 没有包含心情的日记，可切换到其他时段';
 
 	/// zh: '心情洞察'
 	String get title => '心情洞察';
@@ -3310,6 +4249,42 @@ class Translations$lock$zh {
 
 	/// zh: '修改同步配置'
 	String get actionSyncConfig => '修改同步配置';
+
+	/// zh: '闲置后锁定'
+	String get idleLock => '闲置后锁定';
+
+	/// zh: '{count} 分钟'
+	String idleMinutes({required Object count}) => '${count} 分钟';
+
+	/// zh: '应用锁'
+	String get sectionAppLock => '应用锁';
+
+	/// zh: '开启应用锁'
+	String get enableTitle => '开启应用锁';
+
+	/// zh: '修改密码'
+	String get changePasscodeShort => '修改密码';
+
+	/// zh: '4 位数字密码'
+	String get pinSubtitle => '4 位数字密码';
+
+	/// zh: '使用 Touch ID 解锁'
+	String get touchIdTitle => '使用 Touch ID 解锁';
+
+	/// zh: '系统睡眠或锁屏时锁定'
+	String get onSleepTitle => '系统睡眠或锁屏时锁定';
+
+	/// zh: 'Moodiary 已锁定'
+	String get lockedTitle => 'Moodiary 已锁定';
+
+	/// zh: '闲置 {minutes} 分钟后自动锁定，输入密码继续'
+	String reasonIdle({required Object minutes}) => '闲置 ${minutes} 分钟后自动锁定，输入密码继续';
+
+	/// zh: '输入密码继续'
+	String get reasonLaunch => '输入密码继续';
+
+	/// zh: '设置应用锁'
+	String get setupAction => '设置应用锁';
 }
 
 // Path: media
@@ -3372,6 +4347,169 @@ class Translations$media$zh {
 	String fileCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
 		other: '${count} 个文件',
 	);
+
+	/// zh: '图片'
+	String get images => '图片';
+
+	/// zh: '视频'
+	String get videos => '视频';
+
+	/// zh: '文件'
+	String get files => '文件';
+
+	/// zh: '选择媒体以查看详情'
+	String get detailsHint => '选择媒体以查看详情';
+
+	/// zh: '在日记中添加附件后，会按日期汇总在这里。'
+	String get emptyHint => '在日记中添加附件后，会按日期汇总在这里。';
+
+	/// zh: '媒体库中已找不到此附件。'
+	String get linkMissing => '媒体库中已找不到此附件。';
+
+	/// zh: '无法读取媒体列表，请重试。'
+	String get loadError => '无法读取媒体列表，请重试。';
+
+	/// zh: '选择'
+	String get select => '选择';
+
+	/// zh: '已选 {items: String}'
+	String selected({required String items}) => '已选 ${items}';
+
+	/// zh: '全选当天'
+	String get selectDay => '全选当天';
+
+	/// zh: '取消全选当天'
+	String get clearDay => '取消全选当天';
+
+	/// zh: '取消全选'
+	String get clearAll => '取消全选';
+
+	/// zh: '网格大小'
+	String get gridSize => '网格大小';
+
+	/// zh: '紧凑'
+	String get compact => '紧凑';
+
+	/// zh: '默认'
+	String get normal => '默认';
+
+	/// zh: '宽松'
+	String get large => '宽松';
+
+	/// zh: '维护'
+	String get maintenance => '维护';
+
+	/// zh: '刷新'
+	String get refresh => '刷新';
+
+	/// zh: '优化图片缓存…'
+	String get optimize => '优化图片缓存…';
+
+	/// zh: '查看大图'
+	String get view => '查看大图';
+
+	/// zh: '播放视频'
+	String get playVideo => '播放视频';
+
+	/// zh: '复制图片'
+	String get copyImage => '复制图片';
+
+	/// zh: '复制图片失败'
+	String get copyFailed => '复制图片失败';
+
+	/// zh: '来源日记'
+	String get source => '来源日记';
+
+	/// zh: '视频信息'
+	String get videoInfo => '视频信息';
+
+	/// zh: '音频信息'
+	String get audioInfo => '音频信息';
+
+	/// zh: '文件信息'
+	String get fileInfo => '文件信息';
+
+	/// zh: '存储名'
+	String get storedName => '存储名';
+
+	/// zh: '时长'
+	String get duration => '时长';
+
+	/// zh: '状态'
+	String get status => '状态';
+
+	/// zh: '文件尚未同步到此设备，完成后即可打开或下载。'
+	String get waitingHint => '文件尚未同步到此设备，完成后即可打开或下载。';
+
+	/// zh: '重新检查'
+	String get checkAgain => '重新检查';
+
+	/// zh: '所有引用此文件的日记都会显示新名称。'
+	String get renameHint => '所有引用此文件的日记都会显示新名称。';
+
+	/// zh: '请输入名称，不能包含斜杠、反斜杠或冒号。'
+	String get invalidName => '请输入名称，不能包含斜杠、反斜杠或冒号。';
+
+	/// zh: '无法重命名此附件'
+	String get renameFailed => '无法重命名此附件';
+
+	/// zh: '下载'
+	String get download => '下载';
+
+	/// zh: '下载到文件夹'
+	String get downloadToFolder => '下载到文件夹';
+
+	/// zh: '正在下载…'
+	String get downloading => '正在下载…';
+
+	/// zh: '(other) {已下载 {count} 个文件}'
+	String downloaded({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '已下载 ${count} 个文件',
+	);
+
+	/// zh: '跳过 {count} 个等待同步的文件'
+	String skipped({required Object count}) => '跳过 ${count} 个等待同步的文件';
+
+	/// zh: '(other) {{count} 个文件下载失败}'
+	String failed({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 个文件下载失败',
+	);
+
+	/// zh: '上一个'
+	String get previous => '上一个';
+
+	/// zh: '下一个'
+	String get next => '下一个';
+
+	/// zh: '放大'
+	String get zoomIn => '放大';
+
+	/// zh: '缩小'
+	String get zoomOut => '缩小';
+
+	/// zh: '适应'
+	String get fit => '适应';
+
+	/// zh: '全屏'
+	String get fullscreen => '全屏';
+
+	/// zh: '退出全屏'
+	String get exitFullscreen => '退出全屏';
+
+	/// zh: '后退 {seconds} 秒'
+	String back({required Object seconds}) => '后退 ${seconds} 秒';
+
+	/// zh: '前进 {seconds} 秒'
+	String forward({required Object seconds}) => '前进 ${seconds} 秒';
+
+	/// zh: '播放速度'
+	String get speed => '播放速度';
+
+	/// zh: '静音'
+	String get mute => '静音';
+
+	/// zh: '取消静音'
+	String get unmute => '取消静音';
 }
 
 // Path: picker
@@ -3420,6 +4558,11 @@ class Translations$picker$zh {
 
 	/// zh: '拍摄失败'
 	String get captureFailed => '拍摄失败';
+
+	/// zh: '(other) {已达到选择上限，跳过了 {count} 张图片。}'
+	String imagesSkipped({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '已达到选择上限，跳过了 ${count} 张图片。',
+	);
 }
 
 // Path: reminder
@@ -3564,6 +4707,21 @@ class Translations$reminder$zh {
 
 	/// zh: '操作失败，请重试'
 	String get failed => '操作失败，请重试';
+
+	/// zh: '提醒'
+	String get sectionTitle => '提醒';
+
+	/// zh: '已开启 {count} 个提醒'
+	String enabledTimes({required Object count}) => '已开启 ${count} 个提醒';
+
+	/// zh: '尚未设置提醒时间'
+	String get noTimes => '尚未设置提醒时间';
+
+	/// zh: '发送'
+	String get testNow => '发送';
+
+	/// zh: '时间'
+	String get timeLabel => '时间';
 }
 
 // Path: share
@@ -3579,9 +4737,6 @@ class Translations$share$zh {
 
 	/// zh: '导出为图片或文档，范围只有这一篇'
 	String get sheetSubtitle => '导出为图片或文档，范围只有这一篇';
-
-	/// zh: '图片'
-	String get optionImage => '图片';
 
 	/// zh: '长图 · 可存相册'
 	String get optionImageSubtitle => '长图 · 可存相册';
@@ -3756,6 +4911,24 @@ class Translations$storage$zh {
 
 	/// zh: '、'
 	String get listSeparator => '、';
+
+	/// zh: '在访达中显示'
+	String get showInFinder => '在访达中显示';
+
+	/// zh: '数据目录：{path}'
+	String dataDirectory({required Object path}) => '数据目录：${path}';
+
+	/// zh: '已扫描 {count} 个文件'
+	String scanFiles({required Object count}) => '已扫描 ${count} 个文件';
+
+	/// zh: '正在扫描本机数据目录，完成后可选择清理项'
+	String get scanPending => '正在扫描本机数据目录，完成后可选择清理项';
+
+	/// zh: '正在核对媒体引用…'
+	String get checkMedia => '正在核对媒体引用…';
+
+	/// zh: '已选 {count} 项 · 预计释放 {size}'
+	String selectedSummary({required Object count, required Object size}) => '已选 ${count} 项 · 预计释放 ${size}';
 }
 
 // Path: sync
@@ -4081,8 +5254,8 @@ class Translations$sync$zh {
 	/// zh: '测试连接'
 	String get testConnection => '测试连接';
 
-	/// zh: '正在测试连接...'
-	String get testing => '正在测试连接...';
+	/// zh: '测试'
+	String get test => '测试';
 
 	/// zh: '连接成功'
 	String get connectOk => '连接成功';
@@ -4153,11 +5326,11 @@ class Translations$sync$zh {
 	/// zh: '自动同步'
 	String get autoSync => '自动同步';
 
-	/// zh: '日记变更后自动推送，并定时拉取其它设备的变更'
-	String get autoSyncSubtitle => '日记变更后自动推送，并定时拉取其它设备的变更';
+	/// zh: '修改后自动上传，并定时检查其它设备的变更'
+	String get autoSyncSubtitle => '修改后自动上传，并定时检查其它设备的变更';
 
-	/// zh: '轮询间隔'
-	String get pollInterval => '轮询间隔';
+	/// zh: '检查间隔'
+	String get pollInterval => '检查间隔';
 
 	/// zh: '每隔此时间在后台拉取其它设备的变更'
 	String get pollIntervalSubtitle => '每隔此时间在后台拉取其它设备的变更';
@@ -4170,6 +5343,11 @@ class Translations$sync$zh {
 
 	/// zh: '并发请求数'
 	String get concurrency => '并发请求数';
+
+	/// zh: '(other) {{count} 个请求}'
+	String requestCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 个请求',
+	);
 
 	/// zh: '同步时同时进行的网络请求上限，弱网或服务端限流时调小'
 	String get concurrencySubtitle => '同步时同时进行的网络请求上限，弱网或服务端限流时调小';
@@ -4426,6 +5604,9 @@ class Translations$sync$zh {
 	/// zh: '正在同步'
 	String get statusRunning => '正在同步';
 
+	/// zh: '传输全程加密'
+	String get lanTransferEncrypted => '传输全程加密';
+
 	/// zh: '局域网发送'
 	String get lanSendTitle => '局域网发送';
 
@@ -4452,12 +5633,6 @@ class Translations$sync$zh {
 
 	/// zh: '发送'
 	String get lanSendAction => '发送';
-
-	/// zh: '请先选择接收设备'
-	String get lanPickDevice => '请先选择接收设备';
-
-	/// zh: '请输入 6 位配对码'
-	String get lanNeedPin => '请输入 6 位配对码';
 
 	/// zh: '地址格式不正确'
 	String get lanBadAddress => '地址格式不正确';
@@ -4876,24 +6051,6 @@ class Translations$sync$zh {
 	/// zh: '自动同步中：{backend}'
 	String syncingAuto({required Object backend}) => '自动同步中：${backend}';
 
-	/// zh: '手动'
-	String get triggerManual => '手动';
-
-	/// zh: '变更'
-	String get triggerChange => '变更';
-
-	/// zh: '关闭日记'
-	String get triggerClose => '关闭日记';
-
-	/// zh: '轮询'
-	String get triggerPoll => '轮询';
-
-	/// zh: '回到前台'
-	String get triggerResume => '回到前台';
-
-	/// zh: '网络恢复'
-	String get triggerNetwork => '网络恢复';
-
 	/// zh: '{seconds} 秒'
 	String elapsedSeconds({required Object seconds}) => '${seconds} 秒';
 
@@ -4923,9 +6080,6 @@ class Translations$sync$zh {
 
 	/// zh: '自 {time} 起'
 	String healthSince({required Object time}) => '自 ${time} 起';
-
-	/// zh: '关闭日记后几秒内推送；每 {interval} 检查其它设备的变更'
-	String autoSyncSubtitleDetail({required Object interval}) => '关闭日记后几秒内推送；每 ${interval} 检查其它设备的变更';
 
 	/// zh: '远端恢复可达'
 	String get reasonRecovered => '远端恢复可达';
@@ -5009,6 +6163,75 @@ class Translations$sync$zh {
 
 	/// zh: '同步进行中'
 	String get pullBusy => '同步进行中';
+
+	/// zh: '同步中…'
+	String get statusSyncing => '同步中…';
+
+	/// zh: '远端概览'
+	String get remoteOverview => '远端概览';
+
+	/// zh: '同步记录'
+	String get eventHistory => '同步记录';
+
+	/// zh: '同步完成后可修改加密设置'
+	String get editKeyAfterSync => '同步完成后可修改加密设置';
+
+	/// zh: '同步与备份设置…'
+	String get openSettings => '同步与备份设置…';
+
+	/// zh: '{time}检查'
+	String checkedAt({required Object time}) => '${time}检查';
+
+	/// zh: '查看实时日志'
+	String get viewLiveLog => '查看实时日志';
+
+	/// zh: '离线'
+	String get statusOffline => '离线';
+
+	/// zh: '日记保存在本机，网络恢复后将自动同步。'
+	String get offlineHint => '日记保存在本机，网络恢复后将自动同步。';
+
+	/// zh: '日记保存在本机。'
+	String get localOnlyHint => '日记保存在本机。';
+
+	/// zh: '重新检测连接'
+	String get reconnectAction => '重新检测连接';
+
+	/// zh: '使用局域网同步'
+	String get useLanSync => '使用局域网同步';
+
+	/// zh: '重试同步'
+	String get retrySync => '重试同步';
+
+	/// zh: '查看同步日志'
+	String get viewSyncLog => '查看同步日志';
+
+	/// zh: '检查服务器配置…'
+	String get checkServerConfig => '检查服务器配置…';
+
+	/// zh: '需处理'
+	String get statusAttention => '需处理';
+
+	/// zh: '前往加密与同步设置'
+	String get openEncryptionSettings => '前往加密与同步设置';
+
+	/// zh: '同步未开启'
+	String get statusOff => '同步未开启';
+
+	/// zh: '连接与配对'
+	String get lanPairSection => '连接与配对';
+
+	/// zh: '连接信息'
+	String get lanInfoSection => '连接信息';
+
+	/// zh: '复制地址'
+	String get lanCopyAddress => '复制地址';
+
+	/// zh: '复制配对码'
+	String get lanCopyPin => '复制配对码';
+
+	/// zh: '在发送方设备的「局域网发送」页面输入上方 6 位数字即可开始接收。'
+	String get lanPairHint => '在发送方设备的「局域网发送」页面输入上方 6 位数字即可开始接收。';
 }
 
 // Path: ui

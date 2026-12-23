@@ -44,8 +44,7 @@ class SearchStatus {
   int get hashCode => Object.hash(query, total, current, complete);
 }
 
-/// Literal ProseMirror search over identity-cached textblocks. Each row can be
-/// indexed independently, allowing hosts to prioritize visible rows and yield.
+/// Rows are indexed independently, so hosts can put visible ones first.
 class SearchIndex {
   SearchIndex({this.query = '', this.caseSensitive = false});
   final String query;
@@ -77,8 +76,7 @@ class SearchIndex {
     yield* _aggregate(node, knownMatches);
   }
 
-  /// Bounded scanning also handles a single multi-million-character paragraph.
-  /// Hosts share the stopwatch across rows to yield to the event loop regularly.
+  /// Bounded, so even one huge paragraph yields to the event loop.
   Future<void>? prepare(
     Node node,
     Stopwatch budget, {

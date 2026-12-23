@@ -1,4 +1,4 @@
-part of '../moodiary_editor.dart';
+part of 'editor_widget.dart';
 
 const _asyncLoadThreshold = 24 * 1024;
 

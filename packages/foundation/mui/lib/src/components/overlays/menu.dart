@@ -92,7 +92,6 @@ class MMenuDivider extends MMenuEntry<Never> {
   Never get value => throw StateError('Divider has no value');
 }
 
-/// Non-interactive section caption rendered inside an [MMenu].
 class MMenuHeader extends MMenuEntry<Never> {
   const MMenuHeader(this.label) : super._();
   @override
@@ -187,9 +186,7 @@ abstract final class MMenu {
     alignEnd: alignEnd,
   ).then(_complete<T>);
 
-  /// Opens a stateful anchored menu whose entries rebuild when `rebuild` is
-  /// called, useful for multi-group selection menus where entries set
-  /// `closeOnSelect: false` and explicit `selected` states.
+  /// A menu whose entries rebuild when `rebuild` is called.
   static Future<T?> showBuilder<T>(
     BuildContext context, {
     required List<MMenuEntry<T>> Function(
@@ -529,8 +526,7 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
   List<MMenuEntry<T>> _entries = const [];
   int _initialFocus = -1;
 
-  /// A menu opened with the mouse starts with no active row, so Enter does
-  /// nothing and the first arrow key lands on the first row.
+  /// Opened with the mouse, no row is active until the first arrow key.
   late final bool byMouse;
   late final bool showShortcut;
   bool ready = false;
@@ -551,7 +547,8 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
 
   bool _isEntrySelected(MMenuEntry<T> entry) =>
       entry is _Entry<T> &&
-      (entry.selected ?? (entry.value == widget.selected));
+      (entry.selected ??
+          (widget.selected != null && entry.value == widget.selected));
 
   @override
   void initState() {
@@ -851,9 +848,8 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
     Navigator.of(context).pop();
   }
 
-  /// The submenu's barrier hides these rows from hover, so resting on another
-  /// one is tracked here. The delay lets the pointer cross a row on its way to
-  /// the submenu.
+  /// The submenu's barrier hides these rows from hover, so track it here. The
+  /// delay lets the pointer cross a row on its way there.
   void _trackPointer(PointerEvent event) {
     if (event is PointerDownEvent) down = event.position;
     if (event is! PointerHoverEvent || !mounted) return;
@@ -950,9 +946,7 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
     final pointer = context.theme.density.mode == MuiDensityMode.pointer;
     final icons = entries.any((entry) => entry.icon != null);
     final showTrailingSlot = entries.any(
-      (entry) =>
-          entry is _Entry<T> &&
-          (entry.selected != null || entry.value == widget.selected),
+      (entry) => entry.selected != null || _isEntrySelected(entry),
     );
     final hasEnabled = entries.any((entry) => entry.enabled);
     return Focus(
@@ -982,8 +976,7 @@ class _MenuBodyState<T> extends State<_MenuBody<T>> {
               )
             else
               MouseRegion(
-                // Only a pointer that moves opens a submenu: closing one puts
-                // a resting pointer back over its row.
+                // Closing a submenu puts a resting pointer back over its row.
                 onHover: (event) {
                   if (entry.enabled &&
                       event.kind == PointerDeviceKind.mouse &&

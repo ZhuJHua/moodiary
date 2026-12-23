@@ -6,9 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// The kind of pointer the user last used. Unlike the theme's density mode,
-/// which an app fixes, this follows the live device and only drives feedback
-/// such as hover affordances and shortcut hints.
+/// The pointer last used. It only drives feedback; the density mode is fixed.
 enum MPointerKind { touch, mouse }
 
 MPointerKind _defaultPointerKind() => switch (defaultTargetPlatform) {

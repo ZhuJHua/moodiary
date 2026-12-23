@@ -76,12 +76,6 @@ class SyncDirtyTracker extends _$SyncDirtyTracker {
   @override
   Set<String> build() => const {};
 
-  Set<String> consume() {
-    final dirty = state;
-    clear();
-    return dirty;
-  }
-
   void clear() {
     if (state.isNotEmpty) state = const {};
   }

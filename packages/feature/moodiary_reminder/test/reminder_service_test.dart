@@ -192,9 +192,9 @@ void main() {
   test('resume reapplies the schedule after permission returns', () async {
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     permission.enabled = false;
-    expect(await service.checkPermission(), isFalse);
     final gate = notifications.scheduleGate = Completer<void>();
     await initialize();
+    expect(service.notificationsEnabled, isFalse);
     final original = notifications.schedules.single;
     gate.completeError(StateError('permission denied'));
     await Future<void>.delayed(Duration.zero);
@@ -214,6 +214,8 @@ void main() {
     expect(notifications.channelChecks, checks);
     permission.enabled = true;
     expect(await service.checkPermission(), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(notifications.schedules, [original, original, original]);
   });
 
   test('tap action persists without changing the schedule', () {

@@ -39,7 +39,7 @@ class ModelCatalogRepository {
         : baseUrl.trim();
     final trimmed = _stripTrailingSlash(base);
     if (!protocol.isAnthropic) return '$trimmed/models';
-    // 需先削掉末尾的 /v1，否则与路径自带的 /v1 拼出两个 v1
+    // Strip a trailing /v1, since the path already carries one.
     final root = trimmed.endsWith('/v1')
         ? trimmed.substring(0, trimmed.length - 3)
         : trimmed;

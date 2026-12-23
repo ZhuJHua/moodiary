@@ -47,8 +47,7 @@ final class KeepAlivePermissionStatus {
   final bool granted;
 }
 
-/// Runs Android's foreground service while MCP is running. Native calls
-/// occur only when that state changes.
+/// Runs Android's foreground service while MCP is running.
 class McpKeepAlive implements BackgroundKeepAliveEvents {
   McpKeepAlive(this._server, this._notificationPermission, this._running);
   final bool Function() _running;
@@ -59,7 +58,6 @@ class McpKeepAlive implements BackgroundKeepAliveEvents {
   @override
   Future<void> onStopRequested() => _server.disable();
 
-  /// Last value handed to the native keep-alive; `null` means unknown.
   final _transitions = Lock();
   bool? _keepAliveRunning;
 

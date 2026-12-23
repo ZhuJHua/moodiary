@@ -17,8 +17,7 @@ class MField extends StatefulWidget {
   /// Share with a [TextFieldTapRegion] around controls that belong to this field.
   final Object? groupId;
 
-  /// In a multiline editor, submit on hardware Enter and insert a line break
-  /// on Shift+Enter. The platform IME retains composition keys.
+  /// Enter submits and Shift+Enter breaks the line in a multiline editor.
   final bool submitOnEnter;
   final bool enabled;
   final bool readOnly;
@@ -657,7 +656,7 @@ class _MFieldState extends State<MField>
         if (widget.label case final label?)
           ExcludeSemantics(
             child: Padding(
-              padding: const EdgeInsetsDirectional.only(start: 4, bottom: 6),
+              padding: const EdgeInsets.only(bottom: 6),
               child: Text(
                 label,
                 style: _style(
@@ -675,7 +674,7 @@ class _MFieldState extends State<MField>
           Semantics(
             liveRegion: true,
             child: Padding(
-              padding: const EdgeInsetsDirectional.only(start: 4, top: 4),
+              padding: const EdgeInsets.only(top: 4),
               child: Text(
                 message,
                 style: theme.typography.bodySmall.withColor(

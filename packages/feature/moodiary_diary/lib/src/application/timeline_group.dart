@@ -36,7 +36,7 @@ List<TimelineMonth> buildTimeline(List<DiarySummary> diaries, DiarySort sort) {
 
   for (final diary in diaries) {
     final stamp = diaryStampOf(diary, sort);
-    // 日键须用 UTC 构造：本地零点在夏令时切换日会导致 Duration.inDays 漏判断档
+    // UTC: across a DST change, inDays between local midnights misses a day.
     final day = DateTime.utc(stamp.year, stamp.month, stamp.day);
     final month = DateTime(stamp.year, stamp.month);
 

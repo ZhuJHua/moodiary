@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_assistant/moodiary_assistant.dart'
-    show AssistantSessionListPage;
+    show MobileAssistantSessionListPage;
 import 'package:moodiary_diary/moodiary_diary.dart'
-    show CategoryDrawer, diarySelectionProvider, homeDiaryFilterProvider;
+    show MobileCategoryDrawer, diarySelectionProvider, homeDiaryFilterProvider;
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/home/diary_home_page.dart'
     show DiaryHomePage;
@@ -58,7 +58,7 @@ class _MobileRootShellState extends ConsumerState<MobileRootShell> {
       isActiveTab: () => _tab == .diary,
       onOpenDrawer: () => _scaffoldKey.currentState?.openStartPanel(),
     ),
-    const AssistantSessionListPage(),
+    const MobileAssistantSessionListPage(),
     const MePage(),
   ];
 
@@ -106,7 +106,7 @@ class _MobileRootShellState extends ConsumerState<MobileRootShell> {
       avoidKeyboard: _tab == .assistant,
       extendBody: true,
       startPanel: drawerUsable
-          ? const MSidePanel(child: CategoryDrawer())
+          ? const MSidePanel(child: MobileCategoryDrawer())
           : null,
       body: MLazyIndexedStack(index: _tab.index, children: _pages),
       bottomBar: MGlassNavBar(

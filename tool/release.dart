@@ -3,6 +3,7 @@ import 'dart:io';
 
 const _base = 'develop';
 const _pubspecPath = 'mobile/pubspec.yaml';
+const _desktopPubspecPath = 'desktop/pubspec.yaml';
 final _fullShaPattern = RegExp(r'^[0-9a-f]{40}$');
 final _semverPattern = RegExp(r'^(\d+)\.(\d+)\.(\d+)$');
 final _positiveIntPattern = RegExp(r'^[1-9]\d*$');
@@ -54,6 +55,7 @@ final class DraftReleaseInfo {
     required this.tagName,
     required this.targetCommitish,
     required this.apkSize,
+    required this.dmgSize,
     required this.checksumSize,
   });
 
@@ -61,6 +63,7 @@ final class DraftReleaseInfo {
   final String tagName;
   final String targetCommitish;
   final int apkSize;
+  final int dmgSize;
   final int checksumSize;
 }
 
@@ -72,13 +75,16 @@ String normalizeVersion(String raw) {
   return v;
 }
 
-({String version, int build}) parsePubspecVersion(String pubspecContent) {
+({String version, int build}) parsePubspecVersion(
+  String pubspecContent, {
+  String path = _pubspecPath,
+}) {
   final m = RegExp(
     r'^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$',
     multiLine: true,
   ).firstMatch(pubspecContent);
   if (m == null) {
-    throw const FormatException('读不出 $_pubspecPath 里的 version');
+    throw FormatException('读不出 $path 里的 version');
   }
   return (version: m[1]!, build: int.parse(m[2]!));
 }
@@ -263,6 +269,7 @@ DraftReleaseInfo validateDraftRelease({
 }) {
   final expectedTag = 'v$version';
   final expectedApk = 'moodiary-$version-android-arm64.apk';
+  final expectedDmg = 'moodiary-$version-macos-universal.dmg';
   const expectedChecksums = 'SHA256SUMS.txt';
 
   final matching = releases
@@ -307,12 +314,14 @@ DraftReleaseInfo validateDraftRelease({
   }
 
   final apkSize = requireUploadedAsset(expectedApk);
+  final dmgSize = requireUploadedAsset(expectedDmg);
   final checksumSize = requireUploadedAsset(expectedChecksums);
   return DraftReleaseInfo(
     id: id,
     tagName: expectedTag,
     targetCommitish: target,
     apkSize: apkSize,
+    dmgSize: dmgSize,
     checksumSize: checksumSize,
   );
 }
@@ -433,6 +442,11 @@ Future<void> _runPrepare(PrepareCommand cmd) async {
   final pubspecFile = File(_pubspecPath);
   final source = pubspecFile.readAsStringSync();
   final parsed = parsePubspecVersion(source);
+  final desktopFile = File(_desktopPubspecPath);
+  final desktopSource = desktopFile.readAsStringSync();
+  if (parsePubspecVersion(desktopSource, path: _desktopPubspecPath) != parsed) {
+    _fail('$_desktopPubspecPath 与 $_pubspecPath 的 version 不一致');
+  }
   if ((await _capture('git', [
     'tag',
     '--list',
@@ -475,12 +489,17 @@ Future<void> _runPrepare(PrepareCommand cmd) async {
 
   await _run('git', ['switch', '-c', releaseBranch]);
 
-  pubspecFile.writeAsStringSync(
-    source.replaceFirst(
-      RegExp(r'^version:\s*\d+\.\d+\.\d+\+\d+\s*$', multiLine: true),
-      'version: $next+$nextBuild',
-    ),
-  );
+  for (final (file, contents) in [
+    (pubspecFile, source),
+    (desktopFile, desktopSource),
+  ]) {
+    file.writeAsStringSync(
+      contents.replaceFirst(
+        RegExp(r'^version:[^\n]+', multiLine: true),
+        'version: $next+$nextBuild',
+      ),
+    );
+  }
 
   await _run('git-cliff', [
     '--config',
@@ -502,7 +521,7 @@ Future<void> _runPrepare(PrepareCommand cmd) async {
     }
   }
 
-  await _run('git', ['add', 'CHANGELOG.md', _pubspecPath]);
+  await _run('git', ['add', 'CHANGELOG.md', _pubspecPath, _desktopPubspecPath]);
   await _run('git', ['commit', '-m', 'chore(release): $next']);
   await _run('git', ['push', '-u', 'origin', releaseBranch]);
 
@@ -529,9 +548,9 @@ Future<void> _runPrepare(PrepareCommand cmd) async {
     body.path,
   ]);
   stdout.writeln(
-    '\n已创建发版 PR。合并进 $_base 后会自动从 merge commit 构建 Android 草稿 Release 与 iOS TestFlight。'
+    '\n已创建发版 PR。合并进 $_base 后会自动从 merge commit 构建 Android / macOS 草稿 Release 与 iOS TestFlight。'
     '\n后续操作：'
-    '\n  1. 核对 Android 草稿 APK 后发布：fvm dart tool/release.dart publish $next'
+    '\n  1. 核对草稿里的 APK 和 DMG 后发布：fvm dart tool/release.dart publish $next'
     '\n  2. 核对 TestFlight 后提审 iOS：fvm dart tool/release.dart ios-submit <build_number>',
   );
 }
@@ -564,6 +583,7 @@ Future<void> _runPublish(PublishCommand cmd) async {
   ID:     ${draft.id}
   Commit: ${draft.targetCommitish}
   APK:    moodiary-$version-android-arm64.apk (${(draft.apkSize / (1024 * 1024)).toStringAsFixed(1)} MB)
+  DMG:    moodiary-$version-macos-universal.dmg (${(draft.dmgSize / (1024 * 1024)).toStringAsFixed(1)} MB)
   SHA256: SHA256SUMS.txt (${draft.checksumSize} B)
 ''');
 

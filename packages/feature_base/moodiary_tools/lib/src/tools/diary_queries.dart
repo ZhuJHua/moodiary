@@ -10,7 +10,6 @@ class DiaryToolQueries {
   final DiaryRepository diaries;
   final TagRepository _tags;
 
-  /// Tag usage over visible diaries.
   Future<
     ({
       List<({String tag, int diaries})> tags,
@@ -35,8 +34,8 @@ class DiaryToolQueries {
     );
   }
 
-  /// Link summaries include sorted `dangling` ids missing from the database.
-  /// Self-links appear only in backlinks, matching the repository index.
+  /// `dangling` ids are missing from the database. Self-links appear only in
+  /// backlinks.
   Future<Map<String, dynamic>> linkSummary(Diary diary) async {
     final forward = await diaries.getForwardLinks(diary.id);
     final backlinks = await diaries.getBacklinks(diary.id);

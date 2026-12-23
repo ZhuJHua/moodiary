@@ -2,16 +2,13 @@ part of '../editor.dart';
 
 final _resolvedBlockStyles = Expando<Map<TargetPlatform, List<TextStyle>>>();
 
-/// The host supplies syntax colors; typography comes from [TiptapEditorStyle.codeBlock].
 /// Returned text must equal the source text.
 typedef TiptapCodeHighlighter = TextSpan Function(
   String? language,
   String text,
 );
 
-/// Typography, layout policies and paint settings for an editor viewport.
 class TiptapEditorStyle {
-  /// Creates an editor style with defaults for text and block rendering.
   const TiptapEditorStyle({
     this.centerMedia = false,
     this.exactLineHeight = false,
@@ -159,35 +156,28 @@ class TiptapEditorStyle {
        assert(blockSpacing >= 0),
        assert(cacheExtent >= 0);
 
-  /// Minimum table column width and horizontal overflow feedback dimensions.
   final double tableMinColumnWidth, overflowFadeWidth, overflowIndicatorHeight;
 
-  /// Minimum content widths for code and media inside table cells.
   final double tableCodeMinWidth, tableMediaMinWidth;
 
-  /// Colors for horizontal overflow fades and scroll indicators.
   final Color overflowBackground, overflowIndicatorColor;
 
-  /// How long overflow indicators stay visible and take to fade out.
   final Duration overflowIndicatorHold, overflowIndicatorFade;
 
   /// Animates short caret moves unless the platform requests reduced motion.
   final bool animateCaretMovement;
 
-  /// Caret corner radius and height relative to its text line.
   final double caretRadius, caretHeightFactor;
 
   /// Controls media alignment and exact line metrics.
   final bool centerMedia, exactLineHeight;
 
-  /// Wrap long code lines instead of scrolling the block sideways.
   final bool wrapCodeBlocks;
 
   /// Font-specific runs supplied by the host; their joined text must be unchanged.
   final Iterable<(String, TextStyle)> Function(String text, TextStyle style)?
   textRuns;
 
-  /// Minimum height of a task row.
   final double taskMinHeight;
 
   /// Host-supplied collapsed margins, including the first/last block.
@@ -202,28 +192,20 @@ class TiptapEditorStyle {
   /// Extra nested task indentation, table block spacing and minimum row height.
   final double nestedTaskIndent, tableBlockGap, tableMinRowHeight;
 
-  /// Insets within code blocks and table cells.
   final EdgeInsets codeBlockPadding, tableCellPadding;
 
-  /// Additional indentation for the first line of each paragraph.
   final double firstLineIndent;
 
-  /// Optional top spacing for heading levels one through six.
   final List<double>? headingTopSpacing;
 
-  /// Optional bottom spacing for headings.
   final double? headingBottomSpacing;
 
-  /// Base text styles for paragraphs, code blocks and reference labels.
   final TextStyle paragraph, codeBlock, reference;
 
-  /// Background of inline reference chips.
   final Color referenceBackground;
 
-  /// Reference chip padding and radius, and inline code background radius.
   final double referencePadding, referenceRadius, inlineCodeRadius;
 
-  /// Horizontal and vertical padding around inline code backgrounds.
   final Offset inlineCodePadding;
 
   /// Optional inline code font size multiplier relative to its block style.
@@ -232,11 +214,9 @@ class TiptapEditorStyle {
   /// Absolute inline highlight padding/radius; zero preserves plain TextStyle paint.
   final double highlightPadding, highlightRadius;
 
-  /// Optional font-box height policy for rounded highlights. The background is
-  /// centred in each line box, independently of the glyph/caret baseline.
+  /// Centres the background in the line box, independent of the baseline.
   final double Function(double ascent, double descent)? highlightHeight;
 
-  /// Paint colors for list markers, quote borders, code, rules and task boxes.
   final Color markerColor,
       quoteBorderColor,
       codeBackground,
@@ -247,19 +227,14 @@ class TiptapEditorStyle {
   /// A hairline under the code block header, when a header builder is set.
   final Color? codeHeaderDivider;
 
-  /// List and quote indentation, and quote border thickness.
   final double listIndent, quoteIndent, quoteBorderWidth;
 
-  /// Bullet glyphs cycled by list nesting depth.
   final List<String> bulletGlyphs;
 
-  /// Text styles for heading levels one through six.
   final List<TextStyle> headings;
 
-  /// Inline text styles keyed by mark type.
   final Map<String, TextStyle> marks;
 
-  /// Colors for caret, selection, composition, handles, opaque nodes and magnifier.
   final Color caretColor,
       selectionColor,
       composingColor,
@@ -269,22 +244,17 @@ class TiptapEditorStyle {
       magnifierShadowColor,
       magnifierBorderColor;
 
-  /// Text style used for an empty document's placeholder.
   final TextStyle placeholderStyle;
 
   /// Default block gap, caret width, offscreen layout cache and opaque row height.
   final double blockSpacing, caretWidth, cacheExtent, opaqueBlockHeight;
 
-  /// Insets around the document inside the viewport.
   final EdgeInsets padding;
 
-  /// Base writing direction for paragraph layout.
   final TextDirection textDirection;
 
-  /// Horizontal alignment for text blocks.
   final TextAlign textAlign;
 
-  /// Brightness requested for the platform keyboard.
   final Brightness keyboardAppearance;
   @override
   bool operator ==(Object other) =>
@@ -434,7 +404,6 @@ class TiptapEditorStyle {
     keyboardAppearance,
   ]);
 
-  /// Resolves block typography with platform font fallbacks.
   TextStyle forBlock(m.Node node) {
     final platforms = _resolvedBlockStyles[this] ??= {};
     final resolved = platforms.putIfAbsent(
@@ -482,7 +451,6 @@ class TiptapEditorStyle {
     );
   }
 
-  /// Applies inline mark styles to a block's base text style.
   TextStyle forInline(m.Node node, TextStyle base) {
     var result = base;
     final decorations = <TextDecoration>[

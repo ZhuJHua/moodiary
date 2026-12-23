@@ -216,8 +216,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     return (prefix: prefix, suffix: suffix);
   }
 
-  // Rebase an IME offset over the editor's intervening replacement. Native
-  // deltas can still refer to the state preceding an outbound setEditingState.
+  // Native deltas can refer to the state before an outbound setEditingState.
   int _rebaseOffset(String before, String after, int offset) {
     if (offset < 0 || before == after) return offset;
     final (:prefix, :suffix) = _commonAffixes(before, after);
@@ -308,9 +307,8 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
           // Record drifted native state so a no-move End still resyncs UIKit.
           _platformValue = nativeNext;
         } else if (last.oldText == _value.text && last.selection.isValid) {
-          // Same-text post-End drift (collapsed or expanded): push committed
-          // caret back. Cross-paragraph stale packets are dropped without
-          // overwriting _platformValue.
+          // Same-text drift after End: push the committed caret back. Drop
+          // stale packets from another paragraph.
           _platformValue = nativeNext;
           synchronize();
         }
@@ -363,8 +361,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
           _editRestoredRange(pending.native, nativeNext, from, to, text);
           continue;
         }
-        // Rebasing the deleted delimiter can collapse both ends of its
-        // range. Recognize a delayed Backspace in native coordinates first.
+        // Recognize a delayed Backspace in native coordinates, before rebasing.
         if (text.isEmpty &&
             from != null &&
             to != null &&
@@ -420,8 +417,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
       return;
     }
 
-    // Insertion at the gap replaces the selection. Prefix and suffix edits
-    // attach to opposite sides, including when the selection is backward.
+    // Insertion at the gap replaces the selection, a backward one included.
     final range = _value.selection;
     final insertion = from == caret && to == caret;
     final suffixShift = range.end - caret;
@@ -485,11 +481,9 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         _isBackspace(oldText, start, end, rule.selection.extentOffset);
   }
 
-  // iOS Backspace selects the grapheme before the caret, then deletes it in
-  // the same batch. That selection is neither a select-all, an IME clear nor a
-  // caret move: read as one, Backspace on the sentinel clears the document and
-  // drops a pending input rule undo. The editor's caret decides, because
-  // _value may hold a stale native one.
+  // iOS Backspace selects the grapheme before the caret, then deletes it in the
+  // same batch. Treating that as a select-all would clear the document. The
+  // editor's caret decides, because _value may be stale.
   bool _selectsBackspace(TextEditingDelta delta, TextEditingDelta? next) {
     if (delta is! TextEditingDeltaNonTextUpdate ||
         next is! TextEditingDeltaDeletion ||
@@ -575,8 +569,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     if (defaultTargetPlatform == TargetPlatform.iOS &&
         wasComposing &&
         (text == '\n' || text == '\r' || text == '\r\n')) {
-      // UIKit may report Return as replacement of the marked range by a
-      // newline. Commit our live marked text before accepting another Return.
+      // UIKit may report Return as replacing the marked range with a newline.
       finishComposition();
       _value = next;
       _batchDocumentOffset =
@@ -601,8 +594,8 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
       _compositionMarks =
           from != null &&
               to != null &&
-              !window.placeholder &&
-              state.selection is m.TextSelection &&
+              (state.selection is m.GapSelection ||
+                  !window.placeholder && state.selection is m.TextSelection) &&
               state.selection.empty &&
               docOffset(from) == state.selection.from &&
               docOffset(to) == state.selection.to &&
@@ -612,8 +605,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     }
     var base = window.start, structural = false, rule = false;
     if (from != null && to != null) {
-      // An IME's "clear" selects from the sentinel to the caret, then deletes
-      // that in one batch.
+      // An IME's "clear" selects from the sentinel, then deletes in one batch.
       if (from == 0 &&
           to > 0 &&
           to == _selectedToInBatch &&
@@ -844,8 +836,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   void performAction(TextInputAction action) {
     if (owner.widget.readOnly) return;
     if (action == TextInputAction.newline) {
-      // Android IME_ACTION_NONE is a request, with no accompanying insertion.
-      // Apple engines also send newline notifications alongside text deltas.
+      // Android's IME_ACTION_NONE inserts nothing; Apple also sends a delta.
       if (defaultTargetPlatform == TargetPlatform.android) insertNewline();
       return;
     }

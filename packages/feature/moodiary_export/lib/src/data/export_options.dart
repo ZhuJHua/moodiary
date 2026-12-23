@@ -33,7 +33,6 @@ enum ExportPaper {
 
   const ExportPaper(this.label, this.width, this.height);
 
-  // 1 twip = 1/1440 英寸
   double get widthMm => width * 25.4 / 1440;
 
   double get heightMm => height * 25.4 / 1440;

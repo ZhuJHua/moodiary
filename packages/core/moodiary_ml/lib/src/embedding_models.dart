@@ -57,7 +57,7 @@ const embeddingModelCatalog = <EmbeddingModelSpec>[
     tokenizerHfPath:
         'onnx-community/Qwen3-Embedding-0.6B-ONNX/resolve/main/tokenizer.json',
     sizeBytes: 624951296, // 596 MB
-    // query 侧带 Instruct 前缀，"Query:" 后不加空格；passage 侧裸文本。
+    // Queries take the Instruct prefix, no space after "Query:"; passages none.
     queryPrefix: 'Instruct: Given a diary search query, retrieve relevant diary passages\nQuery:',
   ),
 ];
@@ -92,14 +92,15 @@ class EmbeddingModelManager {
 
   static final _activeParts = <String>{};
 
-  /// `.part` files a running download or probe still owns. A stalled download
-  /// can leave its file untouched for a long time, so age alone can't tell
-  /// storage cleanup that it is abandoned.
+  /// `.part` files still owned. A stalled download goes untouched for long, so
+  /// cleanup can't judge by age alone.
   static bool ownsPartialDownload(String path) => _activeParts.contains(path);
 
   @visibleForTesting
   static void debugHoldPartialDownload(String path, {bool held = true}) =>
       held ? _activeParts.add(path) : _activeParts.remove(path);
+
+  Future<CancelToken> createDownloadToken() => createHttpCancelToken();
 
   Future<void> download(
     EmbeddingModelSpec spec, {
@@ -114,7 +115,13 @@ class EmbeddingModelManager {
     try {
       await _download(spec, modelPath, tokenizerPath, onProgress, cancel);
     } finally {
-      _activeParts.removeAll(parts);
+      try {
+        if (cancel?.isCancelled() ?? false) {
+          await Future.wait(parts.map(AppFiles.deleteFile));
+        }
+      } finally {
+        _activeParts.removeAll(parts);
+      }
     }
   }
 
@@ -135,6 +142,7 @@ class EmbeddingModelManager {
         silent: true,
         cancel: cancel,
       );
+      if (cancel?.isCancelled() ?? false) return;
       await File(tokenizerPart).rename(tokenizerPath);
     }
 
@@ -146,6 +154,7 @@ class EmbeddingModelManager {
       silent: true,
       cancel: cancel,
     );
+    if (cancel?.isCancelled() ?? false) return;
     try {
       await _probe(spec, modelPart, tokenizerPath);
     } catch (e, s) {
@@ -153,6 +162,7 @@ class EmbeddingModelManager {
       await AppFiles.deleteFile(modelPart);
       rethrow;
     }
+    if (cancel?.isCancelled() ?? false) return;
     await File(modelPart).rename(modelPath);
   }
 

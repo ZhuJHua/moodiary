@@ -48,6 +48,7 @@ class _Diaries extends Fake implements DiaryRepository {
     String? categoryId,
     bool uncategorized = false,
     String? tagName,
+    String? placeId,
     int? offset,
     int? limit,
     DiarySort sort = .timeDesc,
@@ -250,7 +251,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(MSidePanel),
-        matching: find.byType(CategoryDrawer),
+        matching: find.byType(MobileCategoryDrawer),
       ),
       findsOneWidget,
     );
@@ -370,7 +371,6 @@ void main() {
       sync.pending.complete(
         SyncOutcome(
           at: DateTime(2026),
-          trigger: .manual,
           direction: .sync,
           kind: .changed,
           elapsed: Duration.zero,

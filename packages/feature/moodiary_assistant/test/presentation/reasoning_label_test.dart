@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
-import 'package:moodiary_assistant/src/presentation/reasoning_label.dart';
+import 'package:moodiary_assistant/src/presentation/widget/reasoning_label.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 
 void main() {

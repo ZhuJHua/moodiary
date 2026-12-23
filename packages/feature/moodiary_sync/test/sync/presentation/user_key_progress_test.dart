@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_sync/src/application/re_cipher.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
-import 'package:moodiary_sync/src/presentation/widget/user_key_change_flow.dart';
+import 'package:moodiary_sync/src/presentation/backup/user_key_change_flow.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 

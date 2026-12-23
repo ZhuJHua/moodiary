@@ -8,15 +8,43 @@ void main() {
     expect(layers.checkAppImport('app/di/app_startup.dart', window), isEmpty);
     expect(layers.checkAppImport(window, 'app/router/router.dart'), isNotEmpty);
     const plugins =
-        'dependencies:\n  video_player: any\n  window_manager: any\n'
-        '  nativeapi: any\n';
+        'dependencies:\n  video_player: any\n  window_manager: any\n';
     expect(layers.findPlatformPluginViolations('desktop', plugins), isEmpty);
     for (final dir in ['mobile', 'packages/feature/example']) {
-      expect(layers.findPlatformPluginViolations(dir, plugins), hasLength(2));
+      expect(layers.findPlatformPluginViolations(dir, plugins), hasLength(1));
     }
     expect(
       layers.findPlatformPluginViolations('desktop', '  image_picker: any'),
       isNotEmpty,
+    );
+  });
+
+  test('platform screens are named by prefix and grouped by feature', () {
+    const root = 'packages/feature/example/lib/src/presentation';
+    List<String> check(String path, String source) =>
+        layers.findPlatformNamingViolations(path, source);
+
+    expect(
+      check('$root/tag/desktop_tag_page.dart', 'class DesktopTagPage {}'),
+      isEmpty,
+    );
+    expect(check('$root/tag/tag_row.dart', 'class TagRow {}'), isEmpty);
+    expect(check('$root/tag/tag_page.dart', 'class TagPage {}'), hasLength(1));
+    expect(
+      check('$root/tag/tag_row.dart', 'class DesktopTagRow {}'),
+      hasLength(1),
+    );
+    expect(
+      check('$root/desktop/tag_row.dart', 'class TagRow {}'),
+      hasLength(1),
+    );
+    expect(
+      check('$root/tag/desktop_tag_page.dart', 'final page = MobileTagPage();'),
+      hasLength(1),
+    );
+    expect(
+      check('desktop/lib/app/router/router.dart', 'const MobileTagPage();'),
+      hasLength(1),
     );
   });
 
@@ -121,7 +149,7 @@ export 'package:cupertino_ui/cupertino_ui.dart';
     expect(
       layers.checkUiBoundary(
         'final type = EditableText;',
-        'packages/feature/moodiary_sync/lib/src/presentation/widget/lan_widgets.dart',
+        'packages/feature/moodiary_sync/lib/src/presentation/lan/lan_widgets.dart',
       ),
       isEmpty,
     );

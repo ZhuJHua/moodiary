@@ -6,8 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
-import 'package:moodiary_editor/moodiary_editor.dart';
-import 'package:moodiary_editor/src/data/markdown_media.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
@@ -17,8 +15,11 @@ import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../data/markdown_media.dart';
+import '../../editor/editor_widget.dart';
 import '../../toolbar/editor_toolbar_host.dart';
-import '../../toolbar/insert_panel.dart';
+import '../../toolbar/insert_item.dart';
+import 'record_sheet.dart';
 
 class MoodiaryEditorView extends ConsumerStatefulWidget {
   final String initialContent;
@@ -107,6 +108,29 @@ class MoodiaryEditorView extends ConsumerStatefulWidget {
 class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
   late final _controller = widget.controller ?? MoodiaryEditorController();
 
+  @override
+  void initState() {
+    super.initState();
+    _controller.insertFile = _insertFile;
+  }
+
+  @override
+  void dispose() {
+    if (_controller.insertFile == _insertFile) _controller.insertFile = null;
+    super.dispose();
+  }
+
+  Future<bool> _insertFile(InsertItem kind, String path) async {
+    if (!mounted || !widget.editable) return false;
+    final file = XFile(path);
+    return switch (kind) {
+      .video => _pickVideo(file),
+      .audio => _pickAudioFile(file),
+      .attachment => _pickAttachment(file),
+      _ => throw ArgumentError.value(kind),
+    };
+  }
+
   Future<void> _onInsertMedia(InsertItem item) async {
     try {
       await _controller.withInputSuspended(() => _insertMedia(item));
@@ -121,12 +145,13 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
   Future<void> _insertMedia(InsertItem item) async {
     switch (item) {
       case .gallery:
-        await _insertImages(
-          await ref.read(filePickerProvider).pickImages(context),
-        );
+        final valid = _controller.insertionGuard();
+        final files = await ref.read(filePickerProvider).pickImages(context);
+        if (valid()) await _insertImages(files);
       case .camera:
+        final valid = _controller.insertionGuard();
         final photo = await ref.read(filePickerProvider).takePhoto();
-        if (photo != null) await _insertImages([photo]);
+        if (photo != null && valid()) await _insertImages([photo]);
       case .video:
         await _pickVideo();
       case .record:
@@ -140,34 +165,39 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
   }
 
   Future<void> _insertImages(List<XFile> files) async {
+    final sameDocument = _controller.insertionGuard(checkRevision: false);
     for (final file in files) {
-      if (!mounted) return;
+      if (!mounted || !sameDocument()) return;
+      final valid = _controller.insertionGuard();
       final name = await MediaManager.saveImage(
         file,
         decoder: ref.read(heifDecoderProvider),
       );
-      if (!mounted) return;
+      if (!mounted || !valid()) return;
       if (name == null) continue;
       await _controller.exec(.insertImage, {'name': name});
     }
   }
 
-  Future<void> _pickAttachment() async {
-    final file = await ref.read(filePickerProvider).pickFile();
-    if (file == null) return;
+  Future<bool> _pickAttachment([XFile? dropped]) async {
+    final valid = _controller.insertionGuard();
+    final file = dropped ?? await ref.read(filePickerProvider).pickFile();
+    if (file == null) return true;
     final saved = await MediaManager.saveAttachment(file);
     if (saved == null) {
       if (mounted) {
         toast.error(message: context.l10n.editor.toolbar.attachmentFailed);
       }
-      return;
+      return valid();
     }
+    if (!valid()) return false;
     await _controller.exec(.insertAttachment, {
       'name': saved.name,
       'displayName': saved.fileName,
       'mime': saved.mime,
       'size': saved.size,
     });
+    return true;
   }
 
   Future<void> _openAttachment(String src, String name, String? mime) async {
@@ -176,7 +206,7 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
     }
   }
 
-  // 链接来自用户内容，javascript: / file: / intent: 一律不开
+  // Links are user content: never open javascript:, file: or intent:.
   static const _openableSchemes = {'http', 'https', 'mailto', 'tel', 'sms'};
 
   Future<void> _openUrl(String href) async {
@@ -222,19 +252,26 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
     return XFile(tmpPath);
   }
 
-  Future<void> _pickVideo() async {
-    final file = await ref.read(filePickerProvider).pickVideo(context);
-    if (file == null) return;
+  Future<bool> _pickVideo([XFile? dropped]) async {
+    final valid = _controller.insertionGuard();
+    final file =
+        dropped ?? await ref.read(filePickerProvider).pickVideo(context);
+    if (file == null) return true;
     final saved = await MediaManager.saveVideo(videoFileList: [file]);
     final name = saved[file.path];
-    if (name != null) await _controller.exec(.insertVideo, {'name': name});
+    if (!valid()) return false;
+    if (name != null) {
+      await _controller.exec(.insertVideo, {'name': name});
+    }
+    return true;
   }
 
-  Future<void> _pickAudioFile() async {
+  Future<bool> _pickAudioFile([XFile? dropped]) async {
+    final valid = _controller.insertionGuard();
     String? name;
     try {
-      final file = await ref.read(filePickerProvider).pickAudio();
-      if (file == null) return;
+      final file = dropped ?? await ref.read(filePickerProvider).pickAudio();
+      if (file == null) return true;
       final ext = p.extension(file.path);
       name = 'audio-${uuidV7()}$ext';
       final path = AppFiles.getRealPath('audio', name);
@@ -244,29 +281,33 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
       if (duration == null) {
         await AppFiles.deleteFile(path);
         if (mounted) toast.error(message: context.l10n.editor.audioFileError);
-        return;
+        return valid();
       }
+      if (!valid()) return false;
       final title = p.basenameWithoutExtension(file.path);
       await _controller.exec(.insertAudio, {
         'name': name,
         'displayName': title,
       });
+      return true;
     } catch (_) {
       if (name != null) {
         await AppFiles.deleteFile(AppFiles.getRealPath('audio', name));
       }
       if (mounted) toast.error(message: context.l10n.editor.audioFileError);
+      return valid();
     }
   }
 
   Future<void> _recordAudio() async {
+    final valid = _controller.insertionGuard();
     await _controller.pauseMedia();
     if (!mounted) return;
     final result = await MSheet.show<RecordSaveResult>(
       context,
       builder: (_) => const RecordSheet(),
     );
-    if (result == null) return;
+    if (result == null || !valid()) return;
     await _controller.exec(.insertAudio, {
       'name': result.fileName,
       'displayName': result.name,
@@ -274,6 +315,7 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
   }
 
   void _previewImages(List<String> images, int index, List<Object> heroTags) {
+    unawaited(_controller.pauseMedia());
     final resolved = [
       for (final src in images)
         isNetworkMedia(src) ? src : AppFiles.getRealPath('image', src),
@@ -287,6 +329,7 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
   }
 
   Future<Duration?> _openVideoFullscreen(String name, Duration position) async {
+    unawaited(_controller.pauseMedia());
     Duration? exitAt;
     await MVideoPlayerPage.showByName(
       context,

@@ -82,8 +82,7 @@ class MInkWell extends StatefulWidget {
   final bool enabled;
   final bool semanticButton;
 
-  /// Replacement fills painted behind the child. A surface with its own fill
-  /// supplies all three, including a transparent resting fill for a ghost.
+  /// Fills painted behind the child; supply all three, even if transparent.
   final Color? backgroundColor, hoverColor, pressedColor;
 
   /// An explicit overlay painted above the child, for example over media.

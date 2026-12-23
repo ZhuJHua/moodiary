@@ -1,0 +1,142 @@
+require "base64"
+require "tmpdir"
+
+DESKTOP_DIR = File.expand_path("..", __dir__)
+MACOS_DIR = File.join(DESKTOP_DIR, "macos")
+BUILD_DIR = File.join(DESKTOP_DIR, "build", "macos")
+OUTPUT_DIR = File.join(BUILD_DIR, "release")
+ARCHIVE_PATH = File.join(BUILD_DIR, "Moodiary.xcarchive")
+DMGBUILD_VERSION = "1.6.5"
+APP_IDENTIFIER = "cn.yooss.moodiary"
+TEAM_ID = "3XA29H789G"
+
+def app_version
+  match = File.read(File.join(DESKTOP_DIR, "pubspec.yaml"), encoding: "UTF-8").match(/^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$/)
+  UI.user_error!("Could not read version: X.Y.Z+B from desktop/pubspec.yaml") unless match
+  match.captures
+end
+
+default_platform(:mac)
+
+platform :mac do
+  private_lane :import_signing_certificates do
+    Dir.mktmpdir("moodiary-certificates-") do |directory|
+      %w[DEVELOPER_ID_CERT IOS_DIST_CERT MAC_INSTALLER_CERT].each do |name|
+        certificate = File.join(directory, "#{name}.p12")
+        File.write(certificate, Base64.strict_decode64(ENV.fetch("#{name}_P12").gsub(/\s+/, "")), mode: "wb", perm: 0o600)
+        import_certificate(
+          certificate_path: certificate,
+          certificate_password: ENV.fetch("#{name}_PASSWORD"),
+          keychain_name: ENV.fetch("MATCH_KEYCHAIN_NAME"),
+          keychain_password: ENV.fetch("MATCH_KEYCHAIN_PASSWORD", "")
+        )
+      end
+    end
+  end
+
+  private_lane :fetch_profile do |options|
+    get_provisioning_profile(
+      api_key: options[:api_key],
+      app_identifier: APP_IDENTIFIER,
+      team_id: TEAM_ID,
+      platform: "macos",
+      developer_id: options[:developer_id],
+      provisioning_name: options[:name],
+      ignore_profiles_with_different_name: true,
+      output_path: options[:directory]
+    )
+    lane_context[SharedValues::SIGH_NAME]
+  end
+
+  private_lane :export_archive do |options|
+    options_plist = File.join(options[:directory], "ExportOptions-#{options[:method]}.plist")
+    File.write(options_plist, {
+      method: options[:method],
+      destination: "export",
+      signingStyle: "manual",
+      teamID: TEAM_ID,
+      signingCertificate: options[:certificate],
+      installerSigningCertificate: options[:installer_certificate],
+      provisioningProfiles: { APP_IDENTIFIER => options[:profile] }
+    }.compact.to_plist)
+    export_path = File.join(options[:directory], options[:method])
+    sh("xcodebuild", "-exportArchive", "-archivePath", ARCHIVE_PATH,
+       "-exportOptionsPlist", options_plist, "-exportPath", export_path)
+    export_path
+  end
+
+  desc "Build a notarized Developer ID DMG and a signed Mac App Store package, without uploading either"
+  lane :release do
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: ENV.fetch("ASC_KEY_P8"),
+      is_key_content_base64: true
+    )
+    version, build_number = app_version
+    if is_ci
+      setup_ci
+      import_signing_certificates
+    end
+    FileUtils.rm_rf([OUTPUT_DIR, ARCHIVE_PATH])
+    FileUtils.mkdir_p(OUTPUT_DIR)
+
+    signing_config = File.join(MACOS_DIR, "Runner", "Configs", "ReleaseSigning.xcconfig")
+    Dir.mktmpdir("moodiary-export-") do |directory|
+      developer_id_profile = fetch_profile(api_key: api_key, directory: directory, developer_id: true, name: "moodiary-mac-developer-id")
+      app_store_profile = fetch_profile(api_key: api_key, directory: directory, developer_id: false, name: "moodiary-mac-app-store")
+
+      begin
+        File.write(signing_config, <<~CONFIG)
+          CODE_SIGN_IDENTITY = Developer ID Application
+          PROVISIONING_PROFILE_SPECIFIER = #{developer_id_profile}
+        CONFIG
+        Dir.chdir(DESKTOP_DIR) do
+          flutter = is_ci ? ["flutter"] : ["fvm", "flutter"]
+          sh(*flutter, "build", "macos", "--release", "--config-only",
+             "--build-name=#{version}", "--build-number=#{build_number}",
+             "--obfuscate", "--split-debug-info=build/macos/split-debug-info")
+        end
+        sh("xcodebuild", "archive", "-quiet",
+           "-workspace", File.join(MACOS_DIR, "Runner.xcworkspace"),
+           "-scheme", "Runner", "-configuration", "Release",
+           "-destination", "generic/platform=macOS", "-archivePath", ARCHIVE_PATH)
+      ensure
+        FileUtils.rm_f(signing_config)
+      end
+
+      app = File.join(export_archive(
+        directory: directory,
+        method: "developer-id",
+        certificate: "Developer ID Application",
+        profile: developer_id_profile
+      ), "Moodiary.app")
+      sh("codesign", "--verify", "--deep", "--strict", app)
+      architectures = sh("lipo", "-archs", File.join(app, "Contents", "MacOS", "Moodiary")).split.sort
+      UI.user_error!("Expected a universal app, got #{architectures.join(", ")}") unless architectures == %w[arm64 x86_64]
+      notarize(package: app, api_key: api_key, print_log: true)
+      sh("spctl", "--assess", "--type", "execute", "--verbose", app)
+
+      dmg = File.join(OUTPUT_DIR, "moodiary-#{version}-macos-universal.dmg")
+      venv = File.join(directory, "venv")
+      sh("python3", "-m", "venv", venv)
+      sh(File.join(venv, "bin", "pip"), "install", "--quiet", "dmgbuild==#{DMGBUILD_VERSION}")
+      sh(File.join(venv, "bin", "dmgbuild"), "-s", File.join(MACOS_DIR, "dmg", "settings.py"),
+         "-D", "app=#{app}", "-D", "background=#{File.join(MACOS_DIR, "dmg", "background.png")}", "Moodiary", dmg)
+      sh("codesign", "--sign", "Developer ID Application", "--timestamp", dmg)
+      notarize(package: dmg, api_key: api_key, print_log: true)
+      sh("spctl", "--assess", "--type", "open", "--context", "context:primary-signature", "--verbose", dmg)
+
+      package = Dir.glob(File.join(export_archive(
+        directory: directory,
+        method: "app-store-connect",
+        certificate: "Apple Distribution",
+        installer_certificate: "3rd Party Mac Developer Installer",
+        profile: app_store_profile
+      ), "*.pkg")).first
+      UI.user_error!("The App Store export produced no package") unless package
+      sh("pkgutil", "--check-signature", package)
+      FileUtils.mv(package, File.join(OUTPUT_DIR, "moodiary-#{version}-macos-app-store.pkg"))
+    end
+  end
+end

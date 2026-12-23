@@ -337,7 +337,7 @@ fn divider(variant: IrDividerVariant, label: Option<&str>, ctx: &Ctx, depth: usi
             .color(RULE_COLOR)
     };
     let mut para = para;
-    // 边框相同的相邻段落 Word 会并成一组只画一条底边，between 让组内每条都画出来
+    // Word draws one line for a group of equal borders; between repeats it.
     para.property = para.property.set_borders(
         ParagraphBorders::with_empty()
             .set(border(ParagraphBorderPosition::Bottom))

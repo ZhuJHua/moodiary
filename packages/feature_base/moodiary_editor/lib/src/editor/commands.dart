@@ -1,4 +1,4 @@
-part of '../moodiary_editor.dart';
+part of 'editor_widget.dart';
 
 const _tableCommands = {
   EditorCommand.tableAddRowAfter: 'addRowAfter',
@@ -29,6 +29,35 @@ extension _HostCommands on MoodiaryEditorHost {
     if (readOnly && !safe.contains(command)) return;
     if (!readOnly) editorKey.currentState?.finishComposition();
     _restore();
+    const noFocus = {
+      ...safe,
+      EditorCommand.undo,
+      EditorCommand.redo,
+      EditorCommand.replace,
+      EditorCommand.replaceAll,
+      EditorCommand.previewMediaWidth,
+    };
+    final untouched = _untouched;
+    if (untouched && !noFocus.contains(command)) {
+      if (_tableCommands.containsKey(command) ||
+          command == .clearFormatting ||
+          command == .indent ||
+          command == .outdent) {
+        return;
+      }
+      _placeAtEnd(
+        newLine: const {
+          EditorCommand.setLink,
+          EditorCommand.setParagraph,
+          EditorCommand.setHeading,
+          EditorCommand.toggleBlockquote,
+          EditorCommand.toggleCodeBlock,
+          EditorCommand.toggleBulletList,
+          EditorCommand.toggleOrderedList,
+          EditorCommand.toggleTaskList,
+        }.contains(command),
+      );
+    }
     if (const {
           EditorCommand.insertTable,
           EditorCommand.insertDiaryLink,
@@ -127,6 +156,7 @@ extension _HostCommands on MoodiaryEditorHost {
           EditorCommand.toggleStrike ||
           EditorCommand.toggleCode ||
           EditorCommand.toggleHighlight:
+        if (untouched) editor.apply(editor.state.tr.setStoredMarks(const []));
         editor.exec('toggleMark', {
           'type': command.name.substring(6).toLowerCase(),
         });
@@ -185,15 +215,7 @@ extension _HostCommands on MoodiaryEditorHost {
           Map<String, dynamic>.from(a),
         );
     }
-    const noFocus = {
-      ...safe,
-      EditorCommand.undo,
-      EditorCommand.redo,
-      EditorCommand.replace,
-      EditorCommand.replaceAll,
-      EditorCommand.previewMediaWidth,
-    };
-    if (!_panelMode && !noFocus.contains(command)) await focus();
+    if (!noFocus.contains(command)) await focus();
   }
 
   void _insertContainer(String type) {

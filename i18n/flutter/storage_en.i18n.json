@@ -36,5 +36,11 @@
   "failed": "Could not count storage",
   "retry": "Retry",
   "cleanFailed": "Could not clean. Try again.",
-  "listSeparator": ", "
+  "listSeparator": ", ",
+  "showInFinder": "Show in Finder",
+  "dataDirectory": "Data folder: {path}",
+  "scanFiles": "Files scanned · {count}",
+  "scanPending": "Scanning local data. Choose items to clean when the scan finishes.",
+  "checkMedia": "Checking media references…",
+  "selectedSummary": "{count} selected · Estimated savings {size}"
 }

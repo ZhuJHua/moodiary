@@ -1,17 +1,18 @@
 # moodiary_mcp
 
-Android-only local Model Context Protocol (MCP) server for reading, searching
-and editing diaries from an MCP client.
+Local Model Context Protocol (MCP) server for reading, searching and editing
+diaries from an MCP client. Runs on Android and macOS.
 
-Enable it in **Settings → Features → MCP**, then copy the endpoint and token
+Enable it under **MCP server** in Settings, then copy the endpoint and token
 into a client that supports Streamable HTTP. The endpoint is
 `http://<host>:<port>/mcp` (default port `8765`). Every request requires
 `Authorization: Bearer <token>`, including loopback requests.
 
-Loopback mode binds to `127.0.0.1` for clients on the phone. Enable LAN access
-to connect from another device using the phone's Wi-Fi address. LAN traffic is
-unencrypted, so use a trusted network. The server is available while the app
-process is alive; while it runs, an Android foreground service with an ongoing notification keeps it alive.
+Loopback mode binds to `127.0.0.1` for clients on the same device. Enable LAN
+access to connect from another device; LAN traffic is unencrypted, so use a
+trusted network. The server is available while the app
+process is alive. On Android a foreground service with an ongoing notification
+keeps it running.
 
 The catalog includes:
 

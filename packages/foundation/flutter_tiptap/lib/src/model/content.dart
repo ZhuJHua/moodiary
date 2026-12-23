@@ -1,7 +1,6 @@
 part of '../model.dart';
 
-/// A deterministic content-expression state. Unknown opaque blocks occupy the
-/// block group without exposing or changing their private schema.
+/// Unknown opaque blocks join the block group with their schema unchanged.
 class ContentMatch {
   ContentMatch._(this.schema, this.validEnd);
   final Schema schema;

@@ -10,9 +10,8 @@ import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import '../support/ime.dart';
 import '../support/reference_doc.dart';
 
-// Flutter 3.47.8 InputConnectionAdaptor.handleKeyEvent, ACTION_DOWN:
-// arrows adjust selection, multiline Enter inserts its Unicode character,
-// DEL/FORWARD_DEL have Unicode 0 and produce no fallback edit.
+// Mirrors InputConnectionAdaptor.handleKeyEvent, ACTION_DOWN: DEL and
+// FORWARD_DEL produce no fallback edit.
 class _AndroidKeyboard {
   _AndroidKeyboard(this.ime);
   final FakeIme ime;

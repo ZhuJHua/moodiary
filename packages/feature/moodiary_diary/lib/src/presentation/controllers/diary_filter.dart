@@ -7,8 +7,16 @@ class DiaryFilter {
 
   final bool uncategorized;
   final String? tagName;
+  final String? placeId;
 
-  const DiaryFilter._(this.categoryId, this.uncategorized, this.tagName);
+  const DiaryFilter._(
+    this.categoryId,
+    this.uncategorized,
+    this.tagName, [
+    this.placeId,
+  ]);
+
+  const DiaryFilter.place(String id) : this._(null, false, null, id);
 
   const DiaryFilter.all() : this._(null, false, null);
 
@@ -18,17 +26,22 @@ class DiaryFilter {
 
   const DiaryFilter.tag(String name) : this._(null, false, name);
 
-  bool get isAll => categoryId == null && !uncategorized && tagName == null;
+  bool get isAll =>
+      categoryId == null &&
+      !uncategorized &&
+      tagName == null &&
+      placeId == null;
 
   @override
   bool operator ==(Object other) =>
       other is DiaryFilter &&
       other.categoryId == categoryId &&
       other.uncategorized == uncategorized &&
-      other.tagName == tagName;
+      other.tagName == tagName &&
+      other.placeId == placeId;
 
   @override
-  int get hashCode => Object.hash(categoryId, uncategorized, tagName);
+  int get hashCode => Object.hash(categoryId, uncategorized, tagName, placeId);
 
   @override
   String toString() => isAll
@@ -37,6 +50,8 @@ class DiaryFilter {
       ? 'DiaryFilter.uncategorized()'
       : tagName != null
       ? 'DiaryFilter.tag($tagName)'
+      : placeId != null
+      ? 'DiaryFilter.place($placeId)'
       : 'DiaryFilter.category($categoryId)';
 }
 

@@ -205,5 +205,45 @@ void main() {
       expect(find.byType(PasscodeGate), findsNothing);
       expect(log, ['outer', 'inner']);
     });
+
+    testWidgets('指针密度下使用 MPinField，生物识别不可用时静默回退密码', (t) async {
+      await AppLockPin.set('1234');
+      MoodiaryKVs.supportBiometrics.set(true);
+      await t.pumpWidget(
+        muiTestApp(
+          MuiTheme(
+            data: buildMuiTheme(
+              brightness: .light,
+              density: const MuiDensity.pointer(),
+            ),
+            child: Builder(
+              builder: (context) => MButton(
+                variant: .plain,
+                onPressed: () async {
+                  if (await AppAuth.verify(context, .lanSend)) log.add('ok');
+                },
+                label: 'go',
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('go'));
+      await t.pumpAndSettle();
+      expect(find.byType(MPinField), findsOneWidget);
+      expect(find.byType(LockPinPad), findsNothing);
+      expect(find.byIcon(LucideIcons.fingerprintPattern), findsNothing);
+      for (final key in const [
+        LogicalKeyboardKey.digit1,
+        LogicalKeyboardKey.digit2,
+        LogicalKeyboardKey.digit3,
+        LogicalKeyboardKey.digit4,
+      ]) {
+        await t.sendKeyEvent(key);
+      }
+      await t.pumpAndSettle();
+      expect(find.byType(PasscodeGate), findsNothing);
+      expect(log, ['ok']);
+    });
   });
 }

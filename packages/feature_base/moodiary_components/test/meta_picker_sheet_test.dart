@@ -159,8 +159,7 @@ void main() {
     expect(editable.focusNode.hasFocus, isFalse);
     expect(editable.controller.text, 'Beta');
     expect(find.text(clearTooltip, findRichText: true), findsOneWidget);
-    // First Escape dismisses the focused clear button's tooltip; second
-    // Escape dismisses the sheet.
+    // The first Escape only dismisses the clear button's tooltip.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text(clearTooltip, findRichText: true), findsNothing);

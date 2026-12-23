@@ -125,8 +125,7 @@ class _PanelLayerState extends State<_PanelLayer>
     if (_side != side) _slide.value = 0;
     setState(() => _side = side);
     if (_history == null && route != null) {
-      // A vetoing page PopScope runs before LocalHistoryRoute.popDisposition.
-      // Consume that back request before maybePop notifies the page's callbacks.
+      // A vetoing PopScope runs before LocalHistoryRoute.popDisposition.
       Future<bool> handleBack() async {
         if (route.popDisposition != RoutePopDisposition.doNotPop) return true;
         settle(false);

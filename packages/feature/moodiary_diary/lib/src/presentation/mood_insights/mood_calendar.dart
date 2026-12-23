@@ -26,7 +26,7 @@ class MoodCalendar extends StatelessWidget {
       scope == .year ? _year(context) : _month(context);
 
   Widget _month(BuildContext context) {
-    final leading = start.weekday % 7;
+    final leading = context.weekdayOffset(start);
     final count = DateTime(start.year, start.month + 1, 0).day;
     return Column(
       children: [
@@ -56,17 +56,10 @@ class MoodCalendar extends StatelessWidget {
     final firstDay = DateTime(start.year);
     final today = moodDayKey(clock.now());
     final end = start.year == today.year ? today : DateTime(start.year, 12, 31);
-    // Count calendar days in UTC so DST cannot change the number of columns.
-    final dayCount = DateTime.utc(
-      end.year,
-      end.month,
-      end.day,
-    ).difference(DateTime.utc(start.year)).inDays;
     return MHeatmap(
       key: ValueKey(start.year),
       startDate: firstDay,
       endDate: end,
-      weeks: (firstDay.weekday % 7 + dayCount) ~/ 7 + 1,
       colorOf: (day) => days[day]?.level?.colorOf(context),
       emptyCell: .dashed,
       selected: selected,
@@ -157,11 +150,11 @@ class MoodWeekdayHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      for (var i = 0; i < 7; i++)
+      for (final label in context.weekdayLabels(narrow: true))
         Expanded(
           child: Center(
             child: Text(
-              TimeFormat.weekdayNarrow(DateTime(2026, 10, 18 + i)),
+              label,
               style: context.theme.typography.labelSmall.textMuted,
             ),
           ),

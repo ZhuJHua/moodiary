@@ -186,7 +186,6 @@ int _rawTextLength(Map raw) => raw['text'] is String
         (s, n) => s + _rawTextLength(n as Map),
       );
 
-/// An immutable document node with attributes, marks and persistent child content.
 class Node {
   Node._(
     this.schema,
@@ -517,8 +516,7 @@ class DocumentCodec {
     _encodedNodes = 0;
     _generation++;
     final encoded = _encode(node), result = encoded.flatten();
-    // History retains document identities. Keep their piece trees, not a full
-    // output-sized String for each undo event.
+    // Keeps the piece tree instead of a full String per undo event.
     if (node.type == 'doc') encoded.flat = null;
     return result;
   }
@@ -733,7 +731,6 @@ class ResolvedPos {
   }
 }
 
-/// A textblock or atom and its ProseMirror boundary in the owning document.
 class DocumentRow {
   const DocumentRow(this.node, this.position, this.path);
   final Node node;
@@ -767,8 +764,7 @@ class RowChange {
 }
 
 extension DocumentRows on Node {
-  /// Finds shared row prefixes/suffixes by skipping persistent subtrees, including
-  /// when an insertion rotates or splits their containing sum tree.
+  /// Skips shared subtrees, even when an insertion rotates their sum tree.
   RowChange changedRows(Node next) {
     int common(bool reverse) {
       final a = <(_Tree, String)>[

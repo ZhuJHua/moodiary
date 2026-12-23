@@ -50,5 +50,13 @@
   "moodOkay": "Okay",
   "moodGood": "Good",
   "moodGreat": "Great",
-  "moodUnset": "Not recorded"
+  "moodUnset": "Not recorded",
+  "details": "Details",
+  "detailsPane": "Details pane",
+  "date": "Date",
+  "selectAll": "Select all",
+  "done": "Done",
+  "clear": "Clear",
+  "reset": "Reset",
+  "dropMore": "+{count} more"
 }

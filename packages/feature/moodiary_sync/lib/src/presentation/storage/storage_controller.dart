@@ -34,8 +34,7 @@ abstract class StorageDisplay with _$StorageDisplay {
   const StorageDisplay._();
 
   const factory StorageDisplay({
-    /// What the page draws: the latest finished report, or the partial one on
-    /// first open, before any scan has finished.
+    /// The latest finished report, or the partial one during the first scan.
     StorageReport? report,
     @Default(true) bool scanning,
     Object? error,
@@ -64,7 +63,6 @@ class StorageDisplayController extends _$StorageDisplayController {
     );
   }
 
-  /// Cleaned kinds leave the screen before the rescan completes.
   void dropCleaned(Set<StorageCleanupKind> kinds) {
     final report = state.report;
     if (report == null || kinds.isEmpty) return;
@@ -104,7 +102,6 @@ class Reclaimable {
       0;
 }
 
-/// A cleanup row requires a finished kind with nonzero reclaimable bytes.
 List<Reclaimable> storageReclaimables(
   StorageReport? report, {
   required bool syncBusy,
@@ -234,10 +231,8 @@ Future<int> _deleteFiles(
         continue;
       }
       if (keep?.call(file) ?? false) continue;
-      // Downloads claim their .part paths synchronously before their first
-      // await. Keep the final ownership/mtime/grace check and deletion in one
-      // main-isolate turn, so a new claim cannot interleave. The same applies
-      // to media holds reserved by writers.
+      // Check ownership and delete in one main-isolate turn, so no download or
+      // media hold can claim the file in between.
       if (partialDownload || keep != null) {
         target.deleteSync();
         freed += stat.size;

@@ -41,7 +41,6 @@ extension on TextRange {
   bool get _hasMarkedText => isValid && !isCollapsed;
 }
 
-/// Maps document positions to geometry in the editor viewport.
 abstract interface class TiptapGeometry {
   int positionForOffset(Offset offset);
   Rect caretRect(int position);

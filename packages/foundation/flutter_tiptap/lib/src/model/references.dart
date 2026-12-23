@@ -1,16 +1,13 @@
 part of '../model.dart';
 
-/// Persisted node type for inline references in JSON and HTML.
 const referenceNodeType = 'diaryLink';
 
-/// The document range and query of an active reference trigger.
 class ReferenceMatch {
   const ReferenceMatch(this.from, this.to, this.query);
   final int from, to;
   final String query;
 }
 
-/// Finds a reference trigger immediately before a text caret.
 ReferenceMatch? findReferenceMatch(Node doc, int position) {
   final pos = doc.resolve(position), before = doc.resolve(position).nodeBefore;
   if (before == null ||

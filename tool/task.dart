@@ -39,7 +39,7 @@ Future<void> _run(
   if (code != 0) exit(code);
 }
 
-Future<void> _flutter(List<String> args, {String? cwd = 'mobile'}) => _hasFvm
+Future<void> _flutter(List<String> args, {required String? cwd}) => _hasFvm
     ? _run('fvm', ['flutter', ...args], cwd: cwd)
     : _run('flutter', args, cwd: cwd);
 
@@ -47,8 +47,7 @@ Future<void> _dart(List<String> args, {String? echo}) => _hasFvm
     ? _run('fvm', ['dart', ...args], echo: echo)
     : _run('dart', args, echo: echo);
 
-/// Files git doesn't ignore: `dart format <dir>` would also walk
-/// `mobile/build/`.
+/// `dart format <dir>` would also walk the ignored `mobile/build/`.
 Future<void> _checkFormat(List<String>? dirs) async {
   final files = (await _captureNul('git', [
     'ls-files',
@@ -197,9 +196,7 @@ Future<List<String>?> _affectedPackages(
   return result;
 }
 
-/// `packages` is null for the whole repo, otherwise the packages changed
-/// since `--diff=<ref>` (default: merge-base with origin/develop) plus their
-/// dependents.
+/// Null means the whole repo; otherwise changed packages and dependents.
 Future<
   ({
     Map<String, String> dirs,
@@ -297,6 +294,7 @@ const _slangPkgDirs = [
 ];
 
 const _pigeonPkgDirs = [
+  'desktop',
   'packages/core/moodiary_native',
   'packages/foundation/mhaptics',
 ];
@@ -327,7 +325,7 @@ Future<void> _i18n() async {
 
 final Map<String, Future<void> Function(List<String> rest)> _tasks = {
   'run': (rest) async {
-    await _flutter(['run', ...rest]);
+    await _flutter(['run', ...rest], cwd: 'mobile');
   },
   'build-apk': (rest) async {
     final hasFlavor = rest.any(
@@ -338,11 +336,24 @@ final Map<String, Future<void> Function(List<String> rest)> _tasks = {
       'apk',
       if (!hasFlavor) ...['--flavor', 'production'],
       ...rest,
-    ]);
+    ], cwd: 'mobile');
   },
   'build-ios': (rest) async {
-    await _flutter(['build', 'ios', ...rest]);
+    await _flutter(['build', 'ios', ...rest], cwd: 'mobile');
   },
+  'run-desktop': (rest) => _flutter([
+    'run',
+    if (!rest.any(
+      (arg) =>
+          arg == '-d' || arg.startsWith('--device-id') || arg.startsWith('-d='),
+    )) ...[
+      '-d',
+      Platform.operatingSystem,
+    ],
+    ...rest,
+  ], cwd: 'desktop'),
+  'build-macos': (rest) =>
+      _flutter(['build', 'macos', ...rest], cwd: 'desktop'),
   'analyze': (rest) async {
     await _dart(['tool/check_generated.dart']);
     await _checkLayers();
@@ -378,7 +389,8 @@ final Map<String, Future<void> Function(List<String> rest)> _tasks = {
     }
     await _flutter(['test', ...testDirs, ...scope.rest], cwd: null);
   },
-  'test-mobile': (rest) => _flutter(['test', ...rest]),
+  'test-mobile': (rest) => _flutter(['test', ...rest], cwd: 'mobile'),
+  'test-desktop': (rest) => _flutter(['test', ...rest], cwd: 'desktop'),
   'build-runner': (_) async {
     await _run('melos', [
       'exec',

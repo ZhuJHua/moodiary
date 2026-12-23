@@ -9,6 +9,10 @@ Future<bool> ensureReminderPermission(
 ) async {
   if (await service.checkPermission()) return true;
   if (!context.mounted) return false;
+  if (context.theme.density.mode == MuiDensityMode.pointer) {
+    await service.permission.request();
+    return service.checkPermission();
+  }
 
   final proceed = await MAlert.confirm(
     context,

@@ -39,7 +39,7 @@ final class LlmProviderPresetControllerProvider
 }
 
 String _$llmProviderPresetControllerHash() =>
-    r'b8fea529c3f1e38e9de9e786261668f4a325a796';
+    r'0a7c070db41cf21729e05aef3a8ff267c0278712';
 
 abstract class _$LlmProviderPresetController
     extends $AsyncNotifier<List<LlmProviderPreset>> {

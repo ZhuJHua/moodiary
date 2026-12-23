@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-// 由 license_hook 在构建期生成。
+// Generated at build time by license_hook.
 const _manifest = 'assets/licenses/third_party.json';
 
 void registerThirdPartyLicenses() {

@@ -67,7 +67,7 @@ class DiaryTileFrame extends StatelessWidget {
   final bool selecting;
   final bool selected;
 
-  /// 勾选圈距右上角的距离：带图卡片要整个落进图片圆角里
+  /// Fits the select mark inside an image card's rounded corner.
   final double markInset;
   final bool markOnMedia;
   final VoidCallback? onTap;

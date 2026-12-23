@@ -9,7 +9,7 @@ import 'package:pigeon/pigeon.dart';
       package: 'cn.yooss.moodiary_native',
       includeErrorClass: false,
     ),
-    swiftOut: 'ios/moodiary_native/Sources/moodiary_native/NotificationPermission.g.swift',
+    swiftOut: 'darwin/moodiary_native/Sources/moodiary_native/NotificationPermission.g.swift',
     swiftOptions: SwiftOptions(includeErrorClass: false),
   ),
 )

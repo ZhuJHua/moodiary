@@ -44,7 +44,11 @@ class GeoRepository {
     return (coords: LatLng(lat, lon), failure: null);
   }
 
-  Future<GeoResult> getGeo(BuildContext context, {LatLng? coords}) async {
+  Future<GeoResult> getGeo(
+    Locale locale, {
+    LatLng? coords,
+    bool Function()? isCurrent,
+  }) async {
     final credentials = await qweatherCredentials();
     if (credentials == null) {
       return (name: null, coords: null, failure: GeoFailure.notConfigured);
@@ -57,10 +61,10 @@ class GeoRepository {
         return (name: null, coords: null, failure: located.failure);
       }
     }
-    if (!context.mounted) {
+    if (isCurrent?.call() == false) {
       return (name: null, coords: null, failure: GeoFailure.lookupFailed);
     }
-    final name = await _reverseGeocode(context, at, credentials);
+    final name = await _reverseGeocode(locale, at, credentials);
     if (name == null) {
       return (name: null, coords: null, failure: GeoFailure.lookupFailed);
     }
@@ -68,18 +72,17 @@ class GeoRepository {
   }
 
   Future<String?> _reverseGeocode(
-    BuildContext context,
+    Locale locale,
     LatLng coords,
     QweatherCredentials credentials,
   ) async {
-    final local = Localizations.localeOf(context);
     try {
       final res = await _http.get(
         'https://${credentials.host}/geo/v2/city/lookup',
         query: {
           'location': qweatherLocation(coords),
           'key': credentials.key,
-          'lang': local,
+          'lang': locale,
         },
       );
       final geo = await compute(
@@ -96,7 +99,7 @@ class GeoRepository {
   }
 }
 
-// 和风 location 参数只认两位小数精度
+// QWeather's location parameter accepts two decimal places only.
 String qweatherLocation(LatLng coords) {
   final lon = double.parse(coords.longitude.toStringAsFixed(2));
   final lat = double.parse(coords.latitude.toStringAsFixed(2));

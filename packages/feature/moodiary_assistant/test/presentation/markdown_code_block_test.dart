@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodiary_assistant/src/presentation/markdown_code_block.dart';
+import 'package:moodiary_assistant/src/presentation/chat/markdown_code_block.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/testing.dart';

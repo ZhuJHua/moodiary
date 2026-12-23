@@ -11,7 +11,6 @@ class MTimeWheel extends StatefulWidget {
     this.fadeColor,
   });
 
-  /// Surface behind the wheel. Defaults to the raised surface color.
   final Color? fadeColor;
   final int hour;
   final int minute;

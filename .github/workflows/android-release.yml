@@ -4,22 +4,15 @@ on:
   workflow_call:
     inputs:
       ref:
-        description: 'Commit SHA or tag to build and release'
+        description: 'Commit SHA or tag to build'
         required: false
         type: string
-      publish_draft:
-        description: 'Create/update draft GitHub release'
-        required: false
-        default: false
-        type: boolean
   workflow_dispatch:
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
     name: Build APK
-    outputs:
-      commit: ${{ steps.resolve_commit.outputs.sha }}
     env:
       # Match F-Droid's recipe (`export PUB_CACHE=$(pwd)/.pub-cache`) for reproducible native builds.
       PUB_CACHE: ${{ github.workspace }}/.pub-cache
@@ -29,10 +22,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
-
-      - name: Resolve Commit SHA
-        id: resolve_commit
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Set Up Java
         uses: actions/setup-java@v3
@@ -133,71 +122,3 @@ jobs:
         with:
           name: android-apk
           path: mobile/build/app/outputs/flutter-apk/app-production-release.apk
-
-  release:
-    runs-on: ubuntu-latest
-    name: Publish Release
-    needs: [ build-apk ]
-    if: inputs.publish_draft == true
-    permissions:
-      contents: write
-
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.build-apk.outputs.commit }}
-
-      - name: Download APK Artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: android-apk
-          path: artifacts/android
-
-      - name: Read Version From Pubspec
-        run: |
-          version=$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' mobile/pubspec.yaml)
-          if [ -z "$version" ]; then
-            echo "could not read version from mobile/pubspec.yaml" >&2
-            exit 1
-          fi
-          if git ls-remote --exit-code --tags origin "refs/tags/v${version}" >/dev/null 2>&1; then
-            echo "::error::Tag v${version} already exists on origin; refusing to overwrite." >&2
-            exit 1
-          fi
-          echo "Version detected: $version"
-          echo "VERSION=$version" >> $GITHUB_ENV
-
-      - name: Rename Artifacts & Checksums
-        run: |
-          mkdir -p renamed-artifacts
-          mv artifacts/android/app-production-release.apk "renamed-artifacts/moodiary-${VERSION}-android-arm64.apk"
-          (cd renamed-artifacts && sha256sum "moodiary-${VERSION}-android-arm64.apk" > SHA256SUMS.txt)
-
-      - name: Extract Release Notes From Changelog
-        run: |
-          awk -v want="## [${{ env.VERSION }}]" '
-            index($0, want) == 1 { found = 1; next }
-            found && /^## \[/ { exit }
-            found { print }
-          ' CHANGELOG.md > release-notes.md
-          if [ ! -s release-notes.md ]; then
-            echo "no [${{ env.VERSION }}] section in CHANGELOG.md" >&2
-            exit 1
-          fi
-          cat release-notes.md
-
-      - name: Create Draft Release
-        uses: ncipollo/release-action@v1
-        with:
-          artifacts: renamed-artifacts/*
-          artifactErrorsFailBuild: true
-          tag: v${{ env.VERSION }}
-          name: v${{ env.VERSION }}
-          bodyFile: release-notes.md
-          commit: ${{ needs.build-apk.outputs.commit }}
-          draft: true
-          prerelease: false
-          allowUpdates: true
-          updateOnlyUnreleased: true
-          token: ${{ secrets.GITHUB_TOKEN }}

@@ -374,9 +374,7 @@ class MuiTypography with MuiValue {
   List<Object?> get props => [_colors, font, platform, _styles];
 }
 
-/// Resolves [style] with the same ambient `DefaultTextStyle` and `MediaQuery`
-/// accessibility overrides (`boldText`, line-height, letter/word spacing) that
-/// Flutter's `Text.build` applies.
+/// Applies the same ambient overrides as Flutter's `Text.build`.
 @internal
 TextStyle resolveAccessibleTextStyle(BuildContext context, TextStyle? style) {
   final base = style == null || style.inherit

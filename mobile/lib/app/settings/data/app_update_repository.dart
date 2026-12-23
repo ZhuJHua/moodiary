@@ -34,7 +34,6 @@ class AppUpdateRepository {
 
   static const Duration _timeout = Duration(seconds: 15);
 
-  /// 返回比 [currentVersion] 新的发行版，已是最新时返回 null。
   Future<AppRelease?> checkForUpdate(String currentVersion) async {
     final response = await _http.get<Map<String, dynamic>>(
       _latestReleaseApi,

@@ -4,8 +4,7 @@ import 'package:flutter/services.dart'
     show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:mui/mui.dart';
 
-// Options in one focus scope share a pointer highlight. Keyboard navigation
-// hands the highlight back to focus even if the pointer has not moved.
+// Options in one focus scope share a highlight; the keyboard takes it back.
 class _HoveredOption extends ValueNotifier<Object?> {
   _HoveredOption() : super(null);
 
@@ -37,38 +36,18 @@ class _HoveredOption extends ValueNotifier<Object?> {
   }
 }
 
-/// Shares a menu or picker option's highlight with its text and accessories.
-class _OptionHighlightScope extends InheritedWidget {
-  const _OptionHighlightScope({
-    required this.highlighted,
-    required super.child,
-  });
-
-  final bool highlighted;
-
-  @override
-  bool updateShouldNotify(_OptionHighlightScope oldWidget) =>
-      highlighted != oldWidget.highlighted;
-}
-
 @internal
 class OptionHighlight extends StatefulWidget {
   const OptionHighlight({
     super.key,
     required this.enabled,
     this.highlighted,
-    this.focusNode,
-    required this.child,
+    required this.builder,
   });
-
-  static bool? of(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<_OptionHighlightScope>()
-      ?.highlighted;
 
   final bool enabled;
   final bool? highlighted;
-  final FocusNode? focusNode;
-  final Widget child;
+  final Widget Function(BuildContext, bool) builder;
 
   @override
   State<OptionHighlight> createState() => _OptionHighlightState();
@@ -104,8 +83,6 @@ class _OptionHighlightState extends State<OptionHighlight> {
       if (widget.enabled &&
           widget.highlighted == null &&
           event.kind == PointerDeviceKind.mouse) {
-        final node = widget.focusNode;
-        if (node != null && !node.hasFocus) node.requestFocus();
         _hover.enter(_id);
       }
     }
@@ -120,48 +97,13 @@ class _OptionHighlightState extends State<OptionHighlight> {
         onFocusChange: (value) => setState(() => _focused = value),
         child: ValueListenableBuilder<Object?>(
           valueListenable: _hover,
-          child: widget.child,
-          builder: (_, hovered, child) => _OptionHighlightScope(
-            highlighted:
-                widget.enabled &&
+          builder: (context, hovered, _) => widget.builder(
+            context,
+            widget.enabled &&
                 (widget.highlighted ??
                     (!usesMouse || hovered == null ? focus : hovered == _id)),
-            child: child!,
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// A picker reserves a mark on every row. Only the checked value gets ink
-/// in the accent text color, or in the contrast color on a solid highlight.
-@internal
-class OptionMark extends StatelessWidget {
-  const OptionMark({super.key, required this.selected});
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.theme.colors;
-    final highlighted = OptionHighlight.of(context) == true;
-    return ExcludeSemantics(
-      child: SizedBox.square(
-        dimension: 22,
-        child: selected
-            ? Icon(
-                LucideIcons.check,
-                size: 20,
-                color: highlighted ? colors.onAccent : colors.accentText,
-              )
-            : DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: highlighted ? colors.onAccent : colors.border,
-                  ),
-                ),
-              ),
       ),
     );
   }

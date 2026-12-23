@@ -108,7 +108,7 @@ void main() {
             )
             .at(2),
       );
-      await tester.tap(find.text(l10n.common.ok));
+      await tester.tap(find.text(l10n.common.save));
       await tester.pumpAndSettle();
       expect(repository.saved.single.categoryName, 'Trip');
       expect(repository.saved.single.color, color);

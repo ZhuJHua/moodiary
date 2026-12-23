@@ -1,31 +1,34 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodiary_diary/src/presentation/calendar/calendar_page.dart';
+import 'package:moodiary_diary/src/presentation/calendar/mobile_calendar_page.dart';
 
 void main() {
   group('monthGeometry', () {
     test('周日打头：1 号是周日时前面不空格', () {
-      expect(monthGeometry(DateTime(2026, 2)).leading, 0);
+      expect(monthGeometry(DateTime(2026, 2), DateTime.sunday).leading, 0);
     });
 
     test('周日打头：1 号是周六时前面空六格', () {
-      expect(monthGeometry(DateTime(2026, 8)).leading, 6);
+      expect(monthGeometry(DateTime(2026, 8), DateTime.sunday).leading, 6);
     });
 
     test('周一被算成 1 格而不是 0 格', () {
-      expect(monthGeometry(DateTime(2026, 6)).leading, 1);
+      expect(monthGeometry(DateTime(2026, 6), DateTime.sunday).leading, 1);
     });
 
     test('天数覆盖 30 / 31 / 平年二月 / 闰年二月', () {
-      expect(monthGeometry(DateTime(2026, 4)).days, 30);
-      expect(monthGeometry(DateTime(2026, 8)).days, 31);
-      expect(monthGeometry(DateTime(2026, 2)).days, 28);
-      expect(monthGeometry(DateTime(2028, 2)).days, 29);
-      expect(monthGeometry(DateTime(2026, 12)).days, 31);
+      expect(monthGeometry(DateTime(2026, 4), DateTime.sunday).days, 30);
+      expect(monthGeometry(DateTime(2026, 8), DateTime.sunday).days, 31);
+      expect(monthGeometry(DateTime(2026, 2), DateTime.sunday).days, 28);
+      expect(monthGeometry(DateTime(2028, 2), DateTime.sunday).days, 29);
+      expect(monthGeometry(DateTime(2026, 12), DateTime.sunday).days, 31);
     });
 
     test('传进来带时分秒也只看年月', () {
       final noisy = DateTime(2026, 8, 17, 23, 59, 59);
-      expect(monthGeometry(noisy), monthGeometry(DateTime(2026, 8)));
+      expect(
+        monthGeometry(noisy, DateTime.sunday),
+        monthGeometry(DateTime(2026, 8), DateTime.sunday),
+      );
     });
   });
 

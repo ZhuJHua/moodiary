@@ -21,8 +21,7 @@ class MLineChart extends StatelessWidget {
   /// Detail for a non-missing sample, shown on hover or keyboard navigation.
   final Widget Function(int index, double value)? tooltipBuilder;
 
-  /// Activate an inspected sample by clicking it or pressing Enter.
-  /// Requires [tooltipBuilder] so pointer and keyboard share the same target.
+  /// Called on click or Enter. Requires [tooltipBuilder].
   final ValueChanged<int>? onPointSelected;
 
   const MLineChart({

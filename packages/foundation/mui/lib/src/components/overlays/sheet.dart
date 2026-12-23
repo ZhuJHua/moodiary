@@ -17,14 +17,9 @@ abstract final class MSheet {
   static const double regularWidth = 560;
   static const double wideWidth = 760;
 
-  /// Shows a modal sheet (bottom sheet in touch density, centered dialog in
-  /// pointer density).
-  ///
-  /// [width] and optional fixed [height] are clamped to the space inside
-  /// the dialog margins. Touch sheets ignore both dimensions.
-  ///
-  /// Desktop dialog top spacing is supplied by [MSheetScaffold]; custom
-  /// non-scaffold builders own their own top padding.
+  /// Bottom sheet in touch density, centered dialog in pointer density. Touch
+  /// ignores [width] and [height]. Without [MSheetScaffold], the builder owns
+  /// the dialog's top padding.
   static Future<T?> show<T>(
     BuildContext context, {
     required WidgetBuilder builder,
@@ -137,12 +132,10 @@ class MSheetScaffold<T> extends StatelessWidget {
   final List<MAction<T>> actions;
   final MActionsLayout actionsLayout;
 
-  /// Optional controls for a pointer dialog. Touch sheets keep their usual
-  /// drag handle and full-width actions.
+  /// Pointer dialogs only.
   final bool showCloseButton;
 
-  /// Pointer-only content insets. A split view can use [slivers] with
-  /// [SliverFillRemaining] to fill a fixed-height dialog below the header.
+  /// Pointer dialogs only.
   final EdgeInsets? bodyPadding;
   final EdgeInsets? headerPadding;
 

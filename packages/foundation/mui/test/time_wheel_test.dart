@@ -42,7 +42,6 @@ void main() {
           '30',
         );
 
-        // Dragging hour and minute halves updates each independently.
         final bounds = tester.getRect(find.byType(MTimeWheel));
         await tester.dragFrom(
           Offset(bounds.left + 8, bounds.center.dy),
@@ -61,7 +60,6 @@ void main() {
         expect(hour, updatedHour);
         expect(minute, isNot(30));
 
-        // External prop updates move idle wheels without firing onChanged.
         final callbacksBefore = callbacks;
         final wheels = tester
             .widgetList<ListWheelScrollView>(find.byType(ListWheelScrollView))

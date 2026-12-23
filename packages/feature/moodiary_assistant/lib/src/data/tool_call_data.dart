@@ -32,7 +32,7 @@ class ToolCallData {
   ({Translations translations, String text})? summary;
 }
 
-// lookbehind 挡掉 categoryId= 一类；旧聊天保存的是文本工具结果。
+// The lookbehind skips keys such as categoryId= in plain-text results.
 final _diaryId = RegExp(r'(?<![A-Za-z])id=([0-9a-fA-F-]{16,})');
 
 List<String> _idsIn(Map<String, dynamic>? data, String result) {

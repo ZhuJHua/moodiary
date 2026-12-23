@@ -9,7 +9,10 @@ enum MoodiaryKVs<T extends Object> {
   windowMaximized<bool>(defaultValue: false),
   desktopListWidth<double>(defaultValue: 300),
   desktopMetadataWidth<double>(defaultValue: 260),
+  desktopSidebarCollapsed<bool>(defaultValue: false),
   desktopMetadataVisible<bool>(defaultValue: true),
+  desktopMediaDetails<bool>(defaultValue: true),
+  desktopMediaGrid<int>(defaultValue: 1),
   desktopLockMinutes<int>(defaultValue: 5),
   desktopLockOnSleep<bool>(defaultValue: true),
 
@@ -87,6 +90,18 @@ enum MoodiaryKVs<T extends Object> {
   editorImeHeightLandscape<double>(defaultValue: 0),
   editorToolbarOrder<List<String>>(),
   editorToolbarHidden<List<String>>(),
+  desktopEditorToolbar<List<String>>(
+    defaultValue: [
+      'bold',
+      'italic',
+      'underline',
+      'strike',
+      'highlight',
+      'bulletList',
+      'task',
+      'quote',
+    ],
+  ),
 
   lockNow<bool>(defaultValue: false),
 
@@ -183,7 +198,7 @@ enum MoodiarySecureKVs {
 
   s3Option,
 
-  // 别直接读写这个键，走 AppLockPin —— 直接 set(pin) 会静默存进明文
+  // Only access through AppLockPin; a plain set(pin) would store plaintext.
   password,
 
   qweatherKey,

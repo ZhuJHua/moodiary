@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:mui/mui.dart';
@@ -74,14 +76,22 @@ class MHeatmap extends StatefulWidget {
 }
 
 class _MHeatmapState extends State<MHeatmap> {
-  ScrollController? _controller;
   List<DateTime?> _days = const [];
   List<Color> _ramp = const [];
   List<Color?>? _fills;
   DateTime? _today;
 
-  void _updateDays(DateTime firstColumn) {
-    _days = List.generate(widget.weeks * 7, (i) {
+  int _weeks(BuildContext context) {
+    final start = widget.startDate;
+    if (start == null) return widget.weeks;
+    // Count calendar days in UTC so DST cannot change the number of columns.
+    DateTime utc(DateTime d) => DateTime.utc(d.year, d.month, d.day);
+    final days = utc(widget.endDate).difference(utc(start)).inDays;
+    return (days + context.weekdayOffset(start)) ~/ 7 + 1;
+  }
+
+  void _updateDays(DateTime firstColumn, int weeks) {
+    _days = List.generate(weeks * 7, (i) {
       final day = _addDays(firstColumn, i);
       if (day.isAfter(widget.endDate) ||
           (widget.startDate != null && day.isBefore(widget.startDate!))) {
@@ -99,8 +109,7 @@ class _MHeatmapState extends State<MHeatmap> {
         widget.weeks != oldWidget.weeks) {
       _days = const [];
     }
-    // A selection-only update reuses the day colors. Otherwise resolve the
-    // callback again, including when its captured data changed in place.
+    // A selection-only update reuses the day colors.
     if (_days.isEmpty ||
         widget.selected == oldWidget.selected ||
         widget.colorOf != oldWidget.colorOf ||
@@ -113,6 +122,7 @@ class _MHeatmapState extends State<MHeatmap> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _days = const [];
     _fills = null;
     _ramp = [
       for (var i = 0; i < _kLevelStops.length; i++)
@@ -205,54 +215,40 @@ class _MHeatmapState extends State<MHeatmap> {
     );
   }
 
-  @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
-  }
-
   static DateTime _addDays(DateTime d, int n) =>
       DateTime(d.year, d.month, d.day + n);
 
-  static DateTime _weekStart(DateTime d) => _addDays(d, -(d.weekday % 7));
-
   @override
   Widget build(BuildContext context) {
-    final firstColumn = _weekStart(
-      _addDays(widget.endDate, -(widget.weeks - 1) * 7),
-    );
+    final weeks = _weeks(context);
+    final offset = context.weekdayOffset(widget.endDate);
+    final firstColumn = _addDays(widget.endDate, -(weeks - 1) * 7 - offset);
 
-    if (_days.isEmpty) _updateDays(firstColumn);
+    if (_days.isEmpty) _updateDays(firstColumn, weeks);
     return LayoutBuilder(
       builder: (context, constraints) {
         final slotSize = widget.fitWidth && constraints.maxWidth.isFinite
-            ? (constraints.maxWidth / widget.weeks).clamp(10.5, 18.0)
+            ? (constraints.maxWidth / weeks).clamp(10.5, 18.0)
             : _kSlotSize;
         final cellSize = widget.fitWidth && constraints.maxWidth.isFinite
             ? (slotSize - 3.0).clamp(7.5, 14.0)
             : _kCellSize;
-        final contentWidth = widget.weeks * slotSize;
+        final contentWidth = weeks * slotSize;
         final grid = _grid(contentWidth, slotSize, cellSize);
-        _controller ??= ScrollController(
-          initialScrollOffset: (contentWidth - constraints.maxWidth).clamp(
-            0.0,
-            double.infinity,
-          ),
-        );
         return Semantics(
           label: widget.semanticsLabel,
           child: ExcludeSemantics(
             child: SingleChildScrollView(
-              controller: _controller,
+              reverse: true,
               scrollDirection: .horizontal,
               child: SizedBox(
-                width: contentWidth,
+                width: math.max(contentWidth, constraints.minWidth),
                 child: Column(
                   crossAxisAlignment: .start,
                   children: [
                     _MonthLabels(
                       firstColumn: firstColumn,
-                      weeks: widget.weeks,
+                      weeks: weeks,
                       slotSize: slotSize,
                       label: widget.monthLabel,
                       startDate: widget.startDate,
@@ -424,7 +420,6 @@ class _GridPainter extends CustomPainter {
       !listEquals(fills, old.fills);
 }
 
-/// Unfilled dashed square for empty heatmap cells.
 class MHeatmapDashedSwatch extends StatelessWidget {
   const MHeatmapDashedSwatch({super.key});
 

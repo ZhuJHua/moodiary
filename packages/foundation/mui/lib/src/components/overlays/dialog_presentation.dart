@@ -39,7 +39,6 @@ class ModalDialogShell extends StatelessWidget {
           SingleActivator(LogicalKeyboardKey.period, meta: true):
               DismissIntent(),
         },
-        // Keep the local shortcut reachable before a control takes focus.
         child: FocusScope(autofocus: true, child: content),
       );
     }

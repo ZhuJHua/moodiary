@@ -37,6 +37,7 @@ class TranslationsEn extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$app$en app = _Translations$app$en._(_root);
 	@override late final _Translations$assistant$en assistant = _Translations$assistant$en._(_root);
 	@override late final _Translations$common$en common = _Translations$common$en._(_root);
+	@override late final _Translations$desktop$en desktop = _Translations$desktop$en._(_root);
 	@override late final _Translations$diary$en diary = _Translations$diary$en._(_root);
 	@override late final _Translations$editor$en editor = _Translations$editor$en._(_root);
 	@override late final _Translations$export$en export = _Translations$export$en._(_root);
@@ -162,6 +163,7 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get autoNearestPlace => 'Match saved places';
 	@override String get autoNearestPlaceSubtitle => 'When you start an entry near a saved place, use it instead of the city';
 	@override String get qweatherRequired => 'Set up QWeather first';
+	@override String get qweatherSetup => 'Set up';
 	@override String get servicesIntro => 'Add your own third-party credentials here to enable the AI assistant, weather and maps. Credentials are stored on this device only.';
 	@override String get servicesAssistant => 'AI assistant';
 	@override String get servicesModelDownload => 'Model downloads';
@@ -180,6 +182,8 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get semanticModelTitle => 'Embedding model';
 	@override String get semanticStateOff => 'Not enabled';
 	@override String semanticDownloading({required Object percent}) => 'Downloading ${percent}%';
+	@override String get semanticCancelDownload => 'Cancel download';
+	@override String semanticDownloadProgress({required Object percent, required Object received, required Object total}) => 'Downloading ${percent}% · ${received} / ${total} MB';
 	@override String get semanticVerifying => 'Verifying model…';
 	@override String get semanticEnableTitle => 'Enable semantic search';
 	@override String get semanticEnableConfirm => 'Download & enable';
@@ -312,6 +316,43 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get mcpKeepAliveBatteryTurnOff => 'Turn off';
 	@override String get mcpKeepAliveNotificationsOn => 'On';
 	@override String get mcpKeepAliveNotificationsTurnOn => 'Turn on';
+	@override String get sectionPreferences => 'Preferences';
+	@override String get sectionSmartServices => 'AI and services';
+	@override String get settingsAppearance => 'Appearance';
+	@override String get settingsDiaryAndEditor => 'Diary & Editor';
+	@override String get settingsPrivacyAndLock => 'Privacy & Lock';
+	@override String get settingsSyncAndBackup => 'Sync & Backup';
+	@override String get appLanguage => 'App language';
+	@override String get fontSystemDefault => 'System default';
+	@override String get fontSample => 'White ducks swim in a yellow pond.\nGreen sorghum rises overhead.\nWhere can I put this restless heart?\nA narrow path through the fields, this August sorrow.\nThe sky watches, the water is still.\nOnly the wind brings a little coolness across the fields.';
+	@override String get accentPresets => 'Preset colors';
+	@override String get aboutLegal => 'Project and legal information';
+	@override String aboutVersion({required Object value}) => 'Version ${value}';
+	@override String licenseSearchPackages({required Object count}) => 'Search packages (${count})';
+	@override String licenseCount({required Object count}) => 'Licenses · ${count}';
+	@override String licenseIndex({required Object index, required Object total}) => 'License ${index} of ${total}';
+	@override String get licenseCopyAll => 'Copy full text';
+	@override String get licenseIntro => 'Moodiary is free software licensed under the GNU Affero General Public License v3.0. Below are the open-source Dart, Rust, and JavaScript packages included in this build.';
+	@override String get semanticRebuildAction => 'Rebuild';
+	@override String get servicesQweatherKeyTitle => 'QWeather API key';
+	@override String get servicesQweatherKeyHint => 'Used to record the weather in entries. The key stays in secure storage on this device.';
+	@override String get servicesApiHost => 'API host';
+	@override String get semanticModelPrivacy => 'Inference and indexing run locally. Journal contents stay on this device.';
+	@override String semanticDownloadBytes({required Object received, required Object total}) => 'Downloading · ${received} / ${total} MB';
+	@override String get semanticBackgroundDownload => 'The download continues after you close this dialog.';
+	@override String get mcpService => 'Service';
+	@override String get mcpEnable => 'Enable MCP server';
+	@override String get mcpLocalAddress => 'Local address';
+	@override String get mcpLanAddress => 'LAN address';
+	@override String get mcpClientConfig => 'Client configuration';
+	@override String get mcpConfigHint => 'Includes the URL and bearer token for Claude Desktop or Cursor';
+	@override String get mcpOffHint => 'Enable the server to connect Claude Desktop or Cursor to local entries';
+	@override String get mcpCopyConfigShort => 'Copy config';
+	@override String get mcpLanHint => 'Only enable on trusted networks';
+	@override String mcpPortConflict({required Object port}) => '${port} (in use)';
+	@override String mcpPortHint({required Object port}) => 'Port ${port} is in use. Choose another port below and try again.';
+	@override String get mcpTokenHint => 'Use this token in the Authorization: Bearer HTTP header. Regenerating it immediately invalidates the old token.';
+	@override String get sectionGeneral => 'General';
 }
 
 // Path: assistant
@@ -321,6 +362,18 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get chats => 'Chats';
+	@override String get toggleChats => 'Toggle chat list';
+	@override String get renameChat => 'Rename chat';
+	@override String get deleteChat => 'Delete chat';
+	@override String get pendingApproval => 'Pending';
+	@override String get sendHint => 'Enter to send · ⇧Enter for a new line';
+	@override String get connectHint => 'Add a model provider and its API key in Settings to let the assistant search, organize and review your local diary entries.';
+	@override String get keyPrivacy => 'Your API key stays in secure storage on this device and is never uploaded to Moodiary servers.';
+	@override String get stopAndSwitch => 'Stop generating and switch chats?';
+	@override String get partialReply => 'The reply so far will be saved.';
+	@override String get discardDraft => 'Discard this draft?';
+	@override String get discardHint => 'Switching chats clears unsent content.';
 	@override String get settingFunctionAIAssistant => 'AI Assistant';
 	@override String get diaryEdit => 'Edit';
 	@override String get inputHint => 'Say something...';
@@ -393,6 +446,8 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get notesFieldLabel => 'Notes';
 	@override String get notesSaved => 'Saved';
 	@override String get memoryTitle => 'Assistant memory';
+	@override String get savedMemories => 'Saved memories';
+	@override String memoryCount({required Object count}) => '${count}';
 	@override String get memoryTileSubtitle => 'When on, the assistant keeps what you tell it, on this device only';
 	@override String get memoryLede => 'What the assistant saved about you. It lives only on this device, and never leaves in a sync or an export.';
 	@override String get memorySearchHint => 'Search memories';
@@ -474,7 +529,7 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get modelProviderEditNew => 'Add provider';
 	@override String get modelProviderEditEdit => 'Edit provider';
 	@override String get modelProviderNameHint => 'e.g. DeepSeek / local Ollama';
-	@override String get modelProviderBaseUrl => 'baseUrl';
+	@override String get modelProviderBaseUrl => 'Base URL';
 	@override String get modelProviderBaseUrlHint => 'Leave empty to use the official endpoint';
 	@override String get modelProviderApiKey => 'API Key';
 	@override String get modelProviderApiKeyHintSet => 'Configured, leave empty to keep unchanged';
@@ -584,6 +639,17 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get approvalFieldTime => 'Date and time';
 	@override String get approvalFieldColor => 'Color';
 	@override String get approvalCleared => 'Cleared';
+	@override String get builtInTools => 'Built-in tools';
+	@override String availableToolsCount({required Object count}) => '${count} available';
+	@override String sortOrderHint({required Object key}) => 'Drag or press ${key}↑↓ to reorder';
+	@override String providerCount({required Object count}) => 'Configured (${count})';
+	@override String searchMemoryCount({required Object count}) => 'Search memories (${count})';
+	@override String get providerKeysHint => 'API keys stay in secure storage on this device and are excluded from sync and exports.';
+	@override String get makeDefault => 'Set as default';
+	@override String get presetCatalog => 'Presets';
+	@override String get notesPrivacy => 'Notes are stored locally and sent to the selected provider as system instructions when you start a conversation.';
+	@override String saveChangesKey({required Object key}) => 'Edited · Press ${key} to save';
+	@override String availableModelsCount({required Object count}) => 'Available models (${count})';
 }
 
 // Path: common
@@ -645,6 +711,81 @@ class _Translations$common$en extends Translations$common$zh {
 	@override String get moodGood => 'Good';
 	@override String get moodGreat => 'Great';
 	@override String get moodUnset => 'Not recorded';
+	@override String get details => 'Details';
+	@override String get detailsPane => 'Details pane';
+	@override String get date => 'Date';
+	@override String get selectAll => 'Select all';
+	@override String get done => 'Done';
+	@override String get clear => 'Clear';
+	@override String get reset => 'Reset';
+	@override String dropMore({required Object count}) => '+${count} more';
+}
+
+// Path: desktop
+class _Translations$desktop$en extends Translations$desktop$zh {
+	_Translations$desktop$en._(TranslationsEn root) : this._root = root, super.internal(root);
+
+	final TranslationsEn _root; // ignore: unused_field
+
+	// Translations
+	@override String get shortcuts => 'Keyboard shortcuts';
+	@override String get openShortcuts => 'Open keyboard shortcuts';
+	@override String get undoRecycle => 'Undo moving to trash';
+	@override String get generalWindow => 'General and window';
+	@override String get navigationLayout => 'Navigation and layout';
+	@override String get diaryList => 'Diary and list';
+	@override String get editingFormat => 'Editing and formatting';
+	@override String get previousNext => 'Previous / next entry';
+	@override String get lockNow => 'Lock now';
+	@override String get closeWindow => 'Close window';
+	@override String get findPage => 'Find on page';
+	@override String get findReplace => 'Find and replace';
+	@override String get pastePlain => 'Paste as plain text';
+	@override String get searchDiaries => 'Search entries';
+	@override String get viewMenu => 'View';
+	@override String get exportCurrent => 'Export current entry…';
+	@override String get insertImage => 'Insert Image…';
+	@override String get recordAudio => 'Record Audio…';
+	@override String get insertLink => 'Insert Link…';
+	@override String get addTag => 'Add Tag…';
+	@override String get copyDiaryText => 'Copy entry text';
+	@override String get moodWeather => 'Set mood and weather';
+	@override String get documentation => 'Documentation';
+	@override String get showDataFinder => 'Show data folder in Finder';
+	@override String get repository => 'Source repository';
+	@override String get feedback => 'Report an issue…';
+	@override String get quitAnyway => 'Quit anyway';
+	@override String get unsavedEdits => 'Some diary changes could not be saved. Quitting now will discard them.';
+	@override String get organize => 'Organize';
+	@override String get sidebar => 'Toggle Sidebar';
+	@override String get toggleList => 'Toggle List';
+	@override String get toggleMetadata => 'Toggle Details';
+	@override String get window => 'Window';
+	@override String get help => 'Help';
+	@override String get cut => 'Cut';
+	@override String get paste => 'Paste';
+	@override String get settingsMenu => 'Settings…';
+	@override String get savingChanges => 'Saving changes…';
+	@override String get exitTasks => 'Tasks still in progress';
+	@override String get exitMessage => 'Quitting now could lose unsaved changes or interrupt ongoing tasks.';
+	@override String get exitBlocked => 'Moodiary is working on your data';
+	@override String get exitBlockedMessage => 'Interrupting now could damage it. Quit again once it finishes.';
+	@override String get stay => 'Stay here';
+	@override String get pendingChanges => 'Unsaved edits';
+	@override String get exitSync => 'Syncing to the cloud';
+	@override String get exitSyncMessage => 'Quitting stops this sync. Remaining changes will sync next time you open Moodiary.';
+	@override String get wait => 'Wait for completion';
+	@override String get stopQuit => 'Stop and quit';
+	@override String get exitExport => 'Exporting backup';
+	@override String get exportRunning => 'Exporting files';
+	@override String get exitExportMessage => 'Quitting cancels the export. The file will not be saved.';
+	@override String get continueExport => 'Continue export';
+	@override String get cancelQuit => 'Cancel and quit';
+	@override String get exitRestore => 'Restoring backup';
+	@override String get exitRestoreMessage => 'Quitting interrupts the restore. Some data may not be imported.';
+	@override String get exitLan => 'Local transfer in progress';
+	@override String get exitLanMessage => 'Quitting disconnects the devices. You’ll need to restart the transfer.';
+	@override String get interruptQuit => 'Disconnect and quit';
 }
 
 // Path: diary
@@ -654,6 +795,11 @@ class _Translations$diary$en extends Translations$diary$zh {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get graphGlobal => 'All entries';
+	@override String get graphEgo => 'Current entry';
+	@override String get graphPreview => 'Node preview';
+	@override String get graphBack => 'Back to diaries';
+	@override String get graphFit => 'Fit';
 	@override String get tabViewEmpty => 'Nothing here yet';
 	@override String get pageViewModeButton => 'View mode';
 	@override String get categoryNoCategory => 'No category';
@@ -688,7 +834,7 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get graphStyleDense => 'Dense';
 	@override String get graphView => 'View';
 	@override String get graphColorBy => 'Color by';
-	@override String get graphColorByTime => 'Time';
+	@override String get time => 'Time';
 	@override String get graphColorByPlain => 'Plain';
 	@override String get graphShowLabels => 'Show entry previews';
 	@override String get graphResetCamera => 'Fit to view';
@@ -697,7 +843,6 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get graphEmptyAction => 'Write a diary';
 	@override String get graphFilterEmpty => 'No links match these filters';
 	@override String get graphClearFilter => 'Clear filters';
-	@override String get graphLocal => 'Local graph';
 	@override String get graphOutgoing => 'Outgoing';
 	@override String get graphIncoming => 'Incoming';
 	@override String graphOutgoingCount({required Object count}) => '${count} outgoing';
@@ -737,6 +882,7 @@ class _Translations$diary$en extends Translations$diary$zh {
 		other: '${count} entries will no longer show #${name}, nor will entries in the recycle bin.',
 	);
 	@override String get tagDeleteUnused => 'This tag cannot be recovered after deletion.';
+	@override String get tagNameHint => 'Tag name';
 	@override String get tagNameEmpty => 'The name cannot be empty';
 	@override String get categoryNoMatch => 'No matching categories';
 	@override String get categorySyncingPlaceholder => 'Syncing category…';
@@ -790,6 +936,7 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String managerSelected({required Object count}) => '${count} selected';
 	@override String get managerBatchRecycle => 'Move to the recycle bin';
 	@override String get managerEmpty => 'No entries match this filter';
+	@override String get movedToRecycle => 'Moved to the recycle bin';
 	@override String managerRecycled({required Object done, required Object total}) => 'Moved ${done} / ${total} to the recycle bin';
 	@override String get managerAll => 'All';
 	@override String get mapTitle => 'Footprints';
@@ -872,6 +1019,108 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get calendarEmptyDay => 'Nothing written that day';
 	@override String get calendarYearView => 'Year view';
 	@override String get calendarMonthView => 'Month view';
+	@override String get diaries => 'Diaries';
+	@override String get moveBatch => 'Move to category…';
+	@override String get batchTags => 'Add tags…';
+	@override String exportBatch({required Object count}) => 'Export ${count}…';
+	@override String get showInDiaries => 'Show in Diaries';
+	@override String get newItem => 'New';
+	@override String get writeDiary => 'Write entry';
+	@override String get otherGroup => 'Other';
+	@override String get uncategorized => 'Uncategorized';
+	@override String get editCategory => 'Edit category';
+	@override String get editColor => 'Edit color…';
+	@override String get deleteCategory => 'Delete category';
+	@override String get tagUnused => 'Unused';
+	@override String get tagOrderByUsage => 'Usage';
+	@override String get tagOrderByLastUsed => 'Last used';
+	@override String get tagOrderByName => 'Name A–Z';
+	@override String tagRecentDate({required Object date}) => 'Last used ${date}';
+	@override String emptyPlaceHint({required Object distance}) => 'Locations within ${distance} match automatically.';
+	@override String get emptyCategoryHint => 'Assign entries to this category in Details.';
+	@override String emptyGroup({required Object name}) => 'No entries in “${name}” yet';
+	@override String get emptyPlace => 'No entries at this place yet';
+	@override String get editPlace => 'Edit place';
+	@override String get placeMergeUndoHint => 'You can undo the merge immediately from the notification.';
+	@override String get placeCoordinates => 'Coordinates';
+	@override String get placeEnterCoordinates => 'Enter coordinates…';
+	@override String get placeCoordinateHint => 'Latitude, longitude';
+	@override String get placeInvalidCoordinates => 'Enter a valid latitude and longitude separated by a comma.';
+	@override String placeMatchRadius({required Object distance}) => '${distance} match radius';
+	@override String get irreversible => 'Cannot be undone';
+	@override String get mergeInto => 'Merge into…';
+	@override String get recycleDiary => 'Move to trash';
+	@override String get showList => 'Show diary list';
+	@override String get hideList => 'Hide diary list';
+	@override String get searchPlaceholder => 'Search diaries, tags and places';
+	@override String get sortAndFilter => 'Sort and filter';
+	@override String get copyText => 'Copy Text';
+	@override String get exportDiary => 'Export and share…';
+	@override String updatedAt({required Object time}) => 'Updated ${time}';
+	@override String get noDiaryToday => 'No diary written today';
+	@override String writtenTodayCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} diary written today',
+		other: '${count} diaries written today',
+	);
+	@override String monthWrittenCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} this month',
+		other: '${count} this month',
+	);
+	@override String streakDaysCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count}-day streak',
+		other: '${count}-day streak',
+	);
+	@override String get welcomeTitle => 'Welcome to Moodiary';
+	@override String get welcomeSubtitle => 'Diaries stay on this computer by default. Turn on sync or app lock anytime.';
+	@override String get welcomeAlreadyHaveDiaries => 'Already have diaries?';
+	@override String get welcomeSyncCloud => 'Sync from cloud';
+	@override String get welcomeSyncCloudSubtitle => 'Connect WebDAV or S3 to sync with Moodiary on your phone';
+	@override String get welcomeLanReceive => 'Receive from phone';
+	@override String get welcomeLanReceiveSubtitle => 'Transfer directly over your local network without a server';
+	@override String get welcomeRestoreBackup => 'Restore from backup';
+	@override String get welcomeRestoreBackupSubtitle => 'Choose a previously exported .zip backup file';
+	@override String get welcomeImportMarkdown => 'Import Markdown';
+	@override String get welcomeImportMarkdownSubtitle => 'Import .md files exported from other note apps';
+	@override String get listView => 'View';
+	@override String get compactList => 'Compact list';
+	@override String get photoCards => 'Photo cards';
+	@override String get grouping => 'Grouping';
+	@override String get groupByMonth => 'Group by month';
+	@override String get ungroup => 'No grouping';
+	@override String get multiSelect => 'Select multiple';
+	@override String filterEmpty({required Object name}) => 'There are no entries in “${name}”. Clear the filter or create an entry.';
+	@override String get copyLink => 'Copy diary link';
+	@override String get moveCategory => 'Move to category';
+	@override String get draftTitle => 'New diary';
+	@override String get draftWaiting => 'Waiting for content…';
+	@override String get pickWeather => 'Choose weather';
+	@override String get addPlace => 'Add a place';
+	@override String get clearMood => 'Clear mood';
+	@override String get relatedDiaries => 'Related entries';
+	@override String get writeOnDay => 'Write on this day';
+	@override String get recentSearches => 'Recent searches';
+	@override String get browseByDate => 'Browse by date';
+	@override String get frequentTagsPlaces => 'Frequent tags and places';
+	@override String get tagsAndPlaces => 'Tags and places';
+	@override String viewAllResults({required Object count}) => 'View all results (${count})';
+	@override String resultCount({required Object count}) => 'Results (${count})';
+	@override String get relatedSearch => 'Related';
+	@override String get allPlaces => 'All places';
+	@override String get openInDiaries => 'Open in Diaries';
+	@override String searchNoMatch({required Object query}) => 'No diaries match “${query}”. Try fewer filters or another keyword.';
+	@override String searchNoMatchDate({required Object query, required Object range}) => 'No diaries match “${query}” in “${range}”. Try a wider date range or another keyword.';
+	@override String get searchAllTime => 'Search all time';
+	@override String get recycleEmptyHint => 'Deleted diaries stay here until restored or permanently deleted.';
+	@override String get readOnlyPreview => 'Read-only preview';
+	@override String get recycleRestoreHint => 'Restoring includes all tags, places and attachments';
+	@override String selectedCount({required Object count}) => 'Selected (${count})';
+	@override String selectedEntries({required Object count}) => 'Selected diaries (${count})';
+	@override String get recycleBatchHint => 'Restored diaries return to their original dates. Permanent deletion cannot be undone.';
+	@override String recycleRestoreCount({required Object count}) => 'Restore (${count})';
+	@override String recyclePurgeCount({required Object count}) => 'Delete permanently (${count})';
+	@override String recyclePurgeMany({required Object count}) => 'Permanently delete ${count} diaries? This cannot be undone.';
+	@override String recyclePurgeAttachment({required Object photos}) => 'Includes ${photos}';
+	@override String get writeFirstDiary => 'Write your first diary';
 }
 
 // Path: editor
@@ -959,6 +1208,29 @@ class _Translations$editor$en extends Translations$editor$zh {
 	@override late final _Translations$editor$toolbar$en toolbar = _Translations$editor$toolbar$en._(_root);
 	@override late final _Translations$editor$content$en content = _Translations$editor$content$en._(_root);
 	@override late final _Translations$editor$meta$en meta = _Translations$editor$meta$en._(_root);
+	@override String get heading1 => 'Heading 1';
+	@override String get heading2 => 'Heading 2';
+	@override String get heading3 => 'Heading 3';
+	@override String get customizeToolbar => 'Customize Toolbar…';
+	@override String get toolbarCurrentLayout => 'Current Toolbar Layout';
+	@override String get toolbarDragHint => 'Drag to reorder · Click × to remove';
+	@override String get toolbarGroupText => 'Text Formatting';
+	@override String get toolbarGroupBlocks => 'Paragraphs & Lists';
+	@override String get toolbarGroupInsert => 'Quick Insert';
+	@override String savedAt({required Object time}) => 'Saved ${time}';
+	@override String enabledToolCount({required Object count}) => 'Enabled tools · ${count}';
+	@override String get draftHint => 'Start writing…';
+	@override String get paragraphStyle => 'Paragraph and headings';
+	@override String dropInsert({required Object count}) => 'Drop to insert files here (${count})';
+	@override String get dropInsertHint => 'Images are embedded. Audio, video and files appear as blocks.';
+	@override String get dropCancel => 'Drop images, audio, videos or attachments. Press Esc to cancel.';
+	@override String get migrationDesktopIntro => 'Upgrading diaries to the new editor format. Keep the app open until migration finishes.';
+	@override String get migrationConverted => 'Originals backed up and all legacy entries converted';
+	@override String get migrationUpgrading => 'Updating rich text and search indexes…';
+	@override String get migrationVerify => 'Verify data and start';
+	@override String get migrationVerifyDetail => 'Check entry counts and restore the main window';
+	@override String get migrationWaiting => 'Waiting';
+	@override String get migrationDesktopNote => 'Original data is kept until migration succeeds. If interrupted, migration can continue next time you open Moodiary.';
 }
 
 // Path: export
@@ -1024,9 +1296,14 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String get fontNameEmpty => 'Font name can\'t be empty';
 	@override String get scopeEmpty => 'No entries in this scope';
 	@override String get cancelled => 'Export cancelled';
+	@override String exported({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Exported ${count} file',
+		other: 'Exported ${count} files',
+	);
 	@override String get pickFontFirst => 'Pick a font first';
 	@override String runButton({required Object count}) => 'Export ${count} entries';
 	@override String get partialTitle => 'Exported, but a few things were left out';
+	@override String partialEntries({required Object actual, required Object requested}) => 'Only ${actual} of ${requested} selected entries were available.';
 	@override String skippedMedia({required Object count}) => '${count} media files were missing and were skipped';
 	@override String unsupportedNodes({required Object count, required Object types}) => '${count} kinds of content can\'t be exported in this version yet: ${types}';
 	@override String get scopeAll => 'All entries';
@@ -1039,7 +1316,6 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String dateRangeValue({required Object from, required Object to}) => '${from} – ${to}';
 	@override String get selectAll => 'Select all';
 	@override String get nothingSelected => 'Nothing selected';
-	@override String get confirm => 'Done';
 	@override String get uncategorized => 'Uncategorized';
 	@override String get deletedCategory => 'Deleted category';
 	@override String get pdfFontPageTitle => 'PDF font';
@@ -1061,13 +1337,12 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String get titleImage => 'Export as image';
 	@override String get sectionImage => 'Image';
 	@override String get includePosition => 'Include location';
-	@override String get includePositionSubtitle => 'Off by default — exported files are meant to be shared';
-	@override String get imageBrightness => 'Appearance';
 	@override String get imageBrightnessSystem => 'Follow app';
 	@override String get imageBrightnessLight => 'Light';
 	@override String get imageBrightnessDark => 'Dark';
 	@override String get imageSize => 'Size and sharpness';
-	@override String imageSizeValue({required Object width, required Object scale, required Object pixels}) => '${width} dp · ${scale}× (${pixels} px wide)';
+	@override String imageSizeValue({required Object width, required Object scale}) => '${width} dp · ${scale}×';
+	@override String imagePixelWidth({required Object pixels}) => '${pixels} px wide';
 	@override String get imageWatermark => 'Show Moodiary mark';
 	@override String get imageMerge => 'Merge into one long image';
 	@override String get imageMergeSubtitle => 'Off means one image per entry; over 9 are zipped';
@@ -1097,6 +1372,46 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String importRunFailed({required Object error}) => 'Import failed: ${error}';
 	@override String get importEmpty => 'No .md files found in the package';
 	@override String importMissingMedia({required Object count}) => '${count} media files could not be imported (missing or unreadable) and were kept as plain links';
+	@override String get scopeTitle => 'Export scope';
+	@override String get chooseCategories => 'Choose categories';
+	@override String get fontManagement => 'Manage or remove these shared fonts in Appearance.';
+	@override String get fontSupport => 'Supports .ttf';
+	@override String get layoutOptions => 'Size and spacing';
+	@override String get dropMarkdown => 'Drop a .zip or .md file here or click to choose one';
+	@override String get importChange => 'Change file';
+	@override String get importPreview => 'Import preview';
+	@override String get importing => 'Importing…';
+	@override String get frontMatter => 'Front Matter';
+	@override String get importProcessed => 'Processed';
+	@override String get importDateFromFile => 'Date from file name';
+	@override String get importExampleCompact => 'diaries.zip\n├── 2026-12-13-beach.md\n└── assets/image/beach.jpg\n\n---\ntitle: Beach\ntime: 2026-12-13T15:20:00+08:00\nmood: great\ncategory: Travel\n---';
+	@override String get importSkipped => 'Skipped duplicates';
+	@override String get importErrors => 'Failed';
+	@override String get importMore => 'Import more';
+	@override String get importFinished => 'Import complete';
+	@override String get importDiaries => 'New diaries';
+	@override String get importCategories => 'New categories';
+	@override String get importPlaces => 'New places';
+	@override String importMediaCount({required Object count}) => 'Media files  ${count}';
+	@override String get plainMarkdown => 'Plain Markdown';
+	@override String get imageOptions => 'Image options';
+	@override String get pngHint => 'Long image · Copy directly';
+	@override String get includeLocationWeather => 'Include location and weather';
+	@override String get saveFile => 'Save file…';
+	@override String get contentPreview => 'Content preview';
+	@override String get batchPreview => 'Preview of the first entry';
+	@override String get importSelectedFile => 'Selected file';
+	@override String importPreviewHint({required Object count}) => 'Entries (${count}) · Duplicates are skipped';
+	@override String importReady({required Object count}) => 'Entries (${count}) · Missing categories and places will be created';
+	@override String get importStatus => 'Import progress';
+	@override String importSuccess({required Object count}) => 'Entries imported (${count})';
+	@override String get dropToEditor => 'Move the files into a diary editor to insert them.';
+	@override String get dropRestore => 'Drop to restore a backup';
+	@override String get dropRestoreHint => 'Review the backup before merging entries, categories, tags and media.';
+	@override String get dropConfirm => 'You’ll be asked to confirm before anything is imported.';
+	@override String dropMarkdownCount({required Object count}) => 'Drop to import Markdown files (${count})';
+	@override String get dropMarkdownHint => 'Preview one entry per file with its detected title and date.';
+	@override String get dropHint => 'Drop a .zip backup or .md file here';
 }
 
 // Path: insights
@@ -1106,6 +1421,20 @@ class _Translations$insights$en extends Translations$insights$zh {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get monthDiaries => 'This month';
+	@override String get yearDiaries => 'This year';
+	@override String get filterHint => 'Select a mood to filter entries';
+	@override String get clearFilter => 'Clear filter Esc';
+	@override String all({required Object count}) => 'All ${count}';
+	@override String get daily => 'Daily mood';
+	@override String get dayHint => 'Select a day to see entries';
+	@override String get yearHint => 'Select a day or open a month';
+	@override String get inCalendar => 'View in calendar';
+	@override String get last90 => 'Last 90 days';
+	@override String extremes({required Object low, required Object high}) => 'Low ${low} · High ${high}';
+	@override String previous({required Object score}) => 'Previous period ${score}';
+	@override String match({required Object mood}) => 'Days with “${mood}” highlighted';
+	@override String emptyPeriod({required Object period}) => 'No moods recorded for ${period}. Choose another period.';
 	@override String get title => 'Mood insights';
 	@override String get week => 'Week';
 	@override String get month => 'Month';
@@ -1199,6 +1528,18 @@ class _Translations$lock$en extends Translations$lock$zh {
 	@override String get actionBiometricEnable => 'Turn on biometrics';
 	@override String get actionLanSend => 'LAN send';
 	@override String get actionSyncConfig => 'Edit sync settings';
+	@override String get idleLock => 'Lock after inactivity';
+	@override String idleMinutes({required Object count}) => '${count} min';
+	@override String get sectionAppLock => 'App Lock';
+	@override String get enableTitle => 'Enable app lock';
+	@override String get changePasscodeShort => 'Change passcode';
+	@override String get pinSubtitle => '4-digit numeric passcode';
+	@override String get touchIdTitle => 'Unlock with Touch ID';
+	@override String get onSleepTitle => 'Lock on system sleep or screen lock';
+	@override String get lockedTitle => 'Moodiary is locked';
+	@override String reasonIdle({required Object minutes}) => 'Locked after ${minutes} min of inactivity. Enter passcode to continue.';
+	@override String get reasonLaunch => 'Enter passcode to continue';
+	@override String get setupAction => 'Set up app lock';
 }
 
 // Path: media
@@ -1235,6 +1576,65 @@ class _Translations$media$en extends Translations$media$zh {
 		one: '${count} File',
 		other: '${count} Files',
 	);
+	@override String get images => 'Images';
+	@override String get videos => 'Videos';
+	@override String get files => 'Files';
+	@override String get detailsHint => 'Select an item to see its details';
+	@override String get emptyHint => 'Media added to diary entries will appear here by date.';
+	@override String get linkMissing => 'This attachment is no longer in the library.';
+	@override String get loadError => 'Couldn’t read the media library. Please try again.';
+	@override String get select => 'Select';
+	@override String selected({required String items}) => 'Selected ${items}';
+	@override String get selectDay => 'Select day';
+	@override String get clearDay => 'Deselect day';
+	@override String get clearAll => 'Deselect all';
+	@override String get gridSize => 'Grid size';
+	@override String get compact => 'Compact';
+	@override String get normal => 'Default';
+	@override String get large => 'Spacious';
+	@override String get maintenance => 'Maintenance';
+	@override String get refresh => 'Refresh';
+	@override String get optimize => 'Optimize image cache…';
+	@override String get view => 'View image';
+	@override String get playVideo => 'Play video';
+	@override String get copyImage => 'Copy image';
+	@override String get copyFailed => 'Couldn’t copy the image';
+	@override String get source => 'Source entry';
+	@override String get videoInfo => 'Video details';
+	@override String get audioInfo => 'Audio details';
+	@override String get fileInfo => 'File details';
+	@override String get storedName => 'Stored as';
+	@override String get duration => 'Duration';
+	@override String get status => 'Status';
+	@override String get waitingHint => 'This file hasn’t synced to this device yet. Once it syncs, you can open or download it.';
+	@override String get checkAgain => 'Check again';
+	@override String get renameHint => 'All entries that reference this file will show its new name.';
+	@override String get invalidName => 'Enter a name without slashes, backslashes or colons.';
+	@override String get renameFailed => 'Couldn’t rename this attachment';
+	@override String get download => 'Download';
+	@override String get downloadToFolder => 'Download to folder';
+	@override String get downloading => 'Downloading…';
+	@override String downloaded({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Downloaded ${count} file',
+		other: 'Downloaded ${count} files',
+	);
+	@override String skipped({required Object count}) => 'Skipped ${count} waiting for sync';
+	@override String failed({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Failed to download ${count} file',
+		other: 'Failed to download ${count} files',
+	);
+	@override String get previous => 'Previous';
+	@override String get next => 'Next';
+	@override String get zoomIn => 'Zoom in';
+	@override String get zoomOut => 'Zoom out';
+	@override String get fit => 'Fit';
+	@override String get fullscreen => 'Full screen';
+	@override String get exitFullscreen => 'Exit full screen';
+	@override String back({required Object seconds}) => 'Back ${seconds} seconds';
+	@override String forward({required Object seconds}) => 'Forward ${seconds} seconds';
+	@override String get speed => 'Playback speed';
+	@override String get mute => 'Mute';
+	@override String get unmute => 'Unmute';
 }
 
 // Path: picker
@@ -1257,6 +1657,10 @@ class _Translations$picker$en extends Translations$picker$zh {
 	@override String get capture => 'Camera';
 	@override String get record => 'Record';
 	@override String get captureFailed => 'Capture failed';
+	@override String imagesSkipped({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Selection limit reached. Skipped ${count} image.',
+		other: 'Selection limit reached. Skipped ${count} images.',
+	);
 }
 
 // Path: reminder
@@ -1323,6 +1727,11 @@ class _Translations$reminder$en extends Translations$reminder$zh {
 	@override String get settingsMessage => 'Turn on notifications in system settings.';
 	@override String get openSettings => 'Open settings';
 	@override String get failed => 'Something went wrong. Try again.';
+	@override String get sectionTitle => 'Reminders';
+	@override String enabledTimes({required Object count}) => 'Active reminders · ${count}';
+	@override String get noTimes => 'No reminder times set';
+	@override String get testNow => 'Send';
+	@override String get timeLabel => 'Time';
 }
 
 // Path: share
@@ -1334,7 +1743,6 @@ class _Translations$share$en extends Translations$share$zh {
 	// Translations
 	@override String get sheetTitle => 'Share this entry';
 	@override String get sheetSubtitle => 'Export as an image or a document — this entry only';
-	@override String get optionImage => 'Image';
 	@override String get optionImageSubtitle => 'Long image · can be saved to Photos';
 	@override String get optionMarkdownSubtitle => 'Plain text + assets';
 	@override String get optionDocxSubtitle => 'Keep editing in Word';
@@ -1399,6 +1807,12 @@ class _Translations$storage$en extends Translations$storage$zh {
 	@override String get retry => 'Retry';
 	@override String get cleanFailed => 'Could not clean. Try again.';
 	@override String get listSeparator => ', ';
+	@override String get showInFinder => 'Show in Finder';
+	@override String dataDirectory({required Object path}) => 'Data folder: ${path}';
+	@override String scanFiles({required Object count}) => 'Files scanned · ${count}';
+	@override String get scanPending => 'Scanning local data. Choose items to clean when the scan finishes.';
+	@override String get checkMedia => 'Checking media references…';
+	@override String selectedSummary({required Object count, required Object size}) => '${count} selected · Estimated savings ${size}';
 }
 
 // Path: sync
@@ -1513,7 +1927,7 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String methodConfig({required Object name}) => '${name} settings';
 	@override String get notConfiguredTap => 'Not configured — tap to set up';
 	@override String get testConnection => 'Test the connection';
-	@override String get testing => 'Testing the connection…';
+	@override String get test => 'Test';
 	@override String get connectOk => 'Connected';
 	@override String connectFailed({required Object error}) => 'Could not connect: ${error}';
 	@override String get configureFirst => 'Finish the configuration first';
@@ -1537,12 +1951,16 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get encryptionSection => 'Encryption';
 	@override String get autoSection => 'Automatic sync';
 	@override String get autoSync => 'Sync automatically';
-	@override String get autoSyncSubtitle => 'Push after an entry changes, and pull other devices\' changes on a timer';
-	@override String get pollInterval => 'Polling interval';
+	@override String get autoSyncSubtitle => 'Upload changes automatically and periodically check for changes from other devices';
+	@override String get pollInterval => 'Check interval';
 	@override String get pollIntervalSubtitle => 'How often to pull other devices\' changes in the background';
 	@override String get pollIntervalNote => 'How often a full two-way sync runs in the background. A shorter interval picks up other devices\' changes sooner, but every poll takes the remote lock, reads the manifest and makes network requests — too short and you pay for it in traffic and battery, and may hit WebDAV / S3 rate limits or a temporary ban. 30 seconds is a sensible floor.';
 	@override String get networkSection => 'Network';
 	@override String get concurrency => 'Concurrent requests';
+	@override String requestCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} request',
+		other: '${count} requests',
+	);
 	@override String get concurrencySubtitle => 'Upper bound on parallel network requests while syncing; lower it on a weak connection or against a rate-limited server';
 	@override String get concurrencyNote => '8 by default. Higher is faster, but may trip WebDAV / S3 rate limits or get connections refused.';
 	@override String seconds({required Object count}) => '${count}s';
@@ -1628,6 +2046,7 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get rowTag => 'Tags';
 	@override String get rowMedia => 'Media';
 	@override String get statusRunning => 'Syncing';
+	@override String get lanTransferEncrypted => 'Transfers are encrypted end to end';
 	@override String get lanSendTitle => 'Send over the local network';
 	@override String get lanSendIntro => 'Only what the other device is missing gets sent. Changes merge by last-modified time, so sending twice never duplicates anything.';
 	@override String get lanNearbyDevices => 'Nearby devices';
@@ -1637,8 +2056,6 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get lanPin => 'Pairing code';
 	@override String get lanPinHint => 'The 6 digits shown on the receiving device';
 	@override String get lanSendAction => 'Send';
-	@override String get lanPickDevice => 'Pick a device to send to first';
-	@override String get lanNeedPin => 'Enter the 6-digit pairing code';
 	@override String get lanBadAddress => 'That address is not valid';
 	@override String get lanSearching => 'Searching — open the Receive page on the other device';
 	@override String get lanConnecting => 'Connecting…';
@@ -1785,12 +2202,6 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String errStatRemote({required Object key, required Object error}) => 'Failed to query remote object (${key}): ${error}';
 	@override String errBucketMissing({required Object bucket}) => 'Bucket "${bucket}" does not exist';
 	@override String syncingAuto({required Object backend}) => 'Auto-syncing: ${backend}';
-	@override String get triggerManual => 'manual';
-	@override String get triggerChange => 'change';
-	@override String get triggerClose => 'diary closed';
-	@override String get triggerPoll => 'poll';
-	@override String get triggerResume => 'resumed';
-	@override String get triggerNetwork => 'back online';
 	@override String elapsedSeconds({required Object seconds}) => '${seconds} s';
 	@override String pendingLocal({required Object count}) => '${count} diaries waiting to upload';
 	@override String get healthConnected => 'Connected';
@@ -1801,7 +2212,6 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get healthAuthFailedShort => 'credentials rejected';
 	@override String get healthKeyConflictShort => 'key conflict';
 	@override String healthSince({required Object time}) => 'since ${time}';
-	@override String autoSyncSubtitleDetail({required Object interval}) => 'Pushes a few seconds after you close a diary; checks other devices every ${interval}';
 	@override String get reasonRecovered => 'Remote reachable again';
 	@override String get logFilterProblems => 'Problems only';
 	@override String get logRunInterrupted => 'Interrupted';
@@ -1832,6 +2242,29 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get pullFailed => 'Sync failed';
 	@override String get pullUnreachable => 'Unable to connect';
 	@override String get pullBusy => 'Sync in progress';
+	@override String get statusSyncing => 'Syncing…';
+	@override String get remoteOverview => 'Remote overview';
+	@override String get eventHistory => 'Sync history';
+	@override String get editKeyAfterSync => 'Encryption settings can be changed after syncing';
+	@override String get openSettings => 'Backup and sync settings…';
+	@override String checkedAt({required Object time}) => 'Check ${time}';
+	@override String get viewLiveLog => 'View live log';
+	@override String get statusOffline => 'Offline';
+	@override String get offlineHint => 'Diaries are saved locally and will sync when you reconnect.';
+	@override String get localOnlyHint => 'Diaries are saved locally.';
+	@override String get reconnectAction => 'Check connection again';
+	@override String get useLanSync => 'Sync over LAN';
+	@override String get retrySync => 'Retry sync';
+	@override String get viewSyncLog => 'View sync log';
+	@override String get checkServerConfig => 'Check server settings…';
+	@override String get statusAttention => 'Action needed';
+	@override String get openEncryptionSettings => 'Encryption and sync settings';
+	@override String get statusOff => 'Sync off';
+	@override String get lanPairSection => 'Connection and pairing';
+	@override String get lanInfoSection => 'Connection details';
+	@override String get lanCopyAddress => 'Copy address';
+	@override String get lanCopyPin => 'Copy pairing code';
+	@override String get lanPairHint => 'Enter these six digits on the sending device’s LAN send page to begin.';
 }
 
 // Path: ui

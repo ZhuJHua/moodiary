@@ -1,0 +1,17 @@
+
+PRODUCT_NAME = Moodiary
+
+PRODUCT_BUNDLE_IDENTIFIER = cn.yooss.moodiary
+
+PRODUCT_COPYRIGHT = Copyright © 2026 ZhuJHua. All rights reserved.
+
+MACOSX_DEPLOYMENT_TARGET = 14.0
+
+// Same team as the iOS app (Universal Purchase).
+DEVELOPMENT_TEAM = 3XA29H789G
+CODE_SIGN_IDENTITY = Apple Development
+CODE_SIGN_STYLE = Manual
+PROVISIONING_PROFILE_SPECIFIER = moodiary-mac-dev
+
+// Written by the fastlane release lane for the duration of a build.
+#include? "ReleaseSigning.xcconfig"

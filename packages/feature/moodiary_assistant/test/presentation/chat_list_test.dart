@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_assistant/src/application/chat_controller.dart';
 import 'package:moodiary_assistant/src/application/chat_items.dart';
 import 'package:moodiary_assistant/src/data/chat_repository.dart';
-import 'package:moodiary_assistant/src/presentation/chat_list.dart';
+import 'package:moodiary_assistant/src/presentation/chat/chat_list.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
@@ -824,7 +824,7 @@ void main() {
     controller.remove(_turn('tall', fromUser: false));
     await tester.pump();
 
-    // 600 - 80 底部留白 - 12 条目间距
+    // 600 - 80 bottom inset - 12 item gap
     expect(
       bottomInList(tester, 'm59'),
       moreOrLessEquals(508, epsilon: 0.5),

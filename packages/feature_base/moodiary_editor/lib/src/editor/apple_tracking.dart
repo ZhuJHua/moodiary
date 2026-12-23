@@ -1,4 +1,4 @@
-part of '../moodiary_editor.dart';
+part of 'editor_widget.dart';
 
 bool _usesAppleSystemFont(String? family) =>
     (defaultTargetPlatform == TargetPlatform.iOS ||

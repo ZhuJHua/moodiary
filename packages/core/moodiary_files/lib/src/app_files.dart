@@ -7,7 +7,8 @@ import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:path/path.dart';
 
 class AppFiles {
-  static String get _filePath => PlatformService.get().applicationSupportPath;
+  static String get dataDirectory =>
+      PlatformService.get().applicationSupportPath;
 
   static String get _cachePath => PlatformService.get().applicationCachePath;
 
@@ -30,13 +31,13 @@ class AppFiles {
 
   static Future<void> initCreateDir() async {
     await Future.wait([
-      createDir(join(_filePath, 'database')),
-      createDir(join(_filePath, 'image')),
+      createDir(join(dataDirectory, 'database')),
+      createDir(join(dataDirectory, 'image')),
       createDir(imageThumbDir),
-      createDir(join(_filePath, 'audio')),
-      createDir(join(_filePath, 'video')),
-      createDir(join(_filePath, 'file')),
-      createDir(join(_filePath, 'font')),
+      createDir(join(dataDirectory, 'audio')),
+      createDir(join(dataDirectory, 'video')),
+      createDir(join(dataDirectory, 'file')),
+      createDir(join(dataDirectory, 'font')),
     ]);
   }
 
@@ -69,10 +70,12 @@ class AppFiles {
     }
   }
 
-  /// These workspaces can outlive the page that started the job (including
-  /// files still owned by the share sheet). Retain them without a job lease.
+  static const externalOpenPrefix = 'external-open-';
+
+  /// These can outlive their page, e.g. files owned by the share sheet.
   static bool isProtectedCacheEntry(String name) =>
       const {'sync-media', 'export', 'import'}.contains(name) ||
+      name.startsWith(externalOpenPrefix) ||
       name.startsWith('backup-import-') ||
       (name.startsWith('moodiary-backup-') && name.endsWith('.zip'));
 
@@ -82,6 +85,42 @@ class AppFiles {
   /// Mirror FastImageDerivatives' grace period for incomplete downloads.
   static const partialDownloadGrace = Duration(hours: 1);
 
+  /// Other apps may still have a copy open, so startup waits out a grace
+  /// period. Explicit erasure must report failures.
+  static Future<void> sweepExternalCopies() {
+    final path = _cachePath;
+    return Isolate.run(() {
+      final cutoff = DateTime.now().subtract(const Duration(days: 7));
+      final List<FileSystemEntity> entries;
+      try {
+        entries = Directory(path).listSync(followLinks: false);
+      } on FileSystemException {
+        return;
+      }
+      for (final dir in entries) {
+        if (dir is! Directory ||
+            !basename(dir.path).startsWith(externalOpenPrefix)) {
+          continue;
+        }
+        try {
+          if (!dir.statSync().modified.isBefore(cutoff)) continue;
+          final copies = dir.listSync(followLinks: false);
+          if (!copies.every(
+            (copy) => copy is File && copy.lastModifiedSync().isBefore(cutoff),
+          )) {
+            continue;
+          }
+          for (final copy in copies) {
+            copy.deleteSync();
+          }
+          dir.deleteSync();
+        } on FileSystemException {
+          // A sharing lock or a new file can leave the workspace for next time.
+        }
+      }
+    });
+  }
+
   static Future<int> clearCache({
     String? cachePath,
     String? supportPath,
@@ -89,7 +128,7 @@ class AppFiles {
     Set<String>? filePaths,
   }) {
     final path = cachePath ?? _cachePath;
-    final support = supportPath ?? (cachePath == null ? _filePath : null);
+    final support = supportPath ?? (cachePath == null ? dataDirectory : null);
     final supportRoots = [
       if (support != null)
         for (final name in supportCacheEntries) join(support, name),
@@ -159,9 +198,9 @@ class AppFiles {
     });
   }
 
-  static String get imageDir => join(_filePath, 'image');
+  static String get imageDir => join(dataDirectory, 'image');
 
-  static String get imageThumbDir => join(_filePath, 'image', 'thumb');
+  static String get imageThumbDir => join(dataDirectory, 'image', 'thumb');
 
   static Future<void> deleteImage(String name) async {
     await deleteFile(getRealPath('image', name));
@@ -170,11 +209,11 @@ class AppFiles {
 
   static Future<void> resetUserMediaDirs() async {
     await Future.wait([
-      deleteDir(join(_filePath, 'image')),
-      deleteDir(join(_filePath, 'audio')),
-      deleteDir(join(_filePath, 'video')),
-      deleteDir(join(_filePath, 'file')),
-      deleteDir(join(_filePath, 'font')),
+      deleteDir(join(dataDirectory, 'image')),
+      deleteDir(join(dataDirectory, 'audio')),
+      deleteDir(join(dataDirectory, 'video')),
+      deleteDir(join(dataDirectory, 'file')),
+      deleteDir(join(dataDirectory, 'font')),
     ]);
     await initCreateDir();
   }
@@ -189,13 +228,13 @@ class AppFiles {
   static String getRealPath(String fileType, String fileName) {
     if (fileType == 'thumbnail') {
       final name = thumbnailNameOf(fileName) ?? 'thumbnail-$fileName.jpeg';
-      return join(_filePath, 'video', name);
+      return join(dataDirectory, 'video', name);
     }
-    return join(_filePath, fileType, fileName);
+    return join(dataDirectory, fileType, fileName);
   }
 
   static Future<List<String>> getDirFilePath(String fileType) async {
-    final path = join(_filePath, fileType);
+    final path = join(dataDirectory, fileType);
     final List<String> filePaths = [];
     final Directory directory = Directory(path);
     if (await directory.exists()) {
@@ -209,7 +248,7 @@ class AppFiles {
   }
 
   static Future<List<String>> getDirFileName(String fileType) async {
-    final path = join(_filePath, fileType);
+    final path = join(dataDirectory, fileType);
     final List<String> fileNames = [];
     final Directory directory = Directory(path);
     if (await directory.exists()) {
@@ -244,6 +283,6 @@ class AppFiles {
   }
 
   static String getErrorLogPath() {
-    return join(_filePath, 'error.log');
+    return join(dataDirectory, 'error.log');
   }
 }

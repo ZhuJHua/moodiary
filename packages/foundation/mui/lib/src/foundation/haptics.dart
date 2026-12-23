@@ -8,8 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:mhaptics/mhaptics.dart';
 import 'package:mui/src/foundation/input_mode.dart';
 
-/// Semantic tactile feedback aligned with Apple HIG (`UIFeedbackGenerator`)
-/// and Android LRA haptics (`HapticFeedbackConstants` / primitives).
+/// Named after Apple's `UIFeedbackGenerator` and Android's constants.
 enum MHapticType {
   /// Discrete selection change (date cell, swatch, segment, chip, tab).
   selection,
@@ -23,32 +22,23 @@ enum MHapticType {
   /// Switch or toggle transitioned to the OFF state.
   toggleOff,
 
-  /// Light physical impact or gesture threshold (pull-to-refresh armed, remove).
   light,
 
-  /// Medium physical impact (slider boundary collision, drag lift).
   medium,
 
-  /// Heavy physical impact (high-stakes destructive confirmation).
   heavy,
 
-  /// Cushioned, low-frequency impact.
   soft,
 
-  /// Crisp, sharp mechanical impact.
   rigid,
 
-  /// Task completed successfully.
   success,
 
-  /// Cautionary warning feedback.
   warning,
 
-  /// Action rejected or task failed.
   error,
 }
 
-/// Platform driver invoked by [MHaptics] to play a semantic [MHapticType].
 typedef MHapticsDriver = FutureOr<void> Function(MHapticType type);
 
 final _nativeHapticsApi = HapticsApi();
@@ -68,7 +58,6 @@ NativeHapticType _toNativeHapticType(MHapticType type) => switch (type) {
   MHapticType.error => NativeHapticType.error,
 };
 
-/// Pure Flutter [MHapticsDriver] backed by [HapticFeedback].
 Future<void> flutterHapticsDriver(MHapticType type) => switch (type) {
   MHapticType.selection ||
   MHapticType.tick ||
@@ -83,9 +72,7 @@ Future<void> flutterHapticsDriver(MHapticType type) => switch (type) {
   MHapticType.error => HapticFeedback.errorNotification(),
 };
 
-/// Default [MHapticsDriver] backed by `mhaptics` (Android 3-tier LRA and
-/// iOS Taptic Engine), falling back to [flutterHapticsDriver] when the native
-/// Pigeon channel is absent.
+/// Falls back to [flutterHapticsDriver] without the native channel.
 Future<void> defaultMuiHapticsDriver(MHapticType type) async {
   try {
     await _nativeHapticsApi.trigger(_toNativeHapticType(type));
@@ -100,10 +87,7 @@ Future<void> defaultMuiHapticsDriver(MHapticType type) async {
   }
 }
 
-/// Configures haptic feedback availability and driver for its subtree.
-///
-/// Omitted fields inherit from the nearest enclosing [MHapticsScope],
-/// defaulting to enabled with [defaultMuiHapticsDriver].
+/// Omitted fields inherit from the enclosing [MHapticsScope].
 class MHapticsScope extends StatelessWidget {
   const MHapticsScope({
     super.key,
@@ -116,7 +100,6 @@ class MHapticsScope extends StatelessWidget {
   final MHapticsDriver? driver;
   final Widget child;
 
-  /// Subscribes [context] to whether haptics are enabled in the nearest scope.
   static bool isEnabledOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_MHapticsData>()?.enabled ??
       true;
@@ -165,10 +148,7 @@ bool _isDesktopOrWeb() =>
       _ => false,
     };
 
-/// Entry point for triggering semantic tactile feedback in `mui` and apps.
-///
-/// Automatically respects [MHapticsScope.readEnabled], stays silent on desktop
-/// and web platforms, and suppresses playback when live pointer input is mouse.
+/// Silent on desktop, on the web and for mouse input.
 abstract final class MHaptics {
   static void trigger(BuildContext context, MHapticType type) {
     if (!MHapticsScope.readEnabled(context)) return;

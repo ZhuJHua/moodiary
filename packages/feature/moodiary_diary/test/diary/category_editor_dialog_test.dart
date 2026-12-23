@@ -32,17 +32,17 @@ void main() {
     await t.pumpAndSettle();
     final field = find.byType(MField);
     final error = find.text(t.element(field).l10n.diary.categoryNameEmpty);
-    final confirm = find.text('确认');
+    final save = find.text(l10n.common.save);
     expect(
       t.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
       isTrue,
     );
     expect(error, findsNothing);
-    await t.tap(confirm);
+    await t.tap(save);
     await t.pump();
     expect(error, findsOneWidget);
     await t.enterText(field, '   ');
-    await t.tap(confirm);
+    await t.tap(save);
     await t.pump();
     expect(error, findsOneWidget);
     expect(result, isNull);

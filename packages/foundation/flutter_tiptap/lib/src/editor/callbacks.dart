@@ -1,6 +1,5 @@
 part of '../editor.dart';
 
-/// Builds a widget for a document node at its current layout position.
 typedef TiptapNodeViewBuilder = Widget Function(
   BuildContext context,
   TiptapNodeView node,
@@ -18,7 +17,6 @@ typedef TiptapReferenceCandidates = Future<List<TiptapReferenceItem>> Function(
   TiptapCancellation cancellation,
 );
 
-/// A node and layout context passed to a custom node view builder.
 class TiptapNodeView {
   const TiptapNodeView({
     required this.node,
@@ -34,13 +32,11 @@ class TiptapNodeView {
   final ValueChanged<Map<String, Object?>> updateAttrs;
 }
 
-/// A reference target with a stored identifier and display label.
 class TiptapReferenceItem {
   const TiptapReferenceItem({required this.id, required this.label});
   final String id, label;
 }
 
-/// Signals that an asynchronous reference request is no longer needed.
 class TiptapCancellation {
   bool _cancelled = false;
   bool get cancelled => _cancelled;
@@ -50,7 +46,6 @@ class TiptapCancellation {
   }
 }
 
-/// The current reference query, candidate list and popup anchor.
 class TiptapReferenceSuggestion {
   const TiptapReferenceSuggestion({
     required this.match,

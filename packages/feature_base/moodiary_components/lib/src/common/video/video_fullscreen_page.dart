@@ -12,7 +12,7 @@ import 'package:mui/mui.dart';
 
 import 'video_providers.dart';
 
-// 0.6 = 一屏滑动覆盖时长的比例；1000/6 = 单位像素毫秒数封顶（长片一屏≈67秒）
+// One screen-wide swipe covers 60% of the duration, capped at about 67 s.
 double scrubMillisPerPixel(Duration duration, double width) {
   if (width <= 0) return 0;
   return math.min(0.6 * duration.inMilliseconds / width, 1000 / 6);
@@ -79,6 +79,8 @@ class MVideoPlayerPage extends ConsumerStatefulWidget {
       PageRouteBuilder<void>(
         opaque: false,
         barrierColor: MColors.black,
+        // Lets Esc close the viewer.
+        barrierDismissible: true,
         transitionDuration: context.theme.motion.medium,
         reverseTransitionDuration: context.theme.motion.normal,
         pageBuilder: (_, _, _) => MVideoPlayerPage(
@@ -140,7 +142,7 @@ class MVideoPlayerPage extends ConsumerStatefulWidget {
     );
   }
 
-  // getRealPath 对文件名做 substring(6, 42)，长度不对会同步抛 RangeError
+  // getRealPath throws a RangeError on names of any other length.
   static String? _coverPathOf(String name) {
     try {
       return AppFiles.getRealPath('thumbnail', name);
@@ -228,6 +230,8 @@ class _MVideoPlayerPageState extends ConsumerState<MVideoPlayerPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // The desktop lock covers the app with its tickers off.
+    if (!TickerMode.valuesOf(context).enabled) _player.pause();
     if (_routeHooked) return;
     _routeHooked = true;
     final anim = ModalRoute.of(context)?.animation;
@@ -1248,7 +1252,7 @@ class _ScrubHudCard extends StatelessWidget {
     );
   }
 
-  // 负号用 U+2212，连字符在等宽数字里更窄
+  // U+2212 minus sign: a hyphen is narrower among tabular figures.
   static String _formatDelta(Duration d) {
     final sign = d.isNegative ? '−' : '+';
     return '$sign${TimeFormat.mediaDuration(d.abs())}';

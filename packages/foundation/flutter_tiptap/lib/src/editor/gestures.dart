@@ -3,8 +3,7 @@ part of '../editor.dart';
 extension _Gestures on TiptapEditorState {
   void _stopScrollOnDown(PointerDownEvent event) {
     _input._clearFloatingCursor();
-    // Touch drags are normally held by Scrollable before this listener runs.
-    // Mouse/other presses may not be in its drag-device set: stop those here.
+    // Mouse presses may not be in Scrollable's drag-device set; stop them here.
     if (!_scrollInputBlocked) return;
     _reveal = false;
     _scrollHolds[event.pointer] = _scroll.position.hold(
@@ -45,13 +44,7 @@ extension _Gestures on TiptapEditorState {
     final next = extend
         ? m.TextSelection(controller.state.selection.anchor, position)
         : m.Selection.near(doc, position);
-    if (!extend && hitMarks != null) {
-      controller.apply(
-        controller.state.tr.setSelection(next).setStoredMarks(hitMarks),
-      );
-    } else {
-      controller.setSelection(next);
-    }
+    controller.setSelection(next, storedMarks: extend ? null : hitMarks);
   }
 
   void _place(
@@ -88,6 +81,12 @@ extension _Gestures on TiptapEditorState {
       return;
     }
     final doc = widget.controller.state.doc;
+    if (!extend && _render!._trailingGapAt(local)) {
+      widget.controller.setSelection(m.GapSelection(doc.content.size));
+      requestKeyboard();
+      _hideContextMenu();
+      return;
+    }
     final row = doc.rowAt(doc.rowIndexAt(position));
     if (row.node.type == 'tableRow') _snapCaret = true;
     if (activateControls && !word && !block && !extend) {
@@ -211,7 +210,9 @@ extension _Gestures on TiptapEditorState {
     _secondaryDown = secondary;
     if (secondary) {
       final hit = _pointerHit;
-      if (hit != null && hit.movesSelection(widget.controller.state)) {
+      if (hit != null &&
+          (hit.movesSelection(widget.controller.state) ||
+              render!._trailingGapAt(_local(event.position)))) {
         _place(event.position, activateControls: false, hit: hit);
       }
       _showContextMenu(anchor: event.position);
@@ -288,9 +289,12 @@ extension _Gestures on TiptapEditorState {
   void _updateDrag(Offset global) {
     if (geometry == null || _dragAnchor == null) return;
     _dragGlobal = global;
-    final position = geometry!.positionForOffset(
-      _local(global - (_handleGrab ?? Offset.zero)),
-    );
+    final point = _local(global - (_handleGrab ?? Offset.zero));
+    if (widget.controller.state.selection is m.GapSelection &&
+        _render!._trailingGapAt(point)) {
+      return;
+    }
+    final position = geometry!.positionForOffset(point);
     var anchor = _dragAnchor!, head = position;
     final unit = _dragUnit;
     if (!_touch && unit != null && _dragGranularity > 1) {
@@ -308,9 +312,7 @@ extension _Gestures on TiptapEditorState {
           : m.TextSelection(anchor, head),
     );
     if (_touch) {
-      _setState(
-        () => _magnifier = _local(global - (_handleGrab ?? Offset.zero)),
-      );
+      _setState(() => _magnifier = point);
     }
     _autoScroll ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
       if (!mounted ||

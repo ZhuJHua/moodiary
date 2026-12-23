@@ -3,7 +3,7 @@ import 'rust/frb_generated.dart';
 abstract final class FastCrypto {
   static Future<void>? _init;
 
-  // FRB 的 init 不允许调第二次
+  // FRB's init must not be called twice.
   static Future<void> ensureInitialized() async {
     if (FastCryptoLib.instance.initialized) return;
     try {

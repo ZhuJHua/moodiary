@@ -204,8 +204,8 @@ void main() {
               final touch = await tester.startGesture(point);
               await tester.pump(const Duration(milliseconds: 12));
               if (lateCorrection) {
-                // A viewport/physics update can restart the spring after down.
-                // Selection must keep the hit from the frame the user touched.
+                // The spring can restart after down; keep the hit from the
+                // touched frame.
                 (scroll.position as ScrollPositionWithSingleContext)
                     .goBallistic(0);
                 await tester.pump();
@@ -264,8 +264,7 @@ void main() {
                 );
               }
               if (!node) {
-                // Independent of tap policy: animate an existing text selection
-                // through the bounce.
+                // Animate an existing text selection through the bounce.
                 scroll.jumpTo(
                   (end
                           ? scroll.position.maxScrollExtent

@@ -9,7 +9,7 @@ class MFormSection extends StatelessWidget {
   const MFormSection(
     this.label, {
     super.key,
-    this.padding = const EdgeInsetsDirectional.only(start: 4, top: 4),
+    this.padding = const EdgeInsets.only(top: 4),
   });
 
   @override

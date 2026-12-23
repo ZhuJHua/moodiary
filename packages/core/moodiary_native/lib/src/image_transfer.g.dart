@@ -214,21 +214,43 @@ class ImageTransferApi {
     return pigeonVar_replyValue as Uint8List?;
   }
 
-  Future<TransferredImage?> readClipboardImage() async {
+  Future<List<TransferredImage>> readClipboardImages(int? maxCount) async {
     final pigeonVar_channelName =
-        'dev.flutter.pigeon.moodiary_native.ImageTransferApi.readClipboardImage$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.moodiary_native.ImageTransferApi.readClipboardImages$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[maxCount],
+    );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
       pigeonVar_replyList,
       pigeonVar_channelName,
-      isNullValid: true,
+      isNullValid: false,
     );
-    return pigeonVar_replyValue as TransferredImage?;
+    return (pigeonVar_replyValue! as List<Object?>).cast<TransferredImage>();
+  }
+
+  Future<bool> writeClipboardImage(String path) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.moodiary_native.ImageTransferApi.writeClipboardImage$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[path],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
   }
 }

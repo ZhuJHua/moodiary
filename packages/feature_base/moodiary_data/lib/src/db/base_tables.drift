@@ -1,4 +1,3 @@
--- 基础表（分类 / 字体 / 地点），相互零引用。全库约定见 database.dart 类注释。
 
 CREATE TABLE categories (
   id            TEXT NOT NULL PRIMARY KEY,
@@ -15,9 +14,8 @@ CREATE TABLE fonts (
   wght_axis_json TEXT NOT NULL DEFAULT '{}'
 ) AS FontRow;
 
--- 常用地点（user_version 2 追加）。与 categories 平级、零外键：日记存的是地名快照
--- 字符串，不引用本表的行。不建索引 —— 全表撑死几十行，全量读进内存算 Haversine
--- 比任何索引都快，距离本来也走不了索引。
+-- Diaries store a snapshot of the place name, so nothing references these rows.
+-- Distances are computed in memory, so no index either.
 CREATE TABLE places (
   id            TEXT NOT NULL PRIMARY KEY,
   name          TEXT NOT NULL,

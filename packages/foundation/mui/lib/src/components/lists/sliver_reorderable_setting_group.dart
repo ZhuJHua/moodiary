@@ -285,8 +285,7 @@ class _ReorderableGroupState<T extends Object>
     });
   }
 
-  // Match the scrollable's device touch slop so the drag recognizer can compete
-  // fairly.
+  // Match the scrollable's slop so the drag recognizer can compete.
   void _track(
     MultiDragGestureRecognizer recognizer,
     PointerDownEvent event,

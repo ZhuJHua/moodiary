@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:drift/native.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
@@ -90,10 +92,62 @@ class _Categories extends CategoryController {
   FutureOr<List<Category>> build() => [];
 }
 
+class _StubPlacesRepo extends Fake implements PlaceRepository {
+  final byId = <String, Place>{};
+  @override
+  Future<Place?> getPlaceById(String id) async => byId[id];
+  @override
+  Future<Place?> getPlaceByName(String name) async =>
+      byId.values.where((p) => p.name == name).firstOrNull;
+  @override
+  Future<void> insertAPlace(Place place, {bool fromSync = false}) async =>
+      byId[place.id] = place;
+}
+
+class _StubGeoRepo extends Fake implements GeoRepository {
+  Completer<LatLng?> fix = Completer<LatLng?>();
+  String city = 'Shanghai Pudong';
+  @override
+  Future<CoordinatesResult> currentCoordinates() async {
+    final coords = await fix.future;
+    return (
+      coords: coords,
+      failure: coords == null ? GeoFailure.lookupFailed : null,
+    );
+  }
+
+  @override
+  Future<GeoResult> getGeo(
+    Locale locale, {
+    LatLng? coords,
+    bool Function()? isCurrent,
+  }) async => (name: city, coords: coords, failure: null);
+}
+
+class _StubWeatherRepo extends Fake implements WeatherRepository {
+  final requested = Completer<void>();
+  Completer<WeatherResult>? pending;
+  DiaryWeather weather = const DiaryWeather(
+    icon: '100',
+    temp: '22',
+    text: 'Sunny',
+  );
+  @override
+  Future<WeatherResult> getWeather({
+    required Locale locale,
+    required LatLng coords,
+    bool Function()? isCurrent,
+  }) {
+    if (!requested.isCompleted) requested.complete();
+    return pending?.future ?? Future.value((weather: weather, failure: null));
+  }
+}
+
 List<Override> _pageOverrides({
   required DiaryRepository repo,
   required OpenDiaryRegistry registry,
   required Override tagsOverride,
+  String? qweatherKey,
 }) => [
   filePickerProvider.overrideWithValue(
     NativeFilePicker(onImagesSkipped: (_) {}),
@@ -106,7 +160,7 @@ List<Override> _pageOverrides({
   categoryControllerProvider.overrideWith(_Categories.new),
   orderedPlacesProvider.overrideWithValue(const AsyncData([])),
   secretKvProvider(MoodiarySecureKVs.qweatherKey)
-      .overrideWithValue(const AsyncData(null)),
+      .overrideWithValue(AsyncData(qweatherKey)),
 ];
 
 Diary _diary(String id, String text) => Diary.empty(type: .tiptap).copyWith(
@@ -118,8 +172,8 @@ Diary _diary(String id, String text) => Diary.empty(type: .tiptap).copyWith(
 EditorBody _body(WidgetTester tester) =>
     tester.widget<EditorBody>(find.byType(EditorBody));
 
-DiaryPage _page(WidgetTester tester) =>
-    tester.widget<DiaryPage>(find.byType(DiaryPage));
+MobileDiaryPage _page(WidgetTester tester) =>
+    tester.widget<MobileDiaryPage>(find.byType(MobileDiaryPage));
 
 void _type(WidgetTester tester, String text, {bool composing = false}) {
   final input = tester.testTextInput;
@@ -149,7 +203,7 @@ Future<void> _pumpUntil(WidgetTester tester, bool Function() ready) async {
 
 Future<GoRouter> _openDiary(
   WidgetTester tester,
-  _TrackingRepository repo,
+  DiaryRepository repo,
   MoodiaryRouteBase route,
 ) async {
   final registry = OpenDiaryRegistry();
@@ -187,7 +241,9 @@ void main() {
 
   setUp(() {
     KVStore.installForTesting(MemoryKVStorage());
+    SecureKVStore.installForTesting(MemorySecureKVStorage());
     addTearDown(KVStore.resetForTesting);
+    addTearDown(SecureKVStore.resetForTesting);
     const channel = MethodChannel(
       'dev.flutter.pigeon.moodiary_native.KeyboardHeightEvents.keyboardHeight',
     );
@@ -195,6 +251,264 @@ void main() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (_) async => null);
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  });
+
+  group('DiaryEditSession', () {
+    late _TrackingRepository repo;
+    late OpenDiaryRegistry registry;
+    late ProviderContainer container;
+    late _StubGeoRepo geo;
+    late _StubWeatherRepo weather;
+    const id = 'editing';
+    setUp(() {
+      repo = _TrackingRepository(_diary(id, 'Original'));
+      registry = OpenDiaryRegistry();
+      geo = _StubGeoRepo();
+      weather = _StubWeatherRepo();
+      addTearDown(repo.events.close);
+      addTearDown(registry.dispose);
+      container = ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [
+          diaryRepositoryProvider.overrideWithValue(repo),
+          openDiaryRegistryProvider.overrideWithValue(registry),
+          tombstoneRepositoryProvider.overrideWithValue(EmptyTombstones()),
+          geoRepositoryProvider.overrideWithValue(geo),
+          weatherRepositoryProvider.overrideWithValue(weather),
+          placeRepositoryProvider.overrideWithValue(_StubPlacesRepo()),
+        ],
+      );
+    });
+
+    Future<DiaryEditSession> open({bool draft = false}) async {
+      final session = DiaryEditSession(
+        container,
+        diaryId: draft ? null : id,
+        editor: MoodiaryEditorController(),
+        shouldCount: () => true,
+      );
+      expect(await session.enterEdit(), isTrue);
+      return session;
+    }
+
+    test('closing while waiting for a remote write releases only the pending editor', () async {
+      final gate = Completer<void>();
+      final writing = registry.runRemoteWrite(id, () => gate.future);
+      final session = DiaryEditSession(
+        container,
+        diaryId: id,
+        editor: MoodiaryEditorController(),
+        shouldCount: () => true,
+      );
+      final entering = session.enterEdit();
+      await container.pump();
+      expect(registry.editingSnapshot(), {id});
+      session.dispose();
+      expect(registry.editingSnapshot(), isEmpty);
+      expect(registry.snapshot(), isEmpty);
+      gate.complete();
+      await writing;
+      expect(await entering, isFalse);
+      expect(repo.lookups, [id]);
+    });
+
+    test('typing invalidates an active registry flush before the debounce without rebuilding the page', () async {
+      final session = await open();
+      var notifications = 0;
+      session.addListener(() => notifications++);
+      var passes = 0;
+      final unregister = registry.registerFlush(() async {
+        if (++passes == 1) {
+          session.editor.onDocumentEdited!();
+          session.editor.onDocumentEdited!();
+        }
+        return true;
+      });
+      expect(await registry.flushPendingEdits(), isTrue);
+      expect(passes, 2);
+      expect(notifications, 0);
+      expect(repo.writes, isEmpty);
+      unregister();
+      session.dispose();
+    });
+
+    test('flush stays dirty until the newest revision commits', () async {
+      final session = await open();
+      final statuses = <DiarySaveStatus>[];
+      session.addListener(() => statuses.add(session.saveStatus));
+      final first = repo.writeGate = Completer<void>();
+      session.changeContent(TiptapContent.wrapPlainText('A'), 'A');
+      final flushing = registry.flushPendingEdits();
+      await container.pump();
+      expect(statuses, [DiarySaveStatus.saving]);
+      final second = repo.writeGate = Completer<void>();
+      session.changeContent(TiptapContent.wrapPlainText('B'), 'B');
+      first.complete();
+      await container.pump();
+      expect(repo.writes.single.contentText, 'A');
+      expect(session.dirty, isTrue);
+      expect(session.sessionSavedAt, isNull);
+      expect(statuses, [DiarySaveStatus.saving]);
+      second.complete();
+      expect(await flushing, isTrue);
+      expect(repo.writes.map((d) => d.contentText), ['A', 'B']);
+      expect(statuses, [DiarySaveStatus.saving, DiarySaveStatus.saved]);
+      expect(session.dirty, isFalse);
+      expect(session.sessionSavedAt, isNotNull);
+      session.dispose();
+    });
+
+    test('closing during a save retains the last snapshot and both guards until commit', () async {
+      final session = await open();
+      final gate = repo.writeGate = Completer<void>();
+      session.changeContent(TiptapContent.wrapPlainText('A'), 'A');
+      final pending = session.flush();
+      await container.pump();
+      expect(session.saveStatus, DiarySaveStatus.saving);
+      session.deactivate();
+      session.changeContent(TiptapContent.wrapPlainText('Final'), 'Final');
+      session.dispose();
+      expect(registry.snapshot(), {id});
+      expect(registry.editingSnapshot(), {id});
+      expect(await session.flush(), isTrue);
+      final closed = registry.closed.first;
+      gate.complete();
+      expect(await pending, isTrue);
+      expect(await closed, id);
+      expect(repo.writes.map((d) => d.contentText), ['A', 'Final']);
+      expect(registry.snapshot(), isEmpty);
+      expect(registry.editingSnapshot(), isEmpty);
+    });
+
+    test(
+      'closing one editor leaves the other registered for media and flush',
+      () async {
+        final first = await open();
+        final second = await open();
+        first.dispose();
+        expect(registry.snapshot(), {id});
+        second.editor.onDocumentEdited!();
+        expect(registry.editingSnapshot(), {id});
+        await expectLater(
+          registry.reloadMedia(_diary(id, 'Optimized')),
+          throwsStateError,
+        );
+        second.changeContent(TiptapContent.wrapPlainText('Second'), 'Second');
+        await expectLater(
+          registry.reloadMedia(_diary(id, 'Optimized')),
+          throwsStateError,
+        );
+        expect(await registry.flushPendingEdits(), isTrue);
+        expect(repo.writes.single.contentText, 'Second');
+        second.dispose();
+        expect(registry.snapshot(), isEmpty);
+        expect(registry.editingSnapshot(), isEmpty);
+      },
+    );
+
+    test(
+      'a lookup from a previous edit cannot change a reopened editor',
+      () async {
+        final session = await open();
+        final metadata = DiaryMetadataController(session);
+        geo.fix.complete(const LatLng(31, 121));
+        final response = weather.pending = Completer<WeatherResult>();
+        final result = metadata.fetchWeather(const Locale('en'));
+        await weather.requested.future;
+        expect(await session.saveAndExit(), DiaryExitResult.unchanged);
+        expect(await session.enterEdit(), isTrue);
+        response.complete((weather: weather.weather, failure: null));
+        expect(await result, isNull);
+        expect(session.diary!.weather, isNull);
+        expect(session.dirty, isFalse);
+        metadata.dispose();
+        session.dispose();
+      },
+    );
+
+    test(
+      'manual weather and clearing the place win over pending draft auto-fill',
+      () async {
+        MoodiaryKVs.qweatherApiHost.set('https://devapi.qweather.com/');
+        await MoodiarySecureKVs.qweatherKey.set('qw-key');
+        MoodiaryKVs.autoWeather.set(true);
+        MoodiaryKVs.autoPosition.set(true);
+        final session = await open(draft: true);
+        final metadata = DiaryMetadataController(session);
+        final pending = metadata.maybeAutoFill(const Locale('en'));
+        await container.pump();
+        const manual = DiaryWeather(icon: '307', text: 'Heavy rain');
+        metadata.changeWeather(manual);
+        metadata.changePlace(null);
+        geo.fix.complete(const LatLng(31, 121));
+        await pending;
+        expect(session.diary!.weather, manual);
+        expect(session.diary!.placeId, isNull);
+        expect(await session.flush(), isTrue);
+        expect(repo.writes, isEmpty);
+        metadata.dispose();
+        session.dispose();
+      },
+    );
+  });
+
+  testWidgets('editing a retained diary preserves the renamed attachment', (
+    tester,
+  ) async {
+    final db = MoodiaryDatabase.forTesting(
+      NativeDatabase.memory(
+        setup: (raw) => raw.execute('PRAGMA foreign_keys = ON'),
+      ),
+    );
+    addTearDown(db.close);
+    final repo = DiaryRepository(db);
+    addTearDown(repo.dispose);
+    final diary = withDerivedMedia(
+      _diary('existing', 'Original').copyWith(
+        content: jsonEncode({
+          'type': 'doc',
+          'attrs': {'v': 3},
+          'content': [
+            {
+              'type': 'paragraph',
+              'content': [
+                {'type': 'text', 'text': 'Original'},
+              ],
+            },
+            {
+              'type': 'attachment',
+              'attrs': {'src': 'file-1.pdf', 'name': 'Old.pdf', 'size': 1},
+            },
+          ],
+        }),
+      ),
+    );
+    await repo.insertADiary(diary, index: .skip);
+    await _openDiary(tester, repo, DiaryRoute(diaryId: diary.id, edit: true));
+    final registry = ProviderScope.containerOf(
+      tester.element(find.byType(MobileDiaryPage)),
+      listen: false,
+    ).read(openDiaryRegistryProvider);
+    expect(await registry.flushPendingEdits(), isTrue);
+    expect(
+      await repo.renameMedia(
+        .file,
+        'file-1.pdf',
+        'New.pdf',
+        onWritten: registry.reloadMedia,
+      ),
+      1,
+    );
+    await tester.pump();
+    await _body(tester).editorController!.focus();
+    await tester.pump();
+    _type(tester, 'Edited ');
+    await tester.pump();
+    expect(await registry.flushPendingEdits(), isTrue);
+    final saved = (await repo.getDiaryByBusinessId(diary.id))!;
+    expect(saved.contentText, contains('Edited'));
+    expect(saved.content, contains('New.pdf'));
+    expect(saved.content, isNot(contains('Old.pdf')));
   });
 
   testWidgets(
@@ -262,7 +576,7 @@ void main() {
     expect(repo.writes, isEmpty);
 
     final registry = ProviderScope.containerOf(
-      tester.element(find.byType(DiaryPage)),
+      tester.element(find.byType(MobileDiaryPage)),
       listen: false,
     ).read(openDiaryRegistryProvider);
     repo.failWrites = true;
@@ -280,7 +594,7 @@ void main() {
     gate.complete();
     await flushing;
     expect(result, isTrue);
-    expect(repo.writes.single.contentText, '最后编辑Original');
+    expect(repo.writes.single.contentText, 'Original最后编辑');
     await tester.pumpWidget(const SizedBox.shrink());
     expect(await registry.flushPendingEdits(), isTrue);
   });
@@ -306,18 +620,18 @@ void main() {
         expect(repo.writes, isEmpty);
 
         final container = ProviderScope.containerOf(
-          tester.element(find.byType(DiaryPage)),
+          tester.element(find.byType(MobileDiaryPage)),
         );
         final provider = editControllerProvider(
           initial?.id,
           defaultType: .tiptap,
         );
-        final finalText = '最后编辑${initial?.contentText ?? ''}';
+        final finalText = '${initial?.contentText ?? ''}最后编辑';
         router.pop();
         await tester.pump();
         expect(container.read(provider).value?.contentText, finalText);
         await tester.pump(const Duration(milliseconds: 500));
-        expect(find.byType(DiaryPage), findsNothing);
+        expect(find.byType(MobileDiaryPage), findsNothing);
         expect(tester.takeException(), isNull);
         final saved = repo.writes.single;
         expect(saved.contentText, finalText);
@@ -344,7 +658,7 @@ void main() {
         ValueListenableBuilder(
           valueListenable: showing,
           builder: (_, visible, _) => visible
-              ? DiaryPage(diaryId: initial.id, startInEdit: true)
+              ? MobileDiaryPage(diaryId: initial.id, startInEdit: true)
               : const SizedBox.shrink(),
         ),
         wrapScaffold: false,
@@ -370,7 +684,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     final saved = repo.writes.single;
-    expect(saved.contentText, '$large${initial.contentText}');
+    expect(saved.contentText, '${initial.contentText}$large');
     expect(TiptapContent.parse(saved.content).plainText, saved.contentText);
     await _pumpUntil(tester, () => flushed);
     await flush;
@@ -466,16 +780,22 @@ void main() {
       expect(_body(tester).initialContent, target.content);
       await _pumpUntil(tester, () => _page(tester).diaryId == target.id);
 
+      final editor = _body(tester).editorController!;
+      editor.setScrollY(900);
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(l10n.diary.edit));
       await tester.pump();
       await tester.pump();
-      _type(tester, 'Edited ');
+      expect(editor.focusTarget.value, EditorFocusTarget.none);
+      await tester.tap(find.bySemanticsLabel(l10n.editor.toolbar.showKeyboard));
+      await tester.pump();
+      _type(tester, ' Edited');
       await tester.tap(find.bySemanticsLabel(l10n.common.save));
       await _pumpUntil(tester, () => !_body(tester).editable);
 
       final saved = repo.writes.single;
       expect(saved.id, target.id);
-      expect(saved.contentText, 'Edited ${target.contentText}');
+      expect(saved.contentText, '${target.contentText} Edited');
       expect(TiptapContent.parse(saved.content).plainText, saved.contentText);
       expect(repo.diaries[source.id], source);
       expect(tester.takeException(), isNull);
@@ -496,17 +816,17 @@ void main() {
     final pending = repo.pendingReads[slow.id] = Completer<Diary?>();
     addTearDown(repo.events.close);
     await _openDiary(tester, repo, DiaryRoute(diaryId: first.id, edit: true));
-    final page = find.byType(DiaryPage);
+    final page = find.byType(MobileDiaryPage);
     await _body(tester).editorController!.focus();
     await tester.pump();
-    _type(tester, 'Outgoing edit ');
+    _type(tester, ' Outgoing edit');
     expect(repo.writes, isEmpty);
 
     DiaryRoute(diaryId: slow.id).replace(tester.element(page));
     await tester.pump();
     await tester.pump();
     expect(repo.lookups.where((id) => id == slow.id), hasLength(2));
-    expect(repo.diaries[first.id]!.contentText, 'Outgoing edit First body');
+    expect(repo.diaries[first.id]!.contentText, 'First body Outgoing edit');
     DiaryRoute(diaryId: latest.id).replace(tester.element(page));
     await tester.pump();
     await tester.pump();
@@ -521,11 +841,11 @@ void main() {
     await tester.tap(find.byTooltip(l10n.diary.edit));
     await tester.pump();
     await tester.pump();
-    _type(tester, 'Incoming edit ');
+    _type(tester, ' Incoming edit');
     await tester.tap(find.bySemanticsLabel(l10n.common.save));
     await tester.pump();
     await tester.pump();
-    expect(repo.diaries[latest.id]!.contentText, 'Incoming edit Latest body');
+    expect(repo.diaries[latest.id]!.contentText, 'Latest body Incoming edit');
     expect(repo.diaries[slow.id], slow);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 3));
@@ -544,7 +864,7 @@ void main() {
 
       await tester.pumpWidget(
         muiTestApp(
-          const DiaryPage(startInEdit: true),
+          const MobileDiaryPage(startInEdit: true),
           wrapScaffold: false,
           overrides: _pageOverrides(
             repo: repo,
@@ -559,7 +879,6 @@ void main() {
 
       expect(find.byType(EditorBody), findsOneWidget);
       expect(registry.snapshot(), hasLength(1));
-      expect(registry.editingSnapshot(), equals(registry.snapshot()));
       expect(repo.forwardCalls, 0);
       expect(repo.backlinkCalls, 0);
       expect(tagsByIdReads, 0);
@@ -601,7 +920,7 @@ void main() {
 
       await tester.pumpWidget(
         muiTestApp(
-          DiaryPage(diaryId: diary.id),
+          MobileDiaryPage(diaryId: diary.id),
           wrapScaffold: false,
           overrides: _pageOverrides(
             repo: repo,
@@ -666,7 +985,7 @@ void main() {
   );
 
   testWidgets(
-    'diaryRoutes disables transition snapshotting only on DiaryPage routes',
+    'diaryRoutes disables transition snapshotting only on MobileDiaryPage routes',
     (tester) async {
       final diary = Diary.empty(type: .tiptap).copyWith(id: 'd-snap');
       final repo = _TrackingRepository(diary);
@@ -697,10 +1016,10 @@ void main() {
       await tester.pump();
 
       final siblingRoute =
-          ModalRoute.of(tester.element(find.byType(CategoryManagerPage)))!
+          ModalRoute.of(tester.element(find.byType(MobileCategoryManagerPage)))!
               as PageRoute;
       expect(siblingRoute.allowSnapshotting, isTrue);
-      final context = tester.element(find.byType(CategoryManagerPage));
+      final context = tester.element(find.byType(MobileCategoryManagerPage));
       for (final route in routes) {
         final page = route.pageBuilder!(context, router.state);
         final snapshot =
@@ -714,12 +1033,13 @@ void main() {
 
       unawaited(
         DiaryRoute(diaryId: diary.id)
-            .push<void>(tester.element(find.byType(CategoryManagerPage))),
+            .push<void>(tester.element(find.byType(MobileCategoryManagerPage))),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       final detailRoute =
-          ModalRoute.of(tester.element(find.byType(DiaryPage)))! as PageRoute;
+          ModalRoute.of(tester.element(find.byType(MobileDiaryPage)))!
+              as PageRoute;
       expect(detailRoute.allowSnapshotting, isFalse);
 
       router.pop();
@@ -728,17 +1048,99 @@ void main() {
 
       unawaited(
         const NewDiaryRoute().push<void>(
-          tester.element(find.byType(CategoryManagerPage)),
+          tester.element(find.byType(MobileCategoryManagerPage)),
         ),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       final newRoute =
-          ModalRoute.of(tester.element(find.byType(DiaryPage)))! as PageRoute;
+          ModalRoute.of(tester.element(find.byType(MobileDiaryPage)))!
+              as PageRoute;
       expect(newRoute.allowSnapshotting, isFalse);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     },
   );
+
+  for (final typeBeforeResolve in [false, true]) {
+    testWidgets(
+      'new draft auto-fills weather and position (${typeBeforeResolve ? 'typing while in-flight' : 'before typing'})',
+      (tester) async {
+        MoodiaryKVs.qweatherApiHost.set('https://devapi.qweather.com/');
+        await MoodiarySecureKVs.qweatherKey.set('qw-key');
+        MoodiaryKVs.autoWeather.set(true);
+        MoodiaryKVs.autoPosition.set(true);
+
+        final repo = _TrackingRepository();
+        addTearDown(repo.events.close);
+        final registry = OpenDiaryRegistry();
+        addTearDown(registry.dispose);
+        final places = _StubPlacesRepo();
+        final geo = _StubGeoRepo();
+        final weather = _StubWeatherRepo();
+
+        await tester.pumpWidget(
+          muiTestApp(
+            DesktopDiaryPage(onOpenDiary: (_) {}),
+            wrapScaffold: false,
+            overrides: [
+              ..._pageOverrides(
+                repo: repo,
+                registry: registry,
+                tagsOverride: tagsByIdProvider.overrideWithValue(
+                  const AsyncData({}),
+                ),
+                qweatherKey: 'qw-key',
+              ),
+              placeRepositoryProvider.overrideWithValue(places),
+              geoRepositoryProvider.overrideWithValue(geo),
+              weatherRepositoryProvider.overrideWithValue(weather),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        final pane = tester
+            .widget<DesktopEditorPane>(find.byType(DesktopEditorPane))
+            .session;
+        if (typeBeforeResolve) {
+          _body(tester).onChanged(
+            TiptapContent.wrapPlainText('Typed early'),
+            'Typed early',
+          );
+          await tester.pump(const Duration(seconds: 3));
+          expect(repo.writes.single.contentText, 'Typed early');
+          expect(repo.writes.single.weather, isNull);
+        }
+
+        geo.fix.complete(const LatLng(31.23, 121.47));
+        await tester.pump();
+        await tester.pump();
+
+        expect(pane.diary?.weather?.text, 'Sunny');
+        expect(pane.diary?.placeId, Place.idForName('Shanghai Pudong'));
+        if (!typeBeforeResolve) {
+          expect(repo.writes, isEmpty);
+          expect(pane.sessionSavedAt, isNull);
+          _body(tester).onChanged(
+            TiptapContent.wrapPlainText('Typed after'),
+            'Typed after',
+          );
+        }
+
+        await tester.pump(const Duration(seconds: 3));
+        final saved = repo.writes.last;
+        expect(
+          saved.contentText,
+          typeBeforeResolve ? 'Typed early' : 'Typed after',
+        );
+        expect(saved.weather?.text, 'Sunny');
+        expect(saved.placeId, Place.idForName('Shanghai Pudong'));
+        expect(pane.sessionSavedAt, isNotNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
 }

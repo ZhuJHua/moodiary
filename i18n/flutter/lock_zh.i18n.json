@@ -30,5 +30,17 @@
   "actionDataExport": "导出数据",
   "actionBiometricEnable": "开启生物识别",
   "actionLanSend": "局域网发送",
-  "actionSyncConfig": "修改同步配置"
+  "actionSyncConfig": "修改同步配置",
+  "idleLock": "闲置后锁定",
+  "idleMinutes": "{count} 分钟",
+  "sectionAppLock": "应用锁",
+  "enableTitle": "开启应用锁",
+  "changePasscodeShort": "修改密码",
+  "pinSubtitle": "4 位数字密码",
+  "touchIdTitle": "使用 Touch ID 解锁",
+  "onSleepTitle": "系统睡眠或锁屏时锁定",
+  "lockedTitle": "Moodiary 已锁定",
+  "reasonIdle": "闲置 {minutes} 分钟后自动锁定，输入密码继续",
+  "reasonLaunch": "输入密码继续",
+  "setupAction": "设置应用锁"
 }

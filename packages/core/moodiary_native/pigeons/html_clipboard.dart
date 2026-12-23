@@ -8,7 +8,7 @@ import 'package:pigeon/pigeon.dart';
         'android/src/main/kotlin/cn/yooss/moodiary_native/HtmlClipboard.g.kt',
     kotlinOptions: KotlinOptions(package: 'cn.yooss.moodiary_native'),
     swiftOut:
-        'ios/moodiary_native/Sources/moodiary_native/HtmlClipboard.g.swift',
+        'darwin/moodiary_native/Sources/moodiary_native/HtmlClipboard.g.swift',
     swiftOptions: SwiftOptions(),
   ),
 )

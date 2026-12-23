@@ -10,7 +10,8 @@ DiarySummary diary(DateTime time, {DateTime? modified, String id = 'x'}) =>
       time: time,
       lastModified: modified ?? time,
       visualMedia: const [],
-      moreVisualCount: 0,
+      imageCount: 0,
+      videoCount: 0,
       audioCount: 0,
       fileCount: 0,
     );

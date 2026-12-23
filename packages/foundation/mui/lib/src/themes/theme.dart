@@ -24,8 +24,7 @@ class MuiTheme extends InheritedTheme {
   static MuiThemeData of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<MuiTheme>()?.data ?? _fallback;
 
-  /// Reads the theme without rebuilding [context] when it changes, for values
-  /// read once, such as a route's transition or a scroll view's platform.
+  /// Reads the theme once, without subscribing [context] to changes.
   static MuiThemeData read(BuildContext context) =>
       context.getInheritedWidgetOfExactType<MuiTheme>()?.data ?? _fallback;
 

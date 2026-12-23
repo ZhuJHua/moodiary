@@ -69,7 +69,8 @@ class SystemVolumePort implements VideoAmbientChannelPort {
     await _ctl?.close();
     _ctl = null;
     VolumeController.instance.showSystemUI = true;
-    // iOS 靠一次同值写入摘掉隐藏的 MPVolumeView（否则系统音量弹窗一直失效）；Android 同样写入会弹出音量条
+    // On iOS a same-value write removes the hidden MPVolumeView that suppresses
+    // the volume HUD. On Android it would show the volume bar.
     if (!Platform.isIOS) return;
     try {
       await VolumeController.instance.setVolume(

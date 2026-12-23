@@ -517,8 +517,8 @@ base class _BlockLayout extends LinkedListEntry<_BlockLayout> {
       for (final pill in chunk.codeBoxes) {
         final boundary = leading ? pill.$1 : pill.$2;
         if (chunk.documentOffset(boundary) != local) continue;
-        // Use the glyph inside the pill or its padding placeholder outside.
-        // They may lie on different lines, so take both axes from this range.
+        // The glyph and its padding may lie on different lines; use one for
+        // both.
         final length = activeCode
             ? (leading
                       ? m.graphemeAfter(text, chunk.start + local).length
@@ -552,8 +552,7 @@ base class _BlockLayout extends LinkedListEntry<_BlockLayout> {
     final base = chunk.base!;
     var font = base;
     var sample = ' ';
-    // The insertion font follows the preceding grapheme; at a line/paragraph
-    // start use the following run, or the block's font on an empty line.
+    // The font follows the preceding grapheme, or the next at a line start.
     final probe = endsInBreak ? -1 : (offset > 0 ? offset - 1 : 0);
     final (before, after) = _inlinesAt(offset);
     final probed = endsInBreak

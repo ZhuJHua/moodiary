@@ -47,7 +47,7 @@ abstract final class GraphTuning {
   static const bigIterations = 900;
   static const bigNodeCount = 1500;
   static const targetFrames = 110;
-  static const frameDelayMs = 16; // 对齐 60Hz
+  static const frameDelayMs = 16; // 60 Hz
   static const minStepRatio = 0.001;
   static const refreshAlpha = 0.3;
 
@@ -139,7 +139,7 @@ class GraphPalette {
 
   Color dimEdge(Color c) => c.withValues(alpha: math.max(0.045, c.a * 0.25));
 
-  // 值相等：靠它判断主题是否真的变了，去掉会导致每帧重建场景（重启动画）。
+  // Without value equality every frame would restart the animation.
   @override
   bool operator ==(Object other) =>
       other is GraphPalette &&

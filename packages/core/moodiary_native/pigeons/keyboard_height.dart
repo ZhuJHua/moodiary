@@ -11,14 +11,13 @@ import 'package:pigeon/pigeon.dart';
       includeErrorClass: false,
     ),
     swiftOut:
-        'ios/moodiary_native/Sources/moodiary_native/KeyboardHeight.g.swift',
+        'darwin/moodiary_native/Sources/moodiary_native/KeyboardHeight.g.swift',
     swiftOptions: SwiftOptions(includeErrorClass: false),
   ),
 )
 @EventChannelApi()
 abstract class KeyboardHeightEvents {
-  // Docked keyboard height in logical pixels, sent when the keyboard starts
-  // moving (its final height), 0 once it hides. Android includes the nav bar,
-  // like Flutter's viewInsets.
+  // Final docked keyboard height in logical pixels, sent as it starts moving.
+  // Android includes the nav bar, like Flutter's viewInsets.
   double keyboardHeight();
 }

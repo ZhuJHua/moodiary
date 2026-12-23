@@ -5,9 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_assistant/src/assistant_providers.dart';
 import 'package:moodiary_assistant/src/data/llm_preset_repository.dart';
 import 'package:moodiary_assistant/src/data/llm_provider_repository.dart';
-import 'package:moodiary_assistant/src/presentation/assistant_provider_edit_page.dart';
-import 'package:moodiary_assistant/src/presentation/assistant_provider_list_page.dart';
-import 'package:moodiary_assistant/src/presentation/assistant_provider_picker_page.dart';
+import 'package:moodiary_assistant/src/presentation/provider/mobile_assistant_provider_edit_page.dart';
+import 'package:moodiary_assistant/src/presentation/provider/mobile_assistant_provider_list_page.dart';
+import 'package:moodiary_assistant/src/presentation/provider/mobile_assistant_provider_picker_page.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -95,7 +95,7 @@ void main() {
     }
     Future<void> open() async {
       await tester.pumpWidget(
-        _host(const AssistantProviderListPage(), providers: providers),
+        _host(const MobileAssistantProviderListPage(), providers: providers),
       );
       await tester.pumpAndSettle();
     }
@@ -130,7 +130,7 @@ void main() {
   });
 
   testWidgets('供应商搜索忽略大小写和首尾空格，清除后恢复所有选项', (tester) async {
-    await tester.pumpWidget(_host(const AssistantProviderPickerPage()));
+    await tester.pumpWidget(_host(const MobileAssistantProviderPickerPage()));
     await tester.pumpAndSettle();
     final search = find.byType(EditableText);
     await tester.enterText(search, '  ALP  ');
@@ -147,7 +147,10 @@ void main() {
   testWidgets('保存时校验名称，修正后仍需默认模型', (tester) async {
     final providers = _Providers(null, model: '');
     await tester.pumpWidget(
-      _host(const AssistantProviderEditPage(id: 'id'), providers: providers),
+      _host(
+        const MobileAssistantProviderEditPage(id: 'id'),
+        providers: providers,
+      ),
     );
     await tester.pumpAndSettle();
     final name = find.byType(EditableText).first;
@@ -173,14 +176,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     expect(modelNotice, findsOneWidget);
     expect(providers.saved, isNull);
-    expect(find.byType(AssistantProviderEditPage), findsOneWidget);
+    expect(find.byType(MobileAssistantProviderEditPage), findsOneWidget);
   });
 
   for (final configured in [false, true]) {
     testWidgets('API key configured=$configured 时的提示和保存', (tester) async {
       final providers = _Providers(configured ? 'existing' : null);
       await tester.pumpWidget(
-        _host(const AssistantProviderEditPage(id: 'id'), providers: providers),
+        _host(
+          const MobileAssistantProviderEditPage(id: 'id'),
+          providers: providers,
+        ),
       );
       await tester.pumpAndSettle();
       final inputs = find.byType(EditableText);

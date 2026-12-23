@@ -245,14 +245,12 @@ abstract final class MuiRadius {
     );
   }
 
-  /// Returns the effective outer [BorderRadius] published by the nearest
-  /// enclosing container (`MSurface`, `MSheet`, `MPopover`, etc.), if any.
+  /// The radius published by the nearest container, if any.
   static BorderRadius? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<MuiRadiusScope>()?.radius;
 }
 
-/// Publishes a container's effective [BorderRadius] so nested widgets can
-/// derive concentric inner radii via [MuiRadius.of] + [MuiRadius.inside].
+/// Publishes a container's radius for [MuiRadius.of].
 class MuiRadiusScope extends InheritedWidget {
   const MuiRadiusScope({super.key, required this.radius, required super.child});
 

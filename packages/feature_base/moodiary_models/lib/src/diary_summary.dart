@@ -26,7 +26,8 @@ class DiarySummary with _$DiarySummary {
     this.placeId,
     this.aspect,
     required List<DiaryVisualMedia> visualMedia,
-    required this.moreVisualCount,
+    required this.imageCount,
+    required this.videoCount,
     required this.audioCount,
     required this.fileCount,
   }) : visualMedia = List.unmodifiable(visualMedia);
@@ -42,7 +43,9 @@ class DiarySummary with _$DiarySummary {
   final String? placeId;
   final double? aspect;
   final List<DiaryVisualMedia> visualMedia;
-  final int moreVisualCount;
+  final int imageCount;
+  final int videoCount;
+  int get moreVisualCount => imageCount + videoCount - visualMedia.length;
   final int audioCount;
   final int fileCount;
 }

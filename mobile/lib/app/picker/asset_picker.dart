@@ -66,7 +66,7 @@ abstract final class MAssetPicker {
       ),
       specialItems: [
         SpecialItem<AssetPathEntity>(
-          // shouldRevertGrid: false 时这格才会排在第一（iOS 默认会翻转网格）
+          // iOS reverses the grid by default, which would put this tile last.
           position: .prepend,
           builder: (itemContext, path, state) => path?.isAll != true
               ? null

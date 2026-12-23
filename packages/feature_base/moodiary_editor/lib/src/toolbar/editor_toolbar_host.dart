@@ -3,18 +3,19 @@ import 'dart:async';
 import 'package:mui/mui.dart';
 import 'package:path/path.dart' as p;
 
+import '../editor/editor_widget.dart';
 import '../ime/ime_panel.dart';
-import '../moodiary_editor.dart';
 import 'context_items.dart';
 import 'divider_picker.dart';
 import 'editor_command.dart';
 import 'editor_state.dart';
-import 'editor_toolbar.dart';
 import 'find_bar.dart';
 import 'floating_bars.dart';
-import 'format_panel.dart';
-import 'insert_panel.dart';
+import 'insert_item.dart';
 import 'link_sheet.dart';
+import 'mobile_editor_toolbar.dart';
+import 'mobile_format_panel.dart';
+import 'mobile_insert_panel.dart';
 import 'toolbar_button.dart';
 import 'toolbar_tools.dart';
 
@@ -55,6 +56,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
   void initState() {
     super.initState();
     _c.dismissTransient = _dismissTransient;
+    _c.insertItem = _onInsert;
     _c.state.addListener(_onState);
     _c.focusTarget.addListener(_onState);
   }
@@ -64,7 +66,9 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.dismissTransient = null;
+      oldWidget.controller.insertItem = null;
       widget.controller.dismissTransient = _dismissTransient;
+      widget.controller.insertItem = _onInsert;
       oldWidget.controller.state.removeListener(_onState);
       oldWidget.controller.focusTarget.removeListener(_onState);
       widget.controller.state.addListener(_onState);
@@ -76,6 +80,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
   @override
   void dispose() {
     _c.dismissTransient = null;
+    _c.insertItem = null;
     _c.state.removeListener(_onState);
     _c.focusTarget.removeListener(_onState);
     super.dispose();
@@ -88,9 +93,8 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
   void _onState() {
     final s = _state;
     final focused = _c.focusTarget.value == .editor;
-    // A block selected while typing (e.g. Backspace onto an image) keeps the
-    // keyboard, so the next key deletes it or types after it. Only with the
-    // keyboard down does the block panel take its place.
+    // A block selected while typing keeps the keyboard, so the next key still
+    // acts on it.
     if (s.selection == .node) {
       if (_panel.type == .none) _panel.showPanel(.block);
     } else if (_panel.panel == .block) {
@@ -104,9 +108,6 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
     };
     if (popover != _popover) setState(() => _popover = popover);
   }
-
-  bool get _editing =>
-      _c.focusTarget.value == .editor || _panel.type == .custom;
 
   void _togglePanel(EditorPanel panel) {
     if (_panel.panel == panel) {
@@ -300,7 +301,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
     return switch (panel) {
       .block => const SizedBox.shrink(),
       .insert => sheet(
-        InsertPanel(
+        MobileInsertPanel(
           inTable: s.inTable,
           canTakePhoto: widget.canTakePhoto,
           onInsert: _onInsert,
@@ -309,7 +310,8 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
       .format => sheet(
         ValueListenableBuilder(
           valueListenable: _c.state,
-          builder: (_, state, _) => FormatPanel(state: state, exec: _exec),
+          builder: (_, state, _) =>
+              MobileFormatPanel(state: state, exec: _exec),
         ),
       ),
     };
@@ -373,26 +375,25 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
                       color: colors.background,
                       child: status,
                     ),
-                  if (_editing)
-                    EditorToolbar(
-                      contextKind: toolbarContext.kind,
-                      contextItems: toolbarContext.items,
-                      tools: switch (toolbarContext.kind) {
-                        .text => ToolbarTool.selection,
-                        .block => const [],
-                        _ => [
-                          for (final tool in _tools)
-                            if ((widget.canTakePhoto || tool != .camera) &&
-                                !(inCode && _markTools.contains(tool)))
-                              tool,
-                        ],
-                      },
-                      toneOf: _toneOf,
-                      enabledOf: _enabledOf,
-                      onTool: _onTool,
-                      keyboardShown: _panel.type == .keyboard,
-                      onKeyboardToggle: () => unawaited(_onKeyboardToggle()),
-                    ),
+                  MobileEditorToolbar(
+                    contextKind: toolbarContext.kind,
+                    contextItems: toolbarContext.items,
+                    tools: switch (toolbarContext.kind) {
+                      .text => ToolbarTool.selection,
+                      .block => const [],
+                      _ => [
+                        for (final tool in _tools)
+                          if ((widget.canTakePhoto || tool != .camera) &&
+                              !(inCode && _markTools.contains(tool)))
+                            tool,
+                      ],
+                    },
+                    toneOf: _toneOf,
+                    enabledOf: _enabledOf,
+                    onTool: _onTool,
+                    keyboardShown: _panel.type == .keyboard,
+                    onKeyboardToggle: () => unawaited(_onKeyboardToggle()),
+                  ),
                   ImePanelContainer<EditorPanel>(
                     controller: _panel,
                     target: _c.imeTarget,
@@ -411,7 +412,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
   }
 }
 
-// 扩展名跟着实际文件走；存盘时不安全的扩展名被换成 .bin，那时只能信名称里的
+// Unsafe extensions are stored as .bin; only then trust the name's.
 @visibleForTesting
 (String, String) splitAttachmentName(String name, String src) {
   final real = p.extension(src);

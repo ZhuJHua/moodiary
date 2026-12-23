@@ -28,8 +28,7 @@ void endFileDrag() {
   _hover = null;
 }
 
-/// Use the same hit test as pointer input so a modal or an offstage pane
-/// cannot pass a native drop through to an editor behind it.
+/// Hit test like a pointer, so a drop can't pass through a modal.
 _FileDropRegionState? _target(Offset position, List<String> paths) {
   if (paths.isEmpty) return null;
   final hits = HitTestResult();

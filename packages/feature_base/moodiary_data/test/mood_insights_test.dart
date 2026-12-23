@@ -69,6 +69,7 @@ void main() {
     ];
     final values = moodWeekdayAverages(
       rows,
+      firstWeekday: DateTime.sunday,
       start: DateTime(2026, 10, 18),
       end: DateTime(2026, 10, 26),
     );
@@ -127,18 +128,26 @@ void main() {
   test(
     'Sunday-first week bounds include Sunday, cross months, and are half-open',
     () {
-      final sunday = moodPeriodBounds(DateTime(2026, 10, 18, 16), .week);
-      final saturday = moodPeriodBounds(DateTime(2026, 10, 24), .week);
+      final sunday = moodPeriodBounds(
+        DateTime(2026, 10, 18, 16),
+        .week,
+        DateTime.sunday,
+      );
+      final saturday = moodPeriodBounds(
+        DateTime(2026, 10, 24),
+        .week,
+        DateTime.sunday,
+      );
       expect(sunday, (
         start: DateTime(2026, 10, 18),
         end: DateTime(2026, 10, 25),
       ));
       expect(saturday, sunday);
-      expect(moodPeriodBounds(DateTime(2026, 1, 1), .week), (
+      expect(moodPeriodBounds(DateTime(2026, 1, 1), .week, DateTime.sunday), (
         start: DateTime(2025, 12, 28),
         end: DateTime(2026, 1, 4),
       ));
-      expect(moodPeriodBounds(DateTime(2024, 2, 29), .month), (
+      expect(moodPeriodBounds(DateTime(2024, 2, 29), .month, DateTime.sunday), (
         start: DateTime(2024, 2),
         end: DateTime(2024, 3),
       ));
@@ -171,7 +180,12 @@ void main() {
       expect(result.longestGoodStreak, 0);
       expect(result.distribution.values.every((e) => e == 0), isTrue);
       expect(
-        moodWeekdayAverages(rows, start: DateTime(2026), end: DateTime(2027)),
+        moodWeekdayAverages(
+          rows,
+          firstWeekday: DateTime.sunday,
+          start: DateTime(2026),
+          end: DateTime(2027),
+        ),
         List<double?>.filled(7, null),
       );
     }

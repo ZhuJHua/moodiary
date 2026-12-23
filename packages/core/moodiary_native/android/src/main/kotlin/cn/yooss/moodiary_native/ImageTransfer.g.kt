@@ -256,7 +256,8 @@ private open class ImageTransferPigeonCodec : StandardMessageCodec() {
 /** Generated interface from Pigeon that represents a handler of messages from Flutter. */
 interface ImageTransferApi {
   suspend fun readContentUri(uri: String): ByteArray?
-  suspend fun readClipboardImage(): TransferredImage?
+  suspend fun readClipboardImages(maxCount: Long?): List<TransferredImage>
+  suspend fun writeClipboardImage(path: String): Boolean
 
   companion object {
     /** The codec used by ImageTransferApi. */
@@ -287,12 +288,33 @@ interface ImageTransferApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.moodiary_native.ImageTransferApi.readClipboardImage$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.moodiary_native.ImageTransferApi.readClipboardImages$separatedMessageChannelSuffix", codec)
         if (api != null) {
-          channel.setMessageHandler { _, reply ->
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val maxCountArg = args[0] as Long?
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
-                listOf(api.readClipboardImage())
+                listOf(api.readClipboardImages(maxCountArg))
+              } catch (exception: Throwable) {
+                ImageTransferPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.moodiary_native.ImageTransferApi.writeClipboardImage$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val pathArg = args[0] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.writeClipboardImage(pathArg))
               } catch (exception: Throwable) {
                 ImageTransferPigeonUtils.wrapError(exception)
               }

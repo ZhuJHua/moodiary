@@ -57,7 +57,7 @@ mod tests {
     #[test]
     fn encode_wraps_specials_and_truncates() {
         let tokenizer = HfTokenizer::from_file(&fixture(), Some(5)).unwrap();
-        // vocab: 今=4 天=5 很=6 好=7；[CLS]=2 [SEP]=3
+        // vocab: 今=4 天=5 很=6 好=7; [CLS]=2 [SEP]=3
         assert_eq!(tokenizer.encode("今天很好").unwrap(), vec![2, 4, 5, 6, 3]);
     }
 

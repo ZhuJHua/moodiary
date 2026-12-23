@@ -153,8 +153,7 @@ class _DesktopPageTransitionsBuilder extends PageTransitionsBuilder {
   }
 }
 
-/// The Android activity transition: pages shift a quarter of the width while
-/// they cross-fade. A page is painted as a snapshot while it moves.
+/// Shift a quarter of the width and cross-fade, painted as snapshots.
 class _FadeForwards extends StatelessWidget {
   const _FadeForwards({
     required this.animation,
@@ -273,8 +272,7 @@ class _MovingSnapshotState extends State<_MovingSnapshot> {
     super.dispose();
   }
 
-  // DualTransitionBuilder can swap the proxied animation without a status
-  // change, so values are watched too.
+  // DualTransitionBuilder can swap the animation without a status change.
   void _listen() {
     widget.animation
       ..addListener(_update)

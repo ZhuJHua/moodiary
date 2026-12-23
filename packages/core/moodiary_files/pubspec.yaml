@@ -21,6 +21,7 @@ dependencies:
   gal: 3.0.1
   mime: 2.1.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   moodiary_logging: 0.0.1
+  moodiary_native: 0.0.1
   moodiary_platform: 0.0.1
   moodiary_utils: 0.0.1
   open_file: 4.0.0

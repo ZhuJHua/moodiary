@@ -1,5 +1,7 @@
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mui/mui.dart' show MPage;
@@ -148,7 +150,7 @@ class CategoryManagerRoute extends MoodiaryRouteBase {
 class TagManagerRoute extends MoodiaryRouteBase {
   static const String path = '/tag_manager';
 
-  /// 从「我的」进入时只管理，点标签不改首页筛选（那里看不到首页）。
+  /// From the Me tab, tapping a tag must not change the hidden home filter.
   final bool manageOnly;
 
   const TagManagerRoute({this.manageOnly = false}) : super(path);
@@ -229,6 +231,16 @@ class DiaryGraphRoute extends MoodiaryRouteBase {
   Map<String, dynamic> get params => {'diary_id': diaryId};
 }
 
+class AppearanceRoute extends MoodiaryRouteBase {
+  static const path = '/setting/appearance';
+  const AppearanceRoute() : super(path);
+}
+
+class PrivacyRoute extends MoodiaryRouteBase {
+  static const path = '/setting/privacy';
+  const PrivacyRoute() : super(path);
+}
+
 class SettingRoute extends MoodiaryRouteBase {
   static const String path = '/setting';
 
@@ -287,7 +299,14 @@ class ExportFormatRoute extends MoodiaryRouteBase {
 class ImportMarkdownRoute extends MoodiaryRouteBase {
   static const String path = '/setting/export/import-markdown';
 
-  const ImportMarkdownRoute() : super(path);
+  const ImportMarkdownRoute({this.filePath, this.filePaths}) : super(path);
+  final List<String>? filePaths;
+  final String? filePath;
+  @override
+  Map<String, dynamic> get params => {
+    if (filePaths != null) 'file_paths': jsonEncode(filePaths),
+    if (filePath != null) 'file_path': filePath,
+  };
 }
 
 class SyncLogRoute extends MoodiaryRouteBase {
@@ -324,6 +343,12 @@ class AssistantNotesRoute extends MoodiaryRouteBase {
   static const String path = '/setting/assistant/notes';
 
   const AssistantNotesRoute() : super(path);
+}
+
+class AssistantToolsRoute extends MoodiaryRouteBase {
+  static const String path = '/setting/assistant/tools';
+
+  const AssistantToolsRoute() : super(path);
 }
 
 class AssistantConversationRoute extends MoodiaryRouteBase {

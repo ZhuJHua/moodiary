@@ -38,7 +38,7 @@ class MoodiaryLogo extends StatelessWidget {
     final cached = _rasterCache[key];
     if (cached != null) return cached;
     try {
-      // context 传 null：SvgAssetLoader 会回落到 rootBundle，离屏那侧拿不到 context
+      // A null context makes SvgAssetLoader use rootBundle.
       final info = await vg.loadPicture(
         SvgAssetLoader(_assetPath(dark), packageName: _package),
         null,

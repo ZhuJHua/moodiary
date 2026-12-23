@@ -299,7 +299,7 @@ class TiptapContent {
     'attachment': MediaKind.attachment,
   };
 
-  // 与 ProseMirror textBetween(0, size, '\n') 逐字一致
+  // Matches ProseMirror's textBetween(0, size, '\n') exactly.
   late final String plainText = _plainText();
 
   String _plainText() {
@@ -538,7 +538,7 @@ class TiptapContent {
     return out;
   }
 
-  // 返回原串即未改；v1 的音视频 src 还在 filename 里
+  // The same string means no change. V1 keeps audio and video in filename.
   static String mapMediaNames(
     String content,
     String? Function(String type, String src, String? name) rename,

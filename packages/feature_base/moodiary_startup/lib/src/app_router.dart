@@ -4,15 +4,11 @@ import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'bootstrap.dart';
-import 'route_error_page.dart';
+import 'presentation/route_error_page.dart';
 
 GoRouter createAppRouter(Ref ref, List<RouteBase> routes) {
   final router = GoRouter(
-    routes: [
-      ...routes,
-      ...migrationRoutes(resumeStartup: () => resumeDataStartup(ref)),
-    ],
+    routes: routes,
     initialLocation: ref.read(appLockEnabledProvider)
         ? LockRoute.path
         : DiaryHomeRoute.path,

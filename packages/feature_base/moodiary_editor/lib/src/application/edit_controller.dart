@@ -83,7 +83,7 @@ class EditController extends _$EditController {
     _saved = diary;
     final sub = repository.diaryEvents.listen((event) {
       switch (event) {
-        // 同步拉取用 upsert 覆盖已有日记，发的是 DiaryCreated
+        // A sync pull upserts over an existing diary and emits DiaryCreated.
         case DiaryCreated(:final diary) || DiaryUpdated(:final diary):
           if (diary.id != _latest?.id ||
               _inFlight != null ||
@@ -110,7 +110,7 @@ class EditController extends _$EditController {
     return diary;
   }
 
-  // time 是绝对时刻（新建为 UTC、库读为本地），取墙钟分量前必须 toLocal。
+  // UTC when new, local when read back, so convert before reading fields.
   void changeDate(DateTime date) {
     state = state.whenData((current) {
       final t = current.time.toLocal();
@@ -177,7 +177,7 @@ class EditController extends _$EditController {
       ref.read(geoRepositoryProvider).currentCoordinates();
 
   Future<PlaceResult> fetchPosition(
-    BuildContext context, {
+    Locale locale, {
     LatLng? coords,
     bool onlyIfUnset = false,
     bool Function()? canApply,
@@ -186,7 +186,7 @@ class EditController extends _$EditController {
     try {
       final geo = await operationRef
           .read(geoRepositoryProvider)
-          .getGeo(context, coords: coords);
+          .getGeo(locale, coords: coords, isCurrent: canApply);
       if (!operationRef.mounted || canApply?.call() == false) {
         return (place: null, failure: null);
       }
@@ -223,7 +223,7 @@ class EditController extends _$EditController {
   }
 
   Future<WeatherResult> fetchWeather(
-    BuildContext context, {
+    Locale locale, {
     LatLng? coords,
     bool onlyIfUnset = false,
     bool Function()? canApply,
@@ -238,12 +238,12 @@ class EditController extends _$EditController {
         at = located.coords;
         if (at == null) return (weather: null, failure: located.failure);
       }
-      if (!operationRef.mounted || !context.mounted) {
+      if (!operationRef.mounted || canApply?.call() == false) {
         return (weather: null, failure: GeoFailure.lookupFailed);
       }
       final result = await operationRef
           .read(weatherRepositoryProvider)
-          .getWeather(context: context, coords: at);
+          .getWeather(locale: locale, coords: at, isCurrent: canApply);
       if (!operationRef.mounted || canApply?.call() == false) return result;
       final weather = result.weather;
       if (weather != null && (!onlyIfUnset || state.value?.weather == null)) {
@@ -272,7 +272,7 @@ class EditController extends _$EditController {
         if (!operationRef.mounted) return .failed;
       }
       final repository = operationRef.read(diaryRepositoryProvider);
-      // 销毁期落盘放到微任务，避免树锁定时触发监听
+      // A microtask, so listeners don't fire while the tree is locked.
       final future = finalEdit == null
           ? _doAutoSave(operationRef, repository)
           : Future.microtask(() => _doAutoSave(operationRef, repository));
@@ -323,7 +323,7 @@ class EditController extends _$EditController {
           return identical(_latest, current) ? .saved : .failed;
         }
         _saved = next;
-        // 写入期间有新编辑时，保留最新状态并继续保存。
+        // An edit landed during the write: save again.
         if (!identical(_latest, current)) continue;
         _latest = next;
         state = .data(next);

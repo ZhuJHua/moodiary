@@ -12,6 +12,8 @@ import 'import_media_stage.dart';
 import 'import_source.dart';
 import 'markdown_front_matter.dart';
 
+enum MarkdownEntryOutcome { processed, skipped, failed }
+
 class MarkdownImportReport {
   final int diaries;
   final int categories;
@@ -57,6 +59,7 @@ class MarkdownImporter {
   Future<MarkdownImportReport> run(
     MarkdownImportSource source, {
     void Function(int done, int total)? onProgress,
+    void Function(MarkdownEntryOutcome)? onEntry,
     bool Function()? isCancelled,
   }) => runMediaExclusive(() async {
     final stage = ImportMediaStage(source.root, _media);
@@ -86,6 +89,7 @@ class MarkdownImporter {
         break;
       }
       final entry = source.entries[i];
+      var outcome = MarkdownEntryOutcome.processed;
       try {
         final parsed = MarkdownFrontMatter.parse(
           utf8.decode(
@@ -99,6 +103,7 @@ class MarkdownImporter {
         if (id != null &&
             (!seenIds.add(id) ||
                 await _diaries.getDiaryByBusinessId(id) != null)) {
+          outcome = .skipped;
           skipped++;
           continue;
         }
@@ -181,9 +186,11 @@ class MarkdownImporter {
         );
         if (batch.length >= _batchSize) await flush();
       } catch (e, st) {
+        outcome = .failed;
         failed++;
         logger.e('导入 ${entry.name} 失败', error: e, stackTrace: st);
       } finally {
+        onEntry?.call(outcome);
         onProgress?.call(i + 1, total);
       }
     }

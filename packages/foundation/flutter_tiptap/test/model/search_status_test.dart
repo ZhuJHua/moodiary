@@ -149,7 +149,6 @@ void main() {
         const SearchStatus(query: 'foo', total: 2, current: 1, complete: true),
       );
 
-      // Move caret to a non-match position so current becomes 0.
       controller.setSelection(const TextSelection(13));
       expect(
         controller.searchStatus.value,
@@ -159,13 +158,11 @@ void main() {
       var notifications = 0;
       controller.searchStatus.addListener(() => notifications += 1);
 
-      // Moving between other non-match positions keeps SearchStatus equal.
       controller.setSelection(const TextSelection(14));
       controller.setSelection(const TextSelection(15));
       controller.setSelection(const TextSelection(16));
       expect(notifications, 0);
 
-      // Navigating to a match changes `current` and notifies once.
       controller.findNext();
       expect(notifications, 1);
       expect(controller.searchStatus.value.current, 1);
@@ -174,7 +171,6 @@ void main() {
       expect(notifications, 2);
       expect(controller.searchStatus.value.current, 2);
 
-      // Clearing search notifies once, repeating clearSearch does not re-notify.
       controller.clearSearch();
       expect(notifications, 3);
       controller.clearSearch();

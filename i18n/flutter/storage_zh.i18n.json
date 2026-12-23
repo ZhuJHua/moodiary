@@ -36,5 +36,11 @@
   "failed": "统计失败",
   "retry": "重试",
   "cleanFailed": "清理失败，请重试",
-  "listSeparator": "、"
+  "listSeparator": "、",
+  "showInFinder": "在访达中显示",
+  "dataDirectory": "数据目录：{path}",
+  "scanFiles": "已扫描 {count} 个文件",
+  "scanPending": "正在扫描本机数据目录，完成后可选择清理项",
+  "checkMedia": "正在核对媒体引用…",
+  "selectedSummary": "已选 {count} 项 · 预计释放 {size}"
 }

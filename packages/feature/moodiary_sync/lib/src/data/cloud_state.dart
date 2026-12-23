@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:fast_crypto/fast_crypto.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show internal, listEquals;
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 
 import 'codec.dart';
@@ -11,6 +11,7 @@ import 'sync.dart';
 import 'sync_key_manager.dart';
 import 'sync_keyfile.dart';
 
+@internal
 class CloudChangedException extends SyncException {
   CloudChangedException() : super(l10n.sync.cloudChanged, kind: .manifestRace);
 }
@@ -106,15 +107,19 @@ class CloudState {
   }
 }
 
+@internal
 bool ambiguousObjectPath(String key) => key.contains(RegExp(r'[%?#\\]'));
-bool deletableAppObject(String key) =>
-    appObject(key) && !ambiguousObjectPath(key);
 
-bool appObject(String key) =>
+@internal
+bool deletableAppObject(String key) =>
+    _appObject(key) && !ambiguousObjectPath(key);
+
+bool _appObject(String key) =>
     RegExp(r'^(diary|category|tag|place|mediainfo|media)/').hasMatch(key) &&
     !key.contains('\\') &&
     !key.split('/').any((p) => p == '.' || p == '..');
 
+@internal
 abstract final class CloudStateClassifier {
   static const statePath = 'manifest.json#state';
   static Future<Uint8List> source(
@@ -211,7 +216,7 @@ abstract final class CloudStateClassifier {
       final store = listing ?? (backend is IRemoteSyncBackend ? backend : null);
       if (store != null) {
         try {
-          if ((await store.listObjects()).any(appObject)) {
+          if ((await store.listObjects()).any(_appObject)) {
             return result(.lostIndex);
           }
         } on Exception {

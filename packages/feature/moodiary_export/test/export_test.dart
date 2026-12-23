@@ -6,9 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_export/moodiary_export.dart';
-import 'package:moodiary_export/src/presentation/image_card/blocks.dart';
-import 'package:moodiary_export/src/presentation/image_card/card.dart';
-import 'package:moodiary_export/src/presentation/image_card/card_style.dart';
+import 'package:moodiary_export/src/presentation/image/blocks.dart';
+import 'package:moodiary_export/src/presentation/image/card.dart';
+import 'package:moodiary_export/src/presentation/image/card_style.dart';
+import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 
@@ -401,6 +403,35 @@ void main() {
       expect(md, isNot(contains('标题')));
       expect(md, isNot(contains('title:')));
       expect(md, contains('id: diary-1'));
+    });
+
+    test('正文元信息行与导出 IR 格式化天气文本与温度，不泄露和风天气数字代码', () {
+      final doc = ExportDoc(
+        id: 'diary-w',
+        fileNameSnippet: '晴天',
+        time: DateTime(2026, 12, 18, 17, 11),
+        weather: const DiaryWeather(icon: '100', temp: '14', text: '晴朗'),
+        blocks: const [],
+      );
+      final md = MarkdownWriter.write(
+        doc,
+        const MarkdownOptions(frontMatter: true, includeMetaLine: true),
+      );
+      expect(md, contains('weather: ["100", "14", "晴朗"]'));
+      expect(md, contains('> 2026-12-18 17:11 · 晴朗 14°C'));
+      expect(md, isNot(contains('100 14')));
+      expect(doc.toIr('2026-12-18 17:11').weather, ['晴朗 14°C']);
+
+      final codeOnly = ExportDoc(
+        id: 'diary-w2',
+        fileNameSnippet: '多云',
+        time: DateTime(2026, 12, 18, 9),
+        weather: const DiaryWeather(icon: 'qi-101', text: ''),
+        blocks: const [],
+      );
+      expect(codeOnly.toIr('2026-12-18 09:00').weather, [
+        l10n.common.weatherCloudy,
+      ]);
     });
 
     test('正文里的 markdown 特殊字符被转义', () {

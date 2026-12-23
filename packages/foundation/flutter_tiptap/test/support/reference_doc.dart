@@ -5,8 +5,7 @@ const _long =
     'longpathlongpathlongpathlongpathlongpath';
 const _href = 'https://example.com/$_long';
 
-/// One paragraph mixing marks, a hard break, inline code, a link, a
-/// reference chip and an unbreakable word.
+/// One paragraph with every kind of inline content.
 final referenceDocument = jsonEncode({
   'type': 'doc',
   'attrs': {'v': 3},

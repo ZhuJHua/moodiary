@@ -16,7 +16,7 @@ void main() {
       final h = HopHistory()
         ..reset('a')
         ..push('b')
-        ..push('a'); // 回环不去重：浏览器语义
+        ..push('a'); // Browser semantics: loops are kept.
       expect(h.length, 3);
       expect(h.cursor, 2);
       expect(h.atRoot, isFalse);
@@ -58,7 +58,7 @@ void main() {
         ..reset('a')
         ..push('b')
         ..push('c');
-      h.dropNext(-1); // b 已删
+      h.dropNext(-1); // b was deleted
       expect(h.length, 2);
       expect(h.cursor, 1);
       expect(h.current?.diaryId, 'c');
@@ -71,8 +71,8 @@ void main() {
         ..push('b')
         ..push('c')
         ..move(-1)
-        ..move(-1); // 回到 a
-      h.dropNext(1); // b 已删
+        ..move(-1); // back to a
+      h.dropNext(1); // b was deleted
       expect(h.cursor, 0);
       expect(h.current?.diaryId, 'a');
       expect(h.peek(1)?.diaryId, 'c');

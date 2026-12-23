@@ -1,6 +1,5 @@
 part of '../model.dart';
 
-/// Builds transactions for named editing, formatting and structural commands.
 class EditorCommands {
   const EditorCommands({this.trailingParagraph = false});
   final bool trailingParagraph;
@@ -31,6 +30,32 @@ class EditorCommands {
         }
       }
       return tr;
+    }
+    if (tr.selection is GapSelection) {
+      if (const {
+        'clearFormatting',
+        'sinkListItem',
+        'liftListItem',
+        'lift',
+      }.contains(name)) {
+        return tr;
+      }
+      if (const {
+        'setParagraph',
+        'setHeading',
+        'toggleHeading',
+        'setCodeBlock',
+        'toggleCodeBlock',
+        'toggleBulletList',
+        'toggleOrderedList',
+        'toggleTaskList',
+        'wrapInList',
+        'wrapIn',
+        'toggleBlockquote',
+      }.contains(name)) {
+        _paragraphAfter(tr.selection.head, tr);
+        state = EditorState(doc: tr.doc, selection: tr.selection);
+      }
     }
     switch (name) {
       case 'insertAtomBlock':
@@ -326,6 +351,5 @@ class EditorCommands {
     _keepSplitMarks(tr, marks);
   }
 
-  // Clears what precedes [position] within its code block, table cell or the
-  // document. The block holding it keeps its type and attributes.
+  // Clears back to the start of the code block, table cell or document.
 }

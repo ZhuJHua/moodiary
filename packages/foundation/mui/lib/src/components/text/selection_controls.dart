@@ -18,8 +18,7 @@ class MTextSelectionControls extends TextSelectionControls
   Size getHandleSize(double textLineHeight) =>
       Size(_size, math.max(_size, textLineHeight + 2 * _knobRadius));
 
-  // Keep the knob centered when possible. For taller lines move it toward
-  // the outside edge so the entire stem stays inside the hit target.
+  // On taller lines the knob moves out so the stem stays in the hit target.
   static double _stemEnd(double height) => math.min(
     _size / 2 + _knobRadius + height,
     math.max(_size, height + 2 * _knobRadius),
@@ -65,8 +64,7 @@ class MTextSelectionControls extends TextSelectionControls
   );
 }
 
-/// The selection overlay keeps hidden handles mounted at zero opacity, where
-/// they would still take the clicks meant for the text underneath.
+/// Hidden handles stay mounted and would take clicks meant for the text.
 class _HandleHitTest extends SingleChildRenderObjectWidget {
   const _HandleHitTest({required super.child});
 

@@ -15,7 +15,7 @@ import 'support/pump.dart';
 
 class _TwoMonths extends Fake implements DiaryRepository {
   final rows = [
-    // 11/1 与 10/31 相邻：时间轴是一根实线一直画到 11 月最后一条的底边
+    // Adjacent days: one solid axis line down to November's last tile.
     for (final (month, lastDay) in [(11, 6), (10, 31)])
       for (var i = 0; i < 6; i++)
         Diary.empty(type: .tiptap).copyWith(
@@ -36,6 +36,7 @@ class _TwoMonths extends Fake implements DiaryRepository {
     String? categoryId,
     bool uncategorized = false,
     String? tagName,
+    String? placeId,
     int? offset,
     int? limit,
     DiarySort sort = .timeDesc,
@@ -63,7 +64,10 @@ void main() {
       final boundary = GlobalKey();
       await tester.pumpWidget(
         muiTestApp(
-          RepaintBoundary(key: boundary, child: const DiaryTimelineView()),
+          RepaintBoundary(
+            key: boundary,
+            child: const MobileDiaryTimelineView(),
+          ),
           overrides: [diaryRepositoryProvider.overrideWithValue(_TwoMonths())],
         ),
       );
@@ -84,12 +88,12 @@ void main() {
       final headerTop = tester.getTopLeft(header).dy - viewportTop;
       final surface = tester.element(label).theme.colors.background;
 
-      // 10 月头顶边落在物理像素中间时，正在把 11 月头往上顶
+      // October's header meets November's in the middle of a physical pixel.
       for (var fraction = 0.05; fraction < 1; fraction += 0.1) {
         position.jumpTo(headerTop - (6 + fraction / dpr));
         await tester.pump();
         final seamRow = (tester.getTopLeft(header).dy * dpr).floor();
-        // 交界上下各看几行：既查抗锯齿接缝，也查上一个月的时间轴画进这个头里
+        // Look for the seam on both sides of the boundary.
         final image = (await tester.runAsync(
           () =>
               (boundary.currentContext!.findRenderObject()!
@@ -99,7 +103,7 @@ void main() {
         final bytes = (await tester.runAsync(
           () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
         ))!;
-        // 时间轴中心在 x = 14 + 30 + 8 + 10 = 62
+        // Axis center at x = 14 + 30 + 8 + 10 = 62
         for (var row = seamRow - 2; row <= seamRow + 4; row++) {
           for (var x = (60 * dpr).round(); x <= (64 * dpr).round(); x++) {
             final i = (row * image.width + x) * 4;

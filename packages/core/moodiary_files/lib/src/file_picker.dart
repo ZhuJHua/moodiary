@@ -2,6 +2,8 @@ import 'package:cross_file/cross_file.dart';
 import 'package:file_picker/file_picker.dart' as fp;
 import 'package:flutter/widgets.dart';
 
+import 'file_extensions.dart';
+
 abstract class IFilePicker {
   bool get canTakePhoto;
 
@@ -38,18 +40,6 @@ class NativeFilePicker extends NativeFileDialogs {
 
   final ValueChanged<int> onImagesSkipped;
 
-  static const imageExtensions = [
-    'jpg',
-    'jpeg',
-    'png',
-    'gif',
-    'bmp',
-    'webp',
-    'heic',
-    'heif',
-  ];
-  static const _videoExtensions = ['mp4', 'm4v', 'mov'];
-
   @override
   bool get canTakePhoto => false;
 
@@ -57,7 +47,7 @@ class NativeFilePicker extends NativeFileDialogs {
   Future<List<XFile>> selectImages() async => [
     for (final image in await fp.FilePicker.pickFiles(
       type: .custom,
-      allowedExtensions: imageExtensions,
+      allowedExtensions: FileExtensions.images,
     ))
       image.xFile,
   ];
@@ -69,7 +59,7 @@ class NativeFilePicker extends NativeFileDialogs {
   }) async {
     if (maxAssets <= 0) return const [];
     if (maxAssets == 1) {
-      final image = await pickFile(allowedExtensions: imageExtensions);
+      final image = await pickFile(allowedExtensions: FileExtensions.images);
       return [?image];
     }
     final result = await selectImages();
@@ -80,11 +70,8 @@ class NativeFilePicker extends NativeFileDialogs {
 
   @override
   Future<XFile?> pickVideo(BuildContext context) async {
-    final file = await pickFile(allowedExtensions: _videoExtensions);
-    if (file == null ||
-        !_videoExtensions.any(
-          (ext) => file.name.toLowerCase().endsWith('.$ext'),
-        )) {
+    final file = await pickFile(allowedExtensions: FileExtensions.videos);
+    if (file == null || !FileExtensions.isVideo(file.name)) {
       return null;
     }
     return file;

@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter/widgets.dart' show TextScaler, TextStyle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_data/moodiary_data.dart';
-import 'package:moodiary_media/src/media_layout.dart';
+import 'package:moodiary_media/src/presentation/media_layout.dart';
 
 MediaItem _item(String name, String diary, DateTime t) =>
     MediaItem(fileName: name, diaryId: diary, time: t);

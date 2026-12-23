@@ -7,9 +7,9 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
+import 'package:moodiary_diary/src/presentation/home/diary_feed_tile.dart';
+import 'package:moodiary_diary/src/presentation/home/diary_timeline_tile.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_card_parts.dart';
-import 'package:moodiary_diary/src/presentation/widget/feed_tile.dart';
-import 'package:moodiary_diary/src/presentation/widget/timeline_tile.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -44,6 +44,7 @@ class _PagedDiaries extends Fake implements DiaryRepository {
     String? categoryId,
     bool uncategorized = false,
     String? tagName,
+    String? placeId,
     int? offset,
     int? limit,
     DiarySort sort = .timeDesc,
@@ -77,8 +78,8 @@ class _PagedDiaries extends Fake implements DiaryRepository {
 
 void main() {
   for (final (name, view) in <(String, Widget)>[
-    ('feed', const DiaryFeedView()),
-    ('timeline', const DiaryTimelineView()),
+    ('feed', const MobileDiaryFeedView()),
+    ('timeline', const MobileDiaryTimelineView()),
   ]) {
     testWidgets('$name keeps unrelated tiles built during selection and sync', (
       tester,
@@ -284,7 +285,7 @@ void main() {
             valueListenable: theme,
             builder: (_, brightness, _) => MuiTheme(
               data: brightness == Brightness.light ? light : dark,
-              child: DiaryTimelineView(key: timelineKey),
+              child: MobileDiaryTimelineView(key: timelineKey),
             ),
           ),
           overrides: [diaryRepositoryProvider.overrideWithValue(repository)],
@@ -335,15 +336,16 @@ void main() {
       muiTestApp(
         ValueListenableBuilder<bool>(
           valueListenable: timeline,
-          builder: (_, showTimeline, _) =>
-              showTimeline ? const DiaryTimelineView() : const DiaryFeedView(),
+          builder: (_, showTimeline, _) => showTimeline
+              ? const MobileDiaryTimelineView()
+              : const MobileDiaryFeedView(),
         ),
         overrides: [diaryRepositoryProvider.overrideWithValue(repository)],
       ),
     );
     await tester.pumpAndSettle();
     final container = ProviderScope.containerOf(
-      tester.element(find.byType(DiaryFeedView)),
+      tester.element(find.byType(MobileDiaryFeedView)),
       listen: false,
     );
     final provider = diaryControllerProvider();
@@ -434,15 +436,13 @@ void main() {
 
     final pendingLoadMore = container.read(provider.notifier).loadMore();
     MoodiaryKVs.homeSortMode.set(DiarySort.lastModifiedDesc.number);
-    // Complete old page 2 BEFORE container.pump() flushes the sort rebuild,
-    // while the new sort's first-page query stays pending.
+    // Finish old page 2 while the new sort's first query is pending.
     repository.secondPage.complete([
       diarySummaryFromDiary(repository.rows.first),
     ]);
     await pendingLoadMore;
 
-    // The notifier must stay loading the new sort and never have published
-    // the stale page-2 data or marked noMore=true on the new epoch.
+    // The stale page must not be published or set noMore for the new sort.
     expect(container.read(provider).isLoading, isTrue);
     expect(container.read(provider.notifier).noMore, isFalse);
 
@@ -466,7 +466,9 @@ void main() {
         addTearDown(repository.events.close);
         await tester.pumpWidget(
           muiTestApp(
-            timeline ? const DiaryTimelineView() : const DiaryFeedView(),
+            timeline
+                ? const MobileDiaryTimelineView()
+                : const MobileDiaryFeedView(),
             overrides: [
               diaryRepositoryProvider.overrideWithValue(repository),
               tagCatalogProvider.overrideWithValue(
@@ -526,7 +528,7 @@ void main() {
     addTearDown(repository.events.close);
     await tester.pumpWidget(
       muiTestApp(
-        const DiaryFeedView(),
+        const MobileDiaryFeedView(),
         overrides: [
           diaryRepositoryProvider.overrideWithValue(repository),
           tagCatalogProvider.overrideWithValue(

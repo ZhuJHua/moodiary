@@ -8,9 +8,9 @@ enum MapTileSource {
 
   static MapTileSource? of(String name) => values.asNameMap()[name];
 
-  String get label => switch (this) {
+  String label(BuildContext context) => switch (this) {
     osm => 'OpenStreetMap',
-    tianditu => l10n.diary.mapSourceTianditu,
+    tianditu => context.l10n.diary.mapSourceTianditu,
   };
 }
 
@@ -25,7 +25,7 @@ Future<void> showMapSourcePicker(BuildContext context) async {
     selected: current,
     entries: [
       for (final source in MapTileSource.values)
-        MMenuEntry(value: source, label: source.label),
+        MMenuEntry(value: source, label: source.label(context)),
     ],
   );
   if (picked != null) MoodiaryKVs.mapTileSource.set(picked.name);

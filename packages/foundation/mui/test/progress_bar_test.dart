@@ -37,7 +37,6 @@ void main() {
       expect(shapes(tester), hasLength(2));
       expect(shapes(tester)[1].outerRect.width, closeTo(84, 0.5));
 
-      // IntrinsicWidth with zero progress produces finite width and track only.
       await tester.pumpWidget(
         MuiTestApp(
           home: Center(

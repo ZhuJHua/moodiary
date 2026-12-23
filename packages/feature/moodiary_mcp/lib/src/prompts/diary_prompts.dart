@@ -1,5 +1,3 @@
-/// Prompts of the diary catalog: the instructions a client hands to a model,
-/// plus argument completions built from what the database already knows.
 library;
 
 import 'package:mcp_dart/mcp_dart.dart';
@@ -9,7 +7,6 @@ import 'package:moodiary_utils/moodiary_utils.dart';
 
 import '../tools/mcp_results.dart';
 
-/// Completions are capped so a picker stays usable.
 const int _completionLimit = 20;
 final RegExp _datePattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
@@ -185,7 +182,6 @@ String _findConnectionsInstructions({
       'tools showed and what is your guess, and do not invent a connection.';
 }
 
-/// A `yyyy-MM-dd` prompt argument as a local calendar day.
 DateTime _dayArgument(
   String prompt,
   String name,
@@ -207,8 +203,7 @@ DateTime _dayArgument(
     );
   }
   final parsed = DateTime.tryParse(text);
-  // DateTime.parse normalizes overflow (2026-02-31 becomes March 3), so compare
-  // the rendered day back instead of trusting it.
+  // DateTime.parse normalizes overflow (2026-02-31 becomes March 3).
   if (parsed == null || TimeFormat.isoDate(parsed) != text) {
     throw McpError(
       ErrorCode.invalidParams.value,
@@ -223,14 +218,10 @@ DateTime _today() {
   return DateTime(now.year, now.month, now.day);
 }
 
-/// `yyyy-MM-dd` of a local day: Dart's ISO-8601 output for a local instant
-/// starts with exactly that and zero-pads it the same way.
-/// `HH:mm` of a local instant, at offset 11 of the same ISO form.
+/// Slices of the zero-padded local ISO form: `yyyy-MM-dd` and `HH:mm`.
 String _formatClock(DateTime time) => time.toIso8601String().substring(11, 16);
 
-/// Argument completions: the days that hold diaries and the recent diary ids,
-/// the only argument shapes the three prompts take. Every list is capped at
-/// [_completionLimit].
+/// Days that hold diaries and recent diary ids, up to [_completionLimit].
 class _Completions {
   _Completions({required this.diaries, required this.insights});
 

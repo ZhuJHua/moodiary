@@ -42,8 +42,8 @@ class MoodiaryDatabase extends _$MoodiaryDatabase {
     required String path,
     required String jiebaDictDir,
   }) async {
-    // 扩展注册与词典路径都是进程级的，装一次覆盖后台 isolate 和整个读连接池，
-    // 但必须赶在第一条连接之前；缺词典时首次查询是 abort 而不是报错。
+    // Process-wide, so once is enough, but before the first connection: without
+    // the dictionary the first query aborts the process.
     loadSqliteVec();
     loadSimpleExtension(jiebaDictDir: jiebaDictDir);
     final executor = NativeDatabase.createInBackground(
@@ -369,7 +369,7 @@ ON CONFLICT(id) DO UPDATE SET deleted = 1, last_modified = excluded.last_modifie
     });
   }
 
-  // 2.8.1 的音频名只在 media_infos 里；正文其余的升级留给 upgradeContentSchema
+  // Schema v2 keeps audio names only in media_infos.
   Future<void> _adoptMediaInfoNames() async {
     final names = {
       for (final row in await customSelect(
@@ -423,8 +423,8 @@ UPDATE diaries SET tags_text = COALESCE((SELECT group_concat(name, ' ') FROM
     }
   }
 
-  /// Must run after locale loading and before sync can read migrated diaries.
-  /// Kept transactional so interruption retries without duplicate scene tags.
+  /// After locale loading, before sync. Transactional, so a retry adds no
+  /// duplicate scene tags.
   Future<void> applyLegacyMoodScenes(String Function(LegacyMoodScene) label) =>
       transaction(() async {
         final pending = await select(legacyMoodScenes).get();
@@ -450,11 +450,11 @@ UPDATE diaries SET tags_text = COALESCE((SELECT group_concat(name, ' ') FROM
     await transaction(() async {
       await customStatement('PRAGMA defer_foreign_keys = ON');
       for (final table in allTables) {
-        // 虚表由 SQLite 自己维护（diary_fts 靠 diaries 上的删除触发器清空）
+        // The delete trigger on diaries empties diary_fts.
         if (table is VirtualTableInfo) continue;
         await delete(table).go();
       }
-      // vec0 虚表不在 allTables（非 drift 管理）
+      // allTables omits vec0 virtual tables.
       final vec = await customSelect(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
         variables: [const Variable('vec_diary_chunks')],

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:flutter/rendering.dart';
@@ -6,9 +8,7 @@ import 'package:mui/mui.dart';
 const double _kMenuScreenPadding = 12;
 const double _kMenuAnchorGap = 6;
 
-// Real spring physics tuned per density: touch menus bloom out of the anchor
-// with a restrained organic settle (~1.5% overshoot), while pointer menus stay
-// crisp and immediate.
+// Touch menus settle with about 1.5% overshoot; pointer menus don't.
 final SpringDescription _kTouchMenuSpring = SpringDescription.withDampingRatio(
   mass: 1,
   stiffness: 560,
@@ -23,7 +23,6 @@ final SpringDescription _kPopoverSpring = SpringDescription.withDampingRatio(
 );
 const Tolerance _kSpringTolerance = Tolerance(distance: 1e-3, velocity: 1e-2);
 
-/// The widget bounds or global rectangle used to position a popover or sheet.
 sealed class MOverlayAnchor {
   const MOverlayAnchor._();
   const factory MOverlayAnchor.widget(BuildContext context) = _WidgetAnchor;
@@ -65,8 +64,6 @@ class MPopover extends StatelessWidget {
     BuildContext context, {
     required MOverlayAnchor anchor,
     required WidgetBuilder builder,
-    bool barrierDismissible = true,
-    bool rootNavigator = false,
     bool side = false,
     bool alignEnd = false,
     AnimationStyle? animationStyle,
@@ -75,8 +72,6 @@ class MPopover extends StatelessWidget {
     anchor: anchor,
     side: side,
     alignEnd: alignEnd,
-    barrierDismissible: barrierDismissible,
-    rootNavigator: rootNavigator,
     animationStyle: animationStyle,
     builder: (context) => MPopover(child: Builder(builder: builder)),
   );
@@ -92,16 +87,14 @@ Future<T?> showPopoverRoute<T>(
   BuildContext context, {
   required MOverlayAnchor anchor,
   required WidgetBuilder builder,
-  bool barrierDismissible = true,
   VoidCallback? onBarrierTap,
-  bool rootNavigator = false,
   bool side = false,
   bool alignEnd = false,
   bool touchMenuAnchor = false,
   bool springMenu = false,
   AnimationStyle? animationStyle,
 }) {
-  final navigator = Navigator.of(context, rootNavigator: rootNavigator);
+  final navigator = Navigator.of(context, rootNavigator: true);
   final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
   final anchorRect = anchor._relativeTo(overlay);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
@@ -128,7 +121,6 @@ Future<T?> showPopoverRoute<T>(
       style: style,
       defaultDuration: enterDuration,
       defaultReverseDuration: exitDuration,
-      barrierDismissible: barrierDismissible,
       onBarrierTap: onBarrierTap,
       barrierLabel: MuiLocalizations.of(
         context,
@@ -342,8 +334,15 @@ class _PopoverHostState extends State<_PopoverHost>
 
   @override
   Widget build(BuildContext context) {
+    final safe = MediaQuery.paddingOf(context);
     final screenPadding =
-        MediaQuery.paddingOf(context) + MediaQuery.viewInsetsOf(context);
+        EdgeInsets.fromLTRB(
+          math.max(safe.left, _kMenuScreenPadding),
+          math.max(safe.top, _kMenuScreenPadding),
+          math.max(safe.right, _kMenuScreenPadding),
+          math.max(safe.bottom, _kMenuScreenPadding),
+        ) +
+        MediaQuery.viewInsetsOf(context);
     final textDirection = Directionality.of(context);
     final progress = _progress;
     return _AnchoredPopoverLayout(
@@ -374,7 +373,6 @@ class _PopoverRoute<T> extends RawDialogRoute<T> {
     required Duration defaultDuration,
     required this.defaultReverseDuration,
     required this.onBarrierTap,
-    required super.barrierDismissible,
     required super.barrierLabel,
     required super.pageBuilder,
     required super.anchorPoint,
@@ -394,7 +392,6 @@ class _PopoverRoute<T> extends RawDialogRoute<T> {
   Widget buildModalBarrier() => onBarrierTap == null
       ? super.buildModalBarrier()
       : ModalBarrier(
-          dismissible: barrierDismissible,
           onDismiss: onBarrierTap,
           semanticsLabel: barrierLabel,
           barrierSemanticsDismissible: semanticsDismissible,
@@ -548,8 +545,7 @@ class _RenderAnchoredPopoverLayout extends RenderShiftedBox {
     size = constraints.biggest;
     final child = this.child;
     if (child == null) return;
-    final childConstraints = BoxConstraints.loose(size)
-        .deflate(const EdgeInsets.all(_kMenuScreenPadding) + _screenPadding);
+    final childConstraints = BoxConstraints.loose(size).deflate(_screenPadding);
     child.layout(childConstraints, parentUsesSize: true);
     final placement = _computePlacement(size, child.size);
     (child.parentData! as BoxParentData).offset = placement.offset;
@@ -560,9 +556,8 @@ class _RenderAnchoredPopoverLayout extends RenderShiftedBox {
     Size size,
     Size childSize,
   ) {
-    final topLimit = _kMenuScreenPadding + _screenPadding.top;
-    final bottomLimit =
-        size.height - _kMenuScreenPadding - _screenPadding.bottom;
+    final topLimit = _screenPadding.top;
+    final bottomLimit = size.height - _screenPadding.bottom;
     final belowSpace = bottomLimit - _anchorRect.bottom;
     final aboveSpace = _anchorRect.top - topLimit;
 
@@ -583,8 +578,8 @@ class _RenderAnchoredPopoverLayout extends RenderShiftedBox {
       (bottomLimit - childSize.height).clamp(topLimit, double.infinity),
     );
 
-    final leftLimit = _kMenuScreenPadding + _screenPadding.left;
-    final rightLimit = size.width - _kMenuScreenPadding - _screenPadding.right;
+    final leftLimit = _screenPadding.left;
+    final rightLimit = size.width - _screenPadding.right;
     final anchorRight = _alignEnd
         ? _textDirection == .ltr
         : _textDirection == .rtl;

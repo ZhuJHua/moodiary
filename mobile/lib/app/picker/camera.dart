@@ -16,7 +16,7 @@ abstract final class MoodiaryCamera {
     try {
       final shot = video
           ? await _picker.pickVideo(source: ip.ImageSource.camera)
-          // imageQuality 不能传：Android 会重新编码并丢失部分 EXIF（含方向）
+          // No imageQuality: Android would re-encode and lose EXIF orientation.
           : await _picker.pickImage(source: ip.ImageSource.camera);
       if (shot == null) return null;
       return await _saveToGallery(shot.path, video: video);
@@ -26,7 +26,7 @@ abstract final class MoodiaryCamera {
     }
   }
 
-  // Android 低内存会回收 MainActivity，拍摄结果需靠这个方法事后找回，不调用会静默丢照片
+  // The photo's only way back after Android reclaims MainActivity.
   static Future<AssetEntity?> retrieveLost() async {
     if (!Platform.isAndroid) return null;
     try {

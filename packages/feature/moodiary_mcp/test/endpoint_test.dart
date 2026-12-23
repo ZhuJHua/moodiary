@@ -339,7 +339,6 @@ void main() {
   }
 
   Future<void> expectAuthenticated() async {
-    // Past the auth check an unknown path is a plain 404.
     final response = await request(method: 'GET', path: '/unknown');
     expect(response.statusCode, HttpStatus.notFound);
     await response.drain<void>();

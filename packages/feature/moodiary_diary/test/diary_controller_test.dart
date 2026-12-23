@@ -166,7 +166,6 @@ void main() {
     ));
     expect(await repo.getRecycleBinDiaries(), isEmpty);
 
-    // Restoring a mix of already-visible and missing IDs reports counts accurately.
     final mixed = await restoreDiariesByIds(repo, [
       selected.first,
       'missing-id',
@@ -245,7 +244,6 @@ void main() {
     expect(initial.items, hasLength(30));
     expect(initial.items.last.id, 'd-29');
 
-    // Hide tail item d-29.
     final moved = await container.read(provider.notifier).softDeleteByIds({
       'd-29',
     });
@@ -253,13 +251,11 @@ void main() {
     expect(moved, ['d-29']);
     expect(container.read(provider).value!.items, hasLength(29));
 
-    // Restore the intervening diary (excluded by tail guard) before restoring d-29.
     await restoreDiariesByIds(repo, ['d-between']);
     await restoreDiariesByIds(repo, ['d-29']);
     await container.pump();
 
-    // Neither should jump over each other; loading next page must be contiguous
-    // without skipping d-between or duplicating d-29.
+    // The next page must neither skip d-between nor duplicate d-29.
     await container.read(provider.notifier).loadMore();
     final ids = [
       for (final item in container.read(provider).value!.items) item.id,
@@ -284,7 +280,6 @@ void main() {
       hasLength(2),
     );
 
-    // Restore r2 before deleteADiary(..., onlyHidden: true) deletes it.
     final r2 = (await repo.getDiaryByBusinessId('r2'))!;
     await repo.setVisibility(r2, show: true);
 
@@ -312,8 +307,7 @@ void main() {
     final initial = await container.read(provider.future);
     expect(initial.items, hasLength(30));
 
-    // Hide d-10, then simulate another device moving d-10's time older than
-    // page tail (d-29) before restoring it.
+    // Another device moves d-10 past the page tail before it is restored.
     await container.read(provider.notifier).softDeleteByIds({'d-10'});
     await container.pump();
     final hidden = (await repo.getDiaryByBusinessId('d-10'))!;

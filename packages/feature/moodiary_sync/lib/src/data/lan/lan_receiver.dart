@@ -77,6 +77,11 @@ class LanReceiverService {
   String _salt = '';
   List<int> _key = const [];
   bool _busy = false;
+  Completer<void>? _import;
+  bool get importing => _import != null;
+  Future<void> waitForImport() async {
+    await _import?.future;
+  }
 
   final Set<String> _usedNonces = {};
 
@@ -190,27 +195,35 @@ class LanReceiverService {
   Future<HttpServerResponse> _archive(HttpServerRequest request) async {
     final denied = await _admit(request);
     if (denied != null) return denied;
+    if (_server == null) return .text(HttpStatus.serviceUnavailable, '');
     if (_busy) {
       return .text(HttpStatus.conflict, '对方正忙，请稍后再试');
     }
     _busy = true;
     File? inlineSpool;
     try {
-      _onState(const LanReceiveImporting());
-      String zipPath;
-      if (request.bodyFilePath != null) {
-        zipPath = request.bodyFilePath!;
-      } else {
-        inlineSpool = File(
-          p.join(_tempDir, 'lan-recv-inline-${lanRandomHex(8)}.zip'),
-        );
-        await inlineSpool.writeAsBytes(request.body);
-        zipPath = inlineSpool.path;
+      final completion = _import = Completer<void>();
+      final SyncReport report;
+      try {
+        _onState(const LanReceiveImporting());
+        String zipPath;
+        if (request.bodyFilePath != null) {
+          zipPath = request.bodyFilePath!;
+        } else {
+          inlineSpool = File(
+            p.join(_tempDir, 'lan-recv-inline-${lanRandomHex(8)}.zip'),
+          );
+          await inlineSpool.writeAsBytes(request.body);
+          zipPath = inlineSpool.path;
+        }
+        report = (await _archiveApplier(
+          zipPath,
+          lanZipPassword(_key),
+        )).forTransfer();
+      } finally {
+        _import = null;
+        completion.complete();
       }
-      final report = (await _archiveApplier(
-        zipPath,
-        lanZipPassword(_key),
-      )).forTransfer();
       _onState(LanReceiveDone(report));
       final body = await _crypto.encrypt(
         _key,

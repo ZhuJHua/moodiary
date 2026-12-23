@@ -2,9 +2,8 @@ analyzer:
   exclude:
     - build/**
     - android/**
-    - ios/**
+    - darwin/**
     - web/**
     - windows/**
-    - macos/**
     - linux/**
 include: package:moodiary_lint/analysis_options.yaml

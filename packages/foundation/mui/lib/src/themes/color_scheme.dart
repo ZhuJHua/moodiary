@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/src/themes/colors.dart';
 
-/// Radix Themes accent presets, in palette order.
 enum MuiAccent {
   tomato,
   red,
@@ -57,8 +56,7 @@ MuiColors resolveColorScheme(
       contrast(palette.alpha[10], palette.solid[11]);
   Color border(RadixScale palette) =>
       contrast(palette.alpha[6], palette.alpha[7]);
-  // Solid fills and their foregrounds switch polarity between step 9 and high-
-  // contrast step 12, so snap at 0.5 instead of lerping through muddy midpoints.
+  // Snap at 0.5: solid fills and their foregrounds switch polarity.
   Color solid(RadixScale palette) =>
       highContrast ? palette.solid[11] : palette.solid[8];
   Color solidHover(RadixScale palette) => highContrast

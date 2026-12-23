@@ -104,7 +104,7 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
         ];
         await repository.insertDiaries(batch);
         _updateProgress(progress, end, total);
-        await Future<void>.delayed(.zero); // 让进度条刷新
+        await Future<void>.delayed(.zero); // Let the progress bar repaint.
       }
     } catch (e, s) {
       ok = false;
@@ -126,7 +126,7 @@ class _StressTestTileState extends ConsumerState<StressTestTile> {
     Random rng,
     DateTime now,
   ) {
-    // 目标数不能超过可选对象数(total-1),否则小数量时凑不满死循环。
+    // Capped at the candidates (total - 1), or this loops forever.
     final k = min(
       _minLinks + rng.nextInt(_maxLinks - _minLinks + 1),
       total - 1,

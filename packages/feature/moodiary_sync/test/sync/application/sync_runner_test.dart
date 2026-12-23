@@ -110,7 +110,6 @@ void main() {
 
     expect(outcome, isNotNull);
     expect(outcome!.kind, SyncOutcomeKind.upToDate);
-    expect(outcome.trigger, SyncTrigger.close);
     expect(status().running != null, isFalse);
     expect(status().last, same(outcome));
     expect(status().health, SyncHealth.reachable);

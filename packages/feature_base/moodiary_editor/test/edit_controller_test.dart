@@ -6,9 +6,12 @@ import 'package:latlong2/latlong.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_editor/src/application/edit_controller.dart';
+import 'package:moodiary_editor/src/data/qweather_config.dart';
 import 'package:moodiary_editor/src/data/weather_repository.dart';
 import 'package:moodiary_editor/src/editor_providers.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+import 'package:moodiary_storage/moodiary_storage.dart';
+import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
 
 class _Tombstones extends Fake implements TombstoneRepository {
@@ -17,17 +20,13 @@ class _Tombstones extends Fake implements TombstoneRepository {
   Future<SyncTombstone?> getByKey(String key) async => row;
 }
 
-class _MountedContext extends Fake implements BuildContext {
-  @override
-  bool get mounted => true;
-}
-
 class _Weather extends Fake implements WeatherRepository {
   final completion = Completer<WeatherResult>();
   @override
   Future<WeatherResult> getWeather({
-    required BuildContext context,
+    required Locale locale,
     required LatLng coords,
+    bool Function()? isCurrent,
   }) => completion.future;
 }
 
@@ -171,7 +170,7 @@ void main() {
     final editor = container.read(provider.notifier);
     var editing = true;
     final pending = editor.fetchWeather(
-      _MountedContext(),
+      const Locale('en'),
       coords: const LatLng(31, 120),
       canApply: () => editing,
     );
@@ -485,4 +484,21 @@ void main() {
     expect(container.read(provider).hasError, isTrue);
     expect(container.read(provider).error, isA<StateError>());
   });
+
+  test(
+    'qweatherCredentials normalizes pasted scheme, slash and spaces',
+    () async {
+      KVStore.installForTesting(MemoryKVStorage());
+      SecureKVStore.installForTesting(MemorySecureKVStorage());
+      addTearDown(KVStore.resetForTesting);
+      addTearDown(SecureKVStore.resetForTesting);
+
+      MoodiaryKVs.qweatherApiHost.set('  https://abc.re.qweatherapi.com/  ');
+      await MoodiarySecureKVs.qweatherKey.set('  secret-key \n');
+      expect(await qweatherCredentials(), (
+        host: 'abc.re.qweatherapi.com',
+        key: 'secret-key',
+      ));
+    },
+  );
 }

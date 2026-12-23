@@ -5,16 +5,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mui/src/themes/tokens.dart';
 
-/// G2 continuous-corner (superellipse) shape helpers for mui surfaces, controls,
-/// and concentric focus rings.
 abstract final class MuiShape {
-  /// Returns a G2 continuous-corner border with [borderRadius].
   static RoundedSuperellipseBorder rounded(
     BorderRadiusGeometry borderRadius, {
     BorderSide side = BorderSide.none,
   }) => RoundedSuperellipseBorder(borderRadius: borderRadius, side: side);
 
-  /// Returns a G2 continuous-corner border with uniform [radius].
   static RoundedSuperellipseBorder circular(
     double radius, {
     BorderSide side = BorderSide.none,
@@ -23,9 +19,7 @@ abstract final class MuiShape {
     side: side,
   );
 
-  /// Returns a [ShapeDecoration] backed by [RoundedSuperellipseBorder] so
-  /// backgrounds, strokes, and shadows all take Flutter's native superellipse
-  /// fast path.
+  /// Lets fills, strokes and shadows all take the superellipse fast path.
   static ShapeDecoration decoration({
     Color? color,
     Gradient? gradient,
@@ -39,11 +33,7 @@ abstract final class MuiShape {
     shape: RoundedSuperellipseBorder(borderRadius: borderRadius, side: side),
   );
 
-  /// Concentrically adjusts each corner of [radius] by [delta].
-  ///
-  /// Negative values shrink corners clamped at zero (equivalent to
-  /// [MuiRadius.inside]). Positive values expand non-zero corners while leaving
-  /// [Radius.zero] corners sharp so outward rings do not round square edges.
+  /// Grows or shrinks each corner by [delta]. Zero corners stay sharp.
   static BorderRadius adjustRadius(BorderRadius radius, double delta) {
     if (delta == 0) return radius;
     if (delta < 0) return MuiRadius.inside(radius, -delta);
@@ -61,7 +51,6 @@ abstract final class MuiShape {
   }
 }
 
-/// Clips [child] to a G2 continuous rounded rectangle ([ClipRSuperellipse]).
 class MClip extends StatelessWidget {
   const MClip({
     super.key,
@@ -92,8 +81,7 @@ class MClip extends StatelessWidget {
   }
 }
 
-/// Clips a sliver child using a G2 [RSuperellipse], mirroring
-/// [SliverClipRRect] for [MSliverSettingGroup].
+/// The superellipse counterpart of [SliverClipRRect].
 @internal
 class MSliverClipRSuperellipse extends SingleChildRenderObjectWidget {
   const MSliverClipRSuperellipse({

@@ -1,5 +1,5 @@
 name: moodiary_native
-description: "The app's only Flutter-to-native channel: every call into Android or iOS code goes through its pigeon APIs."
+description: "App-level Pigeon APIs for Android, iOS and macOS. Window bridges tied to NSWindow, AppDelegate or the app lifecycle live in desktop/."
 version: 0.0.1
 publish_to: none
 
@@ -26,3 +26,7 @@ flutter:
         pluginClass: MoodiaryNativePlugin
       ios:
         pluginClass: MoodiaryNativePlugin
+        sharedDarwinSource: true
+      macos:
+        pluginClass: MoodiaryNativePlugin
+        sharedDarwinSource: true

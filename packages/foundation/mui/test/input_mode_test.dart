@@ -47,12 +47,10 @@ void main() {
         await tester.tapAt(padded);
         expect((expanded, behind), (1, 1));
 
-        // Mouse yields again immediately after touch.
         await mouse.down(padded);
         await mouse.up();
         expect((expanded, behind), (1, 2));
 
-        // Dragging outside or canceling does not fire onTap.
         final center = tester.getCenter(find.byType(MHitTarget));
         final drag = await tester.startGesture(center);
         await drag.moveBy(const Offset(40, 0));
@@ -196,7 +194,6 @@ void main() {
           ),
         );
 
-        // Touch density: right-click opens menu; Escape closes bottom sheet.
         await tester.pumpWidget(rowHost(const MuiDensity.touch()));
         await tester.tap(
           find.text('Row'),
@@ -216,7 +213,6 @@ void main() {
         expect(find.text('sheet'), findsNothing);
         await closed;
 
-        // Pointer density: long-press opens menu; button answers touch, mouse, and keyboard.
         await tester.pumpWidget(rowHost(const MuiDensity.pointer()));
         await tester.longPress(find.text('Row'));
         await tester.pumpAndSettle();

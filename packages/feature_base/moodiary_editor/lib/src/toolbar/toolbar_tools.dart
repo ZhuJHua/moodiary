@@ -3,7 +3,7 @@ import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 
 import 'editor_command.dart';
-import 'insert_panel.dart';
+import 'insert_item.dart';
 
 enum ToolbarTool {
   insert(LucideIcons.plus, shownByDefault: true),

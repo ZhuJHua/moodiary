@@ -72,14 +72,14 @@ void main() {
           child: const MuiTestApp(
             locale: Locale('zh'),
             disableAnimations: true,
-            home: StoragePage(),
+            home: MobileStoragePage(),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
     final container = ProviderScope.containerOf(
-      tester.element(find.byType(StoragePage)),
+      tester.element(find.byType(MobileStoragePage)),
     );
     return container;
   }
@@ -157,7 +157,7 @@ void main() {
         '字体',
         '文件',
       ]);
-      // 可清理量在右侧尺寸下方，不占副标题
+      // The reclaimable size sits under the total, not in the subtitle.
       expect(tiles[2].title, '缓存');
       expect(
         find.descendant(
@@ -174,7 +174,7 @@ void main() {
         ),
         findsNWidgets(4),
       );
-      // 总览是同组第一行：7 个分类 + 总览 = 8 行，7 条分隔线
+      // 7 kinds + overview = 8 rows, 7 dividers.
       expect(
         find.descendant(of: group, matching: find.byType(MListDivider)),
         findsNWidgets(7),

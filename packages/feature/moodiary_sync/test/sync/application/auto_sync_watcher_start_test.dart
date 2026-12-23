@@ -82,10 +82,10 @@ void main() {
     addTearDown(tearDownSyncEnv);
     final online = StreamController<bool>.broadcast(sync: true);
     addTearDown(online.close);
-    MoodiaryKVs.autoSync.set(true);
     final watcher = _watcher(env.container, online.stream);
     addTearDown(watcher.dispose);
     watcher.start();
+    MoodiaryKVs.autoSync.set(true);
     final settings = env.container.read(
       activeSyncProviderTypeProvider.notifier,
     );
@@ -123,10 +123,10 @@ void main() {
     void onStat() => attempts.add(('writeback', settings.select(.s3)));
     stat.addListener(onStat);
     addTearDown(() => stat.removeListener(onStat));
-    MoodiaryKVs.autoSync.set(true);
     final watcher = _watcher(env.container, online.stream);
     addTearDown(watcher.dispose);
     watcher.start();
+    MoodiaryKVs.autoSync.set(true);
     final finished = env.guard.changes.firstWhere((busy) => !busy);
     online.add(true);
     await finished;

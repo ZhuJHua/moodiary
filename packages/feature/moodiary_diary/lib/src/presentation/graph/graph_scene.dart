@@ -527,7 +527,7 @@ layoutEgoRadial(GraphScene scene) {
     }
   }
 
-  // 屏幕坐标 y 向下：-90° = 正上方。
+  // Screen y points down, so -90° is straight up.
   place(outList, 0, 65, r1);
   place(inList, 180, 65, r1);
   place(mutualList, -90, 22, r1);

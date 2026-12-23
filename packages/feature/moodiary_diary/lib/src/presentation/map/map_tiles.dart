@@ -69,8 +69,9 @@ class _OwnedTileLayerState extends State<_OwnedTileLayer> {
 
 class MapAttribution extends StatelessWidget {
   final MapTileSource source;
+  final bool overlay;
 
-  const MapAttribution({super.key, required this.source});
+  const MapAttribution({super.key, required this.source, this.overlay = true});
 
   @override
   Widget build(BuildContext context) {
@@ -78,9 +79,11 @@ class MapAttribution extends StatelessWidget {
       .osm => (_osmAttribution, 'https://www.openstreetmap.org/copyright'),
       .tianditu => (_tiandituAttribution, 'https://www.tianditu.gov.cn/'),
     };
-    return MOverlayLabel(
-      label: label,
-      onTap: () => launchUrl(Uri.parse(url), mode: .externalApplication),
+    void open() => launchUrl(Uri.parse(url), mode: .externalApplication);
+    if (overlay) return MOverlayLabel(label: label, onTap: open);
+    return MInkWell(
+      onTap: open,
+      child: Text(label, style: context.theme.typography.labelSmall.textMuted),
     );
   }
 }

@@ -58,7 +58,7 @@ final class OnnxEmbeddingBackend implements EmbeddingBackend {
   }
 }
 
-// past_key_values.* 全部必填，无缓存也要喂 [batch, 8 头, 0, 128 维] 的零长度张量。
+// Every past_key_values.* input is required; feed zero-length tensors.
 Future<void> _addEmptyPastInputs(
   Map<String, OrtValue> inputs,
   OrtSession session,

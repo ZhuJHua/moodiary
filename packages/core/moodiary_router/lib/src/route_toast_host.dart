@@ -2,10 +2,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:mui/mui.dart';
 
-/// Mounts [MToastHost] for the current route: toasts hide behind the lock
-/// screen and clear the home nav bar. The router notifies while the first
-/// frame is still building, so route changes landing mid-build are applied
-/// after that frame instead of calling setState during build.
+/// Hides toasts behind the lock screen and clears the home nav bar. Route
+/// changes landing mid-build apply after the frame.
 class RouteToastHost extends StatefulWidget {
   const RouteToastHost({
     super.key,

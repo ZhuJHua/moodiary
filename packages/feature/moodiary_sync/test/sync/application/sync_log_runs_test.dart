@@ -59,7 +59,6 @@ void main() {
     expect(run.events.last.kind, SyncEventKind.lockRelease);
     expect(run.bidirectional, isTrue);
     expect(run.directions, ['pull', 'push']);
-    expect(run.trigger, 'network');
     expect(run.outcome, SyncOutcomeKind.changed);
     expect(run.pushedCount, 1);
     expect(run.pulledCount, 0);

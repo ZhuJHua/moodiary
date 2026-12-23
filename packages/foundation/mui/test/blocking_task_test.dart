@@ -67,7 +67,6 @@ void main() {
         expect(activations, 0);
         expect(find.text('Saving'), findsOneWidget);
 
-        // done() is idempotent and restores focus and input.
         final done = task.done();
         final again = task.done();
         await tester.pumpAndSettle();

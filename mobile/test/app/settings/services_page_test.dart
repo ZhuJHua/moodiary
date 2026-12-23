@@ -35,7 +35,7 @@ void main() {
         retry: (_, _) => null,
         overrides: [embeddingModelManagerProvider.overrideWithValue(_Models())],
         child: TranslationProvider(
-          child: const MuiTestApp(home: ServicesPage()),
+          child: const MuiTestApp(home: MobileServicesPage()),
         ),
       ),
     );
@@ -81,14 +81,15 @@ void main() {
 
     await tester.tap(mapRow);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(MapTileSource.tianditu.label).last);
+    final ctx = tester.element(find.byType(MobileServicesPage));
+    await tester.tap(find.text(MapTileSource.tianditu.label(ctx)).last);
     await tester.pumpAndSettle();
     expect(MoodiaryKVs.mapTileSource.get(), MapTileSource.tianditu.name);
     expect(find.text(l10n.diary.mapTiandituKey), findsOneWidget);
 
     await tester.tap(mapRow);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(MapTileSource.osm.label).last);
+    await tester.tap(find.text(MapTileSource.osm.label(ctx)).last);
     await tester.pumpAndSettle();
     expect(MoodiaryKVs.mapTileSource.get(), MapTileSource.osm.name);
     expect(find.text(l10n.diary.mapTiandituKey), findsNothing);

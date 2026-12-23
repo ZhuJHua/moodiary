@@ -284,8 +284,8 @@ interface LocationApi {
   suspend fun isServiceEnabled(): Boolean
   fun lastKnown(): LocationFix?
   /**
-   * Returns a fresh fix, targeting 100 meters when [precise] is requested.
-   * At the deadline or once sources are exhausted, returns the best available fix.
+   * A fresh fix, or the best available one at the deadline. [precise] targets
+   * 100 meters.
    */
   suspend fun current(precise: Boolean, timeoutMillis: Long): LocationFix?
 

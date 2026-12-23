@@ -101,11 +101,11 @@ class TimeFormat {
   static String weekdayShort(DateTime time) =>
       DateFormat.E().format(time.toLocal());
 
-  // narrow 形式：zh 返回“日一二三四五六”，en 返回“S M T W T F S”
+  // Narrow weekday names, e.g. "S M T W T F S" in English.
   static String weekdayNarrow(DateTime time) =>
       DateFormat.EEEEE().format(time.toLocal());
 
-  // 初一返回月名（闰月带“闰”），其余返回日名
+  // The month name on the first lunar day, otherwise the day name.
   static String lunarDay(DateTime day) {
     final solar = SolarDay.fromYmd(day.year, day.month, day.day);
     final term = solar.getTerm().getJulianDay().getSolarDay();

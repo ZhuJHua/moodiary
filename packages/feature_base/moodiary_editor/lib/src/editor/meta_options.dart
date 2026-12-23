@@ -1,4 +1,4 @@
-part of '../moodiary_editor.dart';
+part of 'editor_widget.dart';
 
 class _PopoverLayout extends SingleChildLayoutDelegate {
   const _PopoverLayout(this.anchor, this.keyboard);

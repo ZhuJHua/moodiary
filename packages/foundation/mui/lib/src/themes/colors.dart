@@ -14,9 +14,7 @@ abstract final class MColors {
   static const white70 = Color(0xB3FFFFFF);
 }
 
-/// Premultiplied-alpha interpolation so transitions between opaque surfaces
-/// (e.g. `fillSubtle`) and translucent inks (e.g. `fill`) composite linearly
-/// without a mid-animation luminance spike or dip.
+/// Premultiplied, so opaque to translucent has no luminance spike.
 @internal
 Color lerpPremultiplied(Color a, Color b, double t) {
   if (t <= 0) return a;
@@ -206,7 +204,6 @@ class MuiColors with MuiValue {
   final Color accentBorder;
   final Color accentBorderHover;
 
-  /// Translucent fill behind selected text.
   final Color selection;
   final Color focus;
   final Color inverse;
@@ -215,10 +212,6 @@ class MuiColors with MuiValue {
   final Color shadow;
   final Color chartIncoming;
   final Color chartOutgoing;
-
-  /// Windows caption controls use the system close treatment in both themes.
-  Color get windowsCloseHover => const Color(0xFFC42B1C);
-  Color get onWindowsCloseHover => MColors.white;
 
   /// Opaque endpoints of the heatmap color scale.
   final Color chartLow;

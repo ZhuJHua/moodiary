@@ -27,8 +27,8 @@ class RotatingFileOutput extends LogOutput {
           await file.writeAsBytes(data, mode: FileMode.append, flush: true);
         })
         .catchError((Object error, StackTrace stack) {
-          // Logging must never replace the original application error with an I/O
-          // failure, and a failed write must not poison later writes.
+          // A failed write must not replace the original error or poison later
+          // ones.
           stderr.writeln('Could not write diagnostic log: $error');
         });
   }

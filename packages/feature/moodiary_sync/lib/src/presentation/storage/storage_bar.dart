@@ -166,8 +166,7 @@ class _StoragePainter extends CustomPainter {
 
 const double _kMinSegmentWidth = 8;
 
-/// 按比例分配 [room]，但非零分类至少 [minWidth] 宽，差额从较大的分类里按比例扣；
-/// 放不下所有最小宽度时平分。
+/// Splits [room] in proportion, with at least [minWidth] per nonzero kind.
 @visibleForTesting
 List<double> storageSegmentWidths(
   List<double> values,

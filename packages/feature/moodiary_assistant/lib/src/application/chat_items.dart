@@ -2,7 +2,7 @@ import 'package:moodiary_assistant/src/application/diary_citation.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_utils/moodiary_utils.dart' show uuidV7;
 
-// 磁盘上区分两种角色的字面量，别换成枚举 .name 或改大小写
+// On-disk literals; don't replace them with an enum's .name.
 const String kRoleUser = 'user';
 const String kRoleAssistant = 'assistant';
 

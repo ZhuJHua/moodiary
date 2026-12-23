@@ -158,7 +158,7 @@ pub fn probe(file_path: &str) -> Result<ImageProbe> {
     })
 }
 
-// tj3Transform 要整幅系数缓冲，64MP ≈ 192MB 瞬时峰值
+// tj3Transform peaks at about 192 MB for 64 MP.
 const BASELINE_MAX_PIXELS: u64 = 64 * 1024 * 1024;
 
 pub fn to_baseline_file(file_path: &str, output_path: &str) -> Result<()> {
@@ -435,7 +435,7 @@ fn prepare(
     let format = spec.compress_format.unwrap_or(CompressFormat::Jpeg);
     let quality = spec.quality.unwrap_or(80);
 
-    // image 0.25 的 JPEG 编码器只认 L8 与 Rgb8，其余（RGBA、16 位…）一律 Err(Unsupported)。
+    // The JPEG encoder accepts only L8 and Rgb8.
     if format == CompressFormat::Jpeg {
         src_img = match src_img {
             img @ (DynamicImage::ImageLuma8(_) | DynamicImage::ImageRgb8(_)) => img,
@@ -732,7 +732,7 @@ mod tests {
         )
         .expect("RGBA 源图应当能编码成 JPEG");
 
-        // CompressSpec 的 min_* 不是夹取而是「拉到正好」，小图会被放大
+        // CompressSpec's min_* would enlarge small images.
         let out = image::open(&dst).expect("产物应当是可解码的 JPEG");
         let (w, h) = image::GenericImageView::dimensions(&out);
         assert_eq!(w / 2, h, "宽高比应保持 2:1");

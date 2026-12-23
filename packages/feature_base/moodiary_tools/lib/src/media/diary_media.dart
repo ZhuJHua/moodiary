@@ -1,4 +1,3 @@
-/// Reads media using the app's directories.
 library;
 
 import 'dart:io';
@@ -8,7 +7,6 @@ import 'package:mime/mime.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
-/// One file saved through the app's media manager.
 class SavedDiaryMedia {
   const SavedDiaryMedia({
     required this.name,
@@ -23,7 +21,6 @@ class SavedDiaryMedia {
   final int bytes;
 }
 
-/// Presence and type of one media file a diary references.
 class DiaryMediaStat {
   const DiaryMediaStat({
     required this.mimeType,
@@ -38,7 +35,6 @@ class DiaryMediaStat {
   final bool exists;
 }
 
-/// Storage validation failure returned to the client as a tool error.
 class DiaryMediaException implements Exception {
   const DiaryMediaException(this.message);
 
@@ -63,7 +59,6 @@ Map<String, List<String>> mediaLists(Diary diary) => {
   'files': diary.fileName,
 };
 
-/// Document-derived media lists used as the read allowlist.
 extension DiaryMediaReferences on Diary {
   List<String> mediaNamesOf(MediaType kind) => switch (kind) {
     MediaType.image => imageName,
@@ -80,8 +75,7 @@ extension DiaryMediaReferences on Diary {
   }
 }
 
-/// Reads app media. [pathOf] joins a fixed kind directory and
-/// file name, allowing tests to use temporary storage.
+/// [pathOf] is replaceable so tests can use temporary storage.
 class DiaryMediaStore {
   DiaryMediaStore({String Function(String kind, String name)? pathOf})
     : _pathOf = pathOf ?? AppFiles.getRealPath;

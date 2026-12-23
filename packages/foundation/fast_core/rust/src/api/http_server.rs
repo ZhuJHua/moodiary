@@ -42,7 +42,7 @@ impl HttpServer {
     pub async fn start(
         preferred_port: u16,
         spool_dir: String,
-        // 不能叫 handler：与 FRB 生成代码里的内部调度器字段同名冲突
+        // `handler` clashes with FRB's generated dispatcher.
         on_request: impl Fn(HttpServerRequest) -> DartFnFuture<Result<HttpServerResponse>>
         + Send
         + Sync

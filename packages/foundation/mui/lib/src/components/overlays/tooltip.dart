@@ -15,8 +15,7 @@ class MTooltip extends StatefulWidget {
   final ShortcutActivator? shortcut;
   final bool excludeFromSemantics;
 
-  /// Shows the hint at the end side of [child] instead of below it, for
-  /// children stacked in a column.
+  /// Shows the hint beside [child], for children stacked in a column.
   final bool beside;
   final Widget child;
 

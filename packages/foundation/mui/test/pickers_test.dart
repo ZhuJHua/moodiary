@@ -159,7 +159,6 @@ void main() {
         await _tap(tester, 'OK');
         expect(result, DateTime(2023, 2, 28));
 
-        // In RTL, ArrowLeft advances +1 day.
         await _host(tester, (context) {
           MDatePicker.show(
             context,
@@ -197,7 +196,6 @@ void main() {
             .isTrue;
 
         expect(canConfirm(), isFalse);
-        // Pick later date (20th) then earlier date (1st) -> normalizes.
         await _tap(tester, '20');
         expect(canConfirm(), isFalse);
         await _tap(tester, '1');
@@ -209,7 +207,6 @@ void main() {
           end: DateTime(2024, 12, 20),
         ));
 
-        // Same-day range, then Clear resets.
         await _tap(tester, 'Open');
         await _tap(tester, '10');
         await _tap(tester, '10');

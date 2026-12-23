@@ -1235,15 +1235,12 @@ void main() {
       notifications.add(next);
     });
 
-    // Rescan starts: scanning transitions false -> true (notifies once).
     container.invalidate(storageReportProvider);
     await pumpEventQueue();
     expect(notifications, hasLength(1));
     expect(notifications.last.scanning, isTrue);
     expect(notifications.last.report, same(initial));
 
-    // Intermediate incomplete ticks keep the same `shown` report + scanning=true:
-    // value equality suppresses redundant notifications.
     second.add(
       StorageReport(bytes: const {}, done: const {}, area: .model, files: 1),
     );
@@ -1259,7 +1256,6 @@ void main() {
     await pumpEventQueue();
     expect(notifications, hasLength(1));
 
-    // Rescan completes: scanning transitions true -> false with new report (notifies).
     final finished = _report();
     second.add(finished);
     await pumpEventQueue();

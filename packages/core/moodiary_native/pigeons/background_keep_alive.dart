@@ -1,6 +1,6 @@
 import 'package:pigeon/pigeon.dart';
 
-// 安卓后台保活：specialUse 前台服务显示常驻通知，服务逻辑仍在 Dart 侧。
+// A specialUse foreground service; the service logic stays in Dart.
 @ConfigurePigeon(
   PigeonOptions(
     dartOut: 'lib/src/background_keep_alive.g.dart',
@@ -18,7 +18,7 @@ abstract class BackgroundKeepAliveApi {
 
   void requestExemption();
 
-  // 通知文案由 Dart l10n 传入。
+  // Notification text comes from Dart l10n.
   void setKeepAlive(
     bool enabled,
     String notificationText,
@@ -26,7 +26,7 @@ abstract class BackgroundKeepAliveApi {
     String channelName,
   );
 
-  // 系统设置里本应用的详情页
+  // This app's details page in system settings.
   void openAppSettings();
 }
 

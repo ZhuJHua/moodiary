@@ -1,4 +1,4 @@
-part of '../moodiary_editor.dart';
+part of 'editor_widget.dart';
 
 final _markdownInline = RegExp(
   r'\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`|!?\[[^\]\n]+\]\([^)\s]+\)',
@@ -66,74 +66,86 @@ extension _HostTransfer on MoodiaryEditorHost {
   Future<bool> pasteClipboard() async {
     if (readOnly) return false;
     final generation = _generation, revision = editor.revision;
+    bool stale() =>
+        _disposed ||
+        readOnly ||
+        generation != _generation ||
+        revision != editor.revision;
+    HtmlClipboardContent? content;
     try {
-      final pasteImages = _configuration.controller?.pasteImages;
-      if (pasteImages != null) return await pasteImages();
-      HtmlClipboardContent? content;
-      try {
-        content = await HtmlClipboardApi().read();
-      } on MissingPluginException {
-        /* Desktop/plain-text fallback. */
-      } on PlatformException {
-        /* Fall through to image/plain-text clipboard. */
-      }
-      if (_disposed ||
-          readOnly ||
-          generation != _generation ||
-          revision != editor.revision) {
-        return true;
-      }
-      if (content?.html?.isNotEmpty == true) {
-        await editor.pasteHtml(
-          content!.html!,
-          text: content.text,
-          onPasteText: parsePastedMarkdown,
-        );
-        return true;
-      }
-      final image = await ImageTransferApi().readClipboardImage();
-      if (_disposed ||
-          generation != _generation ||
-          revision != editor.revision) {
-        return true;
-      }
-      if (image == null) {
-        if (content?.text.isNotEmpty != true) return false;
-        await editor.paste(
-          text: content!.text,
-          onPasteText: parsePastedMarkdown,
-        );
-        return true;
-      }
-      await importImage(image);
-      return true;
+      content = await HtmlClipboardApi().read();
     } on MissingPluginException {
-      return false;
+      // The editor can still use Flutter's plain-text clipboard.
     } on PlatformException catch (error, stack) {
-      // Desktop has no mobile Pigeon implementation; retain plain-text paste.
       _log(
-        'image clipboard read failed',
+        'HTML clipboard read failed',
         error: error,
         stack: stack,
         level: 1000,
       );
-      return false;
     }
+    if (stale()) return true;
+    final richText =
+        content != null &&
+        (content.html?.isNotEmpty ?? false) &&
+        content.text.trim().isNotEmpty;
+    if (!richText) {
+      final images = await _clipboardImages();
+      if (stale()) return true;
+      if (images.isNotEmpty) {
+        for (final image in images) {
+          if (generation != _generation || !await importImage(image)) break;
+        }
+        return true;
+      }
+    }
+    if (content?.html case final html? when html.isNotEmpty) {
+      await editor.pasteHtml(
+        html,
+        text: content?.text,
+        onPasteText: parsePastedMarkdown,
+      );
+      return true;
+    }
+    if (content == null || content.text.isEmpty) return false;
+    await editor.paste(text: content.text, onPasteText: parsePastedMarkdown);
+    return true;
   }
 
-  Future<void> importImage(Object payload) async {
-    if (readOnly || _disposed) return;
+  Future<List<TransferredImage>> _clipboardImages() async {
+    try {
+      return await ImageTransferApi().readClipboardImages(null);
+    } on MissingPluginException {
+      // Fall through to HTML or plain text.
+    } on PlatformException catch (error, stack) {
+      _log(
+        'Image clipboard read failed',
+        error: error,
+        stack: stack,
+        level: 1000,
+      );
+    }
+    return const [];
+  }
+
+  Future<bool> importImage(Object payload) async {
+    if (readOnly || _disposed) return false;
     final generation = _generation, revision = editor.revision;
+    bool stale() =>
+        _disposed ||
+        readOnly ||
+        generation != _generation ||
+        revision != editor.revision;
     String? dataUri;
     var name = 'image.png';
     try {
       if (payload is TransferredImage) {
-        if (!payload.mime.startsWith('image/')) return;
+        if (!payload.mime.startsWith('image/')) return true;
         name = payload.name;
         dataUri = 'data:${payload.mime};base64,${base64Encode(payload.bytes)}';
       }
       if (payload is KeyboardInsertedContent) {
-        if (!payload.mimeType.startsWith('image/')) return;
+        if (!payload.mimeType.startsWith('image/')) return true;
         name = 'image.${payload.mimeType.split('/').last}';
         var bytes = payload.data;
         if (bytes == null &&
@@ -145,23 +157,17 @@ extension _HostTransfer on MoodiaryEditorHost {
           dataUri = 'data:${payload.mimeType};base64,${base64Encode(bytes)}';
         }
       }
-      if (dataUri == null ||
-          !dataUri.startsWith('data:image/') ||
-          _disposed ||
-          generation != _generation ||
-          revision != editor.revision) {
-        return;
-      }
+      if (stale()) return false;
+      if (dataUri == null || !dataUri.startsWith('data:image/')) return true;
       final saved = await _configuration.onSaveImage?.call(dataUri, name);
-      if (!_disposed &&
-          !readOnly &&
-          generation == _generation &&
-          revision == editor.revision &&
-          saved != null) {
+      if (stale()) return false;
+      if (saved != null) {
         await exec(EditorCommand.insertImage, {'name': saved});
       }
+      return true;
     } catch (error, stack) {
       _log('image import failed', error: error, stack: stack, level: 1000);
+      return !stale();
     }
   }
 }

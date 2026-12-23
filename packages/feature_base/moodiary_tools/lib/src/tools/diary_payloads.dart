@@ -1,5 +1,5 @@
-/// Shared diary projections. Only document media nodes produce media output;
-/// legacy bodies keep their stored text. Literal Markdown syntax is escaped.
+/// Only document media nodes produce media output; legacy bodies keep their
+/// stored text.
 library;
 
 import 'dart:convert';
@@ -20,22 +20,18 @@ final RegExp _backticks = RegExp(r'`+');
 Map<String, dynamic>? _decodeDoc(String content) =>
     TiptapContent.parse(content).document;
 
-/// Maximum characters in one tool payload.
 const int mcpResultChars = 100000;
 
 const int assistantBodyChars = 20000;
 
-/// URI prefix for diary links.
 const String diaryUriPrefix = 'moodiary://diary/';
 
 /// [uri] preserves link targets; [label] keeps only their visible text.
 enum DiaryLinkStyle { uri, label }
 
-/// The stored representation: ISO-8601 in UTC.
 String isoUtc(DateTime time) => time.toUtc().toIso8601String();
 
-/// Offset aware local time. Dart's own ISO-8601 output for a local instant omits
-/// the offset, which would make two devices' timestamps ambiguous.
+/// Dart's ISO-8601 output for a local instant omits the offset.
 String isoLocal(DateTime time) {
   final local = time.toLocal();
   final offset = local.timeZoneOffset;
@@ -80,10 +76,8 @@ String truncate(String text, [int chars = mcpResultChars]) {
   );
 }
 
-/// The plain body of [diary]: no Markdown syntax and media runs rendered as
-/// `[image: name]` placeholders. A diary mention becomes
-/// `label (moodiary://diary/<id>)` and an external link `text (href)`, so a
-/// caller reading plain text can still follow a link.
+/// Plain body: media as `[image: name]`, links as `text (href)` and mentions as
+/// `label (moodiary://diary/<id>)`.
 String diaryToText(
   Diary diary, {
   DiaryLinkStyle linkStyle = DiaryLinkStyle.uri,
@@ -94,7 +88,6 @@ String diaryToText(
 };
 
 /// Plain previews collapse whitespace and omit link targets.
-/// [renderMarkdown] keeps Markdown formatting within [excerptChars].
 String excerptOf(Diary diary, {bool renderMarkdown = false}) {
   if (renderMarkdown) return truncate(diaryToMarkdown(diary), excerptChars);
   final text = diaryToText(
@@ -104,12 +97,10 @@ String excerptOf(Diary diary, {bool renderMarkdown = false}) {
   return truncate(text.trim(), excerptChars);
 }
 
-/// `#AARRGGBB`, or `null` when the category has no colour.
 String? _colorHex(int? argb) => argb == null
     ? null
     : '#${argb.toRadixString(16).padLeft(8, '0').toUpperCase()}';
 
-/// Diary summary with a plain or Markdown excerpt.
 Map<String, dynamic> diarySummary(
   Diary diary, {
   required Map<String, Tag> tags,
@@ -130,8 +121,7 @@ Map<String, dynamic> diarySummary(
   'show': diary.show,
 };
 
-/// The tiptap body of [diary] as Markdown. Legacy diaries are not converted:
-/// a Markdown diary already holds Markdown, a rich text one only has its text.
+/// The body as Markdown. Legacy diaries return their stored text.
 String diaryToMarkdown(
   Diary diary, {
   DiaryLinkStyle linkStyle = DiaryLinkStyle.uri,
@@ -141,8 +131,7 @@ String diaryToMarkdown(
   DiaryType.richText => diaryToText(diary, linkStyle: linkStyle),
 };
 
-/// Renders editor nodes as Markdown, descending into unknown blocks to keep
-/// their text. [DiaryLinkStyle.label] omits diary link targets.
+/// Descends into unknown blocks to keep their text.
 @visibleForTesting
 String tiptapToMarkdown(
   String content, {
@@ -155,9 +144,7 @@ String tiptapToMarkdown(
   return out.toString().trim();
 }
 
-/// Plain text derivation of a Tiptap body, mirroring the stored `contentText`
-/// but keeping link targets. Anything that is not a document falls back to the
-/// text the row already carries.
+/// Mirrors the stored `contentText` but keeps link targets.
 String _tiptapToText(Diary diary, DiaryLinkStyle linkStyle) {
   final decoded = _decodeDoc(diary.content);
   if (decoded == null) return MediaMarkup.forModel(diary.contentText);
@@ -172,9 +159,8 @@ String _tiptapToText(Diary diary, DiaryLinkStyle linkStyle) {
     }
   }
 
-  // Adjacent text runs that share one link are one run: the parser splits an
-  // escaped label into several text nodes, and a target per node would repeat
-  // the URI.
+  // The parser splits an escaped label into several nodes; merge runs that
+  // share a link or the URI repeats.
   final pendingText = <String>[];
   String? pendingHref;
   void flushText() {
@@ -326,8 +312,7 @@ String? _list(
   marker: (index, _) => ordered ? '${start + index}.' : '-',
 );
 
-/// Shared renderer for bullet, ordered and task lists: a marker followed by the
-/// item body, nested blocks indented two spaces under the marker.
+/// Nested blocks are indented two spaces under the marker.
 String? _listLines(
   Object? items,
   DiaryLinkStyle style, {
@@ -356,8 +341,7 @@ String? _listLines(
   return lines.isEmpty ? null : lines.join('\n');
 }
 
-/// GFM pipe table: the first row becomes the header, its cell count fixes the
-/// `| --- |` separator, and every later row is padded to the same width.
+/// GFM table: rows are padded to the width of the first one, the header.
 String? _table(Object? rows, DiaryLinkStyle style) {
   if (rows is! List) return null;
   final rendered = <List<String>>[];
@@ -397,8 +381,7 @@ String? _table(Object? rows, DiaryLinkStyle style) {
   return out.toString();
 }
 
-/// Cell content is inline only: block structure does not exist inside a GFM
-/// cell, so every block is flattened and line breaks become spaces.
+/// GFM cells are inline only, so blocks are flattened.
 String _tableCell(Object? content, DiaryLinkStyle style) {
   if (content is! List) return '';
   final parts = <String>[];
@@ -426,9 +409,7 @@ String _inline(Object? nodes, DiaryLinkStyle style) {
   final buf = StringBuffer();
   if (nodes is! List) return '';
 
-  // The parser splits an escaped label into several text nodes; rendering each
-  // one with its own wrappers would turn one link into several. Adjacent text
-  // nodes with identical marks are therefore rendered as one run.
+  // Merge adjacent text nodes with identical marks into one run.
   final run = <Map<dynamic, dynamic>>[];
   List<dynamic>? runMarks;
   String? runSignature;
@@ -545,8 +526,7 @@ const Set<String> _markdownSyntaxChars = {
   '>',
 };
 
-/// Leaves `=` unescaped inside highlights to preserve their delimiters.
-/// Literal `==` inside a highlight cannot be represented.
+/// `=` stays unescaped in highlights; a literal `==` can't be represented.
 String _escapeMarkdown(String text, {bool highlight = false}) {
   final buf = StringBuffer();
   for (final rune in text.runes) {
@@ -559,9 +539,7 @@ String _escapeMarkdown(String text, {bool highlight = false}) {
   return buf.toString();
 }
 
-/// Escapes a paragraph line that would otherwise start a list. Heading,
-/// quote, emphasis and thematic-break markers are already escaped by
-/// [_escapeMarkdown]; `-`, `+` and `1.` only matter at the start of a line.
+/// `-`, `+` and `1.` only matter at the start of a line.
 String _escapeBlockStarts(String text) =>
     text.split('\n').map(_escapeBlockStart).join('\n');
 
@@ -573,8 +551,7 @@ String _escapeBlockStart(String line) {
       (rest.length == 1 || rest[1] == ' ')) {
     return '$lead\\$rest';
   }
-  // Three or more dashes on a line would become a thematic break; a setext
-  // heading underline with `=` is already escaped by [_escapeMarkdown].
+  // Three or more dashes would become a thematic break.
   if (rest.length >= 3 && rest.startsWith('---')) return '$lead\\$rest';
   final ordered = _orderedStart.firstMatch(rest);
   if (ordered != null) {
@@ -583,8 +560,7 @@ String _escapeBlockStart(String line) {
   return line;
 }
 
-/// Uses a fence longer than any backtick run, padding boundary backticks
-/// as CommonMark requires.
+/// The fence must be longer than any backtick run inside.
 String _codeSpan(String text) {
   var longest = 0;
   for (final match in _backticks.allMatches(text)) {

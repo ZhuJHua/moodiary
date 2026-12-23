@@ -4,12 +4,9 @@ import 'package:path/path.dart' as p;
 import 'app_files.dart';
 import 'media_type.dart';
 
-/// Protects media written by this process, including unsaved compositions.
-///
-/// Holds last for the process lifetime: there is deliberately no release. Files
-/// become eligible for unused-media cleanup after the next launch. Reserve the
-/// name before starting a write, so cleanup also protects in-flight writes.
-/// Read this registry on the main isolate; pass [snapshot] to worker isolates.
+/// Protects media written by this process, unsaved compositions included, from
+/// cleanup until the next launch. Reserve the name before writing. Main isolate
+/// only; pass [snapshot] to workers.
 class MediaHolds {
   MediaHolds._();
 

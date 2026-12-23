@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:mui/mui.dart';
 
 import '../application/reminder_service.dart';
 import '../data/reminder.dart';
@@ -23,7 +24,13 @@ enum ReminderPreset {
   };
 }
 
-String reminderDaysLabel(Translations l10n, Set<int> days) {
+List<int> reminderWeekdays(BuildContext context) {
+  final first = context.firstWeekday;
+  return List.generate(7, (i) => (first - 1 + i) % 7 + 1);
+}
+
+String reminderDaysLabel(BuildContext context, Set<int> days) {
+  final l10n = context.l10n;
   switch (ReminderPreset.of(days)) {
     case ReminderPreset.everyDay:
       return l10n.reminder.everyDay;
@@ -32,8 +39,8 @@ String reminderDaysLabel(Translations l10n, Set<int> days) {
     case ReminderPreset.weekend:
       return l10n.reminder.weekend;
     case ReminderPreset.custom:
-      final ordered = days.toList()..sort();
-      return ordered
+      return reminderWeekdays(context)
+          .where(days.contains)
           .map((day) => l10n.reminder.weekdays[day - 1])
           .join(l10n.reminder.daySeparator);
   }

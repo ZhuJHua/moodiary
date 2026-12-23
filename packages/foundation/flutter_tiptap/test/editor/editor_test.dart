@@ -1742,8 +1742,8 @@ void main() {
       expect(g.caretRect(5).top, greaterThanOrEqualTo(0));
       expect((c.state.selection, c.composing), (ts(5), marked));
 
-      // Host setSelection clears composing; a subsequent unmarked drag clears
-      // the stale _composition id so later typing does not merge undo.
+      // The drag clears the stale _composition id, so typing doesn't merge
+      // undo.
       c.setSelection(ts(1));
       await tester.pump();
       expect(c.composing, TextRange.empty);

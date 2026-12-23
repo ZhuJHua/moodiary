@@ -479,7 +479,6 @@ void main() {
         ctl.geometry.addListener(() => geometryHits += 1);
         ctl.settings.addListener(() => settingsHits += 1);
 
-        // Emit identical snapshots repeatedly.
         for (var i = 0; i < 5; i++) {
           port.ready(
             position: const Duration(seconds: 5),
@@ -491,13 +490,11 @@ void main() {
         expect(progressHits, 0);
         expect(geometryHits, 0);
 
-        // No-op settings calls should not notify.
         await ctl.setVolume(1.0);
         await ctl.setSpeed(1.0);
         await ctl.setLooping(false);
         expect(settingsHits, 0);
 
-        // Single-field changes should each notify once.
         port.ready(
           position: const Duration(seconds: 6),
           duration: const Duration(seconds: 60),

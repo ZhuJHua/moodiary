@@ -90,7 +90,6 @@ class McpServerState {
       Object.hash(status, port, failure, Object.hashAll(endpoints));
 }
 
-/// Owns the local MCP endpoint, tool catalog and bearer token.
 class McpService {
   McpService(
     this._diaries,
@@ -145,7 +144,6 @@ class McpService {
 
   bool get enabled => MoodiaryKVs.mcpEnabled.get() ?? false;
 
-  /// The port to listen on; `MoodiaryKVs.mcpPort` supplies the default.
   static int get configuredPort => MoodiaryKVs.mcpPort.get()!;
 
   /// The LAN host clients would use, whether or not the server runs.
@@ -160,10 +158,8 @@ class McpService {
 
   static bool get allowLan => MoodiaryKVs.mcpAllowLan.get() ?? false;
 
-  /// Restores the persisted switch after the first frame.
   Future<void> restore() => _lock.synchronized(_start);
 
-  /// The settings switch: persist the flag and start right away.
   Future<void> enable() => _lock.synchronized(() async {
     MoodiaryKVs.mcpEnabled.set(true);
     await _start();
@@ -174,7 +170,6 @@ class McpService {
     await _stop();
   });
 
-  /// Applies a port or LAN policy change, restarting a running server.
   Future<void> updateConfig({int? port, bool? lan}) =>
       _lock.synchronized(() async {
         final previous = _state;
@@ -276,7 +271,6 @@ class McpService {
     return token;
   }
 
-  /// Returns the stored token, generating it on first use.
   Future<String> ensureToken() => _lock.synchronized(_ensureToken);
 
   Future<String> _ensureToken() async {

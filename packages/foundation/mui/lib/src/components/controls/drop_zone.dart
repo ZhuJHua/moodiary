@@ -1,7 +1,6 @@
 import 'package:mui/mui.dart';
 
-/// A file target. Set [active] on drag enter/over and reset on leave/drop.
-/// File picking and native drag handling belong to the host.
+/// Set [active] on drag enter and reset it on leave or drop.
 class MDropZone extends StatelessWidget {
   const MDropZone({
     super.key,
@@ -13,9 +12,8 @@ class MDropZone extends StatelessWidget {
   }) : _overlay = false,
        wholeWindow = false;
 
-  /// Place in a Positioned.fill above the editor or window. The inactive
-  /// overlay is absent from hit testing and keyboard traversal. Set
-  /// [wholeWindow] to false to keep editor content visible through the tint.
+  /// Place in a Positioned.fill. Set [wholeWindow] to false to keep the content
+  /// visible through the tint.
   const MDropZone.overlay({
     super.key,
     required this.active,

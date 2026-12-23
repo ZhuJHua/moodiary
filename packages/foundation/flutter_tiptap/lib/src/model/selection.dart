@@ -1,6 +1,5 @@
 part of '../model.dart';
 
-/// A document selection whose positions can be mapped through editing steps.
 sealed class Selection {
   const Selection(this.anchor, this.head);
   final int anchor;
@@ -96,7 +95,6 @@ class TextSelection extends Selection {
   }
 }
 
-/// An insertion caret between blocks, including document and cell edges.
 class GapSelection extends Selection {
   const GapSelection(int position) : super(position, position);
   @override

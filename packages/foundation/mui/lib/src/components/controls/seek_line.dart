@@ -1,7 +1,6 @@
 import 'package:mui/mui.dart';
 
-/// A playback line that thickens while pressed and floats its time above the
-/// touch. The parent owns gestures and semantics.
+/// The parent owns gestures and semantics.
 class MSeekLine extends StatefulWidget {
   const MSeekLine({
     super.key,

@@ -48,8 +48,7 @@ extension _Handles on TiptapEditorState {
       _setState(() => _magnifier = _local(details.globalPosition));
     }
 
-    // The handles live inside the Scrollable and the long-press detector, whose
-    // drags pass their slop first; claim the pointer on down instead.
+    // Scrollable and long-press drags pass their slop first; claim on down.
     return RawGestureDetector(
       behavior: HitTestBehavior.opaque,
       gestures: {
@@ -112,9 +111,8 @@ class _HandleLayout extends SingleChildLayoutDelegate {
       const BoxConstraints.tightFor(width: 44, height: 44);
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    // This layout can precede viewport layout in a scroll frame. Project the
-    // document caret with that frame's unrestricted raw offset, not a previous
-    // widget build's scroll position (and never a clamped in-range offset).
+    // This can lay out before the viewport in a scroll frame; use that frame's
+    // raw offset, never a previous or clamped one.
     final shift = Offset(0, viewport.scrollOffset - viewport._offset.pixels);
     final rect =
         (kind == _HandleKind.caret
@@ -135,8 +133,7 @@ class _HandleLayout extends SingleChildLayoutDelegate {
   }
 
   @override
-  // Styling and document layout can change while the selection offsets stay
-  // fixed, so a rebuilt handle must refresh its geometry too.
+  // Style and layout can change while the selection offsets stay fixed.
   bool shouldRelayout(_HandleLayout old) => true;
 }
 
@@ -196,9 +193,8 @@ class _HandlePainter extends CustomPainter {
       stem != oldDelegate.stem;
 }
 
-/// Read the notifier during hit testing, before Scrollable's down handler turns
-/// a ballistic/drag activity into a hold. Rebuilding an IgnorePointer widget on
-/// that notifier would allow a pointer to slip through before the next frame.
+/// Read during hit testing: an IgnorePointer rebuild would let a pointer slip
+/// through before the next frame.
 class _IgnoreScrollInput extends SingleChildRenderObjectWidget {
   const _IgnoreScrollInput({required this.blocked, required super.child});
   final bool Function() blocked;

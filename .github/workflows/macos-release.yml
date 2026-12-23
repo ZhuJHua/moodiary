@@ -1,0 +1,108 @@
+name: macOS Release
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit SHA or tag to build'
+        required: false
+        type: string
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Source branch, tag, or commit SHA (defaults to develop)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# Builds, signs and notarizes only: nothing is uploaded to App Store Connect.
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      LC_ALL: en_US.UTF-8
+      LANG: en_US.UTF-8
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Read Flutter Version
+        run: echo "flutter-version=$(jq -r '.flutter' .fvmrc)" >> "$GITHUB_ENV"
+
+      - name: Set Up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.flutter-version }}
+
+      - name: Set Up Rust
+        working-directory: packages/foundation/fast_image/rust
+        run: rustup show active-toolchain
+
+      - name: Install cargo-about
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.2
+
+      - name: Install Dependencies
+        working-directory: desktop
+        run: flutter pub get --enforce-lockfile
+
+      - name: Set Up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          working-directory: desktop
+          bundler-cache: true
+
+      - name: Build, Sign and Notarize
+        working-directory: desktop
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DEVELOPER_ID_CERT_P12: ${{ secrets.DEVELOPER_ID_CERT_P12 }}
+          DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_CERT_PASSWORD }}
+          IOS_DIST_CERT_P12: ${{ secrets.IOS_DIST_CERT_P12 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          MAC_INSTALLER_CERT_P12: ${{ secrets.MAC_INSTALLER_CERT_P12 }}
+          MAC_INSTALLER_CERT_PASSWORD: ${{ secrets.MAC_INSTALLER_CERT_PASSWORD }}
+        run: |
+          for key in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 \
+            DEVELOPER_ID_CERT_P12 DEVELOPER_ID_CERT_PASSWORD \
+            IOS_DIST_CERT_P12 IOS_DIST_CERT_PASSWORD \
+            MAC_INSTALLER_CERT_P12 MAC_INSTALLER_CERT_PASSWORD; do
+            if [ -z "${!key}" ]; then
+              echo "macOS release signing secret $key is required." >&2
+              exit 1
+            fi
+          done
+          bundle exec fastlane release
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: desktop/build/macos/release/*.dmg
+          if-no-files-found: error
+
+      - name: Upload App Store Package
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-app-store-pkg
+          path: desktop/build/macos/release/*.pkg
+          if-no-files-found: error
+
+      - name: Upload Debug Symbols
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-debug-symbols
+          path: |
+            desktop/build/macos/Moodiary.xcarchive/dSYMs/
+            desktop/build/macos/split-debug-info/
+          if-no-files-found: warn

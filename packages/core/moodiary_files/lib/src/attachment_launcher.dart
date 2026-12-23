@@ -42,12 +42,15 @@ abstract final class AttachmentLauncher {
     }
   }
 
-  static Future<bool> openPath(String path, {String? mime}) async {
+  static Future<bool> openPath(
+    String path, {
+    String? mime,
+    bool Function()? canDeliver,
+  }) async {
     try {
-      final result = await OpenFile.open(
-        path,
-        type: mime ?? await _mimeForPath(path),
-      );
+      final type = mime ?? await _mimeForPath(path);
+      if (canDeliver?.call() == false) return false;
+      final result = await OpenFile.open(path, type: type);
       return result.type == .done;
     } catch (_) {
       return false;

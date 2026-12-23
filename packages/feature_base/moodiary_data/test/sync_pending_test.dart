@@ -29,13 +29,11 @@ void main() {
         ),
       );
 
-      // No-op when absent
       final countBefore = states.length;
       notifier.completeDiary('missing');
       notifier.completeCategory('missing');
       expect(states.length, countBefore);
 
-      // Removes diary from both new and update sets without altering categories
       notifier.completeDiary('d2');
       expect(
         container.read(syncPendingStateProvider),
@@ -47,7 +45,6 @@ void main() {
         ),
       );
 
-      // Removes category without altering diaries
       notifier.completeCategory('c1');
       expect(
         container.read(syncPendingStateProvider),

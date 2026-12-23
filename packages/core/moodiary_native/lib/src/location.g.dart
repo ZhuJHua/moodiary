@@ -258,8 +258,8 @@ class LocationApi {
     return pigeonVar_replyValue as LocationFix?;
   }
 
-  /// Returns a fresh fix, targeting 100 meters when [precise] is requested.
-  /// At the deadline or once sources are exhausted, returns the best available fix.
+  /// A fresh fix, or the best available one at the deadline. [precise] targets
+  /// 100 meters.
   Future<LocationFix?> current(bool precise, int timeoutMillis) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.moodiary_native.LocationApi.current$pigeonVar_messageChannelSuffix';

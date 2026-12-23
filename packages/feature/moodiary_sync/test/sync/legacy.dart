@@ -51,7 +51,7 @@ class SyncKeyfile {
     if (m is! int || t is! int || p is! int) {
       throw SyncException(l10n.sync.errKeyfileKdfMissing);
     }
-    // keys.json 为不可信输入，需限制 KDF 参数范围防止 OOM
+    // Untrusted input: bound the KDF parameters.
     if (m < 8 * p || m > 256 * 1024 || t < 1 || t > 16 || p < 1 || p > 8) {
       throw SyncException(l10n.sync.errKeyfileKdfRange);
     }
@@ -203,8 +203,7 @@ class SyncManifest {
   };
 }
 
-// Precomputed by the v2.10.1 aes.rs Argon2id and AES-GCM routines.
-// The Flutter suite uses the exact wire bytes without loading native libraries.
+// Precomputed V1 bytes, so the suite needs no native library.
 final keyBytes = base64Decode(
   'eyJ2ZXJzaW9uIjoxLCJrZGYiOnsiYWxnIjoiYXJnb24yaWQiLCJtS2lCIjo2NTUzNiwidCI6MywicCI6NH0sInNhbHQiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3PT0iLCJ3cmFwcGVkIjoiUTdTYzUzaWd1RUZJTndybWorSHBTYnlDVS9BM1JxS1VJUDdsemdJU3VUeUVpOEl2ODcxS2NoR1FqQXdEa1lnOGtnZ1dyL1lsUXpveWhVeEwifQ==',
 );
