@@ -64,7 +64,7 @@ class AssetThumbImage extends ImageProvider<AssetThumbImage> {
     completer.addOnLastListenerRemovedCallback(() {
       if (settled) return;
       unawaited(cancelToken.cancelRequest());
-      // 撤掉的那次不能留在缓存里当「失败」，否则滚回来还是空的。
+      // A cancelled load cached as a failure would leave the tile empty.
       PaintingBinding.instance.imageCache.evict(key);
     });
     return completer;
@@ -88,7 +88,7 @@ class AssetThumbImage extends ImageProvider<AssetThumbImage> {
     return decode(await ui.ImmutableBuffer.fromUint8List(data));
   }
 
-  // 按 id 比较，不用 AssetEntity==（它把 isFavorite/isTrashed 也计入，收藏一下就会整条缓存 miss）
+  // AssetEntity== includes isFavorite, so favoriting would miss the cache.
   @override
   bool operator ==(Object other) =>
       other is AssetThumbImage &&

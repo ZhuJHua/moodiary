@@ -63,6 +63,9 @@ void main() {
       container.read(legacyDataExporterProvider),
       isA<SyncLegacyDataExporter>(),
     );
-    expect(container.read(diaryShareHandlerProvider), showDiaryShareSheet);
+    expect(
+      container.read(diaryShareHandlerProvider),
+      showMobileDiaryShareSheet,
+    );
   });
 }

@@ -10,8 +10,7 @@ typedef _Delegate =
       DefaultAssetPickerProvider
     >;
 
-/// The stock preview with mui controls, because the stock ones draw fixed or
-/// page text colors on the accent.
+/// The stock controls draw fixed or page text colors on the accent.
 class MoodiaryPickerViewerDelegate extends _Delegate {
   MoodiaryPickerViewerDelegate({
     required super.currentIndex,
@@ -29,7 +28,6 @@ class MoodiaryPickerViewerDelegate extends _Delegate {
     super.enableLivePhoto,
   });
 
-  /// Swaps the delegate of the viewer built by the stock `viewAsset`.
   static Widget wrap(Widget viewer) {
     if (viewer
         is! AssetPickerViewer<

@@ -69,7 +69,7 @@ void main() {
         ),
         moodiaryRoute(
           path: AccentRoute.path,
-          builder: (_, _) => const AccentPage(),
+          builder: (_, _) => const MobileAccentPage(),
         ),
       ],
     );
@@ -125,7 +125,7 @@ void main() {
 
     await tester.tap(find.text(l10n.app.accentTitle));
     await tester.pumpAndSettle();
-    expect(find.byType(AccentPage), findsOneWidget);
+    expect(find.byType(MobileAccentPage), findsOneWidget);
 
     Finder swatch(String label) => find.descendant(
       of: find.byType(MSwatchGrid),
@@ -136,19 +136,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.writes, [(MoodiaryKVs.themeAccent.name, 'jade')]);
     expect(
-      tester.element(find.byType(AccentPage)).theme.colors.accent,
+      tester.element(find.byType(MobileAccentPage)).theme.colors.accent,
       MuiAccent.jade.swatch,
     );
 
-    // Re-tapping the active swatch does not write again.
     await tester.tap(swatch(l10n.app.accentJade));
     await tester.pumpAndSettle();
     expect(store.writes, [(MoodiaryKVs.themeAccent.name, 'jade')]);
 
-    // Preview toggle flips only the preview card, not the page brightness.
     await tester.tap(find.text(l10n.app.accentPreviewDark));
     await tester.pumpAndSettle();
-    expect(tester.element(find.byType(AccentPage)).theme.isDark, isFalse);
+    expect(tester.element(find.byType(MobileAccentPage)).theme.isDark, isFalse);
     expect(find.text(l10n.app.accentPreviewLight), findsOneWidget);
 
     await tester.binding.handlePopRoute();

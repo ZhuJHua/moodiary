@@ -115,13 +115,13 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
     return AnimatedSwitcher(
       duration: context.theme.motion.fast,
       child: switch (ViewModeType.getType(mode)) {
-        .timeline => DiaryTimelineView(
+        .timeline => MobileDiaryTimelineView(
           filter: filter,
           onRefresh: onRefresh,
           refreshEnabled: enabled,
           refreshLabels: labels,
         ),
-        .feed => DiaryFeedView(
+        .feed => MobileDiaryFeedView(
           filter: filter,
           onRefresh: onRefresh,
           refreshEnabled: enabled,
@@ -219,7 +219,7 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
               .timeline => LucideIcons.gitCommitVertical,
               .feed => LucideIcons.layoutList,
             }),
-            onPressed: () => ViewModeSheet.show(buttonContext),
+            onPressed: () => MobileViewModeSheet.show(buttonContext),
           ),
         ),
       ],
@@ -256,29 +256,12 @@ class _DiaryHomePageState extends ConsumerState<DiaryHomePage> {
       toast.info(message: l10n.app.homeNothingToDelete);
       return;
     }
-    MSnackbar.show(
+    showRecycleResult(
       context,
-      message: l10n.app.homeMovedToRecycle(count: moved.length),
-      icon: LucideIcons.trash2,
-      action: MSnackbarAction(
-        label: context.l10n.common.undo,
-        onPressed: () async {
-          final result = await restoreDiariesByIds(repository, moved);
-          if (result.failed == 0 &&
-              (result.restored > 0 || result.alreadyVisible > 0)) {
-            toast.success(message: l10n.diary.recycleRestored);
-          } else if (result.restored > 0) {
-            toast.error(
-              message: l10n.diary.recycleRestorePartial(
-                restored: result.restored,
-                failed: result.failed,
-              ),
-            );
-          } else {
-            toast.error(message: l10n.diary.recycleRestoreFailed);
-          }
-        },
-      ),
+      repository,
+      moved,
+      ids.length,
+      context.l10n.common.undo,
     );
   }
 

@@ -9,7 +9,7 @@ import 'package:moodiary_sync/moodiary_sync.dart';
 List<RouteBase> settingRoutes() => [
   moodiaryRoute(
     path: StorageRoute.path,
-    builder: (_, _) => const StoragePage(),
+    builder: (_, _) => const MobileStoragePage(),
   ),
   moodiaryRoute(
     path: SettingRoute.path,
@@ -17,17 +17,23 @@ List<RouteBase> settingRoutes() => [
   ),
   moodiaryRoute(
     path: DiarySettingRoute.path,
-    builder: (_, _) => const DiarySettingPage(),
+    builder: (_, _) => const MobileDiarySettingPage(),
   ),
-  moodiaryRoute(path: FontRoute.path, builder: (_, _) => const FontPage()),
-  moodiaryRoute(path: AccentRoute.path, builder: (_, _) => const AccentPage()),
+  moodiaryRoute(
+    path: FontRoute.path,
+    builder: (_, _) => const MobileFontPage(),
+  ),
+  moodiaryRoute(
+    path: AccentRoute.path,
+    builder: (_, _) => const MobileAccentPage(),
+  ),
   moodiaryRoute(
     path: ServicesRoute.path,
-    builder: (_, _) => const ServicesPage(),
+    builder: (_, _) => const MobileServicesPage(),
   ),
   moodiaryRoute(path: AboutRoute.path, builder: (_, _) => const AboutPage()),
   moodiaryRoute(
     path: LicensesRoute.path,
-    builder: (_, state) => LicenseListPage.fromRoute(state),
+    builder: (_, state) => MobileLicenseListPage.fromRoute(state),
   ),
 ];

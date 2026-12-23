@@ -42,5 +42,5 @@ List<Override> buildMobilePortOverrides() => [
       cache: PlatformService.get().applicationCacheDirectory,
     ),
   ),
-  diaryShareHandlerProvider.overrideWithValue(showDiaryShareSheet),
+  diaryShareHandlerProvider.overrideWithValue(showMobileDiaryShareSheet),
 ];

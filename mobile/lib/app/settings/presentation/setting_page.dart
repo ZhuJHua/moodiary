@@ -217,7 +217,7 @@ class _PrivacySection extends ConsumerWidget {
     return MSliverSettingGroup(
       title: context.l10n.app.sectionPrivacy,
       children: [
-        const AppLockTile(),
+        const MobileAppLockTile(),
         MListTile.switchTile(
           title: context.l10n.app.backgroundPrivacy,
           subtitle: context.l10n.app.backgroundPrivacySubtitle,

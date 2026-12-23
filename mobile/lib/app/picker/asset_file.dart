@@ -5,7 +5,8 @@ import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_utils/moodiary_utils.dart' show uuidV7;
 import 'package:photo_manager/photo_manager.dart';
 
-// 缓存文件命名 picked-<uuid>.<ext>：不以 image-/video- 开头，避免被 MediaManager 当作已落库、或被存储扫描当作孤儿清理
+// Without an image-/video- prefix, MediaManager and the storage scan leave
+// these cache files alone.
 Future<List<XFile>> assetsToFiles(List<AssetEntity> assets) async {
   final files = await Future.wait(assets.map(assetToFile));
   return files.whereType<XFile>().toList();
@@ -25,14 +26,14 @@ Future<XFile?> assetToFile(AssetEntity asset) async {
   }
 }
 
-// iOS 同步 mimeType 恒为 null，异步版才有值
+// The synchronous mimeType is always null on iOS.
 Future<bool> _isHeif(AssetEntity asset) async {
   final mime = asset.mimeType ?? await asset.mimeTypeAsync;
   return mime == 'image/heic' || mime == 'image/heif';
 }
 
 Future<XFile?> _heifToJpeg(AssetEntity asset) async {
-  // ThumbnailSize(0, 0) 在原生侧行为不确定，宽高取不到就回落原图路径。
+  // ThumbnailSize(0, 0) is undefined natively; use the original file.
   if (asset.width <= 0 || asset.height <= 0) return null;
   try {
     final handler = await _cloudHandlerFor(asset);
@@ -56,7 +57,7 @@ Future<File?> _originFile(AssetEntity asset) async {
   return asset.loadFile(isOrigin: true, progressHandler: handler);
 }
 
-// PMProgressHandler 每 new 一个就永久占一条 MethodChannel，没有回收路径，只在确实不在本地时才建
+// Each PMProgressHandler holds a MethodChannel forever.
 Future<PMProgressHandler?> _cloudHandlerFor(AssetEntity asset) async {
   if (!Platform.isIOS && !Platform.isMacOS) return null;
   try {
