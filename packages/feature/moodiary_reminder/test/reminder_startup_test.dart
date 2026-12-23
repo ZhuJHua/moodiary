@@ -18,8 +18,8 @@ class _Reminders extends Fake implements ReminderService {
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('desktop boot and reset skip the mobile notification API', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+  test('unsupported platforms skip native reminders', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final container = ProviderContainer.test(retry: (_, _) => null);
     final ref = container.read(Provider<Ref>((ref) => ref));
@@ -28,35 +28,52 @@ void main() {
     expect(ref.read(reminderServiceProvider.exists), isFalse);
   });
 
-  test('reminder initialization failure does not block startup', () async {
-    final reminders = _Reminders();
-    final container = ProviderContainer.test(
-      retry: (_, _) => null,
-      overrides: [reminderServiceProvider.overrideWithValue(reminders)],
-    );
-    final ref = container.read(Provider<Ref>((ref) => ref));
-    await reminderStartupContribution.onDataStart!(ref);
-    expect(reminders.calls, 1);
-  });
+  for (final platform in [
+    TargetPlatform.android,
+    TargetPlatform.iOS,
+    TargetPlatform.macOS,
+  ]) {
+    group(platform.name, () {
+      setUp(() {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      });
+      test('reminder initialization failure does not block startup', () async {
+        final reminders = _Reminders();
+        final container = ProviderContainer.test(
+          retry: (_, _) => null,
+          overrides: [reminderServiceProvider.overrideWithValue(reminders)],
+        );
+        final ref = container.read(Provider<Ref>((ref) => ref));
+        await reminderStartupContribution.onDataStart!(ref);
+        expect(reminders.calls, 1);
+      });
 
-  test('reset cancels native reminders without starting the service', () async {
-    const channel = BasicMessageChannel<Object?>(
-      'dev.flutter.pigeon.moodiary_native.ReminderNotificationsApi.clear',
-      ReminderNotificationsApi.pigeonChannelCodec,
-    );
-    final messenger = binding.defaultBinaryMessenger;
-    var calls = 0;
-    messenger.setMockDecodedMessageHandler(channel, (_) async {
-      calls++;
-      return [null];
+      test(
+        'reset cancels native reminders without starting the service',
+        () async {
+          const channel = BasicMessageChannel<Object?>(
+            'dev.flutter.pigeon.moodiary_native.ReminderNotificationsApi.clear',
+            ReminderNotificationsApi.pigeonChannelCodec,
+          );
+          final messenger = binding.defaultBinaryMessenger;
+          var calls = 0;
+          messenger.setMockDecodedMessageHandler(channel, (_) async {
+            calls++;
+            return [null];
+          });
+          addTearDown(
+            () => messenger.setMockDecodedMessageHandler(channel, null),
+          );
+          final container = ProviderContainer.test(retry: (_, _) => null);
+          final ref = container.read(Provider<Ref>((ref) => ref));
+          final reset = reminderStartupContribution.onReset!;
+          expect(reset.name, 'reminders.cancel');
+          await reset.run(ref);
+          expect(calls, 1);
+          expect(ref.read(reminderServiceProvider.exists), isFalse);
+        },
+      );
     });
-    addTearDown(() => messenger.setMockDecodedMessageHandler(channel, null));
-    final container = ProviderContainer.test(retry: (_, _) => null);
-    final ref = container.read(Provider<Ref>((ref) => ref));
-    final reset = reminderStartupContribution.onReset!;
-    expect(reset.name, 'reminders.cancel');
-    await reset.run(ref);
-    expect(calls, 1);
-    expect(ref.read(reminderServiceProvider.exists), isFalse);
-  });
+  }
 }

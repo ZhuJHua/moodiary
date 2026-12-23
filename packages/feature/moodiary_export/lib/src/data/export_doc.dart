@@ -1,5 +1,7 @@
 import 'package:fast_press/fast_press.dart';
+import 'package:flutter/foundation.dart' show internal, visibleForTesting;
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
 export 'package:fast_press/fast_press.dart'
@@ -52,10 +54,11 @@ class ExportDoc {
   IrDoc toIr(String displayTime) {
     final w = weather;
     final p = place;
+    final weatherLabel = w == null ? '' : formatExportWeather(w);
     return IrDoc(
       id: id,
       time: displayTime,
-      weather: w == null ? const [] : [w.icon, w.temp ?? '', w.text],
+      weather: weatherLabel.isEmpty ? const [] : [weatherLabel],
       position: p == null
           ? const []
           : [p.latitude.toString(), p.longitude.toString(), p.name],
@@ -66,6 +69,21 @@ class ExportDoc {
   }
 }
 
+@internal
+String formatExportWeather(DiaryWeather w) {
+  final text = w.text.trim();
+  final name = text.isNotEmpty
+      ? text
+      : ManualWeather.fromCode(w.icon)?.labelOf(l10n) ?? '';
+  final temp = w.temp?.trim() ?? '';
+  if (temp.isEmpty) return name;
+  final formattedTemp = temp.endsWith('°') || temp.endsWith('C')
+      ? temp
+      : '$temp°C';
+  return name.isEmpty ? formattedTemp : '$name $formattedTemp';
+}
+
+@visibleForTesting
 List<IrCodeToken> highlightCodeTokens(String? language, String text) {
   final resolved = resolveCodeLanguage(language);
   if (resolved == null || text.isEmpty) return const [];

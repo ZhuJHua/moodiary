@@ -877,7 +877,8 @@ class IncrementalSyncEngine {
       }
 
       final remotePath = SyncKeys.mediaObjectPath(type, filename);
-      // stat 失败照常上传：无 ListBucket 权限的 S3 回 403、反代回 405/429，都不是 404
+      // Upload anyway: without ListBucket S3 returns 403, some proxies 405 or
+      // 429.
       String? remoteModified;
       try {
         remoteModified = _distrustRemoteMedia || (await _cipher()).encrypted

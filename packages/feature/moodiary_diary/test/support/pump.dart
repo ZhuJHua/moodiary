@@ -17,6 +17,8 @@ Widget muiTestApp(
   Widget child, {
   List<Override> overrides = const [],
   Locale locale = const Locale('zh'),
+  MuiDensity density = const MuiDensity.touch(),
+  Brightness brightness = Brightness.light,
   bool wrapScaffold = true,
   MSidePanel? startPanel,
   Key? scaffoldKey,
@@ -29,6 +31,8 @@ Widget muiTestApp(
     child: TranslationProvider(
       child: MuiTestApp(
         locale: locale,
+        density: density,
+        brightness: brightness,
         navigatorKey: navigatorKey,
         builder: (context, child) {
           final host = MToastHost(navigatorKey: navigatorKey, child: child!);

@@ -17,6 +17,7 @@ class AssistantChatController extends ChangeNotifier {
   final ValueNotifier<AssistantTurn?> streaming = ValueNotifier(null);
 
   String? sessionId;
+  int _loadRevision = 0;
 
   int get tailRevision => _tailRevision;
   int _tailRevision = 0;
@@ -48,6 +49,7 @@ class AssistantChatController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _loadRevision++;
     streaming.dispose();
     super.dispose();
   }
@@ -116,8 +118,10 @@ class AssistantChatController extends ChangeNotifier {
   }
 
   Future<void> loadSession(String id) async {
+    final revision = ++_loadRevision;
     sessionId = id;
     final stored = await _repo.getMessages(id);
+    if (revision != _loadRevision || sessionId != id) return;
     setAll([for (final m in stored) AssistantTurn.fromRecord(m)]);
   }
 

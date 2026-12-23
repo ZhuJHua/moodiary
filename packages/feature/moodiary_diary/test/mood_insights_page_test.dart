@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
+import 'package:moodiary_diary/src/presentation/mood_insights/desktop_mood_insights_page.dart';
+import 'package:moodiary_diary/src/presentation/mood_insights/mobile_mood_insights_page.dart';
 import 'package:moodiary_diary/src/presentation/mood_insights/mood_calendar.dart';
-import 'package:moodiary_diary/src/presentation/mood_insights/mood_insights_page.dart';
 import 'package:moodiary_diary/src/presentation/mood_insights/mood_patterns.dart';
+import 'package:moodiary_diary/src/presentation/mood_insights/mood_period_controller.dart';
 import 'package:moodiary_diary/src/presentation/mood_insights/mood_period_header.dart';
 import 'package:moodiary_diary/src/presentation/mood_insights/mood_period_picker.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_entry_tile.dart';
@@ -15,7 +18,6 @@ import 'package:moodiary_diary/src/presentation/widget/today_glyph.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
-
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import 'support/pump.dart';
@@ -48,7 +50,7 @@ Future<void> _tapEdgeDay(WidgetTester tester, {bool first = false}) async {
         find.descendant(of: map, matching: find.byType(Scrollable)),
       )
       .position;
-  scroll.jumpTo(first ? scroll.minScrollExtent : scroll.maxScrollExtent);
+  scroll.jumpTo(first ? scroll.maxScrollExtent : scroll.minScrollExtent);
   await tester.pumpAndSettle();
   final day = first ? heatmap.startDate! : heatmap.endDate;
   final rect = tester.getRect(_grid);
@@ -56,7 +58,7 @@ Future<void> _tapEdgeDay(WidgetTester tester, {bool first = false}) async {
   await tester.tapAt(
     Offset(
       first ? rect.left + slot / 2 : rect.right - slot / 2,
-      rect.top + (day.weekday % 7 + .5) * slot,
+      rect.top + (tester.element(map).weekdayOffset(day) + .5) * slot,
     ),
   );
 }
@@ -90,6 +92,9 @@ class _Diaries implements DiaryRepository {
   Completer<List<Diary>>? pending;
   List<Diary> rows = [];
   @override
+  Future<List<Diary>> getDiariesByIds(List<String> ids) async =>
+      rows.where((d) => ids.contains(d.id)).toList();
+  @override
   Future<List<Diary>> getDiariesByDateRange(
     DateTime start,
     DateTime end, {
@@ -105,6 +110,34 @@ Diary _textDiary(String text) => Diary.empty(type: .tiptap)
     .copyWith(content: TiptapContent.wrapPlainText(text), contentText: text);
 
 void main() {
+  _testWidgets(
+    'diary changes refresh the current period once and stop after disposal',
+    (tester) async {
+      final events = StreamController<DiaryEvent>.broadcast();
+      final repo = _Repository();
+      final period = MoodPeriodController(repo, events.stream, DateTime.monday);
+      expect((await period.future).scope, MoodInsightsScope.month);
+      events.add(const DiaryEvent.deleted('one'));
+      await tester.pump(const Duration(milliseconds: 100));
+      period.jump(DateTime(2025), .year);
+      events.add(const DiaryEvent.deleted('two'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(repo.queries, hasLength(2));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(repo.queries, hasLength(3));
+      expect(repo.queries.last, repo.queries[1]);
+      expect((await period.future).scope, MoodInsightsScope.year);
+      events.add(const DiaryEvent.deleted('three'));
+      await tester.pump();
+      period.dispose();
+      expect(events.hasListener, isFalse);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(repo.queries, hasLength(3));
+      await events.close();
+    },
+  );
+
   setUpAll(() async {
     setupPluralResolvers();
     // Load deferred translations outside the widget tests' fake async clock.
@@ -122,6 +155,82 @@ void main() {
       diaryRepositoryProvider.overrideWithValue(diaries),
     ];
   });
+
+  for (final narrow in [false, true]) {
+    _testWidgets(
+      'desktop filters hydrated entries and drills into days and periods (narrow: $narrow)',
+      (tester) async {
+        if (narrow) {
+          await LocaleSettings.setLocale(AppLocale.en);
+          addTearDown(() => LocaleSettings.setLocale(AppLocale.zh));
+        }
+        tester.view.physicalSize = narrow
+            ? const Size(810, 560)
+            : const Size(1200, 860);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final today = moodDayKey(clock.now());
+        repository.rows = [
+          MoodInsightEntry(id: 'a', time: today, mood: .great),
+          MoodInsightEntry(
+            id: 'b',
+            time: moodDayOffset(today, -1),
+            mood: .okay,
+          ),
+        ];
+        diaries.rows = [
+          _textDiary('First').copyWith(id: 'a'),
+          _textDiary('Second').copyWith(id: 'b'),
+        ];
+        String? opened;
+        DateTime? calendar;
+        await tester.pumpWidget(
+          muiTestApp(
+            DesktopMoodInsightsPage(
+              details: true,
+              showDetails: () {},
+              calendar: (date) => calendar = date,
+              create: (_) {},
+              onOpenDiary: (id) => opened = id,
+            ),
+            overrides: overrides,
+            density: const MuiDensity.pointer(),
+            brightness: narrow ? .light : .dark,
+            locale: narrow ? const Locale('en') : const Locale('zh'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Second'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey(DiaryMood.great)));
+        await tester.pumpAndSettle();
+        expect(find.text('Second'), findsNothing);
+        await tester.tap(find.text('First'));
+        expect(opened, 'a');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('Second'), findsOneWidget);
+        await tester.tap(find.text(l10n.insights.week));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey(today)));
+        await tester.pumpAndSettle();
+        expect(find.text('Second'), findsNothing);
+        await tester.tap(find.text(l10n.insights.inCalendar));
+        expect(calendar, today);
+        await tester.tap(find.text(l10n.insights.year));
+        await tester.pumpAndSettle();
+        expect(find.byType(MHeatmap), findsOneWidget);
+        await tester.tap(find.byTooltip(l10n.insights.previousPeriod));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.insights.empty), findsOneWidget);
+        await tester.tap(find.byIcon(LucideIcons.chevronDown).first);
+        await tester.pumpAndSettle();
+        expect(find.byType(MoodPeriodPicker), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+      },
+    );
+  }
 
   Future<void> openPage(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -142,7 +251,7 @@ void main() {
     ];
     await tester.pumpWidget(
       muiTestApp(
-        const MoodInsightsPage(),
+        const MobileMoodInsightsPage(),
         wrapScaffold: false,
         overrides: overrides,
       ),
@@ -176,7 +285,7 @@ void main() {
                 data: theme,
                 child: MoodPaletteScope(
                   palette: palette,
-                  child: const MoodInsightsPage(),
+                  child: const MobileMoodInsightsPage(),
                 ),
               ),
               wrapScaffold: false,
@@ -414,7 +523,7 @@ void main() {
       addTearDown(() => LocaleSettings.setLocale(AppLocale.zh));
       await tester.pumpWidget(
         muiTestApp(
-          const MoodInsightsPage(),
+          const MobileMoodInsightsPage(),
           wrapScaffold: false,
           locale: locale.flutterLocale,
           overrides: overrides,
@@ -477,7 +586,10 @@ void main() {
         final heatmap = tester.widget<MHeatmap>(map);
         expect(heatmap.startDate, start);
         expect(heatmap.endDate, end);
-        expect(heatmap.weeks, (start.weekday % 7 + count - 1) ~/ 7 + 1);
+        expect(
+          tester.getSize(_grid).width / (tester.getSize(_grid).height / 7),
+          ((start.weekday - DateTime.monday) % 7 + count - 1) ~/ 7 + 1,
+        );
         expect(heatmap.selected, recorded);
         expect(heatmap.emptyCell, MHeatmapEmptyCell.dashed);
         expect(
@@ -521,7 +633,7 @@ void main() {
     repository.rows = [MoodInsightEntry(id: 'today', time: today, mood: .good)];
     await tester.pumpWidget(
       muiTestApp(
-        const MoodInsightsPage(),
+        const MobileMoodInsightsPage(),
         wrapScaffold: false,
         overrides: overrides,
       ),
@@ -588,7 +700,10 @@ void main() {
       await tester.tap(choice);
       await tester.pumpAndSettle();
       expect(find.byType(MSheetScaffold<DateTime>), findsNothing);
-      expect(repository.queries.last.end, moodPeriodBounds(target, scope).end);
+      expect(
+        repository.queries.last.end,
+        moodPeriodBounds(target, scope, DateTime.monday).end,
+      );
       if (scope != .week) {
         expect(
           tester.widget<MoodCalendar>(find.byType(MoodCalendar)).start,
@@ -621,7 +736,7 @@ void main() {
       }
       await openPicker(tester);
       final today = moodDayKey(clock.now());
-      final selected = moodPeriodBounds(today, scope).start;
+      final selected = moodPeriodBounds(today, scope, DateTime.monday).start;
       final selectedCell = cell(selected);
       final colorScheme = tester.element(selectedCell).theme.colors;
       final selectedLabel = tester.widget<Text>(
@@ -646,12 +761,12 @@ void main() {
     await tester.pumpAndSettle();
     await openPicker(tester);
     final today = moodDayKey(clock.now());
-    final selectedWeek = moodPeriodBounds(today, .week).start;
+    final selectedWeek = moodPeriodBounds(today, .week, DateTime.monday).start;
     Finder dayCell(DateTime day) =>
         find.byKey(ValueKey('week-day-${day.year}-${day.month}-${day.day}'));
     final colorScheme = tester.element(dayCell(today)).theme.colors;
     final month = DateTime(today.year, today.month);
-    final firstWeek = moodPeriodBounds(month, .week).start;
+    final firstWeek = moodPeriodBounds(month, .week, DateTime.monday).start;
     final end = DateTime(today.year, today.month + 1);
     for (
       var week = firstWeek;
@@ -730,7 +845,7 @@ void main() {
     ];
     await tester.pumpWidget(
       muiTestApp(
-        const MoodInsightsPage(),
+        const MobileMoodInsightsPage(),
         wrapScaffold: false,
         overrides: overrides,
       ),
@@ -765,7 +880,7 @@ void main() {
     ];
     await tester.pumpWidget(
       muiTestApp(
-        const MoodInsightsPage(),
+        const MobileMoodInsightsPage(),
         wrapScaffold: false,
         overrides: overrides,
       ),
@@ -795,6 +910,7 @@ void main() {
       final week = moodPeriodBounds(
         DateTime(today.year, today.month),
         .week,
+        DateTime.monday,
       ).start;
       final day = moodDayOffset(week, column);
       final row = find.byKey(
@@ -821,7 +937,7 @@ void main() {
       await tester.pumpAndSettle();
       await openPicker(tester);
       final today = moodDayKey(clock.now());
-      final week = moodPeriodBounds(today, .week).start;
+      final week = moodPeriodBounds(today, .week, DateTime.monday).start;
       final row = find.byKey(
         ValueKey('week-row-${week.year}-${week.month}-${week.day}'),
       );
@@ -866,7 +982,11 @@ void main() {
     try {
       final today = moodDayKey(clock.now());
       final month = DateTime(today.year, today.month + 1);
-      final week = moodPeriodBounds(moodDayOffset(month, 6), .week).start;
+      final week = moodPeriodBounds(
+        moodDayOffset(month, 6),
+        .week,
+        DateTime.monday,
+      ).start;
       await tester.pumpWidget(
         muiTestApp(
           MoodPeriodPicker(scope: .week, anchor: month, repository: repository),
@@ -890,7 +1010,8 @@ void main() {
           isButton: true,
           hasEnabledState: true,
           hasSelectedState: true,
-          isSelected: week == moodPeriodBounds(month, .week).start,
+          isSelected:
+              week == moodPeriodBounds(month, .week, DateTime.monday).start,
         ),
       );
       await tester.tap(row);
@@ -902,16 +1023,20 @@ void main() {
     }
   });
 
-  for (final (locale, range) in [
-    (const Locale('zh'), '10月11日 – 10月17日'),
-    (const Locale('en'), 'Oct 11 – Oct 17'),
+  for (final (locale, firstWeekday, range) in [
+    (const Locale('zh'), DateTime.monday, '10月12日 – 10月18日'),
+    (const Locale('en'), DateTime.sunday, 'Oct 11 – Oct 17'),
   ]) {
     _testWidgets('week rows expose one localized button each in $locale', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
       try {
-        final anchor = DateTime(2026, 10, 11);
+        final anchor = DateTime(
+          2026,
+          10,
+          firstWeekday == DateTime.monday ? 12 : 11,
+        );
         await tester.pumpWidget(
           muiTestApp(
             MoodPeriodPicker(
@@ -924,7 +1049,11 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final start = moodPeriodBounds(DateTime(2026, 10), .week).start;
+        final start = moodPeriodBounds(
+          DateTime(2026, 10),
+          .week,
+          firstWeekday,
+        ).start;
         var rows = 0;
         final ids = <int>{};
         for (
@@ -1009,7 +1138,7 @@ void main() {
       expect(todayAction, findsNothing);
       expect(
         repository.queries.last.end,
-        moodPeriodBounds(clock.now(), scope).end,
+        moodPeriodBounds(clock.now(), scope, DateTime.monday).end,
       );
     });
   }
@@ -1046,7 +1175,7 @@ void main() {
       repository.pending = Completer();
       await tester.pumpWidget(
         muiTestApp(
-          const MoodInsightsPage(),
+          const MobileMoodInsightsPage(),
           wrapScaffold: false,
           overrides: overrides,
         ),
@@ -1232,7 +1361,7 @@ void main() {
       repository.pending = Completer();
       await tester.pumpWidget(
         muiTestApp(
-          const MoodInsightsPage(),
+          const MobileMoodInsightsPage(),
           wrapScaffold: false,
           overrides: overrides,
         ),
@@ -1263,7 +1392,6 @@ void main() {
         scope == .week ? findsNothing : findsOneWidget,
       );
       expect(find.byWidgetPredicate((w) => w is Bone), findsWidgets);
-      // Controls remain usable during the request and keep the chosen scope.
       await tester.fling(periodButton, const Offset(200, 0), 800);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
@@ -1400,7 +1528,7 @@ void main() {
       diaries.pending = Completer();
       await tester.pumpWidget(
         muiTestApp(
-          const MoodInsightsPage(),
+          const MobileMoodInsightsPage(),
           wrapScaffold: false,
           overrides: overrides,
         ),
@@ -1442,7 +1570,7 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         muiTestApp(
-          const MoodInsightsPage(),
+          const MobileMoodInsightsPage(),
           wrapScaffold: false,
           overrides: overrides,
         ),
@@ -1454,7 +1582,7 @@ void main() {
       await tester.tap(find.text(l10n.insights.week));
       await tester.pumpAndSettle();
       expect(find.text(l10n.insights.empty), findsOneWidget);
-      final bounds = moodPeriodBounds(clock.now(), .week);
+      final bounds = moodPeriodBounds(clock.now(), .week, DateTime.monday);
       expect(repository.queries.last.end, bounds.end);
       await tester.tap(find.text(l10n.insights.year));
       await tester.pumpAndSettle();
@@ -1481,7 +1609,7 @@ void main() {
       ];
       await tester.pumpWidget(
         muiTestApp(
-          const MoodInsightsPage(),
+          const MobileMoodInsightsPage(),
           wrapScaffold: false,
           overrides: overrides,
         ),
@@ -1547,7 +1675,7 @@ void main() {
       ];
       await tester.pumpWidget(
         muiTestApp(
-          const MoodInsightsPage(),
+          const MobileMoodInsightsPage(),
           wrapScaffold: false,
           overrides: overrides,
         ),
@@ -1587,7 +1715,6 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Entry 19').hitTestable(), findsOneWidget);
-        // The handle remains available while the content scrolls.
         final top = tester.getTopLeft(sheet);
         await tester.dragFrom(Offset(195, top.dy - 24), const Offset(0, 600));
       }
@@ -1622,7 +1749,7 @@ void main() {
         );
         expect(bars, findsNWidgets(2));
         final score = values.first.toStringAsFixed(1);
-        final weekday = TimeFormat.weekdayShort(DateTime(2026, 10, 18));
+        final weekday = tester.element(bars.first).weekdayLabels().first;
         final day = find.bySemanticsLabel('$weekday: $score');
         expect(tester.getSemantics(day).tooltip, isEmpty);
         await tester.longPress(day);

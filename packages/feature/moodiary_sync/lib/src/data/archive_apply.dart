@@ -818,8 +818,7 @@ class ArchiveApplier {
   Future<String?> _readLegacyAudioName(String src) async {
     final path = SyncKeys.mediaInfoObjectPath(src);
     final bytes = await backend.readObject(path);
-    // Only the audio name is lost, so a missing sidecar must not block the
-    // diary.
+    // Only the audio name is lost, so don't block the diary.
     if (bytes == null) return null;
     final info = await _decode(path, bytes);
     final name = info is Map ? info['name'] : null;
@@ -899,8 +898,7 @@ class ArchiveApplier {
 
       final remotePath = SyncKeys.mediaObjectPath(type, filename);
       final localPath = _mediaFiles.realPath(type, filename);
-      // Only attachments may legitimately be empty; an empty image, audio or
-      // video is a failed upload and must stay retryable.
+      // Only attachments can be empty; others are failed uploads to retry.
       final allowEmpty = type == MediaType.file.value;
       final int bytes;
       if (localPath != null && backend.supportsFileObjects) {

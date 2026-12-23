@@ -59,7 +59,7 @@ class DiaryMediaCell extends StatelessWidget {
           Positioned(
             left: 6,
             bottom: 6,
-            // 只标出类型：不加底板，靠阴影压住浅色封面
+            // No backing plate; a shadow keeps it legible on light covers.
             child: Icon(
               LucideIcons.video,
               size: 16,
@@ -110,7 +110,7 @@ class DiaryCardMeta extends StatelessWidget {
     final color = context.theme.colors.textMuted;
     final style = context.theme.typography.labelSmall.textMuted;
     final icon = diary.weatherIcon;
-    // 天气文案是写入时的快照（语言、长短都不定），卡片只给图标 + 温度
+    // The weather text can be any language and length, so it is left out.
     final temp = diary.weatherTemp?.trim() ?? '';
     final placeName = place?.name.trim() ?? '';
     const separator = ' · ';
@@ -133,7 +133,7 @@ class DiaryCardMeta extends StatelessWidget {
           MoodGlyph(mood: diary.mood, size: 16),
           const SizedBox(width: 6),
         ],
-        // 一段文字从尾部省略，正好是地点 → 天气 → 时间的让位顺序，尾部图标始终留住
+        // One truncated run drops place, then weather, then time.
         Expanded(
           child: icon == null
               ? text(placeName.isEmpty ? stamp : '$stamp$separator$placeName')

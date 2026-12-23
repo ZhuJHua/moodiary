@@ -28,7 +28,6 @@ enum SyncOutcomeKind { upToDate, changed, partial, stopped, paused, failed }
 @freezed
 abstract class SyncActivity with _$SyncActivity {
   const factory SyncActivity({
-    required SyncTrigger trigger,
     required SyncDirection direction,
     required DateTime startedAt,
     required String backendName,
@@ -37,7 +36,6 @@ abstract class SyncActivity with _$SyncActivity {
 
 class SyncOutcome {
   final DateTime at;
-  final SyncTrigger trigger;
   final SyncDirection direction;
   final SyncOutcomeKind kind;
   final SyncReport? report;
@@ -46,7 +44,6 @@ class SyncOutcome {
 
   const SyncOutcome({
     required this.at,
-    required this.trigger,
     required this.direction,
     required this.kind,
     required this.elapsed,
@@ -64,6 +61,7 @@ abstract class SyncStatus with _$SyncStatus {
   const factory SyncStatus({
     SyncActivity? running,
     @Default(false) bool stopping,
+    @Default(false) bool testing,
     SyncOutcome? last,
     @Default(SyncHealth.unknown) SyncHealth health,
     DateTime? healthSince,
@@ -111,7 +109,6 @@ class SyncRunner {
       };
       return SyncOutcome(
         at: DateTime.now(),
-        trigger: trigger,
         direction: direction,
         kind: report.cancelled
             ? .stopped
@@ -126,7 +123,6 @@ class SyncRunner {
     } on SyncPausedException catch (e) {
       return SyncOutcome(
         at: DateTime.now(),
-        trigger: trigger,
         direction: direction,
         kind: .paused,
         error: e,
@@ -136,7 +132,6 @@ class SyncRunner {
       if (token.isRequested) {
         return SyncOutcome(
           at: DateTime.now(),
-          trigger: trigger,
           direction: direction,
           kind: SyncOutcomeKind.stopped,
           elapsed: DateTime.now().difference(startedAt),
@@ -146,15 +141,10 @@ class SyncRunner {
           ),
         );
       }
-      return _failed(e, trigger, direction, startedAt);
+      return _failed(e, direction, startedAt);
     } catch (e, st) {
       logger.e('sync failed (${trigger.name})', error: e, stackTrace: st);
-      return _failed(
-        SyncException(e.toString()),
-        trigger,
-        direction,
-        startedAt,
-      );
+      return _failed(SyncException(e.toString()), direction, startedAt);
     } finally {
       _current = null;
     }
@@ -162,12 +152,10 @@ class SyncRunner {
 
   SyncOutcome _failed(
     SyncException e,
-    SyncTrigger trigger,
     SyncDirection direction,
     DateTime startedAt,
   ) => SyncOutcome(
     at: DateTime.now(),
-    trigger: trigger,
     direction: direction,
     kind: .failed,
     error: e,

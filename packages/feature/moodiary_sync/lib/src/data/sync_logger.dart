@@ -128,7 +128,6 @@ class SyncLogger {
         _filePrefix.length,
         name.length - _fileSuffix.length,
       );
-      // 字典序比较 YYYY-MM-DD 字符串等价于日期比较
       if (key.compareTo(cutoffKey) < 0) {
         try {
           await entity.delete();
@@ -153,7 +152,7 @@ class SyncLogger {
     });
   }
 
-  // 必须保持 static，避免嵌套在 _disk.synchronized 闭包内通过外层 Context 捕获 this（_disk 持有的 _Future 不可跨 Isolate 发送）
+  // Static, or the closure captures _disk, which can't cross isolates.
   static Future<List<SyncEvent>> _parseDayFileInIsolate(String path) =>
       Isolate.run(() => parseDayFile(path));
 

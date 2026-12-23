@@ -2,7 +2,6 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
-import 'package:moodiary_utils/moodiary_utils.dart';
 
 import 'mood_calendar.dart';
 
@@ -121,7 +120,8 @@ class MoodWeekdayPattern extends StatelessWidget {
                     ),
                     Row(
                       children: [
-                        for (var i = 0; i < 7; i++)
+                        for (final (i, label)
+                            in context.weekdayLabels().indexed)
                           Expanded(
                             child: Builder(
                               builder: (context) {
@@ -134,7 +134,7 @@ class MoodWeekdayPattern extends StatelessWidget {
                                 return Semantics(
                                   container: true,
                                   label:
-                                      '${TimeFormat.weekdayShort(DateTime(2026, 10, 18 + i))}: ${value?.toStringAsFixed(1) ?? context.l10n.insights.unrecorded}',
+                                      '$label: ${value?.toStringAsFixed(1) ?? context.l10n.insights.unrecorded}',
                                   child: MTooltip(
                                     excludeFromSemantics: true,
                                     message:

@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
-import 'package:moodiary_diary/src/presentation/detail/diary_page.dart';
+import 'package:moodiary_diary/src/presentation/detail/mobile_diary_page.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -45,7 +45,7 @@ void main() {
       addTearDown(KVStore.resetForTesting);
       await tester.pumpWidget(
         muiTestApp(
-          DiaryPage(diaryId: diary.id, startInEdit: true),
+          MobileDiaryPage(diaryId: diary.id, startInEdit: true),
           wrapScaffold: false,
           overrides: [
             filePickerProvider.overrideWithValue(

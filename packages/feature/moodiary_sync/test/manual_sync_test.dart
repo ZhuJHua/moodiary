@@ -93,7 +93,6 @@ class _ManualController extends SyncController {
     healthAtRun = state.health;
     return SyncOutcome(
       at: DateTime.now(),
-      trigger: trigger,
       direction: direction,
       kind: .upToDate,
       elapsed: Duration.zero,

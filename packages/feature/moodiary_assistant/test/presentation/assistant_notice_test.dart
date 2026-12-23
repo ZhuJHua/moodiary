@@ -1,9 +1,9 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodiary_assistant/src/presentation/assistant_notice.dart';
-import 'package:moodiary_assistant/src/presentation/assistant_tool_ui.dart';
-import 'package:moodiary_assistant/src/presentation/diary_citations.dart';
+import 'package:moodiary_assistant/src/presentation/chat/assistant_notice.dart';
+import 'package:moodiary_assistant/src/presentation/chat/diary_citations.dart';
+import 'package:moodiary_assistant/src/presentation/widget/assistant_tool_ui.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';

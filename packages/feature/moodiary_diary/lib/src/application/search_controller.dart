@@ -20,6 +20,8 @@ abstract class DiarySearchState with _$DiarySearchState {
     @Default('') String query,
     String? categoryId,
     String? tagName,
+    String? placeId,
+    @Default(false) bool browsing,
     @Default(DateRangePreset.all) DateRangePreset datePreset,
     DateTime? customStart,
     DateTime? customEnd,
@@ -29,7 +31,11 @@ abstract class DiarySearchState with _$DiarySearchState {
   const DiarySearchState._();
 
   bool get hasMore => results.length < totalCount;
-  bool get hasSearch => query.isNotEmpty || tagName != null;
+  bool get hasSearch =>
+      query.isNotEmpty ||
+      tagName != null ||
+      placeId != null ||
+      (browsing && (categoryId != null || datePreset != .all));
 }
 
 @riverpod
@@ -49,6 +55,30 @@ class DiarySearchController extends _$DiarySearchController {
 
   Future<void> search(String text) {
     state = state.copyWith(query: text.trim());
+    return _run();
+  }
+
+  Future<void> browse({
+    String? tagName,
+    String? placeId,
+    DateRangePreset datePreset = .all,
+  }) {
+    state = DiarySearchState(
+      browsing: true,
+      tagName: tagName,
+      placeId: placeId,
+      datePreset: datePreset,
+    );
+    return _run();
+  }
+
+  Future<void> resetFilters() {
+    state = DiarySearchState(query: state.query, sort: state.sort);
+    return _run();
+  }
+
+  Future<void> setPlace(String? placeId) {
+    state = state.copyWith(placeId: placeId);
     return _run();
   }
 
@@ -122,7 +152,7 @@ class DiarySearchController extends _$DiarySearchController {
       return;
     }
     final seq = ++_seq;
-    // 换一次查询就作废在途的 loadMore：它会在 seq 检查处退出，不会自己把标志清掉
+    // An in-flight loadMore exits at its seq check without clearing the flag.
     state = state.copyWith(isSearching: true, isLoadingMore: false);
     final stopwatch = Stopwatch()..start();
     final range = _resolveRange();
@@ -130,6 +160,7 @@ class DiarySearchController extends _$DiarySearchController {
       _repository.countSearchDiaries(
         query: trimmed,
         tagName: state.tagName,
+        placeId: state.placeId,
         categoryId: state.categoryId,
         start: range.start,
         end: range.end,
@@ -137,6 +168,7 @@ class DiarySearchController extends _$DiarySearchController {
       _repository.searchDiaries(
         query: trimmed,
         tagName: state.tagName,
+        placeId: state.placeId,
         categoryId: state.categoryId,
         start: range.start,
         end: range.end,
@@ -163,6 +195,7 @@ class DiarySearchController extends _$DiarySearchController {
     final next = await _repository.searchDiaries(
       query: state.query,
       tagName: state.tagName,
+      placeId: state.placeId,
       categoryId: state.categoryId,
       start: range.start,
       end: range.end,
@@ -174,7 +207,7 @@ class DiarySearchController extends _$DiarySearchController {
     final results = [...state.results, ...next];
     state = state.copyWith(
       results: results,
-      // 结果集在两次查询之间变小时，停在已加载的数量上，避免一直转圈。
+      // The result set can shrink between queries; stop at the loaded count.
       totalCount: next.length < _pageSize ? results.length : state.totalCount,
       isLoadingMore: false,
     );

@@ -166,8 +166,7 @@ class CloudConversion {
     String? operationId;
     while (true) {
       _check();
-      // A new enable candidate is still private. Compare the observation
-      // against the installed key before using the candidate for conversion.
+      // Compare against the installed key before using the new candidate.
       final initial = operationId == null ? expected : null;
       state = await CloudStateClassifier.read(
         backend,
@@ -328,8 +327,7 @@ class CloudConversion {
         optionalMissing.add(path);
         return null;
       }
-      // Legacy clouds can contain plaintext after an interrupted toggle. V1
-      // provides no way to distinguish these objects from original user data.
+      // An interrupted toggle leaves plaintext V1 can't tell from user data.
       final plain = await CloudStateClassifier.source(cipher, path, bytes);
       final decoded = jsonDecode(utf8.decode(plain));
       if (decoded is! Map<String, dynamic>) {
@@ -413,8 +411,7 @@ class CloudConversion {
       SyncKeys.mediaInfoObjectPath,
       'mediaFileName',
       (id) => l10n.sync.stepMediaInfo(id: id),
-      // Legacy audio metadata is optional; old clouds can reference a missing
-      // sidecar while the diary and recording are intact.
+      // Audio metadata is optional; old clouds can miss the sidecar.
       optional: true,
     );
 
@@ -654,8 +651,7 @@ class CloudConversion {
     }
   }
 
-  // Only attachments may legitimately be empty; any other empty object is an
-  // interrupted upload.
+  // Only attachments can be empty; others are interrupted uploads.
   static bool _emptyMedia(String ref, Uint8List head) =>
       head.isEmpty && !ref.startsWith('${MediaType.file.value}/');
 

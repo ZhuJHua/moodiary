@@ -28,7 +28,7 @@ void main() {
           activeSyncBackendProvider.overrideWithValue(FakeRemoteBackend()),
         ],
         child: TranslationProvider(
-          child: const MuiTestApp(home: BackupSyncPage()),
+          child: const MuiTestApp(home: MobileBackupSyncPage()),
         ),
       ),
     );
@@ -53,7 +53,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(MoodiaryKVs.syncConcurrency.get(), initial);
       await tester.tap(
-        find.text(confirm ? l10n.common.ok : l10n.common.cancel),
+        find.text(confirm ? l10n.common.save : l10n.common.cancel),
       );
       await tester.pumpAndSettle();
       expect(MoodiaryKVs.syncConcurrency.get(), confirm ? maximum : initial);
@@ -70,6 +70,7 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     expect(
       tester.widget<MCallout>(find.byType(MCallout)).level,
       MCalloutLevel.info,

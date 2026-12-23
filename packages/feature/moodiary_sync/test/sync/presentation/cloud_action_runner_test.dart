@@ -8,16 +8,15 @@ import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
 import 'package:moodiary_sync/src/application/cloud_key_service.dart';
 import 'package:moodiary_sync/src/application/sync_stats_controller.dart';
-import 'package:moodiary_sync/src/application/user_key_controller.dart';
 import 'package:moodiary_sync/src/data/cloud_state.dart';
 import 'package:moodiary_sync/src/data/codec.dart';
 import 'package:moodiary_sync/src/data/model/manifest.dart';
 import 'package:moodiary_sync/src/data/sync_key_manager.dart';
 import 'package:moodiary_sync/src/data/sync_keyfile.dart';
-import 'package:moodiary_sync/src/presentation/widget/cloud_action_runner.dart';
-import 'package:moodiary_sync/src/presentation/widget/cloud_status_card.dart';
-import 'package:moodiary_sync/src/presentation/widget/encryption_section.dart';
-import 'package:moodiary_sync/src/presentation/widget/user_key_change_flow.dart';
+import 'package:moodiary_sync/src/presentation/backup/cloud_action_runner.dart';
+import 'package:moodiary_sync/src/presentation/backup/cloud_status_card.dart';
+import 'package:moodiary_sync/src/presentation/backup/encryption_section.dart';
+import 'package:moodiary_sync/src/presentation/backup/user_key_change_flow.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
@@ -288,7 +287,14 @@ void main() {
       expect(find.text(l10n.sync.cloudWrap), findsOneWidget);
       expect(find.text(l10n.sync.cloudBusy), findsOneWidget);
       expect(tester.widget<MSwitch>(find.byType(MSwitch)).busy, isTrue);
-      expect(find.text(l10n.sync.keyResetAction), findsNothing);
+      expect(
+        tester
+            .widget<MListTile>(
+              find.widgetWithText(MListTile, l10n.sync.keyResetAction),
+            )
+            .onTap,
+        isNull,
+      );
       expect(backend.ops, isEmpty);
       operation.release();
       await tester.pumpAndSettle();

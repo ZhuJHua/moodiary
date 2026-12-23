@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodiary_assistant/src/presentation/assistant_page.dart';
+import 'package:moodiary_assistant/src/presentation/chat/session_history.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
 void main() {

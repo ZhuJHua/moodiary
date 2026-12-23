@@ -75,7 +75,6 @@ class SyncController extends _$SyncController {
     final result = _runner.run(backend, direction, trigger);
     state = state.copyWith(
       running: SyncActivity(
-        trigger: trigger,
         direction: direction,
         backendName: backend.displayName,
         startedAt: DateTime.now(),
@@ -119,6 +118,7 @@ class SyncController extends _$SyncController {
   Future<bool> testConnection() async =>
       await ref.read(syncOperationGuardProvider).tryRun(() async {
         final backend = ref.read(activeSyncBackendProvider);
+        state = state.copyWith(testing: true);
         try {
           await backend.testConnection();
           _setHealth(.reachable);
@@ -126,6 +126,8 @@ class SyncController extends _$SyncController {
         } on SyncException catch (error) {
           _applyFailure(error.kind, error.message, force: true);
           rethrow;
+        } finally {
+          state = state.copyWith(testing: false);
         }
       }) ??
       false;

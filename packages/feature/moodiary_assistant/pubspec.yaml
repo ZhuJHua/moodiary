@@ -28,6 +28,7 @@ dependencies:
   moodiary_logging: 0.0.1
   moodiary_ml: 0.0.1
   moodiary_models: 0.0.1
+  moodiary_native: 0.0.1
   moodiary_preferences: 0.0.1
   moodiary_router: 0.0.1
   moodiary_semantic: 0.0.1

@@ -12,8 +12,6 @@ sealed class ExportScope {
   );
 
   ExportScopeKind get kind;
-
-  String? get detail => null;
 }
 
 final class AllDiariesScope extends ExportScope {
@@ -29,7 +27,7 @@ final class AllDiariesScope extends ExportScope {
   ExportScopeKind get kind => .all;
 }
 
-// categoryIds 里的 null 代表「未分类」
+// A null in categoryIds stands for "uncategorized".
 final class CategoryScope extends ExportScope {
   final Set<String?> categoryIds;
 
@@ -58,9 +56,6 @@ final class CategoryScope extends ExportScope {
 
   @override
   ExportScopeKind get kind => .category;
-
-  @override
-  String? get detail => names;
 }
 
 final class DateRangeScope extends ExportScope {
@@ -74,25 +69,20 @@ final class DateRangeScope extends ExportScope {
     DiaryRepository diaries,
     CategoryRepository categories,
   ) async {
-    final all = await diaries.getAllDiaries();
+    return _visibleSorted(filter(await diaries.getAllDiaries()).toList());
+  }
+
+  Iterable<Diary> filter(Iterable<Diary> diaries) {
     final start = DateTime(from.year, from.month, from.day);
     final end = DateTime(to.year, to.month, to.day, 23, 59, 59, 999);
-    return _visibleSorted(
-      all.where((d) {
-        final local = d.time.toLocal();
-        return !local.isBefore(start) && !local.isAfter(end);
-      }).toList(),
-    );
+    return diaries.where((d) {
+      final local = d.time.toLocal();
+      return !local.isBefore(start) && !local.isAfter(end);
+    });
   }
 
   @override
   ExportScopeKind get kind => .dateRange;
-
-  @override
-  String? get detail => '${_d(from)} – ${_d(to)}';
-
-  static String _d(DateTime t) =>
-      '${t.year}/${t.month.toString().padLeft(2, '0')}/${t.day.toString().padLeft(2, '0')}';
 }
 
 final class PickedScope extends ExportScope {

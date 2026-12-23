@@ -35,9 +35,6 @@ final class SyncLogRun extends SyncLogEntry {
   bool get bidirectional =>
       directions.contains('pull') && directions.contains('push');
 
-  String? get trigger =>
-      starts.isEmpty ? null : _str(starts.first.payload, 'trigger');
-
   bool get neverStarted => starts.isEmpty;
 
   SyncOutcomeKind? get outcome {

@@ -16,7 +16,7 @@ class ToolApprovalRequest {
   });
 }
 
-// 每个等待中的确认都要能被停止、退出页面或超时收掉，否则 Rust 那条 run 永远挂着
+// Every pending approval must be settled, or the Rust run hangs forever.
 class ToolApprovalGate {
   ToolApprovalGate({this.timeout = const Duration(minutes: 5)});
 

@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SyncActivity {
 
- SyncTrigger get trigger; SyncDirection get direction; DateTime get startedAt; String get backendName;
+ SyncDirection get direction; DateTime get startedAt; String get backendName;
 /// Create a copy of SyncActivity
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $SyncActivityCopyWith<SyncActivity> get copyWith => _$SyncActivityCopyWithImpl<S
 @override
 bool operator ==(Object other) {
   final _this = this as SyncActivity;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SyncActivity&&(identical(other.trigger, _this.trigger) || other.trigger == _this.trigger)&&(identical(other.direction, _this.direction) || other.direction == _this.direction)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.backendName, _this.backendName) || other.backendName == _this.backendName));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SyncActivity&&(identical(other.direction, _this.direction) || other.direction == _this.direction)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.backendName, _this.backendName) || other.backendName == _this.backendName));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SyncActivity;
-  return Object.hash(runtimeType,_this.trigger,_this.direction,_this.startedAt,_this.backendName);
+  return Object.hash(runtimeType,_this.direction,_this.startedAt,_this.backendName);
 }
 
 @override
 String toString() {
   final _this = this as SyncActivity;
-  return 'SyncActivity(trigger: ${_this.trigger}, direction: ${_this.direction}, startedAt: ${_this.startedAt}, backendName: ${_this.backendName})';
+  return 'SyncActivity(direction: ${_this.direction}, startedAt: ${_this.startedAt}, backendName: ${_this.backendName})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $SyncActivityCopyWith<$Res>  {
   factory $SyncActivityCopyWith(SyncActivity value, $Res Function(SyncActivity) _then) = _$SyncActivityCopyWithImpl;
 @useResult
 $Res call({
- SyncTrigger trigger, SyncDirection direction, DateTime startedAt, String backendName
+ SyncDirection direction, DateTime startedAt, String backendName
 });
 
 
@@ -68,10 +68,9 @@ class _$SyncActivityCopyWithImpl<$Res>
 
 /// Create a copy of SyncActivity
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? trigger = null,Object? direction = null,Object? startedAt = null,Object? backendName = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? direction = null,Object? startedAt = null,Object? backendName = null,}) {
   return _then(SyncActivity(
-trigger: null == trigger ? _self.trigger : trigger // ignore: cast_nullable_to_non_nullable
-as SyncTrigger,direction: null == direction ? _self.direction : direction // ignore: cast_nullable_to_non_nullable
+direction: null == direction ? _self.direction : direction // ignore: cast_nullable_to_non_nullable
 as SyncDirection,startedAt: null == startedAt ? _self.startedAt : startedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,backendName: null == backendName ? _self.backendName : backendName // ignore: cast_nullable_to_non_nullable
 as String,
@@ -86,10 +85,9 @@ as String,
 
 
 class _SyncActivity implements SyncActivity {
-  const _SyncActivity({required this.trigger, required this.direction, required this.startedAt, required this.backendName});
+  const _SyncActivity({required this.direction, required this.startedAt, required this.backendName});
   
 
-@override final  SyncTrigger trigger;
 @override final  SyncDirection direction;
 @override final  DateTime startedAt;
 @override final  String backendName;
@@ -104,18 +102,18 @@ _$SyncActivityCopyWith<_SyncActivity> get copyWith => __$SyncActivityCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SyncActivity&&(identical(other.trigger, trigger) || other.trigger == trigger)&&(identical(other.direction, direction) || other.direction == direction)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.backendName, backendName) || other.backendName == backendName));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SyncActivity&&(identical(other.direction, direction) || other.direction == direction)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.backendName, backendName) || other.backendName == backendName));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,trigger,direction,startedAt,backendName);
+    return Object.hash(runtimeType,direction,startedAt,backendName);
 }
 
 @override
 String toString() {
-    return 'SyncActivity(trigger: $trigger, direction: $direction, startedAt: $startedAt, backendName: $backendName)';
+    return 'SyncActivity(direction: $direction, startedAt: $startedAt, backendName: $backendName)';
 }
 
 
@@ -126,7 +124,7 @@ abstract mixin class _$SyncActivityCopyWith<$Res> implements $SyncActivityCopyWi
   factory _$SyncActivityCopyWith(_SyncActivity value, $Res Function(_SyncActivity) _then) = __$SyncActivityCopyWithImpl;
 @override @useResult
 $Res call({
- SyncTrigger trigger, SyncDirection direction, DateTime startedAt, String backendName
+ SyncDirection direction, DateTime startedAt, String backendName
 });
 
 
@@ -143,10 +141,9 @@ class __$SyncActivityCopyWithImpl<$Res>
 
 /// Create a copy of SyncActivity
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? trigger = null,Object? direction = null,Object? startedAt = null,Object? backendName = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? direction = null,Object? startedAt = null,Object? backendName = null,}) {
   return _then(_SyncActivity(
-trigger: null == trigger ? _self.trigger : trigger // ignore: cast_nullable_to_non_nullable
-as SyncTrigger,direction: null == direction ? _self.direction : direction // ignore: cast_nullable_to_non_nullable
+direction: null == direction ? _self.direction : direction // ignore: cast_nullable_to_non_nullable
 as SyncDirection,startedAt: null == startedAt ? _self.startedAt : startedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,backendName: null == backendName ? _self.backendName : backendName // ignore: cast_nullable_to_non_nullable
 as String,
@@ -159,7 +156,7 @@ as String,
 /// @nodoc
 mixin _$SyncStatus {
 
- SyncActivity? get running; bool get stopping; SyncOutcome? get last; SyncHealth get health; DateTime? get healthSince; String? get healthDetail;
+ SyncActivity? get running; bool get stopping; bool get testing; SyncOutcome? get last; SyncHealth get health; DateTime? get healthSince; String? get healthDetail;
 /// Create a copy of SyncStatus
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -171,20 +168,20 @@ $SyncStatusCopyWith<SyncStatus> get copyWith => _$SyncStatusCopyWithImpl<SyncSta
 @override
 bool operator ==(Object other) {
   final _this = this as SyncStatus;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SyncStatus&&(identical(other.running, _this.running) || other.running == _this.running)&&(identical(other.stopping, _this.stopping) || other.stopping == _this.stopping)&&(identical(other.last, _this.last) || other.last == _this.last)&&(identical(other.health, _this.health) || other.health == _this.health)&&(identical(other.healthSince, _this.healthSince) || other.healthSince == _this.healthSince)&&(identical(other.healthDetail, _this.healthDetail) || other.healthDetail == _this.healthDetail));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SyncStatus&&(identical(other.running, _this.running) || other.running == _this.running)&&(identical(other.stopping, _this.stopping) || other.stopping == _this.stopping)&&(identical(other.testing, _this.testing) || other.testing == _this.testing)&&(identical(other.last, _this.last) || other.last == _this.last)&&(identical(other.health, _this.health) || other.health == _this.health)&&(identical(other.healthSince, _this.healthSince) || other.healthSince == _this.healthSince)&&(identical(other.healthDetail, _this.healthDetail) || other.healthDetail == _this.healthDetail));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SyncStatus;
-  return Object.hash(runtimeType,_this.running,_this.stopping,_this.last,_this.health,_this.healthSince,_this.healthDetail);
+  return Object.hash(runtimeType,_this.running,_this.stopping,_this.testing,_this.last,_this.health,_this.healthSince,_this.healthDetail);
 }
 
 @override
 String toString() {
   final _this = this as SyncStatus;
-  return 'SyncStatus(running: ${_this.running}, stopping: ${_this.stopping}, last: ${_this.last}, health: ${_this.health}, healthSince: ${_this.healthSince}, healthDetail: ${_this.healthDetail})';
+  return 'SyncStatus(running: ${_this.running}, stopping: ${_this.stopping}, testing: ${_this.testing}, last: ${_this.last}, health: ${_this.health}, healthSince: ${_this.healthSince}, healthDetail: ${_this.healthDetail})';
 }
 
 
@@ -195,7 +192,7 @@ abstract mixin class $SyncStatusCopyWith<$Res>  {
   factory $SyncStatusCopyWith(SyncStatus value, $Res Function(SyncStatus) _then) = _$SyncStatusCopyWithImpl;
 @useResult
 $Res call({
- SyncActivity? running, bool stopping, SyncOutcome? last, SyncHealth health, DateTime? healthSince, String? healthDetail
+ SyncActivity? running, bool stopping, bool testing, SyncOutcome? last, SyncHealth health, DateTime? healthSince, String? healthDetail
 });
 
 
@@ -212,10 +209,11 @@ class _$SyncStatusCopyWithImpl<$Res>
 
 /// Create a copy of SyncStatus
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? running = freezed,Object? stopping = null,Object? last = freezed,Object? health = null,Object? healthSince = freezed,Object? healthDetail = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? running = freezed,Object? stopping = null,Object? testing = null,Object? last = freezed,Object? health = null,Object? healthSince = freezed,Object? healthDetail = freezed,}) {
   return _then(SyncStatus(
 running: freezed == running ? _self.running : running // ignore: cast_nullable_to_non_nullable
 as SyncActivity?,stopping: null == stopping ? _self.stopping : stopping // ignore: cast_nullable_to_non_nullable
+as bool,testing: null == testing ? _self.testing : testing // ignore: cast_nullable_to_non_nullable
 as bool,last: freezed == last ? _self.last : last // ignore: cast_nullable_to_non_nullable
 as SyncOutcome?,health: null == health ? _self.health : health // ignore: cast_nullable_to_non_nullable
 as SyncHealth,healthSince: freezed == healthSince ? _self.healthSince : healthSince // ignore: cast_nullable_to_non_nullable
@@ -244,11 +242,12 @@ $SyncActivityCopyWith<$Res>? get running {
 
 
 class _SyncStatus extends SyncStatus {
-  const _SyncStatus({this.running, this.stopping = false, this.last, this.health = SyncHealth.unknown, this.healthSince, this.healthDetail}): super._();
+  const _SyncStatus({this.running, this.stopping = false, this.testing = false, this.last, this.health = SyncHealth.unknown, this.healthSince, this.healthDetail}): super._();
   
 
 @override final  SyncActivity? running;
 @override@JsonKey() final  bool stopping;
+@override@JsonKey() final  bool testing;
 @override final  SyncOutcome? last;
 @override@JsonKey() final  SyncHealth health;
 @override final  DateTime? healthSince;
@@ -264,18 +263,18 @@ _$SyncStatusCopyWith<_SyncStatus> get copyWith => __$SyncStatusCopyWithImpl<_Syn
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SyncStatus&&(identical(other.running, running) || other.running == running)&&(identical(other.stopping, stopping) || other.stopping == stopping)&&(identical(other.last, last) || other.last == last)&&(identical(other.health, health) || other.health == health)&&(identical(other.healthSince, healthSince) || other.healthSince == healthSince)&&(identical(other.healthDetail, healthDetail) || other.healthDetail == healthDetail));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SyncStatus&&(identical(other.running, running) || other.running == running)&&(identical(other.stopping, stopping) || other.stopping == stopping)&&(identical(other.testing, testing) || other.testing == testing)&&(identical(other.last, last) || other.last == last)&&(identical(other.health, health) || other.health == health)&&(identical(other.healthSince, healthSince) || other.healthSince == healthSince)&&(identical(other.healthDetail, healthDetail) || other.healthDetail == healthDetail));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,running,stopping,last,health,healthSince,healthDetail);
+    return Object.hash(runtimeType,running,stopping,testing,last,health,healthSince,healthDetail);
 }
 
 @override
 String toString() {
-    return 'SyncStatus(running: $running, stopping: $stopping, last: $last, health: $health, healthSince: $healthSince, healthDetail: $healthDetail)';
+    return 'SyncStatus(running: $running, stopping: $stopping, testing: $testing, last: $last, health: $health, healthSince: $healthSince, healthDetail: $healthDetail)';
 }
 
 
@@ -286,7 +285,7 @@ abstract mixin class _$SyncStatusCopyWith<$Res> implements $SyncStatusCopyWith<$
   factory _$SyncStatusCopyWith(_SyncStatus value, $Res Function(_SyncStatus) _then) = __$SyncStatusCopyWithImpl;
 @override @useResult
 $Res call({
- SyncActivity? running, bool stopping, SyncOutcome? last, SyncHealth health, DateTime? healthSince, String? healthDetail
+ SyncActivity? running, bool stopping, bool testing, SyncOutcome? last, SyncHealth health, DateTime? healthSince, String? healthDetail
 });
 
 
@@ -303,10 +302,11 @@ class __$SyncStatusCopyWithImpl<$Res>
 
 /// Create a copy of SyncStatus
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? running = freezed,Object? stopping = null,Object? last = freezed,Object? health = null,Object? healthSince = freezed,Object? healthDetail = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? running = freezed,Object? stopping = null,Object? testing = null,Object? last = freezed,Object? health = null,Object? healthSince = freezed,Object? healthDetail = freezed,}) {
   return _then(_SyncStatus(
 running: freezed == running ? _self.running : running // ignore: cast_nullable_to_non_nullable
 as SyncActivity?,stopping: null == stopping ? _self.stopping : stopping // ignore: cast_nullable_to_non_nullable
+as bool,testing: null == testing ? _self.testing : testing // ignore: cast_nullable_to_non_nullable
 as bool,last: freezed == last ? _self.last : last // ignore: cast_nullable_to_non_nullable
 as SyncOutcome?,health: null == health ? _self.health : health // ignore: cast_nullable_to_non_nullable
 as SyncHealth,healthSince: freezed == healthSince ? _self.healthSince : healthSince // ignore: cast_nullable_to_non_nullable

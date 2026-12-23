@@ -15,8 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$StorageDisplay {
 
-/// What the page draws: the latest finished report, or the partial one on
-/// first open, before any scan has finished.
+/// The latest finished report, or the partial one during the first scan.
  StorageReport? get report; bool get scanning; Object? get error;
 /// Create a copy of StorageDisplay
 /// with the given fields replaced by the non-null parameter values.
@@ -87,10 +86,9 @@ as bool,error: freezed == error ? _self.error : error ,
 
 class _StorageDisplay extends StorageDisplay {
   const _StorageDisplay({this.report, this.scanning = true, this.error}): super._();
+  
 
-
-/// What the page draws: the latest finished report, or the partial one on
-/// first open, before any scan has finished.
+/// The latest finished report, or the partial one during the first scan.
 @override final  StorageReport? report;
 @override@JsonKey() final  bool scanning;
 @override final  Object? error;
@@ -228,7 +226,7 @@ as bool,
 
 class _StorageSelectionState extends StorageSelectionState {
   const _StorageSelectionState({ Set<StorageCleanupKind> checked = const {StorageCleanupKind.retiredModel, StorageCleanupKind.unusedModel, StorageCleanupKind.partialDownload, StorageCleanupKind.cache}, this.cleaning = false}): _checked = checked,super._();
-
+  
 
  final  Set<StorageCleanupKind> _checked;
 @override@JsonKey() Set<StorageCleanupKind> get checked {

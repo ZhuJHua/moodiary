@@ -168,6 +168,7 @@ class AutoSyncWatcher {
     _lifecycle ??= AppLifecycleListener(onResume: _onResume, onHide: _onHide);
     MoodiaryKVs.syncPollInterval.getNotifier().addListener(_schedulePoll);
     _schedulePoll();
+    unawaited(_pollTick());
   }
 
   void _onResume() {
@@ -338,7 +339,7 @@ class AutoSyncWatcher {
       if (backendId != null) {
         try {
           final stat = await _controller.probe(operation, backend);
-          // 格式固定为 'id|串'，改了会导致老用户缓存的 stat 全部失配
+          // Changing this format invalidates every cached stat.
           preStat = '$backendId|${stat ?? ''}';
         } catch (_) {
           _probeFailStreak++;

@@ -188,7 +188,7 @@ List<String> reasoningLevelsFor(LlmModelPreset? model) {
 
 const List<String> customReasoningLevels = ['low', 'medium', 'high'];
 
-// effort 与 budget_tokens 按目录声明分路，发错一方 400
+// effort or budget_tokens, as the catalog declares; the wrong one is a 400.
 AssistantReasoning resolveReasoning({
   required String level,
   required LlmModelPreset? model,

@@ -7,7 +7,8 @@ import 'reminder_service.dart';
 
 bool get _hasNativeReminders =>
     defaultTargetPlatform == TargetPlatform.android ||
-    defaultTargetPlatform == TargetPlatform.iOS;
+    defaultTargetPlatform == TargetPlatform.iOS ||
+    defaultTargetPlatform == TargetPlatform.macOS;
 
 final reminderStartupContribution = StartupContribution(
   onDataStart: (ref) async {

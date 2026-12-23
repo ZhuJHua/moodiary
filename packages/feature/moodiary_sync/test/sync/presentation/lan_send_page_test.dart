@@ -4,8 +4,9 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
-import 'package:moodiary_sync/src/presentation/lan_send_page.dart';
-import 'package:moodiary_sync/src/presentation/widget/lan_widgets.dart';
+import 'package:moodiary_sync/src/presentation/lan/lan_send_controller.dart';
+import 'package:moodiary_sync/src/presentation/lan/lan_widgets.dart';
+import 'package:moodiary_sync/src/presentation/lan/mobile_lan_send_page.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
@@ -14,6 +15,29 @@ Widget _app(Widget home) {
 }
 
 void main() {
+  test(
+    'invalid ports do not replace the saved target or start a transfer',
+    () async {
+      KVStore.installForTesting(MemoryKVStorage());
+      addTearDown(KVStore.resetForTesting);
+      MoodiaryKVs.lanSendTarget.set('old.local');
+      final controller = LanSendController();
+      addTearDown(controller.dispose);
+      for (final port in ['0', 'abc', '65536']) {
+        final error = await controller.send(
+          'host.local:$port',
+          '123456',
+          archive: () => fail('unexpected archive'),
+          http: () => fail('unexpected HTTP client'),
+          register: () => fail('unexpected transfer'),
+        );
+        expect(error, l10n.sync.lanBadAddress);
+        expect(controller.savedTarget, 'old.local');
+        expect(controller.running, isFalse);
+      }
+    },
+  );
+
   testWidgets(
     'address restores the saved target and submits the trimmed edit',
     (tester) async {
@@ -27,7 +51,7 @@ void main() {
               (_) => throw StateError('offline'),
             ),
           ],
-          child: _app(const LanSendPage()),
+          child: _app(const MobileLanSendPage()),
         ),
       );
       final address = find.descendant(
@@ -45,6 +69,7 @@ void main() {
         ),
         '123456',
       );
+      await tester.pump();
       final send = find.text(l10n.sync.lanSendAction);
       await tester.ensureVisible(send);
       await tester.tap(send);

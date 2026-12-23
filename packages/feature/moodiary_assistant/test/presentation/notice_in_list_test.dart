@@ -2,8 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_assistant/src/application/chat_controller.dart';
 import 'package:moodiary_assistant/src/application/chat_items.dart';
 import 'package:moodiary_assistant/src/data/chat_repository.dart';
-import 'package:moodiary_assistant/src/presentation/assistant_notice.dart';
-import 'package:moodiary_assistant/src/presentation/chat_list.dart';
+import 'package:moodiary_assistant/src/presentation/chat/assistant_notice.dart';
+import 'package:moodiary_assistant/src/presentation/chat/chat_list.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/testing.dart';
@@ -447,7 +447,7 @@ void main() {
             .getBottomLeft(find.byType(AssistantNotice, skipOffstage: false))
             .dy -
         tester.getTopLeft(find.byType(AssistantChatList)).dy;
-    // 600 - 80 底部留白 - 12 条目间距
+    // 600 - 80 bottom inset - 12 item gap
     expect(noticeBottom(), moreOrLessEquals(508, epsilon: 0.5));
     final centerBefore = state.centerIndex;
 

@@ -13,28 +13,8 @@ import 'package:moodiary_sync/src/data/model/manifest.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
 import 'package:path/path.dart' as p;
 
+import '../fake_lan_crypto.dart';
 import '../sync_test_harness.dart';
-
-final class FakeLanCrypto implements LanCrypto {
-  @override
-  Future<List<int>> deriveKey({
-    required String salt,
-    required String pin,
-  }) async => utf8.encode('$salt|$pin');
-
-  @override
-  Future<Uint8List> encrypt(List<int> key, List<int> plain) async =>
-      .fromList([...key, ...plain]);
-
-  @override
-  Future<Uint8List> decrypt(List<int> key, List<int> cipher) async {
-    if (cipher.length < key.length ||
-        !listEquals(cipher.sublist(0, key.length), key)) {
-      throw Exception('密钥不匹配');
-    }
-    return .fromList(cipher.sublist(key.length));
-  }
-}
 
 final class IoTestHttpServer extends IHttpServer {
   static const int _spoolThreshold = 1024;

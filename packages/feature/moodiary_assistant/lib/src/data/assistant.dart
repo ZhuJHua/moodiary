@@ -14,7 +14,7 @@ enum AssistantReasoningMode {
   const AssistantReasoningMode(this.id);
 }
 
-// 新 Claude 只认 effort，老 Claude 只认 budget_tokens，选错会 400
+// Newer Claude takes only effort, older only budget_tokens; else a 400.
 class AssistantReasoning {
   final AssistantReasoningMode mode;
 

@@ -170,7 +170,7 @@ class ReminderService {
     MoodiaryKVs.reminderEnabled.getNotifier().addListener(_changed);
     _locale = LocaleSettings.getLocaleStream().listen((_) => _refresh());
     _lifecycle = AppLifecycleListener(onResume: _onResume);
-    _refresh();
+    await _onResume();
   }
 
   void _onTap() {
@@ -181,8 +181,7 @@ class ReminderService {
 
   Future<void> _onResume() async {
     try {
-      await checkPermission();
-      _refresh();
+      await _checkPermission(refreshOnGrant: false);
     } catch (error, stack) {
       logger.e(
         'Reminder permission check failed',
@@ -190,6 +189,7 @@ class ReminderService {
         stackTrace: stack,
       );
     }
+    _refresh();
   }
 
   void _remindersChanged() {
@@ -290,14 +290,19 @@ class ReminderService {
     );
   }
 
-  Future<bool> checkPermission() async {
-    final enabled =
+  Future<bool> checkPermission() => _checkPermission(refreshOnGrant: true);
+
+  Future<bool> _checkPermission({required bool refreshOnGrant}) async {
+    final granted =
         await permission.isEnabled() && await _notifications.isChannelEnabled();
-    if (_notificationsEnabled != enabled) {
-      _notificationsEnabled = enabled;
-      if (!_disposed) _changes.add(null);
+    if (_notificationsEnabled != granted) {
+      _notificationsEnabled = granted;
+      if (!_disposed) {
+        _changes.add(null);
+        if (refreshOnGrant && granted && enabled) _refresh();
+      }
     }
-    return enabled;
+    return granted;
   }
 
   Future<void> dispose() async {

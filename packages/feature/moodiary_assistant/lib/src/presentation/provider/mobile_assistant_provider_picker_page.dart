@@ -1,0 +1,209 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_assistant/src/application/llm_provider_preset_controller.dart';
+import 'package:moodiary_assistant/src/assistant_providers.dart';
+import 'package:moodiary_assistant/src/presentation/provider/catalog_error.dart';
+import 'package:moodiary_assistant/src/presentation/provider/preset_error.dart';
+import 'package:moodiary_assistant/src/presentation/widget/provider_logo.dart';
+import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_models/moodiary_models.dart';
+import 'package:moodiary_router/moodiary_router.dart';
+import 'package:moodiary_utils/moodiary_utils.dart';
+import 'package:mui/mui.dart';
+
+class MobileAssistantProviderPickerPage extends ConsumerStatefulWidget {
+  const MobileAssistantProviderPickerPage({super.key});
+
+  @override
+  ConsumerState<MobileAssistantProviderPickerPage> createState() =>
+      _MobileAssistantProviderPickerPageState();
+}
+
+class _MobileAssistantProviderPickerPageState
+    extends ConsumerState<MobileAssistantProviderPickerPage> {
+  bool _refreshing = false;
+  String _query = '';
+
+  Future<void> _refresh() async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      await ref.read(llmProviderPresetControllerProvider.notifier).refresh();
+      if (!mounted) return;
+
+      toast.success(message: context.l10n.assistant.llmPickerRefreshed);
+    } catch (e) {
+      if (mounted) {
+        toast.error(message: assistantNetworkErrorText(e, context.l10n));
+      }
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  Future<void> _openCustom() async {
+    final saved = await const AssistantProviderEditRoute().push<bool>(context);
+    if (saved == true && mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _openPreset(LlmProviderPreset preset) async {
+    final saved = await AssistantProviderEditRoute(presetId: preset.id)
+        .push<bool>(context);
+    if (saved == true && mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final presetsAsync = ref.watch(llmProviderPresetControllerProvider);
+    final all = presetsAsync.value ?? const <LlmProviderPreset>[];
+    final waiting = presetsAsync.isLoading && !presetsAsync.hasValue;
+    final hasError = presetsAsync.hasError && !presetsAsync.hasValue;
+
+    final query = _query.trim().toLowerCase();
+    final presets = query.isEmpty
+        ? all
+        : all.where((p) => p.name.toLowerCase().contains(query)).toList();
+
+    return MScaffold(
+      appBar: MAppBar(
+        title: Text(l10n.assistant.llmPickerTitle),
+        actions: [
+          MIconButton(
+            tooltip: l10n.assistant.llmPickerRefresh,
+            onPressed: _refreshing ? null : _refresh,
+            icon: _refreshing
+                ? const MSpinner()
+                : const Icon(LucideIcons.rotateCw),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const .all(12),
+        children: [
+          _CustomTile(onTap: _openCustom),
+          const SizedBox(height: 12),
+          if (all.isNotEmpty) ...[
+            MField(
+              hintText: l10n.assistant.llmPickerSearchHint,
+              leading: const Icon(LucideIcons.search),
+              onChanged: (value) => setState(() => _query = value),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (waiting)
+            const Padding(padding: .only(top: 32), child: MSpinner.page())
+          else if (hasError)
+            PresetError(onRetry: _refresh)
+          else if (all.isEmpty)
+            Padding(
+              padding: const .only(top: 32),
+              child: Center(
+                child: Text(
+                  l10n.assistant.llmPickerEmpty,
+                  style: context.theme.typography.bodyMedium.textMuted,
+                ),
+              ),
+            )
+          else ...[
+            for (final p in presets)
+              Padding(
+                padding: const .only(bottom: 8),
+                child: _PresetCard(preset: p, onTap: () => _openPreset(p)),
+              ),
+            _UpdatedFooter(at: ref.read(llmPresetRepositoryProvider).cachedAt),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CustomTile extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _CustomTile({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.theme.colors;
+    final l10n = context.l10n;
+    return MSurface(
+      color: scheme.selected,
+      child: MListTile(
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(color: scheme.onSelected, shape: .circle),
+          child: Icon(
+            LucideIcons.slidersHorizontal,
+            size: 20,
+            color: scheme.selected,
+          ),
+        ),
+        titleWidget: Text(
+          l10n.common.custom,
+          style: context.theme.typography.titleMedium.onSelected,
+        ),
+        subtitleWidget: Text(
+          l10n.assistant.llmPickerCustomDes,
+          style: context.theme.typography.bodySmall.onSelected,
+        ),
+        trailing: Icon(LucideIcons.chevronRight, color: scheme.onSelected),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+class _PresetCard extends StatelessWidget {
+  final LlmProviderPreset preset;
+  final VoidCallback onTap;
+
+  const _PresetCard({required this.preset, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final name = preset.name;
+    return MSurface(
+      child: MListTile(
+        leading: ProviderLogo(logoUrl: preset.logoUrl),
+        title: name,
+        subtitleWidget: Text(
+          l10n.assistant.llmPickerModelCount(count: preset.models.length),
+          style: context.theme.typography.bodyMedium.textMuted,
+          maxLines: 1,
+          overflow: .ellipsis,
+        ),
+        trailing: const Icon(LucideIcons.chevronRight),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+class _UpdatedFooter extends StatelessWidget {
+  final int at;
+
+  const _UpdatedFooter({required this.at});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final parts = <String>[l10n.assistant.llmPickerDataSource];
+    if (at > 0) {
+      final time = TimeFormat.listDateTime(.fromMillisecondsSinceEpoch(at));
+      parts.add(l10n.assistant.llmPickerUpdatedAt(time: time));
+    }
+    return Padding(
+      padding: const .symmetric(vertical: 12),
+      child: Center(
+        child: Text(
+          parts.join(' · '),
+          style: context.theme.typography.labelSmall.textMuted,
+        ),
+      ),
+    );
+  }
+}

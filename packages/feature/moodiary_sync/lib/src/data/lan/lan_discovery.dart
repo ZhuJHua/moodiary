@@ -4,7 +4,7 @@ import 'package:bonsoir/bonsoir.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_sync/src/data/lan/lan_protocol.dart';
 
-// iOS 需要 Info.plist 的 NSBonjourServices 列出这个值，否则浏览会静默返回空。
+// Must be in NSBonjourServices, or iOS silently finds nothing.
 const String lanServiceType = '_moodiary._tcp';
 
 class LanAdvertiser {
@@ -77,7 +77,7 @@ class LanBrowser {
       _discovery = discovery;
       await discovery.initialize();
       if (!identical(discovery, _discovery)) return;
-      // 先订阅再 start，否则会漏掉启动瞬间已在网的服务
+      // Subscribe before start, or services already on the network are missed.
       _subscription = discovery.eventStream?.listen(_onEvent);
       await discovery.start();
     } catch (_) {
@@ -88,7 +88,7 @@ class LanBrowser {
   void _onEvent(BonsoirDiscoveryEvent event) {
     if (_discovery == null) return;
     switch (event) {
-      // found 事件只有名字，需显式 resolve 才带回 hostAddresses
+      // A found event has only the name; hostAddresses needs a resolve.
       case BonsoirDiscoveryServiceFoundEvent(:final service):
         final resolver = _discovery?.serviceResolver;
         if (resolver != null) {
@@ -117,7 +117,7 @@ class LanBrowser {
 
   void _publish() => _onPeers(List.unmodifiable(_found.values));
 
-  // Android 标准 DNS 解析不认 .local 主机名，只能用数字 IP（hostAddresses），优先 IPv4
+  // Android can't resolve .local names; use a numeric address, IPv4 first.
   static String? _hostOf(BonsoirService service) {
     final addresses = service.hostAddresses;
     if (addresses.isEmpty) return null;

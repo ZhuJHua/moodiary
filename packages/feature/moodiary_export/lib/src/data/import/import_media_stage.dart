@@ -114,7 +114,7 @@ class AppImportMediaStore implements ImportMediaStore {
   }
 }
 
-// 必须在 markdown → tiptap 转换之前跑：MarkdownToTiptap 按前缀分流媒体节点
+// Before the tiptap conversion, which routes media nodes by prefix.
 class ImportMediaStage {
   final Directory _root;
   final ImportMediaStore _store;

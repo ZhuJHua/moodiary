@@ -204,7 +204,7 @@ void main() {
     });
 
     test('去掉控制字符与零宽 / 方向控制符', () {
-      // \u200B 零宽空格 / \u202E RLO / \u0008 退格
+      // \u200B zero-width space / \u202E RLO / \u0008 backspace
       expect(
         normalizeSessionTitle('\u200B搬家\u202E后的\u0008', maxBytes: 80),
         '搬家后的',

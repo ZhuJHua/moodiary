@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:fast_zip/fast_zip.dart' as archive;
+import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:path/path.dart' as p;
 
@@ -29,18 +30,39 @@ class MarkdownImportSource {
   static Future<MarkdownImportSource> open(
     String path, {
     archive.CancelToken? cancel,
+    Iterable<String> additional = const [],
   }) async {
-    await clearWorkspace();
+    // A desktop import can outlive its settings window.
+    final workspace = Directory(_workspaceRoot());
+    if (await workspace.exists()) {
+      await for (final dir in workspace.list(followLinks: false)) {
+        if (dir is Directory && !_active.contains(dir.path)) {
+          await _deleteQuietly(dir);
+        }
+      }
+    }
     final workDir = Directory(
       p.join(
         _workspaceRoot(),
         DateTime.now().microsecondsSinceEpoch.toString(),
       ),
     );
-    await workDir.create(recursive: true);
-
+    _active.add(workDir.path);
     try {
-      if (_isMarkdown(path)) {
+      await workDir.create(recursive: true);
+      if (additional.isNotEmpty) {
+        final entries = <MarkdownEntryFile>[];
+        for (final file in [path, ...additional]) {
+          if (!FileExtensions.isMarkdown(file)) throw ArgumentError.value(file);
+          // Keep the original basename for date inference, even for duplicates.
+          final folder = await workDir.createTemp('entry-');
+          final copy = await File(file)
+              .copy(p.join(folder.path, p.basename(file)));
+          entries.add(MarkdownEntryFile(copy.path));
+        }
+        return MarkdownImportSource._(workDir, entries, workDir);
+      }
+      if (FileExtensions.isMarkdown(path)) {
         await File(path).copy(p.join(workDir.path, p.basename(path)));
       } else {
         await archive.FastZip.ensureInitialized();
@@ -53,12 +75,13 @@ class MarkdownImportSource {
       final root = _resolveRoot(workDir);
       return MarkdownImportSource._(root, _scan(root), workDir);
     } catch (_) {
+      _active.remove(workDir.path);
       await _deleteQuietly(workDir);
       rethrow;
     }
   }
 
-  // "压缩文件夹"常见外层再套一层目录（含 __MACOSX/）
+  // Compressing a folder often adds an outer directory (and __MACOSX/).
   static Directory _resolveRoot(Directory workDir) {
     if (_scan(workDir).isNotEmpty) return workDir;
     final dirs = workDir
@@ -74,22 +97,25 @@ class MarkdownImportSource {
     final files = dir
         .listSync()
         .whereType<File>()
-        .where((f) => _isMarkdown(f.path) && !_ignored(p.basename(f.path)))
+        .where(
+          (f) =>
+              FileExtensions.isMarkdown(f.path) &&
+              !_ignored(p.basename(f.path)),
+        )
         .map((f) => MarkdownEntryFile(f.path))
         .toList();
     files.sort((a, b) => a.name.compareTo(b.name));
     return files;
   }
 
-  static bool _isMarkdown(String path) {
-    final ext = p.extension(path).toLowerCase();
-    return ext == '.md' || ext == '.markdown';
-  }
-
   static bool _ignored(String name) =>
       name.startsWith('.') || name == '__MACOSX';
 
-  Future<void> dispose() => _deleteQuietly(_workDir);
+  static final _active = <String>{};
+  Future<void> dispose() async {
+    _active.remove(_workDir.path);
+    await _deleteQuietly(_workDir);
+  }
 
   static String _workspaceRoot() =>
       p.join(PlatformService.get().applicationCachePath, 'import');

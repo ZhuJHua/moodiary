@@ -11,7 +11,8 @@ typedef DiaryMetaReferences = ({
   bool ready,
 });
 
-// 同步读缓存，所需引用首次就绪后再显示编辑器；刷新时沿用旧值，读取失败按缺失处理
+// Read the cache synchronously. Refreshes keep the old value; failed reads
+// count as missing.
 @riverpod
 DiaryMetaReferences diaryMetaReferences(
   Ref ref, {

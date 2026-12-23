@@ -17,6 +17,7 @@ Future<({String keptId, String name})?> showPlaceMergeSheet(
 }) {
   return MSheet.show<({String keptId, String name})>(
     context,
+    width: 520,
     builder: (_) => _PlaceMergeSheet(candidates: candidates),
   );
 }
@@ -36,6 +37,10 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
     text: widget.candidates.first.name,
   );
   bool _nameEdited = false;
+  // Footprints exclude recycled diaries, but a merge also repoints those.
+  late final _affected = ref
+      .read(placeControllerProvider.notifier)
+      .affectedDiaryCount([for (final p in widget.candidates) p.id]);
 
   @override
   void dispose() {
@@ -121,6 +126,25 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
                     if (!_nameEdited) setState(() => _nameEdited = true);
                   },
                 ),
+                if (context.theme.density.mode == .pointer)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: FutureBuilder(
+                      future: _affected,
+                      builder: (context, snapshot) => Text(
+                        [
+                          if (snapshot.data case final count?)
+                            context.l10n.diary.placeMergeConfirmMessage(
+                              name: _finalName,
+                              count: widget.candidates.length,
+                              diaries: count,
+                            ),
+                          context.l10n.diary.placeMergeUndoHint,
+                        ].join(' '),
+                        style: context.theme.typography.bodySmall.textMuted,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -147,7 +171,13 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
             for (final place in widget.candidates)
               MListTile(
                 key: ValueKey('place-merge-candidate-${place.id}'),
-                leading: PlaceBadge(place: place, size: 32),
+                leading: context.theme.density.mode == .pointer
+                    ? Icon(
+                        placeIconOf(place.icon),
+                        color: placeIconColor(context, place.icon),
+                        size: 18,
+                      )
+                    : PlaceBadge(place: place, size: 32),
                 title: place.name,
                 subtitle: _candidateSubtitle(
                   place,
@@ -187,6 +217,9 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
 
   Widget _buildMap(MapTileSource source, String tiandituKey) {
     final theme = context.theme;
+    final kept = widget.candidates.firstWhere((p) => p.id == _keptId);
+    final others = widget.candidates.where((p) => p.id != _keptId);
+    LatLng point(Place p) => LatLng(p.latitude, p.longitude);
     return SizedBox(
       height: 160,
       child: MClip(
@@ -216,8 +249,52 @@ class _PlaceMergeSheetState extends ConsumerState<_PlaceMergeSheet> {
                   tiandituKey: tiandituKey,
                   retina: MediaQuery.devicePixelRatioOf(context) > 1,
                 ),
+                if (theme.density.mode == .pointer)
+                  PolylineLayer(
+                    polylines: [
+                      for (final p in others)
+                        Polyline(
+                          points: [point(kept), point(p)],
+                          color: placeIconColor(context, kept.icon),
+                          strokeWidth: 1.5,
+                          pattern: StrokePattern.dashed(segments: const [4, 4]),
+                        ),
+                    ],
+                  ),
                 MarkerLayer(
                   markers: [
+                    if (theme.density.mode == .pointer && others.length == 1)
+                      Marker(
+                        point: LatLng(
+                          (kept.latitude + others.first.latitude) / 2,
+                          (kept.longitude + others.first.longitude) / 2,
+                        ),
+                        width: 96,
+                        height: 24,
+                        child: Transform.translate(
+                          offset: const Offset(0, -22),
+                          child: Center(
+                            child: MSurface.floating(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                formatDistance(
+                                  context,
+                                  distanceMeters(
+                                    kept.latitude,
+                                    kept.longitude,
+                                    others.first.latitude,
+                                    others.first.longitude,
+                                  ),
+                                ),
+                                style: theme.typography.bodySmall.text,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     for (final p in widget.candidates)
                       Marker(
                         point: LatLng(p.latitude, p.longitude),

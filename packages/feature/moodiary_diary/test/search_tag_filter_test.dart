@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/src/application/search_controller.dart';
-import 'package:moodiary_diary/src/presentation/search/search_page.dart';
+import 'package:moodiary_diary/src/presentation/search/mobile_search_page.dart';
 import 'package:moodiary_diary/src/presentation/search/search_result_card.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -60,7 +60,7 @@ void main() {
       final search = _Search();
       await tester.pumpWidget(
         muiTestApp(
-          const DiarySearchPage(),
+          const MobileSearchPage(),
           locale: const Locale('en'),
           overrides: [
             orderedCategoriesProvider.overrideWithValue(const .data([])),
@@ -69,7 +69,7 @@ void main() {
         ),
       );
       await tester.pump();
-      final labels = tester.element(find.byType(DiarySearchPage)).l10n;
+      final labels = tester.element(find.byType(MobileSearchPage)).l10n;
       final day = DateTime(2015);
       await search.setCustomRange(day, day);
       await tester.pump();
@@ -128,7 +128,7 @@ void main() {
     final search = _Search();
     await tester.pumpWidget(
       muiTestApp(
-        const DiarySearchPage(),
+        const MobileSearchPage(),
         overrides: [
           orderedCategoriesProvider.overrideWithValue(const .data([])),
           diarySearchControllerProvider.overrideWith(() => search),
@@ -175,7 +175,7 @@ void main() {
     final search = _Search();
     await tester.pumpWidget(
       muiTestApp(
-        const DiarySearchPage(),
+        const MobileSearchPage(),
         overrides: [
           orderedCategoriesProvider.overrideWithValue(const .data([])),
           diarySearchControllerProvider.overrideWith(() => search),
@@ -210,7 +210,7 @@ void main() {
     MoodiaryKVs.searchIndexBackfilled.set(true);
     await tester.pumpWidget(
       muiTestApp(
-        const DiarySearchPage(),
+        const MobileSearchPage(),
         overrides: [
           catalog,
           orderedCategoriesProvider.overrideWithValue(const .data([])),

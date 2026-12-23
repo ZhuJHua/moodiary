@@ -8,8 +8,8 @@ import 'package:moodiary_components/moodiary_components.dart'
     show MoodiaryLogo, MoodPalette, MoodPaletteScope;
 import 'package:moodiary_logging/moodiary_logging.dart';
 
-import '../presentation/image_card/card.dart';
-import '../presentation/image_card/card_style.dart';
+import '../presentation/image/card.dart';
+import '../presentation/image/card_style.dart';
 import 'export_doc.dart';
 import 'export_options.dart';
 
@@ -29,7 +29,7 @@ class ImageComposeResult {
 }
 
 abstract final class ImageComposer {
-  // 2000 × 3 倍 = 6000 物理像素，稳在纹理上限内
+  // 2000 × 3 = 6000 physical pixels, safely within the texture limit.
   static const double _kBandLogicalHeight = 2000;
 
   static const double _kDowngradeAboveLogical = 60000;
@@ -199,7 +199,7 @@ abstract final class ImageComposer {
   static List<(double, double)> _bands(int totalLogical) =>
       imageBands(totalLogical, _kBandLogicalHeight.toInt());
 
-  // 离屏树不跑第二帧，Image.file 异步 resolve 来不及，必须先解成 ui.Image
+  // The offscreen tree has one frame, too few for Image.file to resolve.
   static Future<_DecodedImages> _decodeImages(
     List<ExportDoc> docs,
     ExportCommon common,
@@ -466,7 +466,7 @@ class _RenderBand extends RenderBox with RenderObjectWithChildMixin<RenderBox> {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    // 先铺底：ceil 的余数会让末带下沿超出内容高度，留下透明缝
+    // Rounding up can leave a transparent seam below the last band.
     context.canvas.drawRect(offset & size, Paint()..color = _background);
     context.pushClipRect(needsCompositing, offset, Offset.zero & size, (
       inner,

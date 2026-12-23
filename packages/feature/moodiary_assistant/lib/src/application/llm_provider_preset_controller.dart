@@ -10,4 +10,9 @@ class LlmProviderPresetController extends _$LlmProviderPresetController {
   Future<List<LlmProviderPreset>> build() {
     return ref.watch(llmPresetRepositoryProvider).load();
   }
+
+  Future<void> refresh() async {
+    await ref.read(llmPresetRepositoryProvider).refresh();
+    if (ref.mounted) ref.invalidateSelf();
+  }
 }

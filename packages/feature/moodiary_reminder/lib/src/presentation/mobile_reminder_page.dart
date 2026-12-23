@@ -1,0 +1,207 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_logging/moodiary_logging.dart';
+import 'package:moodiary_router/moodiary_router.dart';
+import 'package:mui/mui.dart';
+
+import '../application/reminder_service.dart';
+import '../data/reminder.dart';
+import 'mobile_reminder_edit_sheet.dart';
+import 'reminder_edit.dart';
+import 'reminder_labels.dart';
+import 'reminder_permission.dart';
+
+class MobileReminderPage extends ConsumerStatefulWidget {
+  const MobileReminderPage({super.key});
+  factory MobileReminderPage.fromRoute(GoRouterState state) =>
+      const MobileReminderPage();
+
+  @override
+  ConsumerState<MobileReminderPage> createState() => _MobileReminderPageState();
+}
+
+class _MobileReminderPageState extends ConsumerState<MobileReminderPage> {
+  late final _service = ref.read(reminderServiceProvider);
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _run(_service.checkPermission);
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+    } catch (error, stack) {
+      logger.e('Reminder action failed', error: error, stackTrace: stack);
+      if (mounted) toast.error(message: context.l10n.reminder.failed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _edit([Reminder? reminder]) => editReminder(
+    context,
+    _service,
+    reminder: reminder,
+    present: (id) => MSheet.show<ReminderEditResult>(
+      context,
+      builder: (_) => MobileReminderEditSheet(id: id, reminder: reminder),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final state = ref.watch(reminderStateProvider);
+    final theme = context.theme;
+    final items = state.reminders;
+    final canAdd = items.length < Reminder.maxCount;
+    final addColor = canAdd ? theme.colors.accentText : theme.colors.textMuted;
+    final summary = reminderStatusLabel(l10n, state);
+    return MScaffold(
+      appBar: MAppBar(title: Text(l10n.reminder.title)),
+      body: Padding(
+        padding: const .symmetric(horizontal: 16),
+        child: CustomScrollView(
+          slivers: [
+            if (state.enabled && !state.notificationsEnabled)
+              SliverPadding(
+                padding: const .only(bottom: 12),
+                sliver: SliverToBoxAdapter(
+                  child: MCallout(
+                    level: .error,
+                    icon: LucideIcons.bellOff,
+                    title: l10n.reminder.notificationsOff,
+                    message: l10n.reminder.notificationsOffHint,
+                    actionLabel: l10n.reminder.enableNotifications,
+                    onAction: () => _run(() async {
+                      await ensureReminderPermission(context, _service);
+                    }),
+                  ),
+                ),
+              ),
+            MSliverSettingGroup(
+              children: [
+                MListTile.switchTile(
+                  title: l10n.reminder.enable,
+                  subtitle: summary,
+                  leading: const Icon(LucideIcons.bell),
+                  value: state.enabled,
+                  busy: _busy,
+                  onChanged: items.isEmpty
+                      ? null
+                      : (enabled) => _run(() async {
+                          if (!enabled ||
+                              await ensureReminderPermission(
+                                context,
+                                _service,
+                              )) {
+                            await _service.setEnabled(enabled);
+                          }
+                        }),
+                ),
+              ],
+            ),
+            MSliverSettingGroup(
+              title: l10n.reminder.times,
+              children: [
+                ...items.map((reminder) {
+                  final days = reminderDaysLabel(context, reminder.weekdays);
+                  final color = state.enabled && reminder.enabled
+                      ? theme.colors.text
+                      : theme.colors.textMuted;
+                  return MListTile(
+                    leading: Icon(LucideIcons.alarmClock, color: color),
+                    titleWidget: Text(
+                      reminder.time,
+                      style: theme.typography.titleLarge
+                          .withColor(color)
+                          .tabular,
+                    ),
+                    subtitle: days,
+                    trailing: MSwitch(
+                      semanticLabel: '${reminder.time}, $days',
+                      busy: _busy,
+                      value: reminder.enabled,
+                      onChanged: (enabled) => _run(
+                        () => _service.save(reminder.withEnabled(enabled)),
+                      ),
+                    ),
+                    onTap: _busy ? null : () => _run(() => _edit(reminder)),
+                  );
+                }),
+                MListTile(
+                  titleWidget: Text(
+                    l10n.reminder.add,
+                    style: theme.typography.bodyLarge.withColor(addColor),
+                  ),
+                  leading: Icon(LucideIcons.plus, color: addColor),
+                  onTap: canAdd ? () => _run(_edit) : null,
+                ),
+              ],
+            ),
+            if (Platform.isAndroid)
+              SliverPadding(
+                padding: const .only(top: 12),
+                sliver: SliverToBoxAdapter(
+                  child: MCallout(message: l10n.reminder.autostartHint),
+                ),
+              ),
+            MSliverSettingGroup(
+              title: l10n.reminder.notifications,
+              children: [
+                MListTile.select<ReminderTapAction>(
+                  title: l10n.reminder.tapAction,
+                  leading: const Icon(LucideIcons.mousePointerClick),
+                  value: state.tapAction,
+                  options: [
+                    MSelectOption(
+                      value: ReminderTapAction.openApp,
+                      label: l10n.reminder.openApp,
+                    ),
+                    MSelectOption(
+                      value: ReminderTapAction.newDiary,
+                      label: l10n.reminder.newDiary,
+                    ),
+                  ],
+                  onChanged: _busy
+                      ? null
+                      : (picked) =>
+                            _run(() async => _service.setTapAction(picked)),
+                ),
+                MListTile(
+                  title: l10n.reminder.test,
+                  leading: const Icon(LucideIcons.send),
+                  onTap: () => _run(() async {
+                    if (!await ensureReminderPermission(context, _service)) {
+                      return;
+                    }
+                    await _service.sendTest();
+                    if (context.mounted) {
+                      toast.success(message: context.l10n.reminder.testSent);
+                    }
+                  }),
+                ),
+                MListTile(
+                  title: l10n.reminder.notificationSettings,
+                  leading: const Icon(LucideIcons.settings),
+                  trailing: const Icon(LucideIcons.externalLink, size: 20),
+                  onTap: () => _run(_service.permission.openSettings),
+                ),
+              ],
+            ),
+            SliverToBoxAdapter(
+              child: SizedBox(height: 32 + context.safeBottom),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

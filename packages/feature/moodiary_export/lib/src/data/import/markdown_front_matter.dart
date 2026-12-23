@@ -179,7 +179,7 @@ abstract final class MarkdownFrontMatter {
     final d = int.parse(m.group(3)!);
     if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
     final local = DateTime(y, mo, d);
-    // 2 月 30 日之类会被 DateTime 静默进位，不算有效日期。
+    // DateTime silently rolls over dates such as February 30; reject them.
     if (local.month != mo || local.day != d) return null;
     return local.toUtc();
   }
