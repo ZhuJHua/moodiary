@@ -371,4 +371,134 @@ void main() {
       'Select all',
     ]);
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+
+  testWidgets(
+    'multi-line secondary click anchors context menu at cursor and macOS Ctrl-click works',
+    (tester) async {
+      final doc = schema.node(
+        'doc',
+        content: [
+          for (var i = 0; i < 6; i++)
+            schema.node(
+              'paragraph',
+              content: [schema.node('text', text: 'paragraph line $i text')],
+            ),
+        ],
+      );
+      final controller = ft.TiptapController(doc: doc);
+      addTearDown(controller.dispose);
+      ft.TiptapContextMenuDetails? captured;
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: ft.TiptapEditor(
+            controller: controller,
+            autofocus: true,
+            header: const SizedBox(height: 24),
+            contextMenuBuilder: (_, details) {
+              captured = details;
+              return Positioned(
+                left: details.anchorAbove.dx,
+                top: details.anchorAbove.dy,
+                child: Column(
+                  children: [
+                    if (details.selectAll case final selectAll?)
+                      CupertinoButton(
+                        onPressed: selectAll,
+                        child: const Text('Select all'),
+                      ),
+                    const Text('CustomMenu'),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+      final state = tester.state<ft.TiptapEditorState>(
+        find.byType(ft.TiptapEditor),
+      );
+      final origin = tester.getTopLeft(find.byType(ft.TiptapEditor));
+      final endPos = controller.state.doc.content.size - 30;
+      final range = ft.TextSelection(1, endPos);
+      controller.setSelection(range);
+      await tester.pump();
+
+      final firstLineY = (origin + state.geometry!.caretRect(1).topCenter).dy;
+      final clickPoint = origin + state.geometry!.caretRect(endPos - 2).center;
+      expect(clickPoint.dy, greaterThan(firstLineY + 40));
+
+      Future<void> secondaryClick() async {
+        final gesture = await tester.startGesture(
+          clickPoint,
+          kind: PointerDeviceKind.mouse,
+          buttons: kSecondaryMouseButton,
+        );
+        await gesture.up();
+        await tester.pump();
+      }
+
+      Future<void> ctrlClick({Duration? hold}) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        final gesture = await tester.startGesture(
+          clickPoint,
+          kind: PointerDeviceKind.mouse,
+          buttons: kPrimaryMouseButton,
+        );
+        if (hold != null) await tester.pump(hold);
+        await gesture.up();
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+      }
+
+      await secondaryClick();
+      expect(captured, isNotNull);
+      expect(captured!.anchorAbove, clickPoint);
+      expect(captured!.anchorBelow, clickPoint);
+      expect(controller.state.selection, range);
+
+      await tester.tap(find.text('Select all'));
+      await tester.pump();
+      expect(controller.state.selection, isA<ft.AllSelection>());
+      expect(find.text('CustomMenu'), findsNothing);
+
+      for (final hold in [
+        null,
+        kLongPressTimeout + const Duration(milliseconds: 100),
+      ]) {
+        controller.setSelection(range);
+        captured = null;
+        await tester.pump();
+        await ctrlClick(hold: hold);
+        expect(find.text('CustomMenu'), findsOneWidget);
+        expect(captured!.anchorAbove, clickPoint);
+        expect(captured!.anchorBelow, clickPoint);
+        expect(controller.state.selection, range);
+        if (hold == null) {
+          captured!.hide();
+          await tester.pump();
+          expect(find.text('CustomMenu'), findsNothing);
+        } else {
+          await tester.tap(find.text('Select all'));
+          await tester.pump();
+          expect(controller.state.selection, isA<ft.AllSelection>());
+          expect(find.text('CustomMenu'), findsNothing);
+        }
+      }
+
+      await secondaryClick();
+      captured!.hide();
+      await tester.pump();
+      final chromeTap = await tester.startGesture(
+        origin + const Offset(10, 6),
+        kind: PointerDeviceKind.touch,
+      );
+      await chromeTap.up();
+      await tester.pump();
+      await tester.tapAt(clickPoint, kind: PointerDeviceKind.touch);
+      await tester.pump();
+      expect(controller.state.selection.empty, isTrue);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.macOS}),
+  );
 }

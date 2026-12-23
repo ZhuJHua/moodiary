@@ -3,6 +3,23 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../tool/check_layers.dart' as layers;
 
 void main() {
+  test('desktop window code and plugins stay in their layer', () {
+    const window = 'app/window/desktop_window.dart';
+    expect(layers.checkAppImport('app/di/app_startup.dart', window), isEmpty);
+    expect(layers.checkAppImport(window, 'app/router/router.dart'), isNotEmpty);
+    const plugins =
+        'dependencies:\n  video_player: any\n  window_manager: any\n'
+        '  nativeapi: any\n';
+    expect(layers.findPlatformPluginViolations('desktop', plugins), isEmpty);
+    for (final dir in ['mobile', 'packages/feature/example']) {
+      expect(layers.findPlatformPluginViolations(dir, plugins), hasLength(2));
+    }
+    expect(
+      layers.findPlatformPluginViolations('desktop', '  image_picker: any'),
+      isNotEmpty,
+    );
+  });
+
   test('manual containers are production violations, not comment matches', () {
     final violations = layers.findManualRootContainerInDart(
       '  // ProviderContainer(\n/// UncontrolledProviderScope(\n'
@@ -161,14 +178,14 @@ export 'package:cupertino_ui/cupertino_ui.dart';
     );
   });
 
-  test('generated DI parts belong to their owning app module', () {
-    for (final (name, layer) in [('bootstrap', 0), ('app_startup', 5)]) {
-      for (final suffix in ['.dart', '.g.dart']) {
-        expect(layers.classifyAppFile('app/di/$name$suffix'), (
-          layer: layer,
-          module: 'app/di/$name',
-        ));
-      }
+  test('mobile overrides can bind startup and its generated provider', () {
+    for (final suffix in ['.dart', '.g.dart']) {
+      final target = 'app/di/app_startup$suffix';
+      expect(layers.classifyAppFile(target), (
+        layer: 5,
+        module: 'app/di/app_startup',
+      ));
+      expect(layers.checkAppImport('app/di/overrides.dart', target), isEmpty);
     }
   });
 
@@ -202,11 +219,14 @@ export 'package:cupertino_ui/cupertino_ui.dart';
             "import 'dart:async';\n"
                 "import 'package:mui/mui.dart';\n"
                 "import '../settings/setting_routes.dart';\n"
-                "export 'package:moodiary_mobile/app/locale.dart';\n",
+                "export 'package:moodiary_mobile/app/build_badge.dart';\n",
             'moodiary_mobile',
           )
           .toList();
-      expect(targets, ['app/settings/setting_routes.dart', 'app/locale.dart']);
+      expect(targets, [
+        'app/settings/setting_routes.dart',
+        'app/build_badge.dart',
+      ]);
       expect(
         layers
             .checkAppImport('app/home/diary_home_page.dart', targets.first)

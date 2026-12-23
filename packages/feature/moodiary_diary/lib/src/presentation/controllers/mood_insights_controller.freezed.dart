@@ -55,7 +55,7 @@ $Res call({
 });
 
 
-
+$MoodInsightsSummaryCopyWith<$Res> get month;
 
 }
 /// @nodoc
@@ -78,7 +78,16 @@ as bool,today: null == today ? _self.today : today // ignore: cast_nullable_to_n
 as DateTime,
   ));
 }
+/// Create a copy of MoodInsightsCardData
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$MoodInsightsSummaryCopyWith<$Res> get month {
 
+  return $MoodInsightsSummaryCopyWith<$Res>(_self.month, (value) {
+    return _then(_self.copyWith(month: value));
+  });
+}
 }
 
 
@@ -138,7 +147,7 @@ $Res call({
 });
 
 
-
+@override $MoodInsightsSummaryCopyWith<$Res> get month;
 
 }
 /// @nodoc
@@ -162,7 +171,16 @@ as DateTime,
   ));
 }
 
+/// Create a copy of MoodInsightsCardData
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$MoodInsightsSummaryCopyWith<$Res> get month {
 
+  return $MoodInsightsSummaryCopyWith<$Res>(_self.month, (value) {
+    return _then(_self.copyWith(month: value));
+  });
+}
 }
 
 // dart format on

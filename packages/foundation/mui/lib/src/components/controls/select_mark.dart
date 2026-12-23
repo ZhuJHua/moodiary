@@ -8,7 +8,7 @@ class MSelectMark extends StatelessWidget {
 
   final bool enabled;
 
-  final double size;
+  final double? size;
 
   /// Adds a scrim and a contrasting ring to an unselected mark over media.
   final bool onMedia;
@@ -17,16 +17,18 @@ class MSelectMark extends StatelessWidget {
     super.key,
     required this.selected,
     this.enabled = true,
-    this.size = 22,
+    this.size,
     this.onMedia = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
+    final dimension =
+        size ?? (context.theme.density.mode == .pointer ? 18.0 : 22.0);
     return ExcludeSemantics(
       child: SizedBox.square(
-        dimension: size,
+        dimension: dimension,
         child: Opacity(
           opacity: enabled ? 1 : context.theme.states.disabledOpacity,
           child: AnimatedContainer(
@@ -49,7 +51,7 @@ class MSelectMark extends StatelessWidget {
             child: selected
                 ? Icon(
                     LucideIcons.check,
-                    size: size * 2 / 3,
+                    size: dimension * 2 / 3,
                     color: colors.onAccent,
                   )
                 : null,

@@ -5,7 +5,11 @@ final _ruleWhitespace = RegExp(r'\s');
 final _ruleWord = RegExp(r'[A-Za-z0-9_]');
 final _codeFenceRule = RegExp(r'^(?:```|~~~|···)[a-z]*$');
 final _orderedListRule = RegExp(r'^([0-9０-９]+)[．.]\s$');
-final _taskListRule = RegExp(r'^\s*(\[([( |x])?\])\s$');
+final _taskListRule = RegExp(r'^\s*(\[([ xX])?\])\s$');
+final _prefixedTaskListRule = RegExp(r'^\s*[-+*]\s+(\[([ xX])?\])\s$');
+final _linkInputRule = RegExp(
+  r'\[([^\[\]\n\ufffc]+)\]\(((?:[^()\s\ufffc]|\([^()\s\ufffc]*\))+)\)$',
+);
 final _backtickCodeRule = RegExp(r'^```([a-z]+)?[\s\n]$');
 final _tildeCodeRule = RegExp(r'^~~~([a-z]+)?[\s\n]$');
 final _middleDotCodeRule = RegExp(r'^···([a-z]+)?[\s\n]$');
@@ -17,18 +21,20 @@ final _wideTaskListRule = RegExp(r'^\s*(?:【\s?】|「」)\s$');
 final _blockquoteRule = RegExp(r'^\s*>\s$');
 final _wideBlockquoteRule = RegExp(r'^\s*[》＞]\s$');
 final _inlineMarkRules = [
-  for (final (delimiter, name, relaxed) in <(String, String, bool)>[
-    ('**', 'bold', true),
-    ('__', 'bold', false),
-    ('~~', 'strike', true),
-    ('==', 'highlight', true),
-    ('*', 'italic', true),
-    ('_', 'italic', false),
-    ('`', 'code', false),
+  for (final (delimiter, names, relaxed) in const [
+    ('***', ['bold', 'italic'], true),
+    ('___', ['bold', 'italic'], false),
+    ('**', ['bold'], true),
+    ('__', ['bold'], false),
+    ('~~', ['strike'], true),
+    ('==', ['highlight'], true),
+    ('*', ['italic'], true),
+    ('_', ['italic'], false),
+    ('`', ['code'], false),
   ])
     (
       delimiter,
-      name,
+      names,
       relaxed,
       RegExp(
         '${RegExp.escape(delimiter)}([^${RegExp.escape(delimiter[0])}\\n]+?)${RegExp.escape(delimiter)}\$',
@@ -36,15 +42,51 @@ final _inlineMarkRules = [
     ),
 ];
 
+bool _excludes(Schema schema, Mark mark, String name) {
+  final excludes = schema.marks[mark.type]?.excludes;
+  return mark.type != name &&
+      excludes != null &&
+      (excludes.contains('*') || excludes.contains(name));
+}
+
+// Snapshot only the rule steps, excluding the insertion that triggered it.
+void Function() _captureRule(Transaction tr, int blockIndex) {
+  final typed = tr.doc, selection = tr.selection, marks = tr.storedMarks;
+  final mapFrom = tr.mapping.maps.length, stepFrom = tr._steps.length;
+  return () {
+    final blocks = tr._stepBlocks
+        .skip(stepFrom)
+        .fold<BlockRange?>(null, _combineBlocks);
+    tr._inputRuleUndo = _InputRuleUndo(
+      typed,
+      selection,
+      marks,
+      blocks ?? BlockRange(blockIndex, blockIndex + 1, blockIndex + 1),
+      Mapping(tr.mapping.maps.skip(mapFrom)),
+    );
+    tr.setMeta('inputRule', true);
+  };
+}
+
 extension _InputRulesHelpers on EditorCommands {
   void _insertText(
     EditorState state,
     Transaction tr,
     String text, {
     required bool committed,
+    bool wrapSelection = false,
     Object? composition,
   }) {
     if (text.isEmpty && state.selection.empty) return;
+    if (wrapSelection &&
+        committed &&
+        composition == null &&
+        text == '`' &&
+        state.selection is TextSelection &&
+        !state.selection.empty &&
+        _wrapCode(state, tr)) {
+      return;
+    }
     if (text.isNotEmpty && _leaveSelectedAtom(state, tr)) {
       _insertText(
         EditorState(doc: tr.doc, selection: tr.selection),
@@ -86,11 +128,83 @@ extension _InputRulesHelpers on EditorCommands {
       final insertedTo = tr.selection.head;
       final mapFrom = tr.mapping.maps.length;
       _inputRules(tr);
-      final mapping = Mapping(tr.mapping.maps.skip(mapFrom));
-      final from = mapping.map(insertedFrom, 1);
-      final to = mapping.map(insertedTo, -1);
-      if (from < to) _autolink(tr, insertedRange: (from: from, to: to));
+      if (tr.metadata['inputRule'] != true) {
+        final mapping = Mapping(tr.mapping.maps.skip(mapFrom));
+        final from = mapping.map(insertedFrom, 1);
+        final to = mapping.map(insertedTo, -1);
+        if (from < to) _autolink(tr, insertedRange: (from: from, to: to));
+      }
     }
+  }
+
+  bool _wrapCode(EditorState state, Transaction tr) {
+    final from = state.selection.from, to = state.selection.to;
+    final a = tr.doc.resolve(from), b = tr.doc.resolve(to);
+    if (!a.parent.isTextblock ||
+        a.parent.type == 'codeBlock' ||
+        a.start() != b.start() ||
+        state.toolbar.activeMarks.contains('code')) {
+      return false;
+    }
+    final selected = a.parent.content.cut(from - a.start(), to - a.start());
+    final schema = tr.doc.schema;
+    if (selected.isEmpty ||
+        selected.any(
+          (n) => !n.isText || n.marks.any((m) => _excludes(schema, m, 'code')),
+        )) {
+      return false;
+    }
+    final saveRule = _captureRule(tr, a.blockIndex);
+    tr
+        .step(AddMarkStep(from, to, schema.mark('code')))
+        .setSelection(TextSelection(to))
+        .setStoredMarks(const [])
+        .setMeta('closeHistory', true);
+    saveRule();
+    return true;
+  }
+
+  bool _markdownLink(
+    Transaction tr,
+    ResolvedPos cursor,
+    String text,
+    int windowStart,
+  ) {
+    final match = _linkInputRule.firstMatch(text);
+    if (match == null) return false;
+    final label = match[1]!, offset = windowStart + match.start;
+    final content = cursor.parent.content;
+    if (label.trim().isEmpty ||
+        offset > 0 && content.cut(offset - 1, offset).inlineText() == '!') {
+      return false;
+    }
+    final href = _markdownHref(match[2]!);
+    if (href == null) return false;
+    final nodes = content.cut(offset, cursor.parentOffset);
+    final labelNodes = content.cut(offset, offset + 1 + label.length);
+    final schema = tr.doc.schema;
+    if (nodes.isEmpty ||
+        nodes.any(
+          (n) => !n.isText || n.marks.any((m) => _excludes(schema, m, 'link')),
+        ) ||
+        labelNodes.any((n) => n.marks.any((m) => m.type == 'link'))) {
+      return false;
+    }
+    final start = cursor.start() + offset;
+    final marks = tr.doc.resolve(start + 1).nodeAfter?.marks ?? const <Mark>[];
+    tr
+        .replace(start + 1 + label.length, tr.selection.head)
+        .replace(start, start + 1)
+        .step(
+          AddMarkStep(
+            start,
+            start + label.length,
+            schema.mark('link', {'href': href}),
+          ),
+        )
+        .setSelection(TextSelection(start + label.length))
+        .setStoredMarks(marks.where((m) => m.type != 'link').toList());
+    return true;
   }
 
   // Text the composition inserted that still exists, in document order.
@@ -123,99 +237,116 @@ extension _InputRulesHelpers on EditorCommands {
 
   void _inputRules(Transaction tr) {
     final cursor = tr.doc.resolve(tr.selection.head);
-    if (!cursor.parent.isTextblock) return;
     final block = cursor.parent;
-    if (block.type == 'codeBlock') return;
-    if (cursor.marks.any((m) => m.type == 'code')) return;
+    if (!block.isTextblock ||
+        block.type == 'codeBlock' ||
+        cursor.marks.any((m) => m.type == 'code')) {
+      return;
+    }
     final windowStart = math.max(0, cursor.parentOffset - 500);
     final text = block.content
         .cut(windowStart, cursor.parentOffset)
         .inlineText();
-    var heading = windowStart == 0 ? _headingRule.firstMatch(text) : null;
-    if (heading != null &&
-        !cursor
-            .node(cursor.depth - 1)
-            .canReplace(
-              cursor.index(cursor.depth - 1),
-              cursor.index(cursor.depth - 1) + 1,
-              Fragment([tr.doc.schema.node('heading')]),
-            )) {
-      heading = null;
+    final saveRule = _captureRule(tr, cursor.blockIndex);
+    if (_structuralRule(tr, cursor, text, windowStart) ||
+        _headingMatch(tr, cursor, text, windowStart) ||
+        _markdownLink(tr, cursor, text, windowStart) ||
+        _inlineMark(tr, cursor, text, windowStart)) {
+      saveRule();
     }
-    final typedDoc = tr.doc, typedSelection = tr.selection;
-    final mapFrom = tr.mapping.maps.length;
-    if (_structuralRule(tr, cursor, text, windowStart)) {
-      // The structural helper fitted the wrapper or changed the textblock.
-    } else if (heading != null) {
-      final start = cursor.start();
-      tr.step(ReplaceStep(start, tr.selection.head, Slice.empty));
-      final current = tr.doc.resolve(start).parent;
-      tr.step(
-        _SetNodeStep(
-          start - 1,
-          tr.doc.schema.node(
-            'heading',
-            attrs: {'level': heading[1]!.length},
-            content: current.content,
-          ),
+  }
+
+  bool _headingMatch(
+    Transaction tr,
+    ResolvedPos cursor,
+    String text,
+    int windowStart,
+  ) {
+    if (windowStart != 0) return false;
+    final match = _headingRule.firstMatch(text);
+    if (match == null) return false;
+    final parent = cursor.node(cursor.depth - 1);
+    final index = cursor.index(cursor.depth - 1);
+    if (!parent.canReplace(
+      index,
+      index + 1,
+      Fragment([tr.doc.schema.node('heading')]),
+    )) {
+      return false;
+    }
+    final start = cursor.start();
+    tr.step(ReplaceStep(start, tr.selection.head, Slice.empty));
+    final current = tr.doc.resolve(start).parent;
+    tr.step(
+      _SetNodeStep(
+        start - 1,
+        tr.doc.schema.node(
+          'heading',
+          attrs: {'level': match[1]!.length},
+          content: current.content,
         ),
+      ),
+    );
+    tr.setSelection(TextSelection(start));
+    return true;
+  }
+
+  bool _inlineMark(
+    Transaction tr,
+    ResolvedPos cursor,
+    String text,
+    int windowStart,
+  ) {
+    final block = cursor.parent;
+    for (final (delimiter, names, relaxed, pattern) in _inlineMarkRules) {
+      final ch = delimiter[0];
+      final match = pattern.firstMatch(text);
+      if (match == null) continue;
+      final inner = match[1]!;
+      final before = match.start == 0 ? '' : text[match.start - 1];
+      final boundary = before.isEmpty || _ruleWhitespace.hasMatch(before);
+      final allowed = names.contains('code')
+          ? before != '`'
+          : (relaxed &&
+                    inner.trim() == inner &&
+                    (before.isEmpty ||
+                        (before != ch && !_ruleWord.hasMatch(before)))) ||
+                (boundary && inner.trim().isNotEmpty);
+      if (!allowed) continue;
+      final start = cursor.start() + windowStart + match.start;
+      final end = tr.selection.head;
+      // Delimiters must be editable under the same rule as their contents.
+      final nodes = block.content.cut(
+        start - cursor.start(),
+        end - cursor.start(),
       );
-      tr.setSelection(TextSelection(start));
-    } else {
-      var matched = false;
-      for (final (delimiter, name, relaxed, pattern) in _inlineMarkRules) {
-        final ch = delimiter[0];
-        final match = pattern.firstMatch(text);
-        if (match == null) continue;
-        final inner = match[1]!;
-        final before = match.start == 0 ? '' : text[match.start - 1];
-        final boundary = before.isEmpty || _ruleWhitespace.hasMatch(before);
-        final allowed = name == 'code'
-            ? before != '`'
-            : (relaxed &&
-                      inner.trim() == inner &&
-                      (before.isEmpty ||
-                          (before != ch && !_ruleWord.hasMatch(before)))) ||
-                  (boundary && inner.trim().isNotEmpty);
-        if (!allowed) continue;
-        final start = cursor.start() + windowStart + match.start;
-        final end = tr.selection.head;
-        final innerNodes = block.content.cut(
-          start - cursor.start() + delimiter.length,
-          end - cursor.start() - delimiter.length,
-        );
-        if (innerNodes.any(
-          (n) => n.marks.any(
-            (m) =>
-                m.type != name &&
-                (tr.doc.schema.marks[m.type]?.excludes.contains('*') == true ||
-                    tr.doc.schema.marks[m.type]?.excludes.contains(name) ==
-                        true),
-          ),
-        )) {
-          continue;
-        }
-        final originalMarks =
-            tr.doc.resolve(start).nodeAfter?.marks ?? const <Mark>[];
-        tr.step(ReplaceStep(end - delimiter.length, end, Slice.empty));
-        tr.step(ReplaceStep(start, start + delimiter.length, Slice.empty));
+      if (nodes.any(
+        (n) =>
+            !n.isText ||
+            n.marks.any(
+              (m) =>
+                  m.type == 'code' ||
+                  names.any((name) => _excludes(tr.doc.schema, m, name)),
+            ),
+      )) {
+        continue;
+      }
+      final originalMarks =
+          tr.doc.resolve(start).nodeAfter?.marks ?? const <Mark>[];
+      tr.step(ReplaceStep(end - delimiter.length, end, Slice.empty));
+      tr.step(ReplaceStep(start, start + delimiter.length, Slice.empty));
+      for (final name in names) {
         tr.step(
           AddMarkStep(start, start + inner.length, tr.doc.schema.mark(name)),
         );
-        tr.setSelection(TextSelection(start + inner.length));
-        tr.setStoredMarks(originalMarks);
-        matched = true;
-        break;
       }
-      if (!matched) return;
+      tr.setSelection(TextSelection(start + inner.length));
+      tr.setStoredMarks(
+        originalMarks.where((m) => !names.contains(m.type)).toList(),
+      );
+      return true;
     }
-    tr._inputRuleUndo = _InputRuleUndo(
-      typedDoc,
-      typedSelection,
-      cursor.blockIndex,
-      Mapping(tr.mapping.maps.skip(mapFrom)),
-    );
-    tr.setMeta('inputRule', true);
+    return false;
   }
 
   void _undoInputRule(EditorState state, Transaction tr) {
@@ -225,15 +356,13 @@ extension _InputRulesHelpers on EditorCommands {
         .step(
           _DocumentStep(
             rule.typed,
-            BlockRange(
-              rule.blockIndex,
-              rule.blockIndex + 1,
-              rule.blockIndex + 1,
-            ),
+            BlockRange(rule.blocks.from, rule.blocks.newTo, rule.blocks.oldTo),
           ),
         )
         .setSelection(rule.selection)
-        .setMeta('inputRule', true);
+        .setStoredMarks(rule.storedMarks)
+        .setMeta('inputRule', true)
+        .setMeta('closeHistory', true);
     tr.mapping = rule.mapping.invert();
   }
 }
@@ -255,6 +384,56 @@ extension _StructuralInputRules on EditorCommands {
     return _structuralRule(tr, cursor, '$text\n', 0);
   }
 
+  bool _bulletToTask(
+    Transaction tr,
+    ResolvedPos cursor,
+    Map<String, Object?> attrs,
+  ) {
+    final depth = cursor.depth;
+    if (cursor.parent.type != 'paragraph' ||
+        depth < 3 ||
+        cursor.node(depth - 1).type != 'listItem' ||
+        cursor.index(depth - 1) != 0 ||
+        cursor.node(depth - 2).type != 'bulletList') {
+      return false;
+    }
+    final parent = cursor.node(depth - 3), index = cursor.index(depth - 3);
+    final schema = tr.doc.schema;
+    if (!parent.canReplace(
+      index,
+      index + 1,
+      Fragment([schema.node('taskList')]),
+    )) {
+      return false;
+    }
+    final start = cursor.start();
+    tr.replace(start, tr.selection.head).setSelection(TextSelection(start));
+    final pos = tr.doc.resolve(start);
+    final itemDepth = pos.depth - 1, listDepth = pos.depth - 2;
+    final list = pos.node(listDepth), itemIndex = pos.index(listDepth);
+    final itemStart = pos.before(itemDepth), item = pos.node(itemDepth);
+    final first = itemIndex == 0, last = itemIndex + 1 == list.childCount;
+    // Keep the entire item content as the gap, including nested lists.
+    final shell = Fragment([list.copy(Fragment.empty)]);
+    final before = first ? Fragment.empty : shell;
+    final after = last ? Fragment.empty : shell;
+    final task = Fragment([
+      schema.node('taskList', content: [schema.node('taskItem', attrs: attrs)]),
+    ]);
+    tr.step(
+      ReplaceAroundStep(
+        itemStart - (first ? 1 : 0),
+        itemStart + item.nodeSize + (last ? 1 : 0),
+        itemStart + 1,
+        itemStart + item.nodeSize - 1,
+        Slice(before.append(task).append(after), first ? 0 : 1, last ? 0 : 1),
+        (first ? 0 : 1) + 2,
+      ),
+    );
+    _joinLists(tr, 'taskList');
+    return true;
+  }
+
   bool _structuralRule(
     Transaction tr,
     ResolvedPos cursor,
@@ -265,7 +444,9 @@ extension _StructuralInputRules on EditorCommands {
     String? type;
     Map<String, Object?>? attrs;
     final ordered = _orderedListRule.firstMatch(text);
-    final task = _taskListRule.firstMatch(text);
+    final task =
+        _taskListRule.firstMatch(text) ??
+        _prefixedTaskListRule.firstMatch(text);
     final code =
         _backtickCodeRule.firstMatch(text) ??
         _tildeCodeRule.firstMatch(text) ??
@@ -283,7 +464,7 @@ extension _StructuralInputRules on EditorCommands {
       attrs = {'start': int.parse(String.fromCharCodes(digits))};
     } else if (task != null || _wideTaskListRule.hasMatch(text)) {
       type = 'taskItem';
-      attrs = {'checked': task?[2] == 'x'};
+      attrs = {'checked': task?[2]?.toLowerCase() == 'x'};
     } else if (_blockquoteRule.hasMatch(text) ||
         _wideBlockquoteRule.hasMatch(text)) {
       type = 'blockquote';
@@ -316,8 +497,9 @@ extension _StructuralInputRules on EditorCommands {
       }
     } else {
       final range = _blockRange(tr.doc, tr.selection);
-      if (range == null || _findWrapping(range, type!, attrs) == null) {
-        return false;
+      if (range == null) return false;
+      if (_findWrapping(range, type!, attrs) == null) {
+        return type == 'taskItem' && _bulletToTask(tr, cursor, attrs!);
       }
     }
     tr.replace(start, tr.selection.head);
@@ -331,6 +513,10 @@ extension _StructuralInputRules on EditorCommands {
       );
     } else {
       _wrap(tr, type, attrs);
+      if (type == 'taskItem') {
+        _joinLists(tr, 'taskList');
+        return true;
+      }
       final boundary = start - 1;
       final before = tr.doc.resolve(boundary).nodeBefore;
       if (before?.type == type &&
@@ -372,6 +558,7 @@ extension _InputRulesDispatch on EditorCommands {
       }
     }
     _inputRules(tr);
+    if (tr.metadata['inputRule'] == true) return;
     final mapping = Mapping(tr.mapping.maps.skip(mapFrom));
     final ranges =
         [

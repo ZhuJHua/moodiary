@@ -8,6 +8,7 @@ class MSeekLine extends StatefulWidget {
     required this.value,
     required this.pressed,
     this.label,
+    this.labelFraction,
     this.color,
     this.rail,
     this.outline,
@@ -19,6 +20,9 @@ class MSeekLine extends StatefulWidget {
 
   /// Shown above the line while pressed.
   final String? label;
+
+  /// Positions a hover preview independently of playback progress.
+  final double? labelFraction;
 
   final Color? color, rail;
 
@@ -83,7 +87,10 @@ class _MSeekLineState extends State<MSeekLine>
                   child: ExcludeSemantics(
                     child: Flow(
                       clipBehavior: Clip.none,
-                      delegate: _TimePill(_press, fraction),
+                      delegate: _TimePill(
+                        _press,
+                        widget.labelFraction?.clamp(0.0, 1.0) ?? fraction,
+                      ),
                       children: [
                         DecoratedBox(
                           decoration: MuiShape.decoration(

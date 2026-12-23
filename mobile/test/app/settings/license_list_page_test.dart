@@ -7,9 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_lint/testing.dart';
-import 'package:moodiary_mobile/app/licenses.dart';
 import 'package:moodiary_mobile/app/settings/setting_routes.dart';
 import 'package:moodiary_router/moodiary_router.dart';
+import 'package:moodiary_startup/moodiary_startup.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 

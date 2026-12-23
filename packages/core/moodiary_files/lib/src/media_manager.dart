@@ -15,6 +15,21 @@ import 'mime_sniff.dart';
 class MediaManager {
   static final _thumbnail = FcNativeVideoThumbnail();
 
+  // A stored name always refers to a direct child of its managed directory.
+  // Resolve both sides so an escaping symlink cannot impersonate that child.
+  static Future<bool> _isManaged(String path, MediaType type) async {
+    final name = basename(path);
+    if (!name.startsWith('${type.value}-')) return false;
+    try {
+      final root = await Directory(AppFiles.getRealPath(type.value, ''))
+          .resolveSymbolicLinks();
+      final source = await File(path).resolveSymbolicLinks();
+      return equals(source, join(root, name)) && await File(source).exists();
+    } on FileSystemException {
+      return false;
+    }
+  }
+
   static Future<Map<String, String>> saveImages({
     required List<XFile> imageFileList,
     IHeifDecoder? decoder,
@@ -35,7 +50,7 @@ class MediaManager {
     bool reuseExisting = true,
   }) async {
     final srcName = basename(imageFile.path);
-    if (reuseExisting && srcName.startsWith('image-')) {
+    if (reuseExisting && await _isManaged(imageFile.path, .image)) {
       MediaHolds.add(.image, srcName);
       return srcName;
     }
@@ -112,7 +127,7 @@ class MediaManager {
 
     await Future.wait(
       videoFileList.map((videoFile) async {
-        if (reuseExisting && basename(videoFile.path).startsWith('video-')) {
+        if (reuseExisting && await _isManaged(videoFile.path, .video)) {
           MediaHolds.add(.video, basename(videoFile.path));
           videoNameMap[videoFile.path] = basename(videoFile.path);
           return;

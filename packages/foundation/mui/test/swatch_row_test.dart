@@ -53,6 +53,43 @@ void main() {
   });
 
   group('MSwatchGrid', () {
+    testWidgets('selection ring only outlines the selected swatch', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MuiTestApp(
+          home: Center(
+            child: SizedBox(
+              width: 98,
+              child: MSwatchGrid(
+                swatches: kCategoryPalette.take(2).toList(),
+                selected: kCategoryPalette.first,
+                selectionRing: true,
+                onSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      final boxes = tester.widgetList<DecoratedBox>(
+        find.descendant(
+          of: find.byType(MSwatchGrid),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      final sides = [
+        for (final box in boxes)
+          if (box.decoration
+              case ShapeDecoration(
+                :final color,
+                shape: RoundedSuperellipseBorder(:final side),
+              )
+              when kCategoryPalette.contains(color))
+            side,
+      ];
+      expect(sides.first.width, 2);
+      expect(sides.last, BorderSide.none);
+    });
     testWidgets(
       'aligns vertical arrow navigation with rendered columns and scrolls when bounded',
       (tester) async {

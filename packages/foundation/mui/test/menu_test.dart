@@ -9,6 +9,44 @@ void main() {
       Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
 
   group('selection and dismissal', () {
+    testWidgets('pointer menu can show a count beside a checked option', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MuiTestApp(
+          density: MuiDensity.pointer(),
+          home: Center(child: Text('Menu')),
+        ),
+      );
+      final closed = MMenu.show<int>(
+        tester.element(find.text('Menu')),
+        selected: 1,
+        entries: const [
+          MMenuEntry(value: 1, label: 'Travel', trailingText: '24'),
+          MMenuEntry(value: 2, label: 'Compact', selected: true),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getCenter(find.text('24')).dx,
+        greaterThan(tester.getCenter(find.text('Travel')).dx),
+      );
+      expect(find.byIcon(LucideIcons.check), findsNWidgets(2));
+      final compact = tester.widget<MInkWell>(
+        find.ancestor(
+          of: find.text('Compact'),
+          matching: find.byType(MInkWell),
+        ),
+      );
+      expect(
+        compact.backgroundColor,
+        tester.element(find.text('Compact')).theme.colors.fill,
+      );
+      await tester.tap(find.text('24'));
+      await tester.pumpAndSettle();
+      expect(await closed, 1);
+    });
+
     testWidgets('opens, selects item, and dismisses on outside tap or Escape', (
       tester,
     ) async {
@@ -33,7 +71,6 @@ void main() {
         ),
       );
 
-      // Select non-null value.
       await tester.tap(find.text('Menu'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit'));
@@ -41,7 +78,6 @@ void main() {
       expect(selections, [1]);
       expect(find.text('Edit'), findsNothing);
 
-      // Null value invokes leaf callback without forwarding to onSelected.
       await tester.tap(find.text('Menu'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Clear'));
@@ -49,7 +85,6 @@ void main() {
       expect(selections, [1]);
       expect(leafCalls, 1);
 
-      // Outside tap dismisses without selecting.
       await tester.tap(find.text('Menu'));
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(4, 4));

@@ -60,6 +60,7 @@ sealed class MMenuEntry<T> {
     required T value,
     required String label,
     String? subtitle,
+    String? trailingText,
     IconData? icon,
     ShortcutActivator? shortcut,
     bool isDestructive,
@@ -73,11 +74,13 @@ sealed class MMenuEntry<T> {
   T get value;
   String get label => '';
   String? get subtitle => null;
+  String? get trailingText => null;
   IconData? get icon => null;
   ShortcutActivator? get shortcut => null;
   bool get enabled => false;
   bool get isDestructive => false;
   bool? get selected => null;
+
   bool get closeOnSelect => true;
   List<MMenuEntry<T>> get submenu => const [];
   VoidCallback? get onSelected => null;
@@ -110,6 +113,8 @@ class _Entry<T> extends MMenuEntry<T> {
   @override
   final String? subtitle;
   @override
+  final String? trailingText;
+  @override
   final IconData? icon;
   @override
   final ShortcutActivator? shortcut;
@@ -127,6 +132,7 @@ class _Entry<T> extends MMenuEntry<T> {
     required this.value,
     required this.label,
     this.subtitle,
+    this.trailingText,
     this.icon,
     this.shortcut,
     this.submenu = const [],

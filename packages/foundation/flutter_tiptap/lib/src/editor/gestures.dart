@@ -26,21 +26,32 @@ extension _Gestures on TiptapEditorState {
     if (composition == null) {
       controller.setSelection(selection);
     } else {
-      controller.apply(
-        controller.state.tr.setSelection(selection)
-          ..setMeta('composition', composition),
-      );
+      final tr = controller.state.tr.setSelection(selection)
+        ..setMeta('composition', composition);
+      if (_input._compositionMarks != null) {
+        tr.setStoredMarks(_input._compositionMarks);
+      }
+      controller.apply(tr);
     }
   }
 
-  void _selectPosition(int position, {bool extend = false}) {
+  void _selectPosition(
+    int position, {
+    bool extend = false,
+    List<m.Mark>? hitMarks,
+  }) {
     _goalX = null;
     final controller = widget.controller, doc = controller.state.doc;
-    controller.setSelection(
-      extend
-          ? m.TextSelection(controller.state.selection.anchor, position)
-          : m.Selection.near(doc, position),
-    );
+    final next = extend
+        ? m.TextSelection(controller.state.selection.anchor, position)
+        : m.Selection.near(doc, position);
+    if (!extend && hitMarks != null) {
+      controller.apply(
+        controller.state.tr.setSelection(next).setStoredMarks(hitMarks),
+      );
+    } else {
+      controller.setSelection(next);
+    }
   }
 
   void _place(
@@ -61,6 +72,11 @@ extension _Gestures on TiptapEditorState {
     var task = hit != null ? hit.task : _render?._taskAt(local);
     var position = hit?.position ?? geometry.positionForOffset(local);
     final chip = hit != null ? hit.reference : _render?._referenceAt(local);
+    final hitMarks = widget.readOnly || extend || word || block
+        ? null
+        : hit != null
+        ? hit.marks
+        : _render?._marksForHit(local, position);
     // The target was read from the shown text, which the commit may edit.
     if (_input.finishComposition() case final commit?) {
       if (task != null) task = commit.map(task);
@@ -139,7 +155,7 @@ extension _Gestures on TiptapEditorState {
         widget.controller.setSelection(m.TextSelection(range.start, range.end));
       }
     } else {
-      _selectPosition(position, extend: extend);
+      _selectPosition(position, extend: extend, hitMarks: hitMarks);
     }
     requestKeyboard();
     _hideContextMenu();
@@ -160,6 +176,7 @@ extension _Gestures on TiptapEditorState {
 
   void _pointerStarted(PointerDownEvent event) {
     _input._clearFloatingCursor();
+    _secondaryDown = false;
     if (_render?._inChrome(_local(event.position)) == true) {
       _pointerDown = null;
       _pointerHit = null;
@@ -170,26 +187,34 @@ extension _Gestures on TiptapEditorState {
     _pointerDown = event.position;
     _reveal = false;
     final render = _render;
-    _pointerHit = render != null && render.hasSize
-        ? _PointerHit(
-            widget.controller.state.doc,
-            render.positionForOffset(_local(event.position)),
-            render._taskAt(_local(event.position)),
-            render._referenceAt(_local(event.position)),
-          )
-        : null;
+    _pointerHit = null;
+    if (render != null && render.hasSize) {
+      final local = _local(event.position);
+      final position = render.positionForOffset(local);
+      _pointerHit = _PointerHit(
+        widget.controller.state.doc,
+        position,
+        render._taskAt(local),
+        render._referenceAt(local),
+        widget.readOnly ? null : render._marksForHit(local, position),
+      );
+    }
     _touch =
         event.kind != PointerDeviceKind.mouse &&
         event.kind != PointerDeviceKind.trackpad;
-    if (event.buttons & kSecondaryMouseButton != 0) {
-      final selection = widget.controller.state.selection;
-      final position = _pointerHit?.position;
-      if (selection.empty ||
-          position != null &&
-              (position < selection.from || position > selection.to)) {
-        _place(event.position, activateControls: false);
+    final secondary =
+        event.buttons & kSecondaryMouseButton != 0 ||
+        (defaultTargetPlatform == TargetPlatform.macOS &&
+            !_touch &&
+            event.buttons & kPrimaryMouseButton != 0 &&
+            HardwareKeyboard.instance.isControlPressed);
+    _secondaryDown = secondary;
+    if (secondary) {
+      final hit = _pointerHit;
+      if (hit != null && hit.movesSelection(widget.controller.state)) {
+        _place(event.position, activateControls: false, hit: hit);
       }
-      _showContextMenu();
+      _showContextMenu(anchor: event.position);
       return;
     }
     if (event.timeStamp - _lastTap < const Duration(milliseconds: 400) &&
@@ -216,6 +241,9 @@ extension _Gestures on TiptapEditorState {
   void _startMouseSelection(PointerDownEvent event) {
     _place(
       event.position,
+      hit: identical(_pointerHit?.doc, widget.controller.state.doc)
+          ? _pointerHit
+          : null,
       word: _tapCount == 2,
       block: _tapCount == 3,
       extend: HardwareKeyboard.instance.isShiftPressed,
@@ -402,9 +430,27 @@ extension _Gestures on TiptapEditorState {
 }
 
 class _PointerHit {
-  const _PointerHit(this.doc, this.position, this.task, this.reference);
+  const _PointerHit(
+    this.doc,
+    this.position,
+    this.task,
+    this.reference,
+    this.marks,
+  );
   final m.Node doc;
   final int position;
   final int? task;
   final m.Node? reference;
+  final List<m.Mark>? marks;
+
+  bool movesSelection(m.EditorState state) {
+    final selection = state.selection;
+    if (!selection.empty) {
+      return position < selection.from || position > selection.to;
+    }
+    if (selection.head != position) return true;
+    if (marks == null) return false;
+    final current = state.storedMarks ?? doc.resolve(position).marks;
+    return !listEquals(marks, _inclusive(doc, current));
+  }
 }

@@ -9,13 +9,13 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../place/place_editor.dart';
 import '../widget/diary_entry_tile.dart';
-import 'map_tile_source.dart';
 import 'map_tiles.dart';
 
 part 'map_page.g.dart';

@@ -130,6 +130,7 @@ class TiptapEditorState extends State<TiptapEditor>
       _reveal = false,
       _dragging = false;
   double? _goalX;
+  int? _goalRevision;
   double _lastKeyboardInset = 0;
   // A keyboard animation moves the visible area every frame, and a far jump
   // refines its estimate over a few layouts: both settle in step. Other
@@ -150,6 +151,7 @@ class TiptapEditorState extends State<TiptapEditor>
   int _dragGranularity = 1;
   MouseCursor _cursor = SystemMouseCursors.text;
   _PointerHit? _pointerHit;
+  bool _secondaryDown = false;
   PointerDownEvent? _pendingMouseSelection;
   final Map<int, ScrollHoldController> _scrollHolds = {};
   bool get _scrollInputBlocked =>
@@ -219,6 +221,17 @@ class TiptapEditorState extends State<TiptapEditor>
   void debugApplyDeltas(List<TextEditingDelta> deltas) =>
       _input.updateEditingValueWithDeltas(deltas);
 
+  void _beforeExternalCommand() {
+    if (!_input._applying) _input.finishComposition();
+  }
+
+  void _detachController(TiptapController controller) {
+    if (controller._beforeExternalCommand == _beforeExternalCommand) {
+      controller._beforeExternalCommand = null;
+    }
+    controller.removeListener(_changed);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -231,7 +244,9 @@ class TiptapEditorState extends State<TiptapEditor>
     _input = _TiptapTextInput(this)..synchronize();
     _focusNode.addListener(_focusChanged);
     _scroll.addListener(_scrolled);
-    widget.controller.addListener(_changed);
+    widget.controller
+      .._beforeExternalCommand = _beforeExternalCommand
+      ..addListener(_changed);
   }
 
   @override
@@ -245,8 +260,10 @@ class TiptapEditorState extends State<TiptapEditor>
       }
     }
     if (!identical(oldWidget.controller, widget.controller)) {
-      oldWidget.controller.removeListener(_changed);
-      widget.controller.addListener(_changed);
+      _detachController(oldWidget.controller);
+      widget.controller
+        .._beforeExternalCommand = _beforeExternalCommand
+        ..addListener(_changed);
       _snapCaret = true;
       _input.close(commit: false);
       _input = _TiptapTextInput(this)..synchronize();
@@ -293,7 +310,7 @@ class TiptapEditorState extends State<TiptapEditor>
     _overflowPosition?.dispose();
     _releaseScrollHolds();
     WidgetsBinding.instance.removeObserver(this);
-    widget.controller.removeListener(_changed);
+    _detachController(widget.controller);
     _focusNode.removeListener(_focusChanged);
     _scroll.removeListener(_scrolled);
     _autoScroll?.cancel();
@@ -495,6 +512,12 @@ class TiptapEditorState extends State<TiptapEditor>
 
   void _changed() {
     if (widget.controller.lastTransaction == null) _input.cancelComposition();
+    final composing = widget.controller.composing;
+    if (_input._composition != null &&
+        !_input._applying &&
+        !composing._hasMarkedText) {
+      _input._clearCompositionState();
+    }
     if (widget.controller.lastTransaction?.docChanged == true && !_dragging) {
       _hideCaretHandle();
       _hideContextMenu();
@@ -619,7 +642,17 @@ class TiptapEditorState extends State<TiptapEditor>
     render._horizontal._revealHorizontal(
       widget.controller.state.selection.head,
     );
-    final caret = render.caretRect(widget.controller.state.selection.head);
+    final selection = widget.controller.state.selection;
+    final targetCaret = render._targetCaretRect(selection);
+    // Reserve the full line height around the insertion font, but never scroll
+    // to the other side of a code pad that wraps onto a different line.
+    final line = render.caretRect(selection.head);
+    final caret =
+        selection is m.TextSelection &&
+            targetCaret.center.dy >= line.top &&
+            targetCaret.center.dy < line.bottom
+        ? targetCaret.expandToInclude(line)
+        : targetCaret;
     final view = View.of(context);
     final available =
         view.physicalSize.height / view.devicePixelRatio -
@@ -671,8 +704,8 @@ class TiptapEditorState extends State<TiptapEditor>
 
   Offset _local(Offset global) => _render?.globalToLocal(global) ?? global;
 
-  // As in Flutter's text fields, a menu copy ends the selection on Android
-  // and keeps it elsewhere.
+  bool get _handlesTouchGesture =>
+      !_secondaryDown && _pointerKind != PointerDeviceKind.mouse;
 
   bool get _selectsAll {
     final m.EditorState(:doc, :selection) = widget.controller.state;
@@ -798,20 +831,18 @@ class TiptapEditorState extends State<TiptapEditor>
                         },
                         behavior: HitTestBehavior.opaque,
                         onTapUp: (details) {
-                          if (_pointerKind != PointerDeviceKind.mouse) {
+                          if (_handlesTouchGesture) {
                             _touch = true;
-                            final hit = _pointerHit;
                             _place(
                               details.globalPosition,
                               word: _tapCount == 2,
                               block: _tapCount == 3,
                               hit:
-                                  hit != null &&
-                                      identical(
-                                        hit.doc,
-                                        widget.controller.state.doc,
-                                      )
-                                  ? hit
+                                  identical(
+                                    _pointerHit?.doc,
+                                    widget.controller.state.doc,
+                                  )
+                                  ? _pointerHit
                                   : null,
                             );
                             _pointerHit = null;
@@ -833,24 +864,18 @@ class TiptapEditorState extends State<TiptapEditor>
                         },
                         onTapCancel: () => _pointerHit = null,
                         onLongPressStart: (details) {
-                          if (_pointerKind != PointerDeviceKind.mouse) {
-                            _longPress(details);
-                          }
+                          if (_handlesTouchGesture) _longPress(details);
                         },
                         onLongPressMoveUpdate: (details) {
-                          if (_pointerKind != PointerDeviceKind.mouse) {
+                          if (_handlesTouchGesture) {
                             _longPressMoved(details.globalPosition);
                           }
                         },
                         onLongPressEnd: (_) {
-                          if (_pointerKind != PointerDeviceKind.mouse) {
-                            _endDrag(showMenu: true);
-                          }
+                          if (_handlesTouchGesture) _endDrag(showMenu: true);
                         },
                         onLongPressCancel: () {
-                          if (_pointerKind != PointerDeviceKind.mouse) {
-                            _endDrag(showMenu: false);
-                          }
+                          if (_handlesTouchGesture) _endDrag(showMenu: false);
                         },
                         child: Stack(
                           fit: StackFit.expand,

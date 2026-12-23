@@ -12,7 +12,8 @@ Future<List<T?>> _openSheet<T>(
   double height = 800,
   MuiDensity density = const MuiDensity.touch(),
   TargetPlatform? platform,
-  double? sheetWidth,
+  double sheetWidth = MSheet.regularWidth,
+  double? sheetHeight,
   bool enableDrag = true,
   bool barrierDismissible = true,
   FakeViewPadding padding = FakeViewPadding.zero,
@@ -39,20 +40,14 @@ Future<List<T?>> _openSheet<T>(
               label: 'open',
               onPressed: () async {
                 results.add(
-                  sheetWidth == null
-                      ? await MSheet.show<T>(
-                          context,
-                          enableDrag: enableDrag,
-                          barrierDismissible: barrierDismissible,
-                          builder: builder ?? (_) => _defaultContent,
-                        )
-                      : await MSheet.show<T>(
-                          context,
-                          width: sheetWidth,
-                          enableDrag: enableDrag,
-                          barrierDismissible: barrierDismissible,
-                          builder: builder ?? (_) => _defaultContent,
-                        ),
+                  await MSheet.show<T>(
+                    context,
+                    width: sheetWidth,
+                    height: sheetHeight,
+                    enableDrag: enableDrag,
+                    barrierDismissible: barrierDismissible,
+                    builder: builder ?? (_) => _defaultContent,
+                  ),
                 );
               },
             ),
@@ -248,6 +243,133 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getRect(find.text('Save')), footer);
     });
+
+    testWidgets(
+      'wide dialogs shrink inside shell margins on resize while touch ignores dialog overrides',
+      (tester) async {
+        await _openSheet<void>(
+          tester,
+          sheetWidth: MSheet.wideWidth,
+          sheetHeight: 620,
+          builder: (_) => const MSheetScaffold<void>(
+            bodyPadding: EdgeInsets.zero,
+            headerPadding: EdgeInsets.zero,
+            child: _defaultContent,
+          ),
+        );
+        expect(tester.getRect(panel), const Rect.fromLTWH(20, 540, 350, 240));
+
+        await _openSheet<void>(
+          tester,
+          width: 1000,
+          density: const MuiDensity.pointer(),
+          sheetWidth: MSheet.wideWidth,
+          sheetHeight: 620,
+          builder: (_) => const MSheetScaffold<void>(
+            key: _panelKey,
+            title: 'Export',
+            icon: LucideIcons.file,
+            showCloseButton: true,
+            headerPadding: EdgeInsets.fromLTRB(20, 20, 20, 14),
+            bodyPadding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: SizedBox(height: 700, key: Key('split')),
+          ),
+        );
+        expect(tester.getSize(panel), const Size(760, 620));
+        expect(tester.getSize(find.byKey(const Key('split'))).width, 728);
+        expect(
+          tester.getTopLeft(find.byIcon(LucideIcons.file)).dy,
+          tester.getTopLeft(panel).dy + 20,
+        );
+        tester.view.physicalSize = const Size(700, 500);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(panel), const Rect.fromLTWH(40, 24, 620, 452));
+        tester.view.physicalSize = const Size(390, 250);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(panel), const Rect.fromLTWH(28, 24, 334, 202));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    for (final slivers in [false, true]) {
+      testWidgets(
+        'folding keeps custom header and close insets (slivers: $slivers)',
+        (tester) async {
+          const body = SizedBox(height: 400);
+          await _openSheet<void>(
+            tester,
+            width: 1000,
+            density: const MuiDensity.pointer(),
+            sheetWidth: MSheet.wideWidth,
+            sheetHeight: 620,
+            builder: (_) => MSheetScaffold<void>(
+              key: _panelKey,
+              title: 'Export',
+              icon: LucideIcons.file,
+              showCloseButton: true,
+              headerPadding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
+              bodyPadding: EdgeInsets.zero,
+              slivers: slivers ? const [SliverToBoxAdapter(child: body)] : null,
+              child: slivers ? null : body,
+            ),
+          );
+          for (final height in [800.0, 250.0]) {
+            tester.view.physicalSize = Size(1000, height);
+            await tester.pumpAndSettle();
+            final rect = tester.getRect(panel);
+            expect(
+              tester.getTopLeft(find.byIcon(LucideIcons.file)),
+              rect.topLeft + const Offset(20, 20),
+            );
+            expect(
+              tester.getCenter(find.byIcon(LucideIcons.x)),
+              rect.topRight + const Offset(-34, 36),
+            );
+            expect(tester.takeException(), isNull);
+          }
+        },
+      );
+    }
+
+    testWidgets(
+      'optional dialog controls flank and wrap pointer content while leaving touch sheets unchanged',
+      (tester) async {
+        for (final pointer in [false, true]) {
+          await _openSheet<void>(
+            tester,
+            density: pointer
+                ? const MuiDensity.pointer()
+                : const MuiDensity.touch(),
+            builder: (_) => const MSheetScaffold<void>(
+              title: 'Edit',
+              showCloseButton: true,
+              leadingAction: Text(
+                'The download will continue in the background after closing this panel',
+              ),
+              actions: [MAction(label: 'Save')],
+              child: _defaultContent,
+            ),
+          );
+          expect(
+            find.byIcon(LucideIcons.x),
+            pointer ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.textContaining('background'),
+            pointer ? findsOneWidget : findsNothing,
+          );
+          if (pointer) {
+            expect(
+              tester.getRect(find.textContaining('background')).right,
+              lessThan(tester.getRect(find.text('Save')).left),
+            );
+            await tester.tap(find.byIcon(LucideIcons.x));
+            await tester.pumpAndSettle();
+            expect(find.text('Edit'), findsNothing);
+          }
+        }
+      },
+    );
   });
 
   group('drag-to-dismiss and scrollable handoff', () {

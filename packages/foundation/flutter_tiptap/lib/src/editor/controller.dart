@@ -377,6 +377,7 @@ class TiptapController extends ChangeNotifier {
     TiptapPasteConversion conversion, {
     bool applyPasteRules = true,
   }) {
+    _commitActiveComposition();
     apply(
       commands.execute(state, 'pasteSlice', {
         'slice': slice,
@@ -457,6 +458,7 @@ class TiptapController extends ChangeNotifier {
   @visibleForTesting
   final TiptapDiagnostics diagnostics = TiptapDiagnostics();
   m.Transaction? _lastTransaction;
+  VoidCallback? _beforeExternalCommand;
   TextRange _composing = TextRange.empty;
   int _revision = 0;
   bool _disposed = false;
@@ -514,8 +516,17 @@ class TiptapController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _commitActiveComposition() {
+    if (_composing._hasMarkedText) {
+      _beforeExternalCommand?.call();
+    }
+  }
+
   /// Executes a named command and applies its transaction.
   m.Transaction exec(String name, [Map<String, dynamic> args = const {}]) {
+    if (name != 'commitComposition' && args['composition'] == null) {
+      _commitActiveComposition();
+    }
     final transaction = commands.execute(_state, name, args);
     apply(transaction);
     return transaction;
@@ -643,6 +654,7 @@ class TiptapController extends ChangeNotifier {
 
   /// Inserts literal text with line breaks grouped into one undo event.
   void insertPlainText(String text) {
+    _commitActiveComposition();
     apply(
       commands.execute(_state, 'insertCommittedLines', {
         'text': text,

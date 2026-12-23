@@ -78,10 +78,10 @@ Within `core` and `feature_base`, dependencies may only point to an earlier tier
 | 0 | i18n, router, native, http, storage | models, content |
 | 1 | platform | data |
 | 2 | files | components, migration, preferences, semantic |
-| 3 | theme, ml | tools, editor |
+| 3 | theme, ml | tools, editor, startup |
 
 - Mobile media pickers live in `mobile/lib/app/picker/`; shared packages consume ports rather than the mobile picker implementation.
-- **`moodiary_storage` stays at tier 0**: mobile startup passes `rootDir` and `secureKv` to `MmkvKVStorage.create`; storage does not resolve the file layout.
+- **`moodiary_storage` stays at tier 0**: `moodiary_startup` passes `rootDir` and `secureKv` to `MmkvKVStorage.create`; storage does not resolve the file layout.
 - **`moodiary_logging` stays in foundation** because the release log path is injected via `AppLogger.configure`; reading `AppFiles` directly would float the package above core, out of reach of almost everyone.
 
 **core knows no domain type** (`Diary` / `Category` / `Font`): domain models live in `moodiary_models`, schema tables in `moodiary_data`. `moodiary_i18n` belongs in core even though its namespaces carry feature names: that knowledge is JSON keys, not type dependencies.
@@ -98,7 +98,7 @@ Routes carry no path or query parameters, because the app never targets the web.
 
 - Use generated `@riverpod` / `@Riverpod` providers for DI and state. `mobile/lib/main.dart` mounts one `ProviderScope(retry: (_, _) => null, overrides: buildMobilePortOverrides())`. After changing provider definitions run `fvm dart tool/task.dart build-runner` and commit the generated files.
 - Process-level facades such as `AppLogger`, `PlatformService`, `KVStore` / `SecureKVStore`, `Fast*Runtime` and `LegacyDatabaseGuard` remain outside Riverpod.
-- Shared packages declare unimplemented keepAlive ports: `filePickerProvider`, `heifDecoderProvider`, `notificationPermissionProvider`, `diaryShareHandlerProvider`, `videoPlayerPortFactoryProvider`, `videoSurfaceBuilderProvider` and `videoAmbientPortFactoryProvider`. Bind them in `mobile/lib/app/di/overrides.dart` and verify them in `mobile/test/app/di/port_overrides_test.dart`.
+- Shared packages declare unimplemented keepAlive ports: `startupContributionsProvider`, `filePickerProvider`, `heifDecoderProvider`, `notificationPermissionProvider`, `diaryShareHandlerProvider`, `videoPlayerPortFactoryProvider`, `videoSurfaceBuilderProvider` and `videoAmbientPortFactoryProvider`. Bind them in each app’s `lib/app/di/overrides.dart` and verify them in `test/app/di/port_overrides_test.dart`.
 - `tool/check_layers.dart` forbids manual `ProviderContainer` / `UncontrolledProviderScope` construction in production `lib/`.
 - Construct repositories directly in tests (`XxxRepository(MoodiaryDatabase.forTesting(...))`). Above repositories, supply doubles via `ProviderContainer.test(retry: (_, _) => null, overrides: [...])` or a widget `ProviderScope(retry: (_, _) => null, overrides: [...])`.
 - Handle one-off UI side effects (toasts, snackbars, navigation) at the action call site by awaiting the returned `Future` / result rather than embedding dismiss flags or implicit identity triggers in Riverpod state.
@@ -160,11 +160,11 @@ Principle: split freely, never duplicate dependencies. http / sync / llm share o
 | fast_zip | moodiary_export / moodiary_sync (`_nativePkgOwners`) | first archive / extract |
 | fast_crypto | whole repo | facade self-initializes per call |
 
-- The license-manifest hook returns early when the target OS is the host (`flutter test`). The Rust hooks build for the host too (desktop needs it, and hooks can't tell it from a test); CI's Dart job turns them off with `hooks.user_defines.<pkg>.build_assets: false`. Dart tests never load a Rust library or the license manifest; Rust is tested by its own suites. **Two third-party code assets are needed by the tests** — `sqlite3_vec` and `sqlite3_simple` build for the host (`diary_fts` cannot even be created without the `simple` tokenizer), which is why the root pubspec dev-depends on their owner.
+- Flutter tests and desktop builds share a host target, so the Rust and license hooks run by default on the host. The Dart job in `quality.yml` opts out for tests with `hooks.user_defines.<pkg>.build_assets: false` for Rust and `hooks.user_defines.<app pub name>.licenses: false` for each app in the workspace root pubspec. **Two third-party code assets are needed by the tests** — `sqlite3_vec` and `sqlite3_simple` build for the host (`diary_fts` cannot even be created without the `simple` tokenizer), which is why the root pubspec dev-depends on their owner.
 - Initialize each native runtime before constructing its opaque handles (`CancelToken`); handles cannot cross native libraries. After touching `rust/src/api` run `fvm dart tool/task.dart gen-rust`.
 - Use FRB for the in-repo native libraries.
 - New iOS native frameworks need a required-reason check; `mobile/ios/scripts/embed_framework_privacy_manifests.sh` writes manifests from `mobile/ios/PrivacyManifests/` (`fast*` get `rust.xcprivacy` automatically; add any other framework to the script).
 - No `[workspace.dependencies]`: the same crate is pinned per package, and `tool/check_generated.dart` fails on drift across Cargo.toml, toolchain channel and FRB / ffigen pins.
-- The license manifest `mobile/assets/licenses/third_party.json` is generated at build time by `mobile/hook/build.dart`; local machines and CI need `cargo-about` 0.9.2. It scans the in-repo crates and merges the root `third_party.json` shipped by each package in `_externalLicensePackages` (`sqlite3_simple`, `sqlite3_vec`, `flutter_tiptap` and `mui`), resolved through `.dart_tool/package_config.json`.
+- Each app calls `buildLicenseManifest(args)` from `license_hook` in its `hook/build.dart` and bundles `assets/licenses/third_party.json`. Generation requires `cargo-about` 0.9.2. The hook scans the six in-repo crates and merges the root `third_party.json` of each package in `_externalLicensePackages` (`sqlite3_simple`, `sqlite3_vec`, `flutter_tiptap` and `mui`), resolved through the workspace `.dart_tool/package_config.json`.
 - Keep zip handling in Rust; LAN archives use entry-level AES-256 encryption.
 - `lanProtoVersion` is 5: `lan_receiver._admit` requires the `x-moodiary-proto` header to equal 5.

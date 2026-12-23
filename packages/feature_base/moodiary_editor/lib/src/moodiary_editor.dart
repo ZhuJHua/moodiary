@@ -7,7 +7,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:fast_image/fast_image.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/scheduler.dart' show SchedulerPhase;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
@@ -129,6 +129,8 @@ class MoodiaryEditor extends ConsumerStatefulWidget {
 
   final MediaResolver? mediaResolver;
 
+  final bool compactHeader;
+
   const MoodiaryEditor({
     super.key,
     this.controller,
@@ -169,6 +171,7 @@ class MoodiaryEditor extends ConsumerStatefulWidget {
     this.fontScale = 1.0,
     this.fontResolver,
     this.mediaResolver,
+    this.compactHeader = false,
   });
 
   @override
@@ -208,6 +211,18 @@ class MoodiaryEditorController {
 
   bool get panelOpen => panel.type == .custom && panel.panel != .block;
 
+  // Synchronous document changes precede debounced content and metadata.
+  VoidCallback? onDocumentEdited;
+
+  /// Optional clipboard adapter for hosts with native image clipboard support.
+  Future<bool> Function()? pasteImages;
+
+  Future<void> insertPng(Uint8List bytes) async {
+    await _host?.importImage(
+      TransferredImage(bytes: bytes, mime: 'image/png', name: 'image.png'),
+    );
+  }
+
   bool Function()? dismissTransient;
 
   Future<void> editLink(BuildContext context) async {
@@ -239,6 +254,19 @@ class MoodiaryEditorController {
     host.state.addListener(_syncState);
     host.focusTarget.addListener(_syncFocus);
     host.search.addListener(_syncSearch);
+    // The host binds from initState, which can run after a toolbar listening
+    // to this controller has already built in the same frame.
+    final scheduler = SchedulerBinding.instance;
+    if (scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      scheduler.addPostFrameCallback((_) {
+        if (identical(_host, host)) _syncAll();
+      });
+    } else {
+      _syncAll();
+    }
+  }
+
+  void _syncAll() {
     _syncState();
     _syncFocus();
     _syncSearch();

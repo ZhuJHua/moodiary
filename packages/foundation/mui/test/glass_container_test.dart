@@ -4,6 +4,32 @@ import 'package:mui/testing.dart';
 
 void main() {
   group('MGlassContainer', () {
+    testWidgets('pointer cards use a raised surface in light and dark themes', (
+      tester,
+    ) async {
+      for (final brightness in Brightness.values) {
+        await tester.pumpWidget(
+          MuiTestApp(
+            density: const MuiDensity.pointer(),
+            brightness: brightness,
+            home: const Center(
+              child: MGlassContainer.card(child: Text('Composer')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(BackdropFilter), findsNothing);
+        final context = tester.element(find.text('Composer'));
+        expect(
+          MSurface.backgroundColorOf(context),
+          context.theme.colors.raised,
+        );
+        expect(
+          MSurface.radiusOf(context),
+          context.theme.containerBorderRadius(.modal),
+        );
+      }
+    });
     testWidgets('uses G2 superellipse, stadium pill, and circle shapes', (
       tester,
     ) async {

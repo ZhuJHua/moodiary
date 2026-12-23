@@ -16,7 +16,7 @@ export 'src/i18n/localizations.dart';
 export 'src/routes/page_route.dart';
 export 'src/themes/build.dart';
 export 'src/themes/color_scheme.dart';
-export 'src/themes/colors.dart';
+export 'src/themes/colors.dart' hide lerpPremultiplied;
 export 'src/themes/density.dart';
 export 'src/themes/mui_tokens.dart';
 export 'src/themes/theme.dart';

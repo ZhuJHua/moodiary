@@ -49,5 +49,7 @@
   "previousPage": "上一页",
   "dialogLabel": "对话框",
   "modalBarrierDismissLabel": "关闭",
-  "bottomSheetLabel": "底部动作条"
+  "bottomSheetLabel": "底部动作条",
+  "pinCode": "${count: int} 位数字密码",
+  "resizePane": "调整面板宽度"
 }

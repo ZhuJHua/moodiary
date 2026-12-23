@@ -287,6 +287,7 @@ class MoodiaryEditorHost extends ChangeNotifier {
       _metadata = null;
       _metadataDocument = null;
       if (_lastDocument != null && !_loading && !readOnly) {
+        _configuration.controller?.onDocumentEdited?.call();
         _pending = true;
         _save?.cancel();
         _save = Timer(const Duration(milliseconds: 300), _deliverChange);

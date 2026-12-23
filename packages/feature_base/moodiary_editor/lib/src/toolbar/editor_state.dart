@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'toolbar_tools.dart';
+
 part 'editor_state.freezed.dart';
 
 enum EditorBlock {
@@ -76,4 +78,36 @@ abstract class EditorState with _$EditorState {
       selection == .node || selection == .caret && node?.type == .horizontalRule
       ? node?.type
       : null;
+
+  bool isToolActive(ToolbarTool tool) => switch (tool) {
+    .bold => has(.bold),
+    .italic => has(.italic),
+    .underline => has(.underline),
+    .strike => has(.strike),
+    .highlight => has(.highlight),
+    .inlineCode => has(.code),
+    .link => link != null,
+    .bulletList => list == .bullet,
+    .orderedList => list == .ordered,
+    .task => list == .task,
+    .quote => block == .blockquote,
+    .codeBlock => block == .codeBlock,
+    _ => false,
+  };
+
+  bool isMarkEnabled(EditorMark mark) =>
+      !inCodeBlock && (mark == .code || !has(.code));
+
+  bool isToolEnabled(ToolbarTool tool) => switch (tool) {
+    .table => !inTable,
+    .bold ||
+    .italic ||
+    .underline ||
+    .strike ||
+    .highlight ||
+    .link => isMarkEnabled(.bold),
+    .inlineCode => isMarkEnabled(.code),
+    .clearFormat => !inCodeBlock,
+    _ => true,
+  };
 }

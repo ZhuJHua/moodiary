@@ -97,6 +97,583 @@ void main() {
     return key;
   }
 
+  for (final batched in [false, true]) {
+    for (final mode in [
+      'rule',
+      'off',
+      'bold',
+      'italic',
+      'code',
+      'highlight',
+      'link',
+    ]) {
+      testWidgets(
+        'Pinyin respects $mode through replacements, batched=$batched',
+        (tester) async {
+          final c = document('');
+          final key = await mount(tester, c);
+          final view = key.currentState!;
+          final plain = mode == 'off' || mode == 'rule';
+          if (mode != 'rule' || !batched) {
+            if (mode == 'rule') {
+              c.exec('insertText', {'text': '**你好**'});
+            } else {
+              if (mode == 'off') c.exec('toggleMark', {'type': 'bold'});
+              c.exec('insertText', {'text': '你好'});
+              expect(
+                c.state.toolbar.activeMarks.contains('bold'),
+                mode == 'off',
+              );
+              if (mode == 'link') {
+                c.exec('toggleLink', {'href': 'https://example.com'});
+              } else {
+                c.exec('toggleMark', {'type': mode == 'off' ? 'bold' : mode});
+              }
+            }
+            await tester.pump();
+            expect(
+              c.state.toolbar.activeMarks,
+              plain ? isEmpty : contains(mode),
+            );
+          }
+          final deltas = <TextEditingDelta>[];
+          var old = view.debugInputValue.text;
+          void change(String text, int removed, {bool composing = false}) {
+            final start = old.length - removed;
+            final end = start + text.length;
+            final selection = TextSelection.collapsed(offset: end);
+            final range = composing
+                ? TextRange(start: start, end: end)
+                : TextRange.empty;
+            deltas.add(
+              removed == 0
+                  ? TextEditingDeltaInsertion(
+                      oldText: old,
+                      textInserted: text,
+                      insertionOffset: start,
+                      selection: selection,
+                      composing: range,
+                    )
+                  : TextEditingDeltaReplacement(
+                      oldText: old,
+                      replacedRange: TextRange(start: start, end: old.length),
+                      replacementText: text,
+                      selection: selection,
+                      composing: range,
+                    ),
+            );
+            old = old.substring(0, start) + text;
+          }
+
+          if (mode == 'rule' && batched) change('**你好**', 0);
+          change('w', 0, composing: true);
+          change('wo', 1, composing: true);
+          change('我', 2);
+          change('m', 0, composing: true);
+          change('men', 1, composing: true);
+          change('们', 3);
+          if (batched) {
+            view.debugApplyDeltas(deltas);
+          } else {
+            for (final delta in deltas) {
+              view.debugApplyDeltas([delta]);
+              await tester.pump();
+              expect(
+                c.state.toolbar.activeMarks,
+                plain ? isEmpty : contains(mode),
+              );
+            }
+          }
+          expect(c.state.doc.textContent, '你好我们');
+          final run = c.state.doc.child(0).content.last;
+          expect(run.text, '我们');
+          expect(run.marks.map((m) => m.type), plain ? isEmpty : [mode]);
+          expect(c.state.toolbar.activeMarks, plain ? isEmpty : contains(mode));
+          c.setSelection(const ft.TextSelection(1));
+          expect(c.state.storedMarks, isNull);
+        },
+      );
+    }
+  }
+
+  testWidgets(
+    'IME backtick wraps only the real selection and Backspace restores it',
+    (tester) async {
+      final c = document('abcd')..setSelection(const ft.TextSelection(4, 2));
+      final key = await mount(tester, c);
+      await FakeIme.delta(tester, key, text: '`');
+      expect(c.state.doc.textContent, 'abcd');
+      expect(c.state.doc.child(0).child(1).marks.single.type, 'code');
+      expect(c.state.storedMarks, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      expect(c.state.doc.textContent, 'abcd');
+      expect(c.state.selection, const ft.TextSelection(4, 2));
+      expect(c.state.doc.child(0).content.single.marks, isEmpty);
+      c.setSelection(const ft.TextSelection(5));
+      await tester.pump();
+      await FakeIme.delta(tester, key, text: '`', from: 2, to: 4);
+      expect(c.state.doc.textContent, 'a`d');
+      expect(c.state.canUndoInputRule, isFalse);
+    },
+  );
+
+  testWidgets(
+    'delayed Backspace after a Markdown rule restores its raw syntax',
+    (tester) async {
+      final ime = FakeIme(tester), c = document('');
+      await mount(tester, c);
+      ime.holdUpdates = true;
+      await ime.edit(text: '**abc**');
+      expect(c.state.doc.textContent, 'abc');
+      await ime.edit(from: 7, to: 8);
+      expect(c.state.doc.child(0).content.single.text, '**abc**');
+      expect(c.state.selection, const ft.TextSelection(8));
+      expect(c.state.canUndoInputRule, isFalse);
+    },
+  );
+
+  testWidgets(
+    'native paste of a copied slice keeps explicit marks until the paste',
+    (tester) async {
+      final c = document('copyPill');
+      c.setSelection(const ft.TextSelection(1, 5));
+      c.exec('toggleMark', {'type': 'bold'});
+      await c.copy(write: (_, _) async {});
+      c.setSelection(const ft.TextSelection(5, 9));
+      c.exec('toggleMark', {'type': 'code'});
+      c.apply(
+        c.state.tr
+            .setSelection(const ft.TextSelection(9))
+            .setStoredMarks(const []),
+      );
+      final key = await mount(tester, c);
+      // No intermediate setSelection transaction may clear the explicit [].
+      final revision = c.revision;
+      await FakeIme.delta(tester, key, text: 'copy');
+      expect(c.revision, revision + 1);
+      expect(c.state.doc.textContent, 'copyPillcopy');
+      expect(c.state.doc.child(0).content.last.marks.single.type, 'bold');
+    },
+  );
+
+  for (final leading in [false, true]) {
+    for (final inside in [false, true]) {
+      testWidgets(
+        'multiline IME commit at code edge leading=$leading inside=$inside',
+        (tester) async {
+          final c = document('pill');
+          c.setSelection(const ft.TextSelection(1, 5));
+          c.exec('toggleMark', {'type': 'code'});
+          c.setSelection(ft.TextSelection(leading ? 1 : 5));
+          final key = await mount(tester, c);
+          final out = leading
+              ? LogicalKeyboardKey.arrowLeft
+              : LogicalKeyboardKey.arrowRight;
+          await tester.sendKeyEvent(out);
+          if (inside) {
+            await tester.sendKeyEvent(
+              leading
+                  ? LogicalKeyboardKey.arrowRight
+                  : LogicalKeyboardKey.arrowLeft,
+            );
+          }
+          await tester.pump();
+          expect(c.state.toolbar.activeMarks.contains('code'), inside);
+          await FakeIme.delta(tester, key, text: 'one\ntwo');
+          expect(c.state.doc.childCount, 2);
+          final first = c.state.doc.child(0);
+          expect(first.textContent, leading ? 'one' : 'pillone');
+          expect(
+            first.content.last.marks.contains(schema.mark('code')),
+            inside,
+          );
+          expect(c.state.doc.child(1).textContent, leading ? 'twopill' : 'two');
+        },
+      );
+    }
+  }
+
+  for (final backward in [false, true]) {
+    final selection = backward
+        ? const ft.TextSelection(4, 2)
+        : const ft.TextSelection(2, 4);
+    for (final batched in [false, true]) {
+      testWidgets(
+        'queued Backspaces undo wrap and consume only restored selection backward=$backward batched=$batched',
+        (tester) async {
+          final ime = FakeIme(tester), c = document('abcd');
+          final marks = [schema.mark('bold')];
+          c.apply(c.state.tr.setSelection(selection).setStoredMarks(marks));
+          final key = await mount(tester, c);
+          ime.holdUpdates = true;
+          if (batched) {
+            final pair = defaultTargetPlatform == TargetPlatform.iOS;
+            key.currentState!.debugApplyDeltas([
+              const TextEditingDeltaReplacement(
+                oldText: '\u200babcd',
+                replacedRange: TextRange(start: 2, end: 4),
+                replacementText: '`',
+                selection: TextSelection.collapsed(offset: 3),
+                composing: TextRange.empty,
+              ),
+              for (final (native, end) in [
+                ('\u200ba`d', 3),
+                ('\u200bad', 2),
+              ]) ...[
+                if (pair)
+                  TextEditingDeltaNonTextUpdate(
+                    oldText: native,
+                    selection: TextSelection(
+                      baseOffset: end - 1,
+                      extentOffset: end,
+                    ),
+                    composing: TextRange.empty,
+                  ),
+                TextEditingDeltaDeletion(
+                  oldText: native,
+                  deletedRange: TextRange(start: end - 1, end: end),
+                  selection: TextSelection.collapsed(offset: end - 1),
+                  composing: TextRange.empty,
+                ),
+              ],
+            ]);
+          } else {
+            await ime.edit(text: '`');
+            expect(ime.value.text, '\u200ba`d');
+            expect(key.currentState!.debugInputValue.text, '\u200babcd');
+            expect(c.state.canUndoInputRule, isTrue);
+            expect(c.state.doc.child(0).child(1).marks.single.type, 'code');
+            await ime.edit(from: 2, to: 3);
+            expect(c.state.doc.textContent, 'abcd');
+            expect(c.state.doc.child(0).content.single.marks, isEmpty);
+            expect(c.state.selection, selection);
+            expect(c.state.storedMarks, marks);
+            expect(c.state.canUndoInputRule, isFalse);
+            expect(ime.pending.last.text, '\u200babcd');
+            expect(ime.value.text, '\u200bad');
+            await ime.edit(from: 1, to: 2);
+          }
+          expect(c.state.doc.textContent, 'ad');
+          expect(c.state.selection, const ft.TextSelection(2));
+          expect(ime.pending.last.text, '\u200bad');
+          expect(
+            ime.pending.last.selection,
+            const TextSelection.collapsed(offset: 2),
+          );
+        },
+        variant: const TargetPlatformVariant({
+          TargetPlatform.iOS,
+          TargetPlatform.macOS,
+          TargetPlatform.android,
+        }),
+      );
+    }
+    for (final (from, to, expected, head) in [
+      (2, 2, 'aXd', 3),
+      (1, 2, 'Xbcd', 2),
+      (2, 3, 'abcX', 5),
+    ]) {
+      testWidgets(
+        'edit $from..$to after delayed wrap undo backward=$backward',
+        (tester) async {
+          final ime = FakeIme(tester), c = document('abcd');
+          c.setSelection(selection);
+          await mount(tester, c);
+          ime.holdUpdates = true;
+          await ime.edit(text: '`');
+          await ime.edit(from: 2, to: 3);
+          await ime.edit(from: from, to: to, text: 'X');
+          expect(c.state.doc.textContent, expected);
+          expect(c.state.selection, ft.TextSelection(head));
+        },
+      );
+    }
+
+    testWidgets(
+      'delayed iOS select-delete pair and suffix edit backward=$backward',
+      (tester) async {
+        final ime = FakeIme(tester), c = document('abcd');
+        final marks = [schema.mark('bold')];
+        c.apply(c.state.tr.setSelection(selection).setStoredMarks(marks));
+        final key = await mount(tester, c);
+        ime.holdUpdates = true;
+        await ime.edit(text: '`');
+        final native = ime.value.text;
+        final pair = [
+          TextEditingDeltaNonTextUpdate(
+            oldText: native,
+            selection: const TextSelection(baseOffset: 2, extentOffset: 3),
+            composing: TextRange.empty,
+          ),
+          TextEditingDeltaDeletion(
+            oldText: native,
+            deletedRange: const TextRange(start: 2, end: 3),
+            selection: const TextSelection.collapsed(offset: 2),
+            composing: TextRange.empty,
+          ),
+        ];
+        final view = key.currentState!;
+        view.debugApplyDeltas(pair);
+        expect(c.state.selection, selection);
+        expect(c.state.storedMarks, marks);
+        expect(c.state.doc.child(0).content.single.text, 'abcd');
+        ime.value = view.debugInputValue;
+        await ime.edit(text: '`');
+        view.debugApplyDeltas([
+          ...pair,
+          const TextEditingDeltaReplacement(
+            oldText: '\u200bad',
+            replacedRange: TextRange(start: 2, end: 3),
+            replacementText: 'D',
+            selection: TextSelection.collapsed(offset: 3),
+            composing: TextRange.empty,
+          ),
+        ]);
+        expect(c.state.doc.textContent, 'abcD');
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
+
+    for (final pair in [false, true]) {
+      testWidgets(
+        'batched wrap and Backspace restore range backward=$backward pair=$pair',
+        (tester) async {
+          final c = document('abcd');
+          final marks = [schema.mark('italic')];
+          c.apply(c.state.tr.setSelection(selection).setStoredMarks(marks));
+          final key = await mount(tester, c);
+          final view = key.currentState!;
+          final original = view.debugInputValue.text;
+          final wrapped = original.replaceRange(2, 4, '`');
+          final batch = [
+            TextEditingDeltaReplacement(
+              oldText: original,
+              replacedRange: const TextRange(start: 2, end: 4),
+              replacementText: '`',
+              selection: const TextSelection.collapsed(offset: 3),
+              composing: TextRange.empty,
+            ),
+            if (pair)
+              TextEditingDeltaNonTextUpdate(
+                oldText: wrapped,
+                selection: const TextSelection(baseOffset: 2, extentOffset: 3),
+                composing: TextRange.empty,
+              ),
+            TextEditingDeltaDeletion(
+              oldText: wrapped,
+              deletedRange: const TextRange(start: 2, end: 3),
+              selection: const TextSelection.collapsed(offset: 2),
+              composing: TextRange.empty,
+            ),
+          ];
+          view.debugApplyDeltas(batch);
+          expect(c.state.doc.textContent, 'abcd');
+          expect(c.state.doc.child(0).content.single.marks, isEmpty);
+          expect(c.state.selection, selection);
+          expect(c.state.storedMarks, marks);
+          expect(c.state.canUndoInputRule, isFalse);
+          view.debugApplyDeltas([
+            ...batch,
+            TextEditingDeltaReplacement(
+              oldText: wrapped.replaceRange(2, 3, ''),
+              replacedRange: const TextRange(start: 2, end: 3),
+              replacementText: 'D',
+              selection: const TextSelection.collapsed(offset: 3),
+              composing: TextRange.empty,
+            ),
+          ]);
+          expect(c.state.doc.textContent, 'abcD');
+        },
+        variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+      );
+    }
+  }
+
+  testWidgets(
+    'an in-flight delta after tapping an atom still has a native window',
+    (tester) async {
+      final c = ft.TiptapController(
+        doc: schema.node(
+          'doc',
+          content: [
+            schema.node('paragraph'),
+            schema.node('image'),
+            schema.node('paragraph'),
+          ],
+        ),
+      );
+      final key = await mount(tester, c);
+      final view = key.currentState!;
+      await tester.tapAt(
+        tester.getTopLeft(find.byType(ft.TiptapEditor)) +
+            view.geometry!.rowRect(2).center,
+      );
+      await tester.pump();
+      expect(c.state.selection, isA<ft.NodeSelection>());
+      expect(tester.testTextInput.hasAnyClients, isFalse);
+      final value = view.debugInputValue;
+      view.debugApplyDeltas([
+        TextEditingDeltaNonTextUpdate(
+          oldText: value.text,
+          selection: const TextSelection.collapsed(offset: 1),
+          composing: TextRange.empty,
+        ),
+      ]);
+      expect(c.state.selection, isA<ft.TextSelection>());
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('reconversion of an earlier word ignores pending caret marks', (
+    tester,
+  ) async {
+    final c = document('one two')..setSelection(const ft.TextSelection(8));
+    final key = await mount(tester, c);
+    c.exec('toggleMark', {'type': 'bold'});
+    final view = key.currentState!;
+    final before = view.debugInputValue;
+    view.debugApplyDeltas([
+      TextEditingDeltaNonTextUpdate(
+        oldText: before.text,
+        selection: before.selection,
+        composing: const TextRange(start: 1, end: 4),
+      ),
+      TextEditingDeltaReplacement(
+        oldText: before.text,
+        replacedRange: const TextRange(start: 1, end: 4),
+        replacementText: 'new',
+        selection: const TextSelection.collapsed(offset: 4),
+        composing: TextRange.empty,
+      ),
+    ]);
+    expect(c.state.doc.child(0).content.single.text, 'new two');
+    expect(c.state.storedMarks, isNull);
+  });
+
+  testWidgets(
+    'composing caret moves preserve marks until commit exits a link',
+    (tester) async {
+      final c = document('');
+      final key = await mount(tester, c);
+      c.exec('toggleMark', {'type': 'bold'});
+      c.exec('toggleLink', {'href': 'https://example.com'});
+      await FakeIme.delta(
+        tester,
+        key,
+        text: 'wo',
+        composing: const TextRange(start: 1, end: 3),
+      );
+      final view = key.currentState!;
+      view.debugApplyDeltas([
+        TextEditingDeltaNonTextUpdate(
+          oldText: view.debugInputValue.text,
+          selection: const TextSelection.collapsed(offset: 2),
+          composing: const TextRange(start: 1, end: 3),
+        ),
+      ]);
+      expect(c.state.selection, const ft.TextSelection(2));
+      expect(c.state.storedMarks!.map((m) => m.type), ['link', 'bold']);
+      await FakeIme.delta(tester, key, text: '我 ', from: 1, to: 3);
+      expect(c.state.doc.textContent, '我 ');
+      expect(c.state.doc.child(0).content.first.marks.map((m) => m.type), [
+        'link',
+        'bold',
+      ]);
+      expect(c.state.doc.child(0).content.last.marks.single.type, 'bold');
+      expect(c.state.storedMarks!.single.type, 'bold');
+      expect(c.state.toolbar.activeMarks, {'bold'});
+    },
+  );
+
+  testWidgets('toolbar interruption invalidates previous composing marks', (
+    tester,
+  ) async {
+    final c = document('');
+    final key = await mount(tester, c);
+    c.exec('toggleMark', {'type': 'bold'});
+    await FakeIme.delta(
+      tester,
+      key,
+      text: 'w',
+      composing: const TextRange(start: 1, end: 2),
+    );
+    c.exec('toggleMark', {'type': 'bold'});
+    await tester.pump();
+    await FakeIme.delta(
+      tester,
+      key,
+      text: 'm',
+      composing: const TextRange(start: 2, end: 3),
+    );
+    await FakeIme.delta(tester, key, text: '们', from: 2, to: 3);
+    expect(c.state.doc.child(0).content.last.marks, isEmpty);
+  });
+
+  for (final mode in ['toggleMark', 'markdown', 'html', 'plainLines']) {
+    testWidgets(
+      'external $mode commits active multi-syllable Pinyin composition first',
+      (tester) async {
+        final c = document('');
+        final key = await mount(tester, c);
+        await FakeIme.delta(
+          tester,
+          key,
+          text: 'ni\u2006hao',
+          composing: const TextRange(start: 1, end: 7),
+        );
+        expect(c.composing.isCollapsed, isFalse);
+        switch (mode) {
+          case 'toggleMark':
+            c.exec('toggleMark', {'type': 'bold'});
+            expect(c.composing, TextRange.empty);
+            expect(key.currentState!.debugInputValue.text, '\u200bnihao');
+            await FakeIme.delta(tester, key, text: '!');
+            final block = c.state.doc.child(0);
+            expect(block.textContent, 'nihao!');
+            expect(block.content.first.marks, isEmpty);
+            expect(block.content.last.text, '!');
+            expect(block.content.last.marks.single.type, 'bold');
+          case 'markdown':
+            await c.paste(
+              text: '**bold**',
+              onPasteText: (_) async => schema
+                  .node(
+                    'doc',
+                    content: [
+                      schema.node(
+                        'paragraph',
+                        content: [
+                          schema.node(
+                            'text',
+                            text: 'bold',
+                            marks: [schema.mark('bold')],
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                  .toJson(),
+            );
+            expect(c.composing, TextRange.empty);
+            expect(c.state.doc.textContent, 'nihaobold');
+            expect(c.state.doc.child(0).content.last.marks.single.type, 'bold');
+          case 'html':
+            await c.pasteHtml('<b>bold</b>', text: 'bold');
+            expect(c.composing, TextRange.empty);
+            expect(c.state.doc.textContent, 'nihaobold');
+            expect(c.state.doc.child(0).content.last.marks.single.type, 'bold');
+          case _:
+            c.insertPlainText('one\ntwo');
+            expect(c.composing, TextRange.empty);
+            expect(c.state.doc.child(0).textContent, 'nihaoone');
+            expect(c.state.doc.child(1).textContent, 'two');
+        }
+        expect(c.state.doc.toJson().toString(), isNot(contains('\u2006')));
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
+  }
+
   const androidPlatform = TargetPlatformVariant({TargetPlatform.android});
   for (final blockType in [
     'reference paragraph',

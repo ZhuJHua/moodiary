@@ -1,8 +1,7 @@
 import 'package:flutter_map/flutter_map.dart';
+import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:mui/mui.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-import 'map_tile_source.dart';
 
 const _tiandituAttribution = '天地图 GS (2026) 4921号';
 const _osmAttribution = '© OpenStreetMap contributors';

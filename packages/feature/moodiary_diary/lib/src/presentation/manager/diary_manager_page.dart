@@ -6,6 +6,8 @@ import 'package:moodiary_diary/src/presentation/controllers/diary_controller.dar
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 
+import 'recycle_action.dart';
+
 class DiaryManagerPage extends ConsumerStatefulWidget {
   const DiaryManagerPage({super.key});
 
@@ -120,40 +122,14 @@ class _DiaryManagerPageState extends ConsumerState<DiaryManagerPage> {
         _selected.removeAll(picked);
       }
     }
-    if (moved.isEmpty) {
-      if (!mounted) return;
-      toast.info(
-        message: l10n.diary.managerRecycled(done: 0, total: picked.length),
-      );
-      return;
-    }
+    if (moved.isEmpty && !mounted) return;
     if (!snackbarContext.mounted) return;
-    MSnackbar.show(
+    showRecycleResult(
       snackbarContext,
-      message: l10n.diary.managerRecycled(
-        done: moved.length,
-        total: picked.length,
-      ),
-      icon: LucideIcons.trash2,
-      action: MSnackbarAction(
-        label: undoLabel,
-        onPressed: () async {
-          final result = await restoreDiariesByIds(repository, moved);
-          if (result.failed == 0 &&
-              (result.restored > 0 || result.alreadyVisible > 0)) {
-            toast.success(message: l10n.diary.recycleRestored);
-          } else if (result.restored > 0) {
-            toast.error(
-              message: l10n.diary.recycleRestorePartial(
-                restored: result.restored,
-                failed: result.failed,
-              ),
-            );
-          } else {
-            toast.error(message: l10n.diary.recycleRestoreFailed);
-          }
-        },
-      ),
+      repository,
+      moved,
+      picked.length,
+      undoLabel,
     );
   }
 }

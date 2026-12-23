@@ -41,6 +41,7 @@ void main() {
               context,
               title: 'Empty trash?',
               message: '24 entries will be removed.',
+              content: const Text('Details'),
               confirmLabel: 'Empty',
               cancelLabel: 'Cancel',
             );
@@ -48,6 +49,7 @@ void main() {
         );
 
         await open(tester);
+        expect(find.text('Details'), findsOneWidget);
         expect(find.byIcon(LucideIcons.triangleAlert), findsNothing);
         await tester.tap(find.text('Empty'));
         await tester.pumpAndSettle();
@@ -204,6 +206,29 @@ void main() {
   });
 
   group('MAlert.prompt', () {
+    testWidgets('can preselect part of the initial text', (tester) async {
+      const range = TextSelection(baseOffset: 0, extentOffset: 4);
+      await tester.pumpWidget(
+        host((context) {
+          unawaited(
+            MAlert.prompt(
+              context,
+              title: 'Rename',
+              initialValue: 'file.pdf',
+              initialSelection: range,
+            ),
+          );
+        }),
+      );
+      await open(tester);
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .controller
+            .selection,
+        range,
+      );
+    });
     testWidgets('validates, trims, and preserves text on async submit error', (
       tester,
     ) async {

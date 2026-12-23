@@ -540,12 +540,16 @@ extension _NestedCommands on EditorCommands {
       );
     }
     tr.setSelection(TextSelection(pos.pos + 4));
-    tr.setStoredMarks(
-      marks
-          .where((m) => tr.doc.schema.marks[m.type]?.keepOnSplit != false)
-          .toList(),
-    );
+    _keepSplitMarks(tr, marks);
     return true;
+  }
+
+  // Clears marks whose spec sets `keepOnSplit: false` at block splits.
+  void _keepSplitMarks(Transaction tr, Iterable<Mark> marks) {
+    final kept = marks
+        .where((m) => tr.doc.schema.marks[m.type]?.keepOnSplit != false)
+        .toList();
+    if (kept.isNotEmpty) tr.setStoredMarks(kept);
   }
 
   bool _codeIndent(Transaction tr, {required bool outdent}) {
@@ -1004,7 +1008,7 @@ extension _StructureHelpers on EditorCommands {
     if (_leaveSelectedAtom(state, tr)) return;
     final marks =
         (state.storedMarks ?? state.doc.resolve(state.selection.from).marks)
-            .where((m) => state.doc.schema.marks[m.type]?.keepOnSplit != false)
+            .where((m) => state.doc.schema.marks[m.type]?.inclusive != false)
             .toList();
     tr
         .step(
@@ -1043,6 +1047,15 @@ extension _StructureHelpers on EditorCommands {
         tr.setSelection(NodeSelection(tr.doc, at));
       }
       return;
+    }
+    if (backward && selection.empty) {
+      final head = tr.doc.resolve(selection.head);
+      if (head.parent.type == 'heading' &&
+          head.parent.content.isEmpty &&
+          head.parentOffset == 0) {
+        _setBlock(state, tr, 'paragraph', const {}, clear: false);
+        return;
+      }
     }
     final cell = tableContext(tr.doc, selection.head);
     if (cell != null && selection.empty) {

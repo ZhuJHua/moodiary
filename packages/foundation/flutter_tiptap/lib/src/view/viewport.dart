@@ -744,6 +744,32 @@ class _RenderEditorViewport extends RenderBox
     return start + 1 + layout.position(offset - _origin(i));
   }
 
+  // A glyph and its padding can wrap independently. Compare baselines
+  // first because the two insertion fonts can have different heights.
+  List<m.Mark>? _marksForHit(
+    Offset local,
+    int position, {
+    bool lineMove = false,
+  }) {
+    final sides = _codeSides(_controller.state.doc.resolve(position));
+    if (sides == null) return null;
+    final inside = _textCaretGeometry(position, marks: sides.inside);
+    final outside = _textCaretGeometry(position, marks: sides.outside);
+    if (inside == null || outside == null) return null;
+    if ((inside.baseline - outside.baseline).abs() > 1) {
+      final dy =
+          (inside.rect.center.dy - local.dy).abs() -
+          (outside.rect.center.dy - local.dy).abs();
+      if (dy.abs() > 1) return dy < 0 ? sides.inside : sides.outside;
+    }
+    if (lineMove) return sides.outside;
+    final dx =
+        (inside.rect.center.dx - local.dx).abs() -
+        (outside.rect.center.dx - local.dx).abs();
+    if (dx == 0) return null;
+    return dx < 0 ? sides.inside : sides.outside;
+  }
+
   _CaretGeometry? _lastCaretGeometry;
 
   Rect _gapCaretRect(int position) {

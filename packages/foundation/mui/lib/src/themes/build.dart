@@ -34,7 +34,7 @@ MuiThemeData buildMuiTheme({
   MuiMotion motion = const MuiMotion(),
   MuiBorders borders = const MuiBorders(),
   MuiElevations? elevations,
-  MuiStateTokens states = const MuiStateTokens(),
+  MuiStateTokens? states,
   Color onMedia = const Color(0xFFFFFFFF),
   double contrastLevel = 0,
   TargetPlatform? platform,
@@ -53,7 +53,7 @@ MuiThemeData buildMuiTheme({
     motion: motion,
     borders: borders,
     elevations: elevations ?? MuiElevations.of(brightness),
-    states: states,
+    states: states ?? MuiStateTokens.of(brightness),
   );
 
   return MuiThemeData(

@@ -287,6 +287,7 @@ class _HorizontalScroll {
       metrics,
       row.overflowBackground(host._style),
       indicator: row.showsOverflowIndicator,
+      closeBorder: row.table != null,
     );
   }
 
@@ -301,6 +302,7 @@ class _HorizontalScroll {
     metrics,
     Color background, {
     bool indicator = true,
+    bool closeBorder = false,
   }) {
     if (metrics.maxScrollExtent <= .01) return;
     final rect = metrics.viewport;
@@ -324,6 +326,16 @@ class _HorizontalScroll {
                 : [background.withValues(alpha: 0), background],
           ),
       );
+      if (closeBorder) {
+        final x = left ? rect.left + .5 : rect.right - .5;
+        canvas.drawLine(
+          Offset(x, rect.top),
+          Offset(x, rect.bottom),
+          Paint()
+            ..color = host._style.opaqueBorder
+            ..strokeWidth = 1,
+        );
+      }
     }
 
     if (metrics.offset > .01) fade(true);

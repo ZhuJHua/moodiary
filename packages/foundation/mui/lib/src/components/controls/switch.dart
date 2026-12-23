@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:mui/mui.dart';
+import 'package:mui/src/themes/colors.dart' show lerpPremultiplied;
 
 enum _SwitchMetrics {
   touch(Size(46, 28), 22, 26),
@@ -405,7 +406,7 @@ class _RenderSwitchTrack extends RenderShiftedBox {
     final config = _config;
     context.canvas.drawRRect(
       rect,
-      _fill..color = Color.lerp(config.off, config.on, config.ink.value)!,
+      _fill..color = lerpPremultiplied(config.off, config.on, config.ink.value),
     );
     context.canvas.drawRRect(
       rect.deflate(config.borderWidth / 2),

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/themes/color/radix_scales.dart';
+import 'package:mui/src/themes/colors.dart' show lerpPremultiplied;
 
 import 'support/contrast.dart';
 
@@ -110,6 +111,13 @@ void main() {
               _ratio(lo, hi.border, lo.background),
               greaterThan(_ratio(lo, lo.border, lo.background)),
             );
+            for (final surface in [hi.background, hi.raised]) {
+              expect(
+                _ratio(hi, hi.focus, surface),
+                greaterThanOrEqualTo(3),
+                reason: '$b $accent',
+              );
+            }
           }
         }
       },
@@ -186,6 +194,20 @@ void main() {
         }
       },
     );
+
+    test('lerpPremultiplied composites monotonically between opaque fillSubtle and translucent fill', () {
+      for (final brightness in Brightness.values) {
+        final c = resolveColorScheme(brightness, .indigo);
+        double compositedLuma(Color fg) =>
+            Color.alphaBlend(fg, c.background).computeLuminance();
+        final start = compositedLuma(c.fillSubtle);
+        final end = compositedLuma(c.fill);
+        final mid = compositedLuma(
+          lerpPremultiplied(c.fillSubtle, c.fill, 0.5),
+        );
+        expect(mid, closeTo((start + end) / 2, 0.002));
+      }
+    });
   });
 
   group('MuiTypography', () {
@@ -271,11 +293,17 @@ void main() {
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       for (final (platform, family) in const [
         (TargetPlatform.android, 'Roboto'),
-        (TargetPlatform.windows, 'Segoe UI'),
+        (TargetPlatform.windows, 'Segoe UI Variable'),
         (TargetPlatform.macOS, '.AppleSystemUIFont'),
       ]) {
         debugDefaultTargetPlatformOverride = platform;
         expect(typo().bodyMedium.text.fontFamily, family);
+        if (platform == TargetPlatform.windows) {
+          expect(typo().bodyMedium.text.fontFamilyFallback, [
+            'Segoe UI',
+            'Microsoft YaHei UI',
+          ]);
+        }
       }
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       final ios = typo();
@@ -292,6 +320,16 @@ void main() {
         typo(const MuiFontConfig(family: 'Custom')).bodyMedium.text.fontFamily,
         'Custom',
       );
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      final macMono = typo().bodySmall.mono.text;
+      expect(typo().monospaceFamily, '.AppleSystemUIFontMonospaced');
+      expect(macMono.fontFamily, '.AppleSystemUIFontMonospaced');
+      expect(macMono.fontFamilyFallback, [
+        'Menlo',
+        'PingFang SC',
+        'Apple Color Emoji',
+      ]);
+      expect(macMono.letterSpacing, 0);
     });
   });
 }

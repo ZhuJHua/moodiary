@@ -74,9 +74,41 @@ extension MuiTabularFigures on TextStyle {
   TextStyle get tabular => copyWith(fontFeatures: const [.tabularFigures()]);
 }
 
+extension MuiMonospace on TextStyle {
+  TextStyle get mono => _applyMonospace(this, defaultTargetPlatform);
+}
+
+String _monospaceFamily(TargetPlatform platform) => switch (platform) {
+  TargetPlatform.iOS || TargetPlatform.macOS => '.AppleSystemUIFontMonospaced',
+  TargetPlatform.windows => 'Cascadia Mono',
+  TargetPlatform.android ||
+  TargetPlatform.fuchsia ||
+  TargetPlatform.linux => 'monospace',
+};
+
+List<String>? _monospaceFallback(TargetPlatform platform) => switch (platform) {
+  TargetPlatform.iOS ||
+  TargetPlatform.macOS => const ['Menlo', 'PingFang SC', 'Apple Color Emoji'],
+  TargetPlatform.windows => const [
+    'Consolas',
+    'Microsoft YaHei UI',
+    'Segoe UI Emoji',
+  ],
+  TargetPlatform.android ||
+  TargetPlatform.fuchsia ||
+  TargetPlatform.linux => null,
+};
+
+TextStyle _applyMonospace(TextStyle style, TargetPlatform platform) =>
+    style.copyWith(
+      fontFamily: _monospaceFamily(platform),
+      fontFamilyFallback: _monospaceFallback(platform),
+      letterSpacing: 0,
+    );
+
 @immutable
 class MuiTextRole {
-  MuiTextRole._(this._base, this._colors, this._emphasis);
+  MuiTextRole._(this._base, this._colors, this._emphasis, this._platform);
 
   final TextStyle _base;
 
@@ -84,9 +116,18 @@ class MuiTextRole {
 
   final TextStyle _emphasis;
 
+  final TargetPlatform _platform;
+
   late final MuiTextRole emphasized = identical(_base, _emphasis)
       ? this
-      : MuiTextRole._(_emphasis, _colors, _emphasis);
+      : MuiTextRole._(_emphasis, _colors, _emphasis, _platform);
+
+  late final MuiTextRole mono = MuiTextRole._(
+    _applyMonospace(_base, _platform),
+    _colors,
+    _applyMonospace(_emphasis, _platform),
+    _platform,
+  );
 
   TextStyle withColor(Color color) => _base.copyWith(color: color);
 
@@ -110,6 +151,7 @@ const Map<String, _MuiWeight> _weights = {
   'headlineMedium': .regular,
   'headlineSmall': .regular,
   'titleLarge': .regular,
+  'titlePage': .medium,
   'titleMedium': .medium,
   'titleSmall': .medium,
   'bodyLarge': .regular,
@@ -128,6 +170,7 @@ const Map<String, (double, double, double)> _geometry = {
   'headlineMedium': (28, 1.29, 0),
   'headlineSmall': (24, 1.33, 0),
   'titleLarge': (22, 1.27, 0),
+  'titlePage': (18, 26 / 18, 0),
   'titleMedium': (16, 1.50, 0.15),
   'titleSmall': (14, 1.43, 0.1),
   'bodyLarge': (16, 1.50, 0.5),
@@ -149,7 +192,7 @@ String _platformFamily(double baseSize, TargetPlatform platform) =>
       TargetPlatform.iOS =>
         baseSize >= 22 ? 'CupertinoSystemDisplay' : 'CupertinoSystemText',
       TargetPlatform.macOS => '.AppleSystemUIFont',
-      TargetPlatform.windows => 'Segoe UI',
+      TargetPlatform.windows => 'Segoe UI Variable',
     };
 
 TextStyle _styleOf(
@@ -162,6 +205,13 @@ TextStyle _styleOf(
   return TextStyle(
     inherit: false,
     fontFamily: font.family ?? _platformFamily(baseSize, platform),
+    fontFamilyFallback: platform == TargetPlatform.windows
+        ? [
+            if (font.family != null) 'Segoe UI Variable',
+            'Segoe UI',
+            'Microsoft YaHei UI',
+          ]
+        : null,
     fontSize: baseSize,
     height: height,
     letterSpacing: spacing,
@@ -258,6 +308,7 @@ class MuiTypography with MuiValue {
   late final MuiTextRole headlineMedium = _role('headlineMedium');
   late final MuiTextRole headlineSmall = _role('headlineSmall');
   late final MuiTextRole titleLarge = _role('titleLarge');
+  late final MuiTextRole titlePage = _role('titlePage');
   late final MuiTextRole titleMedium = _role('titleMedium');
   late final MuiTextRole titleSmall = _role('titleSmall');
   late final MuiTextRole bodyLarge = _role('bodyLarge');
@@ -267,9 +318,13 @@ class MuiTypography with MuiValue {
   late final MuiTextRole labelMedium = _role('labelMedium');
   late final MuiTextRole labelSmall = _role('labelSmall');
 
+  String get monospaceFamily => _monospaceFamily(platform);
+  List<String>? get monospaceFallback => _monospaceFallback(platform);
+  TextStyle mono(TextStyle style) => _applyMonospace(style, platform);
+
   MuiTextRole _role(String name) {
     final (base, emphasis) = _styles[name]!;
-    return MuiTextRole._(base, _colors, emphasis);
+    return MuiTextRole._(base, _colors, emphasis, platform);
   }
 
   static const List<String> levels = [
@@ -280,6 +335,7 @@ class MuiTypography with MuiValue {
     'headlineMedium',
     'headlineSmall',
     'titleLarge',
+    'titlePage',
     'titleMedium',
     'titleSmall',
     'bodyLarge',
@@ -298,6 +354,7 @@ class MuiTypography with MuiValue {
     'headlineMedium' => headlineMedium,
     'headlineSmall' => headlineSmall,
     'titleLarge' => titleLarge,
+    'titlePage' => titlePage,
     'titleMedium' => titleMedium,
     'titleSmall' => titleSmall,
     'bodyLarge' => bodyLarge,

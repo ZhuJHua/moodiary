@@ -31,11 +31,13 @@ class _DiaryHeader extends StatelessWidget {
     this.font,
     required this.scale,
     this.metaReady = true,
+    this.compact = false,
   });
   final MoodiaryEditorHost host;
   final String? font;
   final double scale;
   final bool metaReady;
+  final bool compact;
   Future<void> _popover(
     BuildContext anchor,
     String kind, {
@@ -188,6 +190,21 @@ class _DiaryHeader extends StatelessWidget {
         .toList();
     final dateText = meta['dateText'] as String? ?? '';
     final timeText = meta['subText'] as String? ?? '';
+    if (compact) {
+      if (meta.isEmpty || dateText.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: button(
+            dateText,
+            config.onPickDate,
+            size: 12,
+            color: colors.textMuted,
+          ),
+        ),
+      );
+    }
     final countText =
         ' · ${context.l10n.diary.wordCount(count: host.characterCount ?? 0)}';
     Widget date() => button(
