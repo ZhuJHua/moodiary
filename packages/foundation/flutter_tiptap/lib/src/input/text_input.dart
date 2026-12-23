@@ -289,6 +289,7 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
   }
 
   // macOS replaces all marked text but reports only its selected clause.
+  // https://github.com/flutter/flutter/issues/153065
   TextEditingDelta _repairMarkedDelta(TextEditingDelta delta) {
     final native = _platformValue;
     if (defaultTargetPlatform != TargetPlatform.macOS ||
