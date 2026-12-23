@@ -288,6 +288,34 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
         );
   }
 
+  // macOS replaces all marked text but reports only its selected clause.
+  TextEditingDelta _repairMarkedDelta(TextEditingDelta delta) {
+    final native = _platformValue;
+    if (defaultTargetPlatform != TargetPlatform.macOS ||
+        native == null ||
+        delta.oldText != native.text ||
+        !native.composing._hasMarkedText ||
+        native.selection.isCollapsed ||
+        delta.composing.start != native.composing.start) {
+      return delta;
+    }
+    final clause = native.selection, reported = delta.apply(native).text;
+    final end = clause.end + reported.length - native.text.length;
+    if (end - clause.start != delta.composing.end - delta.composing.start) {
+      return delta;
+    }
+    return TextEditingDelta.fromJSON({
+      'oldText': native.text,
+      'deltaStart': native.composing.start,
+      'deltaEnd': native.composing.end,
+      'deltaText': reported.substring(clause.start, end),
+      'selectionBase': delta.selection.baseOffset,
+      'selectionExtent': delta.selection.extentOffset,
+      'composingBase': delta.composing.start,
+      'composingExtent': delta.composing.end,
+    });
+  }
+
   void _applyDeltas(
     List<TextEditingDelta> textEditingDeltas, {
     required bool fromPlatform,
@@ -324,7 +352,9 @@ class _TiptapTextInput with TextInputClient, DeltaTextInputClient {
     TextEditingValue? lastNativeNext;
     try {
       for (var i = 0; i < textEditingDeltas.length; i++) {
-        final delta = textEditingDeltas[i];
+        final delta = fromPlatform
+            ? _repairMarkedDelta(textEditingDeltas[i])
+            : textEditingDeltas[i];
         final nativeNext = delta.apply(TextEditingValue(text: delta.oldText));
         if (fromPlatform) _platformValue = lastNativeNext = nativeNext;
         if (!fromPlatform || delta.oldText == _value.text) {
