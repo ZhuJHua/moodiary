@@ -232,7 +232,6 @@ void main() {
         final drag = await tester.startGesture(rect.center);
         await drag.moveTo(Offset(rect.right - 2, rect.center.dy));
         await tester.pump();
-        // Staying pinned at max does not emit extra ticks.
         await drag.moveTo(Offset(rect.right + 40, rect.center.dy));
         await tester.pump();
         await drag.up();

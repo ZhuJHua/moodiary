@@ -2,8 +2,7 @@ import 'package:mui/mui.dart';
 
 enum MWindowBarStatusTone { neutral, success, warning, danger, busy }
 
-/// A compact window-bar action. Supply either a panel or a direct action.
-/// The busy tone replaces [icon] with a spinner and uses tabular figures.
+/// Supply either a panel or a direct action. Busy shows a spinner.
 class MWindowBarStatusButton extends StatefulWidget {
   const MWindowBarStatusButton({
     super.key,

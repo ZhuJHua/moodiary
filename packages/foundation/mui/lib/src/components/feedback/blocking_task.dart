@@ -110,8 +110,8 @@ class _BlockingRoute extends PopupRoute<void> with _BlockingTasks {
   ) => _indicators.values.lastOrNull ?? const SizedBox.shrink();
 }
 
-/// Install one observer on each window's root navigator. [coversTasks] lets
-/// the window present a lock screen above any outstanding tasks.
+/// One per window, on its root navigator. [coversTasks] lets a lock screen sit
+/// above outstanding tasks.
 final class MBlockingTaskObserver extends NavigatorObserver
     with _BlockingTasks {
   MBlockingTaskObserver({this.coversTasks});

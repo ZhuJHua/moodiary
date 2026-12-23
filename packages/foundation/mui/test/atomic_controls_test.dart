@@ -234,44 +234,6 @@ void main() {
       expect(labelOpacity(), 0);
     });
 
-    testWidgets('tapping tick label selects division and clamps at max bound', (
-      tester,
-    ) async {
-      var value = 1.0;
-      await _pump(
-        tester,
-        const MuiDensity.touch(),
-        SizedBox(
-          width: 300,
-          child: StatefulBuilder(
-            builder: (context, setState) => MSlider(
-              value: value,
-              min: 1,
-              max: 16,
-              divisions: 15,
-              tickLabel: (index) => const {0: '1', 7: '8', 15: '16'}[index],
-              onChanged: (next) => setState(() => value = next),
-            ),
-          ),
-        ),
-      );
-
-      final sliderRect = tester.getRect(find.byType(MSlider));
-      for (final label in ['1', '8', '16']) {
-        final rect = tester.getRect(find.text(label));
-        expect(rect.left, greaterThanOrEqualTo(sliderRect.left));
-        expect(rect.right, lessThanOrEqualTo(sliderRect.right));
-      }
-      await tester.tapAt(tester.getCenter(find.text('8')));
-      await tester.pumpAndSettle();
-      expect(value, 8);
-
-      await tester.tapAt(Offset(sliderRect.right - 1, sliderRect.center.dy));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(value, 16);
-    });
-
     testWidgets('MSlider.compact leaves gestures and semantics to its parent', (
       tester,
     ) async {

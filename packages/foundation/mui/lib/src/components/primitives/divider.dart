@@ -20,16 +20,14 @@ class MDivider extends StatelessWidget {
     this.label,
   }) : _vertical = true;
 
-  /// Pane and list dividers: one logical pixel under pointer density, one
-  /// physical pixel under touch density.
+  /// One logical pixel in pointer density, one physical pixel in touch.
   static double strokeOf(BuildContext context) =>
       context.theme.density.mode == .pointer
       ? 1
       : 1 / MediaQuery.devicePixelRatioOf(context);
 
-  /// Divider color. Under pointer density the translucent token is flattened
-  /// onto the page background, so a line keeps one tone whether it crosses
-  /// the page, a tinted pane or the seam between them.
+  /// Flattened onto the page background in pointer density, so a line keeps one
+  /// tone across panes.
   static Color colorOf(BuildContext context) {
     final theme = context.theme;
     final colors = theme.colors;

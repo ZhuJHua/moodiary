@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
@@ -15,7 +14,6 @@ class MSlider extends StatefulWidget {
     this.onChangeStart,
     this.onChangeEnd,
     this.label,
-    this.tickLabel,
     this.semanticFormatter,
   }) : assert(min < max && value >= min && value <= max),
        assert(divisions == null || divisions > 0),
@@ -33,16 +31,12 @@ class MSlider extends StatefulWidget {
        onChangeStart = null,
        onChangeEnd = null,
        label = null,
-       tickLabel = null,
        semanticFormatter = null;
 
   final double value, min, max;
   final int? divisions;
   final ValueChanged<double>? onChanged, onChangeStart, onChangeEnd;
   final String? label;
-
-  /// The caption under a division, or null to leave that one unlabeled.
-  final String? Function(int index)? tickLabel;
   final String Function(double)? semanticFormatter;
   final bool _compact;
 
@@ -64,7 +58,6 @@ class _MSliderState extends State<MSlider> with TickerProviderStateMixin {
       : _hovered
       ? .4
       : 0;
-  _TickLabels? _labels;
 
   void _move(
     AnimationController controller,
@@ -211,9 +204,7 @@ class _MSliderState extends State<MSlider> with TickerProviderStateMixin {
               ? 0
               : ((rtl ? width - offset.dx : offset.dx) - inset) / trackWidth,
         );
-        final divisions = widget.divisions;
-        final spacing = divisions == null ? 0.0 : trackWidth / divisions;
-        Widget track = SizedBox(
+        final track = SizedBox(
           width: width,
           height: height,
           child: RepaintBoundary(
@@ -224,13 +215,11 @@ class _MSliderState extends State<MSlider> with TickerProviderStateMixin {
                 press: _press,
                 trackHeight: trackHeight,
                 handleHeight: handleHeight,
-                ticks: spacing >= 12 ? divisions! : 0,
-                endDot: !compact && divisions == null,
+                endDot: !compact && widget.divisions == null,
                 rtl: rtl,
                 color: color,
                 rail: theme.colors.fill,
-                activeTick: theme.colors.onAccent,
-                tick: theme.colors.textMuted,
+                dot: theme.colors.textMuted.withValues(alpha: .5),
                 ring: focusRing ? theme.colors.focus : null,
                 ringWidth: theme.borders.focusRing,
               ),
@@ -271,34 +260,6 @@ class _MSliderState extends State<MSlider> with TickerProviderStateMixin {
             ),
           ),
         );
-        final tickLabel = widget.tickLabel;
-        if (tickLabel != null && divisions != null) {
-          final labels = [
-            for (var i = 0; i <= divisions; i++)
-              if (tickLabel(i) case final label?) (i, label),
-          ];
-          final old = _labels;
-          if (old == null ||
-              old.inset != inset ||
-              old.spacing != spacing ||
-              old.width != width ||
-              old.min != widget.min ||
-              old.range != _range ||
-              old.divisions != divisions ||
-              !listEquals(old.labels, labels)) {
-            _labels = _TickLabels(
-              labels: labels,
-              shown: _shown,
-              min: widget.min,
-              range: _range,
-              divisions: divisions,
-              inset: inset,
-              spacing: spacing,
-              width: width,
-            );
-          }
-          track = Column(mainAxisSize: .min, children: [track, _labels!]);
-        }
         if (compact) {
           return IgnorePointer(child: ExcludeSemantics(child: track));
         }
@@ -439,82 +400,7 @@ class _ValuePill extends FlowDelegate {
       heldHeight != old.heldHeight;
 }
 
-class _TickLabels extends StatelessWidget {
-  const _TickLabels({
-    required this.labels,
-    required this.shown,
-    required this.min,
-    required this.range,
-    required this.divisions,
-    required this.inset,
-    required this.spacing,
-    required this.width,
-  });
-
-  final List<(int, String)> labels;
-  final ValueNotifier<double> shown;
-  final int divisions;
-  final double min, range, inset, spacing, width;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = context.theme.typography.labelMedium;
-    double x(int i) => (inset + labels[i].$1 * spacing).clamp(0.0, width);
-    Widget caption(int i, bool selected) {
-      final center = x(i);
-      final start = i == 0
-          ? 0.0
-          : math.min(center, (x(i - 1) + center) / 2 + 2);
-      final end = i == labels.length - 1
-          ? width
-          : math.max(center, (center + x(i + 1)) / 2 - 2);
-      final half = math.min(center - start, end - center);
-      final first = i == 0 && labels[i].$1 == 0;
-      final last = i == labels.length - 1 && labels[i].$1 == divisions;
-      return PositionedDirectional(
-        start: first || last ? start : center - half,
-        top: 0,
-        bottom: 0,
-        width: first || last ? end - start : 2 * half,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: first
-              ? .centerStart
-              : last
-              ? .centerEnd
-              : .center,
-          child: Text(
-            labels[i].$2,
-            style: selected ? style.emphasized.text : style.textMuted,
-          ),
-        ),
-      );
-    }
-
-    // Reuse all unchanged subtrees when the selected tick moves.
-    final normal = [for (var i = 0; i < labels.length; i++) caption(i, false)];
-    final active = [for (var i = 0; i < labels.length; i++) caption(i, true)];
-    return SizedBox(
-      width: width,
-      height: MediaQuery.textScalerOf(context).scale(20),
-      child: ValueListenableBuilder<double>(
-        valueListenable: shown,
-        builder: (context, value, _) {
-          final selected = ((value - min) / range * divisions).round();
-          return Stack(
-            children: [
-              for (var i = 0; i < labels.length; i++)
-                if (labels[i].$1 == selected) active[i] else normal[i],
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// The active and inactive bars stop short of the handle, which thins and
-/// grows as it is pressed.
+/// The bars stop short of the handle, which thins and grows when pressed.
 class _SliderPainter extends CustomPainter {
   _SliderPainter({
     required super.repaint,
@@ -522,13 +408,11 @@ class _SliderPainter extends CustomPainter {
     required this.press,
     required this.trackHeight,
     required this.handleHeight,
-    required this.ticks,
     required this.endDot,
     required this.rtl,
     required this.color,
     required this.rail,
-    required this.activeTick,
-    required this.tick,
+    required this.dot,
     required this.ringWidth,
     required this.ring,
   });
@@ -537,11 +421,8 @@ class _SliderPainter extends CustomPainter {
   final double trackHeight, handleHeight;
   final _fill = Paint();
   late final _stroke = Paint()..style = PaintingStyle.stroke;
-  late final _activeDot = activeTick.withValues(alpha: .7);
-  late final _dot = tick.withValues(alpha: .5);
-  final int ticks;
   final bool endDot, rtl;
-  final Color color, rail, activeTick, tick;
+  final Color color, rail, dot;
   final double ringWidth;
   final Color? ring;
 
@@ -575,14 +456,8 @@ class _SliderPainter extends CustomPainter {
 
     bar(0, x - gap, outer, inner, color);
     bar(x + gap, size.width, inner, outer, rail);
-    for (var i = 0; i <= ticks && (ticks > 0 || endDot); i++) {
-      final dot = inset + (endDot ? span : span * i / ticks);
-      if ((dot - x).abs() < gap + 3) continue;
-      canvas.drawCircle(
-        Offset(dot, y),
-        2,
-        _fill..color = dot < x ? _activeDot : _dot,
-      );
+    if (endDot && inset + span - x >= gap + 3) {
+      canvas.drawCircle(Offset(inset + span, y), 2, _fill..color = dot);
     }
     final handle = RRect.fromRectAndRadius(
       Rect.fromCenter(
@@ -609,13 +484,11 @@ class _SliderPainter extends CustomPainter {
       old.press != press ||
       old.trackHeight != trackHeight ||
       old.handleHeight != handleHeight ||
-      old.ticks != ticks ||
       old.endDot != endDot ||
       old.rtl != rtl ||
       old.color != color ||
       old.rail != rail ||
-      old.activeTick != activeTick ||
-      old.tick != tick ||
+      old.dot != dot ||
       old.ring != ring ||
       old.ringWidth != ringWidth;
 }

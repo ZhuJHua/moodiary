@@ -47,7 +47,6 @@ void main() {
         await tester.pump(const Duration(milliseconds: 1));
         expect(visible, findsOneWidget);
 
-        // Hold for remaining minVisible after loading completes.
         await tester.pump(const Duration(milliseconds: 200));
         await show(false, 0);
         await tester.pump(const Duration(milliseconds: 299));
@@ -55,7 +54,6 @@ void main() {
         await tester.pump(const Duration(milliseconds: 1));
         expect(visible, findsNothing);
 
-        // Reloading during the hold keeps placeholder visible until done.
         await show(true, 1);
         await tester.pump(const Duration(milliseconds: 300));
         await show(false, 1);
@@ -66,7 +64,6 @@ void main() {
         await show(false, 1);
         expect(visible, findsNothing);
 
-        // Changing loadKey restarts the reveal delay.
         await show(true, 2);
         await tester.pump(const Duration(milliseconds: 200));
         await show(true, 3);
@@ -75,7 +72,6 @@ void main() {
         await tester.pump(const Duration(milliseconds: 1));
         expect(visible, findsOneWidget);
 
-        // Disposing while active leaves no pending timer errors.
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(milliseconds: 500));
         expect(tester.takeException(), isNull);

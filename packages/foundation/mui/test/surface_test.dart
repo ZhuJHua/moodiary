@@ -98,11 +98,9 @@ void main() {
         final rect = tester.getRect(find.byType(MSurface));
         expect(rect.size, Size.square(density.hitTarget + 16));
 
-        // Inside margin (outside surface) does not fire.
         await tester.tapAt(rect.centerLeft + const Offset(4, 0));
         expect(taps, 0);
 
-        // Inside hit target fires tap and long press.
         await tester.tapAt(rect.center);
         await tester.longPressAt(rect.center);
         await tester.pumpAndSettle();

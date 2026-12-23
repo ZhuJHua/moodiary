@@ -203,12 +203,10 @@ void main() {
         await show(touch);
         expect(tester.getSize(row).height, 56);
 
-        // Density-only change snaps on the first frame.
         await show(pointer);
         expect(tester.element(row).theme, pointer);
         expect(tester.getSize(row).height, 48);
 
-        // Changing brightness alongside density still animates.
         await show(darkPointer);
         expect(
           tester.element(row).theme.colors.background,

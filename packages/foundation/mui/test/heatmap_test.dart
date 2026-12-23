@@ -78,19 +78,11 @@ void main() {
         );
         expect(_cells(tester), hasLength(4 * 7 - 5));
 
-        await tester.pumpWidget(const SizedBox.shrink());
         await _pumpHeatmap(tester, endDate: today, width: 200);
-        final scrollable = tester.widget<Scrollable>(
-          find.descendant(
-            of: find.byType(MHeatmap),
-            matching: find.byType(Scrollable),
-          ),
-        );
-        expect(
-          scrollable.controller!.position.pixels,
-          scrollable.controller!.position.maxScrollExtent,
-        );
-        expect(scrollable.controller!.position.maxScrollExtent, greaterThan(0));
+        final viewport = tester.getRect(find.byType(MHeatmap));
+        final grid = tester.getRect(_grid);
+        expect(grid.right, viewport.right);
+        expect(grid.width, greaterThan(viewport.width));
       },
     );
 
@@ -145,7 +137,6 @@ void main() {
         tester,
         startDate: start,
         endDate: end,
-        weeks: 2,
         colorOf: (d) {
           visited.add(d);
           return null;
@@ -172,7 +163,6 @@ void main() {
         tester,
         startDate: start,
         endDate: end,
-        weeks: 2,
         direction: .rtl,
         onDaySelected: tapped.add,
       );
@@ -247,7 +237,6 @@ void main() {
                   child: MHeatmap(
                     startDate: DateTime(2026, 1, 1),
                     endDate: DateTime(2026, 12, 31),
-                    weeks: 53,
                     fitWidth: true,
                     monthLabel: (m) => 'm${m.month}',
                     semanticsLabel: 'year',
@@ -257,13 +246,13 @@ void main() {
             ),
           ),
         );
-        final scrollable = tester.widget<Scrollable>(
+        final scrollable = tester.state<ScrollableState>(
           find.descendant(
             of: find.byType(MHeatmap),
             matching: find.byType(Scrollable),
           ),
         );
-        expect(scrollable.controller!.position.maxScrollExtent, 0);
+        expect(scrollable.position.maxScrollExtent, 0);
         expect(tester.getSize(_grid).width, closeTo(650, 0.01));
       },
     );

@@ -129,10 +129,10 @@ class MenuPanelRow<T> extends StatelessWidget {
   Widget build(BuildContext context) => OptionHighlight(
     enabled: entry.enabled && onTap != null,
     highlighted: highlighted,
-    child: Builder(builder: _buildRow),
+    builder: _buildRow,
   );
 
-  Widget _buildRow(BuildContext context) {
+  Widget _buildRow(BuildContext context, bool active) {
     final theme = context.theme;
     final scheme = theme.colors;
     final pointer = theme.density.mode == MuiDensityMode.pointer;
@@ -144,7 +144,6 @@ class MenuPanelRow<T> extends StatelessWidget {
           pointer ? _kPointerMenuRadius : _kTouchMenuRadius,
         );
     final radius = MuiRadius.inside(outerRadius, inset);
-    final active = OptionHighlight.of(context)!;
     final Color background;
     if (active) {
       background = entry.isDestructive

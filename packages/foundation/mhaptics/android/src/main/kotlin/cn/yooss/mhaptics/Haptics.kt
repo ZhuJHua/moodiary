@@ -121,9 +121,8 @@ internal object HapticsPlanner {
         type: NativeHapticType,
         capabilities: HapticCapabilities,
     ): ViewHaptic? {
-        // Only opt into API 34 constants (TOGGLE_ON/OFF, SEGMENT_FREQUENT_TICK) on
-        // devices that implement the modern AOSP primitives HAL; other OEMs (such as
-        // ColorOS O-Haptics) attach their flagship waveforms to classic constants.
+        // Some OEMs (e.g. ColorOS) attach their best waveforms to the classic
+        // constants, so use API 34 ones only with the primitives HAL.
         val hasApi34PrimitiveHal =
             capabilities.sdkInt >= 34 && capabilities.supportedPrimitives.isNotEmpty()
         return when (type) {
@@ -144,8 +143,7 @@ internal object HapticsPlanner {
                 if (capabilities.sdkInt >= 30) ViewHaptic.CONFIRM else ViewHaptic.VIRTUAL_KEY
             NativeHapticType.ERROR ->
                 if (capabilities.sdkInt >= 30) ViewHaptic.REJECT else ViewHaptic.LONG_PRESS
-            // Nuanced semantics without a dedicated standard View constant: let
-            // hardware primitives / predefined effects handle them first.
+            // No standard View constant fits; try primitives and effects first.
             NativeHapticType.HEAVY,
             NativeHapticType.SOFT,
             NativeHapticType.RIGID,

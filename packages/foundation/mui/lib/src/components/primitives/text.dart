@@ -24,8 +24,7 @@ class AdaptiveText extends StatelessWidget {
       return plain;
     }
     final effectiveStyle = resolveAccessibleTextStyle(context, style);
-    // Width changes can rerun the layout builder without changing the text.
-    // Measure once, lazily, and let the selected widget own its layout.
+    // Measure once: width changes can rerun the builder with the same text.
     late final naturalWidth = () {
       final painter = TextPainter(
         text: TextSpan(text: text, style: effectiveStyle),
@@ -41,8 +40,8 @@ class AdaptiveText extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.constrainWidth(maxWidth ?? double.infinity);
         if (!width.isFinite || naturalWidth <= width) return plain;
-        // Under pointer density a scrolling marquee is noise in a dense
-        // layout: truncate and reveal the full text on hover or focus.
+        // Pointer density truncates and reveals the full text on hover or
+        // focus.
         if (pointer) {
           return MTooltip(
             message: text,

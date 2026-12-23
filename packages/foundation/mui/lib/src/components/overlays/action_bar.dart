@@ -73,8 +73,7 @@ class _MActionBarState<T> extends State<MActionBar<T>> {
   void initState() {
     super.initState();
     if (widget.autofocusIndex != null) {
-      // EditableText requests its autofocus in a post-frame callback of its own,
-      // so a field in the same scope is queued first and keeps the focus.
+      // A field in the same scope queues its autofocus first and keeps it.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _initialFocus.context != null) {
           FocusScope.of(context).autofocus(_initialFocus);

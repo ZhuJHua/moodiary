@@ -160,7 +160,6 @@ class _MSwatchRowState extends State<MSwatchRow> {
   }
 }
 
-/// A full-width multi-row grid of uniform square color swatches.
 class MSwatchGrid extends StatefulWidget {
   const MSwatchGrid({
     super.key,

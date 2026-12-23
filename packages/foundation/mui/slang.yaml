@@ -1,4 +1,5 @@
-# 被 import 的包必须关掉：否则 TranslationProvider / LocaleSettings 类名与 App 那份相撞。
+# Must be off in an imported package, or TranslationProvider and LocaleSettings
+# clash with the app's.
 locale_handling: false
 
 base_locale: zh

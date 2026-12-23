@@ -4,8 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
-// Single select is a thumb that slides over the track; multi-select and
-// independent segments fill with selected.
+// Single select slides a thumb; multi-select fills segments with selected.
 class MSegmentGroup extends StatefulWidget {
   final double? height;
   final List<Widget> children;
@@ -138,8 +137,7 @@ class _MSegmentGroupState extends State<MSegmentGroup>
   @override
   Widget build(BuildContext context) {
     final density = context.theme.density;
-    // A null height keeps the group content-sized (e.g. icon-over-label
-    // segments); the radius then follows the default control tier.
+    // Null keeps the group content-sized, e.g. icon-over-label segments.
     final height = widget.height;
     final padding = density.mode == MuiDensityMode.pointer ? 2.0 : 4.0;
     final radius = BorderRadius.circular(
@@ -162,8 +160,7 @@ class _MSegmentGroupState extends State<MSegmentGroup>
               ? _current
               : selected ?? enabled.firstOrNull);
     final single = widget._selectOnMove;
-    // Touch headers and repeat pickers can be narrower than the preferred
-    // inset. Center supplies the extra space before we scale down their text.
+    // Center gives narrow hosts extra space before the text scales down.
     final inset = single ? density.controlSm / 2 : 0.0;
     final minimum = density.mode == .touch ? math.min(inset, 4.0) : inset;
     final slotRadius = MuiRadius.inside(radius, padding);
@@ -363,14 +360,11 @@ class _RenderSegmentedTrack extends RenderBox
           _largest((child) => child.getMaxIntrinsicHeight(_slot(width)));
 
   (Size, double) _measure(BoxConstraints constraints) {
-    final width = constraints.hasBoundedWidth
-        ? constraints.maxWidth
-        : constraints.constrainWidth(
-            computeMaxIntrinsicWidth(constraints.maxHeight),
-          );
+    final width = constraints.constrainWidth(
+      computeMaxIntrinsicWidth(constraints.maxHeight),
+    );
     final slot = _slot(width);
-    // Center expands under a finite maxHeight. Probe with just the slot width
-    // before stretching every segment to the tallest natural height.
+    // Center expands under a finite maxHeight; probe with the slot width only.
     final probe = BoxConstraints.tightFor(width: slot);
     final height =
         _config.height ??
@@ -536,8 +530,7 @@ class MSegment extends StatelessWidget {
   }
 }
 
-/// Follows the foreground color of its enclosing [MSegment] (selected or
-/// disabled).
+/// Follows the foreground color of its enclosing [MSegment].
 class MSegmentText extends StatelessWidget {
   final String text;
   final TextStyle style;
@@ -571,13 +564,11 @@ class MSegmentOption<T> {
   const MSegmentOption({required this.value, required this.label, this.icon});
 }
 
-/// Single-select segmented control; compose [MSegmentGroup] and [MSegment]
-/// directly for multi-select, mixed icons, or custom content.
+/// Compose [MSegmentGroup] and [MSegment] for multi-select or icons.
 class MSegmentedControl<T> extends StatelessWidget {
   final List<MSegmentOption<T>> options;
   final T selected;
 
-  /// When null, the entire control is disabled.
   final ValueChanged<T>? onChanged;
 
   final double? height;

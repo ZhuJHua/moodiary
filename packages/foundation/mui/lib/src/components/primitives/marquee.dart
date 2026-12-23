@@ -161,8 +161,7 @@ class _MarqueeState extends State<Marquee> with SingleTickerProviderStateMixin {
     _restart();
   }
 
-  // Layout supplies the exact distance, including wrapped vertical text.
-  // Coalesce changes to constraints, inherited styles and timing in one frame.
+  // Coalesce constraint, style and timing changes into one frame.
   void _restart() {
     _delay?.cancel();
     _delay = null;
@@ -247,8 +246,7 @@ class _MarqueeState extends State<Marquee> with SingleTickerProviderStateMixin {
   }
 }
 
-// Integrate the supplied velocity curves once per run. A small uniform table
-// permits direct interpolation at any frame time, including skipped frames.
+// Integrate the velocity curves once per run into a small table.
 class _Ramp {
   _Ramp(Curve curve, Duration duration)
     : seconds = duration.inMicroseconds / 1e6 {

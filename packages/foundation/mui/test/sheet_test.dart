@@ -452,7 +452,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(results, [null]);
 
-        // Inner nested list scrolls independently without dragging outer sheet.
         final inner = ScrollController();
         addTearDown(inner.dispose);
         await _openSheet<void>(

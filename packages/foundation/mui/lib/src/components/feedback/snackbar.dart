@@ -264,11 +264,8 @@ abstract final class MSnackbar {
     }
   }
 
-  /// Shows [message] and returns a callback that dismisses this snackbar.
-  /// A host queues ordinary messages while an action is available.
-  ///
-  /// A null [duration] keeps it until it is closed. [bottom] overrides the
-  /// host's clearance.
+  /// Returns a callback that dismisses this snackbar. A null [duration] keeps
+  /// it until closed; [bottom] overrides the host's clearance.
   static VoidCallback show(
     BuildContext context, {
     required String message,
@@ -459,8 +456,7 @@ class _UnhostedToast extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final viewPadding = MediaQuery.viewPaddingOf(context);
-    // Unhosted toasts stay top-center so they never overlap unhosted bottom
-    // snackbars at any window width.
+    // Top-center, so unhosted toasts never overlap unhosted snackbars.
     return Positioned(
       top: viewPadding.top + 8,
       left: viewPadding.left + 16,

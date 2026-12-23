@@ -94,7 +94,6 @@ void main() {
         expect(find.byIcon(LucideIcons.triangleAlert), findsOneWidget);
         expect(isEnabled(tester, 'Discard'), isFalse);
 
-        // Barrier tap and Escape do not dismiss.
         await tester.tapAt(const Offset(10, 10));
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();

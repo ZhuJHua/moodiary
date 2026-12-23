@@ -268,9 +268,9 @@ class MSwitchState extends State<MSwitch> with TickerProviderStateMixin {
     final active = _enabled && (_hovered || _pressed);
     final off = active ? colors.fillHover : colors.fill;
     final on = active ? colors.accentHover : colors.accent;
-    final edge = disabled ? colors.fill : colors.fillPressed;
+    final edge = colors.fillPressed;
     final thumbColor = disabled
-        ? colors.fillSubtle
+        ? theme.disabledForeground
         : _target
         ? colors.switchThumb
         : colors.onMedia;

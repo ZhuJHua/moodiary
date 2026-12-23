@@ -3,10 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:mui/mui.dart';
 
-/// A non-modal panel above the leading edge of [child]. Use [controller] to
-/// toggle it from the trigger and to hide it after choosing an option.
-/// Give the composer's [MField.groupId] the same controller to keep keyboard
-/// focus when clicking the trigger or options. Tab can still enter the panel.
+/// A non-modal panel above [child]. Give [MField.groupId] the same [controller]
+/// to keep keyboard focus when clicking the panel.
 class MAttachedPopover extends StatelessWidget {
   const MAttachedPopover({
     super.key,
@@ -22,8 +20,7 @@ class MAttachedPopover extends StatelessWidget {
 
   final OverlayPortalController controller;
 
-  /// Shared with [MField.groupId] when multiple triggers serve one editor.
-  /// Defaults to [controller].
+  /// For several triggers serving one editor. Defaults to [controller].
   final Object? groupId;
   final Widget child;
   final double width;

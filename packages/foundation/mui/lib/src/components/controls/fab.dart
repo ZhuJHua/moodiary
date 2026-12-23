@@ -34,8 +34,7 @@ class MFab extends StatefulWidget {
   final VoidCallback? onPressed;
   final Widget? icon;
 
-  /// Expands the button when present. With an icon, [collapseOn] can hide
-  /// the label as its scroll position moves away from the start.
+  /// [collapseOn] hides the label once its scroll position leaves the start.
   final Widget? label;
   final MFabSize size;
   final MFabTone tone;

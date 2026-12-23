@@ -14,8 +14,7 @@ const _desktop = TargetPlatformVariant({
   TargetPlatform.linux,
 });
 
-// Exercise framework dispatch alone; the macOS test keyboard otherwise sends
-// cancelOperation: for every unhandled Escape, even during simulated preedit.
+// The macOS test keyboard sends cancelOperation: for unhandled Escapes.
 Future<bool> _hardwareKey(LogicalKeyboardKey key) async {
   final handled = await KeyEventSimulator.simulateKeyDownEvent(key);
   await KeyEventSimulator.simulateKeyUpEvent(key);

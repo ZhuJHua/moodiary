@@ -38,58 +38,68 @@ class DesktopSettingsPage extends StatelessWidget {
               child: Row(
                 spacing: 8,
                 children: [
-                  for (final (index, label) in parents.indexed) ...[
-                    Flexible(
-                      child: MInkWell(
-                        onTap: () {
-                          final navigator = Navigator.of(context);
-                          for (
-                            var i = index;
-                            i < parents.length && navigator.canPop();
-                            i++
-                          ) {
-                            navigator.pop();
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(
-                          MuiRadius.forHeight(32),
-                        ),
-                        child: SizedBox(
-                          height: 32,
-                          child: Row(
-                            mainAxisSize: .min,
-                            spacing: 4,
-                            children: [
-                              if (index == 0)
-                                Icon(
-                                  LucideIcons.chevronLeft,
-                                  size: 16,
-                                  color: colors.textMuted,
-                                ),
-                              Flexible(
-                                child: Text(
-                                  label,
-                                  maxLines: 1,
-                                  overflow: .ellipsis,
-                                  style: type.bodyMedium.textMuted,
+                  Expanded(
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        for (final (index, label) in parents.indexed) ...[
+                          Flexible(
+                            child: MInkWell(
+                              onTap: () {
+                                final navigator = Navigator.of(context);
+                                for (
+                                  var i = index;
+                                  i < parents.length && navigator.canPop();
+                                  i++
+                                ) {
+                                  navigator.pop();
+                                }
+                              },
+                              borderRadius: BorderRadius.circular(
+                                MuiRadius.forHeight(32),
+                              ),
+                              child: SizedBox(
+                                height: 32,
+                                child: Row(
+                                  mainAxisSize: .min,
+                                  spacing: 4,
+                                  children: [
+                                    if (index == 0)
+                                      Icon(
+                                        LucideIcons.chevronLeft,
+                                        size: 16,
+                                        color: colors.textMuted,
+                                      ),
+                                    Flexible(
+                                      child: Text(
+                                        label,
+                                        maxLines: 1,
+                                        overflow: .ellipsis,
+                                        style: type.bodyMedium.textMuted,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
+                          ),
+                          Text(
+                            '/',
+                            style: type.bodyMedium.withColor(colors.border),
+                          ),
+                        ],
+                        Expanded(
+                          flex: 2,
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: .ellipsis,
+                            style: parents.isEmpty
+                                ? type.titlePage.emphasized.text
+                                : type.bodyMedium.emphasized.text,
                           ),
                         ),
-                      ),
-                    ),
-                    Text('/', style: type.bodyMedium.withColor(colors.border)),
-                  ],
-                  Expanded(
-                    flex: 2,
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: .ellipsis,
-                      style: parents.isEmpty
-                          ? type.titlePage.emphasized.text
-                          : type.bodyMedium.emphasized.text,
+                      ],
                     ),
                   ),
                   ?action,
@@ -112,16 +122,38 @@ class DesktopSettingsPage extends StatelessWidget {
                   ],
                 ),
           ),
-          if (footer != null) ...[const MDivider(), footer!],
+          if (footer != null) ...[
+            const MDivider(),
+            SizedBox(
+              height: 56,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: footer,
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-/// Subtracts the outer [SliverPadding]'s bottom inset from
-/// [SliverConstraints.viewportMainAxisExtent] so [SliverFillRemaining] fits
-/// inside the padded viewport instead of overflowing by [trailingExtent].
+class DesktopSettingsFooter extends StatelessWidget {
+  const DesktopSettingsFooter({super.key, this.summary, required this.actions});
+  final Widget? summary;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: 12,
+    children: [
+      Expanded(child: summary ?? const SizedBox.shrink()),
+      ...actions,
+    ],
+  );
+}
+
+/// Fits [SliverFillRemaining] inside the outer [SliverPadding].
 class _TrailingInsetSliver extends SingleChildRenderObjectWidget {
   const _TrailingInsetSliver({
     required this.trailingExtent,
@@ -191,32 +223,32 @@ class SettingsLink extends StatelessWidget {
   Widget build(BuildContext context) => MListTile(
     title: title,
     onTap: onTap,
-    trailing: Row(
-      mainAxisSize: .min,
-      spacing: 8,
-      children: [
-        if (color != null)
-          Container(
-            width: 14,
-            height: 14,
-            decoration: BoxDecoration(color: color, shape: .circle),
+    secondaryTrailing: value == null && color == null
+        ? null
+        : Row(
+            mainAxisSize: .min,
+            spacing: 8,
+            children: [
+              if (color != null)
+                Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(color: color, shape: .circle),
+                ),
+              if (value != null)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  child: Text(
+                    value!,
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: context.theme.typography.bodyMedium.textMuted,
+                  ),
+                ),
+            ],
           ),
-        if (value != null)
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 220),
-            child: Text(
-              value!,
-              maxLines: 1,
-              overflow: .ellipsis,
-              style: context.theme.typography.bodyMedium.textMuted,
-            ),
-          ),
-        Icon(
-          external ? LucideIcons.externalLink : LucideIcons.chevronRight,
-          size: 16,
-          color: context.theme.colors.textMuted,
-        ),
-      ],
+    trailing: Icon(
+      external ? LucideIcons.externalLink : LucideIcons.chevronRight,
     ),
   );
 }

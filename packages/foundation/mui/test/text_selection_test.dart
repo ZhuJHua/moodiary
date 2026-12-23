@@ -236,7 +236,6 @@ void main() {
         await tester.pump();
         expect(invoked, isEmpty);
 
-        // ArrowDown skips disabled 'Cut'.
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);

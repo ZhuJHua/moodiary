@@ -173,7 +173,6 @@ void main() {
         expect(find.text('Sort'), findsOneWidget);
         expect(focused(tester, 'Beta'), isTrue);
 
-        // Modified keys are ignored by navigation and type-ahead.
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
         await tester.sendKeyEvent(LogicalKeyboardKey.keyA, character: 'a');
         await tester.sendKeyEvent(LogicalKeyboardKey.end);
@@ -245,7 +244,6 @@ void main() {
         expect(find.text('Child'), findsNothing);
         expect(focused(tester, 'More'), isTrue);
 
-        // Hover opens submenu; Escape dismisses submenu without reopening.
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
         await mouse.addPointer(location: const Offset(700, 500));
         addTearDown(mouse.removePointer);

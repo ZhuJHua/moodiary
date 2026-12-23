@@ -17,8 +17,7 @@ class MGlassNavDestination {
 }
 
 class MGlassNavBar extends StatelessWidget {
-  /// Height the bar occupies above the bottom safe area: top padding plus the
-  /// bar itself. Overlays such as snackbars add this to clear the bar.
+  /// Height above the bottom safe area, for overlays that clear the bar.
   static const double barExtent = _kBarTopPadding + _kBarHeight;
 
   final List<MGlassNavDestination> destinations;
@@ -71,8 +70,8 @@ class MGlassNavBar extends StatelessWidget {
                           excludeFromSemantics: true,
                           child: action.icon,
                         ),
-                  // GlassButton already wraps disabled actions in Opacity,
-                  // so keep the disabled tint opaque to avoid double-dimming.
+                  // GlassButton already fades disabled actions; don't dim
+                  // twice.
                   iconColor: action.onPressed == null
                       ? colors.text
                       : colors.accentText,

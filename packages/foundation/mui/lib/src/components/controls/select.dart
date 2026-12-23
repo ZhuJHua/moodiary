@@ -1,10 +1,7 @@
 import 'package:flutter/foundation.dart' show internal;
 import 'package:mui/mui.dart';
 
-/// A single option presented by [MSelect] or [MListTile.select].
-///
-/// Value pickers are intentionally text-only; icons are reserved for command
-/// menus ([MMenu]).
+/// Text-only on purpose; icons are reserved for command menus ([MMenu]).
 class MSelectOption<T> {
   const MSelectOption({
     required this.value,
@@ -19,29 +16,15 @@ class MSelectOption<T> {
   final bool enabled;
 }
 
-/// Visual presentation of an [MSelect] trigger.
-enum MSelectVariant {
-  /// Compact rounded trigger with soft fill and up/down chevrons.
-  filled,
-
-  /// Quiet borderless trigger with muted label and up/down chevrons,
-  /// suited for list rows and inline headers.
-  inline,
-}
-
-/// Opens an anchored single-choice menu for a snapshot of [options] and
-/// returns the picked option, or `null` when dismissed.
+/// Returns the picked option, or `null` when dismissed.
 @internal
 Future<MSelectOption<T>?> openSelectMenu<T>({
   required BuildContext anchorContext,
   required T? value,
   required List<MSelectOption<T>> options,
-  bool alignEnd = true,
-}) async {
-  if (options.isEmpty) return null;
-  final snapshot = List<MSelectOption<T>>.of(options);
+}) {
   MSelectOption<T>? selected;
-  for (final option in snapshot) {
+  for (final option in options) {
     if (option.value == value) {
       selected = option;
       break;
@@ -50,10 +33,10 @@ Future<MSelectOption<T>?> openSelectMenu<T>({
   MHaptics.selection(anchorContext);
   return MMenu.show<MSelectOption<T>>(
     anchorContext,
-    alignEnd: alignEnd,
+    alignEnd: true,
     selected: selected,
     entries: [
-      for (final option in snapshot)
+      for (final option in options)
         MMenuEntry<MSelectOption<T>>(
           value: option,
           label: option.label,
@@ -64,7 +47,6 @@ Future<MSelectOption<T>?> openSelectMenu<T>({
   );
 }
 
-/// Inline single-choice trigger that opens an anchored [MMenu].
 class MSelect<T> extends StatefulWidget {
   const MSelect({
     super.key,
@@ -72,27 +54,13 @@ class MSelect<T> extends StatefulWidget {
     required this.options,
     required this.onChanged,
     this.placeholder,
-    this.variant = .filled,
-    this.alignEnd = true,
     this.semanticLabel,
   });
-
-  const MSelect.inline({
-    super.key,
-    required this.value,
-    required this.options,
-    required this.onChanged,
-    this.placeholder,
-    this.alignEnd = true,
-    this.semanticLabel,
-  }) : variant = .inline;
 
   final T? value;
   final List<MSelectOption<T>> options;
   final ValueChanged<T>? onChanged;
   final String? placeholder;
-  final MSelectVariant variant;
-  final bool alignEnd;
   final String? semanticLabel;
 
   @override
@@ -122,12 +90,11 @@ class _MSelectState<T> extends State<MSelect<T>> {
         anchorContext: triggerContext,
         value: widget.value,
         options: widget.options,
-        alignEnd: widget.alignEnd,
       );
     } finally {
       if (mounted) setState(() => _open = false);
     }
-    if (!mounted || picked == null || !_enabled) return;
+    if (!mounted || picked == null) return;
     final stillAllowed = widget.options.any(
       (option) => option.enabled && option.value == picked!.value,
     );
@@ -144,31 +111,16 @@ class _MSelectState<T> extends State<MSelect<T>> {
     final enabled = _enabled;
     final current = _current;
     final label = current?.label ?? widget.placeholder ?? '';
-    final isInline = widget.variant == MSelectVariant.inline;
 
-    final Color textColor;
-    if (!enabled) {
-      textColor = theme.disabledForeground;
-    } else if (isInline || current == null) {
-      textColor = colors.textMuted;
-    } else {
-      textColor = colors.text;
-    }
-
-    final Color chevronColor = enabled
+    final textColor = !enabled
+        ? theme.disabledForeground
+        : current == null
         ? colors.textMuted
-        : theme.disabledForeground;
-
-    final double height = isInline
-        ? (pointer ? theme.density.controlSm : theme.density.controlMd)
-        : theme.density.controlMd;
-
+        : colors.text;
+    final chevronColor = enabled ? colors.textMuted : theme.disabledForeground;
+    final height = theme.density.controlMd;
     final labelStyle =
-        (isInline
-                ? theme.typography.bodyMedium
-                : (pointer
-                      ? theme.typography.bodyMedium
-                      : theme.typography.bodyLarge))
+        (pointer ? theme.typography.bodyMedium : theme.typography.bodyLarge)
             .withColor(textColor);
 
     return Builder(
@@ -181,23 +133,19 @@ class _MSelectState<T> extends State<MSelect<T>> {
           enabled: enabled,
           semanticButton: false,
           borderRadius: BorderRadius.circular(MuiRadius.forHeight(height)),
-          backgroundColor: isInline
-              ? (_open ? colors.fill : MColors.transparent)
-              : (_open ? colors.fillHover : colors.fill),
-          hoverColor: isInline ? colors.fill : colors.fillHover,
-          pressedColor: isInline ? colors.fillHover : colors.fillPressed,
+          backgroundColor: _open ? colors.fillHover : colors.fill,
+          hoverColor: colors.fillHover,
+          pressedColor: colors.fillPressed,
           onTap: enabled ? () => _openMenu(triggerContext) : null,
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: height),
             child: Padding(
-              padding: isInline
-                  ? const EdgeInsets.symmetric(horizontal: 6, vertical: 4)
-                  : EdgeInsetsDirectional.fromSTEB(
-                      pointer ? 12 : 14,
-                      0,
-                      pointer ? 9 : 11,
-                      0,
-                    ),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                pointer ? 12 : 14,
+                0,
+                pointer ? 9 : 11,
+                0,
+              ),
               child: Row(
                 mainAxisSize: .min,
                 children: [
@@ -209,7 +157,7 @@ class _MSelectState<T> extends State<MSelect<T>> {
                       style: labelStyle,
                     ),
                   ),
-                  SizedBox(width: isInline ? 4 : 6),
+                  const SizedBox(width: 6),
                   Icon(
                     LucideIcons.chevronsUpDown,
                     size: 14,

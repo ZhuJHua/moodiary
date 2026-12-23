@@ -1,9 +1,10 @@
 import 'package:mui/mui.dart';
 import 'package:mui/src/components/controls/select.dart' show openSelectMenu;
 import 'package:mui/src/components/controls/switch.dart' show MSwitchState;
+import 'package:mui/src/components/lists/list_subgroup.dart'
+    show ListSubgroupScope;
 import 'package:mui/src/components/lists/sliver_setting_group.dart'
     show SettingGroupScope;
-import 'package:mui/src/components/primitives/option_highlight.dart';
 
 const double _kHorizontalPadding = 16;
 
@@ -78,9 +79,10 @@ Widget? _asText(String? text, Widget? widget, TextStyle style) =>
 
 /// A zero-space hairline between adjacent rows.
 class MListDivider extends StatelessWidget {
-  const MListDivider({super.key, this.indent});
+  const MListDivider({super.key, this.indent, this.endIndent});
 
   final double? indent;
+  final double? endIndent;
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +98,7 @@ class MListDivider extends StatelessWidget {
               ? SettingGroupScope.maybeOf(context)?.dividerIndent
               : null) ??
           inset,
-      endIndent: inset,
+      endIndent: endIndent ?? inset,
       color: pointer ? Color.alphaBlend(colors.fill, colors.background) : null,
     );
   }
@@ -121,9 +123,8 @@ class MListTile extends StatelessWidget {
     enabled: enabled,
   );
 
-  /// A list row bound to a single-choice menu: desktop renders a trailing
-  /// filled [MSelect] trigger; mobile keeps the whole row tappable and anchors
-  /// the menu to the trailing value + chevrons indicator.
+  /// Desktop shows an [MSelect] trigger; on mobile the whole row opens the
+  /// menu.
   static Widget select<T>({
     Key? key,
     required String title,
@@ -235,8 +236,8 @@ class MListTile extends StatelessWidget {
   final String title;
   final Widget? titleWidget;
 
-  /// Trailing actions revealed on hover or keyboard focus in pointer density.
-  /// Touch has no hover, so every one of them must also be in [contextMenu].
+  /// Revealed on hover or focus. Touch has no hover, so each must also be in
+  /// [contextMenu].
   final List<Widget> hoverActions;
 
   /// Swap the secondary value for actions while keeping [trailing] in place.
@@ -302,11 +303,13 @@ class MListTile extends StatelessWidget {
     final density = theme.density;
     final pointer = density.mode == MuiDensityMode.pointer;
     final settingGroup = SettingGroupScope.maybeOf(context);
+    final subgroup = ListSubgroupScope.of(context);
     final inPointerSettingGroup = pointer && settingGroup != null;
     final effectiveLeading =
-        inPointerSettingGroup &&
-            settingGroup.hideLeadingIcons &&
-            leading is Icon
+        subgroup ||
+            (inPointerSettingGroup &&
+                settingGroup.hideLeadingIcons &&
+                leading is Icon)
         ? null
         : leading;
     final rowValue = value;
@@ -333,18 +336,8 @@ class MListTile extends StatelessWidget {
         MMenu.showAt(context, position, entries: contextMenu);
 
     final colors = theme.colors;
-    final optionHighlight = OptionHighlight.of(context);
-    final highlighted = optionHighlight == true;
-    final fg = highlighted
-        ? colors.onAccent
-        : selected
-        ? colors.onAccentSoft
-        : null;
-    final background = highlighted
-        ? colors.accent
-        : selected
-        ? colors.accentSoft
-        : null;
+    final fg = selected ? colors.onAccentSoft : null;
+    final background = selected ? colors.accentSoft : null;
     final titleRole = inPointerSettingGroup
         ? theme.typography.bodyMedium
         : theme.typography.bodyLarge;
@@ -356,14 +349,44 @@ class MListTile extends StatelessWidget {
         : theme.typography.bodyMedium;
     final subtitleStyle = subtitleRole.withColor(fg ?? colors.textMuted);
 
-    final heading = _asText(title, titleWidget, titleStyle)!;
-    final detail = _asText(subtitle, subtitleWidget, subtitleStyle);
+    var heading = _asText(title, titleWidget, titleStyle)!;
+    var detail = _asText(subtitle, subtitleWidget, subtitleStyle);
+
+    if (subgroup) {
+      const size = 9.0;
+      final indent = pointer ? 22.0 : density.iconLg + _kSlotGap;
+      final start = pointer ? 4.0 : (density.iconLg - size) / 2;
+      heading = Row(
+        children: [
+          Padding(
+            padding: EdgeInsetsDirectional.only(
+              start: start,
+              end: indent - start - size,
+            ),
+            child: CustomPaint(
+              size: const Size.square(size),
+              painter: _CornerPainter(
+                colors.borderHover,
+                Directionality.of(context),
+              ),
+            ),
+          ),
+          Expanded(child: heading),
+        ],
+      );
+      if (detail != null) {
+        detail = Padding(
+          padding: EdgeInsetsDirectional.only(start: indent),
+          child: detail,
+        );
+      }
+    }
 
     Widget row = Padding(
       padding:
           contentPadding ??
           (inPointerSettingGroup
-              ? const EdgeInsets.symmetric(horizontal: 8, vertical: 12)
+              ? EdgeInsets.symmetric(horizontal: 8, vertical: subgroup ? 6 : 12)
               : EdgeInsets.symmetric(
                   horizontal: pointer ? 12 : _kHorizontalPadding,
                   vertical: pointer ? 4 : 8,
@@ -409,7 +432,7 @@ class MListTile extends StatelessWidget {
             secondary,
           ],
           if (accessory != null) ...[
-            const SizedBox(width: _kSlotGap),
+            SizedBox(width: secondaryTrailing == null ? _kSlotGap : 8),
             IconTheme.merge(
               data: IconThemeData(
                 color: fg ?? theme.colors.textMuted,
@@ -425,7 +448,7 @@ class MListTile extends StatelessWidget {
     row = ConstrainedBox(
       constraints: BoxConstraints(
         minHeight: inPointerSettingGroup
-            ? (detail == null ? 56 : 64)
+            ? (detail == null ? 56.0 : 64.0) - (subgroup ? 8 : 0)
             : detail == null
             ? density.rowOneLineMin
             : density.rowTwoLineMin,
@@ -453,23 +476,19 @@ class MListTile extends StatelessWidget {
     if (tap != null || onLongPress != null || contextMenu.isNotEmpty) {
       row = MInkWell(
         backgroundColor: background,
-        hoverColor: highlighted
-            ? colors.accent
-            : selected
+        hoverColor: selected
             ? colors.accentSoftHover
             : quietRow
             ? MColors.transparent
             : colors.fill,
-        pressedColor: highlighted
-            ? colors.accent
-            : selected
+        pressedColor: selected
             ? colors.accentSoftPressed
             : quietRow
             ? MColors.transparent
             : colors.fillHover,
         semanticButton: semanticButton,
         enabled: !busy,
-        focusIndicator: optionHighlight == false ? .none : .inset,
+        focusIndicator: .inset,
         onSecondaryTapAt: contextMenu.isEmpty ? null : menu,
         onLongPressStart: contextMenu.isEmpty
             ? null
@@ -512,6 +531,41 @@ class MListTile extends StatelessWidget {
   }
 }
 
+class _CornerPainter extends CustomPainter {
+  const _CornerPainter(this.color, this.direction);
+
+  final Color color;
+  final TextDirection direction;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (direction == .rtl) {
+      canvas.translate(size.width, 0);
+      canvas.scale(-1, 1);
+    }
+    canvas.drawPath(
+      Path()
+        ..moveTo(1, 0.8)
+        ..lineTo(1, 4.5)
+        ..arcToPoint(
+          const Offset(4.2, 7.7),
+          radius: const Radius.circular(3.2),
+          clockwise: false,
+        )
+        ..lineTo(8.2, 7.7),
+      Paint()
+        ..color = color
+        ..style = .stroke
+        ..strokeWidth = 1.4
+        ..strokeCap = .round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CornerPainter oldDelegate) =>
+      color != oldDelegate.color || direction != oldDelegate.direction;
+}
+
 class _RadioTile<T> extends StatefulWidget {
   const _RadioTile({
     super.key,
@@ -529,64 +583,57 @@ class _RadioTile<T> extends StatefulWidget {
   State<_RadioTile<T>> createState() => _RadioTileState<T>();
 }
 
-class _RadioTileState<T> extends State<_RadioTile<T>> {
-  final _focus = FocusNode();
+class _RadioTileState<T> extends State<_RadioTile<T>> with RadioClient<T> {
+  @override
+  final focusNode = FocusNode();
+  @override
+  bool get enabled => widget.enabled;
+  @override
+  bool get tristate => false;
+  @override
+  T get radioValue => widget.value;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    registry = RadioGroup.maybeOf<T>(context);
+  }
 
   @override
   void dispose() {
-    _focus.dispose();
+    registry = null;
+    focusNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.theme;
-    final registry = RadioGroup.maybeOf<T>(context);
+    final group = registry!;
+    final checked = group.groupValue == radioValue;
+    final apple = context.theme.platform.isApple;
     return MergeSemantics(
-      child: OptionHighlight(
-        enabled: widget.enabled && registry != null,
-        focusNode: _focus,
-        child: RawRadio<T>(
-          value: widget.value,
-          focusNode: _focus,
-          autofocus: false,
-          toggleable: false,
-          enabled: widget.enabled,
-          groupRegistry: registry,
-          mouseCursor: WidgetStatePropertyAll(
-            widget.enabled
-                ? SystemMouseCursors.click
-                : SystemMouseCursors.basic,
+      child: Semantics(
+        inMutuallyExclusiveGroup: true,
+        enabled: enabled,
+        checked: checked,
+        selected: apple ? checked : null,
+        hint: apple && !checked
+            ? WidgetsLocalizations.of(context).radioButtonUnselectedLabel
+            : null,
+        child: Opacity(
+          opacity: enabled ? 1 : context.theme.states.disabledOpacity,
+          child: MListTile(
+            title: widget.title,
+            subtitleWidget: widget.subtitle,
+            semanticButton: false,
+            focusNode: focusNode,
+            trailing: MSelectMark(selected: checked),
+            onTap: enabled
+                ? () {
+                    if (!checked) group.onChanged(radioValue);
+                  }
+                : null,
           ),
-          builder: (context, state) {
-            final focused =
-                state.states.contains(WidgetState.focused) &&
-                MInputScope.focusVisibleOf(context);
-            final highlighted = OptionHighlight.of(context)!;
-            return DecoratedBox(
-              decoration: MuiShape.decoration(
-                borderRadius: BorderRadius.circular(
-                  theme.containerRadius(.group),
-                ),
-                side: focused && highlighted
-                    ? BorderSide(
-                        color: theme.colors.focus,
-                        width: theme.borders.focusRing,
-                      )
-                    : BorderSide.none,
-              ),
-              child: Opacity(
-                opacity: widget.enabled ? 1 : theme.states.disabledOpacity,
-                child: MListTile(
-                  title: widget.title,
-                  subtitleWidget: widget.subtitle,
-                  leading: highlighted
-                      ? OptionMark(selected: state.value == true)
-                      : MSelectMark(selected: state.value == true),
-                ),
-              ),
-            );
-          },
         ),
       ),
     );
@@ -640,19 +687,18 @@ class _SelectTileState<T> extends State<_SelectTile<T>> {
   Future<void> _openTouchMenu() async {
     if (!_enabled || _open) return;
     final anchorContext = _anchorKey.currentContext ?? context;
-    setState(() => _open = true);
+    _open = true;
     MSelectOption<T>? picked;
     try {
       picked = await openSelectMenu<T>(
         anchorContext: anchorContext,
         value: widget.value,
         options: widget.options,
-        alignEnd: true,
       );
     } finally {
-      if (mounted) setState(() => _open = false);
+      _open = false;
     }
-    if (!mounted || picked == null || !_enabled) return;
+    if (!mounted || picked == null) return;
     final stillAllowed = widget.options.any(
       (option) => option.enabled && option.value == picked!.value,
     );
@@ -682,8 +728,6 @@ class _SelectTileState<T> extends State<_SelectTile<T>> {
             options: widget.options,
             onChanged: widget.onChanged,
             placeholder: widget.placeholder,
-            variant: .filled,
-            alignEnd: true,
             semanticLabel: widget.title,
           ),
         ),

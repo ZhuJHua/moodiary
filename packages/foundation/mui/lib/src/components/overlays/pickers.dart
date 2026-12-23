@@ -61,7 +61,6 @@ Future<T?> _showPicker<T>(
     return MPopover.show<T>(
       context,
       anchor: anchor,
-      rootNavigator: true,
       animationStyle: animationStyle,
       builder: (context) => MPredictiveBack(
         child: Semantics(
@@ -225,7 +224,6 @@ class _CalendarState extends State<_Calendar> {
       : date;
   bool _allowed(DateTime? date) => date != null && _bound(date) == date;
   int get days => DateTime(cursor.year, cursor.month + 1, 0).day;
-  int get firstWeekday => format.dateSymbols.FIRSTDAYOFWEEK + 1;
 
   String _compactDate(DateTime date, {required bool includeYear}) => includeYear
       ? _shortYearMonthDayFormat.format(date)
@@ -632,8 +630,7 @@ class _CalendarState extends State<_Calendar> {
   Widget _grid(DateTime today, double width) {
     final theme = context.theme;
     final pointer = theme.density.mode == .pointer;
-    final offset =
-        (DateTime(cursor.year, cursor.month).weekday - firstWeekday) % 7;
+    final offset = context.weekdayOffset(DateTime(cursor.year, cursor.month));
     final scaledCellSize = MediaQuery.textScalerOf(context)
         .scale(22)
         .clamp(pointer ? 34.0 : 40.0, 72.0);
@@ -666,15 +663,13 @@ class _CalendarState extends State<_Calendar> {
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(
                 children: [
-                  for (var index = 0; index < 7; index++)
+                  for (final label in context.weekdayLabels(narrow: true))
                     Expanded(
                       child: Center(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            format.dateSymbols.NARROWWEEKDAYS[(firstWeekday +
-                                    index) %
-                                7],
+                            label,
                             style: theme.typography.labelSmall.textMuted,
                           ),
                         ),

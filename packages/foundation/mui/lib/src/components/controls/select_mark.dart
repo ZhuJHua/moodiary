@@ -1,7 +1,5 @@
 import 'package:mui/mui.dart';
 
-/// Round select mark: an inset ring when off, accent fill with a check when
-/// on.
 /// Decorative: the row that owns it carries the checked state.
 class MSelectMark extends StatelessWidget {
   final bool selected;

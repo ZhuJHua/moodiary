@@ -57,7 +57,6 @@ void main() {
         }
         expect(first, findsNothing);
 
-        // Warm handoff to sibling shows without the initial delay.
         await tester.pump(const Duration(milliseconds: 200));
         await mouse.moveTo(tester.getCenter(find.text('B')));
         await tester.pump();

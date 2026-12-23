@@ -11,6 +11,7 @@ enum MButtonVariant {
   neutral,
   outlined,
   plain,
+  link,
   danger,
   dangerSubtle,
   dangerFilled,
@@ -76,6 +77,12 @@ class MButton extends StatelessWidget {
         colors.accentSoftHover,
         colors.accentText,
       ),
+      .link => (
+        MColors.transparent,
+        MColors.transparent,
+        MColors.transparent,
+        colors.accentText,
+      ),
       .danger => (
         MColors.transparent,
         danger.subtle,
@@ -102,8 +109,7 @@ class MButton extends StatelessWidget {
       fill: fill,
       hoverFill: hover,
       pressedFill: pressed,
-      fillWhenDisabled:
-          variant != .plain && variant != .danger && variant != .outlined,
+      fillWhenDisabled: fill != MColors.transparent,
       ink: foregroundColor ?? ink,
       shape: MuiShape.rounded(
         BorderRadius.circular(MuiRadius.forHeight(height)),
@@ -121,7 +127,9 @@ class MButton extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: height),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: size.paddingFor(density)),
+          padding: EdgeInsets.symmetric(
+            horizontal: variant == .link ? 0 : size.paddingFor(density),
+          ),
           child: Row(
             mainAxisSize: expand ? .max : .min,
             mainAxisAlignment: .center,
@@ -309,9 +317,7 @@ class _ButtonTarget extends StatelessWidget {
   }
 }
 
-/// Centers [child] inside a hit target of at least [minSize] (clamped to parent
-/// constraints) and forwards pointer hits in the expanded margin directly into
-/// [child] so [MInkWell] owns both gestures and press visual feedback.
+/// A hit target of at least [minSize]; the margin forwards hits to [child].
 class _ButtonHitBox extends SingleChildRenderObjectWidget {
   const _ButtonHitBox({required this.minSize, required super.child});
 
@@ -404,8 +410,7 @@ class _RenderButtonHitBox extends RenderShiftedBox {
         )) {
       return true;
     }
-    // Forward hits in the expanded margin (or outside clipped corners such as
-    // CircleBorder) to child's center so MInkWell owns gestures and feedback.
+    // Hits in the margin go to the child's center, so MInkWell owns feedback.
     final center = child.size.center(Offset.zero);
     return result.addWithPaintOffset(
       offset: position - center,
@@ -416,8 +421,7 @@ class _RenderButtonHitBox extends RenderShiftedBox {
   }
 }
 
-/// Icon color and size for the [MIconButton]s below it, set by bars whose
-/// icons read as primary content (the app bar), not secondary hints.
+/// Set by bars whose icons are primary content, such as the app bar.
 @internal
 class MIconButtonScope extends InheritedWidget {
   const MIconButtonScope({

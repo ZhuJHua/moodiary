@@ -137,7 +137,6 @@ void main() {
       await change(.resumed);
       expect(mask, findsNothing);
 
-      // Unmounting while inactive disposes lifecycle observer cleanly.
       await change(.inactive);
       await tester.pumpWidget(const SizedBox());
       await change(.resumed);

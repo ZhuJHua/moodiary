@@ -40,7 +40,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(_level(tester, ink), 0);
 
-        // Reduced motion releases immediately.
         await tester.pumpWidget(
           _host(MInkWell(onTap: () {}, child: _box), disableAnimations: true),
         );
@@ -50,7 +49,6 @@ void main() {
         await tester.pump();
         expect(_level(tester, ink), 0);
 
-        // Fade variant dims content opacity instead of painting an overlay.
         await tester.pumpWidget(
           _host(MInkWell.fade(onTap: () {}, child: _box)),
         );

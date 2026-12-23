@@ -47,6 +47,7 @@ export 'components/glass/glass_app.dart';
 export 'components/glass/glass_container.dart';
 export 'components/glass/glass_nav_bar.dart';
 export 'components/glass/glass_privacy_overlay.dart';
+export 'components/lists/list_subgroup.dart' hide ListSubgroupScope;
 export 'components/lists/list_tile.dart';
 export 'components/lists/reorderable_list.dart';
 export 'components/lists/sliver_reorderable_setting_group.dart';

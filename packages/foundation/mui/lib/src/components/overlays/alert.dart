@@ -157,8 +157,7 @@ abstract final class MAlert {
     );
   }
 
-  /// Returns null on cancellation. An empty string is a valid submission
-  /// unless the caller's validator rejects it.
+  /// Null means cancelled; an empty string is a valid submission.
   static Future<String?> prompt(
     BuildContext context, {
     required String title,
@@ -603,8 +602,7 @@ class _AlertShell extends StatelessWidget {
   }
 }
 
-/// When [acknowledgeLabel] is non-null, adds an [MSelectMark] row below the
-/// content and keeps primary and destructive actions disabled until checked.
+/// A checkbox row that keeps the main actions disabled until checked.
 class _AlertBody<T> extends StatefulWidget {
   final String? title;
   final String? message;
