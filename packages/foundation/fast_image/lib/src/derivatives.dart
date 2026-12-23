@@ -132,7 +132,7 @@ class FastImageDerivatives {
       final file = await File(path).open();
       try {
         final head = await file.read(3);
-        // 0xFFD8FF 是 JPEG 魔数（前三字节）
+        // 0xFFD8FF: JPEG magic number (first three bytes).
         return head.length == 3 &&
             head[0] == 0xFF &&
             head[1] == 0xD8 &&
@@ -236,7 +236,7 @@ class FastImageDerivatives {
       try {
         await File(path).delete();
       } on PathNotFoundException {
-        // 没生成过。
+        // Never generated.
       } catch (e) {
         FastImageRuntime.log('delete derivative failed: $path ($e)');
       }
@@ -278,7 +278,6 @@ class FastImageDerivatives {
     return stem != null && !liveStems.contains(stem);
   }
 
-  /// Source image stem encoded in a supported derivative filename.
   static String? sourceStem(String name) {
     if (!_exts.contains(extension(name).toLowerCase())) return null;
     final sep = name.lastIndexOf('_');

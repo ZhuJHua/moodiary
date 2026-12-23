@@ -323,7 +323,7 @@ class _FastTileImageViewState extends State<FastTileImageView> {
         rethrow;
       }
       final stale = _disposed || generation != _generation;
-      // Rust 会跳过落在图外的矩形，结果按覆盖矩形对号，不按下标。
+      // Rust skips rectangles outside the image, so indices don't line up.
       final pending = batch.toList();
       for (var i = 0; i < images.length; i++) {
         final pixels = results[i];
@@ -477,7 +477,8 @@ class _TilePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = visible() ?? (Offset.zero & size);
-    // 不按视口裁：这层只在有新块时重画，裁了平移会露白；粗档先画、细档盖在上面
+    // Don't clip to the viewport: panning doesn't repaint this layer. Coarse
+    // levels paint first.
     final order = tiles.values.toList()
       ..sort((a, b) => b.spec.sample.compareTo(a.spec.sample));
     final paint = Paint()..filterQuality = .medium;

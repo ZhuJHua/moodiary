@@ -43,9 +43,8 @@ Map<String, String> rustCargoEnvironment(
     workspaceRoot: workspaceRoot,
   );
   return {
-    // Dart's hooks_runner invokes build hooks with a filtered environment that
-    // strips TZ and SOURCE_DATE_EPOCH. Pin them here so build scripts and CMake
-    // sub-builds (e.g. libjpeg-turbo's string(TIMESTAMP)) stay reproducible.
+    // hooks_runner strips TZ and SOURCE_DATE_EPOCH; pin them for reproducible
+    // builds.
     'TZ': 'UTC',
     'SOURCE_DATE_EPOCH': '0',
     ...switch (code.targetOS) {
@@ -103,9 +102,7 @@ String? _buildEncodedRustflags(
     flags.add('--remap-path-prefix=$rootPath=/workspace');
   }
 
-  // Setting CARGO_ENCODED_RUSTFLAGS suppresses native_toolchain_rust's
-  // automatic 16 KB page-size linker flag for 64-bit Android targets, so
-  // preserve it explicitly here.
+  // CARGO_ENCODED_RUSTFLAGS suppresses the automatic 16 KB page-size flag.
   if (code.targetOS == OS.android &&
       (code.targetArchitecture == Architecture.arm64 ||
           code.targetArchitecture == Architecture.x64) &&

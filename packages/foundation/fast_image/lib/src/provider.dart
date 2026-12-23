@@ -36,7 +36,7 @@ class FastImage extends ImageProvider<FastImage> {
     try {
       return await _loadUnchecked(key, decode);
     } catch (_) {
-      // ImageCache 失败的 pending 条目不会自动转正，需手动 evict 才能重试
+      // A failed pending entry never settles by itself; evict it to retry.
       PaintingBinding.instance.imageCache.evict(key);
       rethrow;
     }
@@ -60,7 +60,7 @@ class FastImage extends ImageProvider<FastImage> {
     );
   }
 
-  // 必须与 Rust 侧 TIER_MAX_ASPECT 一致
+  // Must match TIER_MAX_ASPECT in Rust.
   static const _maxAspect = 3;
 
   static ui.TargetImageSize _fitWidth(int w, int h, int maxWidth) {

@@ -102,7 +102,7 @@ impl RawDecoder for WebPRegion {
         let (x0, y0) = (rect.x * d, rect.y * d);
         let crop_w = (right * d).min(self.width) - x0;
         let crop_h = (bottom * d).min(self.height) - y0;
-        // libwebp 有损解码会把裁剪起点向下对齐到偶数
+        // libwebp's lossy decoder aligns the crop origin to even coordinates.
         let (ax, ay) = (x0 & !1, y0 & !1);
         let (dx, dy) = (x0 - ax, y0 - ay);
         let (dec_w, dec_h) = if d == 1 {
@@ -134,7 +134,8 @@ impl RawDecoder for WebPRegion {
         };
         let status =
             unsafe { webp::WebPDecode(self.bytes.as_ptr(), self.bytes.len(), &mut config) };
-        // 外部内存：libwebp 不会释放我们的 Vec，但仍要走一遍 FreeDecBuffer 清理它自己的私有块。
+        // libwebp won't free our Vec, but its private data still needs
+        // releasing.
         unsafe { webp::WebPFreeDecBuffer(&mut config.output) };
         if status != webp::VP8StatusCode::VP8_STATUS_OK {
             bail!("WebPDecode: {status:?}");

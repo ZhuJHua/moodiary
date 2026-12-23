@@ -27,7 +27,7 @@ targets = [
 ignore-build-dependencies = true
 ignore-dev-dependencies = true
 
-# 真正的许可证：IJG 在 README.ijg（整份），Modified BSD 在 LICENSE.md。
+# The actual licenses: IJG is all of README.ijg, Modified BSD is in LICENSE.md.
 ["turbojpeg-sys".clarify]
 license = "IJG AND BSD-3-Clause"
 

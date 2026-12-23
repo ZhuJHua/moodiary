@@ -10,7 +10,8 @@ crate-type = ["cdylib", "staticlib"]
 [dependencies]
 flutter_rust_bridge = "=2.13.0"
 anyhow = "=1.0.104"
-# 不开 zstd：省 387 KB；代价是第三方重压成 Zstd 的档导不进来。
+# No zstd: saves 387 KB, at the cost of rejecting archives recompressed with
+# Zstd by other tools.
 zip = { version = "=8.6.0", default-features = false, features = ["aes-crypto", "deflate"] }
 
 [lints.rust]

@@ -20,5 +20,6 @@ analyzer:
     - "**/*.mocks.dart"
     - "build/**"
   errors:
-    # Freezed 把注解打在工厂构造器参数上，分析器误报。
+    # Freezed puts annotations on factory constructor parameters, which the
+    # analyzer flags by mistake.
     invalid_annotation_target: ignore

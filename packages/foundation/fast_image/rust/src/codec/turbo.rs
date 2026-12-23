@@ -312,7 +312,7 @@ pub fn to_baseline(bytes: &[u8], restart_rows: u16) -> Result<Vec<u8>> {
     if restart_rows > 0 {
         handle.set(tj::TJPARAM_TJPARAM_RESTARTROWS, restart_rows as c_int)?;
     }
-    // SAFETY: tjtransform 是 C 的 POD，全零 = 无操作、无裁剪、无回调。
+    // SAFETY: tjtransform is C POD; all zeros is a no-op.
     let mut transform: tj::tjtransform = unsafe { std::mem::zeroed() };
     transform.op = tj::TJXOP_TJXOP_NONE as c_int;
     let mut out: *mut u8 = ptr::null_mut();

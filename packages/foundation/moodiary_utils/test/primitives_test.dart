@@ -111,7 +111,7 @@ void main() {
     });
 
     test('lunarDay：农历节日压过日名', () {
-      // 除夕可能落在腊月三十或廿九
+      // Lunar New Year's Eve falls on the 29th or 30th of the twelfth month.
       expect(TimeFormat.lunarDay(DateTime(2023, 1, 21)), '除夕');
       expect(TimeFormat.lunarDay(DateTime(2024, 2, 9)), '除夕');
       expect(TimeFormat.lunarDay(DateTime(2025, 1, 28)), '除夕');
@@ -133,9 +133,9 @@ void main() {
       expect(TimeFormat.lunarDay(DateTime(2026, 5, 1)), '劳动节');
       expect(TimeFormat.lunarDay(DateTime(2026, 6, 1)), '儿童节');
       expect(TimeFormat.lunarDay(DateTime(2026, 10, 1)), '国庆节');
-      // 2020-10-01 既是国庆节又是中秋节：公历节日先判
+      // Both National Day and Mid-Autumn Festival: solar holidays win.
       expect(TimeFormat.lunarDay(DateTime(2020, 10, 1)), '国庆节');
-      // tyme 没收录的公历节日不做特殊处理，落回农历日名
+      // A solar holiday tyme does not list shows the lunar day.
       expect(TimeFormat.lunarDay(DateTime(2026, 12, 25)), '十七');
     });
 
@@ -146,10 +146,10 @@ void main() {
       expect(TimeFormat.lunarDay(DateTime(2026, 6, 21)), '夏至');
       expect(TimeFormat.lunarDay(DateTime(2026, 9, 23)), '秋分');
       expect(TimeFormat.lunarDay(DateTime(2026, 12, 22)), '冬至');
-      // 换一年同样是当天命中
+      // Another year also matches on the exact day.
       expect(TimeFormat.lunarDay(DateTime(2023, 3, 21)), '春分');
       expect(TimeFormat.lunarDay(DateTime(2024, 5, 20)), '小满');
-      // 次日回到农历日名：节气不是一个区间
+      // The next day shows the lunar day again: a solar term is a single day.
       expect(TimeFormat.lunarDay(DateTime(2026, 2, 5)), '十八');
       expect(TimeFormat.lunarDay(DateTime(2026, 4, 6)), '十九');
     });
@@ -167,7 +167,7 @@ void main() {
     });
 
     test('lunarDay：只看年月日，库里最早最晚的日期也算得出来', () {
-      // 传进来的时刻不参与计算
+      // The time of day is ignored.
       expect(TimeFormat.lunarDay(DateTime(2026, 2, 17, 23, 59)), '春节');
       expect(TimeFormat.lunarDay(DateTime(1900, 1, 1)), '腊月');
       expect(TimeFormat.lunarDay(DateTime(2100, 12, 31)), '腊月');
