@@ -1,0 +1,9 @@
+# Flutter-related
+**/Flutter/ephemeral/
+
+# Xcode-related
+**/dgph
+**/xcuserdata/
+
+# Written by the fastlane release lane
+/Runner/Configs/ReleaseSigning.xcconfig
