@@ -3,7 +3,7 @@ import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 
-import '../../moodiary_editor.dart' show MoodiaryEditorController;
+import '../../editor/editor_widget.dart' show MoodiaryEditorController;
 import 'moodiary_editor_view.dart';
 
 class EditorBody extends StatefulWidget {
@@ -110,7 +110,6 @@ class _EditorBodyState extends State<EditorBody> {
 
   @override
   Widget build(BuildContext context) {
-    // 文档排版统一使用宿主提供的系统字号缩放
     final fontScale = MediaQuery.textScalerOf(context).scale(16) / 16;
     return ValueListenableBuilder<bool>(
       valueListenable: MoodiaryKVs.firstLineIndent.getNotifier(),

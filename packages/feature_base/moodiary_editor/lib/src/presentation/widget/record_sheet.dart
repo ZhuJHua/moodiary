@@ -47,7 +47,7 @@ class _RecordSheetState extends State<RecordSheet> {
   void dispose() {
     _nameController.dispose();
     _ampSub?.cancel();
-    // record 原生层 stop() 后仍持有输出路径，此时调用 cancel() 会删除已录制文件
+    // cancel() after stop() would delete the finished recording.
     final name = _fileName;
     if (name != null) {
       _recorder.cancel().catchError((_) {});
@@ -87,7 +87,7 @@ class _RecordSheetState extends State<RecordSheet> {
 
   void _onAmplitude(Amplitude amp) {
     if (!mounted) return;
-    // record 的振幅定时器在 pause 后仍会触发（isRecording 对 paused 也返回 true）
+    // The recorder's amplitude timer keeps firing while paused.
     if (!_recording) return;
     final value = amp.current;
     setState(() {

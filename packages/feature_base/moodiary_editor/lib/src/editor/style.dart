@@ -1,4 +1,4 @@
-part of '../moodiary_editor.dart';
+part of 'editor_widget.dart';
 
 Color _parseColor(String? value, Color fallback) {
   final hex = value?.replaceFirst('#', '');
@@ -44,33 +44,36 @@ TextStyle _textStyle({
   );
 }
 
-/// Document typography and colours supplied by the host.
 ft.TiptapEditorStyle buildEditorStyle({
   MuiColors? colors,
   required Brightness brightness,
   String? fontFamily,
   double fontScale = 1,
   bool firstLineIndent = false,
+  bool desktop = false,
 }) {
-  final dark = brightness == Brightness.dark, body = 17 * fontScale;
-  // UIKit's public system-font alias resolves in Flutter; the hidden .SF UI
-  // Mono name falls back to a proportional font.
-  final mono =
+  final dark = brightness == Brightness.dark,
+      body = (desktop ? 16 : 17) * fontScale;
+  // The hidden .SF UI Mono name falls back to a proportional font.
+  final apple =
       defaultTargetPlatform == TargetPlatform.iOS ||
-          defaultTargetPlatform == TargetPlatform.macOS
-      ? '.AppleSystemUIFontMonospaced'
-      : 'monospace';
+      defaultTargetPlatform == TargetPlatform.macOS;
+  final mono = apple ? '.AppleSystemUIFontMonospaced' : 'monospace';
+  final monoFallback = apple
+      ? const ['Menlo', 'PingFang SC', 'Apple Color Emoji']
+      : null;
   final palette = colors ?? resolveColorScheme(brightness, MuiAccent.gray);
   final textColor = palette.text,
       variant = palette.textMuted,
       accentText = palette.accentText,
       outline = palette.divider,
       container = palette.fill,
-      surface = palette.background;
+      surface = palette.background,
+      opaqueContainer = Color.alphaBlend(container, surface);
   final base = _textStyle(
     family: fontFamily,
     size: body,
-    height: 1.65,
+    height: desktop ? 1.5 : 1.65,
     color: textColor,
   ).copyWith(leadingDistribution: TextLeadingDistribution.even);
   return ft.TiptapEditorStyle(
@@ -78,13 +81,16 @@ ft.TiptapEditorStyle buildEditorStyle({
     exactLineHeight: true,
     textRuns: _textRuns,
     taskMinHeight: body * (1.2 + .275),
-    blockGap: (previous, next) => _blockGap(previous, next, body, fontScale),
+    blockGap: (previous, next) =>
+        desktop && previous?.type == 'paragraph' && next?.type == 'paragraph'
+        ? 14 * fontScale
+        : _blockGap(previous, next, body, fontScale),
     cellBlockGap: (previous, next) =>
         _blockGap(previous, next, body, fontScale, cell: true),
     codeBlockPadding: const EdgeInsets.fromLTRB(12, 38, 12, 12),
     tableCellPadding: const EdgeInsets.fromLTRB(10, 6 + 1 / 3, 10, 6 + 1 / 3),
     tableMinRowHeight: 0,
-    tableMinColumnWidth: 100 * fontScale,
+    tableMinColumnWidth: (desktop ? 76 : 100) * fontScale,
     overflowBackground: surface,
     overflowIndicatorColor: variant.withValues(alpha: .55),
     taskIndent: body * 1.2 + 10,
@@ -104,7 +110,7 @@ ft.TiptapEditorStyle buildEditorStyle({
           fontSize: body * size,
           letterSpacing: _appleSystemTracking(body * size, fontFamily),
           fontVariations: _appleOpticalSize(body * size, fontFamily),
-          height: 1.4,
+          height: desktop && i == 0 ? 32 / 24 : 1.4,
           fontWeight: i < 2 ? FontWeight.w700 : FontWeight.w600,
         ),
     ],
@@ -128,9 +134,9 @@ ft.TiptapEditorStyle buildEditorStyle({
     magnifierShadowColor: (colors?.shadow ?? const Color(0xff000000))
         .withValues(alpha: dark ? .42 : .12),
     composingColor: accentText,
-    codeBackground: container,
+    codeBackground: opaqueContainer,
     codeHeaderDivider: outline,
-    opaqueBackground: container,
+    opaqueBackground: opaqueContainer,
     opaqueBorder: outline,
     taskFillColor: textColor,
     taskCheckColor: surface,
@@ -154,6 +160,7 @@ ft.TiptapEditorStyle buildEditorStyle({
       wordSpacing: 0,
       fontWeight: FontWeight.w400,
       fontFamily: mono,
+      fontFamilyFallback: monoFallback,
       fontSize: 14 * fontScale,
       height: 1.6,
       color: textColor,
@@ -168,6 +175,7 @@ ft.TiptapEditorStyle buildEditorStyle({
         letterSpacing: 0,
         wordSpacing: 0,
         fontFamily: mono,
+        fontFamilyFallback: monoFallback,
         backgroundColor: container,
       ),
       'highlight': TextStyle(
@@ -188,8 +196,7 @@ ft.TiptapEditorStyle buildEditorStyle({
   );
 }
 
-// Rounds ascent and descent up independently; mark backgrounds exclude
-// line-height leading.
+// Mark backgrounds exclude line-height leading.
 double _roundedFontBoxHeight(double ascent, double descent) =>
     ascent.ceilToDouble() + descent.ceilToDouble();
 
@@ -257,8 +264,7 @@ double _blockGap(
   return math.max(top, bottom(previous));
 }
 
-// SF tracking belongs to Latin SF glyphs. CoreText leaves fallback CJK glyphs
-// untracked; applying SF's negative spacing to them changes wrapped line counts.
+// CoreText leaves fallback CJK glyphs untracked; match its line counts.
 final _cjkRun = RegExp(
   r'[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef\u{20000}-\u{323af}]+',
   unicode: true,
@@ -302,8 +308,7 @@ TextSpan buildCodeHighlight(
       ? components.codeHighlighter.justTextHighlightResult(text)
       : components.codeHighlighter.highlight(code: text, language: resolved);
   if (resolved == null) {
-    // Auto-detect tolerates illegal tokens per language, unlike re_highlight's
-    // highlightAuto, and keeps the first relevance tie.
+    // Unlike highlightAuto, tolerates illegal tokens per language.
     for (final name in components.codeHighlighter.listLanguages()) {
       final candidate = components.codeHighlighter.highlight(
         code: text,

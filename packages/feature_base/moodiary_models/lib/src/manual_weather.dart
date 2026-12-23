@@ -21,8 +21,12 @@ enum ManualWeather {
   final String code;
 
   static ManualWeather? fromCode(String code) {
+    final normalized = code.trim();
+    final key = normalized.startsWith('qi-')
+        ? normalized.substring(3)
+        : normalized;
     for (final w in values) {
-      if (w.code == code) return w;
+      if (w.code == key) return w;
     }
     return null;
   }

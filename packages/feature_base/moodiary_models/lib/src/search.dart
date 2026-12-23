@@ -8,8 +8,7 @@ enum SearchSort { relevance, timeDesc, timeAsc }
 
 enum DateRangePreset { all, last7Days, last30Days, thisYear, custom }
 
-/// 命中词在 [excerpt] 里由这对哨兵字符包住（正文可能含标签，
-/// 所以不用 `<b>`）。
+/// Sentinels rather than `<b>`, since the content may contain tags.
 const String searchHitStart = '';
 const String searchHitEnd = '';
 

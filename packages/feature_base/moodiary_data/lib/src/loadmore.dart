@@ -120,7 +120,7 @@ mixin LoadMoreMixin<ItemT, StateT extends PagedList<ItemT>>
     return future.then((_) {});
   }
 
-  Future<bool> loadMore() async {
+  Future<bool> loadMore({int? count}) async {
     final operationRef = ref;
     final epoch = _epoch;
     final current = state;
@@ -147,7 +147,8 @@ mixin LoadMoreMixin<ItemT, StateT extends PagedList<ItemT>>
 
     var revision = _revision;
     var offset = page.items.length;
-    var limit = pageSize;
+    final size = count ?? pageSize;
+    var limit = size;
     state = .data(
       buildPageState(items: page.items, hasMore: true, isLoadingMore: true),
     );
@@ -160,7 +161,7 @@ mixin LoadMoreMixin<ItemT, StateT extends PagedList<ItemT>>
         if (revision != _revision) {
           revision = _revision;
           offset = 0;
-          limit = latest.items.length + pageSize;
+          limit = latest.items.length + size;
           continue;
         }
         final batch = rows?.toList() ?? <ItemT>[];

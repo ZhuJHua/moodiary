@@ -118,8 +118,6 @@ void main() {
     }
   });
 
-  /// Writes a media file into the temporary directory the store resolves
-  /// against.
   void writeMedia(String kind, String name, List<int> bytes) {
     final file = File('${root.path}/$kind/$name');
     file.parent.createSync(recursive: true);
@@ -350,13 +348,11 @@ void main() {
       final node = blocks.first as Map<String, dynamic>;
       expect(node['type'], 'image');
       expect((node['attrs'] as Map)['src'], name);
-      // No name argument: the stored name is the display name.
       expect((node['attrs'] as Map)['name'], name);
     });
 
     test('widthPercent omitted or null keeps the document default', () async {
-      // `null` means the same as omitting the argument: the node carries no
-      // width attribute, so the editor's own default applies.
+      // `null` means the same as omitting the argument.
       final cases = <Map<String, dynamic>>[
         {},
         {'widthPercent': null},
@@ -508,8 +504,7 @@ void main() {
 
     test('a payload above the 16 MB cap is refused before decoding', () async {
       await diaries.insertADiary(makeDiary('diary-1', 'body'));
-      // The estimate runs on the base64 length, so the payload only has to be
-      // large enough; a 16 MB buffer encodes to ~21.3 MB of wire text.
+      // 16 MB encodes to about 21.3 MB, past the limit.
       final oversized = base64Encode(Uint8List(16 * 1024 * 1024 + 1));
       final response = client.toolCall('add_diary_image', {
         'id': 'diary-1',

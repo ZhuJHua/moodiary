@@ -18,6 +18,7 @@ dependencies:
     sdk: flutter
   flutter_riverpod: 3.5.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   flutter_svg: 2.5.1 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
+  intl: 0.20.3 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   just_audio: 0.10.6
   moodiary_content: 0.0.1
   moodiary_files: 0.0.1
@@ -33,6 +34,7 @@ dependencies:
   photo_view: 0.15.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   re_highlight: 0.0.3
   riverpod_annotation: 4.0.8 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
+  url_launcher: 6.3.3 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   video_player: 2.14.1
 
 dev_dependencies:

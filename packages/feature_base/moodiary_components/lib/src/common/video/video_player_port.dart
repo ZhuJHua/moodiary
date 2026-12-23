@@ -6,8 +6,7 @@ import 'package:video_player/video_player.dart';
 
 class _VideoPlayerPluginPort implements VideoPlaybackPort {
   _VideoPlayerPluginPort(this.source) {
-    // Desktop playback owners handle suspension. The plugin's lifecycle
-    // observer can resume a locked player or leak when creation fails.
+    // The plugin's lifecycle observer can resume a locked player or leak.
     final options = Platform.isMacOS || Platform.isWindows
         ? VideoPlayerOptions(allowBackgroundPlayback: true)
         : null;
@@ -52,7 +51,7 @@ class _VideoPlayerPluginPort implements VideoPlaybackPort {
       duration: v.duration,
       width: v.size.width.round(),
       height: v.size.height.round(),
-      // rotationDegrees 必须原样带出：value.size/aspectRatio 不应用它，Android textureView 给的是编码朝向
+      // value.size and aspectRatio ignore rotationDegrees.
       rotationDegrees: v.rotationCorrection,
       errorMessage: v.hasError
           ? (v.errorDescription ?? 'unknown player error')
@@ -87,8 +86,7 @@ class _VideoPlayerPluginPort implements VideoPlaybackPort {
     if (_closed) return;
     _closed = true;
     _controller.removeListener(_emit);
-    // Begin cleanup immediately, even if a paused subscription delays close.
-    // The plugin waits for an in-flight native creation before releasing it.
+    // Don't let a paused subscription delay the cleanup.
     await Future.wait([_controller.dispose(), _out.close()]);
   }
 }

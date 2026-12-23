@@ -16,8 +16,7 @@ class DiaryStatsPayloads {
   final CategoryRepository categories;
   final MoodInsightsRepository insights;
 
-  /// Local-month buckets plus `olderDiaries` and `futureDiaries` always sum
-  /// to `visibleDiaries`.
+  /// All buckets sum to `visibleDiaries`.
   Future<Map<String, dynamic>> statsPayload({int? months}) async {
     final total = await diaries.countAllDiaries();
     final byCategory = await diaries.diaryCountByCategory();

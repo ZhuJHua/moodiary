@@ -69,7 +69,7 @@ class EditorMigrationService {
   static String get contentBackupPath =>
       AppFiles.getRealPath(_backupType, 'content-v2.json');
 
-  // 只在动第一篇前写一次，中断重跑保留最初的快照
+  // Written once, so a restarted run keeps the original snapshot.
   static Future<void> _writeContentBackup(DiaryRepository repo) async {
     final file = File(contentBackupPath);
     if (await file.exists()) return;

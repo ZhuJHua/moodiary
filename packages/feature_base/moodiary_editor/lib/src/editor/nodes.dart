@@ -1,4 +1,4 @@
-part of '../moodiary_editor.dart';
+part of 'editor_widget.dart';
 
 String _formatFileSize(Object? size) {
   if (size is! num || size <= 0) return '';
@@ -486,8 +486,7 @@ class _CodeHeaderState extends State<_CodeHeader> {
       widget.editor.setSelection(before.selection);
     }
     if (_menu.isOpen) return _menu.close();
-    // The menu takes keys from the focused editor body or from its trigger;
-    // a tap from elsewhere (say the title field) must not leave it unreachable.
+    // The menu takes keys from the editor or its trigger, wherever the tap was.
     final body = context.findAncestorWidgetOfExactType<ft.TiptapEditor>();
     if (!(body?.focusNode?.hasPrimaryFocus ?? false)) _trigger.requestFocus();
     _menu.open();

@@ -6,14 +6,14 @@ import 'package:mui/mui.dart';
 
 import '../font_controller.dart';
 
-class FontPage extends ConsumerStatefulWidget {
-  const FontPage({super.key});
+class MobileFontPage extends ConsumerStatefulWidget {
+  const MobileFontPage({super.key});
 
   @override
-  ConsumerState<FontPage> createState() => _FontPageState();
+  ConsumerState<MobileFontPage> createState() => _MobileFontPageState();
 }
 
-class _FontPageState extends ConsumerState<FontPage> {
+class _MobileFontPageState extends ConsumerState<MobileFontPage> {
   @override
   Widget build(BuildContext context) {
     final currentFamily = ref.watch(kvValueProvider(MoodiaryKVs.customFont));

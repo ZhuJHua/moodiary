@@ -115,8 +115,8 @@ abstract final class LegacyDatabaseGuard {
       destination,
     );
     await AppFiles.initCreateDir();
-    // 字体登记是尽力而为：坏字体文件会让整次扫描抛错，不能因此把放弃卡死在拦截页。
-    // 文件本身留在 font/ 目录不动；SQLite 写入失败仍然抛出，保留 journal 重试。
+    // Best effort: a broken font must not trap the user here. SQLite failures
+    // still throw and keep the journal for a retry.
     List<Font> diskFonts;
     try {
       diskFonts = [

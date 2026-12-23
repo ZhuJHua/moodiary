@@ -179,7 +179,6 @@ void main() {
   });
 
   test('内容变化触发重嵌，摘录偏移指向命中分块', () async {
-    // 400 字符是分块字数上限
     final firstParagraph = '工作${'。' * 400}';
     await repo.insertADiary(makeDiary('d1', '$firstParagraph\n\n第二段说的是旅行的事'));
     await index.drain();

@@ -197,8 +197,7 @@ void main() {
       expect(diaryToMarkdown(diary), r'\*\*not bold\*\* \# not a heading');
     });
 
-    /// Renders [text] as one paragraph, parses the Markdown back and expects the
-    /// document to be unchanged: a caller's literal syntax must stay literal.
+    /// A caller's literal syntax must survive the round trip.
     void expectTextRoundTrip(String text) {
       final doc = paragraphDoc(text);
       final markdown = tiptapToMarkdown(doc);

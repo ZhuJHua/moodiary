@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
-// Override 未从 flutter_riverpod 导出（3.4.2 show 名单未带），需从 riverpod_annotation 导入
+// flutter_riverpod does not export Override.
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 Widget muiTestApp(

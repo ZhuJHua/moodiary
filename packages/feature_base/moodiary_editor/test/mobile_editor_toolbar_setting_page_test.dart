@@ -2,8 +2,8 @@ import 'dart:ui' show CheckedState;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodiary_editor/src/presentation/toolbar_setting_page.dart';
-import 'package:moodiary_editor/src/toolbar/insert_panel.dart';
+import 'package:moodiary_editor/src/presentation/mobile_editor_toolbar_setting_page.dart';
+import 'package:moodiary_editor/src/toolbar/mobile_insert_panel.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -24,7 +24,7 @@ void main() {
       await tester.pumpWidget(
         TranslationProvider(
           child: MuiTestApp(
-            home: InsertPanel(
+            home: MobileInsertPanel(
               inTable: false,
               canTakePhoto: supported,
               onInsert: (_) {},
@@ -54,7 +54,7 @@ void main() {
             ),
           ],
           child: TranslationProvider(
-            child: const MuiTestApp(home: ToolbarSettingPage()),
+            child: const MuiTestApp(home: MobileEditorToolbarSettingPage()),
           ),
         ),
       );

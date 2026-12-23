@@ -1,10 +1,17 @@
-part of '../moodiary_editor.dart';
+part of 'editor_widget.dart';
 
 extension _HostDerivedState on MoodiaryEditorHost {
   void _deriveState() {
-    final s = editor.state,
-        t = s.toolbar,
-        pos = s.doc.resolve(s.selection.from);
+    final s = editor.state;
+    if (_untouched && !bodyFocus.hasPrimaryFocus) {
+      _state.value = EditorState(
+        contentError: _protected,
+        canUndo: s.history.canUndo,
+        canRedo: s.history.canRedo,
+      );
+      return;
+    }
+    final t = s.toolbar, pos = s.doc.resolve(s.selection.from);
     String? listType;
     var quote = false;
     for (var d = pos.depth; d > 0; d--) {
@@ -23,7 +30,9 @@ extension _HostDerivedState on MoodiaryEditorHost {
     final actionNode =
         selected ?? (adjacentRule == null ? null : s.doc.nodeAt(adjacentRule));
     final nodeType = EditorNodeType.values.asNameMap()[actionNode?.type];
-    final link = ft.linkAt(s.doc, s.selection.from);
+    final link = t.activeMarks.contains('code')
+        ? null
+        : ft.linkAt(s.doc, s.selection.from);
     final block = parent.type == 'heading'
         ? EditorBlock.values.asNameMap()['heading${parent.attrs['level']}'] ??
               EditorBlock.paragraph

@@ -2,7 +2,7 @@ library;
 
 typedef ChunkSpan = ({int start, int len});
 
-// 400 字符 ≈ 512 token 推理上限的保守 proxy（Qwen3 BPE 中文约 1 token/字）
+// A conservative proxy for the 512-token limit.
 List<ChunkSpan> chunkOffsets(String text, {int maxChars = 400}) {
   final spans = <ChunkSpan>[];
   var runStart = -1;
@@ -25,7 +25,9 @@ List<ChunkSpan> chunkOffsets(String text, {int maxChars = 400}) {
   var offset = 0;
   for (final line in text.split('\n')) {
     final lineStart = offset;
-    offset += line.length + 1; // +1 补回 split 吃掉的 \n（尾行多算 1 无影响）
+    offset +=
+        line.length +
+        1; // +1 for the \n removed by split; harmless on the last line.
     if (line.trim().isEmpty) {
       continue;
     }

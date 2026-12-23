@@ -180,7 +180,6 @@ class AudioPlaybackController {
     } catch (_) {}
   }
 
-  /// Resolve metadata without starting playback.
   Future<void> prepare() {
     if (_disposed) return Future.value();
     return _loadFuture ??= _load();
@@ -264,8 +263,8 @@ class AudioPlaybackController {
       } else if (wasActive &&
           (_player.processingState == .ready ||
               _player.processingState == .buffering)) {
-        // Only the active owner could have been paused by an interruption;
-        // stop() clears just_audio's pending auto-resume flag while keeping position.
+        // stop() clears just_audio's pending auto-resume but keeps the
+        // position.
         await _player.stop();
       }
     } catch (e, s) {

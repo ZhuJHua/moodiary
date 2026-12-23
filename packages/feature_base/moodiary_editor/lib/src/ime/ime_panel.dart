@@ -44,7 +44,7 @@ class ImePanelController<T> extends ChangeNotifier {
 
   void hide() => _state?._switchTo(.none);
 
-  // 收起键盘或面板并释放焦点，等键盘真正退场再返回，弹层就不会跟着键盘位移
+  // Returns once the keyboard is really gone, so overlays don't move with it.
   Future<void> release() async => _state?._release();
 
   Future<void> keyboardGone() async => _state?._untilKeyboardGone();
@@ -74,7 +74,7 @@ class ImePanelController<T> extends ChangeNotifier {
 
   void _attach(_ImePanelContainerState<T> state) => _state = state;
 
-  // 异步通知，避开卸载中的 build
+  // Notify asynchronously to avoid a build during unmount.
   void _detach(_ImePanelContainerState<T> state) {
     if (!identical(_state, state)) return;
     _state = null;
@@ -123,7 +123,7 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
   // The system already animates the insets; animate only to or from a panel.
   bool _animate = false;
 
-  // 主动收键盘后、收起事件到来前的可见事件是过时的
+  // A visible event between our own hide request and the hide event is stale.
   bool _awaitingHide = false;
   bool _ignoreFocus = false;
 
@@ -201,8 +201,7 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
     }
   }
 
-  // Switches as soon as the keyboard starts moving; the insets then only move
-  // the placeholder.
+  // Switch as it starts moving; the insets only move the placeholder.
   void _onKeyboardHeight(double height) {
     if (!mounted) return;
     if (height <= 0) {
@@ -237,8 +236,7 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
     _lastKeyboardHeight = height;
     if (height <= 0) {
       _awaitingHide = false;
-      // The native event says when it really left; this may be an old hide
-      // ending under a keyboard already on its way back.
+      // May be an old hide ending under a keyboard already on its way back.
       if (_type == .keyboard && previous > 0 && _target == null) {
         _keyboardHidden();
       }
@@ -268,8 +266,7 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
 
   double _handoffHeight() => _target ?? _panelHeight();
 
-  // Coming from a panel the placeholder holds the panel height until the
-  // keyboard covers it, then hands over to the insets.
+  // Hold the panel height until the keyboard covers it.
   void _settleFromPanel() {
     if (_lastType != .custom) return;
     setState(() => _lastType = .keyboard);
@@ -322,7 +319,7 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
     await (_keyboardGone ??= Completer<void>()).future;
   }
 
-  // 悬浮或硬件键盘不占 viewInsets，保留焦点并收起占位。
+  // Floating and hardware keyboards take no viewInsets.
   void _ensureKeyboardVisible() {
     _ensureTimer?.cancel();
     _ensureTimer = Timer(const Duration(milliseconds: 200), () {

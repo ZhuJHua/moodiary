@@ -9,6 +9,8 @@ class SettingInputTile extends StatelessWidget {
     this.leading,
     this.onValue,
     this.hintText,
+    this.helperText,
+    this.allowEmpty = false,
     this.obscureText = false,
   });
 
@@ -23,6 +25,10 @@ class SettingInputTile extends StatelessWidget {
   final void Function(String value)? onValue;
 
   final String? hintText;
+  final String? helperText;
+
+  /// Deliver an empty submission to [onValue] so a saved key can be removed.
+  final bool allowEmpty;
 
   final bool obscureText;
 
@@ -48,9 +54,14 @@ class SettingInputTile extends StatelessWidget {
       title: title,
       initialValue: value,
       hintText: hintText,
+      helperText: helperText,
+      showClear: allowEmpty || !obscureText,
+      showCloseButton: context.theme.density.mode == .pointer,
       obscureText: obscureText,
       confirmLabel: context.muiL10n.save,
     );
-    if (result != null && result.isNotEmpty) onValue?.call(result);
+    if (result != null && (allowEmpty || result.isNotEmpty)) {
+      onValue?.call(result);
+    }
   }
 }

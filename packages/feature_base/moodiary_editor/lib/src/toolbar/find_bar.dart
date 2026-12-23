@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
-import '../moodiary_editor.dart';
+import '../editor/editor_widget.dart';
 import 'toolbar_button.dart';
 
 class EditorFindBar extends StatefulWidget {
@@ -24,6 +24,7 @@ class EditorFindBar extends StatefulWidget {
 
 class _EditorFindBarState extends State<EditorFindBar> {
   final _queryFocus = FocusNode();
+  final _replaceFocus = FocusNode();
   final _query = TextEditingController();
 
   @override
@@ -36,12 +37,12 @@ class _EditorFindBarState extends State<EditorFindBar> {
 
   final _replacement = TextEditingController();
   Timer? _debounce;
-  bool _replacing = false;
 
   @override
   void dispose() {
     _debounce?.cancel();
     _queryFocus.dispose();
+    _replaceFocus.dispose();
     _query.dispose();
     _replacement.dispose();
     super.dispose();
@@ -54,14 +55,47 @@ class _EditorFindBarState extends State<EditorFindBar> {
     });
   }
 
+  bool _composing(TextEditingController controller) {
+    final range = controller.value.composing;
+    return range.isValid && !range.isCollapsed;
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: widget.controller.replaceOpen,
+    builder: (context, replacing, _) => _bar(context, replacing),
+  );
+
+  Widget _bar(BuildContext context, bool replacing) {
     final t = context.l10n.editor.toolbar;
-    final colors = context.theme.colors;
+    final theme = context.theme;
+    final colors = theme.colors;
+    final pointer = theme.density.mode == .pointer;
     final c = widget.controller;
     return Focus(
       onKeyEvent: (_, event) {
         final keyboard = HardwareKeyboard.instance;
+        final enterKey =
+            !keyboard.isMetaPressed &&
+            !keyboard.isControlPressed &&
+            !keyboard.isAltPressed &&
+            (event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.numpadEnter);
+        if (enterKey && _queryFocus.hasFocus && !_composing(_query)) {
+          if (event is KeyDownEvent || event is KeyRepeatEvent) {
+            c.exec(keyboard.isShiftPressed ? .searchPrev : .searchNext);
+          }
+          return KeyEventResult.handled;
+        }
+        if (enterKey &&
+            !keyboard.isShiftPressed &&
+            _replaceFocus.hasFocus &&
+            !_composing(_replacement)) {
+          if (event is KeyDownEvent || event is KeyRepeatEvent) {
+            c.exec(.replace, {'text': _replacement.text});
+          }
+          return KeyEventResult.handled;
+        }
         final next =
             event.logicalKey == LogicalKeyboardKey.f3 ||
             (event.logicalKey == LogicalKeyboardKey.keyG &&
@@ -79,16 +113,19 @@ class _EditorFindBarState extends State<EditorFindBar> {
         return KeyEventResult.handled;
       },
       child: Container(
-        padding: const .fromLTRB(12, 4, 4, 8),
+        padding: pointer
+            ? const .fromLTRB(12, 6, 8, 6)
+            : const .fromLTRB(12, 4, 4, 8),
         decoration: BoxDecoration(
           color: colors.background,
           border: Border(bottom: BorderSide(color: colors.divider, width: 1)),
         ),
         child: Column(
           mainAxisSize: .min,
-          spacing: 8,
+          spacing: pointer ? 6 : 8,
           children: [
             Row(
+              spacing: pointer ? 4 : 0,
               children: [
                 Expanded(
                   child: MField(
@@ -96,6 +133,10 @@ class _EditorFindBarState extends State<EditorFindBar> {
                     focusNode: _queryFocus,
                     hintText: t.findHint,
                     autofocus: true,
+                    minHeight: pointer ? 30 : null,
+                    leading: pointer
+                        ? const Icon(LucideIcons.search, size: 14)
+                        : null,
                     textInputAction: .search,
                     onChanged: _onQuery,
                     onSubmitted: (_) => c.exec(.searchNext),
@@ -116,8 +157,7 @@ class _EditorFindBarState extends State<EditorFindBar> {
                                 current: search.current,
                                 total: total,
                               ),
-                              style: context
-                                  .theme
+                              style: theme
                                   .typography
                                   .labelMedium
                                   .textMuted
@@ -142,8 +182,8 @@ class _EditorFindBarState extends State<EditorFindBar> {
                   ToolbarIconButton(
                     icon: LucideIcons.replace,
                     tooltip: t.toggleReplace,
-                    tone: _replacing ? .on : .plain,
-                    onTap: () => setState(() => _replacing = !_replacing),
+                    tone: replacing ? .on : .plain,
+                    onTap: c.toggleReplace,
                   ),
                 ToolbarIconButton(
                   icon: LucideIcons.x,
@@ -152,25 +192,31 @@ class _EditorFindBarState extends State<EditorFindBar> {
                 ),
               ],
             ),
-            if (_replacing && widget.editable)
+            if (replacing && widget.editable)
               Row(
                 spacing: 4,
                 children: [
                   Expanded(
                     child: MField(
                       controller: _replacement,
+                      focusNode: _replaceFocus,
                       hintText: t.replaceHint,
+                      minHeight: pointer ? 30 : null,
                       textInputAction: .done,
+                      onSubmitted: (_) =>
+                          c.exec(.replace, {'text': _replacement.text}),
                     ),
                   ),
                   MButton(
-                    variant: .plain,
+                    variant: pointer ? .neutral : .plain,
+                    size: pointer ? .sm : .md,
                     label: t.replace,
                     onPressed: () =>
                         c.exec(.replace, {'text': _replacement.text}),
                   ),
                   MButton(
-                    variant: .plain,
+                    variant: pointer ? .neutral : .plain,
+                    size: pointer ? .sm : .md,
                     label: t.replaceAll,
                     onPressed: () =>
                         c.exec(.replaceAll, {'text': _replacement.text}),

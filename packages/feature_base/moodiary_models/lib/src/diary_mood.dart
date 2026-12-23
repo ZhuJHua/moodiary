@@ -16,7 +16,6 @@ enum DiaryMood {
 /// Scene tags for legacy imports. Callers resolve these in the UI locale.
 enum LegacyMoodScene { study, work, travel, sports, food, slacking }
 
-/// Converts legacy mood names into levels and optional scene tags.
 class LegacyMood {
   final DiaryMood? mood;
   final LegacyMoodScene? scene;

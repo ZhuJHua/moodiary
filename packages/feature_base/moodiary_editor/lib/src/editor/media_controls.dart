@@ -1,4 +1,4 @@
-part of '../moodiary_editor.dart';
+part of 'editor_widget.dart';
 
 extension on _MediaNodeState {
   Widget _mediaButton(
@@ -320,7 +320,6 @@ class _MediaGlyph extends CustomPainter {
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    // Rounded Lucide play/pause paths.
     final path = Path();
     if (paused) {
       for (final x in [5.0, 14.0]) {

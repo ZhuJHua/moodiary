@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -22,16 +24,16 @@ enum SensitiveAction {
 
   const SensitiveAction(this.icon, {this.destructive = false});
 
-  String get title => switch (this) {
-    syncKeyChange => l10n.lock.actionSyncKeyChange,
-    syncKeyDisable => l10n.lock.actionSyncKeyDisable,
-    syncCloudReset => l10n.lock.actionSyncCloudReset,
-    passcodeDisable => l10n.lock.actionPasscodeDisable,
-    passcodeChange => l10n.lock.actionPasscodeChange,
-    dataExport => l10n.lock.actionDataExport,
-    biometricEnable => l10n.lock.actionBiometricEnable,
-    lanSend => l10n.lock.actionLanSend,
-    syncConfig => l10n.lock.actionSyncConfig,
+  String title(BuildContext context) => switch (this) {
+    syncKeyChange => context.l10n.lock.actionSyncKeyChange,
+    syncKeyDisable => context.l10n.lock.actionSyncKeyDisable,
+    syncCloudReset => context.l10n.lock.actionSyncCloudReset,
+    passcodeDisable => context.l10n.lock.actionPasscodeDisable,
+    passcodeChange => context.l10n.lock.actionPasscodeChange,
+    dataExport => context.l10n.lock.actionDataExport,
+    biometricEnable => context.l10n.lock.actionBiometricEnable,
+    lanSend => context.l10n.lock.actionLanSend,
+    syncConfig => context.l10n.lock.actionSyncConfig,
   };
 }
 
@@ -45,15 +47,21 @@ abstract final class AppAuth {
     SensitiveAction action,
   ) async {
     if (_insideGuard || !AppLockPin.enabled.value) return true;
+    final pointer = context.theme.density.mode == .pointer;
     final ok = await MSheet.show<bool>(
       context,
+      width: pointer ? 440 : MSheet.regularWidth,
       builder: (ctx) => MSheetScaffold<bool>(
-        title: action.title,
+        title: action.title(ctx),
         subtitle: ctx.l10n.lock.authSubtitle,
         icon: action.icon,
         isDestructive: action.destructive,
+        showCloseButton: pointer,
+        actions: pointer
+            ? [MAction(label: ctx.l10n.common.cancel, role: .cancel)]
+            : const [],
         child: Padding(
-          padding: const .only(top: 8, bottom: 8),
+          padding: .symmetric(vertical: pointer ? 16 : 8),
           child: PasscodeGate(
             title: ctx.l10n.lock.prompt,
             onVerified: () => _close(ctx),
@@ -75,12 +83,14 @@ abstract final class AppAuth {
     }
   }
 
-  static Future<bool> biometric({String? fallback}) => BiometricAuth.check(
-    title: l10n.lock.biometricTitle,
-    reason: l10n.lock.biometricReason,
-    cancel: l10n.common.cancel,
-    fallback: fallback,
-  );
+  static Future<bool> biometric({String? fallback}) async =>
+      await BiometricAuth.canCheckBiometrics() &&
+      await BiometricAuth.check(
+        title: l10n.lock.biometricTitle,
+        reason: l10n.lock.biometricReason,
+        cancel: l10n.common.cancel,
+        fallback: fallback,
+      );
 
   static Future<IconData> get biometricIcon async =>
       await BiometricAuth.usesFace
@@ -97,71 +107,109 @@ abstract final class AppAuth {
   }
 }
 
-class PasscodeGate extends StatefulWidget {
+class PasscodeGate extends ConsumerStatefulWidget {
   final String title;
   final VoidCallback onVerified;
 
+  final bool? biometricAvailable;
+  final Future<bool> Function()? canCheckBiometrics, onBiometric;
+  final bool autoPromptBiometric;
   const PasscodeGate({
+    this.biometricAvailable,
+    this.canCheckBiometrics,
+    this.onBiometric,
+    this.autoPromptBiometric = true,
     super.key,
     required this.title,
     required this.onVerified,
   });
 
   @override
-  State<PasscodeGate> createState() => _PasscodeGateState();
+  ConsumerState<PasscodeGate> createState() => _PasscodeGateState();
 }
 
-class _PasscodeGateState extends State<PasscodeGate> {
+class _PasscodeGateState extends ConsumerState<PasscodeGate> {
   final _pad = LockPinPadController();
+  final _pin = MPinFieldController();
+  final _pinFocus = FocusNode();
   String? _error;
   bool _verifying = false;
+  bool _authenticating = false;
   bool _done = false;
   Timer? _cooldown;
   bool _lockedOut = false;
+  bool _bioReady = false;
   IconData _bioIcon = LucideIcons.fingerprintPattern;
 
-  bool get _biometric =>
+  bool get _biometricEnabled =>
       (Platform.isAndroid ||
           Platform.isIOS ||
           Platform.isMacOS ||
-          Platform.isWindows) &&
-      MoodiaryKVs.supportBiometrics.get() == true;
+          widget.canCheckBiometrics != null ||
+          widget.biometricAvailable != null) &&
+      ref.read(kvValueProvider(MoodiaryKVs.supportBiometrics));
 
   @override
   void initState() {
     super.initState();
-    if (_biometric) {
-      AppAuth.biometricIcon.then((icon) {
-        if (mounted) setState(() => _bioIcon = icon);
-      });
-    }
     final left = AppLockPin.lockoutLeft();
-    if (left > .zero) {
-      _startCooldown(left);
-    } else if (_biometric) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _tryBiometric());
+    if (left > .zero) _startCooldown(left);
+    if (_biometricEnabled) {
+      unawaited(_initBiometric(autoPrompt: left <= .zero));
     }
+  }
+
+  Future<void> _initBiometric({required bool autoPrompt}) async {
+    final (canCheck, icon) = await (
+      widget.biometricAvailable != null
+          ? Future.value(widget.biometricAvailable!)
+          : (widget.canCheckBiometrics ?? BiometricAuth.canCheckBiometrics)(),
+      widget.onBiometric != null
+          ? Future.value(LucideIcons.fingerprintPattern)
+          : AppAuth.biometricIcon,
+    ).wait;
+    if (!mounted || !canCheck) return;
+    setState(() {
+      _bioReady = true;
+      _bioIcon = icon;
+    });
+    if (autoPrompt && widget.autoPromptBiometric) await _tryBiometric();
   }
 
   @override
   void dispose() {
     _cooldown?.cancel();
+    _pinFocus.dispose();
+    _pin.dispose();
     super.dispose();
   }
 
   void _pass() {
+    if (_done) return;
     setState(() => _done = true);
     widget.onVerified();
   }
 
   Future<void> _tryBiometric() async {
-    if (_lockedOut || _verifying || _done || !mounted) return;
-    final ok = await AppAuth.biometric(
-      fallback: l10n.lock.biometricUsePasscode,
-    );
-    if (!ok || !mounted) return;
-    AppLockPin.resetAttempts();
-    _pass();
+    if (!mounted ||
+        _lockedOut ||
+        _verifying ||
+        _done ||
+        _authenticating ||
+        !_biometricEnabled) {
+      return;
+    }
+    setState(() => _authenticating = true);
+    try {
+      final ok =
+          await (widget.onBiometric?.call() ??
+              AppAuth.biometric(fallback: l10n.lock.biometricUsePasscode));
+      if (!mounted || _done || _lockedOut || !ok || !_biometricEnabled) return;
+      AppLockPin.resetAttempts();
+      _pass();
+    } finally {
+      if (mounted) setState(() => _authenticating = false);
+    }
   }
 
   String _cooldownText(Duration left) => l10n.lock.cooldown(
@@ -179,9 +227,17 @@ class _PasscodeGateState extends State<PasscodeGate> {
         _lockedOut = left > .zero;
         _error = _lockedOut ? _cooldownText(left) : null;
       });
-      if (left == .zero) timer.cancel();
+      if (left == .zero) {
+        timer.cancel();
+        _refocusPin();
+      }
     });
   }
+
+  // The field can't take focus until it is rebuilt as enabled.
+  void _refocusPin() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _pinFocus.requestFocus();
+  });
 
   Future<void> _onCompleted(String pin) async {
     if (_verifying || _lockedOut || _done) return;
@@ -195,22 +251,90 @@ class _PasscodeGateState extends State<PasscodeGate> {
       case PinRejected(:final remaining):
         setState(() => _error = l10n.lock.attemptsLeft(count: remaining));
         _pad.reject();
+        _pin.reject();
+        _refocusPin();
       case PinLockedOut(:final left):
         _pad.reject();
+        _pin.reject();
         setState(() => _startCooldown(left));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final bioReady =
+        ref.watch(kvValueProvider(MoodiaryKVs.supportBiometrics)) && _bioReady;
+    final enabled = !_verifying && !_lockedOut && !_done;
+    if (context.theme.density.mode == .pointer) {
+      return Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, event) {
+          final keyboard = HardwareKeyboard.instance;
+          final composing = _pin.value.composing;
+          if (!enabled ||
+              event is! KeyDownEvent ||
+              (composing.isValid && !composing.isCollapsed) ||
+              keyboard.isControlPressed ||
+              keyboard.isMetaPressed ||
+              keyboard.isAltPressed ||
+              keyboard.isShiftPressed) {
+            return .ignored;
+          }
+          final key = event.logicalKey;
+          final digit =
+              key.keyId >= LogicalKeyboardKey.numpad0.keyId &&
+                  key.keyId <= LogicalKeyboardKey.numpad9.keyId
+              ? key.keyId - LogicalKeyboardKey.numpad0.keyId
+              : key.keyId - LogicalKeyboardKey.digit0.keyId;
+          if (digit < 0 || digit > 9) return .ignored;
+          if (_pin.text.length < MPinField.defaultLength) {
+            final next = '${_pin.text}$digit';
+            _pin.value = TextEditingValue(
+              text: next,
+              selection: TextSelection.collapsed(offset: next.length),
+            );
+            if (next.length == MPinField.defaultLength) {
+              unawaited(_onCompleted(next));
+            }
+          }
+          return .handled;
+        },
+        child: Column(
+          mainAxisSize: .min,
+          children: [
+            MPinField(
+              length: MPinField.defaultLength,
+              controller: _pin,
+              focusNode: _pinFocus,
+              obscureText: true,
+              autofocus: true,
+              enabled: enabled,
+              errorText: _error,
+              semanticLabel: widget.title,
+              onCompleted: _onCompleted,
+            ),
+            if (bioReady && !_lockedOut) ...[
+              const SizedBox(height: 16),
+              MButton(
+                variant: .neutral,
+                icon: Icon(_bioIcon, size: context.theme.density.icon),
+                label: context.l10n.lock.touchIdTitle,
+                onPressed: enabled && !_authenticating ? _tryBiometric : null,
+              ),
+            ],
+          ],
+        ),
+      );
+    }
     return LockPinPad(
       controller: _pad,
       title: widget.title,
       error: _error,
-      enabled: !_verifying && !_lockedOut && !_done,
+      enabled: enabled,
       autofocus: true,
-      showBiometric: _biometric && !_lockedOut,
-      onBiometric: _tryBiometric,
+      showBiometric: bioReady && !_lockedOut,
+      onBiometric: _authenticating ? null : _tryBiometric,
       biometricIcon: _bioIcon,
       onCompleted: _onCompleted,
     );

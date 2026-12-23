@@ -1,10 +1,9 @@
-part of '../moodiary_editor.dart';
+part of 'editor_widget.dart';
 
 class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
     with WidgetsBindingObserver, RouteAware {
   late final MoodiaryEditorHost host;
-  // The toolbar host floats a 44 px link bar 8 px above the editor's bottom
-  // while the caret is in a link; the caret has to clear it.
+  // The caret has to clear the 44 px link bar floating 8 px above the bottom.
   bool _linkBar = false;
 
   void _stateChanged() {
@@ -29,7 +28,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
 
   ft.TiptapEditorStyle? _style;
   MuiColors? _colors;
-  (Brightness, String?, double, bool)? _styleKey;
+  (Brightness, String?, double, bool, bool)? _styleKey;
   late final ft.TiptapCodeHighlighter _codeHighlight = _highlight;
   (String, String?)? _fontKey;
   (String?, double, String?, bool, bool, bool)? _headerKey;
@@ -127,6 +126,8 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
     if (route is PageRoute) moodiaryRouteObserver.subscribe(this, route);
+    // The desktop shell keeps a hidden section mounted with its tickers off.
+    if (!TickerMode.valuesOf(context).enabled) unawaited(host.pauseMedia());
   }
 
   @override
@@ -217,6 +218,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
       font?.family,
       widget.fontScale,
       widget.firstLineIndent,
+      widget.compactHeader,
     );
     if (_styleKey != styleKey || _colors != colors) {
       _styleKey = styleKey;
@@ -227,6 +229,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
         fontFamily: font?.family,
         fontScale: widget.fontScale,
         firstLineIndent: widget.firstLineIndent,
+        desktop: widget.compactHeader,
       );
     }
     final fontKey = font == null ? null : (font.family, font.path);
@@ -279,9 +282,11 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
                   codeHighlighter: _codeHighlight,
                   placeholder: host._loading
                       ? ''
+                      : widget.compactHeader
+                      ? context.l10n.editor.draftHint
                       : context.l10n.editor.content.bodyPlaceholder,
-                  // Room for the caret ring under the last line, and no more:
-                  // a document that fits above the keyboard must not scroll.
+                  // Only for the caret ring: a document that fits must not
+                  // scroll.
                   caretBottomMargin: _linkBar && !host.readOnly ? 12 + 52 : 12,
                   onEditingTap: () => widget.controller?.panel.showKeyboard(),
                   onFind: widget.controller?.openSearch,
@@ -291,7 +296,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
                   onOverlayKey: (event) =>
                       _languageMenu?.handleKey(event) ?? KeyEventResult.ignored,
                   header: _header,
-                  footer: host.readOnly
+                  footer: host.readOnly || widget.compactHeader
                       ? Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [

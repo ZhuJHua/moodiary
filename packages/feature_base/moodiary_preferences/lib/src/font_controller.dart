@@ -26,10 +26,13 @@ class FontController extends _$FontController {
     return list;
   }
 
-  Future<String?> addFont() async {
+  Future<String?> addFont({bool ttfOnly = false}) async {
     final operationRef = ref;
     final repository = ref.read(fontRepositoryProvider);
-    final xFile = await FontManager.pickFont(ref.read(filePickerProvider));
+    final picker = ref.read(filePickerProvider);
+    final xFile = ttfOnly
+        ? await picker.pickFile(allowedExtensions: ['ttf'])
+        : await FontManager.pickFont(picker);
     if (xFile == null) return null;
     final fontName = await FontManager.getFontName(filePath: xFile.path);
     if (fontName == null || fontName.isEmpty) return l10n.app.fontNameFailed;

@@ -1,12 +1,12 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_router/moodiary_router.dart';
-import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 
-class DiarySettingPage extends StatelessWidget {
-  const DiarySettingPage({super.key});
+import 'diary_preference_tiles.dart';
+
+class MobileDiarySettingPage extends StatelessWidget {
+  const MobileDiarySettingPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -19,15 +19,15 @@ class DiarySettingPage extends StatelessWidget {
             MSliverSettingGroup(
               title: context.l10n.app.diaryPrefsEditor,
               children: [
-                _KvSwitchTile(
+                DiaryPreferenceTile(
                   kv: .firstLineIndent,
                   title: context.l10n.app.firstLineIndent,
                 ),
-                _KvSwitchTile(
+                DiaryPreferenceTile(
                   kv: .showWritingTime,
                   title: context.l10n.app.showWritingTime,
                 ),
-                _KvSwitchTile(
+                DiaryPreferenceTile(
                   kv: .showWordCount,
                   title: context.l10n.app.showWordCount,
                 ),
@@ -44,17 +44,17 @@ class DiarySettingPage extends StatelessWidget {
             MSliverSettingGroup(
               title: context.l10n.app.diaryPrefsWeather,
               children: [
-                _GatedKvSwitchTile(
+                WeatherPreferenceTile(
                   kv: .autoWeather,
                   title: context.l10n.app.autoWeather,
                   subtitle: context.l10n.app.autoWeatherSubtitle,
                 ),
-                _GatedKvSwitchTile(
+                WeatherPreferenceTile(
                   kv: .autoPosition,
                   title: context.l10n.app.autoPosition,
                   subtitle: context.l10n.app.autoPositionSubtitle,
                 ),
-                _KvSwitchTile(
+                DiaryPreferenceTile(
                   kv: .autoNearestPlace,
                   title: context.l10n.app.autoNearestPlace,
                   subtitle: context.l10n.app.autoNearestPlaceSubtitle,
@@ -65,55 +65,6 @@ class DiarySettingPage extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _KvSwitchTile extends ConsumerWidget {
-  final MoodiaryKVs<bool> kv;
-  final String title;
-  final String? subtitle;
-
-  const _KvSwitchTile({required this.kv, required this.title, this.subtitle});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final value = ref.watch(kvValueProvider(kv));
-    return MListTile.switchTile(
-      title: title,
-      subtitle: subtitle,
-      value: value,
-      onChanged: (v) => kv.set(v),
-    );
-  }
-}
-
-class _GatedKvSwitchTile extends ConsumerWidget {
-  final MoodiaryKVs<bool> kv;
-  final String title;
-  final String subtitle;
-
-  const _GatedKvSwitchTile({
-    required this.kv,
-    required this.title,
-    required this.subtitle,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final key = ref
-        .watch(secretKvProvider(MoodiarySecureKVs.qweatherKey))
-        .value;
-    final host = ref.watch(kvValueOrProvider(MoodiaryKVs.qweatherApiHost, ''));
-    final ready = host.isNotEmpty && (key?.isNotEmpty ?? false);
-    if (ready) {
-      return _KvSwitchTile(kv: kv, title: title, subtitle: subtitle);
-    }
-    return MListTile(
-      title: title,
-      subtitle: context.l10n.app.qweatherRequired,
-      trailing: MSwitch(semanticLabel: title, value: false, onChanged: null),
-      onTap: () => const ServicesRoute().push(context),
     );
   }
 }

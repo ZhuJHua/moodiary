@@ -1,8 +1,24 @@
 import 'dart:async';
 
+import 'package:moodiary_models/moodiary_models.dart';
+
 enum RemoteWriteResult { applied, deferredEditing, deferredOpen }
 
 class OpenDiaryRegistry {
+  final _mediaListeners = <Future<void> Function(Diary)>{};
+
+  void Function() registerMediaReload(Future<void> Function(Diary) reload) {
+    _mediaListeners.add(reload);
+    return () => _mediaListeners.remove(reload);
+  }
+
+  /// Await the live editor swaps before dismissing a media mutation dialog.
+  Future<void> reloadMedia(Diary diary) async {
+    await Future.wait([
+      for (final reload in _mediaListeners.toList()) reload(diary),
+    ]);
+  }
+
   // Key by editor, since several pages can have the same diary open.
   final _flushers = <Future<bool> Function()>{};
 
@@ -53,7 +69,7 @@ class OpenDiaryRegistry {
 
   Set<String> snapshot() => Set<String>.unmodifiable(_open.keys);
 
-  /// 正处于编辑模式的日记；与“打开”不同，只读停留不算。
+  /// Diaries in edit mode. Unlike open ones, a read-only view does not count.
   final _editing = <String, Set<Object>>{};
   final _writes = <String, Completer<void>>{};
   bool deferredPull = false;
@@ -101,6 +117,7 @@ class OpenDiaryRegistry {
   Set<String> editingSnapshot() => Set<String>.unmodifiable(_editing.keys);
   Future<void> dispose() async {
     _flushers.clear();
+    _mediaListeners.clear();
     await Future.wait([_closed.close(), _editingEnded.close()]);
   }
 }

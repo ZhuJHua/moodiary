@@ -5,17 +5,16 @@ import 'editor_command.dart';
 import 'editor_state.dart';
 import 'panel_parts.dart';
 
-class FormatPanel extends StatelessWidget {
+class MobileFormatPanel extends StatelessWidget {
   final EditorState state;
   final EditorExec exec;
 
-  const FormatPanel({super.key, required this.state, required this.exec});
+  const MobileFormatPanel({super.key, required this.state, required this.exec});
 
   @override
   Widget build(BuildContext context) {
     final t = context.l10n.editor.toolbar;
     final typo = context.theme.typography;
-    final marksEnabled = !state.inCodeBlock;
     Widget heading(int level, double size) => MSegment(
       selected: state.block.headingLevel == level,
       onTap: () => exec(.setHeading, {'level': level}),
@@ -32,7 +31,7 @@ class FormatPanel extends StatelessWidget {
       EditorCommand c,
     ) => MSegment(
       selected: state.has(mark),
-      onTap: marksEnabled ? () => exec(c) : null,
+      onTap: state.isMarkEnabled(mark) ? () => exec(c) : null,
       semanticLabel: label,
       child: Icon(icon, size: 20),
     );
@@ -198,7 +197,9 @@ class FormatPanel extends StatelessWidget {
               ),
               Expanded(
                 child: _PanelButton(
-                  onTap: () => exec(.clearFormatting),
+                  onTap: state.isToolEnabled(.clearFormat)
+                      ? () => exec(.clearFormatting)
+                      : null,
                   child: _IconLabel(
                     icon: LucideIcons.removeFormatting,
                     label: t.clearFormat,
@@ -214,17 +215,20 @@ class FormatPanel extends StatelessWidget {
 }
 
 class _PanelButton extends StatelessWidget {
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Widget child;
 
   const _PanelButton({required this.onTap, required this.child});
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
-    final radius = BorderRadius.circular(context.theme.radii.md);
+    final theme = context.theme;
+    final colors = theme.colors;
+    final foreground = onTap == null ? theme.disabledForeground : colors.text;
+    final radius = BorderRadius.circular(theme.radii.md);
     return MInkWell(
       onTap: onTap,
+      enabled: onTap != null,
       borderRadius: radius,
       child: Container(
         alignment: .center,
@@ -233,7 +237,7 @@ class _PanelButton extends StatelessWidget {
           borderRadius: radius,
         ),
         child: IconTheme.merge(
-          data: IconThemeData(color: colors.text),
+          data: IconThemeData(color: foreground),
           child: child,
         ),
       ),

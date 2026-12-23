@@ -33,7 +33,7 @@ final class FontControllerProvider
   FontController create() => FontController();
 }
 
-String _$fontControllerHash() => r'f4b84db234a25ea23f2dc9584d17b7c82d5b9283';
+String _$fontControllerHash() => r'673aa247e2b69b9d663e8a444e56e3fbebc709d1';
 
 abstract class _$FontController extends $AsyncNotifier<List<Font>> {
   FutureOr<List<Font>> build();

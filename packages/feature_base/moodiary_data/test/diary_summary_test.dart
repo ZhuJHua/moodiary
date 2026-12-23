@@ -82,6 +82,45 @@ void main() {
     addTearDown(repo.dispose);
   });
 
+  test('video counts include entries beyond the cover preview', () async {
+    await insertDiary('video');
+    for (var i = 0; i < 4; i++) {
+      await db
+          .into(db.diaryMedia)
+          .insert(
+            DiaryMediaCompanion.insert(
+              diaryId: 'video',
+              kind: 'video',
+              seq: i,
+              fileName: 'video$i',
+            ),
+          );
+    }
+    final summary = (await repo.getDiarySummariesByCategory()).single;
+    expect(
+      (summary.visualMedia.length, summary.videoCount, summary.imageCount),
+      (3, 4, 0),
+    );
+  });
+
+  test(
+    'place pages exclude recycled entries but deletion counts them',
+    () async {
+      await insertDiary('trash', text: 'recycled', show: false);
+      await insertDiary('other');
+      expect(await repo.referencedPlaceIds(), {'home'});
+      expect(await repo.getDiarySummariesByCategory(placeId: 'home'), isEmpty);
+      await insertDiary('new', text: 'new', time: 50);
+      await insertDiary('old', text: 'old', time: 10);
+      final page = await repo.getDiarySummariesByCategory(
+        placeId: 'home',
+        offset: 1,
+        limit: 1,
+      );
+      expect(page.single.id, 'old');
+    },
+  );
+
   test(
     'home summaries match full diaries for filters, sorts and pages',
     () async {
@@ -196,6 +235,7 @@ void main() {
       expect(all.map((summary) => summary.id), ['c', 'f', 'b', 'a', 'd']);
       final rich = byId['a']!;
       expect(rich.contentPreview, '${'😀' * 239}…');
+      expect((rich.imageCount, rich.videoCount), (3, 2));
       expect(rich.visualMedia, const [
         DiaryVisualMedia(name: 'video1', isVideo: true),
         DiaryVisualMedia(name: 'video2', isVideo: true),

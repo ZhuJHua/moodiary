@@ -99,6 +99,8 @@ class _ImageBrowserRoute extends PageRouteBuilder<void> {
   }) : super(
          opaque: false,
          fullscreenDialog: true,
+         // Lets Esc close the viewer.
+         barrierDismissible: true,
          transitionDuration: const Duration(milliseconds: 250),
          reverseTransitionDuration: const Duration(milliseconds: 250),
          pageBuilder: (_, _, _) => browser,
@@ -177,6 +179,8 @@ class MImageBrowser extends ConsumerStatefulWidget {
     this.imageProviderBuilder,
   }) : assert(heroPrefix == null || heroTags == null);
 
+  static bool _opening = false;
+
   static Future<void> show(
     BuildContext context, {
     required List<String> images,
@@ -188,6 +192,7 @@ class MImageBrowser extends ConsumerStatefulWidget {
     @visibleForTesting
     ImageProvider Function(String, FastImageTier?)? imageProviderBuilder,
   }) async {
+    if (_opening) return;
     final image = images[initialIndex];
     final preparation = _ImageBrowserPreparation(
       image: image,
@@ -195,15 +200,17 @@ class MImageBrowser extends ConsumerStatefulWidget {
       configuration: createLocalImageConfiguration(context),
       regionResolver: regionResolver ?? FastTileSource.resolve,
     );
+    _opening = true;
     await preparation.ready.timeout(
       const Duration(milliseconds: 150),
       onTimeout: () {},
     );
+    _opening = false;
     if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) {
       preparation.dispose();
       return;
     }
-    await Navigator.of(context).push<void>(
+    await Navigator.of(context, rootNavigator: true).push<void>(
       _ImageBrowserRoute(
         preparation: preparation,
         browser: MImageBrowser(
@@ -477,23 +484,20 @@ class _MImageBrowserState extends ConsumerState<MImageBrowser> {
     final Widget page;
     if (!_interactive) {
       final preparation = _preparation;
-      page = GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _dismiss,
-        child: preparation == null || preparation.image != image
-            ? const SizedBox.expand()
-            : AnimatedBuilder(
-                animation: preparation,
-                builder: (context, _) => RawImage(
-                  image: preparation.frame?.image,
-                  scale: preparation.frame?.scale ?? 1,
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.medium,
-                  width: double.infinity,
-                  height: double.infinity,
-                ),
+      // No tap to close yet: the second click of a double click lands here.
+      page = preparation == null || preparation.image != image
+          ? const SizedBox.expand()
+          : AnimatedBuilder(
+              animation: preparation,
+              builder: (context, _) => RawImage(
+                image: preparation.frame?.image,
+                scale: preparation.frame?.scale ?? 1,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
+                width: double.infinity,
+                height: double.infinity,
               ),
-      );
+            );
     } else if (region != null) {
       page = FastTileImageViewer(
         path: image,

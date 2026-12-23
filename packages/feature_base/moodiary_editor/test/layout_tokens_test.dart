@@ -13,11 +13,14 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final fill = resolveColorScheme(Brightness.dark, MuiAccent.blue).fill;
+    final colors = buildMuiTheme(brightness: .light).colors
+        .copyWith(fill: fill);
     final style = buildEditorStyle(
-      colors: buildMuiTheme(brightness: .light).colors.copyWith(fill: fill),
+      colors: colors,
       brightness: Brightness.light,
     );
-    expect(style.codeBackground, fill);
+    expect(style.codeBackground, Color.alphaBlend(fill, colors.background));
+    expect(style.codeBackground.a, 1);
     expect(style.referenceBackground, fill);
     expect(style.marks['code']!.backgroundColor, fill);
     expect(style.highlightHeight!(16.1865, 4.1006), 22);

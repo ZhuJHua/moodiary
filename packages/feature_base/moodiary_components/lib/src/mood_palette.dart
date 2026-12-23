@@ -30,8 +30,7 @@ enum MoodPalette {
   Color onColor(DiaryMood mood, MuiColors colors) =>
       Color.lerp(color(mood, colors), const Color(0xFF000000), 0.76)!;
 
-  // Black and white have equal contrast at luminance 0.179. On lighter
-  // fills, keep a hint of the mood color in the dark label.
+  // Black and white contrast equally at luminance 0.179.
   Color textColor(DiaryMood mood, MuiColors colors) {
     final fill = color(mood, colors);
     final foreground = MColors.readableOn(fill);

@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_editor/src/editor/editor_widget.dart';
 import 'package:moodiary_editor/src/ime/ime_height.dart';
 import 'package:moodiary_editor/src/ime/ime_panel.dart';
-import 'package:moodiary_editor/src/moodiary_editor.dart';
 import 'package:moodiary_editor/src/toolbar/context_items.dart';
 import 'package:moodiary_editor/src/toolbar/editor_state.dart';
-import 'package:moodiary_editor/src/toolbar/editor_toolbar.dart';
 import 'package:moodiary_editor/src/toolbar/editor_toolbar_host.dart';
 import 'package:moodiary_editor/src/toolbar/floating_bars.dart';
+import 'package:moodiary_editor/src/toolbar/mobile_editor_toolbar.dart';
 import 'package:moodiary_editor/src/toolbar/toolbar_button.dart';
 import 'package:moodiary_editor/src/toolbar/toolbar_tools.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -107,7 +107,7 @@ void main() {
             home: MScaffold(
               body: Align(
                 alignment: .bottomCenter,
-                child: EditorToolbar(
+                child: MobileEditorToolbar(
                   contextKind: .text,
                   tools: ToolbarTool.selection,
                   toneOf: (_) => .plain,
@@ -161,7 +161,7 @@ void main() {
                       onTogglePopover: (_) {},
                       onRenameMedia: () => renames++,
                     );
-                    return EditorToolbar(
+                    return MobileEditorToolbar(
                       contextKind: toolbar.kind,
                       contextItems: toolbar.items,
                       tools: const [],
@@ -258,7 +258,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.panel.type, ImePanelType.none);
       expect(focus.value, EditorFocusTarget.editor);
-      expect(find.byType(EditorToolbar), findsOneWidget);
+      expect(find.byType(MobileEditorToolbar), findsOneWidget);
       expect(container().backgroundColor, theme.colors.background);
       expect(
         tester.getSize(find.byType(ImePanelContainer<EditorPanel>)).height,

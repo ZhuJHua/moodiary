@@ -1,16 +1,32 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show BasicMessageChannel, MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_migration/moodiary_migration.dart';
+import 'package:moodiary_native/moodiary_native.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
+
+class _PausedArchive extends Fake implements File {
+  final started = Completer<void>();
+  final resume = Completer<void>();
+
+  @override
+  Stream<List<int>> openRead([int? start, int? end]) async* {
+    yield [1];
+    started.complete();
+    await resume.future;
+    yield [2];
+  }
+}
 
 class _Exporter implements LegacyDataExporter {
   const _Exporter(this.archive);
@@ -40,6 +56,138 @@ void main() {
     archive = File('${root.path}/backup.zip')..writeAsBytesSync([1]);
   });
 
+  Finder buttons(MButtonVariant variant, [String? label]) =>
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is MButton &&
+            widget.variant == variant &&
+            (label == null || widget.label == label),
+      );
+
+  TransferCancel? cancelTransfer;
+  Future<void> generateArchive(
+    WidgetTester tester, {
+    bool desktop = false,
+  }) async {
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    expect(
+      await tester.runAsync(LegacyDatabaseGuard.probe),
+      LegacyDatabaseState.pending,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          legacyDataExporterProvider.overrideWithValue(_Exporter(archive)),
+        ],
+        child: TranslationProvider(
+          child: MuiTestApp(
+            home: TransferScope(
+              register: (kind, {cancel, progress}) {
+                expect(kind, TransferKind.backup);
+                cancelTransfer = cancel;
+                return () => cancelTransfer = null;
+              },
+              child: desktop
+                  ? DesktopMigrationPage(resumeStartup: () async {})
+                  : MobileMigrationPage(resumeStartup: () async {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final generate = tester.widget<MButton>(
+      buttons(.filled, l10n.editor.legacyExport),
+    );
+    await tester.runAsync(generate.onPressed! as Future<void> Function());
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('macOS requires a completed backup save before confirmation', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final output = File('${archive.parent.path}/saved.zip');
+    BasicMessageChannel<Object?> channel(String method) =>
+        BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.moodiary_native.FileStagingApi.$method',
+          FileStagingApi.pigeonChannelCodec,
+        );
+    String? destination;
+    messenger.setMockDecodedMessageHandler(
+      channel('showSavePanel'),
+      (_) async => [destination],
+    );
+    messenger.setMockDecodedMessageHandler(
+      channel('replacementDirectory'),
+      (_) async => [archive.parent.createTempSync().path],
+    );
+    // Legacy detection is Android-only. Exercise the macOS delivery of the generated archive.
+    await generateArchive(tester, desktop: true);
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final share = buttons(.filled, l10n.editor.legacyShare);
+    final confirmation = buttons(.filled, l10n.editor.legacyShareConfirmed);
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    expect(confirmation, findsNothing);
+    destination = output.path;
+    await tester.runAsync(
+      tester.widget<MButton>(share).onPressed! as Future<void> Function(),
+    );
+    await tester.pumpAndSettle();
+    expect(output.readAsBytesSync(), archive.readAsBytesSync());
+    expect(confirmation, findsOneWidget);
+  });
+
+  testWidgets(
+    'macOS quit cancellation waits for staging cleanup and prevents delivery',
+    (tester) async {
+      final output = File('${archive.parent.path}/cancelled.zip');
+      final staging = archive.parent.createTempSync();
+      final messenger = tester.binding.defaultBinaryMessenger;
+      for (final method in ['showSavePanel', 'replacementDirectory']) {
+        messenger.setMockDecodedMessageHandler(
+          BasicMessageChannel<Object?>(
+            'dev.flutter.pigeon.moodiary_native.FileStagingApi.$method',
+            FileStagingApi.pigeonChannelCodec,
+          ),
+          (_) async => [method == 'showSavePanel' ? output.path : staging.path],
+        );
+      }
+      await generateArchive(tester, desktop: true);
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final share = tester.widget<MButton>(
+        buttons(.filled, l10n.editor.legacyShare),
+      );
+      await tester.runAsync(() async {
+        final source = _PausedArchive();
+        final payload = File.fromUri(staging.uri.resolve('payload'));
+        final saving = IOOverrides.runZoned(
+          share.onPressed! as Future<void> Function(),
+          createFile: (path) => path == archive.path ? source : payload,
+        );
+        await source.started.future.timeout(const Duration(seconds: 5));
+        expect(payload.lengthSync(), 1);
+        var done = false;
+        final quit = Future<void>.sync(cancelTransfer!)
+            .whenComplete(() => done = true);
+        await Future<void>.delayed(Duration.zero);
+        expect(done, isFalse);
+        source.resume.complete();
+        await Future.wait([saving, quit]);
+      });
+      await tester.pumpAndSettle();
+      expect(cancelTransfer, isNull);
+      expect(output.existsSync(), isFalse);
+      expect(staging.existsSync(), isFalse);
+      expect(buttons(.filled, l10n.editor.legacyShareConfirmed), findsNothing);
+    },
+  );
+
   for (final result in [
     'files',
     '',
@@ -48,12 +196,6 @@ void main() {
     testWidgets('requires manual confirmation after share result "$result"', (
       tester,
     ) async {
-      KVStore.installForTesting(MemoryKVStorage());
-      addTearDown(KVStore.resetForTesting);
-      expect(
-        await tester.runAsync(LegacyDatabaseGuard.probe),
-        LegacyDatabaseState.pending,
-      );
       final shareResult = Completer<String>();
       final messenger = tester.binding.defaultBinaryMessenger;
       const channel = MethodChannel('dev.fluttercommunity.plus/share');
@@ -64,36 +206,10 @@ void main() {
         return shareResult.future;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      await tester.pumpWidget(
-        ProviderScope(
-          retry: (_, _) => null,
-          overrides: [
-            legacyDataExporterProvider.overrideWithValue(_Exporter(archive)),
-          ],
-          child: TranslationProvider(
-            child: MuiTestApp(
-              home: EditorMigrationPage(resumeStartup: () async {}),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      Finder buttons(MButtonVariant variant, [String? label]) =>
-          find.byWidgetPredicate(
-            (widget) =>
-                widget is MButton &&
-                widget.variant == variant &&
-                (label == null || widget.label == label),
-          );
-      final generate = tester.widget<MButton>(
-        buttons(.filled, l10n.editor.legacyExport),
-      );
-      await tester.runAsync(generate.onPressed! as Future<void> Function());
-      await tester.pumpAndSettle();
+      await generateArchive(tester);
       final share = buttons(.filled, l10n.editor.legacyShare);
       final confirmation = buttons(.filled, l10n.editor.legacyShareConfirmed);
       expect(buttons(.filled), findsOneWidget);
-      // 唯一的描边按钮是"放弃旧数据"。
       expect(buttons(.outlined, l10n.editor.legacyAbandon), findsOneWidget);
       expect(buttons(.outlined), findsOneWidget);
       expect(confirmation, findsNothing);
@@ -108,7 +224,6 @@ void main() {
         return;
       }
       expect(confirmation, findsOneWidget);
-      // 分享过后分享降为描边按钮，可以再次分享。
       expect(buttons(.outlined, l10n.editor.legacyShare), findsOneWidget);
       await tester.ensureVisible(confirmation);
       await tester.tap(confirmation);

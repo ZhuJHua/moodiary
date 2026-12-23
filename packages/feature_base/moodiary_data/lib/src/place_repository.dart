@@ -166,7 +166,7 @@ class PlaceRepository {
 
   Future<void> undoMerge(PlaceMergeRecord record) async {
     final now = DateTime.timestamp();
-    // 时间戳必须晚于合并墓碑，才能同步复活地点。
+    // Must be later than the merge tombstone for the place to sync.
     final restored = [
       for (final place in [record.kept, ...record.removed])
         place.copyWith(lastModified: now),
@@ -213,7 +213,7 @@ class PlaceRepository {
 }
 
 double distanceMeters(double lat1, double lon1, double lat2, double lon2) {
-  const earthRadius = 6371008.8; // IUGG 地球平均半径（米）
+  const earthRadius = 6371008.8; // IUGG mean Earth radius (m)
   const toRad = math.pi / 180;
   final dLat = (lat2 - lat1) * toRad;
   final dLon = (lon2 - lon1) * toRad;

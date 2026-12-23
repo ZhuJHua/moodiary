@@ -187,8 +187,7 @@ void main() {
       addTearDown(audio.dispose);
 
       await audio.prepare();
-      // Simulates Android just_audio where seeking to 100% emits completed
-      // without resolving the seek future.
+      // On Android, seeking to the end completes without resolving the seek.
       unawaited(audio.seek(1.0));
       await _pump();
       player.emitState(
@@ -199,7 +198,6 @@ void main() {
       expect(audio.progress.value.position, const Duration(seconds: 2));
       expect(audio.progress.value.playing, false);
 
-      // Next toggle is not stranded: it rewinds to zero and plays.
       player.pendingSeek = null;
       await audio.toggle();
       await _pump();
@@ -304,7 +302,6 @@ void main() {
     await _pump();
     expect(audio.progress.value.playing, false);
 
-    // Retrying reloads from scratch instead of assuming prior load is valid.
     await audio.toggle();
     await _pump();
     expect(player.calls, [
@@ -364,8 +361,7 @@ void main() {
     expect(player.calls, ['file:/audio.mp3']);
     expect(releases, 0);
 
-    // Play then pause normally: calls pause() and releases session; a second
-    // pause() (e.g. pauseMedia) does not tear down the ready player.
+    // A second pause() must not tear down the ready player.
     await audio.toggle();
     await _pump();
     await audio.pause();
@@ -377,8 +373,7 @@ void main() {
     expect(player.calls, ['file:/audio.mp3', 'play', 'pause']);
     expect(releases, 1);
 
-    // Interrupted active clip: pause() calls stop() to clear auto-resume,
-    // and next toggle() calls load() before play().
+    // stop() clears auto-resume, so the next toggle() has to load() first.
     await audio.toggle();
     await _pump();
     player.emitState(playing: false, processingState: ProcessingState.ready);
@@ -486,7 +481,6 @@ void main() {
     final pausingA = a.pause();
     await _pump();
 
-    // User quickly starts B before A's pause finishes.
     await b.toggle();
     await _pump();
     playerA.pendingPause!.complete();

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:mui/mui.dart';
 
-import 'bootstrap.dart';
+import '../bootstrap.dart';
 
 class BootFailurePage extends ConsumerStatefulWidget {
   final TransitionBuilder? builder;

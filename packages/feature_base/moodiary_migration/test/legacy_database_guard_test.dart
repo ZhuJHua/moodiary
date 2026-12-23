@@ -268,7 +268,7 @@ void main() {
 
         await LegacyDatabaseGuard.abandon(diaries: diaries, fonts: repository);
 
-        // 坏字体让扫描整体失败时，字体登记被跳过，但放弃必须完成且字体文件原样保留。
+        // Discarding must finish and leave the broken font untouched.
         expect(file('font/valid.ttf').existsSync(), isTrue);
         expect(file('font/old.ttf').readAsBytesSync(), truncated);
         expect(file('font/broken-axis.ttf').readAsBytesSync(), bytes);

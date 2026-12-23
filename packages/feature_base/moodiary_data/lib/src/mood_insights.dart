@@ -25,16 +25,18 @@ DateTime moodDayOffset(DateTime day, int offset) =>
 
 enum MoodInsightsScope { week, month, year }
 
-/// Half-open local-time bounds. Weeks always begin on Sunday.
+/// Half-open local-time bounds.
 ({DateTime start, DateTime end}) moodPeriodBounds(
   DateTime anchor,
   MoodInsightsScope scope,
+  int firstWeekday,
 ) {
   final day = moodDayKey(anchor);
+  final offset = (day.weekday - firstWeekday) % 7;
   return switch (scope) {
     .week => (
-      start: moodDayOffset(day, -(day.weekday % 7)),
-      end: moodDayOffset(day, 7 - day.weekday % 7),
+      start: moodDayOffset(day, -offset),
+      end: moodDayOffset(day, 7 - offset),
     ),
     .month => (
       start: DateTime(day.year, day.month),
@@ -76,8 +78,7 @@ Map<DateTime, MoodInsightDay> moodDays(Iterable<MoodInsightEntry> entries) {
   return {for (final e in grouped.entries) e.key: MoodInsightDay(e.value)};
 }
 
-/// Calendar-month means of recorded day means, keyed by local month start.
-/// Unrecorded-only months are present with a null average.
+/// Means of recorded day means, keyed by local month start.
 Map<DateTime, double?> moodMonthAverages(Iterable<MoodInsightEntry> entries) =>
     _moodPeriodAverages(entries, (day) => DateTime(day.year, day.month));
 
@@ -144,9 +145,10 @@ MoodInsightsSummary summarizeMood(Iterable<MoodInsightEntry> entries) {
   );
 }
 
-/// Sunday first. Each weekday weighs its recorded days equally.
+/// Each weekday weighs its recorded days equally.
 List<double?> moodWeekdayAverages(
   Iterable<MoodInsightEntry> entries, {
+  required int firstWeekday,
   required DateTime start,
   required DateTime end,
 }) {
@@ -160,7 +162,7 @@ List<double?> moodWeekdayAverages(
     for (var weekday = 0; weekday < 7; weekday++)
       _mean(
         days.entries
-            .where((e) => e.key.weekday % 7 == weekday)
+            .where((e) => (e.key.weekday - firstWeekday) % 7 == weekday)
             .map((e) => e.value.average)
             .nonNulls,
       ),

@@ -1,8 +1,7 @@
--- 日记域 schema（diaries + 三张子表 + FTS5 虚表）。全库约定见 database.dart 类注释；
--- 改 schema = 追加 user_version 迁移档，不改已发布的建表语句。
+-- See AGENTS.md before changing the schema.
 
--- 日记本体。主键即业务 uuid；rid 是显式 rowid 别名，**唯一用途是 FTS5 对齐**
--- （隐式 rowid 会被 VACUUM 挪动），不出仓储层、不被任何子表引用。
+-- rid is an explicit rowid alias, because VACUUM moves implicit ones. It only
+-- aligns FTS5 and never leaves the repository.
 CREATE TABLE diaries (
   rid           INTEGER PRIMARY KEY,
   id            TEXT NOT NULL UNIQUE,
@@ -23,8 +22,8 @@ CREATE TABLE diaries (
   tags_text     TEXT NOT NULL DEFAULT ''
 ) AS DiaryRow;
 
--- 第二排序键 id 与 Dart 侧 diarySortComparator 逐字段一致（uuid v7 按创建时刻
--- 有序）——LoadMoreMixin 的分页 offset 与事件内存增量依赖这条对齐。
+-- Must match diarySortComparator field for field: paging offsets and in-memory
+-- event updates depend on it.
 CREATE INDEX idx_diaries_show_time ON diaries (show, time DESC, id DESC);
 CREATE INDEX idx_diaries_show_cat_time
   ON diaries (show, category_id, time DESC, id DESC);
@@ -33,7 +32,7 @@ CREATE INDEX idx_diaries_show_lastmod
 CREATE INDEX idx_diaries_show_cat_lastmod
   ON diaries (show, category_id, last_modified DESC, id DESC);
 
--- 媒体引用（正文派生缓存，seq = 正文出现序）与标签。
+-- Derived from the content; seq is the order of appearance.
 CREATE TABLE diary_media (
   diary_id  TEXT NOT NULL REFERENCES diaries (id) ON DELETE CASCADE,
   kind      TEXT NOT NULL,
@@ -77,7 +76,7 @@ CREATE TRIGGER tags_au AFTER UPDATE OF name, deleted ON tags BEGIN
   WHERE id IN (SELECT diary_id FROM diary_tags WHERE tag_id = new.id);
 END;
 
--- 双链（有向 src→dst；dst 允许悬空——目标可能不存在或后创建，故无外键）。
+-- No foreign key on dst: the target may be missing or created later.
 CREATE TABLE diary_links (
   src_id TEXT NOT NULL REFERENCES diaries (id) ON DELETE CASCADE,
   dst_id TEXT NOT NULL,
@@ -86,7 +85,7 @@ CREATE TABLE diary_links (
 
 CREATE INDEX idx_diary_links_dst ON diary_links (dst_id);
 
--- 分词器 simple 由 sqlite3_simple 注册，中文按字切并额外产出拼音同位 token。
+-- sqlite3_simple splits Chinese per character and adds pinyin tokens.
 CREATE VIRTUAL TABLE diary_fts USING fts5(
   content_text,
   tags_text,

@@ -1,4 +1,10 @@
-part of '../moodiary_editor.dart';
+part of 'editor_widget.dart';
+
+typedef _SelectionSnapshot = ({
+  ft.Node doc,
+  ft.Selection selection,
+  List<ft.Mark>? storedMarks,
+});
 
 class _EditorChange {
   _EditorChange(this.doc, this.json, this.metadata, this.withText);
@@ -16,7 +22,6 @@ class _EditorChange {
   }
 }
 
-/// Connects the document editor to the shared toolbar and host callbacks.
 @visibleForTesting
 class MoodiaryEditorHost extends ChangeNotifier {
   MoodiaryEditorHost(
@@ -171,8 +176,9 @@ class MoodiaryEditorHost extends ChangeNotifier {
     for (final type in ['image', 'video', 'audio', 'attachment'])
       type: (context, view) => _MediaNode(host: this, view: view),
   };
-  ft.Selection? _held;
-  ft.Node? _heldDocument, _lastDocument;
+  bool _untouched = true;
+  _SelectionSnapshot? _held;
+  ft.Node? _lastDocument;
   Timer? _save;
   Future<void>? _changeDelivery;
   _EditorChange? _queuedChange, _activeChange;
@@ -221,7 +227,11 @@ class MoodiaryEditorHost extends ChangeNotifier {
     final replacePending =
         _loading && _loadingContent != configuration.initialContent;
     _configuration = configuration;
-    if (previous.readOnly != configuration.readOnly) _releaseAllMedia();
+    if (previous.readOnly != configuration.readOnly) {
+      _releaseAllMedia();
+      _untouched = true;
+      clearHeldSelection();
+    }
     if (replacePending) {
       unawaited(
         swapDocument(
@@ -242,8 +252,7 @@ class MoodiaryEditorHost extends ChangeNotifier {
             previous.fontResolver?.call() !=
                 configuration.fontResolver?.call());
     final metaChanged = previous.metaJson != configuration.metaJson;
-    // Metadata also drives a route outside the editor subtree. Notify it after
-    // didUpdateWidget's build so async place results can refresh the popover.
+    // Metadata also drives a route outside this subtree; notify it after build.
     if (viewChanged || metaChanged) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_disposed) _notifyHost(view: viewChanged);
@@ -281,7 +290,14 @@ class MoodiaryEditorHost extends ChangeNotifier {
   }
 
   void _changed() {
-    final doc = editor.state.doc;
+    final doc = editor.state.doc, tr = editor.lastTransaction;
+    if (!readOnly &&
+        tr != null &&
+        tr.metadata['history'] != true &&
+        tr.metadata['reveal'] != false &&
+        (tr.metadata['search'] == true ? tr.docChanged : tr.selectionSet)) {
+      _untouched = false;
+    }
     if (!identical(doc, _lastDocument)) {
       _syncMedia();
       _metadata = null;
@@ -299,7 +315,22 @@ class MoodiaryEditorHost extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _placeAtEnd({bool newLine = false}) {
+    if (!_untouched) return;
+    _untouched = false;
+    final doc = editor.state.doc, last = doc.content.last;
+    final inText = newLine
+        ? last.type == 'paragraph' && last.content.isEmpty
+        : last.type == 'paragraph' || last.type == 'heading';
+    editor.setSelection(
+      inText
+          ? ft.TextSelection(doc.content.size - 1)
+          : ft.GapSelection(doc.content.size),
+    );
+  }
+
   void _focusChanged() {
+    if (bodyFocus.hasPrimaryFocus && !readOnly) _placeAtEnd();
     _focus.value = bodyFocus.hasPrimaryFocus
         ? EditorFocusTarget.editor
         : EditorFocusTarget.none;
@@ -331,23 +362,41 @@ class MoodiaryEditorHost extends ChangeNotifier {
       .map((n) => n.textContent)
       .join('');
 
-  void _restore() {
-    if (_held != null && identical(_heldDocument, editor.state.doc)) {
-      editor.setSelection(_held!);
-    }
-    _held = null;
-    _heldDocument = null;
+  _SelectionSnapshot _captureSelection() {
+    editorKey.currentState?.finishComposition();
+    final s = editor.state;
+    return (doc: s.doc, selection: s.selection, storedMarks: s.storedMarks);
   }
 
-  Future<void> holdSelection() async {
-    editorKey.currentState?.finishComposition();
-    _held = editor.state.selection;
-    _heldDocument = editor.state.doc;
+  void _restore() {
+    _restoreSelection(_held);
+    _held = null;
+  }
+
+  void _restoreSelection(_SelectionSnapshot? snapshot, {bool reveal = true}) {
+    if (snapshot == null || !identical(snapshot.doc, editor.state.doc)) return;
+    final s = editor.state;
+    if (snapshot.selection != s.selection ||
+        !listEquals(snapshot.storedMarks, s.storedMarks)) {
+      editor.setSelection(
+        snapshot.selection,
+        storedMarks: snapshot.storedMarks,
+        reveal: reveal,
+      );
+    }
+  }
+
+  void clearHeldSelection() => _held = null;
+
+  Future<void> holdSelection() {
+    _held = _untouched ? null : _captureSelection();
+    return SynchronousFuture<void>(null);
   }
 
   Future<void> focus() async {
     if (readOnly) return;
     _restore();
+    _placeAtEnd();
     bodyFocus.requestFocus();
     if (!_panelMode) {
       editorKey.currentState?.requestKeyboard();
@@ -458,10 +507,12 @@ class MoodiaryEditorHost extends ChangeNotifier {
     required String content,
     String? contentText,
     double scrollY = 0,
+    bool keepCaret = false,
   }) async {
     final generation = ++_generation;
     await flush();
     if (_disposed || generation != _generation) return;
+    final previous = keepCaret && !_untouched ? editor.state : null;
     _releaseAllMedia();
     _mediaSources.clear();
     _mediaRequests.clear();
@@ -476,8 +527,8 @@ class MoodiaryEditorHost extends ChangeNotifier {
     _metadata = null;
     _metadataDocument = null;
     _pending = false;
-    _held = null;
-    _heldDocument = null;
+    clearHeldSelection();
+    _untouched = true;
     _loading = true;
     _protected = false;
     editor.clearSearch();
@@ -496,11 +547,42 @@ class MoodiaryEditorHost extends ChangeNotifier {
       );
       _notifyHost();
     }
+    if (previous != null) {
+      final doc = editor.state.doc;
+      final at = _mapCaret(previous.doc, doc, previous.selection.head);
+      editor.setSelection(
+        ft.Selection.beside(doc, at, bias: -1),
+        reveal: false,
+      );
+      _untouched = false;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_disposed && generation == _generation) {
         setScrollY(scrollY);
       }
     });
+  }
+
+  /// Follows the block the caret was in past blocks that changed around it.
+  static int _mapCaret(ft.Node before, ft.Node after, int position) {
+    bool same(int a, int b) =>
+        jsonEncode(before.child(a).toJson()) ==
+        jsonEncode(after.child(b).toJson());
+    var start = 0, head = 0;
+    while (start < math.min(before.childCount, after.childCount) &&
+        same(start, start)) {
+      head += before.child(start++).nodeSize;
+    }
+    if (position <= head) return position;
+    var a = before.childCount, b = after.childCount, tail = 0;
+    while (a > start && b > start && same(a - 1, b - 1)) {
+      tail += before.child(--a).nodeSize;
+      b--;
+    }
+    final fromEnd = before.content.size - position;
+    return fromEnd < tail
+        ? after.content.size - fromEnd
+        : math.min(position, after.content.size - tail);
   }
 
   void _scrolled() {

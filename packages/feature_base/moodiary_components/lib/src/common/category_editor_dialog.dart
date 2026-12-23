@@ -12,16 +12,27 @@ Future<CategoryDraft?> showCategoryEditor(
   BuildContext context, {
   required String initialName,
   required int? initialColor,
+  String? categoryId,
 }) async {
+  final pointer = context.theme.density.mode == .pointer;
   final draft = _CategoryDraft(name: initialName, color: initialColor);
   final contentKey = GlobalKey<_CategoryEditorContentState>();
   final confirmed = await MAlert.show<bool>(
     context,
-    content: _CategoryEditorContent(key: contentKey, draft: draft),
+    title: pointer
+        ? (initialName.isEmpty
+              ? context.l10n.diary.categoryNew
+              : context.l10n.diary.editCategory)
+        : null,
+    content: _CategoryEditorContent(
+      key: contentKey,
+      draft: draft,
+      categoryId: categoryId,
+    ),
     actions: [
       MAction(label: context.l10n.common.cancel, role: .cancel, value: false),
       MAction(
-        label: context.l10n.common.ok,
+        label: context.l10n.common.save,
         role: .confirm,
         value: true,
         isPrimary: true,
@@ -42,8 +53,13 @@ class _CategoryDraft {
 
 class _CategoryEditorContent extends StatefulWidget {
   final _CategoryDraft draft;
+  final String? categoryId;
 
-  const _CategoryEditorContent({super.key, required this.draft});
+  const _CategoryEditorContent({
+    super.key,
+    required this.draft,
+    required this.categoryId,
+  });
 
   @override
   State<_CategoryEditorContent> createState() => _CategoryEditorContentState();
@@ -70,14 +86,18 @@ class _CategoryEditorContentState extends State<_CategoryEditorContent> {
 
   @override
   Widget build(BuildContext context) {
-    final selected = widget.draft.color == null
-        ? MColors.transparent
-        : Color(widget.draft.color!);
+    final pointer = context.theme.density.mode == .pointer;
+    final selected = switch ((widget.draft.color, widget.categoryId)) {
+      (final color?, _) => Color(color),
+      (_, final id?) => categoryColorOf(id: id),
+      _ => MColors.transparent,
+    };
     return Column(
       mainAxisSize: .min,
       crossAxisAlignment: .start,
       children: [
         MField(
+          label: pointer ? context.l10n.diary.categoryNameHint : null,
           controller: _controller,
           autofocus: true,
           showClear: false,
@@ -100,11 +120,15 @@ class _CategoryEditorContentState extends State<_CategoryEditorContent> {
           style: context.theme.typography.labelMedium.textMuted,
         ),
         const SizedBox(height: 8),
-        MSwatchGrid(
-          swatches: kCategoryPalette,
-          selected: selected,
-          onSelected: (color) =>
-              setState(() => widget.draft.color = color.toARGB32()),
+        SizedBox(
+          width: pointer ? 260 : null,
+          child: MSwatchGrid(
+            selectionRing: pointer,
+            swatches: kCategoryPalette,
+            selected: selected,
+            onSelected: (color) =>
+                setState(() => widget.draft.color = color.toARGB32()),
+          ),
         ),
       ],
     );

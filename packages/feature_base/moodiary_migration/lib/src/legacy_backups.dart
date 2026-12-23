@@ -4,9 +4,7 @@ import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:path/path.dart' as p;
 
-/// Only finalized engine migrations make these rollback copies disposable.
-/// Editor backups are owned by EditorMigrationService;
-/// that service already purges them once its own migration is complete.
+/// EditorMigrationService purges its own backups.
 class LegacyBackups {
   final String databasePath;
   LegacyBackups({String? databasePath})

@@ -3,19 +3,21 @@ import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
-import '../toolbar/editor_toolbar.dart';
+import '../toolbar/edge_fade_scroll.dart';
 import '../toolbar/toolbar_tools.dart';
 
-class ToolbarSettingPage extends ConsumerStatefulWidget {
-  const ToolbarSettingPage({super.key});
+class MobileEditorToolbarSettingPage extends ConsumerStatefulWidget {
+  const MobileEditorToolbarSettingPage({super.key});
 
   @override
-  ConsumerState<ToolbarSettingPage> createState() => _ToolbarSettingPageState();
+  ConsumerState<MobileEditorToolbarSettingPage> createState() =>
+      _MobileEditorToolbarSettingPageState();
 }
 
 enum _Menu { reset }
 
-class _ToolbarSettingPageState extends ConsumerState<ToolbarSettingPage> {
+class _MobileEditorToolbarSettingPageState
+    extends ConsumerState<MobileEditorToolbarSettingPage> {
   late final _canTakePhoto = ref.read(filePickerProvider).canTakePhoto;
   bool _supported(ToolbarTool tool) => _canTakePhoto || tool != .camera;
   List<ToolbarTool> _load() => ToolbarPrefs.load().where(_supported).toList();
@@ -140,7 +142,8 @@ class _ToolbarSettingPageState extends ConsumerState<ToolbarSettingPage> {
                             duration: const Duration(milliseconds: 150),
                             child: removing == null
                                 ? handle
-                                // 和拖动手柄同占 48 宽的格子，标记居中，切换时位置不跳
+                                // Same 48 px cell as the drag handle, so
+                                // nothing shifts.
                                 : SizedBox.square(
                                     dimension: 48,
                                     child: Center(

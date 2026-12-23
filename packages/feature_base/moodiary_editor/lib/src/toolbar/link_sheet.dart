@@ -48,7 +48,7 @@ class _LinkSheetState extends State<_LinkSheet> {
   void _submit() {
     final href = _href.text.trim();
     if (href.isEmpty) return;
-    // 预填的是截断过的选中文字，没改就别拿它覆盖正文
+    // Prefilled with a truncated selection; don't write it back unedited.
     final text = _text.text == widget.text ? '' : _text.text.trim();
     Navigator.of(context).pop((text: text, href: href));
   }
@@ -62,7 +62,7 @@ class _LinkSheetState extends State<_LinkSheet> {
       actions: [
         MAction(label: context.l10n.common.cancel, role: .cancel),
         MAction(
-          label: context.l10n.common.ok,
+          label: context.l10n.common.save,
           role: .confirm,
           isPrimary: true,
           onPressed: _submit,
@@ -98,7 +98,7 @@ Future<String?> showDividerLabelSheet(BuildContext context, String? label) {
     initialValue: label ?? '',
     hintText: l10n.editor.toolbar.dividerLabel,
     maxLength: 24,
-    confirmLabel: l10n.common.ok,
+    confirmLabel: l10n.common.save,
     cancelLabel: l10n.common.cancel,
   );
 }
@@ -116,7 +116,7 @@ Future<String?> showMediaNameSheet(
     title: l10n.editor.toolbar.rename,
     initialValue: name ?? '',
     hintText: l10n.common.name,
-    confirmLabel: l10n.common.ok,
+    confirmLabel: l10n.common.save,
     cancelLabel: l10n.common.cancel,
     validator: required
         ? (value) => value.isEmpty

@@ -1,7 +1,5 @@
--- AI 助手域（供应商 / 会话→消息→工具调用级联链 / 记忆 / 预设）。
--- 全库约定见 database.dart 类注释。
 
--- AI 助手。API Key 永不入库（SecureKV，`llm_key_<id>`）。
+-- API keys never enter the database; they live in SecureKV as `llm_key_<id>`.
 CREATE TABLE llm_providers (
   id            TEXT NOT NULL PRIMARY KEY,
   name          TEXT NOT NULL,
@@ -54,7 +52,7 @@ CREATE TABLE chat_messages (
 CREATE INDEX idx_chat_messages_session
   ON chat_messages (session_id, created_at);
 
--- 原 Isar @Embedded List 拆子表：seq 显式记录顺序，done 流式翻转可单行 UPDATE。
+-- seq records the order; done flips with a single-row UPDATE while streaming.
 CREATE TABLE assistant_tool_calls (
   message_id TEXT NOT NULL
     REFERENCES chat_messages (id) ON DELETE CASCADE,

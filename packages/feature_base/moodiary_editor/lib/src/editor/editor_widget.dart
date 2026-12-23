@@ -22,25 +22,26 @@ import 'package:moodiary_theme/moodiary_theme.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 
-import 'ime/ime_panel.dart';
-import 'media.dart';
-import 'toolbar/editor_command.dart';
-import 'toolbar/editor_state.dart';
-import 'toolbar/link_sheet.dart';
+import '../ime/ime_panel.dart';
+import '../media.dart';
+import '../toolbar/editor_command.dart';
+import '../toolbar/editor_state.dart';
+import '../toolbar/insert_item.dart';
+import '../toolbar/link_sheet.dart';
 
-part 'editor/apple_tracking.dart';
-part 'editor/header.dart';
-part 'editor/host.dart';
-part 'editor/document_load.dart';
-part 'editor/derived_state.dart';
-part 'editor/commands.dart';
-part 'editor/media_controls.dart';
-part 'editor/meta_options.dart';
-part 'editor/nodes.dart';
-part 'editor/playback.dart';
-part 'editor/style.dart';
-part 'editor/transfer.dart';
-part 'editor/view.dart';
+part 'apple_tracking.dart';
+part 'commands.dart';
+part 'derived_state.dart';
+part 'document_load.dart';
+part 'header.dart';
+part 'host.dart';
+part 'media_controls.dart';
+part 'meta_options.dart';
+part 'nodes.dart';
+part 'playback.dart';
+part 'style.dart';
+part 'transfer.dart';
+part 'view.dart';
 
 typedef EditorFont = ({String family, String path});
 
@@ -214,23 +215,57 @@ class MoodiaryEditorController {
   // Synchronous document changes precede debounced content and metadata.
   VoidCallback? onDocumentEdited;
 
-  /// Optional clipboard adapter for hosts with native image clipboard support.
-  Future<bool> Function()? pasteImages;
+  bool Function() insertionGuard({bool checkRevision = true}) {
+    final host = _host;
+    if (host == null) return () => false;
+    final generation = host._generation, revision = host.editor.revision;
+    return () =>
+        identical(_host, host) &&
+        !host._disposed &&
+        !host.readOnly &&
+        !host._loading &&
+        generation == host._generation &&
+        (!checkRevision || revision == host.editor.revision);
+  }
 
-  Future<void> insertPng(Uint8List bytes) async {
-    await _host?.importImage(
-      TransferredImage(bytes: bytes, mime: 'image/png', name: 'image.png'),
-    );
+  /// File-picker insertion pipeline for native file drops.
+  Future<bool> Function(InsertItem kind, String path)? insertFile;
+
+  /// Snaps to the nearest block edge; returns y in window coordinates.
+  double? dropBoundary(Offset global, {bool select = false}) {
+    final host = _host;
+    if (host == null || host.readOnly || host._loading) return null;
+    final view = host.editorKey.currentState;
+    final geometry = view?.geometry;
+    if (geometry == null || geometry is! RenderBox) return null;
+    final box = geometry as RenderBox;
+    if (!box.attached) return null;
+    final local = box.globalToLocal(global);
+    final position = geometry.positionForOffset(local);
+    final rect = geometry.rowRect(position);
+    final after = local.dy >= rect.center.dy;
+    if (select) {
+      view?.finishComposition();
+      final doc = host.editor.state.doc;
+      final resolved = doc.resolve(position.clamp(0, doc.content.size));
+      final boundary = resolved.depth > 0
+          ? (after ? resolved.after(1) : resolved.before(1))
+          : position + (after ? resolved.nodeAfter?.nodeSize ?? 0 : 0);
+      host.clearHeldSelection();
+      host.editor.setSelection(ft.GapSelection(boundary));
+      host.bodyFocus.requestFocus();
+    }
+    return box.localToGlobal(after ? rect.bottomLeft : rect.topLeft).dy;
   }
 
   bool Function()? dismissTransient;
+  ValueChanged<InsertItem>? insertItem;
 
   Future<void> editLink(BuildContext context) async {
     final host = _host;
-    if (host == null || host.readOnly || !host.bodyFocus.hasPrimaryFocus) {
-      return;
-    }
+    if (host == null || host.readOnly) return;
     final state = host.state.value, generation = host._generation;
+    if (state.inCodeBlock || state.has(.code)) return;
     final input = await withInputSuspended(
       () => showLinkSheet(
         context,
@@ -254,8 +289,7 @@ class MoodiaryEditorController {
     host.state.addListener(_syncState);
     host.focusTarget.addListener(_syncFocus);
     host.search.addListener(_syncSearch);
-    // The host binds from initState, which can run after a toolbar listening
-    // to this controller has already built in the same frame.
+    // Can run after a listening toolbar has built in the same frame.
     final scheduler = SchedulerBinding.instance;
     if (scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks) {
       scheduler.addPostFrameCallback((_) {
@@ -304,35 +338,35 @@ class MoodiaryEditorController {
   }
 
   EditorFocusTarget _searchSource = .none;
-  ft.Selection? _searchSelection;
-  ft.Node? _searchDocument;
+  _SelectionSnapshot? _searchSnapshot;
+  final _replaceOpen = ValueNotifier(false);
+  ValueListenable<bool> get replaceOpen => _replaceOpen;
+
+  void toggleReplace() => _replaceOpen.value = !_replaceOpen.value;
+
+  void openReplace() {
+    _replaceOpen.value = true;
+    openSearch();
+  }
+
   void openSearch() {
     _focusPending = false;
     if (_searchOpen.value) return;
     _searchSource = _focus.value;
-    if (_host case final host?) {
-      _searchSelection = host.editor.state.selection;
-      _searchDocument = host.editor.state.doc;
-    }
-    unawaited(holdSelection());
+    _searchSnapshot = _host?._captureSelection();
     _searchOpen.value = true;
   }
 
   Future<void> closeSearch() async {
     _searchOpen.value = false;
+    _replaceOpen.value = false;
     _search.value = null;
     await exec(.clearSearch);
-    final source = _searchSource;
+    final source = _searchSource, snapshot = _searchSnapshot;
     _searchSource = .none;
-    final selection = _searchSelection, document = _searchDocument;
-    _searchSelection = null;
-    _searchDocument = null;
-    if (_focus.value != .none) return;
-    if (_host case final host?
-        when identical(document, host.editor.state.doc)) {
-      if (selection != null) host.editor.setSelection(selection);
-    }
-    if (source == .editor) await focus();
+    _searchSnapshot = null;
+    _host?._restoreSelection(snapshot, reveal: source == .editor);
+    if (_focus.value == .none && source == .editor) await focus();
   }
 
   Future<void> focus() async {
@@ -375,9 +409,10 @@ class MoodiaryEditorController {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  Future<void> holdSelection() async {
-    await _host?.holdSelection();
-  }
+  void clearHeldSelection() => _host?.clearHeldSelection();
+
+  Future<void> holdSelection() =>
+      _host?.holdSelection() ?? SynchronousFuture<void>(null);
 
   InputSuspension suspendInput() {
     _focusPending = false;
@@ -410,19 +445,50 @@ class MoodiaryEditorController {
     final target = _resumeTo;
     _resumeTo = .none;
     await _suspended;
-    if (target == .none) return;
-    // 弹层里的输入框下一帧才失焦并让 Flutter 收键盘，先等它收完，否则刚拉起的键盘会被一并收掉
+    if (target == .none) {
+      if (_suspensions == 0) clearHeldSelection();
+      return;
+    }
+    // A field in a closing overlay hides the keyboard one frame later; wait, or
+    // it takes ours down with it.
     await _textFieldReleased();
     await panel.keyboardGone();
-    // 权限框、相机等外部界面回来时窗口还没拿回焦点，此时拉不起键盘
+    // Back from a permission dialog or the camera, the window has no focus yet.
     await _appResumed();
-    if (_suspensions > 0 || _focus.value != .none) return;
+    if (_suspensions > 0) return;
+    if (_focus.value != .none) {
+      clearHeldSelection();
+      return;
+    }
     await focus();
+  }
+
+  final _audioDurations = ValueNotifier<Map<String, Duration>>(const {});
+  ValueListenable<Map<String, Duration>> get audioDurations => _audioDurations;
+
+  void scrollToAudio(String name) {
+    final host = _host;
+    final geometry = host?.editorKey.currentState?.geometry;
+    if (host == null || geometry == null) return;
+    int? target;
+    host.editor.state.doc.descendants((node, position, parent, index) {
+      if (node.type == 'audio' && node.attrs['src'] == name) {
+        target ??= position;
+      }
+      return target == null;
+    });
+    if (target case final position?) {
+      host.setScrollY(geometry.rowRect(position).top + geometry.scrollOffset);
+    }
   }
 
   Future<void> scrollToHeading(int index) async {
     await _host?.scrollToHeading(index);
   }
+
+  bool get bodyEndVisible =>
+      _host?._loading == false &&
+      _host?.editorKey.currentState?.contentEndVisible == true;
 
   double getScrollY() => _host?.getScrollY() ?? 0;
 
@@ -433,11 +499,13 @@ class MoodiaryEditorController {
     required String content,
     String? contentText,
     double scrollY = 0,
+    bool keepCaret = false,
   }) async {
     await _host?.swapDocument(
       content: content,
       contentText: contentText,
       scrollY: scrollY,
+      keepCaret: keepCaret,
     );
   }
 }

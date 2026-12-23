@@ -72,7 +72,8 @@ DiarySummary _diarySummary({
     for (final name in images.take(3 - min(3, videos.length)))
       DiaryVisualMedia(name: name, isVideo: false),
   ],
-  moreVisualCount: max(0, videos.length + images.length - 3),
+  imageCount: images.length,
+  videoCount: videos.length,
   audioCount: audioCount,
   fileCount: fileCount,
 );
@@ -82,7 +83,6 @@ class DiaryRepository {
 
   final MoodiaryDatabase _db;
 
-  // SQLite 变量数上限 32766，留足余量
   static const int _inChunk = 5000;
 
   final StreamController<DiaryEvent> _events =
@@ -248,7 +248,7 @@ class DiaryRepository {
     IndexMode index = .inline,
   }) => insertDiaries([diary], fromSync: fromSync, index: index);
 
-  // contentText 一律由正文重新生成，不信任调用方（同步、导入）带来的值
+  // contentText is always derived from the content, never from the caller.
   static (Diary, DiaryContent) _canonical(Diary d, [DiaryContent? derived]) {
     final tagIds = d.tagIds.toSet();
     if (tagIds.length != d.tagIds.length) {
@@ -337,7 +337,12 @@ class DiaryRepository {
     _events.add(DiaryUpdated(newDiary, fromSync: fromSync));
   }
 
-  Future<int> renameMedia(MediaType type, String fileName, String? name) async {
+  Future<int> renameMedia(
+    MediaType type,
+    String fileName,
+    String? name, {
+    Future<void> Function(Diary)? onWritten,
+  }) async {
     final trimmed = name?.trim();
     final value = trimmed == null || trimmed.isEmpty ? null : trimmed;
     final nodeType = type == .file ? 'attachment' : type.value;
@@ -374,6 +379,7 @@ class DiaryRepository {
     for (final diary in written) {
       _events.add(DiaryUpdated(diary));
     }
+    if (onWritten != null) await Future.wait(written.map(onWritten));
     return written.length;
   }
 
@@ -548,6 +554,7 @@ class DiaryRepository {
     String? categoryId,
     bool uncategorized = false,
     String? tagName,
+    String? placeId,
     int? offset,
     int? limit,
     DiarySort sort = .timeDesc,
@@ -574,6 +581,7 @@ class DiaryRepository {
       ..where(diary.show.equals(1))
       ..orderBy([for (final order in _diaryOrdering(sort)) order(diary)]);
     final filter = _homeFilter(categoryId, uncategorized, tagName);
+    if (placeId != null) query.where(diary.placeId.equals(placeId));
     if (filter != null) query.where(filter);
     if (limit != null) query.limit(limit, offset: offset);
     final rows = await query.get();
@@ -823,7 +831,7 @@ class DiaryRepository {
     return _assemble(rows);
   }
 
-  // 事件等事务提交后再发，避免界面读到回滚的数据。
+  // After the commit, so the UI never reads data that rolls back.
   @internal
   Future<List<Diary>> repointDiaries(
     List<Diary> diaries,
@@ -850,6 +858,14 @@ class DiaryRepository {
     for (final diary in diaries) {
       _events.add(DiaryUpdated(diary));
     }
+  }
+
+  Future<Set<String>> referencedPlaceIds() async {
+    final d = _db.diaries;
+    final query = _db.selectOnly(d, distinct: true)
+      ..addColumns([d.placeId])
+      ..where(d.placeId.isNotNull());
+    return {for (final row in await query.get()) row.read(d.placeId)!};
   }
 
   Future<Map<String, PlaceFootprint>> placeFootprints() async {
@@ -981,7 +997,7 @@ class DiaryRepository {
 
   static const _ftsRowId = CustomExpression<int>('${DiaryFts.$name}.rowid');
 
-  /// 汉字切成词短语、拉丁串展开成拼音候选，多个词之间是 AND。
+  /// Han text becomes word phrases, latin text pinyin candidates, ANDed.
   Future<String> _matchExpression(String query) async {
     final trimmed = MediaMarkup.strip(query).trim();
     if (trimmed.isEmpty) return '';
@@ -994,7 +1010,7 @@ class DiaryRepository {
     return row.read<String?>('q') ?? '';
   }
 
-  /// 首次查询要现构造分词器，是百毫秒级的，所以搜索页打开时先热一次。
+  /// Building the tokenizer takes about 100 ms, so search warms it up.
   Future<void> warmUpSearch() =>
       _db.customSelect("SELECT jieba_query('预热')").getSingle();
 
@@ -1002,10 +1018,12 @@ class DiaryRepository {
     Diaries d,
     String? categoryId,
     String? tagName,
+    String? placeId,
     DateTime? start,
     DateTime? end,
   ) {
     var where = d.show.equals(1);
+    if (placeId != null) where = where & d.placeId.equals(placeId);
     if (tagName != null) where = where & _hasLiveTag(tagName);
     if (categoryId != null) where = where & d.categoryId.equals(categoryId);
     if (start != null) {
@@ -1015,20 +1033,48 @@ class DiaryRepository {
     return where;
   }
 
-  /// 不取 highlight / snippet，所以可以对全量算。
+  static bool _rejectEmptySearch({
+    required String query,
+    required String? categoryId,
+    required String? tagName,
+    required String? placeId,
+    required DateTime? start,
+  }) =>
+      tagName == null &&
+      placeId == null &&
+      (query.isNotEmpty || (start == null && categoryId == null));
+
+  /// Without highlight or snippet, this can run over the full result set.
   Future<int> countSearchDiaries({
     required String query,
     String? categoryId,
     String? tagName,
+    String? placeId,
     DateTime? start,
     DateTime? end,
   }) async {
     final match = await _matchExpression(query);
-    if (match.isEmpty && tagName == null) return 0;
+    if (match.isEmpty &&
+        _rejectEmptySearch(
+          query: query,
+          categoryId: categoryId,
+          tagName: tagName,
+          placeId: placeId,
+          start: start,
+        )) {
+      return 0;
+    }
     final fts = _db.diaryFts;
     final d = _db.diaries;
     final count = countAll();
-    final predicate = _searchPredicate(d, categoryId, tagName, start, end);
+    final predicate = _searchPredicate(
+      d,
+      categoryId,
+      tagName,
+      placeId,
+      start,
+      end,
+    );
     final select = _db.selectOnly(d)
       ..addColumns([count])
       ..where(predicate);
@@ -1040,11 +1086,12 @@ class DiaryRepository {
     return (await select.getSingle()).read(count) ?? 0;
   }
 
-  /// highlight / snippet 要重新分词，成本按返回行数走，所以只给当前页算。
+  /// highlight and snippet tokenize again per row: current page only.
   Future<List<DiarySearchHit>> searchDiaries({
     required String query,
     String? categoryId,
     String? tagName,
+    String? placeId,
     DateTime? start,
     DateTime? end,
     SearchSort sort = .relevance,
@@ -1054,9 +1101,24 @@ class DiaryRepository {
     final match = await _matchExpression(query);
     final fts = _db.diaryFts;
     final d = _db.diaries;
-    final predicate = _searchPredicate(d, categoryId, tagName, start, end);
+    final predicate = _searchPredicate(
+      d,
+      categoryId,
+      tagName,
+      placeId,
+      start,
+      end,
+    );
     if (match.isEmpty) {
-      if (tagName == null) return const [];
+      if (_rejectEmptySearch(
+        query: query,
+        categoryId: categoryId,
+        tagName: tagName,
+        placeId: placeId,
+        start: start,
+      )) {
+        return const [];
+      }
       const excerptLength = 120;
       final select = _db.select(d)..where((_) => predicate);
       _orderBy(select, sort == .timeAsc ? .timeAsc : .timeDesc);
@@ -1190,7 +1252,7 @@ class DiaryRepository {
     return DiaryGraphData(nodes: nodes, edges: out);
   }
 
-  // centerIndex 恒为 0：中心节点排最前，Rust 布局的中心 pin 依赖这个顺序
+  // centerIndex is always 0: the Rust layout pins the first node as the center.
   Future<DiaryGraphData> buildEgoGraph(
     String rootId, {
     int depth = 1,
@@ -1384,7 +1446,8 @@ class DiaryRepository {
         final written = <Diary>[];
         await _db.transaction(() async {
           for (final (row, diary) in updates) {
-            // 读到写之间同步拉取可能已改写或删除这行（它落库时已归一），行变了就跳过
+            // A sync pull may have changed the row since the read; skip it
+            // then.
             final n =
                 await (_db.update(_db.diaries)..where(
                       (d) =>

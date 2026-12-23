@@ -15,23 +15,23 @@ class WeatherRepository {
   final IHttpClient _http;
 
   Future<WeatherResult> getWeather({
-    required BuildContext context,
+    required Locale locale,
     required LatLng coords,
+    bool Function()? isCurrent,
   }) async {
     final credentials = await qweatherCredentials();
     if (credentials == null) {
       return (weather: null, failure: GeoFailure.notConfigured);
     }
-    if (!context.mounted) {
+    if (isCurrent?.call() == false) {
       return (weather: null, failure: GeoFailure.lookupFailed);
     }
-    final local = Localizations.localeOf(context);
     final res = await _http.get(
       'https://${credentials.host}/v7/weather/now',
       query: {
         'location': qweatherLocation(coords),
         'key': credentials.key,
-        'lang': local,
+        'lang': locale,
       },
     );
     final weather = await compute(

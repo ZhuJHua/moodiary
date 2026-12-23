@@ -83,6 +83,16 @@ abstract final class TagPickerSheet {
     BuildContext context, {
     required List<String> tagIds,
   }) async {
+    final selection = await pick(context, tagIds: tagIds);
+    if (!context.mounted) return null;
+    return selection?.resolve(context);
+  }
+
+  /// New tags are not persisted here, so callers can batch the write.
+  static Future<TagSelection?> pick(
+    BuildContext context, {
+    required List<String> tagIds,
+  }) async {
     final catalog = await _catalog(context);
     if (catalog == null || !context.mounted) return null;
     final initial = resolveTagNames(
@@ -123,12 +133,22 @@ abstract final class TagPickerSheet {
     );
     if (result == null || !context.mounted) return null;
     final diff = tagSelectionDiff(tagIds, catalog.byId, result);
-    final ensured = diff.addedNames.isEmpty
+    return TagSelection._(tagIds, diff.retained, diff.addedNames);
+  }
+}
+
+class TagSelection {
+  const TagSelection._(this._original, this._retained, this._added);
+
+  final List<String> _original, _retained, _added;
+
+  Future<List<String>?> resolve(BuildContext context) async {
+    final ensured = _added.isEmpty
         ? <String>[]
         : await ProviderScope.containerOf(
             context,
             listen: false,
-          ).read(tagRepositoryProvider).ensureTags(diff.addedNames);
-    return applyTagSelection(tagIds, diff.retained, ensured);
+          ).read(tagRepositoryProvider).ensureTags(_added);
+    return applyTagSelection(_original, _retained, ensured);
   }
 }

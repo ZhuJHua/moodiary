@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -93,6 +94,42 @@ void main() {
   });
 
   testWidgets(
+    'drop boundary previews without selecting and inserts blocks in order',
+    (tester) async {
+      final controller = MoodiaryEditorController();
+      await tester.pumpWidget(
+        _app(
+          MoodiaryEditor(
+            controller: controller,
+            initialContent: _json([_p('before'), _p('after')]),
+          ),
+        ),
+      );
+      await settleEditor(tester);
+      final editor = _editor(tester).controller;
+      final selection = editor.state.selection;
+      final first = _geometry(tester)
+          .rowRect(1)
+          .shift(tester.getTopLeft(find.byType(ft.TiptapEditor)));
+      final point = first.bottomCenter - const Offset(0, 1);
+      expect(controller.dropBoundary(point), closeTo(first.bottom, 1));
+      expect(editor.state.selection, selection);
+      controller.dropBoundary(point, select: true);
+      await controller.exec(.insertAttachment, {'name': 'test.pdf'});
+      await controller.exec(.insertAudio, {'name': 'test.m4a'});
+      await settleEditor(tester);
+      expect(editor.state.doc.content.map((node) => node.type), [
+        'paragraph',
+        'attachment',
+        'audio',
+        'paragraph',
+        'paragraph',
+      ]);
+      expect(editor.state.doc.child(4).textContent, 'after');
+    },
+  );
+
+  testWidgets(
     'Find shortcut focuses query, preserves diary, Escape restores body selection',
     (tester) async {
       final c = MoodiaryEditorController();
@@ -156,6 +193,52 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
     variant: interactionPlatforms,
+  );
+
+  testWidgets(
+    'EditorFindBar Shift+Enter moves backward and Replace Enter replaces current match',
+    (tester) async {
+      final c = MoodiaryEditorController();
+      await tester.pumpWidget(
+        _app(
+          Column(
+            children: [
+              EditorFindBar(controller: c, editable: true),
+              Expanded(
+                child: MoodiaryEditor(
+                  controller: c,
+                  initialContent: _json([_p('ab ab')]),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await settleEditor(tester);
+      c.openReplace();
+      await tester.pump();
+      final inputs = find.descendant(
+        of: find.byType(EditorFindBar),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(inputs.first, 'ab');
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(c.search.value?.current, 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(c.search.value?.current, 2);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+      expect(c.search.value?.current, 1);
+      await tester.enterText(inputs.at(1), 'cd');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settleEditor(tester);
+      expect(_editor(tester).controller.state.doc.textContent, 'cd ab');
+      await c.flush();
+      await tester.pumpWidget(const SizedBox());
+    },
   );
 
   testWidgets('focus requested before attachment opens the editable body', (
@@ -328,10 +411,13 @@ void main() {
             HtmlClipboardApi.pigeonChannelCodec,
           );
       const imageRead = BasicMessageChannel<Object?>(
-        'dev.flutter.pigeon.moodiary_native.ImageTransferApi.readClipboardImage',
+        'dev.flutter.pigeon.moodiary_native.ImageTransferApi.readClipboardImages',
         ImageTransferApi.pigeonChannelCodec,
       );
-      messenger.setMockDecodedMessageHandler(imageRead, (_) async => [null]);
+      messenger.setMockDecodedMessageHandler(
+        imageRead,
+        (_) async => [<TransferredImage>[]],
+      );
       addTearDown(
         () => messenger.setMockDecodedMessageHandler(imageRead, null),
       );
@@ -500,7 +586,6 @@ void main() {
           ? LogicalKeyboardKey.metaLeft
           : LogicalKeyboardKey.controlLeft;
       await tester.sendKeyDownEvent(modifier);
-      // Modified shortcuts stay with the app and leave the composition alone.
       expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyS), isTrue);
       expect(saves, 1);
       expect(_editor(tester).controller.composing, editing.composing);
@@ -724,7 +809,7 @@ void main() {
   testWidgets('Pigeon clipboard images are saved on paste', (tester) async {
     final messenger = binding.defaultBinaryMessenger;
     const channel = BasicMessageChannel<Object?>(
-      'dev.flutter.pigeon.moodiary_native.ImageTransferApi.readClipboardImage',
+      'dev.flutter.pigeon.moodiary_native.ImageTransferApi.readClipboardImages',
       ImageTransferApi.pigeonChannelCodec,
     );
     final image = TransferredImage(
@@ -732,7 +817,12 @@ void main() {
       mime: 'image/jpeg',
       name: 'photo.jpg',
     );
-    messenger.setMockDecodedMessageHandler(channel, (_) async => [image]);
+    messenger.setMockDecodedMessageHandler(
+      channel,
+      (_) async => [
+        [image, image],
+      ],
+    );
     addTearDown(() => messenger.setMockDecodedMessageHandler(channel, null));
     final controller = MoodiaryEditorController(), saved = <String>[];
     await tester.pumpWidget(
@@ -750,10 +840,10 @@ void main() {
     await settleEditor(tester);
     expect(await _editor(tester).onPasteClipboard!(), true);
     await settleEditor(tester);
-    expect(saved, ['photo.jpg:data:image/jpeg;base64,AQID']);
+    expect(saved, List.filled(2, 'photo.jpg:data:image/jpeg;base64,AQID'));
     expect(
       _editor(tester).controller.state.doc.content.map((n) => n.type),
-      contains('image'),
+      containsAllInOrder(['image', 'image']),
     );
     await controller.flush();
     await tester.pumpWidget(const SizedBox());
@@ -1411,6 +1501,7 @@ void main() {
       await tester.tapAt(
         tester.getTopLeft(find.byType(ft.TiptapEditor)) + rect.center,
       );
+      await tester.pump(kDoubleTapTimeout);
       await settleEditor(tester);
       expect(controller.state.value.node?.type, EditorNodeType.image);
       final before = editor.controller.json;
@@ -1597,7 +1688,6 @@ void main() {
       expect(editor.controller.state.selection, selection);
       expect(_editor(tester).keyboardEnabled, isTrue);
 
-      // Removing the code block or disposing while open restores cleanly.
       await tester.tap(find.text(l10n.editor.content.plainText));
       await tester.pump();
       expect(_editor(tester).keyboardEnabled, isFalse);

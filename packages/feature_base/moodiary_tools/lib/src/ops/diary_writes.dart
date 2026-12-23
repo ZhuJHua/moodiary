@@ -47,7 +47,6 @@ class DiaryOpsException implements Exception {
   String toString() => 'DiaryOpsException($failure)';
 }
 
-/// A partial diary edit; an absent field stays unchanged.
 class DiaryPatch {
   const DiaryPatch({
     this.content,
@@ -104,8 +103,7 @@ class DiaryWrites {
 
   final CategoryRepository categories;
 
-  /// Unknown categories are dropped unless [requireKnownCategory] is set.
-  /// [enforceOwnMedia] rejects media references because a new diary owns none.
+  /// [enforceOwnMedia] rejects media references: a new diary owns none.
   Future<Diary> create({
     required String content,
     DiaryContentFormat format = DiaryContentFormat.markdown,
@@ -140,8 +138,7 @@ class DiaryWrites {
       aspect: null,
     );
     if (time != null) diary = diary.copyWith(time: time);
-    // The body may carry media from the start; the repository stores the four
-    // lists rather than re-deriving them, so they are derived here.
+    // The repository stores the four media lists without deriving them.
     diary = withDerivedMedia(diary);
     await diaries.insertADiary(diary);
     return diary;
@@ -357,8 +354,7 @@ class DiaryWrites {
     }
   }
 
-  /// Every local media `src` [content] references, paths included, so a
-  /// traversal `src` cannot slip past the ownership check.
+  /// Includes paths, so a traversal `src` can't slip past the check.
   static Set<String> _mediaRefs(String content) {
     final document = TiptapContent.parse(content).document;
     final refs = <String>{};
@@ -391,9 +387,7 @@ class DiaryWrites {
       case DiaryContentFormat.plainText:
         content = TiptapContent.wrapPlainText(text);
       case DiaryContentFormat.document:
-        // A document body comes from a JSON aware client, so a malformed shape
-        // is the caller's mistake, not an empty diary; normalize it the same
-        // way the repository does so the stored row is canonical.
+        // A malformed shape is the caller's mistake, not an empty diary.
         final parsed = TiptapContent.parse(text);
         if (!parsed.isDoc) {
           throw const DiaryOpsException(DiaryOpsFailure.invalidDocument);

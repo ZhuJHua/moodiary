@@ -8,7 +8,6 @@ import 'package:moodiary_tools/moodiary_tools.dart';
 
 import '../support.dart';
 
-/// A Tiptap document holding one image node named [name].
 String imageDoc(String name) => jsonEncode(
   TiptapContent.newDoc([
     {
@@ -280,8 +279,7 @@ void main() {
       );
 
       expect(created.imageName, ['image-1.png']);
-      // Reading the row back assembles the media lists from diary_media, so an
-      // empty list here means the new row was never indexed for the library.
+      // An empty list means the row was never indexed for the library.
       final stored = (await diaries.getDiaryByBusinessId(created.id))!;
       expect(stored.imageName, ['image-1.png']);
     });

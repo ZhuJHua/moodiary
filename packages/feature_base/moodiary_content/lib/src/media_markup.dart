@@ -71,13 +71,14 @@ final class TextRun extends MarkupRun {
 }
 
 final class MediaRun extends MarkupRun {
-  // null 是这个版本还不认识的类型
+  // null is a kind this version does not know.
   final MediaKind? kind;
 
   const MediaRun(this.kind, super.text);
 }
 
-// 名称写成「U+FDD1 起按 MediaKind 排的开始符 + 名称 + U+FDD0」；U+FDD0–FDEF 是非字符，用户文字里的一律剔掉
+// A name is stored as opener (U+FDD1 + kind index) + name + U+FDD0. These
+// noncharacters are stripped from user text.
 abstract final class MediaMarkup {
   static const int _close = 0xFDD0;
   static const int _firstOpen = 0xFDD1;
@@ -88,7 +89,7 @@ abstract final class MediaMarkup {
 
   static final RegExp _reserved = RegExp('[\uFDD0-\uFDEF]');
   static final RegExp _lineBreaks = RegExp(r'\s*[\r\n]+\s*');
-  // 保留名称两端的空白规则：U+0085 不算要剔除的空白，所以不用 String.trim()
+  // String.trim() would also strip U+0085.
   static final RegExp _edgeSpace = RegExp(r'^\s+|\s+$');
 
   static String open(MediaKind kind) =>

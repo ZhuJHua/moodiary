@@ -20,7 +20,7 @@ class _BareDatabase extends GeneratedDatabase {
 
 void main() {
   test('vec0 在后台 isolate 连接（含 readPool 读连接）上可用', () async {
-    // sqlite3_auto_extension 是进程级 C 状态：注册一次覆盖所有连接，必须先于任何连接打开
+    // Process-wide: register once, before any connection opens.
     loadSqliteVec();
 
     final dir = await Directory.systemTemp.createTemp('vec_bg_test');

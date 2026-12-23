@@ -3,45 +3,24 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 
-const _legalese =
-    'Moodiary is free software licensed under the GNU Affero General Public '
-    'License v3.0. The licenses below cover the Dart, Rust and JavaScript '
-    'packages it is built on.';
+import 'license_catalog.dart';
 
-class LicenseListPage extends StatefulWidget {
-  const LicenseListPage({super.key, required this.version});
+class MobileLicenseListPage extends StatefulWidget {
+  const MobileLicenseListPage({super.key, required this.version});
 
-  factory LicenseListPage.fromRoute(GoRouterState state) =>
-      LicenseListPage(version: state.params['version'] as String? ?? '...');
+  factory MobileLicenseListPage.fromRoute(GoRouterState state) =>
+      MobileLicenseListPage(
+        version: state.params['version'] as String? ?? '...',
+      );
 
   final String version;
 
   @override
-  State<LicenseListPage> createState() => _LicenseListPageState();
+  State<MobileLicenseListPage> createState() => _MobileLicenseListPageState();
 }
 
-class _LicenseCatalog {
-  final entries = <String, List<LicenseEntry>>{};
-  late final packages = entries.keys.toList()
-    ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-  bool failed = false;
-
-  static Future<_LicenseCatalog> load() async {
-    final catalog = _LicenseCatalog();
-    final stream = LicenseRegistry.licenses.handleError((Object error) {
-      catalog.failed = true;
-    });
-    await for (final entry in stream) {
-      for (final package in entry.packages.toSet()) {
-        (catalog.entries[package] ??= []).add(entry);
-      }
-    }
-    return catalog;
-  }
-}
-
-class _LicenseListPageState extends State<LicenseListPage> {
-  late final _licenses = _LicenseCatalog.load();
+class _MobileLicenseListPageState extends State<MobileLicenseListPage> {
+  late final _licenses = LicenseCatalog.load();
 
   void _open(String package, List<LicenseEntry> entries) =>
       Navigator.of(context).push(
@@ -66,7 +45,7 @@ class _LicenseListPageState extends State<LicenseListPage> {
                     const MoodiaryLogo(size: 64),
                     Text(context.l10n.common.appName),
                     Text(widget.version),
-                    const Text(_legalese),
+                    Text(context.l10n.app.licenseIntro),
                   ],
                 ),
               ),
@@ -88,6 +67,7 @@ class _LicenseListPageState extends State<LicenseListPage> {
                   final name = data.packages[index];
                   return MListTile(
                     title: name,
+                    trailing: const Icon(LucideIcons.chevronRight),
                     onTap: () => _open(name, data.entries[name]!),
                   );
                 },
@@ -117,29 +97,6 @@ class _LicenseDetailPage extends StatelessWidget {
   );
 }
 
-List<List<LicenseParagraph>> _parseTexts(List<String> texts) => [
-  for (final text in texts)
-    LicenseEntryWithLineBreaks(const [], text).paragraphs.toList(),
-];
-
-Future<List<LicenseParagraph>> _paragraphs(List<LicenseEntry> entries) async {
-  bool raw(LicenseEntry entry) =>
-      entry.runtimeType == LicenseEntryWithLineBreaks;
-  final texts = [
-    for (final entry in entries)
-      if (raw(entry)) (entry as LicenseEntryWithLineBreaks).text,
-  ];
-  final parsed =
-      (texts.isEmpty
-              ? const <List<LicenseParagraph>>[]
-              : await compute(_parseTexts, texts))
-          .iterator;
-  return [
-    for (final entry in entries)
-      ...raw(entry) && parsed.moveNext() ? parsed.current : entry.paragraphs,
-  ];
-}
-
 class _LicenseText extends StatefulWidget {
   const _LicenseText({required this.entries});
   final List<LicenseEntry> entries;
@@ -149,7 +106,7 @@ class _LicenseText extends StatefulWidget {
 }
 
 class _LicenseTextState extends State<_LicenseText> {
-  late final _content = _paragraphs(widget.entries);
+  late final _content = licenseParagraphs(widget.entries);
   final _scroll = ScrollController();
   final _focus = FocusNode();
 
