@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Moodiary is a Flutter + Rust diary app. Shared packages under `packages/` form four dependency layers, consumed by **`mobile/`** (Android + iOS, pub name `moodiary_mobile`). The root `pubspec.yaml` coordinates the pub workspace and Melos; it contains no app code.
+Moodiary is a Flutter + Rust diary app. Shared packages under `packages/` form four dependency layers, consumed by `mobile/` (Android + iOS, `moodiary_mobile`) and `desktop/` (macOS, `moodiary_desktop`). The root `pubspec.yaml` coordinates the pub workspace and Melos; it contains no app code.
 
 ## Tech Stack
 
@@ -25,11 +25,15 @@ fvm dart tool/task.dart build-ios
 fvm dart tool/task.dart build-apk -- --flavor alpha --release
 # Extra flutter flags go after --:  fvm dart tool/task.dart run -- --release
 
+# Desktop (on the target OS)
+fvm dart tool/task.dart run-desktop
+fvm dart tool/task.dart build-macos
+
 # Code Gen
 fvm dart tool/task.dart build-runner   # whole workspace
 fvm dart tool/task.dart gen-rust       # regenerate Rust FFI bindings after touching rust/src/api
 fvm dart tool/task.dart i18n           # slang codegen after editing i18n/flutter
-fvm dart tool/task.dart pigeon         # pigeon bindings after editing moodiary_native / mhaptics pigeons/*.dart
+fvm dart tool/task.dart pigeon         # pigeon bindings after editing desktop / moodiary_native / mhaptics pigeons/*.dart
 fvm dart tool/task.dart migrations     # drift schema snapshot + step-by-step migration codegen, after bumping schemaVersion
 fvm dart tool/task.dart gen            # gen-rust + i18n + pigeon
 
@@ -37,11 +41,12 @@ fvm dart tool/task.dart gen            # gen-rust + i18n + pigeon
 fvm dart tool/task.dart analyze        # generated-binding checks + layer checks + dart format check (tracked files) + flutter analyze (whole repo; --diff=<ref> limits format and analyze to affected packages, as test does)
 fvm dart tool/task.dart test           # affected packages only: changed vs --diff=<ref> (default: the merge-base with origin/develop, plus uncommitted/untracked; commit ranges like HEAD^1..HEAD inspect committed diffs only) plus transitive dependents; files under a package's rust/ crate don't count; root config/tool/i18n changes or --all run everything
 fvm dart tool/task.dart test-mobile    # mobile/ only
+fvm dart tool/task.dart test-desktop   # desktop/ only
 for d in packages/foundation/*/rust; do (cd "$d" && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test); done
 
 # Release (run on develop, clean tree, in sync with origin)
 fvm dart tool/release.dart --bump patch     # prepare release/X.Y.Z PR (or explicit X.Y.Z)
-fvm dart tool/release.dart publish          # verify & publish Android draft release (creates tag vX.Y.Z)
+fvm dart tool/release.dart publish          # verify & publish the Android/macOS draft release (creates tag vX.Y.Z)
 fvm dart tool/release.dart ios-beta         # optional iOS-only TestFlight rebuild (--ref ios-fix/X.Y.Z)
 fvm dart tool/release.dart ios-submit <N>   # submit TestFlight build N to App Store (--ref ios-fix/X.Y.Z)
 ```
@@ -55,17 +60,39 @@ For full verification, use `test --all` alongside the analysis and Rust commands
 
 **Melos**: `melos bootstrap` (`fvm dart run melos bs`) syncs shared dependencies and SDK constraints from `melos.command.bootstrap` in the root `pubspec.yaml`, runs `pub get`, and regenerates IDE module files; it runs no codegen. `melos list` / `melos run <script> --category <layer>` filter by layer.
 
-**Release**: `tool/release.dart` bumps `mobile/pubspec.yaml`, prepends a git-cliff section to `CHANGELOG.md` for review, and opens the `chore(release): X.Y.Z` PR (refusing to overlap an open `release/*` PR or unpublished draft). Merging the PR into `develop` fires `publish-release.yml`, which calls `android-release.yml` (`publish_draft: true`) and `ios-release.yml` in parallel on `merge_commit_sha`. `android-release.yml` resolves the full commit SHA, verifies NDK / SQLite / signing invariants, and creates a **draft** release (`updateOnlyUnreleased: true`, `artifactErrorsFailBuild: true`) — no tag yet; manual `workflow_dispatch` is build-only. Publishing the draft (GitHub UI or `dart tool/release.dart publish [X.Y.Z]`) creates tag `vX.Y.Z` atomically at `merge_commit_sha` (so the tag and APK always match for F-Droid reproducible builds) and triggers `telegram-bot.yml`. Changelog generation never runs in CI. iOS releases independently: after testing TestFlight, run `dart tool/release.dart ios-submit <build_number>` (or `ios-submit.yml`; the `app-store` environment gates review submission). If App Store rejects a build after Android/F-Droid has moved on, branch `ios-fix/X.Y.Z` from `vX.Y.Z` (or the release merge SHA), push the fix, and run `dart tool/release.dart ios-beta --ref ios-fix/X.Y.Z` and `ios-submit <N> --ref ios-fix/X.Y.Z` without touching Android, tags, or F-Droid (then cherry-pick the fix back to `develop`). iOS requires repository secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (base64 .p8), `IOS_DIST_CERT_P12` (base64 .p12) and `IOS_DIST_CERT_PASSWORD`; the two fastlane `release_notes.txt` hold a generic bug-fix line, so list new features or significant changes there before submitting (App Review 2.3.12) and restore it afterwards (submit the first version by hand with `skip_metadata`). To keep a PR out of the changelog, put `Changelog: skip` in the squashed commit body or use a skipped scope (`chore(deps|readme|pr|pull)`); `chore(release)` skips the release commit itself.
-
 Keep dependency versions pinned; match shared native pins across packages.
+
+### Release
+
+- **Prepare**: `tool/release.dart` bumps both app versions, prepends a git-cliff section to `CHANGELOG.md` for review and opens the `chore(release): X.Y.Z` PR. Changelog generation never runs in CI.
+- **Build**: merging that PR fires `publish-release.yml`, which runs `android-release.yml`, `ios-release.yml` and `macos-release.yml` on `merge_commit_sha`.
+- **Draft**: published releases are immutable, so `create-draft` creates the untagged draft only after both the Android and macOS builds succeed. If one fails, re-run the failed jobs.
+- **Publish**: publishing the draft creates tag `vX.Y.Z` at `merge_commit_sha`, so the tag and APK match for F-Droid reproducible builds, and triggers `telegram-bot.yml`.
+- **iOS** releases independently: test TestFlight, then `ios-submit <build_number>`. The two fastlane `release_notes.txt` hold a generic bug-fix line; list significant changes there before submitting (App Review 2.3.12) and restore it afterwards. Submit the first version by hand with `skip_metadata`.
+- **iOS fix** after a rejection: branch `ios-fix/X.Y.Z` from `vX.Y.Z`, push the fix, run `ios-beta` and `ios-submit <N>` with `--ref ios-fix/X.Y.Z`, then cherry-pick it to `develop`.
+- **macOS**: `desktop/fastlane` exports one universal archive twice: a notarized Developer ID DMG (window layout in `desktop/macos/dmg`) and a signed Mac App Store package kept as a workflow artifact. Local builds keep the development signing in `AppInfo.xcconfig`.
+- **Secrets**: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `IOS_DIST_CERT_P12`, `DEVELOPER_ID_CERT_P12`, `MAC_INSTALLER_CERT_P12` and the three `_PASSWORD`s; keys and certificates are base64.
+- **Changelog**: `Changelog: skip` in the squashed commit body, or the scopes `chore(deps|readme|pr|pull)`, keep a PR out of it.
+
+### Comments and docs
+
+- Comment only what the code cannot say (a platform quirk, an ordering requirement, a contract with another file), in one line where possible.
+- Describe current behavior, not history: git and `CHANGELOG.md` hold that.
+- Write in English, except localized READMEs and issue templates.
 
 ## Architecture
 
 ### Layout notes
 
-Package roles are each pubspec's `description`; layer = directory. `i18n/flutter` (slang) holds app translations. `moodiary_ml` is the sole owner of `flutter_onnxruntime`. `moodiary_native` is the home for our app-level Kotlin / Swift code (and `mhaptics` in `foundation` is `mui`'s dedicated tactile plugin, owned exclusively by `mui`): every Flutter-to-native call is a pigeon API there, never an ad-hoc MethodChannel or code in `mobile/android` / `mobile/ios`. One pigeon file per feature, generating only the platforms it needs, all into one Kotlin package and one Swift module; each platform's error class comes from the first file that targets it (in `moodiary_native`, Kotlin and Swift: `html_clipboard.dart`), and every later file sets `includeErrorClass: false` for that platform.
+Package roles are each pubspec's `description`; layer = directory. `i18n/flutter` (slang) holds app translations. `moodiary_ml` is the sole owner of `flutter_onnxruntime`. Window-level Pigeon bridges that depend on `NSWindow`, `AppDelegate` or the application lifecycle belong in `desktop/` (`pigeons/window_events.dart` and `macos/Runner`). All other app-level Flutter-to-native calls use Pigeon APIs in `moodiary_native` (clipboard, location, reminder notifications and permission, file staging, keyboard height, background keep-alive). Avoid ad-hoc MethodChannels and native feature code in app runners. `sharedDarwinSource: true` shares Swift sources between iOS and macOS. The `mhaptics` plugin in `foundation` belongs exclusively to `mui`. One pigeon file per feature, generating only the platforms it needs, all into one Kotlin package and one Swift module; each platform's error class comes from the first file that targets it (in `moodiary_native`, Kotlin and Swift: `html_clipboard.dart`), and every later file sets `includeErrorClass: false` for that platform.
 
 Paths are relative to the repository root unless stated otherwise.
+
+[Desktop](desktop/AGENTS.md) targets macOS 14+. Keep only window chrome, macOS menu bar / shortcuts, exit barrier and multi-pane workspace composition in `desktop/`; non-window desktop feature pages live in their owning `packages/` packages. Both apps share file delivery and native file dialogs (`moodiary_files`), clipboard/location/notifications/file staging (`moodiary_native`), HEIF converter and video player adapter.
+
+Share logic in context-free controllers and providers, and share components that suit both platforms. Share a screen only when both versions are identical. Otherwise use independent `MobileXxxPage` and `DesktopXxxPage` libraries (`mobile_xxx_page.dart` and `desktop_xxx_page.dart`). Keep each screen's UI local. Avoid cross-platform screen inheritance, `part` links, builder injection and platform switches.
+
+In shared packages, folders under `presentation/` name features (`calendar/`, `search/`, `workspace/`), never platforms, so both versions of a screen sit side by side. Screens and panels built for one platform carry `mobile_` / `desktop_` in the file name and `Mobile` / `Desktop` in the class name. No prefix means platform-neutral: shared by both apps, or a small widget, controller or data type that either could use. `tool/check_layers.dart` enforces this.
 
 ### Layer Dependencies
 
@@ -96,7 +123,7 @@ Routes carry no path or query parameters, because the app never targets the web.
 
 ### DI and state: Riverpod 3 (details in [mobile/AGENTS.md](mobile/AGENTS.md))
 
-- Use generated `@riverpod` / `@Riverpod` providers for DI and state. `mobile/lib/main.dart` mounts one `ProviderScope(retry: (_, _) => null, overrides: buildMobilePortOverrides())`. After changing provider definitions run `fvm dart tool/task.dart build-runner` and commit the generated files.
+- Use generated `@riverpod` / `@Riverpod` providers for DI and state. Each app’s `lib/main.dart` mounts one `ProviderScope` with `retry: (_, _) => null` and its port overrides. After changing provider definitions run `fvm dart tool/task.dart build-runner` and commit the generated files.
 - Process-level facades such as `AppLogger`, `PlatformService`, `KVStore` / `SecureKVStore`, `Fast*Runtime` and `LegacyDatabaseGuard` remain outside Riverpod.
 - Shared packages declare unimplemented keepAlive ports: `startupContributionsProvider`, `filePickerProvider`, `heifDecoderProvider`, `notificationPermissionProvider`, `diaryShareHandlerProvider`, `videoPlayerPortFactoryProvider`, `videoSurfaceBuilderProvider` and `videoAmbientPortFactoryProvider`. Bind them in each app’s `lib/app/di/overrides.dart` and verify them in `test/app/di/port_overrides_test.dart`.
 - `tool/check_layers.dart` forbids manual `ProviderContainer` / `UncontrolledProviderScope` construction in production `lib/`.
@@ -118,6 +145,7 @@ Routes carry no path or query parameters, because the app never targets the web.
 - Density mode is the app's fixed component style (mobile touch, desktop pointer); every component still takes touch, mouse and keyboard, and live input only changes feedback (axes in [mui/AGENTS.md](packages/foundation/mui/AGENTS.md)).
 - Tactile feedback goes through `MHaptics` (controlled by `MuiApp.hapticsEnabled` / `MHapticsScope`, backed by `mhaptics` Android LRA / iOS Taptic Engine by default with a pluggable `MHapticsDriver`, silent on desktop and mouse input) instead of calling `HapticFeedback` directly.
 - Use `MField` for text input and search, with `errorText` for validation. The six-cell LAN PIN owns its hidden editor. Limit read-only selection to assistant messages, with one `MSelectionArea` per selectable message.
+- Give each setting row a single action. Put options that depend on another row under it with `MListSubgroup`, and leave them out while that row is off or not configured.
 - Use `MSheet` for forms and multi-field flows, `MSelect` / `MListTile.select` for single-choice values, `MMenu` (with `MMenuHeader` / `MMenu.showBuilder` for grouped live selection) for anchored actions and value menus, `MAlert` for confirmations (at most 2 actions), `MPopover` for anchored custom panels, and `MTooltip` for control hints. Value selection menus (`MSelect`, `MListTile.select`, filter/sort/view menus) are text-only with a trailing `accentText` check mark (`MSelectOption` carries no `icon`); command/action `MMenu`s may use semantic verb icons consistently across a group, never decorative or repeated icons. Use `toast` (mounted via `MToastHost`) for passive feedback and `MSnackbar` for actionable/undoable feedback. Build route pages with `MPage` and imperative routes with `MPageRoute`.
 - Business UI reads semantic tokens from `MuiColors`. `MuiAccent` offers only the 26 Radix presets, defaults to `gray`, and determines the paired gray scale. Raw Radix steps stay inside mui's theme engine and come from the official Radix 12-step tables. Accent and status solid fills and their contrast foregrounds use those values as-is. The high-contrast theme strengthens text and boundaries.
 - Use `background` for pages, `fillSubtle` for low surfaces, `fillTint` for faint neutral tints, and `fill`/`fillHover`/`fillPressed` for gray controls at rest, on hover and on press. Use `selected`/`onSelected` for neutral selection such as navigation, and `thumb` for the segmented control thumb. Use `raised` for floating surfaces, `divider` for separators, and `border`/`borderHover` for control and surface outlines. Use `textMuted` for secondary text and icons, and `text` at `states.disabledOpacity` for disabled content.

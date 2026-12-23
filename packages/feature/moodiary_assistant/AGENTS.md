@@ -2,6 +2,11 @@
 
 Dart owns prompts, retrieval, memory and permissions; Rust/rig adapts provider protocols and executes the tool loop. Keep rig dependencies pinned rather than tracking `main`.
 
+## Screens and sessions
+
+- Share message widgets and application logic between the mobile and desktop pages. Keep navigation, dialogs, focus and scroll controllers in the owning screen.
+- Each open chat owns an `AssistantConversationController` and its `AssistantModelSelection`. Replace the controller on desktop session changes. Deliver token updates through `AssistantChatController.streaming` so only the active reply rebuilds.
+
 ## Prompts and memory
 
 - Keep `buildStableSystemPrompt` deterministic for identical inputs, including the permission mode; its bytes form the provider cache prefix. Preserve guardrails above user notes.
