@@ -1,0 +1,218 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::{Mutex, PoisonError, mpsc};
+use std::thread;
+
+use tokio::sync::oneshot;
+use tokio_util::sync::CancellationToken;
+
+use crate::api::llama::{LlamaError, LlamaErrorKind};
+use crate::log;
+use crate::session::{self, Session};
+
+pub type Result<T> = std::result::Result<T, LlamaError>;
+type Job = Box<dyn FnOnce(&mut Session<'_>) + Send>;
+
+pub fn error(kind: LlamaErrorKind, message: impl Into<String>) -> LlamaError {
+    LlamaError {
+        kind,
+        message: message.into(),
+    }
+}
+
+/// Set by the caller of one request or by closing the whole model.
+#[derive(Clone)]
+pub struct Cancel {
+    request: CancellationToken,
+    closing: CancellationToken,
+}
+
+impl Cancel {
+    #[cfg(test)]
+    pub fn for_test(request: CancellationToken) -> Self {
+        Self {
+            closing: CancellationToken::new(),
+            request,
+        }
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.request.is_cancelled() || self.closing.is_cancelled()
+    }
+
+    pub fn check(&self) -> Result<()> {
+        if self.is_cancelled() {
+            return Err(error(LlamaErrorKind::Cancelled, "Request cancelled"));
+        }
+        Ok(())
+    }
+
+    async fn cancelled(&self) {
+        tokio::select! {
+            () = self.request.cancelled() => {}
+            () = self.closing.cancelled() => {}
+        }
+    }
+}
+
+pub struct Worker {
+    jobs: Mutex<Option<mpsc::Sender<Job>>>,
+    closing: CancellationToken,
+    stopped: CancellationToken,
+}
+
+impl Worker {
+    /// `progress` returns false to stop loading.
+    pub async fn open(
+        path: String,
+        draft_path: Option<String>,
+        context_length: u32,
+        cancel: CancellationToken,
+        progress: impl FnMut(f32) -> bool + Send + 'static,
+    ) -> Result<Worker> {
+        let (jobs, queue) = mpsc::channel();
+        let (ready, opened) = oneshot::channel();
+        let worker = Worker {
+            jobs: Mutex::new(Some(jobs)),
+            closing: CancellationToken::new(),
+            stopped: CancellationToken::new(),
+        };
+        let cancel = Cancel {
+            request: cancel,
+            closing: worker.closing.clone(),
+        };
+        let stopped = worker.stopped.clone().drop_guard();
+        thread::Builder::new()
+            .name("fast_llama".into())
+            .spawn(move || {
+                let _stopped = stopped;
+                log::capture(|| {
+                    serve(
+                        &path,
+                        draft_path.as_deref(),
+                        context_length,
+                        &cancel,
+                        progress,
+                        ready,
+                        &queue,
+                    )
+                });
+            })
+            .map_err(|e| error(LlamaErrorKind::Native, e.to_string()))?;
+        opened.await.unwrap_or_else(|_| Err(disposed()))?;
+        Ok(worker)
+    }
+
+    /// Cancelling returns at once, even while an earlier job runs.
+    pub async fn run<T: Send + 'static>(
+        &self,
+        request: &CancellationToken,
+        job: impl FnOnce(&mut Session<'_>, &Cancel) -> Result<T> + Send + 'static,
+    ) -> Result<T> {
+        let cancel = Cancel {
+            request: request.clone(),
+            closing: self.closing.clone(),
+        };
+        let (reply, result) = oneshot::channel();
+        let running = cancel.clone();
+        self.send(Box::new(move |session| {
+            log::clear();
+            let _ = reply.send(running.check().and_then(|()| job(session, &running)));
+        }))?;
+        tokio::select! {
+            biased;
+            result = result => result.unwrap_or_else(|_| Err(disposed())),
+            () = cancel.cancelled() => {
+                cancel.check()?;
+                Err(disposed())
+            }
+        }
+    }
+
+    fn send(&self, job: Job) -> Result<()> {
+        let jobs = self.jobs.lock().unwrap_or_else(PoisonError::into_inner);
+        let jobs = jobs.as_ref().ok_or_else(disposed)?;
+        jobs.send(job).map_err(|_| disposed())
+    }
+
+    pub async fn close(&self) {
+        self.stop();
+        self.stopped.cancelled().await;
+    }
+
+    fn stop(&self) {
+        self.closing.cancel();
+        self.jobs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+    }
+}
+
+impl Drop for Worker {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+fn disposed() -> LlamaError {
+    error(LlamaErrorKind::Disposed, "Model closed")
+}
+
+fn serve(
+    path: &str,
+    draft_path: Option<&str>,
+    context_length: u32,
+    cancel: &Cancel,
+    progress: impl FnMut(f32) -> bool + 'static,
+    ready: oneshot::Sender<Result<()>>,
+    queue: &mpsc::Receiver<Job>,
+) {
+    if let Some(dpath) = draft_path
+        && let Err(e) = session::check_files(dpath)
+    {
+        let _ = ready.send(Err(e));
+        return;
+    }
+    let progress = Rc::new(RefCell::new(progress));
+    let scale = if draft_path.is_some() { 0.9 } else { 1.0 };
+    let target_progress = Rc::clone(&progress);
+    let model = match session::load(path, cancel, move |v| {
+        (target_progress.borrow_mut())(v * scale)
+    }) {
+        Ok(model) => model,
+        Err(e) => {
+            let _ = ready.send(Err(e));
+            return;
+        }
+    };
+    let draft = match draft_path {
+        Some(dpath) => {
+            match session::load(dpath, cancel, move |v| {
+                (progress.borrow_mut())(0.9 + v * 0.1)
+            }) {
+                Ok(draft) => Some(draft),
+                Err(e) => {
+                    drop(model);
+                    let _ = ready.send(Err(e));
+                    return;
+                }
+            }
+        }
+        None => None,
+    };
+    let failure = match Session::new(&model, draft.as_ref(), context_length, cancel) {
+        Ok(mut session) => {
+            let _ = ready.send(Ok(()));
+            while let Ok(job) = queue.recv() {
+                job(&mut session);
+            }
+            return;
+        }
+        Err(e) => e,
+    };
+    // The caller may load another model as soon as it hears of the failure.
+    drop(draft);
+    drop(model);
+    let _ = ready.send(Err(failure));
+}

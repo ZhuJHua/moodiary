@@ -1,0 +1,569 @@
+{
+  "qwen35": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "content": "  You are a diary assistant.  "
+        },
+        {
+          "role": "user",
+          "content": "  搜索：西湖 🛶\n"
+        },
+        {
+          "role": "assistant",
+          "content": " 好的 ",
+          "reasoning_content": " 先查找。 "
+        },
+        {
+          "role": "user",
+          "content": "why?"
+        },
+        {
+          "role": "assistant",
+          "content": " 好的 ",
+          "reasoning_content": " 先查找。 "
+        }
+      ],
+      "tools": [],
+      "enable_thinking": false,
+      "expected": "<|im_start|>system\nYou are a diary assistant.<|im_end|>\n<|im_start|>user\n搜索：西湖 🛶<|im_end|>\n<|im_start|>assistant\n好的<|im_end|>\n<|im_start|>user\nwhy?<|im_end|>\n<|im_start|>assistant\n<think>\n先查找。\n</think>\n\n好的<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "content": "  You are a diary assistant.  "
+        },
+        {
+          "role": "user",
+          "content": "  搜索：西湖 🛶\n"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "name": "search",
+              "arguments": {
+                "q": "西湖\n杭州",
+                "tags": [
+                  "1",
+                  "游记"
+                ],
+                "count": 3,
+                "nested": {
+                  "a": false,
+                  "b": null
+                }
+              }
+            },
+            {
+              "name": "stats",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": " 34 "
+        },
+        {
+          "role": "tool",
+          "content": " 春天 "
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search",
+            "description": "找 \"日记\" <&>",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "q"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "stats",
+            "parameters": {
+              "type": "object"
+            }
+          }
+        }
+      ],
+      "enable_thinking": false,
+      "expected": "<|im_start|>system\n# Tools\n\nYou have access to the following functions:\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"search\", \"description\": \"找 \\\"日记\\\" <&>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"q\": {\"type\": \"string\"}}, \"required\": [\"q\"]}}}\n{\"type\": \"function\", \"function\": {\"name\": \"stats\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nIf you choose to call a function ONLY reply in the following format with NO suffix:\n\n<tool_call>\n<function=example_function_name>\n<parameter=example_parameter_1>\nvalue_1\n</parameter>\n<parameter=example_parameter_2>\nThis is the value for the second parameter\nthat can span\nmultiple lines\n</parameter>\n</function>\n</tool_call>\n\n<IMPORTANT>\nReminder:\n- Function calls MUST follow the specified format: an inner <function=...></function> block must be nested within <tool_call></tool_call> XML tags\n- Required parameters MUST be specified\n- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\n</IMPORTANT>\n\nYou are a diary assistant.<|im_end|>\n<|im_start|>user\n搜索：西湖 🛶<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n<tool_call>\n<function=search>\n<parameter=q>\n西湖\n杭州\n</parameter>\n<parameter=tags>\n[\"1\", \"游记\"]\n</parameter>\n<parameter=count>\n3\n</parameter>\n<parameter=nested>\n{\"a\": false, \"b\": null}\n</parameter>\n</function>\n</tool_call>\n<tool_call>\n<function=stats>\n</function>\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n34\n</tool_response>\n<tool_response>\n春天\n</tool_response><|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    },
+    {
+      "messages": [
+        {
+          "role": "user",
+          "content": "  搜索：西湖 🛶\n"
+        },
+        {
+          "role": "assistant",
+          "content": "calling",
+          "reasoning_content": "ok",
+          "tool_calls": [
+            {
+              "name": "search",
+              "arguments": {
+                "q": "西湖\n杭州",
+                "tags": [
+                  "1",
+                  "游记"
+                ],
+                "count": 3,
+                "nested": {
+                  "a": false,
+                  "b": null
+                }
+              }
+            },
+            {
+              "name": "stats",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": " 34 "
+        },
+        {
+          "role": "tool",
+          "content": " 春天 "
+        },
+        {
+          "role": "assistant",
+          "content": " 好的 ",
+          "reasoning_content": " 先查找。 "
+        },
+        {
+          "role": "user",
+          "content": "  搜索：西湖 🛶\n"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search",
+            "description": "找 \"日记\" <&>",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "q"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "stats",
+            "parameters": {
+              "type": "object"
+            }
+          }
+        }
+      ],
+      "enable_thinking": true,
+      "expected": "<|im_start|>system\n# Tools\n\nYou have access to the following functions:\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"search\", \"description\": \"找 \\\"日记\\\" <&>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"q\": {\"type\": \"string\"}}, \"required\": [\"q\"]}}}\n{\"type\": \"function\", \"function\": {\"name\": \"stats\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nIf you choose to call a function ONLY reply in the following format with NO suffix:\n\n<tool_call>\n<function=example_function_name>\n<parameter=example_parameter_1>\nvalue_1\n</parameter>\n<parameter=example_parameter_2>\nThis is the value for the second parameter\nthat can span\nmultiple lines\n</parameter>\n</function>\n</tool_call>\n\n<IMPORTANT>\nReminder:\n- Function calls MUST follow the specified format: an inner <function=...></function> block must be nested within <tool_call></tool_call> XML tags\n- Required parameters MUST be specified\n- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\n</IMPORTANT><|im_end|>\n<|im_start|>user\n搜索：西湖 🛶<|im_end|>\n<|im_start|>assistant\ncalling\n\n<tool_call>\n<function=search>\n<parameter=q>\n西湖\n杭州\n</parameter>\n<parameter=tags>\n[\"1\", \"游记\"]\n</parameter>\n<parameter=count>\n3\n</parameter>\n<parameter=nested>\n{\"a\": false, \"b\": null}\n</parameter>\n</function>\n</tool_call>\n<tool_call>\n<function=stats>\n</function>\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n34\n</tool_response>\n<tool_response>\n春天\n</tool_response><|im_end|>\n<|im_start|>assistant\n好的<|im_end|>\n<|im_start|>user\n搜索：西湖 🛶<|im_end|>\n<|im_start|>assistant\n<think>\n"
+    }
+  ],
+  "qwen38": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "content": "  You are a diary assistant.  "
+        },
+        {
+          "role": "user",
+          "content": "  搜索：西湖 🛶\n"
+        },
+        {
+          "role": "assistant",
+          "content": " 好的 ",
+          "reasoning_content": " 先查找。 "
+        },
+        {
+          "role": "user",
+          "content": "why?"
+        },
+        {
+          "role": "assistant",
+          "content": " 好的 ",
+          "reasoning_content": " 先查找。 "
+        }
+      ],
+      "tools": [],
+      "enable_thinking": false,
+      "expected": "<|im_start|>system\nYou are a diary assistant.<|im_end|>\n<|im_start|>user\n搜索：西湖 🛶<|im_end|>\n<|im_start|>assistant\n<think>\n先查找。\n</think>\n\n好的<|im_end|>\n<|im_start|>user\nwhy?<|im_end|>\n<|im_start|>assistant\n<think>\n先查找。\n</think>\n\n好的<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "content": "  You are a diary assistant.  "
+        },
+        {
+          "role": "user",
+          "content": "  搜索：西湖 🛶\n"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "name": "search",
+              "arguments": {
+                "q": "西湖\n杭州",
+                "tags": [
+                  "1",
+                  "游记"
+                ],
+                "count": 3,
+                "nested": {
+                  "a": false,
+                  "b": null
+                }
+              }
+            },
+            {
+              "name": "stats",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": " 34 "
+        },
+        {
+          "role": "tool",
+          "content": " 春天 "
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search",
+            "description": "找 \"日记\" <&>",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "q"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "stats",
+            "parameters": {
+              "type": "object"
+            }
+          }
+        }
+      ],
+      "enable_thinking": false,
+      "expected": "<|im_start|>system\n# Tools\n\nYou have access to the following functions:\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"search\", \"description\": \"找 \\\"日记\\\" <&>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"q\": {\"type\": \"string\"}}, \"required\": [\"q\"]}}}\n{\"type\": \"function\", \"function\": {\"name\": \"stats\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nIf you choose to call a function ONLY reply in the following format with NO suffix:\n\n<tool_call>\n<function=example_function_name>\n<parameter=example_parameter_1>\nvalue_1\n</parameter>\n<parameter=example_parameter_2>\nThis is the value for the second parameter\nthat can span\nmultiple lines\n</parameter>\n</function>\n</tool_call>\n\n<IMPORTANT>\nReminder:\n- Function calls MUST follow the specified format: an inner <function=...></function> block must be nested within <tool_call></tool_call> XML tags\n- Required parameters MUST be specified\n- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\n</IMPORTANT>\n\nYou are a diary assistant.<|im_end|>\n<|im_start|>user\n搜索：西湖 🛶<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n<tool_call>\n<function=search>\n<parameter=q>\n西湖\n杭州\n</parameter>\n<parameter=tags>\n[\"1\", \"游记\"]\n</parameter>\n<parameter=count>\n3\n</parameter>\n<parameter=nested>\n{\"a\": false, \"b\": null}\n</parameter>\n</function>\n</tool_call>\n<tool_call>\n<function=stats>\n</function>\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n34\n</tool_response>\n<tool_response>\n春天\n</tool_response><|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    },
+    {
+      "messages": [
+        {
+          "role": "user",
+          "content": "  搜索：西湖 🛶\n"
+        },
+        {
+          "role": "assistant",
+          "content": "calling",
+          "reasoning_content": "ok",
+          "tool_calls": [
+            {
+              "name": "search",
+              "arguments": {
+                "q": "西湖\n杭州",
+                "tags": [
+                  "1",
+                  "游记"
+                ],
+                "count": 3,
+                "nested": {
+                  "a": false,
+                  "b": null
+                }
+              }
+            },
+            {
+              "name": "stats",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": " 34 "
+        },
+        {
+          "role": "tool",
+          "content": " 春天 "
+        },
+        {
+          "role": "assistant",
+          "content": " 好的 ",
+          "reasoning_content": " 先查找。 "
+        },
+        {
+          "role": "user",
+          "content": "  搜索：西湖 🛶\n"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search",
+            "description": "找 \"日记\" <&>",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "q"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "stats",
+            "parameters": {
+              "type": "object"
+            }
+          }
+        }
+      ],
+      "enable_thinking": true,
+      "expected": "<|im_start|>system\nReasoning effort is set to xhigh. Please think carefully through the task, validate key assumptions, consider plausible alternatives, and prioritize correctness, consistency, and clarity in the final answer.\n\n# Tools\n\nYou have access to the following functions:\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"search\", \"description\": \"找 \\\"日记\\\" <&>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"q\": {\"type\": \"string\"}}, \"required\": [\"q\"]}}}\n{\"type\": \"function\", \"function\": {\"name\": \"stats\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nIf you choose to call a function ONLY reply in the following format with NO suffix:\n\n<tool_call>\n<function=example_function_name>\n<parameter=example_parameter_1>\nvalue_1\n</parameter>\n<parameter=example_parameter_2>\nThis is the value for the second parameter\nthat can span\nmultiple lines\n</parameter>\n</function>\n</tool_call>\n\n<IMPORTANT>\nReminder:\n- Function calls MUST follow the specified format: an inner <function=...></function> block must be nested within <tool_call></tool_call> XML tags\n- Required parameters MUST be specified\n- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\n</IMPORTANT><|im_end|>\n<|im_start|>user\n搜索：西湖 🛶<|im_end|>\n<|im_start|>assistant\n<think>\nok\n</think>\n\ncalling\n\n<tool_call>\n<function=search>\n<parameter=q>\n西湖\n杭州\n</parameter>\n<parameter=tags>\n[\"1\", \"游记\"]\n</parameter>\n<parameter=count>\n3\n</parameter>\n<parameter=nested>\n{\"a\": false, \"b\": null}\n</parameter>\n</function>\n</tool_call>\n<tool_call>\n<function=stats>\n</function>\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n34\n</tool_response>\n<tool_response>\n春天\n</tool_response><|im_end|>\n<|im_start|>assistant\n<think>\n先查找。\n</think>\n\n好的<|im_end|>\n<|im_start|>user\n搜索：西湖 🛶<|im_end|>\n<|im_start|>assistant\n<think>\n"
+    }
+  ],
+  "qwen4": [
+    {
+      "messages": [
+        {
+          "role": "system",
+          "content": "  You are a diary assistant.  "
+        },
+        {
+          "role": "user",
+          "content": "  搜索：西湖 🛶\n"
+        },
+        {
+          "role": "assistant",
+          "content": " 好的 ",
+          "reasoning_content": " 先查找。 "
+        },
+        {
+          "role": "user",
+          "content": "why?"
+        },
+        {
+          "role": "assistant",
+          "content": " 好的 ",
+          "reasoning_content": " 先查找。 "
+        }
+      ],
+      "tools": [],
+      "enable_thinking": false,
+      "expected": "<|im_start|>system\nReasoning effort is set to off.<|im_end|>\n<|im_start|>system\n  You are a diary assistant.  <|im_end|>\n<|im_start|>user\n  搜索：西湖 🛶\n<|im_end|>\n<|im_start|>assistant\n<think>先查找。</think>好的<|im_end|>\n<|im_start|>user\nwhy?<|im_end|>\n<|im_start|>assistant\n<think>先查找。</think>好的<|im_end|>\n<|im_start|>assistant\n<think></think>"
+    },
+    {
+      "messages": [
+        {
+          "role": "system",
+          "content": "  You are a diary assistant.  "
+        },
+        {
+          "role": "user",
+          "content": "  搜索：西湖 🛶\n"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "name": "search",
+              "arguments": {
+                "q": "西湖\n杭州",
+                "tags": [
+                  "1",
+                  "游记"
+                ],
+                "count": 3,
+                "nested": {
+                  "a": false,
+                  "b": null
+                }
+              }
+            },
+            {
+              "name": "stats",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": " 春天 "
+        },
+        {
+          "role": "tool",
+          "content": " 34 "
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search",
+            "description": "找 \"日记\" <&>",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "q"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "stats",
+            "parameters": {
+              "type": "object"
+            }
+          }
+        }
+      ],
+      "enable_thinking": false,
+      "expected": "<|im_start|>system\nReasoning effort is set to off.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"search\", \"description\": \"找 \\\"日记\\\" <&>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"q\": {\"type\": \"string\"}}, \"required\": [\"q\"]}}}\n{\"type\": \"function\", \"function\": {\"name\": \"stats\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nIf you choose to call a function, use exactly this format:\n<tool_call>\n<function={function-name}>\n<parameter={parameter-name}>\n{parameter-value}\n</parameter>\n</function>\n</tool_call><|im_end|>\n<|im_start|>system\n  You are a diary assistant.  <|im_end|>\n<|im_start|>user\n  搜索：西湖 🛶\n<|im_end|>\n<|im_start|>assistant\n<think></think><tool_call>\n<function=search>\n<parameter=q>\n西湖\n杭州\n</parameter>\n<parameter=tags>\n[\"1\", \"游记\"]\n</parameter>\n<parameter=count>\n3\n</parameter>\n<parameter=nested>\n{\"a\": false, \"b\": null}\n</parameter>\n</function>\n</tool_call><tool_call>\n<function=stats>\n</function>\n</tool_call><|im_end|>\n<|im_start|>tool\n 春天 \n<|im_end|>\n<|im_start|>tool\n 34 \n<|im_end|>\n<|im_start|>assistant\n<think></think>"
+    },
+    {
+      "messages": [
+        {
+          "role": "user",
+          "content": "  搜索：西湖 🛶\n"
+        },
+        {
+          "role": "assistant",
+          "content": "calling",
+          "reasoning_content": "ok",
+          "tool_calls": [
+            {
+              "name": "search",
+              "arguments": {
+                "q": "西湖\n杭州",
+                "tags": [
+                  "1",
+                  "游记"
+                ],
+                "count": 3,
+                "nested": {
+                  "a": false,
+                  "b": null
+                }
+              }
+            },
+            {
+              "name": "stats",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": " 春天 "
+        },
+        {
+          "role": "tool",
+          "content": " 34 "
+        },
+        {
+          "role": "assistant",
+          "content": " 好的 ",
+          "reasoning_content": " 先查找。 "
+        },
+        {
+          "role": "user",
+          "content": "  搜索：西湖 🛶\n"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search",
+            "description": "找 \"日记\" <&>",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "q"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "stats",
+            "parameters": {
+              "type": "object"
+            }
+          }
+        }
+      ],
+      "enable_thinking": true,
+      "expected": "<|im_start|>system\nReasoning effort is set to high.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"search\", \"description\": \"找 \\\"日记\\\" <&>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"q\": {\"type\": \"string\"}}, \"required\": [\"q\"]}}}\n{\"type\": \"function\", \"function\": {\"name\": \"stats\", \"parameters\": {\"type\": \"object\"}}}\n</tools>\n\nIf you choose to call a function, use exactly this format:\n<tool_call>\n<function={function-name}>\n<parameter={parameter-name}>\n{parameter-value}\n</parameter>\n</function>\n</tool_call><|im_end|>\n<|im_start|>user\n  搜索：西湖 🛶\n<|im_end|>\n<|im_start|>assistant\n<think>ok</think>calling<tool_call>\n<function=search>\n<parameter=q>\n西湖\n杭州\n</parameter>\n<parameter=tags>\n[\"1\", \"游记\"]\n</parameter>\n<parameter=count>\n3\n</parameter>\n<parameter=nested>\n{\"a\": false, \"b\": null}\n</parameter>\n</function>\n</tool_call><tool_call>\n<function=stats>\n</function>\n</tool_call><|im_end|>\n<|im_start|>tool\n 春天 \n<|im_end|>\n<|im_start|>tool\n 34 \n<|im_end|>\n<|im_start|>assistant\n<think>先查找。</think>好的<|im_end|>\n<|im_start|>user\n  搜索：西湖 🛶\n<|im_end|>\n<|im_start|>assistant\n<think>"
+    }
+  ]
+}

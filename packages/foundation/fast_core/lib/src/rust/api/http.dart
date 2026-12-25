@@ -8,13 +8,15 @@ import 'cancel.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
 
 // Rust type: RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HttpClient>>
 abstract class HttpClient implements RustOpaqueInterface {
   Stream<DownloadEvent> downloadFile({
     required RequestOptions options,
     required String destPath,
+    required PlatformInt64 size,
+    required String sha256,
     required CancelToken cancel,
   });
 
@@ -77,15 +79,18 @@ class DownloadEvent {
   final PlatformInt64 received;
   final PlatformInt64 total;
   final bool done;
+  final HttpError? error;
 
   const DownloadEvent({
     required this.received,
     required this.total,
     required this.done,
+    this.error,
   });
 
   @override
-  int get hashCode => received.hashCode ^ total.hashCode ^ done.hashCode;
+  int get hashCode =>
+      received.hashCode ^ total.hashCode ^ done.hashCode ^ error.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -94,10 +99,11 @@ class DownloadEvent {
           runtimeType == other.runtimeType &&
           received == other.received &&
           total == other.total &&
-          done == other.done;
+          done == other.done &&
+          error == other.error;
 }
 
-class HttpError implements FrbException {
+class HttpError {
   final HttpErrorKind kind;
   final int? status;
   final String message;
@@ -125,6 +131,8 @@ enum HttpErrorKind {
   decode,
   status,
   unknown,
+  diskFull,
+  hashMismatch,
 }
 
 enum HttpMethod { get_, post, put, delete, patch, head, options }

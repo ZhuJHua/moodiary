@@ -61,6 +61,8 @@ pub enum HttpErrorKind {
     Decode,
     Status,
     Unknown,
+    DiskFull,
+    HashMismatch,
 }
 
 pub struct HttpError {
@@ -80,6 +82,8 @@ impl From<crate::http::request::HttpError> for HttpError {
                 crate::http::request::HttpErrorKind::Decode => HttpErrorKind::Decode,
                 crate::http::request::HttpErrorKind::Status => HttpErrorKind::Status,
                 crate::http::request::HttpErrorKind::Unknown => HttpErrorKind::Unknown,
+                crate::http::request::HttpErrorKind::DiskFull => HttpErrorKind::DiskFull,
+                crate::http::request::HttpErrorKind::HashMismatch => HttpErrorKind::HashMismatch,
             },
             status: e.status,
             message: e.message,
@@ -160,43 +164,53 @@ impl HttpClient {
         sink: StreamSink<DownloadEvent>,
         options: RequestOptions,
         dest_path: String,
+        size: i64,
+        sha256: String,
         cancel: &CancelToken,
     ) -> Result<(), HttpError> {
-        let progress = sink.clone();
         let downloaded = self
             .inner
             .download_file(
                 options,
                 dest_path,
-                move |received, total| {
-                    let _ = progress.add(DownloadEvent {
+                size,
+                sha256,
+                |received| {
+                    let _ = sink.add(DownloadEvent {
                         received,
-                        total,
+                        total: size,
                         done: false,
+                        error: None,
                     });
                 },
                 cancel.checker(),
             )
             .await;
         match downloaded {
-            Ok(received) => {
+            Ok(()) => {
                 let _ = sink.add(DownloadEvent {
-                    received,
-                    total: received,
+                    received: size,
+                    total: size,
                     done: true,
+                    error: None,
                 });
             }
             Err(e) => {
-                let _ = sink.add_error(anyhow!("{}", e.message));
+                let _ = sink.add(DownloadEvent {
+                    received: 0,
+                    total: size,
+                    done: false,
+                    error: Some(e.into()),
+                });
             }
         }
         Ok(())
     }
 }
 
-#[derive(Clone)]
 pub struct DownloadEvent {
     pub received: i64,
     pub total: i64,
     pub done: bool,
+    pub error: Option<HttpError>,
 }

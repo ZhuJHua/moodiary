@@ -13,7 +13,7 @@ dependencies:
   cupertino_ui: 1.1.7 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   flutter:
     sdk: flutter
-  html: 0.15.7
+  html: 0.15.7 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   linkifydart: 0.1.0
 
 dev_dependencies:

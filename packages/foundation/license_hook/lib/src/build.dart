@@ -6,55 +6,58 @@ import 'package:hooks/hooks.dart';
 const _rustDirs = [
   'packages/foundation/fast_image/rust',
   'packages/foundation/fast_press/rust',
-  'packages/foundation/fast_tokenizer/rust',
   'packages/foundation/fast_crypto/rust',
   'packages/foundation/fast_zip/rust',
   'packages/foundation/fast_core/rust',
 ];
 
-const _externalLicensePackages = [
-  'sqlite3_simple',
-  'sqlite3_vec',
-  'flutter_tiptap',
-  'mui',
-];
+const _externalLicensePackages = ['sqlite3_simple', 'flutter_tiptap', 'mui'];
 const _outPath = 'assets/licenses/third_party.json';
 
 typedef _Entry = ({List<String> packages, String text});
 
-Future<void> buildLicenseManifest(List<String> args) =>
-    build(args, (input, output) async {
-      // Flutter tests and native desktop builds share the host target.
-      if (input.userDefines['licenses'] == false) return;
-      final repoRoot = input.packageRoot.resolve('../');
-      final rustDirs = [for (final dir in _rustDirs) repoRoot.resolve('$dir/')];
-      final externalManifests = _externalLicenseManifests(repoRoot);
-      final lockFile = File.fromUri(
-        input.packageRoot.resolve('.dart_tool/licenses_build.lock'),
-      )..createSync(recursive: true);
-      final lock = await lockFile.open(mode: FileMode.write);
-      await lock.lock(FileLock.blockingExclusive);
-      try {
-        await _generate(
-          input.packageName,
-          rustDirs,
-          externalManifests,
-          File.fromUri(input.packageRoot.resolve(_outPath)),
-        );
-      } finally {
-        await lock.unlock();
-        await lock.close();
-      }
-      output.dependencies.addAll([
-        for (final dir in rustDirs) ...[
-          dir.resolve('Cargo.lock'),
-          dir.resolve('about.toml'),
-        ],
-        ...externalManifests,
-      ]);
-    });
+/// [rustDirs] and [packages] are what this app ships beyond the shared ones.
+Future<void> buildLicenseManifest(
+  List<String> args, {
+  List<String> rustDirs = const [],
+  List<String> packages = const [],
+}) => build(args, (input, output) async {
+  // Flutter tests and native desktop builds share the host target.
+  if (input.userDefines['licenses'] == false) return;
+  final repoRoot = input.packageRoot.resolve('../');
+  final crates = [
+    for (final dir in [..._rustDirs, ...rustDirs]) repoRoot.resolve('$dir/'),
+  ];
+  final externalManifests = _externalLicenseManifests(repoRoot, [
+    ..._externalLicensePackages,
+    ...packages,
+  ]);
+  final lockFile = File.fromUri(
+    input.packageRoot.resolve('.dart_tool/licenses_build.lock'),
+  )..createSync(recursive: true);
+  final lock = await lockFile.open(mode: FileMode.write);
+  await lock.lock(FileLock.blockingExclusive);
+  try {
+    await _generate(
+      input.packageName,
+      crates,
+      externalManifests,
+      File.fromUri(input.packageRoot.resolve(_outPath)),
+    );
+  } finally {
+    await lock.unlock();
+    await lock.close();
+  }
+  output.dependencies.addAll([
+    for (final dir in crates) ...[
+      dir.resolve('Cargo.lock'),
+      dir.resolve('about.toml'),
+    ],
+    ...externalManifests,
+  ]);
+});
 
-List<Uri> _externalLicenseManifests(Uri repoRoot) {
+List<Uri> _externalLicenseManifests(Uri repoRoot, List<String> names) {
   final config = File.fromUri(
     repoRoot.resolve('.dart_tool/package_config.json'),
   );
@@ -72,7 +75,7 @@ List<Uri> _externalLicenseManifests(Uri repoRoot) {
       p['name'] as String: p['rootUri'] as String,
   };
   return [
-    for (final name in _externalLicensePackages)
+    for (final name in names)
       switch (roots[name]) {
         final root? =>
           config.parent.uri.resolve('$root/').resolve('third_party.json'),
