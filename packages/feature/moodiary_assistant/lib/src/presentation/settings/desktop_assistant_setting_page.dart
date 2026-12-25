@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/application/assistant_settings.dart';
+import 'package:moodiary_assistant/src/data/assistant_backends.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
 import 'package:moodiary_assistant/src/presentation/widget/permission_mode_sheet.dart';
 import 'package:moodiary_components/moodiary_components.dart';
@@ -57,35 +59,29 @@ class DesktopAssistantSettingPage extends ConsumerWidget {
     final mode = AssistantPermissionMode.fromId(
       ref.watch(kvValueProvider(MoodiaryKVs.assistantPermissionMode)),
     );
+    final providers = ref.watch(configuredProvidersProvider);
+    final list = providers.value;
+    final active = defaultProviderOf(list ?? const [], activeId);
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        FutureBuilder(
-          future: ref.watch(configuredProvidersProvider.future),
-          builder: (context, result) {
-            final list = result.data;
-            final active =
-                list?.where((p) => p.id == activeId).firstOrNull ??
-                list?.firstOrNull;
-            return MListTile(
-              title: context.l10n.assistant.modelProviderTitle,
-              subtitle: result.hasError
-                  ? context.l10n.common.loadFailed
-                  : list == null
-                  ? context.l10n.assistant.providerEntryLoading
-                  : active == null
-                  ? context.l10n.assistant.providerEntryEmpty
-                  : '${active.name} · ${active.defaultModel}',
-              secondaryTrailing: list == null
-                  ? null
-                  : Text(
-                      context.l10n.assistant.providerCount(count: list.length),
-                      style: type.bodyMedium.textMuted,
-                    ),
-              trailing: const Icon(LucideIcons.chevronRight),
-              onTap: () => const AssistantProvidersRoute().push(context),
-            );
-          },
+        MListTile(
+          title: context.l10n.assistant.modelProviderTitle,
+          subtitle: providers.hasError && list == null
+              ? context.l10n.common.loadFailed
+              : list == null
+              ? context.l10n.assistant.providerEntryLoading
+              : active == null
+              ? context.l10n.assistant.providerEntryEmpty
+              : '${active.name} · ${active.defaultModel}',
+          secondaryTrailing: list == null
+              ? null
+              : Text(
+                  context.l10n.assistant.providerCount(count: list.length),
+                  style: type.bodyMedium.textMuted,
+                ),
+          trailing: const Icon(LucideIcons.chevronRight),
+          onTap: () => const AssistantProvidersRoute().push(context),
         ),
         MListHeader(title: context.l10n.assistant.personalSectionTitle),
         MListGroup(

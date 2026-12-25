@@ -31,138 +31,149 @@ class ToolApprovalCard extends StatelessWidget {
     final preview = this.preview;
     final fg = colors.textMuted;
 
-    return MGlassContainer.card(
-      padding: const .all(_kInset),
-      child: Column(
-        crossAxisAlignment: .stretch,
-        mainAxisSize: .min,
-        children: [
-          Padding(
-            padding: const .fromLTRB(8, 6, 8, 4),
-            child: Column(
-              crossAxisAlignment: .start,
-              mainAxisSize: .min,
-              children: [
-                Row(
-                  children: [
-                    Icon(display.icon, size: 15, color: fg),
-                    const SizedBox(width: 7),
+    final radius = context.theme.containerRadius(.modal);
+    final body = Column(
+      crossAxisAlignment: .stretch,
+      mainAxisSize: .min,
+      children: [
+        Padding(
+          padding: const .fromLTRB(8, 6, 8, 4),
+          child: Column(
+            crossAxisAlignment: .start,
+            mainAxisSize: .min,
+            children: [
+              Row(
+                children: [
+                  Icon(display.icon, size: 15, color: fg),
+                  const SizedBox(width: 7),
+                  Text(
+                    display.title,
+                    style: typography.labelMedium.emphasized.textMuted,
+                  ),
+                  if (preview != null && preview.subtitle.isNotEmpty) ...[
                     Text(
-                      display.title,
-                      style: typography.labelMedium.emphasized.textMuted,
+                      ' · ',
+                      style: typography.labelMedium.textMuted.copyWith(
+                        color: fg.withValues(alpha: 0.5),
+                      ),
                     ),
-                    if (preview != null && preview.subtitle.isNotEmpty) ...[
-                      Text(
-                        ' · ',
-                        style: typography.labelMedium.textMuted.copyWith(
-                          color: fg.withValues(alpha: 0.5),
-                        ),
+                    Expanded(
+                      child: Text(
+                        preview.subtitle,
+                        maxLines: 1,
+                        overflow: .ellipsis,
+                        style: typography.labelMedium.textMuted,
                       ),
-                      Expanded(
-                        child: Text(
-                          preview.subtitle,
-                          maxLines: 1,
-                          overflow: .ellipsis,
-                          style: typography.labelMedium.textMuted,
-                        ),
-                      ),
-                    ],
+                    ),
                   ],
-                ),
-                if (preview == null)
-                  const Padding(
-                    padding: .symmetric(vertical: 10),
-                    child: MSpinner(size: MSpinner.lg),
-                  )
-                else ...[
-                  if (preview.lines.isNotEmpty) const SizedBox(height: 8),
-                  for (final line in preview.lines)
-                    Padding(
-                      padding: const .only(bottom: 4),
-                      child: Row(
-                        crossAxisAlignment: .start,
-                        children: [
-                          if (line.label.isNotEmpty)
-                            SizedBox(
-                              width: 40,
-                              child: Text(
-                                line.label,
-                                style: typography.bodyMedium.textMuted,
-                              ),
+                ],
+              ),
+              if (preview == null)
+                const Padding(
+                  padding: .symmetric(vertical: 10),
+                  child: MSpinner(size: MSpinner.lg),
+                )
+              else ...[
+                if (preview.lines.isNotEmpty) const SizedBox(height: 8),
+                for (final line in preview.lines)
+                  Padding(
+                    padding: const .only(bottom: 4),
+                    child: Row(
+                      crossAxisAlignment: .start,
+                      children: [
+                        if (line.label.isNotEmpty)
+                          Container(
+                            constraints: const BoxConstraints(minWidth: 40),
+                            padding: const .only(right: 12),
+                            child: Text(
+                              line.label,
+                              style: typography.bodyMedium.textMuted,
                             ),
+                          ),
+                        Expanded(
+                          child: Text(
+                            line.value,
+                            maxLines: 2,
+                            overflow: .ellipsis,
+                            style: typography.bodyMedium.text,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (preview.warning case final warning?)
+                  if (context.theme.density.mode == .pointer)
+                    MSurface(
+                      color: colors.danger.subtle,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        spacing: 6,
+                        children: [
+                          Icon(
+                            LucideIcons.triangleAlert,
+                            size: 14,
+                            color: colors.danger.text,
+                          ),
                           Expanded(
                             child: Text(
-                              line.value,
-                              maxLines: 2,
-                              overflow: .ellipsis,
-                              style: typography.bodyMedium.text,
+                              warning,
+                              style: typography.bodySmall.dangerText,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  if (preview.warning case final warning?)
-                    if (context.theme.density.mode == .pointer)
-                      MSurface(
-                        color: colors.danger.subtle,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        child: Row(
-                          spacing: 6,
-                          children: [
-                            Icon(
-                              LucideIcons.triangleAlert,
-                              size: 14,
-                              color: colors.danger.text,
-                            ),
-                            Expanded(
-                              child: Text(
-                                warning,
-                                style: typography.bodySmall.dangerText,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      Padding(
-                        padding: const .only(top: 2),
-                        child: Text(
-                          warning,
-                          style: typography.labelSmall.dangerText,
-                        ),
+                    )
+                  else
+                    Padding(
+                      padding: const .only(top: 2),
+                      child: Text(
+                        warning,
+                        style: typography.labelSmall.dangerText,
                       ),
-                ],
+                    ),
               ],
-            ),
-          ),
-          Row(
-            children: [
-              Padding(
-                padding: const .only(left: 8),
-                child: Text(
-                  l10n.assistant.approvalOrReply,
-                  style: typography.labelSmall.textMuted,
-                ),
-              ),
-              const Spacer(),
-              MButton(
-                variant: .plain,
-                label: l10n.assistant.approvalSkip,
-                onPressed: onSkip,
-              ),
-              const SizedBox(width: 4),
-              MButton(
-                variant: destructive ? .dangerFilled : .filled,
-                label: preview?.confirmLabel ?? l10n.common.ok,
-                onPressed: preview == null ? null : onApprove,
-              ),
             ],
           ),
-        ],
-      ),
+        ),
+        Row(
+          children: [
+            Padding(
+              padding: const .only(left: 8),
+              child: Text(
+                l10n.assistant.approvalOrReply,
+                style: typography.labelSmall.textMuted,
+              ),
+            ),
+            const Spacer(),
+            MButton(
+              variant: .plain,
+              label: l10n.assistant.approvalSkip,
+              onPressed: onSkip,
+            ),
+            const SizedBox(width: 4),
+            MButton(
+              variant: destructive ? .dangerFilled : .filled,
+              label: preview?.confirmLabel ?? l10n.common.ok,
+              onPressed: preview == null ? null : onApprove,
+            ),
+          ],
+        ),
+      ],
+    );
+    if (context.theme.density.mode == .pointer) {
+      return MSurface.floating(
+        radius: radius,
+        padding: const .all(_kInset),
+        child: body,
+      );
+    }
+    return MGlassContainer.card(
+      borderRadius: radius,
+      padding: const .all(_kInset),
+      child: body,
     );
   }
 }

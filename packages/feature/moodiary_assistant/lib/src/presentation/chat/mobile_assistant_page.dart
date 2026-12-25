@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
+import 'package:moodiary_assistant/src/application/attached_file.dart';
 import 'package:moodiary_assistant/src/application/conversation_controller.dart';
 import 'package:moodiary_assistant/src/application/model_selection.dart';
 import 'package:moodiary_assistant/src/application/tool_approval.dart';
 import 'package:moodiary_assistant/src/assistant_providers.dart';
 import 'package:moodiary_assistant/src/presentation/chat/chat_list.dart';
+import 'package:moodiary_assistant/src/presentation/chat/context_window_button.dart';
 import 'package:moodiary_assistant/src/presentation/chat/conversation_controls.dart';
 import 'package:moodiary_assistant/src/presentation/chat/conversation_messages.dart';
 import 'package:moodiary_assistant/src/presentation/chat/diary_citations.dart';
@@ -16,7 +19,6 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_router/moodiary_router.dart';
-import 'package:moodiary_semantic/moodiary_semantic.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 
@@ -62,19 +64,17 @@ class _MobileAssistantPageState extends ConsumerState<MobileAssistantPage> {
   late final _conversation = AssistantConversationController(
     chats: ref.read(chatRepositoryProvider),
     selection: AssistantModelSelection(
-      ref.read(llmProviderRepositoryProvider),
+      ref.read(assistantBackendsProvider),
       ref.read(llmPresetRepositoryProvider),
     ),
-    assistantService: ref.read(assistantServiceProvider),
     memories: ref.read(memoryRepositoryProvider),
-    index: ref.read(embedIndexServiceProvider),
     citedDiaryId: widget.initialSessionId == null ? widget.citedDiaryId : null,
     translations: context.l10n,
     onTurnStarted: () => _listKey.currentState?.pinToBottom(),
   );
   bool _initialized = false;
   bool get _disclaimerAccepted =>
-      ref.watch(kvValueProvider(MoodiaryKVs.assistantDisclaimerAccepted));
+      ref.watch(kvValueProvider(_conversation.disclaimerKey));
   String _titleText(Translations l10n) {
     for (final candidate in [
       _conversation.session?.title,
@@ -110,14 +110,25 @@ class _MobileAssistantPageState extends ConsumerState<MobileAssistantPage> {
     _conversation.addListener(_changed);
     _inputFocusNode.addListener(_onInputFocusChanged);
     final id = widget.initialSessionId;
+    unawaited(_initSession(id));
+  }
+
+  Future<void> _initSession(String? id) async {
     if (id == null) {
-      unawaited(_conversation.refreshReady());
+      await _conversation.refreshReady();
     } else {
-      unawaited(_openSession(id));
+      await _openSession(id);
     }
-    if (!(MoodiaryKVs.assistantDisclaimerAccepted.get() ?? false)) {
+    if (mounted &&
+        !_conversation.backendUnavailable &&
+        _conversation.selection.provider != null &&
+        !(_conversation.disclaimerKey.get() ?? false)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _showDisclaimer();
+        if (mounted &&
+            !_conversation.backendUnavailable &&
+            _conversation.selection.provider != null) {
+          _showDisclaimer();
+        }
       });
     }
   }
@@ -147,29 +158,45 @@ class _MobileAssistantPageState extends ConsumerState<MobileAssistantPage> {
     if (!mounted || !await confirmModelSwitch(context, impact) || !mounted) {
       return false;
     }
+    if (_conversation.pinsOnSwitchTo(choice.providerId) &&
+        !_conversation.disclaimerAcceptedFor(choice.providerId)) {
+      final accepted = await reviewDisclaimer(
+        context,
+        offline: _conversation.isOfflineProvider(choice.providerId),
+      );
+      if (!mounted || !accepted) return false;
+    }
     return _conversation.applyModel(choice);
   }
 
-  Future<void> _compactNow() async {
-    final t = context.l10n.assistant;
-    final result = await _conversation.compact();
-    if (!mounted) return;
-    switch (result) {
-      case null:
-        return;
-      case .nothing:
-        toast.info(message: t.compactNothing);
-      case .failed:
-        toast.error(message: t.compactFailed);
-      case .compacted:
-        toast.success(message: t.compactedNow);
+  Future<void> _compactNow() => compactConversationWithFeedback(
+    _conversation,
+    context.l10n,
+    isMounted: () => mounted,
+  );
+
+  Future<void> _showDisclaimer() async {
+    if (await reviewDisclaimer(context, offline: _conversation.isOffline) &&
+        mounted) {
+      await _conversation.refreshReady();
     }
   }
 
-  Future<void> _showDisclaimer() async {
-    if (await reviewDisclaimer(context) && mounted) {
-      await _conversation.refreshReady();
-    }
+  Future<void> _pickFiles() async {
+    if (_conversation.sending || _conversation.sessionBlocked) return;
+    final picker = ref.read(filePickerProvider);
+    _inputFocusNode.unfocus();
+    final files = await picker.pickFiles(
+      allowedExtensions: FileExtensions.textDocuments,
+    );
+    if (files.isEmpty || !mounted) return;
+    await attachPickedAssistantFiles(
+      files: files,
+      conversation: _conversation,
+      heifDecoder: null,
+      l10n: context.l10n,
+      isMounted: () => mounted,
+    );
   }
 
   Future<void> _pickImage() async {
@@ -294,13 +321,19 @@ class _MobileAssistantPageState extends ConsumerState<MobileAssistantPage> {
 
   Widget _buildConversation(BuildContext context) {
     final composer = _AssistantComposer(
+      conversation: _conversation,
       controller: _inputController,
       focusNode: _inputFocusNode,
       sending: _conversation.sending,
+      unavailable: _conversation.sessionBlocked,
+      hasProvider: _conversation.selection.provider != null,
       onSend: () => _submit(_inputController.text),
       onStop: _stop,
+      onPickFiles: _pickFiles,
       onSendImage: _conversation.selection.canSendImage ? _pickImage : null,
       onFullscreen: _openFullscreenComposer,
+      pendingFiles: _conversation.pendingFiles,
+      onRemoveFileAt: _conversation.removePendingFileAt,
       pendingImageName: _conversation.pendingImageName,
       onRemoveImage: _removePendingImage,
       citedDiaryId: _conversation.citedDiaryId,
@@ -342,7 +375,10 @@ class _MobileAssistantPageState extends ConsumerState<MobileAssistantPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
-    final Widget chatArea = !_disclaimerAccepted
+    final Widget chatArea =
+        !_disclaimerAccepted &&
+            !_conversation.backendUnavailable &&
+            _conversation.selection.provider != null
         ? DisclaimerGate(onReview: _showDisclaimer)
         : _buildConversation(context);
 
@@ -366,7 +402,10 @@ class _MobileAssistantPageState extends ConsumerState<MobileAssistantPage> {
                   label: l10n.assistant.menuCompactNow,
                   icon: LucideIcons.foldVertical,
                   enabled:
-                      _conversation.session != null && !_conversation.sending,
+                      _disclaimerAccepted &&
+                      !_conversation.sessionBlocked &&
+                      _conversation.session != null &&
+                      !_conversation.sending,
                 ),
                 MMenuEntry(
                   value: .settings,
@@ -394,14 +433,20 @@ class _MobileAssistantPageState extends ConsumerState<MobileAssistantPage> {
 }
 
 class _AssistantComposer extends StatefulWidget {
+  final AssistantConversationController conversation;
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool sending;
+  final bool unavailable;
+  final bool hasProvider;
   final VoidCallback onSend;
   final VoidCallback onStop;
 
+  final VoidCallback onPickFiles;
   final VoidCallback? onSendImage;
   final VoidCallback onFullscreen;
+  final List<AttachedTextFile> pendingFiles;
+  final ValueChanged<int> onRemoveFileAt;
   final String? pendingImageName;
   final VoidCallback onRemoveImage;
   final String? citedDiaryId;
@@ -412,13 +457,19 @@ class _AssistantComposer extends StatefulWidget {
   final VoidCallback onSkip;
 
   const _AssistantComposer({
+    required this.conversation,
     required this.controller,
     required this.focusNode,
     required this.sending,
+    this.unavailable = false,
+    this.hasProvider = true,
     required this.onSend,
     required this.onStop,
+    required this.onPickFiles,
     required this.onSendImage,
     required this.onFullscreen,
+    required this.pendingFiles,
+    required this.onRemoveFileAt,
     required this.pendingImageName,
     required this.onRemoveImage,
     required this.citedDiaryId,
@@ -447,7 +498,8 @@ class _AssistantComposerState extends State<_AssistantComposer> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final approval = widget.approval;
-    final inputEnabled = !widget.sending || approval != null;
+    final inputEnabled =
+        !widget.unavailable && (!widget.sending || approval != null);
     return SafeArea(
       top: false,
       bottom: false,
@@ -487,6 +539,14 @@ class _AssistantComposerState extends State<_AssistantComposer> {
                         imageName: widget.pendingImageName!,
                         onRemove: widget.onRemoveImage,
                       ),
+                    if (widget.pendingFiles.isNotEmpty)
+                      Padding(
+                        padding: const .fromLTRB(8, 6, 8, 2),
+                        child: ComposerFileAttachments(
+                          files: widget.pendingFiles,
+                          onRemoveAt: widget.onRemoveFileAt,
+                        ),
+                      ),
                     Padding(
                       padding: const .fromLTRB(8, 8, 8, 6),
                       child: NotificationListener<ScrollMetricsNotification>(
@@ -514,15 +574,23 @@ class _AssistantComposerState extends State<_AssistantComposer> {
                     Row(
                       mainAxisAlignment: .spaceBetween,
                       children: [
-                        if (widget.onSendImage case final onSendImage?)
-                          MIconButton(
-                            tooltip: l10n.assistant.toolSendImage,
-                            onPressed: widget.sending ? null : onSendImage,
+                        Builder(
+                          builder: (anchor) => MIconButton(
+                            tooltip: l10n.assistant.addContextTitle,
+                            onPressed: !widget.unavailable && !widget.sending
+                                ? () => unawaited(
+                                    showAddContextMenu(
+                                      anchor,
+                                      l10n: l10n,
+                                      onPickFile: widget.onPickFiles,
+                                      onPickImage: widget.onSendImage,
+                                    ),
+                                  )
+                                : null,
                             diameter: _kComposerControlSize,
-                            icon: const Icon(LucideIcons.image),
-                          )
-                        else
-                          const SizedBox.shrink(),
+                            icon: const Icon(LucideIcons.plus),
+                          ),
+                        ),
                         Expanded(
                           child: Row(
                             mainAxisAlignment: .end,
@@ -538,8 +606,13 @@ class _AssistantComposerState extends State<_AssistantComposer> {
                               ],
                               if (widget.modelChip case final chip?) ...[
                                 Flexible(child: chip),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 4),
                               ],
+                              ContextWindowButton(
+                                conversation: widget.conversation,
+                                draftListenable: widget.controller,
+                              ),
+                              const SizedBox(width: 6),
                               ValueListenableBuilder<TextEditingValue>(
                                 valueListenable: widget.controller,
                                 builder: (context, value, _) {
@@ -552,9 +625,13 @@ class _AssistantComposerState extends State<_AssistantComposer> {
                                     );
                                   }
                                   final canSend =
-                                      value.text.trim().isNotEmpty ||
-                                      (approval == null &&
-                                          widget.pendingImageName != null);
+                                      !widget.unavailable &&
+                                      widget.hasProvider &&
+                                      (value.text.trim().isNotEmpty ||
+                                          (approval == null &&
+                                              (widget.pendingFiles.isNotEmpty ||
+                                                  widget.pendingImageName !=
+                                                      null)));
                                   return MCircleButton(
                                     tooltip: l10n.assistant.send,
                                     onPressed: canSend ? widget.onSend : null,

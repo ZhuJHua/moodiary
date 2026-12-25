@@ -3,11 +3,10 @@ import 'dart:convert';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:json_schema_builder/json_schema_builder.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
-import 'package:moodiary_assistant/src/data/assistant_tool_definitions.dart';
 import 'package:moodiary_assistant/src/data/assistant_tools.dart';
 import 'package:moodiary_assistant/src/data/impl/rig_assistant.dart';
-import 'package:moodiary_assistant/src/data/memory_repository.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -15,21 +14,15 @@ import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:moodiary_tools/moodiary_tools.dart';
 
+import '../support.dart';
+
 void main() {
   late MoodiaryDatabase db;
   late AssistantToolContext context;
   setUp(() {
     db = MoodiaryDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
-    context = AssistantToolContext(
-      diaries: DiaryRepository(db),
-      tags: TagRepository(db),
-      categories: CategoryRepository(db),
-      insights: MoodInsightsRepository(db),
-      memory: MemoryRepository(db),
-      semantic: null,
-      heifDecoder: null,
-    );
+    context = testToolContext(db);
     KVStore.installForTesting(MemoryKVStorage());
     addTearDown(KVStore.resetForTesting);
   });

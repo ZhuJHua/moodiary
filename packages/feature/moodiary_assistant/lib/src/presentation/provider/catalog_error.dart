@@ -11,6 +11,10 @@ String assistantNetworkErrorText(Object error, Translations l10n) {
     .connection => l10n.assistant.netUnreachable,
     .statusCode => l10n.assistant.netStatus(code: error.statusCode ?? 0),
     .decode => l10n.assistant.netDecode,
-    .request || .redirect || .unknown => l10n.assistant.netUnknown,
+    .request ||
+    .redirect ||
+    .diskFull ||
+    .hashMismatch ||
+    .unknown => l10n.assistant.netUnknown,
   };
 }

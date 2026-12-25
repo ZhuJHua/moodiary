@@ -3,10 +3,16 @@ import 'package:moodiary_assistant/src/presentation/chat/markdown_code_block.dar
 import 'package:mui/mui.dart';
 
 class AssistantMarkdown extends StatelessWidget {
-  const AssistantMarkdown(this.data, {super.key, required this.style});
+  const AssistantMarkdown(
+    this.data, {
+    super.key,
+    required this.style,
+    this.images = true,
+  });
 
   final String data;
   final TextStyle style;
+  final bool images;
 
   @override
   Widget build(BuildContext context) {
@@ -18,8 +24,9 @@ class AssistantMarkdown extends StatelessWidget {
         style: style,
         codeBuilder: (_, name, code, _) =>
             MarkdownCodeBlock(name: name, code: code),
-        imageBuilder: (_, url, width, height) =>
-            _MarkdownImage(url: url, width: width, height: height),
+        imageBuilder: (_, url, width, height) => images
+            ? _MarkdownImage(url: url, width: width, height: height)
+            : const Icon(LucideIcons.imageOff, size: 18),
         checkboxBuilder: (_, checked, label, _) =>
             _Marker(checked: checked, label: label),
         radioOptionBuilder: (_, selected, label, _) =>
@@ -134,10 +141,12 @@ class _Marker extends StatelessWidget {
                               ? .all(color: colors.text, width: 5)
                               : border,
                         )
-                      : BoxDecoration(
+                      : MuiShape.decoration(
                           borderRadius: .circular(MuiRadius.forHeight(18)),
                           color: checked ? colors.text : null,
-                          border: checked ? null : border,
+                          side: checked
+                              ? BorderSide.none
+                              : BorderSide(color: colors.border, width: 1.5),
                         ),
                   child: checked && !radio
                       ? Icon(

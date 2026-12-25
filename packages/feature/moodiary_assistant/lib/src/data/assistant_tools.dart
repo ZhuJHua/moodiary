@@ -1,13 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_tools/moodiary_tools.dart';
 
 import 'assistant_defs.dart';
-import 'assistant_tool_definitions.dart';
 import 'tool_call_data.dart';
 
 class AssistantToolSpec {
@@ -18,9 +18,6 @@ class AssistantToolSpec {
   final ToolDef definition;
   String get id => definition.name;
   final AssistantTool tool;
-  String get description => definition.description(ToolSurface.assistant);
-  Map<String, dynamic> get jsonSchema =>
-      definition.input(ToolSurface.assistant).value;
   bool get replayResult => tool == AssistantTool.recallMemory;
   Future<String> run(Map<String, dynamic> input, ToolContext context) async =>
       jsonEncode((await definition.call(input, context)).data);

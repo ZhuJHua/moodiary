@@ -17,8 +17,9 @@ dependencies:
   flutter_riverpod: 3.5.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   gap: 3.1.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   gpt_markdown: 1.4.1
-  json_schema_builder: 0.1.7 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
+  html: 0.15.7 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   meta: 1.19.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
+  moodiary_agent: 0.0.1
   moodiary_components: 0.0.1
   moodiary_content: 0.0.1
   moodiary_data: 0.0.1
@@ -26,12 +27,10 @@ dependencies:
   moodiary_http: 0.0.1
   moodiary_i18n: 0.0.1
   moodiary_logging: 0.0.1
-  moodiary_ml: 0.0.1
   moodiary_models: 0.0.1
   moodiary_native: 0.0.1
   moodiary_preferences: 0.0.1
   moodiary_router: 0.0.1
-  moodiary_semantic: 0.0.1
   moodiary_storage: 0.0.1
   moodiary_tools: 0.0.1
   moodiary_utils: 0.0.1
@@ -43,5 +42,6 @@ dev_dependencies:
   build_runner: 2.17.1 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   flutter_test:
     sdk: flutter
+  json_schema_builder: 0.1.7
   moodiary_lint: 0.0.1
   riverpod_generator: 4.0.10 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml

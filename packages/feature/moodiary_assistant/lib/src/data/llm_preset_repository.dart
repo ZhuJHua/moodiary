@@ -14,6 +14,9 @@ class LlmPresetRepository {
 
   static const Duration _timeout = Duration(seconds: 15);
 
+  String? _cachedRaw;
+  List<LlmProviderPreset> _cachedList = const [];
+
   int get cachedAt => MoodiaryKVs.llmPresetCacheAt.get() ?? 0;
 
   Future<List<LlmProviderPreset>> load() async {
@@ -24,9 +27,19 @@ class LlmPresetRepository {
 
   List<LlmProviderPreset> cachedPresets() {
     final cached = MoodiaryKVs.llmPresetCache.get() ?? '';
-    if (cached.isEmpty) return const [];
+    if (cached.isEmpty) {
+      _cachedRaw = null;
+      _cachedList = const [];
+      return const [];
+    }
+    if (cached == _cachedRaw) return _cachedList;
     try {
-      return _decodeCache(cached);
+      final decoded = List<LlmProviderPreset>.unmodifiable(
+        _decodeCache(cached),
+      );
+      _cachedRaw = cached;
+      _cachedList = decoded;
+      return decoded;
     } catch (_) {
       return const [];
     }
@@ -47,7 +60,12 @@ class LlmPresetRepository {
     final normalized = await compute(_normalize, body);
     MoodiaryKVs.llmPresetCache.set(normalized);
     MoodiaryKVs.llmPresetCacheAt.set(DateTime.now().millisecondsSinceEpoch);
-    return _decodeCache(normalized);
+    final decoded = List<LlmProviderPreset>.unmodifiable(
+      _decodeCache(normalized),
+    );
+    _cachedRaw = normalized;
+    _cachedList = decoded;
+    return decoded;
   }
 
   Future<String> _fetchBody() async {

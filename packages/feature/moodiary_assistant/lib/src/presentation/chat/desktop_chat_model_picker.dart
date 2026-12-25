@@ -1,8 +1,9 @@
 import 'package:flutter/services.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
+import 'package:moodiary_assistant/src/application/context_window_usage.dart';
 import 'package:moodiary_assistant/src/application/model_picker_controller.dart';
 import 'package:moodiary_assistant/src/application/model_selection.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
-import 'package:moodiary_assistant/src/data/model_resolver.dart';
 import 'package:moodiary_assistant/src/presentation/model/model_picker_widgets.dart';
 import 'package:moodiary_assistant/src/presentation/provider/catalog_error.dart';
 import 'package:moodiary_components/moodiary_components.dart';
@@ -11,6 +12,7 @@ import 'package:moodiary_models/moodiary_models.dart';
 
 class DesktopChatModelPicker extends StatefulWidget {
   final List<ProviderModels> groups;
+  final bool pinned;
   final String providerId;
   final String modelId;
   final String? level;
@@ -18,8 +20,10 @@ class DesktopChatModelPicker extends StatefulWidget {
   final Future<List<ProviderModels>> Function() onDownloadCatalog;
   final VoidCallback onManageProviders;
   final ValueChanged<LlmProvider> onFillKey;
+  final int? Function(LlmProvider provider, String modelId)? contextLimitOf;
   const DesktopChatModelPicker({
     required this.groups,
+    this.pinned = false,
     required this.providerId,
     required this.modelId,
     required this.level,
@@ -28,6 +32,7 @@ class DesktopChatModelPicker extends StatefulWidget {
     required this.onManageProviders,
     required this.onFillKey,
     required this.onChoice,
+    this.contextLimitOf,
     super.key,
   });
 
@@ -126,16 +131,25 @@ class _DesktopPickerState extends State<DesktopChatModelPicker> {
         group.provider.id == picker.providerId && option.id == picker.modelId;
     final enabled = group.hasKey && !option.deprecated && !missing;
     final preset = option.preset;
+    final custom = group.provider.isPreset
+        ? null
+        : group.provider.customModel(option.id);
+    final contextLimit =
+        preset?.contextLimit ??
+        custom?.contextLimit ??
+        widget.contextLimitOf?.call(group.provider, option.id);
     final tags = [
-      if (preset?.toolCall ?? group.provider.toolCall) a.tool,
-      if (preset?.reasoning ?? group.provider.reasoning)
+      ?option.size,
+      if (preset?.toolCall ?? custom?.toolCall ?? group.provider.toolCall)
+        a.tool,
+      if (preset?.reasoning ?? custom?.reasoning ?? group.provider.reasoning)
         a.modelProviderBadgeReasoning,
-      if (preset?.acceptsImage ?? group.provider.attachment)
+      if (preset?.acceptsImage ??
+          custom?.attachment ??
+          group.provider.attachment)
         a.modelProviderBadgeVision,
-      if (preset != null) ...[
-        ?formatContext(preset.contextLimit),
-        ?formatPrice(preset.inputCost, preset.outputCost),
-      ],
+      ?formatOptionalContextTokens(contextLimit),
+      if (preset != null) ?formatPrice(preset.inputCost, preset.outputCost),
       if (missing) a.modelNotInCatalog,
       if (option.deprecated) a.modelDeprecated,
     ];
@@ -144,6 +158,10 @@ class _DesktopPickerState extends State<DesktopChatModelPicker> {
       opacity: enabled ? 1 : theme.states.disabledOpacity,
       child: MInkWell(
         backgroundColor: selected ? theme.colors.fill : MColors.transparent,
+        hoverColor: selected ? theme.colors.fillHover : theme.colors.fill,
+        pressedColor: selected
+            ? theme.colors.fillPressed
+            : theme.colors.fillHover,
         borderRadius: BorderRadius.circular(theme.containerRadius(.group)),
         onTap: enabled
             ? () {
@@ -289,7 +307,13 @@ class _DesktopPickerState extends State<DesktopChatModelPicker> {
             children: [
               Expanded(
                 child: Text(
-                  picker.catalogUpdatedAt > 0
+                  widget.pinned
+                      ? a.localOnly
+                      : picker.groups.every(
+                          (g) => g.provider.id == localProviderId,
+                        )
+                      ? a.localModels
+                      : picker.catalogUpdatedAt > 0
                       ? a.modelCatalogUpdatedAt(
                           time: formatEditorDateTime(
                             context,
@@ -300,11 +324,13 @@ class _DesktopPickerState extends State<DesktopChatModelPicker> {
                         )
                       : a.llmPickerDataSource,
                   style: type.labelSmall.textMuted,
+                  maxLines: widget.pinned ? 3 : 1,
                   overflow: .ellipsis,
                 ),
               ),
               MButton(
-                label: '${a.modelProviderManage} →',
+                label:
+                    '${widget.pinned || picker.groups.every((g) => g.provider.id == localProviderId) ? a.localModels : a.modelProviderManage} →',
                 variant: .link,
                 size: .sm,
                 onPressed: widget.onManageProviders,

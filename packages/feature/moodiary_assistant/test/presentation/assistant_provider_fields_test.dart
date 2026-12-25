@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_assistant/src/assistant_providers.dart';
 import 'package:moodiary_assistant/src/data/llm_preset_repository.dart';
 import 'package:moodiary_assistant/src/data/llm_provider_repository.dart';
+import 'package:moodiary_assistant/src/presentation/provider/custom_model_edit_sheet.dart';
 import 'package:moodiary_assistant/src/presentation/provider/mobile_assistant_provider_edit_page.dart';
 import 'package:moodiary_assistant/src/presentation/provider/mobile_assistant_provider_list_page.dart';
 import 'package:moodiary_assistant/src/presentation/provider/mobile_assistant_provider_picker_page.dart';
@@ -30,6 +31,7 @@ class _Providers extends Fake implements LlmProviderRepository {
     type: .openaiCompletions,
     baseUrl: '',
     defaultModel: model,
+    customModels: [if (model.isNotEmpty) CustomLlmModel(id: model)],
     sortOrder: 0,
   ).copyWith(id: id);
 
@@ -75,9 +77,12 @@ Widget _host(Widget page, {LlmProviderRepository? providers}) {
 }
 
 void main() {
-  testWidgets('供应商只显示一个手柄，放下后保存到数据库并可重载', (tester) async {
+  setUp(() {
     KVStore.installForTesting(MemoryKVStorage());
     addTearDown(KVStore.resetForTesting);
+  });
+
+  testWidgets('供应商只显示一个手柄，放下后保存到数据库并可重载', (tester) async {
     final db = MoodiaryDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     final providers = LlmProviderRepository(db, MemorySecureKVStorage());
@@ -212,4 +217,233 @@ void main() {
       expect(providers.writtenKey, configured ? isNull : 'new-key');
     });
   }
+
+  testWidgets('移动端自定义供应商支持添加、编辑、设默认与删除模型', (tester) async {
+    final providers = _Providers('existing', model: '');
+    await tester.pumpWidget(
+      _host(
+        const MobileAssistantProviderEditPage(id: 'id'),
+        providers: providers,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Add first model via CustomModelEditSheet
+    final addButton = find.text(l10n.assistant.customModelAdd);
+    await tester.ensureVisible(addButton);
+    await tester.pumpAndSettle();
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+
+    final sheetInputs = find.descendant(
+      of: find.byType(MSheetScaffold<CustomLlmModel>),
+      matching: find.byType(EditableText),
+    );
+    await tester.enterText(sheetInputs.first, 'model-a');
+    await tester.enterText(sheetInputs.at(1), 'Model A');
+    await tester.pump();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(MSheetScaffold<CustomLlmModel>),
+        matching: find.text(l10n.common.save),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Model A'), findsOneWidget);
+    expect(find.text(l10n.assistant.modelProviderDefault), findsOneWidget);
+    expect(find.text('128K / 8K · ${l10n.assistant.tool}'), findsOneWidget);
+
+    // Add second model with Reasoning enabled
+    await tester.ensureVisible(addButton);
+    await tester.pumpAndSettle();
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+
+    final secondInputs = find.descendant(
+      of: find.byType(MSheetScaffold<CustomLlmModel>),
+      matching: find.byType(EditableText),
+    );
+    await tester.enterText(secondInputs.first, 'model-b');
+    await tester.pump();
+    final reasoningToggle = find.descendant(
+      of: find.byType(MSheetScaffold<CustomLlmModel>),
+      matching: find.text(l10n.assistant.modelProviderBadgeReasoning),
+    );
+    await tester.ensureVisible(reasoningToggle);
+    await tester.pumpAndSettle();
+    await tester.tap(reasoningToggle);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(MSheetScaffold<CustomLlmModel>),
+        matching: find.text(l10n.common.save),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Set model-b as default and delete model-a
+    final menuB = find.descendant(
+      of: find.ancestor(
+        of: find.text('model-b'),
+        matching: find.byType(MListTile),
+      ),
+      matching: find.byIcon(LucideIcons.ellipsisVertical),
+    );
+    await tester.ensureVisible(menuB);
+    await tester.pumpAndSettle();
+    await tester.tap(menuB);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.assistant.makeDefault));
+    await tester.pumpAndSettle();
+
+    final menuA = find.descendant(
+      of: find.ancestor(
+        of: find.text('Model A'),
+        matching: find.byType(MListTile),
+      ),
+      matching: find.byIcon(LucideIcons.ellipsisVertical),
+    );
+    await tester.ensureVisible(menuA);
+    await tester.pumpAndSettle();
+    await tester.tap(menuA);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.common.delete));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Model A'), findsNothing);
+    expect(find.text('model-b'), findsOneWidget);
+
+    await tester.tap(find.text(l10n.common.save));
+    await tester.pumpAndSettle();
+    expect(providers.saved?.defaultModel, 'model-b');
+    expect(providers.saved?.customModels, [
+      const CustomLlmModel(
+        id: 'model-b',
+        contextLimit: 128000,
+        outputLimit: 8192,
+        toolCall: true,
+        reasoning: true,
+        attachment: false,
+      ),
+    ]);
+  });
+
+  testWidgets(
+    'CustomModelEditSheet resets prefill to defaults when typing past a catalog match',
+    (tester) async {
+      CustomLlmModel? result;
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MuiTestApp(
+            home: Builder(
+              builder: (context) => MButton(
+                label: 'open',
+                onPressed: () async {
+                  result = await showCustomModelEditSheet(
+                    context,
+                    lookupPreset: (id) => id.trim() == 'gpt-4o'
+                        ? const CustomLlmModel(
+                            id: 'gpt-4o',
+                            contextLimit: 200000,
+                            outputLimit: 16384,
+                            toolCall: true,
+                            reasoning: true,
+                            attachment: true,
+                          )
+                        : null,
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final idField = find
+          .descendant(
+            of: find.byType(MSheetScaffold<CustomLlmModel>),
+            matching: find.byType(EditableText),
+          )
+          .first;
+      await tester.enterText(idField, 'gpt-4o');
+      await tester.pump();
+      expect(find.text('200K'), findsOneWidget);
+
+      // Typing past the match resets to 128K/8K/toolCall:true defaults.
+      await tester.enterText(idField, 'gpt-4o-private');
+      await tester.pump();
+      expect(find.text('128K'), findsOneWidget);
+      expect(find.text('8K'), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MSheetScaffold<CustomLlmModel>),
+          matching: find.text(l10n.common.save),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        result,
+        const CustomLlmModel(
+          id: 'gpt-4o-private',
+          contextLimit: 128000,
+          outputLimit: 8192,
+          toolCall: true,
+          reasoning: false,
+          attachment: false,
+        ),
+      );
+    },
+  );
+
+  testWidgets(
+    'CustomModelEditSheet shows inline validation errors for 0 limit and output > context',
+    (tester) async {
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MuiTestApp(
+            home: Builder(
+              builder: (context) => MButton(
+                label: 'open',
+                onPressed: () => showCustomModelEditSheet(context),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final sheet = find.byType(MSheetScaffold<CustomLlmModel>);
+      await tester.enterText(
+        find.descendant(of: sheet, matching: find.byType(EditableText)).first,
+        'my-model',
+      );
+      await tester.pump();
+
+      // Select custom context and enter 0 -> inline invalid error.
+      await tester.tap(find.text('128K'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.common.custom));
+      await tester.pumpAndSettle();
+      final ctxField = find
+          .descendant(of: sheet, matching: find.byType(EditableText))
+          .at(2);
+      await tester.enterText(ctxField, '0');
+      await tester.pump();
+      expect(find.text(l10n.assistant.customModelLimitInvalid), findsOneWidget);
+
+      // Enter 4096 context while output is 8K (8192 > 4096) -> output > context error.
+      await tester.enterText(ctxField, '4096');
+      await tester.pump();
+      expect(
+        find.text(l10n.assistant.customModelOutputExceedsContext),
+        findsOneWidget,
+      );
+    },
+  );
 }

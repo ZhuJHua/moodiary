@@ -1,11 +1,12 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
-import 'package:moodiary_assistant/src/data/assistant_tool_definitions.dart';
 import 'package:moodiary_assistant/src/data/assistant_tools.dart';
-import 'package:moodiary_assistant/src/data/memory_repository.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+
+import '../support.dart';
 
 void main() {
   late MoodiaryDatabase db;
@@ -15,15 +16,7 @@ void main() {
     db = MoodiaryDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     repo = DiaryRepository(db);
-    context = AssistantToolContext(
-      diaries: repo,
-      tags: TagRepository(db),
-      categories: CategoryRepository(db),
-      insights: MoodInsightsRepository(db),
-      memory: MemoryRepository(db),
-      semantic: null,
-      heifDecoder: null,
-    );
+    context = testToolContext(db);
   });
 
   Future<String> run(AssistantTool tool, Map<String, dynamic> input) =>

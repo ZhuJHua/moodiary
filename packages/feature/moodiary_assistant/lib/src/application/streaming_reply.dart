@@ -1,5 +1,5 @@
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/application/chat_items.dart';
-import 'package:moodiary_assistant/src/data/assistant.dart';
 import 'package:moodiary_assistant/src/data/assistant_tools.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
@@ -7,7 +7,6 @@ class StreamingReply {
   StreamingReply(this.turn, this._publish);
   AssistantTurn turn;
   final void Function(AssistantTurn) _publish;
-  int inputTokens = 0;
   bool truncated = false;
   DateTime? _reasoningStart;
   String _streamingReasoning = '';
@@ -16,6 +15,19 @@ class StreamingReply {
 
   void add(AssistantStreamEvent event) {
     switch (event) {
+      case AssistantPreparing():
+        final doneTools = turn.toolCalls.any((c) => !c.done)
+            ? turn.toolCalls.where((c) => c.done).toList()
+            : null;
+        _update(
+          turn.copyWith(
+            toolCalls: doneTools,
+            preparing: (
+              loading: event.loading,
+              percent: (event.fraction * 100).round(),
+            ),
+          ),
+        );
       case AssistantTextDelta(:final text):
         appendDelta(text);
       case AssistantReasoningDelta(:final text):
@@ -34,8 +46,8 @@ class StreamingReply {
         _applyUsage(inputTokens, outputTokens);
       case AssistantTurnEvent():
         _applyTurn(event);
-      case AssistantTurnDiscardedEvent():
-        _discardTurn();
+      case AssistantTurnDiscardedEvent(:final keepsReasoning):
+        _discardTurn(keepsReasoning);
     }
   }
 
@@ -46,20 +58,38 @@ class StreamingReply {
 
   void _applyTurn(AssistantTurnEvent event) {
     truncated = event.finishReason == 'length';
-    if (event.inputTokens > 0) inputTokens = event.inputTokens;
+    if (event.inputTokens > 0) {
+      _update(turn.copyWith(inputTokens: event.inputTokens));
+    }
   }
 
-  void _discardTurn() {
+  void _discardTurn(bool keepsReasoning) {
     final cur = turn;
+    final doneTools = cur.toolCalls.where((c) => c.done).toList();
     _streamingReasoning = '';
-    _syncReasoning(cur.copyWith(text: ''));
+    if (keepsReasoning) {
+      _syncReasoning(
+        cur.copyWith(text: '', toolCalls: doneTools, preparing: null),
+      );
+      return;
+    }
+    _freezeThinkingTimer();
+    _update(
+      cur.copyWith(
+        text: '',
+        reasoning: '',
+        toolCalls: doneTools,
+        thinkingActive: false,
+        preparing: null,
+      ),
+    );
   }
 
   void appendDelta(String delta) {
     if (delta.isEmpty) return;
     _freezeThinkingTimer();
     final cur = turn;
-    _syncReasoning(cur.copyWith(text: cur.text + delta));
+    _syncReasoning(cur.copyWith(text: cur.text + delta, preparing: null));
   }
 
   void _appendReasoning(String delta) {
@@ -68,17 +98,26 @@ class StreamingReply {
     _reasoningStart ??= DateTime.timestamp();
     _thinkingActive = true;
     _streamingReasoning += delta;
-    _syncReasoning(cur);
+    _syncReasoning(cur.copyWith(preparing: null));
   }
 
   void _applyToolStarted(String callId, String name, String argsJson) {
     final cur = turn;
-    if (cur.toolCalls.any((c) => c.callId == callId)) return;
+    final index = cur.toolCalls.indexWhere((c) => c.callId == callId);
+    if (index != -1) {
+      final existing = cur.toolCalls[index];
+      if (existing.argsJson == argsJson && cur.preparing == null) return;
+      final updated = [...cur.toolCalls];
+      updated[index] = existing.copyWith(argsJson: argsJson);
+      _update(cur.copyWith(toolCalls: updated, preparing: null));
+      return;
+    }
     final next = cur.copyWith(
       toolCalls: [
         ...cur.toolCalls,
         AssistantToolCall(callId: callId, name: name, argsJson: argsJson),
       ],
+      preparing: null,
     );
     _update(next);
   }
@@ -97,18 +136,18 @@ class StreamingReply {
   void _applyUsage(int inputTokens, int outputTokens) {
     final cur = turn;
     if (inputTokens <= 0 && outputTokens <= 0) return;
-    final next = cur.copyWith(
-      inputTokens: this.inputTokens > 0 ? this.inputTokens : inputTokens,
-      outputTokens: outputTokens,
+    _update(
+      cur.copyWith(
+        inputTokens: cur.inputTokens > 0 ? cur.inputTokens : inputTokens,
+        outputTokens: outputTokens,
+      ),
     );
-    _update(next);
   }
 
   void _freezeThinkingOnTool() {
-    if (!_thinkingActive) return;
+    if (!_thinkingActive && turn.preparing == null) return;
     _freezeThinkingTimer();
-    final cur = turn;
-    _syncReasoning(cur);
+    _syncReasoning(turn.copyWith(preparing: null));
   }
 
   void _freezeThinkingTimer() {

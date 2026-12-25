@@ -37,7 +37,7 @@ class _AssistantSummaryTileState extends ConsumerState<AssistantSummaryTile> {
   }
 
   Future<void> _load() async {
-    final active = await _repo.getActiveProvider();
+    final active = await ref.read(assistantBackendsProvider).active();
     final key = active == null ? null : await _repo.getKey(active.id);
     if (!mounted) return;
     setState(() {
