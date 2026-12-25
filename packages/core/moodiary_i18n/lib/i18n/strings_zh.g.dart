@@ -383,27 +383,6 @@ class Translations$app$zh {
 	/// zh: 'AI 助手'
 	String get servicesAssistant => 'AI 助手';
 
-	/// zh: '模型下载'
-	String get servicesModelDownload => '模型下载';
-
-	/// zh: 'Hugging Face 下载源'
-	String get servicesHfEndpoint => 'Hugging Face 下载源';
-
-	/// zh: '官方'
-	String get servicesHfOfficial => '官方';
-
-	/// zh: '自定义地址'
-	String get servicesHfCustomAddress => '自定义地址';
-
-	/// zh: '填写兼容 Hugging Face 的站点'
-	String get servicesHfCustomHint => '填写兼容 Hugging Face 的站点';
-
-	/// zh: '只填根地址，模型路径会自动拼接'
-	String get servicesHfEndpointHelp => '只填根地址，模型路径会自动拼接';
-
-	/// zh: '下载失败，可在「模型下载」中更换下载源'
-	String get servicesModelDownloadFailed => '下载失败，可在「模型下载」中更换下载源';
-
 	/// zh: '和风天气'
 	String get servicesQweather => '和风天气';
 
@@ -418,78 +397,6 @@ class Translations$app$zh {
 
 	/// zh: '保存失败，请重试'
 	String get servicesSaveFailed => '保存失败，请重试';
-
-	/// zh: '语义检索'
-	String get semanticTitle => '语义检索';
-
-	/// zh: '嵌入模型'
-	String get semanticModelTitle => '嵌入模型';
-
-	/// zh: '未启用'
-	String get semanticStateOff => '未启用';
-
-	/// zh: '下载中 {percent}%'
-	String semanticDownloading({required Object percent}) => '下载中 ${percent}%';
-
-	/// zh: '取消下载'
-	String get semanticCancelDownload => '取消下载';
-
-	/// zh: '下载中 {percent}% · {received} / {total} MB'
-	String semanticDownloadProgress({required Object percent, required Object received, required Object total}) => '下载中 ${percent}% · ${received} / ${total} MB';
-
-	/// zh: '校验模型中…'
-	String get semanticVerifying => '校验模型中…';
-
-	/// zh: '启用语义检索'
-	String get semanticEnableTitle => '启用语义检索';
-
-	/// zh: '下载并启用'
-	String get semanticEnableConfirm => '下载并启用';
-
-	/// zh: '已启用，索引在后台构建'
-	String get semanticEnabled => '已启用，索引在后台构建';
-
-	/// zh: '启用失败'
-	String get semanticEnableFailed => '启用失败';
-
-	/// zh: '停用语义检索'
-	String get semanticDisableTitle => '停用语义检索';
-
-	/// zh: '停用后语义索引数据将被清除，已下载的模型文件保留，可随时重新启用。'
-	String get semanticDisableMessage => '停用后语义索引数据将被清除，已下载的模型文件保留，可随时重新启用。';
-
-	/// zh: '停用'
-	String get semanticDisableConfirm => '停用';
-
-	/// zh: '重建语义索引'
-	String get semanticRebuildTitle => '重建语义索引';
-
-	/// zh: '索引异常或长期未更新时使用'
-	String get semanticRebuildSubtitle => '索引异常或长期未更新时使用';
-
-	/// zh: '已重嵌 {count} 篇日记'
-	String semanticRebuildDone({required Object count}) => '已重嵌 ${count} 篇日记';
-
-	/// zh: '选择嵌入模型'
-	String get semanticPickTitle => '选择嵌入模型';
-
-	/// zh: '将下载 {size} 的模型文件并重建语义索引，全部推理与索引都在本机完成，日记内容不会上传。'
-	String semanticActivateDownloadMessage({required Object size}) => '将下载 ${size} 的模型文件并重建语义索引，全部推理与索引都在本机完成，日记内容不会上传。';
-
-	/// zh: '启用后将重建语义索引。'
-	String get semanticActivateLocalMessage => '启用后将重建语义索引。';
-
-	/// zh: '删除模型文件'
-	String get semanticDeleteTitle => '删除模型文件';
-
-	/// zh: '删除已下载的模型文件，之后可重新下载。'
-	String get semanticDeleteMessage => '删除已下载的模型文件，之后可重新下载。';
-
-	/// zh: '删除'
-	String get semanticDeleteConfirm => '删除';
-
-	/// zh: '多语言，含蓄表达也能召回'
-	String get semanticDescQwen3 => '多语言，含蓄表达也能召回';
 
 	/// zh: '记录天数'
 	String get dashJournalDays => '记录天数';
@@ -884,9 +791,6 @@ class Translations$app$zh {
 	/// zh: 'Moodiary 是遵循 GNU Affero General Public License v3.0 许可的自由软件。以下为本应用包含的开源 Dart、Rust 与 JavaScript 组件许可信息。'
 	String get licenseIntro => 'Moodiary 是遵循 GNU Affero General Public License v3.0 许可的自由软件。以下为本应用包含的开源 Dart、Rust 与 JavaScript 组件许可信息。';
 
-	/// zh: '重建'
-	String get semanticRebuildAction => '重建';
-
 	/// zh: '和风天气 API Key'
 	String get servicesQweatherKeyTitle => '和风天气 API Key';
 
@@ -895,15 +799,6 @@ class Translations$app$zh {
 
 	/// zh: 'API Host'
 	String get servicesApiHost => 'API Host';
-
-	/// zh: '全部推理与索引均在本机完成，日记内容不会上传'
-	String get semanticModelPrivacy => '全部推理与索引均在本机完成，日记内容不会上传';
-
-	/// zh: '下载中 · {received} / {total} MB'
-	String semanticDownloadBytes({required Object received, required Object total}) => '下载中 · ${received} / ${total} MB';
-
-	/// zh: '关闭弹窗后下载将在后台继续'
-	String get semanticBackgroundDownload => '关闭弹窗后下载将在后台继续';
 
 	/// zh: '服务'
 	String get mcpService => '服务';
@@ -971,8 +866,8 @@ class Translations$assistant$zh {
 	/// zh: 'Enter 发送 · ⇧Enter 换行'
 	String get sendHint => 'Enter 发送 · ⇧Enter 换行';
 
-	/// zh: '在设置中添加第三方模型供应商并填写 API Key 后，即可让助手检索、整理和回顾你的本地日记。'
-	String get connectHint => '在设置中添加第三方模型供应商并填写 API Key 后，即可让助手检索、整理和回顾你的本地日记。';
+	/// zh: '连接后，助手可以检索、整理和回顾日记。'
+	String get connectHint => '连接后，助手可以检索、整理和回顾日记。';
 
 	/// zh: 'API Key 仅保存在本机安全存储，不会上传至 Moodiary 服务器'
 	String get keyPrivacy => 'API Key 仅保存在本机安全存储，不会上传至 Moodiary 服务器';
@@ -1120,6 +1015,12 @@ class Translations$assistant$zh {
 
 	/// zh: '协议'
 	String get protocolTitle => '协议';
+
+	/// zh: '切换协议？'
+	String get protocolSwitchTitle => '切换协议？';
+
+	/// zh: '切换协议将清空已配置的模型列表。'
+	String get protocolSwitchMessage => '切换协议将清空已配置的模型列表。';
 
 	/// zh: 'OpenAI /chat/completions'
 	String get protocolOpenAiCompletions => 'OpenAI /chat/completions';
@@ -1280,8 +1181,8 @@ class Translations$assistant$zh {
 	/// zh: '查找日记'
 	String get toolSearchTitle => '查找日记';
 
-	/// zh: '按关键词或含义查找你的本地日记，也能按时间范围和分类浏览。语义检索需先在设置中启用本地索引。'
-	String get toolSearchDes => '按关键词或含义查找你的本地日记，也能按时间范围和分类浏览。语义检索需先在设置中启用本地索引。';
+	/// zh: '按关键词查找你的本地日记，也能按时间范围和分类浏览。'
+	String get toolSearchDes => '按关键词查找你的本地日记，也能按时间范围和分类浏览。';
 
 	/// zh: '读取日记全文'
 	String get toolGetTitle => '读取日记全文';
@@ -1373,6 +1274,9 @@ class Translations$assistant$zh {
 	/// zh: 'Moodiary 助手由第三方大语言模型驱动，使用前请知悉： • AI 生成的内容可能不准确、不完整甚至具有误导性，请勿将其作为医疗、心理、法律、财务等专业建议，或任何重要决策的依据。 • 发送消息后，你输入的内容会被发送给你所配置的模型供应商；当助手调用日记工具时，相关的本地日记摘要也会一并发送以生成回复。是否信任该供应商由你自行判断。 • 你的 API Key 仅保存在本机安全存储，不会上传到 Moodiary 的服务器。 继续使用即代表你已知悉并接受以上风险。'
 	String get disclaimerContent => 'Moodiary 助手由第三方大语言模型驱动，使用前请知悉：\n\n• AI 生成的内容可能不准确、不完整甚至具有误导性，请勿将其作为医疗、心理、法律、财务等专业建议，或任何重要决策的依据。\n\n• 发送消息后，你输入的内容会被发送给你所配置的模型供应商；当助手调用日记工具时，相关的本地日记摘要也会一并发送以生成回复。是否信任该供应商由你自行判断。\n\n• 你的 API Key 仅保存在本机安全存储，不会上传到 Moodiary 的服务器。\n\n继续使用即代表你已知悉并接受以上风险。';
 
+	/// zh: 'Moodiary 本地助手在你的这台 Mac 上离线运行，使用前请知悉： • AI 生成的内容可能不准确、不完整甚至具有误导性，请勿将其作为医疗、心理、法律、财务等专业建议，或任何重要决策的依据。 • 所有推理均在本机完成，你的消息与日记内容不会上传至任何第三方模型供应商或 Moodiary 服务器。 继续使用即代表你已知悉并接受以上说明。'
+	String get disclaimerLocalContent => 'Moodiary 本地助手在你的这台 Mac 上离线运行，使用前请知悉：\n\n• AI 生成的内容可能不准确、不完整甚至具有误导性，请勿将其作为医疗、心理、法律、财务等专业建议，或任何重要决策的依据。\n\n• 所有推理均在本机完成，你的消息与日记内容不会上传至任何第三方模型供应商或 Moodiary 服务器。\n\n继续使用即代表你已知悉并接受以上说明。';
+
 	/// zh: '同意并继续'
 	String get disclaimerAgree => '同意并继续';
 
@@ -1417,6 +1321,111 @@ class Translations$assistant$zh {
 
 	/// zh: '想记录些什么？'
 	String get emptySubtitle => '想记录些什么？';
+
+	/// zh: '本地模型'
+	String get localModels => '本地模型';
+
+	/// zh: '尚未下载对话模型'
+	String get localNoChatModel => '尚未下载对话模型';
+
+	/// zh: '使用本地模型'
+	String get localStart => '使用本地模型';
+
+	/// zh: '使用云端模型'
+	String get localCloud => '使用云端模型';
+
+	/// zh: '需要 API Key'
+	String get localKey => '需要 API Key';
+
+	/// zh: '连接'
+	String get localConnect => '连接';
+
+	/// zh: '其他本地模型'
+	String get localOthers => '其他本地模型';
+
+	/// zh: '需要 {gb} GB 以上内存'
+	String localRequired({required Object gb}) => '需要 ${gb} GB 以上内存';
+
+	/// zh: '{k}K 上下文'
+	String localContext({required Object k}) => '${k}K 上下文';
+
+	/// zh: '对话模型'
+	String get localChat => '对话模型';
+
+	/// zh: '推荐'
+	String get localRecommended => '推荐';
+
+	/// zh: '思考'
+	String get localThinking => '思考';
+
+	/// zh: '正在准备 {percent}%'
+	String localPreparing({required Object percent}) => '正在准备 ${percent}%';
+
+	/// zh: '正在加载模型 {percent}%'
+	String localLoading({required Object percent}) => '正在加载模型 ${percent}%';
+
+	/// zh: '此设备上没有原来的模型供应商。'
+	String get localUnavailable => '此设备上没有原来的模型供应商。';
+
+	/// zh: '需要配备 Apple 芯片且内存不低于 16 GB 的 Mac。'
+	String get localHardwareUnsupported => '需要配备 Apple 芯片且内存不低于 16 GB 的 Mac。';
+
+	/// zh: '原本地模型已删除，点此切换到其他已下载的本地模型'
+	String get localModelMissing => '原本地模型已删除，点此切换到其他已下载的本地模型';
+
+	/// zh: '已跳过这项操作。接下来想做什么？'
+	String get localSkipped => '已跳过这项操作。接下来想做什么？';
+
+	/// zh: '对话太长，请缩短问题或开始新对话。'
+	String get localContextFull => '对话太长，请缩短问题或开始新对话。';
+
+	/// zh: '这次操作的内容太长，未执行。请分段重试。'
+	String get localCallTooLong => '这次操作的内容太长，未执行。请分段重试。';
+
+	/// zh: '现有信息不足，暂时无法回答。'
+	String get localNoAnswer => '现有信息不足，暂时无法回答。';
+
+	/// zh: '内存不足，请关闭其他应用，或换用更小的模型。'
+	String get localOOM => '内存不足，请关闭其他应用，或换用更小的模型。';
+
+	/// zh: '本地对话只能使用本地模型。请新建对话使用云端模型。'
+	String get localOnly => '本地对话只能使用本地模型。请新建对话使用云端模型。';
+
+	/// zh: '本机内存 {gb} GB'
+	String localMemory({required Object gb}) => '本机内存 ${gb} GB';
+
+	/// zh: '检索模型'
+	String get localSearch => '检索模型';
+
+	/// zh: '用于搜索和 AI 助手'
+	String get localSearchPurpose => '用于搜索和 AI 助手';
+
+	/// zh: '其他'
+	String get localOther => '其他';
+
+	/// zh: '模型源'
+	String get localSource => '模型源';
+
+	/// zh: '暂停下载后可切换'
+	String get localSourceLocked => '暂停下载后可切换';
+
+	/// zh: '删除「{name}」模型？'
+	String localDelete({required Object name}) => '删除「${name}」模型？';
+
+	/// zh: '同时删除未完成的下载。日记不受影响。'
+	String get localDeleteHint => '同时删除未完成的下载。日记不受影响。';
+
+	/// zh: '导入模型'
+	String get localImport => '导入模型';
+
+	/// zh: '已导入 {count} 个模型文件'
+	String localImportDone({required Object count}) => '已导入 ${count} 个模型文件';
+
+	/// zh: '所选模型已存在'
+	String get localImportExisting => '所选模型已存在';
+
+	/// zh: '未匹配到支持的模型文件'
+	String get localImportNoMatch => '未匹配到支持的模型文件';
 
 	/// zh: '模型供应商'
 	String get modelProviderTitle => '模型供应商';
@@ -1790,8 +1799,11 @@ class Translations$assistant$zh {
 	/// zh: '{count} 项'
 	String availableToolsCount({required Object count}) => '${count} 项';
 
-	/// zh: '拖拽或按 {key}↑↓ 排序'
-	String sortOrderHint({required Object key}) => '拖拽或按 ${key}↑↓ 排序';
+	/// zh: '默认供应商'
+	String get defaultProvider => '默认供应商';
+
+	/// zh: '供应商'
+	String get providers => '供应商';
 
 	/// zh: '已配置 {count} 个'
 	String providerCount({required Object count}) => '已配置 ${count} 个';
@@ -1816,6 +1828,75 @@ class Translations$assistant$zh {
 
 	/// zh: '共 {count} 个可用模型'
 	String availableModelsCount({required Object count}) => '共 ${count} 个可用模型';
+
+	/// zh: '添加模型'
+	String get customModelAdd => '添加模型';
+
+	/// zh: '编辑模型'
+	String get customModelEdit => '编辑模型';
+
+	/// zh: '模型 ID'
+	String get customModelId => '模型 ID';
+
+	/// zh: '显示名称'
+	String get customModelDisplayName => '显示名称';
+
+	/// zh: '选填'
+	String get customModelDisplayNameHint => '选填';
+
+	/// zh: '上下文窗口'
+	String get customModelContextLimit => '上下文窗口';
+
+	/// zh: '最大输出'
+	String get customModelOutputLimit => '最大输出';
+
+	/// zh: '请输入正整数'
+	String get customModelLimitInvalid => '请输入正整数';
+
+	/// zh: '不能超过上下文窗口'
+	String get customModelOutputExceedsContext => '不能超过上下文窗口';
+
+	/// zh: '上下文窗口'
+	String get contextWindowTitle => '上下文窗口';
+
+	/// zh: '压缩'
+	String get contextCompact => '压缩';
+
+	/// zh: '恢复'
+	String get contextRestore => '恢复';
+
+	/// zh: '已用 {percent}%'
+	String contextUsedPercent({required Object percent}) => '已用 ${percent}%';
+
+	/// zh: '{used} / {limit} token'
+	String contextUsedTokens({required Object used, required Object limit}) => '${used} / ${limit} token';
+
+	/// zh: '指令和工具'
+	String get contextSystemTools => '指令和工具';
+
+	/// zh: '对话'
+	String get contextConversation => '对话';
+
+	/// zh: '可用'
+	String get contextAvailable => '可用';
+
+	/// zh: '添加上下文'
+	String get addContextTitle => '添加上下文';
+
+	/// zh: '文件'
+	String get addContextFile => '文件';
+
+	/// zh: '图片'
+	String get addContextImage => '图片';
+
+	/// zh: '文件过大（上限 512 KB）'
+	String get fileTooLarge => '文件过大（上限 512 KB）';
+
+	/// zh: '不支持的文件（仅支持纯文本）'
+	String get fileUnsupportedText => '不支持的文件（仅支持纯文本）';
+
+	/// zh: '最多只能附加 {max} 个文件'
+	String fileLimitReached({required Object max}) => '最多只能附加 ${max} 个文件';
 }
 
 // Path: common
@@ -2251,6 +2332,66 @@ class Translations$diary$zh {
 
 	/// zh: '今年'
 	String get rangeThisYear => '今年';
+
+	/// zh: '语义搜索'
+	String get semanticSearch => '语义搜索';
+
+	/// zh: '需要下载模型'
+	String get semanticNeedsModel => '需要下载模型';
+
+	/// zh: '显示语义结果'
+	String get showSemantic => '显示语义结果';
+
+	/// zh: '在关键词结果下方列出意思相近的日记'
+	String get showSemanticHint => '在关键词结果下方列出意思相近的日记';
+
+	/// zh: '关键词匹配'
+	String get keywordMatches => '关键词匹配';
+
+	/// zh: '语义相关'
+	String get semanticMatches => '语义相关';
+
+	/// zh: '正在建立索引 {percent}%'
+	String indexing({required Object percent}) => '正在建立索引 ${percent}%';
+
+	/// zh: '等待下载'
+	String get modelWaiting => '等待下载';
+
+	/// zh: '正在下载'
+	String get modelDownloading => '正在下载';
+
+	/// zh: '已暂停'
+	String get modelPaused => '已暂停';
+
+	/// zh: '正在校验'
+	String get modelVerifying => '正在校验';
+
+	/// zh: '正在删除'
+	String get modelDeleting => '正在删除';
+
+	/// zh: '网络中断'
+	String get modelNetwork => '网络中断';
+
+	/// zh: '文件损坏，请重新下载'
+	String get modelDamaged => '文件损坏，请重新下载';
+
+	/// zh: '磁盘空间不足，还需 {size}'
+	String modelDisk({required Object size}) => '磁盘空间不足，还需 ${size}';
+
+	/// zh: '无法读写文件'
+	String get modelFileError => '无法读写文件';
+
+	/// zh: '暂停'
+	String get modelPause => '暂停';
+
+	/// zh: '继续下载'
+	String get modelResume => '继续下载';
+
+	/// zh: '下载'
+	String get modelDownload => '下载';
+
+	/// zh: '{speed} MB/秒'
+	String modelSpeed({required Object speed}) => '${speed} MB/秒';
 
 	/// zh: '相关度'
 	String get searchSortRelevance => '相关度';
@@ -3063,26 +3204,17 @@ class Translations$diary$zh {
 	/// zh: '标签与地点'
 	String get tagsAndPlaces => '标签与地点';
 
-	/// zh: '查看全部 {count} 篇结果'
-	String viewAllResults({required Object count}) => '查看全部 ${count} 篇结果';
+	/// zh: '查看全部结果'
+	String get viewAllResults => '查看全部结果';
 
 	/// zh: '共 {count} 篇'
 	String resultCount({required Object count}) => '共 ${count} 篇';
-
-	/// zh: '相关：'
-	String get relatedSearch => '相关：';
 
 	/// zh: '全部地点'
 	String get allPlaces => '全部地点';
 
 	/// zh: '在日记中打开'
 	String get openInDiaries => '在日记中打开';
-
-	/// zh: '没有找到包含「{query}」的日记，可以放宽筛选条件或换个关键词试试。'
-	String searchNoMatch({required Object query}) => '没有找到包含「${query}」的日记，可以放宽筛选条件或换个关键词试试。';
-
-	/// zh: '在「{range}」内没有找到包含「{query}」的日记，可以放宽时间范围或换个关键词试试。'
-	String searchNoMatchDate({required Object range, required Object query}) => '在「${range}」内没有找到包含「${query}」的日记，可以放宽时间范围或换个关键词试试。';
 
 	/// zh: '放宽为全部时间'
 	String get searchAllTime => '放宽为全部时间';
@@ -4807,9 +4939,6 @@ class Translations$storage$zh {
 	/// zh: '可释放'
 	String get reclaimable => '可释放';
 
-	/// zh: 'AI 模型'
-	String get model => 'AI 模型';
-
 	/// zh: '媒体'
 	String get media => '媒体';
 
@@ -4818,6 +4947,9 @@ class Translations$storage$zh {
 
 	/// zh: '日记数据'
 	String get database => '日记数据';
+
+	/// zh: '本地模型'
+	String get model => '本地模型';
 
 	/// zh: '其他'
 	String get other => '其他';
@@ -4833,18 +4965,6 @@ class Translations$storage$zh {
 
 	/// zh: '谨慎清理'
 	String get careful => '谨慎清理';
-
-	/// zh: '旧版心情建议模型'
-	String get retiredMood => '旧版心情建议模型';
-
-	/// zh: '已不再使用'
-	String get noLongerUsed => '已不再使用';
-
-	/// zh: '不再使用的模型'
-	String get unusedModel => '不再使用的模型';
-
-	/// zh: '未完成的下载'
-	String get partial => '未完成的下载';
 
 	/// zh: '未使用的媒体'
 	String get unusedMedia => '未使用的媒体';

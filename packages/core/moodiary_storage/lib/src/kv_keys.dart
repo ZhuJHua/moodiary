@@ -82,6 +82,7 @@ enum MoodiaryKVs<T extends Object> {
   exportSettings<String>(defaultValue: ''),
 
   searchHistory<List<String>>(),
+  showSemanticResults<bool>(defaultValue: true),
   firstLineIndent<bool>(defaultValue: false),
   showWritingTime<bool>(defaultValue: true),
   showWordCount<bool>(defaultValue: true),
@@ -114,9 +115,14 @@ enum MoodiaryKVs<T extends Object> {
   qweatherApiHost<String>(),
 
   assistantEnabled<bool>(defaultValue: true),
+  localChatModel<String>(defaultValue: ''),
+  modelSource<String>(defaultValue: ''),
+
   assistantActiveProviderId<String>(defaultValue: ''),
 
   assistantDisclaimerAccepted<bool>(defaultValue: false),
+
+  assistantLocalDisclaimerAccepted<bool>(defaultValue: false),
 
   assistantReasoningEffort<String>(),
 
@@ -134,13 +140,7 @@ enum MoodiaryKVs<T extends Object> {
 
   llmPresetCacheAt<int>(defaultValue: 0),
 
-  embeddingModelId<String>(defaultValue: ''),
-
-  embeddingDim<int>(defaultValue: 0),
-
-  embeddingIndexStale<bool>(defaultValue: false),
-
-  modelDownloadEndpoint<String>(defaultValue: ''),
+  embeddingIndexIdentity<String>(),
 
   getWeather<bool>(defaultValue: false),
 

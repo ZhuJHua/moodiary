@@ -18,10 +18,10 @@ final List<ToolDef> categoryTools = [
   ToolDef(
     name: 'list_categories',
     title: 'List categories',
-    description: (_) =>
+    description:
         'Lists every diary category with id, name, ARGB colour, colour hex '
         'and its visible diary count. total is the number of categories.',
-    input: (_) => S.object(properties: {}),
+    input: S.object(properties: {}),
     surfaces: const {ToolSurface.assistant, ToolSurface.mcp},
     effect: ToolEffect.read,
     idempotent: true,
@@ -32,11 +32,11 @@ final List<ToolDef> categoryTools = [
   ToolDef(
     name: 'create_category',
     title: 'Create a category',
-    description: (_) =>
+    description:
         '$toolBatchDescription'
         'Creates categories in the batch. color accepts a 32 bit ARGB integer '
         'or a #RRGGBB / #AARRGGBB string.',
-    input: (_) => batchItemsSchema(
+    input: batchItemsSchema(
       S.object(
         properties: {'name': categoryNameSchema, 'color': colorSchema},
         required: ['name'],
@@ -55,12 +55,12 @@ final List<ToolDef> categoryTools = [
   ToolDef(
     name: 'update_category',
     title: 'Update a category',
-    description: (_) =>
+    description:
         '$toolBatchDescription'
         'Renames or recolours categories in items (1–20), leaving omitted fields unchanged. '
         'Send null (or an empty string) for color to clear it. Requires at '
         'least one of name and color.',
-    input: (_) => batchItemsSchema(
+    input: batchItemsSchema(
       S.object(
         properties: {
           'id': requiredCategoryIdSchema,
@@ -83,10 +83,10 @@ final List<ToolDef> categoryTools = [
   ToolDef(
     name: 'delete_category',
     title: 'Delete a category',
-    description: (_) =>
+    description:
         '$toolBatchDescription'
         'Deletes categories in ids (1–20). Their entries become uncategorized.',
-    input: (_) => S.object(
+    input: S.object(
       properties: {'ids': toolIdsSchema(requiredCategoryIdSchema)},
       required: ['ids'],
     ),

@@ -82,9 +82,6 @@ class AppFiles {
   /// Support-directory entries that hold only disposable files, cleaned as cache.
   static const supportCacheEntries = {'editor'};
 
-  /// Mirror FastImageDerivatives' grace period for incomplete downloads.
-  static const partialDownloadGrace = Duration(hours: 1);
-
   /// Other apps may still have a copy open, so startup waits out a grace
   /// period. Explicit erasure must report failures.
   static Future<void> sweepExternalCopies() {

@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:moodiary_logging/moodiary_logging.dart';
-import 'package:moodiary_semantic/moodiary_semantic.dart';
 
 void installAppErrorHandlers() {
   FlutterError.onError = (details) {
@@ -63,7 +62,6 @@ class _AppStartupFrameState extends ConsumerState<AppStartupFrame> {
       return widget.errorBuilder(error, stackTrace);
     }
     ref.watch(widget.syncWatcher);
-    ref.watch(embedQueueWatcherProvider);
     return widget.child;
   }
 }

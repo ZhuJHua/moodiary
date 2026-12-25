@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
@@ -196,5 +197,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(log.cleared, isTrue);
     expect(find.text(l10n.sync.logEmpty), findsOneWidget);
+  });
+
+  testWidgets('desktop storage page shows local models separately from other', (
+    tester,
+  ) async {
+    final report = StorageReport(
+      bytes: {
+        for (final area in StorageArea.values) area: 0,
+        StorageArea.model: 2 * 1024 * 1024 * 1024,
+        StorageArea.other: 5 * 1024 * 1024,
+      },
+      done: StorageArea.values.toSet(),
+      area: StorageArea.cache,
+      files: 2,
+    );
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 720);
+    addTearDown(tester.view.reset);
+    for (final supported in [false, true]) {
+      await tester.pumpWidget(
+        ProviderScope(
+          key: ValueKey(supported),
+          retry: (_, _) => null,
+          overrides: [
+            syncOperationBusyProvider.overrideWith((_) => false),
+            storageReportProvider.overrideWith((_) => Stream.value(report)),
+            storageLocalModelsSupportedProvider.overrideWith(
+              (_) async => supported,
+            ),
+          ],
+          child: TranslationProvider(
+            child: const MuiTestApp(
+              density: MuiDensity.pointer(),
+              home: DesktopStoragePage(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.storage.model), findsOneWidget);
+      expect(find.text(l10n.storage.other), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text(l10n.storage.model),
+          matching: find.byType(MInkWell),
+        ),
+        supported ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(GridView),
+          matching: find.byIcon(LucideIcons.chevronRight),
+        ),
+        findsNWidgets(supported ? 2 : 1),
+      );
+    }
   });
 }

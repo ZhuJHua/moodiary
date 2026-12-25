@@ -8,9 +8,9 @@ import 'package:meta/meta.dart' show internal;
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 import 'package:sqlite3_simple/sqlite3_simple.dart';
-import 'package:sqlite3_vec/sqlite3_vec.dart';
 
 import 'database.steps.dart';
 import 'db_codec.dart';
@@ -32,6 +32,16 @@ class MoodiaryDatabase extends _$MoodiaryDatabase {
 
   int? upgradedFrom;
 
+  // Reset can close the connection before its owning provider is invalidated.
+  bool _closed = false;
+
+  @override
+  Future<void> close() async {
+    if (_closed) return;
+    await super.close();
+    _closed = true;
+  }
+
   @visibleForTesting
   MoodiaryDatabase.forTesting(super.e) {
     loadSimpleExtension();
@@ -44,7 +54,6 @@ class MoodiaryDatabase extends _$MoodiaryDatabase {
   }) async {
     // Process-wide, so once is enough, but before the first connection: without
     // the dictionary the first query aborts the process.
-    loadSqliteVec();
     loadSimpleExtension(jiebaDictDir: jiebaDictDir);
     final executor = NativeDatabase.createInBackground(
       File(path),
@@ -238,7 +247,7 @@ ON CONFLICT(id) DO UPDATE SET deleted = 1, last_modified = excluded.last_modifie
               await customStatement(
                 "INSERT INTO diary_fts(diary_fts) VALUES('rebuild')",
               );
-              await customStatement('DROP TABLE IF EXISTS vec_diary_chunks');
+              await _dropVectorTable();
               await customStatement('DELETE FROM diary_chunks');
               await customStatement(
                 'INSERT OR REPLACE INTO embed_queue (diary_id, enqueued_at) SELECT id, ? FROM diaries',
@@ -446,6 +455,90 @@ UPDATE diaries SET tags_text = COALESCE((SELECT group_concat(name, ' ') FROM
         await delete(legacyMoodScenes).go();
       });
 
+  @internal
+  bool get hasEmbeddingIndex =>
+      KVStore.isInstalled && MoodiaryKVs.embeddingIndexIdentity.get() != null;
+
+  @internal
+  Future<void> enqueueEmbed({
+    Iterable<String>? diaryIds,
+    String? categoryId,
+    List<String>? tagIds,
+  }) async {
+    // Building the index queues every diary, so edits count only after that.
+    if (!hasEmbeddingIndex) return;
+    Future<void> upsert(String source, List<Object?> args) => customStatement(
+      'INSERT INTO embed_queue(diary_id, enqueued_at) $source '
+      'ON CONFLICT(diary_id) DO UPDATE SET enqueued_at = '
+      'max(enqueued_at + 1, excluded.enqueued_at)',
+      args,
+    );
+    final at = dbTime(.timestamp());
+    if (diaryIds != null) {
+      final ids = diaryIds.toList();
+      for (var i = 0; i < ids.length; i += 400) {
+        final chunk = ids.sublist(i, min(i + 400, ids.length));
+        await upsert(
+          'VALUES ${List.filled(chunk.length, '(?, ?)').join(', ')}',
+          [
+            for (final id in chunk) ...[id, at],
+          ],
+        );
+      }
+    } else if (categoryId != null) {
+      await upsert(
+        'SELECT id, ? FROM diaries WHERE show = 1 AND category_id = ?',
+        [at, categoryId],
+      );
+    } else if (tagIds != null && tagIds.isNotEmpty) {
+      final placeholders = List.filled(tagIds.length, '?').join(', ');
+      await upsert(
+        'SELECT DISTINCT d.id, ? FROM diaries d '
+        'JOIN diary_tags dt ON dt.diary_id = d.id '
+        'WHERE d.show = 1 AND dt.tag_id IN ($placeholders)',
+        [at, ...tagIds],
+      );
+    }
+  }
+
+  Future<bool> hasVectorTable() async =>
+      (await customSelect(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'vec_diary_chunks' "
+        "AND EXISTS(SELECT 1 FROM pragma_module_list WHERE name = 'vec0')",
+      ).getSingleOrNull()) !=
+      null;
+
+  Future<void> _dropVectorTable() async {
+    if (await hasVectorTable()) {
+      return customStatement('DROP TABLE vec_diary_chunks');
+    }
+    final tables = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name GLOB 'vec_diary_chunks*'",
+    ).get();
+    if (tables.isEmpty) return;
+    // Only desktop loads vec0, and DROP TABLE fails without it.
+    await customStatement('PRAGMA writable_schema = ON');
+    try {
+      await customStatement(
+        "DELETE FROM sqlite_master WHERE name = 'vec_diary_chunks'",
+      );
+    } finally {
+      await customStatement('PRAGMA writable_schema = RESET');
+    }
+    for (final table in tables) {
+      final name = table.read<String>('name');
+      if (name != 'vec_diary_chunks') {
+        await customStatement('DROP TABLE "$name"');
+      }
+    }
+  }
+
+  Future<void> clearEmbeddingIndex() => transaction(() async {
+    await _dropVectorTable();
+    await delete(diaryChunks).go();
+    await delete(embedQueue).go();
+  });
+
   Future<void> clearAll() async {
     await transaction(() async {
       await customStatement('PRAGMA defer_foreign_keys = ON');
@@ -455,13 +548,7 @@ UPDATE diaries SET tags_text = COALESCE((SELECT group_concat(name, ' ') FROM
         await delete(table).go();
       }
       // allTables omits vec0 virtual tables.
-      final vec = await customSelect(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-        variables: [const Variable('vec_diary_chunks')],
-      ).get();
-      if (vec.isNotEmpty) {
-        await customStatement('DELETE FROM vec_diary_chunks');
-      }
+      await _dropVectorTable();
     });
   }
 }

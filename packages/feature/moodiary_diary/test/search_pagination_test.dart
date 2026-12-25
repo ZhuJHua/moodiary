@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,12 +7,56 @@ import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/src/application/search_controller.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+import 'package:moodiary_storage/moodiary_storage.dart';
+import 'package:moodiary_storage/testing.dart';
+
+class _Semantic extends Fake implements SemanticSearch {
+  final queries = <String>[], cancelled = <String>[];
+  List<String> ids = [];
+  Completer<void>? pause;
+
+  @override
+  RelatedRun related(DiarySearchQuery query) {
+    queries.add(query.text);
+    return (result: _find(query), cancel: () => cancelled.add(query.text));
+  }
+
+  Future<List<DiarySearchHit>> _find(DiarySearchQuery query) async {
+    await pause?.future;
+    final found = {
+      for (final diary in await query.diaries.getDiariesByIds(ids))
+        diary.id: diary,
+    };
+    return [
+      for (final id in ids) DiarySearchHit(diary: found[id]!, excerpt: ''),
+    ];
+  }
+}
 
 void main() {
-  late MoodiaryDatabase db;
   late ProviderContainer container;
+  late _Semantic semantic;
+  DiarySearchState state() => container.read(diarySearchControllerProvider);
+  late MoodiaryDatabase db;
+  Future<void> waitFor(bool Function(DiarySearchState) ready) async {
+    final done = Completer<void>();
+    final subscription = container.listen(diarySearchControllerProvider, (
+      _,
+      next,
+    ) {
+      if (ready(next) && !done.isCompleted) done.complete();
+    }, fireImmediately: true);
+    try {
+      await done.future.timeout(const Duration(seconds: 5));
+    } finally {
+      subscription.close();
+    }
+  }
 
   setUp(() async {
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    semantic = _Semantic();
     db = MoodiaryDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     await db.customStatement('PRAGMA foreign_keys = ON');
@@ -32,8 +78,12 @@ void main() {
     ]);
     container = ProviderContainer.test(
       retry: (_, _) => null,
-      overrides: [diaryRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        diaryRepositoryProvider.overrideWithValue(repository),
+        semanticSearchProvider.overrideWithValue(semantic),
+      ],
     );
+    container.listen(diarySearchControllerProvider, (_, _) {});
   });
 
   test(
@@ -157,4 +207,68 @@ void main() {
       expect(state.isLoadingMore, isFalse);
     },
   );
+  Iterable<String> related() => state().relatedHits.map((h) => h.diary.id);
+
+  test('related diaries stay across pages and follow the sort', () async {
+    final repo = container.read(diaryRepositoryProvider);
+    await repo.insertDiaries([
+      for (var i = 0; i < 65; i++)
+        Diary.empty(type: .markdown).copyWith(
+          id: 'entry-$i',
+          content: 'orchard',
+          time: DateTime.utc(2026, 1, i + 1),
+        ),
+      for (final (id, day) in [('old', 1), ('new', 2)])
+        Diary.empty(
+          type: .markdown,
+        ).copyWith(id: id, content: 'trees', time: DateTime.utc(2026, 1, day)),
+    ]);
+    semantic.ids = ['old', 'new'];
+    final controller = container.read(diarySearchControllerProvider.notifier);
+    await controller.search('orchard');
+    expect((state().results.length, state().totalCount), (30, 65));
+    await waitFor((s) => !s.findingRelated);
+    expect(related(), ['old', 'new']);
+    await controller.loadMore();
+    await controller.loadMore();
+    expect(state().results, hasLength(65));
+    expect(state().hasMore, isFalse);
+    await controller.setSort(.timeDesc);
+    expect(related(), ['new', 'old']);
+    expect(semantic.queries, ['orchard']);
+  });
+
+  test('a new query cancels the last one, browsing skips meaning', () async {
+    final repo = container.read(diaryRepositoryProvider);
+    await repo.insertADiary(
+      Diary.empty(type: .markdown).copyWith(id: 'meaning', content: 'trees'),
+    );
+    semantic.ids = ['meaning'];
+    semantic.pause = Completer<void>();
+    final controller = container.read(diarySearchControllerProvider.notifier);
+    await controller.search('old');
+    expect(state().findingRelated, isTrue);
+    await controller.search('苹果');
+    expect(semantic.cancelled, ['old']);
+    semantic.pause!.complete();
+    await waitFor((s) => !s.findingRelated);
+    expect(state().totalCount, 40);
+    expect(related(), ['meaning']);
+    await controller.browse(tagName: 'Travel');
+    expect(state().related, isEmpty);
+    expect(semantic.queries, ['old', '苹果']);
+  });
+
+  test('turning semantic results off removes them', () async {
+    final repo = container.read(diaryRepositoryProvider);
+    await repo.insertADiary(
+      Diary.empty(type: .markdown).copyWith(id: 'meaning', content: 'trees'),
+    );
+    semantic.ids = ['meaning'];
+    final controller = container.read(diarySearchControllerProvider.notifier);
+    await controller.search('orchard');
+    await waitFor((s) => s.related.isNotEmpty);
+    MoodiaryKVs.showSemanticResults.set(false);
+    await waitFor((s) => s.related.isEmpty);
+  });
 }
