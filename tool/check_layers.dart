@@ -82,8 +82,8 @@ const Map<String, int> _featureBaseOrder = {
   'moodiary_components': 2,
   'moodiary_migration': 2,
   'moodiary_preferences': 2,
-  'moodiary_semantic': 2,
   'moodiary_tools': 3,
+  'moodiary_agent': 4,
   'moodiary_editor': 3,
   'moodiary_startup': 3,
 };
@@ -97,7 +97,6 @@ const Map<String, int> _coreOrder = {
   'moodiary_platform': 1,
   'moodiary_files': 2,
   'moodiary_theme': 3,
-  'moodiary_ml': 3,
 };
 
 final RegExp _pkgDepRe = RegExp(
@@ -169,25 +168,37 @@ List<String> _checkPackageLayers() {
       }
     }
   }
+  final reached = <String>{};
+  void visit(String pkg) {
+    if (reached.add(pkg)) depsOf[pkg]?.forEach(visit);
+  }
+
+  visit('moodiary_mobile');
+  for (final pkg in reached.intersection(_localAiPackages)) {
+    out.add('moodiary_mobile -> $pkg：移动端不提供本地 AI');
+  }
   out.sort();
   return out;
 }
+
+const Set<String> _localAiPackages = {'fast_llama', 'moodiary_local_ai'};
 
 const Map<String, Set<String>> _nativePkgOwners = {
   'rust_hook': {
     'fast_core',
     'fast_crypto',
     'fast_image',
+    'fast_llama',
     'fast_press',
-    'fast_tokenizer',
     'fast_zip',
   },
   'fast_press': {'moodiary_export'},
   'fast_zip': {'moodiary_export', 'moodiary_sync'},
+  'fast_llama': {'moodiary_local_ai'},
   'mhaptics': {'mui'},
 };
 
-const Set<String> _strictNativePkgOwners = {'mhaptics'};
+const Set<String> _strictNativePkgOwners = {'mhaptics', 'fast_llama'};
 
 List<String> findNativePkgOwnerViolations({
   required String pkgName,

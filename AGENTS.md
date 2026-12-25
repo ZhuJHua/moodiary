@@ -51,11 +51,11 @@ fvm dart tool/release.dart ios-beta         # optional iOS-only TestFlight rebui
 fvm dart tool/release.dart ios-submit <N>   # submit TestFlight build N to App Store (--ref ios-fix/X.Y.Z)
 ```
 
-For full verification, use `test --all` alongside the analysis and Rust commands above. CI (`quality.yml`) skips draft PRs and runs once they are marked ready for review. On PRs the `Dart` job runs `analyze` and `test` with `--diff=HEAD^1..HEAD` (the merge commit's own changes; `--all` on `workflow_dispatch`), and the `Rust` job runs fmt, clippy and test over the changed crates one after another with a shared `CARGO_TARGET_DIR` (all six on `workflow_dispatch` or workflow edits).
+For full verification, use `test --all` alongside the analysis and Rust commands above. CI (`quality.yml`) skips draft PRs and runs once they are marked ready for review. On PRs the `Dart` job runs `analyze` and `test` with `--diff=HEAD^1..HEAD` (the merge commit's own changes; `--all` on `workflow_dispatch`), and the `Rust` job runs fmt, clippy and test over the changed crates one after another with a shared `CARGO_TARGET_DIR` (all of them on `workflow_dispatch` or workflow edits).
 
 **Tests are one process**: one `flutter test` at the repo root over the affected packages' `test/` dirs, so hooks and the frontend compiler run once, not once per package.
 
-- The root dev-depends on `moodiary_data` (to pull `sqlite3_simple` / `sqlite3_vec` into the hook tree) and `mui` (to pull its test assets into `build/unit_test_assets`): hooks and test assets only build for the cwd package's deps.
+- The root dev-depends on `moodiary_data` (to pull `sqlite3_simple` into the hook tree), `sqlite3_vec` and `mui` (to pull its test assets into `build/unit_test_assets`): hooks and test assets only build for the cwd package's deps.
 - cwd is the repo root, so tests read repo files through `repoRoot` (`moodiary_lint/testing.dart`), never a relative path, and write only into their own `createTempSync` directory.
 
 **Melos**: `melos bootstrap` (`fvm dart run melos bs`) syncs shared dependencies and SDK constraints from `melos.command.bootstrap` in the root `pubspec.yaml`, runs `pub get`, and regenerates IDE module files; it runs no codegen. `melos list` / `melos run <script> --category <layer>` filter by layer.
@@ -84,11 +84,11 @@ Keep dependency versions pinned; match shared native pins across packages.
 
 ### Layout notes
 
-Package roles are each pubspec's `description`; layer = directory. `i18n/flutter` (slang) holds app translations. `moodiary_ml` is the sole owner of `flutter_onnxruntime`. Window-level Pigeon bridges that depend on `NSWindow`, `AppDelegate` or the application lifecycle belong in `desktop/` (`pigeons/window_events.dart` and `macos/Runner`). All other app-level Flutter-to-native calls use Pigeon APIs in `moodiary_native` (clipboard, location, reminder notifications and permission, file staging, keyboard height, background keep-alive). Avoid ad-hoc MethodChannels and native feature code in app runners. `sharedDarwinSource: true` shares Swift sources between iOS and macOS. The `mhaptics` plugin in `foundation` belongs exclusively to `mui`. One pigeon file per feature, generating only the platforms it needs, all into one Kotlin package and one Swift module; each platform's error class comes from the first file that targets it (in `moodiary_native`, Kotlin and Swift: `html_clipboard.dart`), and every later file sets `includeErrorClass: false` for that platform.
+Package roles are each pubspec's `description`; layer = directory. `i18n/flutter` (slang) holds app translations. Local AI is `moodiary_local_ai`, which only desktop depends on. It holds the models, semantic search and on-device assistant, and owns `sqlite3_vec` and `fast_llama`, whose crate builds llama.cpp with CMake and Metal for Apple silicon. Shared packages reach it through two ports that are null until an app binds them: `semanticSearchProvider` (`moodiary_data`) and `localAssistantProvider` (`moodiary_agent`). Cloud and on-device chats each implement `AssistantBackend`, which owns prompts, history wording, limits and requests. The shared conversation and its UI go through that interface and `AssistantTraits` and never check which backend is active. `tool/check_layers.dart` keeps `moodiary_local_ai` and `fast_llama` out of mobile. Chat and retrieval sessions share a memory budget. MCP resolves the current semantic index per tool call so installing or deleting a model preserves the server. Tool searches fall back to keywords without usable vectors and report lower bounds during backfill. Window-level Pigeon bridges that depend on `NSWindow`, `AppDelegate` or the application lifecycle belong in `desktop/` (`pigeons/window_events.dart` and `macos/Runner`). All other app-level Flutter-to-native calls use Pigeon APIs in `moodiary_native` (clipboard, location, reminder notifications and permission, file staging, keyboard height, background keep-alive). Avoid ad-hoc MethodChannels and native feature code in app runners. `sharedDarwinSource: true` shares Swift sources between iOS and macOS. The `mhaptics` plugin in `foundation` belongs exclusively to `mui`. One pigeon file per feature, generating only the platforms it needs, all into one Kotlin package and one Swift module; each platform's error class comes from the first file that targets it (in `moodiary_native`, Kotlin and Swift: `html_clipboard.dart`), and every later file sets `includeErrorClass: false` for that platform.
 
 Paths are relative to the repository root unless stated otherwise.
 
-[Desktop](desktop/AGENTS.md) targets macOS 14+. Keep only window chrome, macOS menu bar / shortcuts, exit barrier and multi-pane workspace composition in `desktop/`; non-window desktop feature pages live in their owning `packages/` packages. Both apps share file delivery and native file dialogs (`moodiary_files`), clipboard/location/notifications/file staging (`moodiary_native`), HEIF converter and video player adapter.
+[Desktop](desktop/AGENTS.md) targets macOS 14+. Keep only window chrome, macOS menu bar / shortcuts, exit barrier and multi-pane workspace composition in `desktop/`; everything not tied to the platform, including features only desktop offers, lives in `packages/`. Both apps share file delivery and native file dialogs (`moodiary_files`), clipboard/location/notifications/file staging (`moodiary_native`), HEIF converter and video player adapter.
 
 Share logic in context-free controllers and providers, and share components that suit both platforms. Share a screen only when both versions are identical. Otherwise use independent `MobileXxxPage` and `DesktopXxxPage` libraries (`mobile_xxx_page.dart` and `desktop_xxx_page.dart`). Keep each screen's UI local. Avoid cross-platform screen inheritance, `part` links, builder injection and platform switches.
 
@@ -104,8 +104,9 @@ Within `core` and `feature_base`, dependencies may only point to an earlier tier
 |---|---|---|
 | 0 | i18n, router, native, http, storage | models, content |
 | 1 | platform | data |
-| 2 | files | components, migration, preferences, semantic |
-| 3 | theme, ml | tools, editor, startup |
+| 2 | files | components, migration, preferences |
+| 3 | theme | tools, editor, startup |
+| 4 | | agent |
 
 - Mobile media pickers live in `mobile/lib/app/picker/`; shared packages consume ports rather than the mobile picker implementation.
 - **`moodiary_storage` stays at tier 0**: `moodiary_startup` passes `rootDir` and `secureKv` to `MmkvKVStorage.create`; storage does not resolve the file layout.
@@ -182,17 +183,17 @@ Principle: split freely, never duplicate dependencies. http / sync / llm share o
 | Package | Owner | Loading |
 |---|---|---|
 | fast_core | one owner per facade: http.dart -> moodiary_http, sync.dart -> moodiary_sync, llm.dart -> moodiary_assistant, graph.dart -> moodiary_diary (`_rustFacadeOwners`) | lazy |
-| fast_tokenizer | moodiary_ml | first ONNX model load, `FastTokenizer.ensureInitialized` |
 | fast_image | whole repo | startup, `FastImageRuntime.init` |
 | fast_press | moodiary_export (`_nativePkgOwners`) | first export |
 | fast_zip | moodiary_export / moodiary_sync (`_nativePkgOwners`) | first archive / extract |
 | fast_crypto | whole repo | facade self-initializes per call |
+| fast_llama | moodiary_local_ai (`_nativePkgOwners`) | first model load |
 
-- Flutter tests and desktop builds share a host target, so the Rust and license hooks run by default on the host. The Dart job in `quality.yml` opts out for tests with `hooks.user_defines.<pkg>.build_assets: false` for Rust and `hooks.user_defines.<app pub name>.licenses: false` for each app in the workspace root pubspec. **Two third-party code assets are needed by the tests** — `sqlite3_vec` and `sqlite3_simple` build for the host (`diary_fts` cannot even be created without the `simple` tokenizer), which is why the root pubspec dev-depends on their owner.
+- Flutter tests and desktop builds share a host target, so the Rust and license hooks run by default on the host. The Dart job in `quality.yml` opts out for tests with `hooks.user_defines.<pkg>.build_assets: false` for Rust and `hooks.user_defines.<app pub name>.licenses: false` for each app in the workspace root pubspec. **Two third-party code assets are needed by the tests** — `sqlite3_vec` and `sqlite3_simple` build for the host (`diary_fts` cannot even be created without the `simple` tokenizer), which is why the root pubspec dev-depends on `moodiary_data` and `sqlite3_vec`.
 - Initialize each native runtime before constructing its opaque handles (`CancelToken`); handles cannot cross native libraries. After touching `rust/src/api` run `fvm dart tool/task.dart gen-rust`.
 - Use FRB for the in-repo native libraries.
 - New iOS native frameworks need a required-reason check; `mobile/ios/scripts/embed_framework_privacy_manifests.sh` writes manifests from `mobile/ios/PrivacyManifests/` (`fast*` get `rust.xcprivacy` automatically; add any other framework to the script).
 - No `[workspace.dependencies]`: the same crate is pinned per package, and `tool/check_generated.dart` fails on drift across Cargo.toml, toolchain channel and FRB / ffigen pins.
-- Each app calls `buildLicenseManifest(args)` from `license_hook` in its `hook/build.dart` and bundles `assets/licenses/third_party.json`. Generation requires `cargo-about` 0.9.2. The hook scans the six in-repo crates and merges the root `third_party.json` of each package in `_externalLicensePackages` (`sqlite3_simple`, `sqlite3_vec`, `flutter_tiptap` and `mui`), resolved through the workspace `.dart_tool/package_config.json`.
+- Each app calls `buildLicenseManifest(args)` from `license_hook` in its `hook/build.dart` and bundles `assets/licenses/third_party.json`. Generation requires `cargo-about` 0.9.2. The hook scans the in-repo crates (`fast_llama` for desktop only) and merges the root `third_party.json` of `sqlite3_simple`, `flutter_tiptap`, `mui` and, for desktop, `sqlite3_vec`, resolved through the workspace `.dart_tool/package_config.json`.
 - Keep zip handling in Rust; LAN archives use entry-level AES-256 encryption.
 - `lanProtoVersion` is 5: `lan_receiver._admit` requires the `x-moodiary-proto` header to equal 5.

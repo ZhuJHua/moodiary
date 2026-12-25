@@ -643,14 +643,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "8.3.2"
-  flutter_onnxruntime:
-    dependency: transitive
-    description:
-      name: flutter_onnxruntime
-      sha256: "1e0f72a806808c73ea38231ffe14af8db4d27c535ffadadac4b66c29893148bd"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.9.1"
   flutter_plugin_android_lifecycle:
     dependency: transitive
     description:
@@ -2060,7 +2052,7 @@ packages:
     source: git
     version: "3.0.0"
   sqlite3_vec:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: sqlite3_vec
       sha256: abfe8d9c33c6583860e7157a8ef07cab3e4e62da3cf58d6f6423bb1d6742126b

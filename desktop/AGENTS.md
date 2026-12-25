@@ -1,6 +1,6 @@
 # Desktop composition
 
-- `lib/main.dart` mounts one Riverpod scope. Bind ports in `lib/app/di/overrides.dart` and cover them in `test/app/di/port_overrides_test.dart`. Startup contributions run in desktop, sync, reminder, MCP order.
+- `lib/main.dart` mounts one Riverpod scope. Bind ports in `lib/app/di/overrides.dart` and cover them in `test/app/di/port_overrides_test.dart`. Startup contributions run in desktop, sync, reminder, MCP, local AI order. The local AI contribution starts a watcher and drains only with an available embedder.
 - `lib/app/shell/` composes the workspace, coordinates navigation across sections and dispatches commands and shortcuts.
 - Build the router in `lib/app/router/` with shared startup gates and pointer density. `DesktopShell` (`SectionDeck`) lazily mounts and retains section roots. Its 240 px `MSidebar` morphs continuously to a 52 px `MNavRail` in sync with `WindowFrame`'s leading region (auto-collapsing below 1140 px or toggled via `Cmd+Shift+B`, with a floating overlay drawer in narrow windows); diary/assistant list panes (`Cmd+\`) and inspector/details panes (`Cmd+Shift+I`) collapse independently.
 - A window-wide navigator presents settings as one centered `MSheet` over the bar and content. `DesktopSettingsView` owns the nested settings router. `DesktopIdleLock` and sleep lock cover the entire stack.
@@ -9,6 +9,14 @@
 - A notification tap reveals the window and defers navigation until unlocked.
 - Register pending edits with `OpenDiaryRegistry.registerFlush` and call `markEdited` before debouncing changes. After confirmation, wrap batch mutations, recycle and undo, place changes, image optimization and storage cleanup in `WriteScope.run(context, write)`. `ExitInputGuard` installs the scope above the window navigator. A false result means exit has started. Keep the selection and skip progress and success feedback. Let write failures reach the scope before handling them in the UI. Failed or stalled saves and active transfers prompt before quitting. Closing hides the window for Dock reopen; `Cmd+Q` quits.
 - App-local tests run the license hook. Install `cargo install cargo-about --version 0.9.2 --locked --features cli` or set `hooks.user_defines.moodiary_desktop.licenses` to false in the root pubspec for tests only.
+
+## Local inference
+
+- Install CMake alongside the Flutter and Rust tools. `localModelsSupportedProvider` hides local models and leaves the port unavailable on Macs that cannot run them. Only `moodiary_local_ai` uses `fast_llama`. Keep each model's files together and pin both sources and SHA-256 in its `model_catalog.dart`. The embedder's hash identifies the vector index.
+- `modelStoreProvider` owns downloads across settings, search and the assistant start page. Files live under Application Support in `model/catalog/<role>/<hash>/`. Only the verified downloader publishes final filenames. Check sizes at launch and leave partial transfers paused. The Storage page counts these files, and only Local Models deletes them. Data reset stops the sessions and removes the whole model directory.
+- The embedder and reranker are one download. `rank` serves the assistant and MCP and leaves judging to the model. `related` serves the search box and results page and needs the reranker. Use a separate `InferenceRequest` for every search. `showSemanticResults` only decides whether the search box and results page list related diaries, never what the assistant or MCP can search. Keyword matches come first and never wait for a model. Related diaries follow them under their own header. Quit waits for model shutdown after flushing edits. Hiding the window keeps downloads alive.
+- `QwenChat` renders and tokenizes with the installed model's template. The memory-scaled chat session (16K–128K tokens) is separate from retrieval. Only foreground switches retire another chat model. Retry out-of-memory failures once, only before publishing any generation events. Local models require Apple silicon and at least 16 GB of memory; unknown memory fails closed. Chat and retrieval can run concurrently. Wait for retiring sessions before loading chat and cancel pending admissions on request cancellation or session close. Use peak memory against a `max(60%, memory - 10 GiB)` budget. Qwen4 35B Q4 and Q6 peaks are estimates.
+- A Rust thread owns each loaded model and its Metal context, and frees them on `close` or when the handle is finalized, including on hot restart.
 
 ## Surfaces, dividers and cards
 

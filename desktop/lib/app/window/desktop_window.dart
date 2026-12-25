@@ -64,6 +64,18 @@ class DesktopWindow implements WindowEvents {
   bool canDeliver() => !locked.value;
   final lockFromSleep = ValueNotifier(false);
   Future<bool> Function()? onFlush;
+  Future<void> Function()? onShutdown;
+  Future<void>? _shutdown;
+  Future<void> _runShutdown() => _shutdown ??= _shutdownOnce();
+
+  Future<void> _shutdownOnce() async {
+    try {
+      await onShutdown?.call().timeout(const Duration(seconds: 6));
+    } catch (e, s) {
+      logger.e('Desktop shutdown failed', error: e, stackTrace: s);
+    }
+  }
+
   late final exitBarrier = ExitBarrier(
     flush: () {
       _persistWindow();
@@ -211,9 +223,13 @@ class DesktopWindow implements WindowEvents {
   }
 
   Future<AppExitResponse> handleTerminateRequest() async {
-    if (_quitting) return .exit;
+    if (_quitting) {
+      await _runShutdown();
+      return .exit;
+    }
     if (await exitBarrier.request() == ExitDecision.cancel) return .cancel;
     _quitting = true;
+    await _runShutdown();
     return .exit;
   }
 
@@ -227,6 +243,7 @@ class DesktopWindow implements WindowEvents {
       return;
     }
     _quitting = true;
+    await _runShutdown();
     if (_quit case final quit?) {
       quit();
     } else {
@@ -245,7 +262,9 @@ class DesktopWindow implements WindowEvents {
   }
 
   @override
-  Future<void> sessionEnding() => exitBarrier.flushForSessionEnd();
+  Future<void> sessionEnding() async {
+    await Future.wait([exitBarrier.flushForSessionEnd(), _runShutdown()]);
+  }
 
   @override
   void dragEntered(double x, double y, List<String> paths) {

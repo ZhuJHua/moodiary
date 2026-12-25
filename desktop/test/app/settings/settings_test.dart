@@ -13,6 +13,7 @@ import 'package:moodiary_desktop/app/window/exit_barrier.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_local_ai/moodiary_local_ai.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
@@ -118,6 +119,7 @@ void main() {
         retry: (_, _) => null,
         overrides: [
           fontControllerProvider.overrideWith(_Fonts.new),
+          localModelsProvider.overrideWithValue(null),
           if (cleanup != null)
             storageSelectionProvider.overrideWith(() => cleanup),
           if (diaries != null)

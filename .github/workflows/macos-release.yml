@@ -49,6 +49,9 @@ jobs:
         with:
           tool: cargo-about@0.9.2
 
+      - name: Set Up CMake
+        run: cmake --version || brew install cmake
+
       - name: Install Dependencies
         working-directory: desktop
         run: flutter pub get --enforce-lockfile
