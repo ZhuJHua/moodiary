@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_desktop/app/di/app_startup.dart';
@@ -11,9 +13,11 @@ import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_startup/moodiary_startup.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
+import 'package:video_player_win/video_player_win_plugin.dart';
 
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isWindows) WindowsVideoPlayer.registerWith();
   binding.deferFirstFrame();
   installAppErrorHandlers();
   registerThirdPartyLicenses();

@@ -418,4 +418,94 @@ void main() {
       }
     }
   }
+
+  testWidgets(
+    'Windows manual lock via Ctrl+Shift+L stops active video without PlatformMenuBar',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final navigator = GlobalKey<NavigatorState>();
+      var creations = 0;
+      final locked = ValueNotifier(false);
+      addTearDown(locked.dispose);
+      _Video? video;
+      var opening = false;
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [
+            diaryRepositoryProvider.overrideWithValue(_Repository()),
+            videoPlayerPortFactoryProvider.overrideWithValue(
+              (_) => opening ? video = _Video(null) : _Video(null),
+            ),
+            videoSurfaceBuilderProvider.overrideWithValue(
+              (_) => const Text('video surface'),
+            ),
+          ],
+          child: TranslationProvider(
+            child: MuiTestApp(
+              navigatorKey: navigator,
+              platform: TargetPlatform.windows,
+              density: const MuiDensity.pointer(),
+              builder: (_, child) => DesktopIdleLock(
+                timeout: const Duration(minutes: 1),
+                lockedNotifier: locked,
+                onLockedChanged: (value) => locked.value = value,
+                lockFrameBuilder: (_, _) => const Text('locked'),
+                child: DesktopCommands(
+                  enabled: true,
+                  modalNavigator: navigator,
+                  navigate: (_) {},
+                  search: () {},
+                  create: () => creations++,
+                  settings: (_) {},
+                  toggleSidebar: () {},
+                  toggleMetadata: () {},
+                  theme: (_) {},
+                  lock: () => locked.value = true,
+                  child: child!,
+                ),
+              ),
+              home: DesktopMediaPage(
+                initialType: .video,
+                details: true,
+                gridSize: 1,
+                onGridSize: (_) {},
+                openDiary: (_) {},
+                pickFolder: () async => null,
+                saveFile: (_, _, {folder, required canDeliver}) async => false,
+                fullScreen: () => false,
+                setFullScreen: (_) {},
+                locked: locked,
+              ),
+            ),
+          ),
+        ),
+      );
+      await waitFor(
+        tester,
+        () => find.text(l10n.media.download).evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PlatformMenuBar), findsNothing);
+      opening = true;
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await waitFor(tester, () => video != null);
+      await tester.pump(const Duration(seconds: 1));
+      expect(video!.playing, isTrue);
+      expect(navigator.currentState!.canPop(), isTrue);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+      expect(creations, 0);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('locked'), findsOneWidget);
+      expect(video!.playing, isFalse);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 }

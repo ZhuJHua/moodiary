@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
+import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_router/moodiary_router.dart';
@@ -11,6 +12,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'navigation.dart';
 
 part 'shortcuts.dart';
+
+const _repoUrl = 'https://github.com/ZhuJHua/moodiary';
 
 class DesktopCommands extends StatefulWidget {
   const DesktopCommands({
@@ -26,6 +29,7 @@ class DesktopCommands extends StatefulWidget {
     required this.toggleSidebar,
     this.toggleList,
     required this.toggleMetadata,
+    this.toggleFullScreen,
     required this.theme,
     this.modalNavigator,
     this.settingsSheet,
@@ -50,7 +54,8 @@ class DesktopCommands extends StatefulWidget {
       graph,
       recycle,
       calendarToday,
-      toggleList;
+      toggleList,
+      toggleFullScreen;
   final bool Function()? selectEntries;
   final ValueChanged<DiaryCommand>? editor;
   final GlobalKey<NavigatorState>? modalNavigator;
@@ -64,12 +69,15 @@ class DesktopCommands extends StatefulWidget {
   final Widget child;
 
   @override
-  State<DesktopCommands> createState() => _DesktopCommandsState();
+  State<DesktopCommands> createState() => DesktopCommandsState();
 }
 
-class _DesktopCommandsState extends State<DesktopCommands> {
+class DesktopCommandsState extends State<DesktopCommands> {
   late SingleActivator _lockShortcut;
+  bool _hasPlatformMenu = false;
+  SingleActivator? _selectAllShortcut;
   Map<SingleActivator, VoidCallback> _bindings = {};
+  List<_ShortcutGroup> _groups = const [];
   BuildContext? _help;
 
   @override
@@ -92,6 +100,14 @@ class _DesktopCommandsState extends State<DesktopCommands> {
     return widget.modalNavigator?.currentState?.canPop() ?? false;
   }
 
+  bool _isEditableFocused() {
+    final focus = FocusManager.instance.primaryFocus?.context;
+    if (focus == null || !focus.mounted) return false;
+    return focus.findAncestorWidgetOfExactType<MField>() != null ||
+        focus.findAncestorStateOfType<EditableTextState>() != null ||
+        focus.findAncestorWidgetOfExactType<MoodiaryEditor>() != null;
+  }
+
   KeyEventResult _dispatch(KeyEvent event) {
     if (!widget.enabled || event is! KeyDownEvent) return .ignored;
     if (widget.lock != null &&
@@ -110,6 +126,16 @@ class _DesktopCommandsState extends State<DesktopCommands> {
       return .ignored;
     }
     if (_covered) return .ignored;
+    if (!_hasPlatformMenu &&
+        _selectAllShortcut != null &&
+        _selectAllShortcut!.accepts(event, HardwareKeyboard.instance)) {
+      if (!widget.settingsOpen &&
+          !_isEditableFocused() &&
+          widget.selectEntries?.call() == true) {
+        return .handled;
+      }
+      return .ignored;
+    }
     // Keep text editing and find-next local to the focused field.
     if (const [
           LogicalKeyboardKey.keyT,
@@ -138,6 +164,26 @@ class _DesktopCommandsState extends State<DesktopCommands> {
     }
   }
 
+  Future<void> showShortcuts() => _toggleHelp(_groups);
+
+  Future<void> openLanSend() async {
+    final anchor =
+        widget.modalNavigator?.currentState?.overlay?.context ?? context;
+    if (await AppAuth.verify(anchor, .lanSend) &&
+        mounted &&
+        widget.enabled &&
+        anchor.mounted) {
+      widget.settings(LanSendRoute.path);
+    }
+  }
+
+  Future<void> openDataFolder() =>
+      _launch(Uri.directory(PlatformService.get().applicationSupportPath));
+
+  Future<void> openDocs() => _launch(Uri.parse('https://docs.moodiary.net/'));
+
+  Future<void> openFeedback() => _launch(Uri.parse('$_repoUrl/issues/new'));
+
   Future<void> _toggleHelp(List<_ShortcutGroup> groups) async {
     if (_help != null) return _closeHelp();
     final anchor =
@@ -164,11 +210,17 @@ class _DesktopCommandsState extends State<DesktopCommands> {
   @override
   Widget build(BuildContext context) {
     final platform = context.theme.platform;
+    final isWindows = platform == TargetPlatform.windows;
+    final hasPlatformMenu =
+        platform == TargetPlatform.macOS &&
+        PlatformProvidedMenuItem.hasMenu(.quit);
+    _hasPlatformMenu = hasPlatformMenu;
     SingleActivator key(
       LogicalKeyboardKey k, {
       bool shift = false,
       bool alt = false,
     }) => MKeys.primary(k, shift: shift, alt: alt, platform: platform);
+    _selectAllShortcut = key(LogicalKeyboardKey.keyA);
     _bindings = {
       if (!widget.settingsOpen && widget.dismissDrawer != null)
         const SingleActivator(LogicalKeyboardKey.escape): widget.dismissDrawer!,
@@ -178,6 +230,7 @@ class _DesktopCommandsState extends State<DesktopCommands> {
     final diary = _ShortcutGroup(context.l10n.desktop.diaryList);
     final editing = _ShortcutGroup(context.l10n.desktop.editingFormat);
     final groups = [general, navigation, diary, editing];
+    _groups = groups;
 
     PlatformMenuItem item(
       String label,
@@ -217,41 +270,45 @@ class _DesktopCommandsState extends State<DesktopCommands> {
       LogicalKeyboardKey k,
       Intent fallback, {
       bool shift = false,
+      bool earlyWithoutMenu = false,
       _ShortcutGroup? group,
     }) {
       final chord = key(k, shift: shift);
       group?.add(label, chord);
+      void invoke() {
+        final focus = FocusManager.instance.primaryFocus?.context;
+        if (k == LogicalKeyboardKey.keyA &&
+            !widget.settingsOpen &&
+            !_covered &&
+            widget.selectEntries?.call() == true) {
+          return;
+        }
+        if (focus == null || !focus.mounted) return;
+        final bindings = focus
+            .findAncestorWidgetOfExactType<Shortcuts>()
+            ?.shortcuts;
+        final command = bindings?.entries
+            .where((e) {
+              final s = e.key;
+              return s is SingleActivator &&
+                  s.trigger == k &&
+                  s.shift == shift &&
+                  s.meta == chord.meta &&
+                  s.control == chord.control &&
+                  !s.alt;
+            })
+            .firstOrNull
+            ?.value;
+        Actions.maybeInvoke(focus, command ?? fallback);
+      }
+
+      if (!hasPlatformMenu && earlyWithoutMenu && widget.enabled) {
+        _bindings[chord] = invoke;
+      }
       return PlatformMenuItem(
         label: label,
         shortcut: chord,
-        onSelected: !widget.enabled
-            ? null
-            : () {
-                final focus = FocusManager.instance.primaryFocus?.context;
-                if (k == LogicalKeyboardKey.keyA &&
-                    !widget.settingsOpen &&
-                    !_covered &&
-                    widget.selectEntries?.call() == true) {
-                  return;
-                }
-                if (focus == null || !focus.mounted) return;
-                final bindings = focus
-                    .findAncestorWidgetOfExactType<Shortcuts>()
-                    ?.shortcuts;
-                final command = bindings?.entries
-                    .where((e) {
-                      final s = e.key;
-                      return s is SingleActivator &&
-                          s.trigger == k &&
-                          s.shift == shift &&
-                          s.meta == chord.meta &&
-                          s.control == chord.control &&
-                          !s.alt;
-                    })
-                    .firstOrNull
-                    ?.value;
-                Actions.maybeInvoke(focus, command ?? fallback);
-              },
+        onSelected: !widget.enabled ? null : invoke,
       );
     }
 
@@ -315,6 +372,19 @@ class _DesktopCommandsState extends State<DesktopCommands> {
       shortcut: key(LogicalKeyboardKey.slash),
       group: general,
     );
+    if (isWindows) {
+      const fullScreenKey = SingleActivator(LogicalKeyboardKey.f11);
+      general.add(context.l10n.desktop.toggleFullScreen, fullScreenKey);
+      if (widget.enabled &&
+          !widget.settingsOpen &&
+          widget.toggleFullScreen != null) {
+        _bindings[fullScreenKey] = () {
+          if (mounted && widget.enabled && !_covered) {
+            widget.toggleFullScreen?.call();
+          }
+        };
+      }
+    }
     final app = PlatformMenu(
       label: context.l10n.common.appName,
       menus: [
@@ -340,17 +410,7 @@ class _DesktopCommandsState extends State<DesktopCommands> {
         PlatformMenu(
           label: context.l10n.sync.lanSection,
           menus: [
-            item(context.l10n.sync.lanSendTitle, () async {
-              final anchor =
-                  widget.modalNavigator?.currentState?.overlay?.context ??
-                  context;
-              if (await AppAuth.verify(anchor, .lanSend) &&
-                  mounted &&
-                  widget.enabled &&
-                  anchor.mounted) {
-                widget.settings(LanSendRoute.path);
-              }
-            }),
+            item(context.l10n.sync.lanSendTitle, openLanSend),
             item(
               context.l10n.sync.lanReceiveTitle,
               () => widget.settings(LanReceiveRoute.path),
@@ -406,6 +466,7 @@ class _DesktopCommandsState extends State<DesktopCommands> {
               LogicalKeyboardKey.keyV,
               const PasteTextIntent(keyboard),
               shift: true,
+              earlyWithoutMenu: true,
               group: editing,
             ),
             edit(
@@ -425,11 +486,32 @@ class _DesktopCommandsState extends State<DesktopCommands> {
           context.l10n.desktop.findReplace,
           editor(.replace),
           shortcut: key(LogicalKeyboardKey.keyF, alt: true),
-          group: editing,
+          group: isWindows ? null : editing,
         ),
         search,
       ],
     );
+    if (isWindows) {
+      final ctrlH = key(LogicalKeyboardKey.keyH);
+      final replaceAction = editor(.replace);
+      editing.add(
+        context.l10n.desktop.findReplace,
+        ctrlH,
+        key(LogicalKeyboardKey.keyF, alt: true),
+      );
+      if (widget.enabled && !widget.settingsOpen && replaceAction != null) {
+        _bindings[ctrlH] = () {
+          if (mounted && widget.enabled && !_covered) {
+            replaceAction();
+          }
+        };
+      }
+      editing.add(
+        context.l10n.editor.toolbar.redo,
+        key(LogicalKeyboardKey.keyY),
+        key(LogicalKeyboardKey.keyZ, shift: true),
+      );
+    }
     final view = PlatformMenu(
       label: context.l10n.desktop.viewMenu,
       menus: [
@@ -538,7 +620,9 @@ class _DesktopCommandsState extends State<DesktopCommands> {
     );
     diary.add(
       context.l10n.diary.recycleDiary,
-      const SingleActivator(LogicalKeyboardKey.backspace),
+      isWindows
+          ? const SingleActivator(LogicalKeyboardKey.delete)
+          : const SingleActivator(LogicalKeyboardKey.backspace),
     );
     diary.add(context.l10n.desktop.undoRecycle, key(LogicalKeyboardKey.keyZ));
     editing.rows.add((context.l10n.desktop.recordAudio, null, const []));
@@ -566,35 +650,34 @@ class _DesktopCommandsState extends State<DesktopCommands> {
         PlatformProvidedMenuItem(type: .arrangeWindowsInFront),
       ],
     );
-    const repo = 'https://github.com/ZhuJHua/moodiary';
     final support = PlatformMenu(
       label: context.l10n.desktop.help,
       menus: [
         help,
         item(
           context.l10n.desktop.documentation,
-          () => _launch(Uri.parse('https://docs.moodiary.net/')),
+          openDocs,
           shortcut: const SingleActivator(LogicalKeyboardKey.f1),
         ),
         item(
-          context.l10n.desktop.showDataFinder,
-          () => _launch(
-            Uri.directory(PlatformService.get().applicationSupportPath),
-          ),
+          isWindows
+              ? context.l10n.desktop.showDataExplorer
+              : context.l10n.desktop.showDataFinder,
+          openDataFolder,
         ),
         item(
           context.l10n.sync.logEntry,
           () => widget.settings(SyncLogRoute.path),
         ),
-        item(context.l10n.desktop.repository, () => _launch(Uri.parse(repo))),
         item(
-          context.l10n.desktop.feedback,
-          () => _launch(Uri.parse('$repo/issues/new')),
+          context.l10n.desktop.repository,
+          () => _launch(Uri.parse(_repoUrl)),
         ),
+        item(context.l10n.desktop.feedback, openFeedback),
       ],
     );
     final menus = [app, file, editMenu, view, entries, window, support];
-    if (PlatformProvidedMenuItem.hasMenu(.quit)) {
+    if (hasPlatformMenu) {
       return PlatformMenuBar(menus: menus, child: widget.child);
     }
     return widget.child;

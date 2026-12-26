@@ -161,6 +161,8 @@ void main() {
     expect(find.text(l10n.app.appLanguage), findsOneWidget);
     expect(find.text(l10n.app.moodColors), findsOneWidget);
     expect(find.text(l10n.reminder.sectionTitle), findsOneWidget);
+    expect(find.text(l10n.desktop.windowSection), findsNothing);
+    expect(find.text(l10n.desktop.closeBehaviorTitle), findsNothing);
     await tap(tester, l10n.app.accentTitle);
     expect(find.byType(MSwatchGrid), findsOneWidget);
     await tap(tester, l10n.app.accentPreviewLight);
@@ -174,6 +176,86 @@ void main() {
     expect(find.text(l10n.app.fontAdd), findsOneWidget);
     expect(find.text(l10n.app.fontSample), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('appearance shows close behavior and back shortcuts on Windows', (
+    tester,
+  ) async {
+    await mount(tester, platform: TargetPlatform.windows);
+    expect(find.text(l10n.desktop.windowSection), findsOneWidget);
+    expect(find.text(l10n.desktop.closeBehaviorTitle), findsOneWidget);
+    expect(find.text(l10n.desktop.closeBehaviorQuit), findsOneWidget);
+    expect(MoodiaryKVs.desktopCloseBehavior.get(), 'quit');
+
+    await tester.ensureVisible(find.text(l10n.desktop.closeBehaviorQuit));
+    await tap(tester, l10n.desktop.closeBehaviorQuit);
+    await tap(tester, l10n.desktop.closeBehaviorTray);
+    expect(MoodiaryKVs.desktopCloseBehavior.get(), 'tray');
+    expect(find.text(l10n.desktop.closeBehaviorTray), findsOneWidget);
+
+    await tap(tester, l10n.app.accentTitle);
+    expect(find.byType(MSwatchGrid), findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.bracketLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
+
+    await tap(tester, l10n.app.fontStyle);
+    expect(find.text(l10n.app.fontAdd), findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  test(
+    'about version formats Windows 10, Windows 11, macOS, and fallback cleanly',
+    () {
+      final pkg = PackageInfo(
+        appName: 'Moodiary',
+        packageName: 'cn.yooss.moodiary',
+        version: '2.10.1',
+        buildNumber: '100',
+      );
+      WindowsDeviceInfo winInfo(int buildNumber) => WindowsDeviceInfo(
+        computerName: 'PC',
+        numberOfCores: 8,
+        systemMemoryInMegabytes: 16384,
+        userName: 'user',
+        majorVersion: 10,
+        minorVersion: 0,
+        buildNumber: buildNumber,
+        platformId: 2,
+        csdVersion: '',
+        servicePackMajor: 0,
+        servicePackMinor: 0,
+        suitMask: 0,
+        productType: 1,
+        reserved: 0,
+        buildLab: '',
+        buildLabEx: '',
+        digitalProductId: Uint8List(0),
+        displayVersion: '24H2',
+        editionId: 'Pro',
+        installDate: DateTime(2025),
+        productId: '',
+        productName: 'Windows',
+        registeredOwner: '',
+        releaseId: '',
+        deviceId: '',
+      );
+      expect(
+        formatAboutVersion(pkg, winInfo(26100)),
+        '2.10.1 (100) · Windows 11 (26100)',
+      );
+      expect(
+        formatAboutVersion(pkg, winInfo(19045)),
+        '2.10.1 (100) · Windows 10 (19045)',
+      );
+      expect(formatAboutVersion(pkg, BaseDeviceInfo(const {})), '2.10.1 (100)');
+    },
+  );
   testWidgets('diary switches and toolbar additions persist and reset', (
     tester,
   ) async {

@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_desktop/app/settings/desktop_settings_view.dart';
+import 'package:moodiary_desktop/app/window/desktop_tray.dart';
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
 import 'package:moodiary_desktop/app/window/window_bar.dart';
@@ -28,10 +30,12 @@ class DesktopWorkspace extends ConsumerStatefulWidget {
     super.key,
     required this.child,
     required this.router,
+    this.trayBackend,
   });
 
   final GoRouter router;
   final Widget child;
+  final DesktopTrayBackend? trayBackend;
 
   @override
   ConsumerState<DesktopWorkspace> createState() => _DesktopWorkspaceState();
@@ -45,6 +49,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     },
   );
   late final host = DesktopDiaryHost(nav, onOpenSettings: _openSettings);
+  final _commandsKey = GlobalKey<DesktopCommandsState>();
   final _frameKey = GlobalKey();
   final _settingsSheet = GlobalKey();
   final _modals = GlobalKey<NavigatorState>();
@@ -60,6 +65,11 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
   bool _lockGateActive = false;
   ReminderService? _reminderService;
   StreamSubscription<void>? _reminderTapSub;
+  DesktopTrayController? _tray;
+  VoidCallback? _removeTrayShutdown;
+  DesktopTrayState? _pendingTrayState;
+  bool _traySyncScheduled = false;
+  VoidCallback? _latestSyncNow;
 
   @override
   void initState() {
@@ -67,10 +77,79 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     nav.collapsed = ref.read(
       kvValueProvider(MoodiaryKVs.desktopSidebarCollapsed),
     );
+    _initTray();
     widget.router.routerDelegate.addListener(_changed);
-    desktopWindow.locked.addListener(_drainReminderTaps);
+    desktopWindow.locked.addListener(_onLockedChanged);
     _bindReminderTaps();
     _changed();
+  }
+
+  void _initTray() {
+    final backend =
+        widget.trayBackend ??
+        (Platform.isWindows && desktopWindow.nativeWindow != null
+            ? NativeDesktopTrayBackend()
+            : null);
+    if (backend == null) return;
+    final tray = DesktopTrayController(
+      backend: backend,
+      isWindowHidden: () => !desktopWindow.isVisible,
+      showWindow: () => unawaited(desktopWindow.show()),
+      newDiary: () {
+        if (!desktopWindow.locked.value && !gate) _new();
+      },
+      syncNow: () {
+        if (!desktopWindow.locked.value && !gate) _latestSyncNow?.call();
+      },
+      lockApp: () {
+        if (!desktopWindow.locked.value &&
+            !gate &&
+            ref.read(appLockEnabledProvider)) {
+          desktopWindow.setLocked(true);
+        }
+      },
+      openSettings: () => unawaited(_openSettings(null)),
+      requestExit: () => unawaited(desktopWindow.requestExit()),
+    );
+    _tray = tray;
+    _removeTrayShutdown = desktopWindow.addShutdownHook(tray.dispose);
+  }
+
+  void _onLockedChanged() {
+    _drainReminderTaps();
+    if (_tray != null && mounted) {
+      final previous = _pendingTrayState;
+      if (previous != null) {
+        _scheduleTraySync((
+          enabled: previous.enabled,
+          locked: desktopWindow.locked.value,
+          gate: previous.gate,
+          appLockEnabled: previous.appLockEnabled,
+          syncReady: previous.syncReady,
+          syncRunning: previous.syncRunning,
+          tooltip: previous.tooltip,
+          showWindowLabel: previous.showWindowLabel,
+          newDiaryLabel: previous.newDiaryLabel,
+          syncNowLabel: previous.syncNowLabel,
+          lockAppLabel: previous.lockAppLabel,
+          settingsLabel: previous.settingsLabel,
+          quitLabel: previous.quitLabel,
+        ));
+      }
+    }
+  }
+
+  void _scheduleTraySync(DesktopTrayState state) {
+    _pendingTrayState = state;
+    if (_tray == null || _traySyncScheduled) return;
+    _traySyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _traySyncScheduled = false;
+      final pending = _pendingTrayState;
+      if (mounted && pending != null) {
+        _tray?.sync(pending);
+      }
+    });
   }
 
   void _bindReminderTaps() {
@@ -178,7 +257,11 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
 
   @override
   void dispose() {
-    desktopWindow.locked.removeListener(_drainReminderTaps);
+    _removeTrayShutdown?.call();
+    _removeTrayShutdown = null;
+    _tray?.dispose();
+    _tray = null;
+    desktopWindow.locked.removeListener(_onLockedChanged);
     unawaited(_reminderTapSub?.cancel());
     widget.router.routerDelegate.removeListener(_changed);
     _settings.dispose();
@@ -268,6 +351,186 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     );
   }
 
+  Widget _appMenuButton(
+    BuildContext context, {
+    required VoidCallback syncNow,
+    required VoidCallback? toggleList,
+    required bool showDetailsToggle,
+    required bool appLockEnabled,
+  }) {
+    final theme = context.theme;
+    final platform = theme.platform;
+    SingleActivator key(LogicalKeyboardKey k, {bool shift = false}) =>
+        MKeys.primary(k, shift: shift, platform: platform);
+    return Builder(
+      builder: (buttonContext) => MIconButton(
+        size: .sm,
+        icon: const Icon(LucideIcons.menu, size: 16),
+        foregroundColor: theme.colors.textMuted,
+        tooltip: context.l10n.desktop.appMenuTooltip,
+        onPressed: () {
+          final l10n = context.l10n;
+          final commands = _commandsKey.currentState;
+          unawaited(
+            MMenu.show<String>(
+              buttonContext,
+              entries: [
+                MMenuHeader(l10n.media.typeFile),
+                MMenuEntry(
+                  value: 'new',
+                  label: l10n.app.homePageAddDiaryButton,
+                  icon: LucideIcons.squarePen,
+                  shortcut: key(LogicalKeyboardKey.keyN),
+                  onSelected: _new,
+                ),
+                MMenuEntry(
+                  value: 'sync',
+                  label: l10n.sync.syncNow,
+                  icon: LucideIcons.refreshCw,
+                  shortcut: key(LogicalKeyboardKey.keyS, shift: true),
+                  onSelected: syncNow,
+                ),
+                MMenuEntry(
+                  value: 'export',
+                  label: l10n.export.pageTitle,
+                  icon: LucideIcons.arrowLeftRight,
+                  shortcut: key(LogicalKeyboardKey.keyE, shift: true),
+                  onSelected: () => _openSettings(ExportRoute.path),
+                ),
+                MMenuEntry(
+                  value: 'import',
+                  label: l10n.export.importMarkdown,
+                  icon: LucideIcons.fileInput,
+                  onSelected: () => _openSettings(ImportMarkdownRoute.path),
+                ),
+                MMenuEntry(
+                  value: 'restore',
+                  label: l10n.export.restoreFromBackup,
+                  icon: LucideIcons.rotateCcw,
+                  onSelected: () => restoreBackup(
+                    _frameKey.currentContext!,
+                    ref,
+                    desktop: true,
+                  ),
+                ),
+                MMenuEntry(
+                  value: 'lan',
+                  label: l10n.sync.lanSection,
+                  icon: LucideIcons.radioTower,
+                  submenu: [
+                    MMenuEntry(
+                      value: 'lan-send',
+                      label: l10n.sync.lanSendTitle,
+                      icon: LucideIcons.upload,
+                      onSelected: () => unawaited(commands?.openLanSend()),
+                    ),
+                    MMenuEntry(
+                      value: 'lan-receive',
+                      label: l10n.sync.lanReceiveTitle,
+                      icon: LucideIcons.download,
+                      onSelected: () => _openSettings(LanReceiveRoute.path),
+                    ),
+                  ],
+                ),
+                const MMenuDivider(),
+                MMenuHeader(l10n.desktop.viewMenu),
+                MMenuEntry(
+                  value: 'sidebar',
+                  label: l10n.desktop.sidebar,
+                  icon: LucideIcons.panelLeft,
+                  shortcut: key(LogicalKeyboardKey.keyB, shift: true),
+                  onSelected: _sidebar,
+                ),
+                MMenuEntry(
+                  value: 'list',
+                  label: l10n.desktop.toggleList,
+                  icon: LucideIcons.columns2,
+                  shortcut: key(LogicalKeyboardKey.backslash),
+                  enabled: toggleList != null,
+                  onSelected: toggleList,
+                ),
+                MMenuEntry(
+                  value: 'details',
+                  label: l10n.desktop.toggleMetadata,
+                  icon: LucideIcons.panelRight,
+                  shortcut: key(LogicalKeyboardKey.keyI, shift: true),
+                  enabled: showDetailsToggle,
+                  onSelected: showDetailsToggle ? _metadata : null,
+                ),
+                MMenuEntry(
+                  value: 'graph',
+                  label: l10n.diary.knowledgeGraph,
+                  icon: LucideIcons.network,
+                  shortcut: key(LogicalKeyboardKey.keyG),
+                  onSelected: nav.showGraph,
+                ),
+                MMenuEntry(
+                  value: 'fullscreen',
+                  label: l10n.desktop.toggleFullScreen,
+                  icon: LucideIcons.maximize2,
+                  shortcut: const SingleActivator(LogicalKeyboardKey.f11),
+                  onSelected: desktopWindow.toggleFullScreen,
+                ),
+                const MMenuDivider(),
+                MMenuHeader(l10n.desktop.help),
+                MMenuEntry(
+                  value: 'data-folder',
+                  label: l10n.desktop.showDataExplorer,
+                  icon: LucideIcons.folderOpen,
+                  onSelected: () => unawaited(commands?.openDataFolder()),
+                ),
+                MMenuEntry(
+                  value: 'shortcuts',
+                  label: l10n.desktop.shortcuts,
+                  icon: LucideIcons.keyboard,
+                  shortcut: key(LogicalKeyboardKey.slash),
+                  onSelected: () => unawaited(commands?.showShortcuts()),
+                ),
+                MMenuEntry(
+                  value: 'docs',
+                  label: l10n.desktop.documentation,
+                  icon: LucideIcons.bookOpen,
+                  shortcut: const SingleActivator(LogicalKeyboardKey.f1),
+                  onSelected: () => unawaited(commands?.openDocs()),
+                ),
+                MMenuEntry(
+                  value: 'feedback',
+                  label: l10n.desktop.feedback,
+                  icon: LucideIcons.bug,
+                  onSelected: () => unawaited(commands?.openFeedback()),
+                ),
+                const MMenuDivider(),
+                MMenuEntry(
+                  value: 'settings',
+                  label: l10n.desktop.settingsMenu,
+                  icon: LucideIcons.settings,
+                  shortcut: key(LogicalKeyboardKey.comma),
+                  onSelected: () => _openSettings(null),
+                ),
+                MMenuEntry(
+                  value: 'lock',
+                  label: l10n.desktop.lockNow,
+                  icon: LucideIcons.lockKeyhole,
+                  shortcut: key(LogicalKeyboardKey.keyL, shift: true),
+                  enabled: appLockEnabled,
+                  onSelected: appLockEnabled
+                      ? () => desktopWindow.setLocked(true)
+                      : null,
+                ),
+                MMenuEntry(
+                  value: 'quit',
+                  label: l10n.desktop.trayQuit,
+                  icon: LucideIcons.logOut,
+                  onSelected: () => unawaited(desktopWindow.requestExit()),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   MWindowBarLeadingRegion? _leadingRegion(
     BuildContext context, {
     required bool showSidebar,
@@ -300,6 +563,35 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     final metadataVisible = ref.watch(
       kvValueProvider(MoodiaryKVs.desktopMetadataVisible),
     );
+    if (_tray != null) {
+      final closeBehavior = DesktopCloseBehavior.fromValue(
+        ref.watch(kvValueProvider(MoodiaryKVs.desktopCloseBehavior)),
+      );
+      final trayEnabled =
+          platform == TargetPlatform.windows && closeBehavior == .tray;
+      final syncRunning =
+          trayEnabled && ref.watch(syncControllerProvider).isRunning;
+      final syncReady =
+          trayEnabled &&
+          (syncRunning ||
+              ref.watch(syncBackendReadyProvider).asData?.value == true);
+      final t = context.l10n;
+      _scheduleTraySync((
+        enabled: trayEnabled,
+        locked: desktopWindow.locked.value,
+        gate: gate,
+        appLockEnabled: enabled,
+        syncReady: syncReady,
+        syncRunning: syncRunning,
+        tooltip: t.common.appName,
+        showWindowLabel: t.desktop.trayShowWindow,
+        newDiaryLabel: t.desktop.trayNewDiary,
+        syncNowLabel: t.desktop.traySyncNow,
+        lockAppLabel: t.desktop.trayLockApp,
+        settingsLabel: t.desktop.traySettings,
+        quitLabel: t.desktop.trayQuit,
+      ));
+    }
     final searchShortcut = MKeys.label(
       MKeys.primary(LogicalKeyboardKey.keyK, platform: platform),
       platform: platform,
@@ -357,12 +649,40 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                           nav.canToggleDiaryList)
                     ? nav.toggleList
                     : null;
+                void syncNow() {
+                  final anchor = _frameKey.currentContext;
+                  if (anchor == null ||
+                      ref.read(syncControllerProvider).isRunning ||
+                      ref.read(syncOperationGuardProvider).isBusy) {
+                    return;
+                  }
+                  switch (ref.read(syncBackendReadyProvider).asData?.value) {
+                    case null:
+                      return;
+                    case false:
+                      _openSettings(BackupSyncRoute.path);
+                    case true:
+                      syncDesktopNow(anchor, ref, desktopWindow.canDeliver);
+                  }
+                }
+
+                _latestSyncNow = syncNow;
+
                 final frame = WindowFrame(
                   showDivider: active,
                   leadingRegion: _leadingRegion(
                     context,
                     showSidebar: active && home,
                   ),
+                  leadingMenu: active && platform == TargetPlatform.windows
+                      ? _appMenuButton(
+                          context,
+                          syncNow: syncNow,
+                          toggleList: toggleList,
+                          showDetailsToggle: showDetailsToggle,
+                          appLockEnabled: enabled,
+                        )
+                      : null,
                   leadingAction: active && home
                       ? _sidebarButton(context, narrow: narrow)
                       : null,
@@ -430,22 +750,6 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                     child: widget.child,
                   ),
                 );
-                void syncNow() {
-                  final anchor = _frameKey.currentContext;
-                  if (anchor == null ||
-                      ref.read(syncControllerProvider).isRunning ||
-                      ref.read(syncOperationGuardProvider).isBusy) {
-                    return;
-                  }
-                  switch (ref.read(syncBackendReadyProvider).asData?.value) {
-                    case null:
-                      return;
-                    case false:
-                      _openSettings(BackupSyncRoute.path);
-                    case true:
-                      syncDesktopNow(anchor, ref, desktopWindow.canDeliver);
-                  }
-                }
 
                 final window = CallbackShortcuts(
                   key: _frameKey,
@@ -458,6 +762,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                 final diaries = _diaries;
                 final editor = diaries && nav.hasSelectedDiary;
                 return DesktopCommands(
+                  key: _commandsKey,
                   enabled: active,
                   settingsOpen: _settingsOpen,
                   modalNavigator: _modals,
@@ -526,6 +831,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                   toggleSidebar: _sidebar,
                   toggleList: toggleList,
                   toggleMetadata: _metadata,
+                  toggleFullScreen: desktopWindow.toggleFullScreen,
                   child: DesktopScope(
                     host: host,
                     child: MToastHost(

@@ -224,6 +224,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
         router.go(path);
       },
     );
+    final platform = context.theme.platform;
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () {
@@ -233,8 +234,10 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
             Navigator.of(context).maybePop();
           }
         },
-        const SingleActivator(LogicalKeyboardKey.bracketLeft, meta: true):
+        MKeys.primary(LogicalKeyboardKey.bracketLeft, platform: platform):
             _back,
+        if (platform == TargetPlatform.windows)
+          const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): _back,
       },
       child: Focus(
         autofocus: true,

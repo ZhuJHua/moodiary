@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ffi' show Pointer, Void;
+import 'dart:io' show Platform;
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
@@ -40,14 +41,40 @@ Future<void> presentDesktopWindow({
   }
 }
 
+enum DesktopCloseBehavior {
+  quit('quit'),
+  tray('tray');
+
+  const DesktopCloseBehavior(this.value);
+  final String value;
+
+  static DesktopCloseBehavior fromValue(String? raw) =>
+      raw == tray.value ? tray : quit;
+}
+
 class DesktopWindow implements WindowEvents {
-  DesktopWindow({this._hide, this._quit});
+  DesktopWindow({this._hide, this._quit, bool Function()? hideOnClose})
+    : _hideOnClose = hideOnClose ?? _defaultHideOnClose;
+
+  static bool _defaultHideOnClose() =>
+      Platform.isMacOS ||
+      (Platform.isWindows &&
+          KVStore.isInstalled &&
+          DesktopCloseBehavior.fromValue(
+                MoodiaryKVs.desktopCloseBehavior.get(),
+              ) ==
+              .tray);
 
   final VoidCallback? _hide;
   final VoidCallback? _quit;
+  final bool Function() _hideOnClose;
   Window? _window;
 
-  bool get fullScreen => _window?.isFullScreen ?? false;
+  Window? get nativeWindow => _window;
+  bool get isVisible => _window?.isVisible ?? true;
+
+  final isFullScreen = ValueNotifier(false);
+  bool get fullScreen => _window?.isFullScreen ?? isFullScreen.value;
 
   void _runInIdlePhase(VoidCallback action) {
     if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle) {
@@ -57,18 +84,40 @@ class DesktopWindow implements WindowEvents {
     }
   }
 
-  void setFullScreen(bool value) =>
-      _runInIdlePhase(() => _window?.isFullScreen = value);
+  void setFullScreen(bool value) => _runInIdlePhase(() {
+    final main = _window;
+    if (main == null) {
+      isFullScreen.value = value;
+      return;
+    }
+    main.isFullScreen = value;
+    isFullScreen.value = main.isFullScreen;
+  });
+
+  void toggleFullScreen() => setFullScreen(!fullScreen);
   final maximized = ValueNotifier(false);
   final locked = ValueNotifier(false);
   bool canDeliver() => !locked.value;
   final lockFromSleep = ValueNotifier(false);
   Future<bool> Function()? onFlush;
   Future<void> Function()? onShutdown;
+  final _shutdownHooks = <FutureOr<void> Function()>[];
   Future<void>? _shutdown;
   Future<void> _runShutdown() => _shutdown ??= _shutdownOnce();
 
+  VoidCallback addShutdownHook(FutureOr<void> Function() hook) {
+    _shutdownHooks.add(hook);
+    return () => _shutdownHooks.remove(hook);
+  }
+
   Future<void> _shutdownOnce() async {
+    for (final hook in _shutdownHooks.toList()) {
+      try {
+        await Future<void>.sync(hook);
+      } catch (e, s) {
+        logger.e('Desktop shutdown hook failed', error: e, stackTrace: s);
+      }
+    }
     try {
       await onShutdown?.call().timeout(const Duration(seconds: 6));
     } catch (e, s) {
@@ -101,9 +150,13 @@ class DesktopWindow implements WindowEvents {
     _window = window;
     window
       ..title = 'Moodiary'
-      ..titleBarStyle = TitleBarStyle.hidden
-      ..isWindowControlButtonsVisible = true
-      ..addListener(_onWindowEvent);
+      ..titleBarStyle = TitleBarStyle.hidden;
+    if (Platform.isMacOS) {
+      window.isWindowControlButtonsVisible = true;
+    }
+    window.addListener(_onWindowEvent);
+    maximized.value = window.isMaximized;
+    isFullScreen.value = window.isFullScreen;
     syncWindowAppearance(
       brightness: theme.brightness,
       backgroundColor: theme.colors.background,
@@ -127,11 +180,19 @@ class DesktopWindow implements WindowEvents {
           request.cancel();
           unawaited(handleMainCloseRequest());
         }
-      case WindowMovedEvent() ||
-          WindowResizedEvent() ||
-          WindowMaximizedEvent() ||
-          WindowRestoredEvent() ||
-          WindowExitedFullScreenEvent():
+      case WindowEnteredFullScreenEvent():
+        isFullScreen.value = true;
+      case WindowExitedFullScreenEvent():
+        isFullScreen.value = false;
+        maximized.value = _window?.isMaximized ?? false;
+        _scheduleSaveBounds();
+      case WindowMaximizedEvent():
+        maximized.value = true;
+        _scheduleSaveBounds();
+      case WindowRestoredEvent():
+        maximized.value = _window?.isMaximized ?? false;
+        _scheduleSaveBounds();
+      case WindowMovedEvent() || WindowResizedEvent():
         _scheduleSaveBounds();
       default:
         break;
@@ -235,9 +296,10 @@ class DesktopWindow implements WindowEvents {
 
   Future<void> handleMainCloseRequest() async {
     if (_quitting) return;
-    final decision = await exitBarrier.request(hideOnly: true);
+    final hideOnly = _hideOnClose();
+    final decision = await exitBarrier.request(hideOnly: hideOnly);
     if (decision == ExitDecision.cancel || _quitting) return;
-    if (decision == ExitDecision.saved) {
+    if (hideOnly && decision == ExitDecision.saved) {
       (_hide ?? _window!.hide)();
       exitBarrier.blocked.value = false;
       return;

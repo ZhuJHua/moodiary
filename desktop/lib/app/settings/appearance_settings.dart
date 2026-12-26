@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_desktop/app/window/desktop_window.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
@@ -21,6 +22,9 @@ class DesktopAppearanceSettingsPage extends ConsumerWidget {
       ref.watch(kvValueProvider(MoodiaryKVs.moodPalette)),
     );
     final code = ref.watch(kvValueProvider(MoodiaryKVs.language));
+    final closeBehavior = DesktopCloseBehavior.fromValue(
+      ref.watch(kvValueProvider(MoodiaryKVs.desktopCloseBehavior)),
+    );
     return DesktopSettingsPage(
       title: context.l10n.app.settingsAppearance,
       slivers: [
@@ -108,6 +112,28 @@ class DesktopAppearanceSettingsPage extends ConsumerWidget {
             ),
           ],
         ),
+        if (theme.platform == TargetPlatform.windows)
+          MSliverSettingGroup(
+            title: context.l10n.desktop.windowSection,
+            children: [
+              MListTile.select<DesktopCloseBehavior>(
+                title: context.l10n.desktop.closeBehaviorTitle,
+                value: closeBehavior,
+                options: [
+                  MSelectOption(
+                    value: .quit,
+                    label: context.l10n.desktop.closeBehaviorQuit,
+                  ),
+                  MSelectOption(
+                    value: .tray,
+                    label: context.l10n.desktop.closeBehaviorTray,
+                  ),
+                ],
+                onChanged: (value) =>
+                    MoodiaryKVs.desktopCloseBehavior.set(value.value),
+              ),
+            ],
+          ),
       ],
     );
   }

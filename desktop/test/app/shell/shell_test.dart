@@ -15,8 +15,10 @@ import 'package:moodiary_desktop/app/shell/desktop_scope.dart';
 import 'package:moodiary_desktop/app/shell/desktop_shell.dart';
 import 'package:moodiary_desktop/app/shell/desktop_workspace.dart';
 import 'package:moodiary_desktop/app/shell/navigation.dart';
+import 'package:moodiary_desktop/app/window/desktop_tray.dart';
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
+import 'package:moodiary_desktop/app/window/window_bar.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_export/moodiary_export.dart';
@@ -34,6 +36,44 @@ import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
 import 'package:mui/testing.dart';
+import 'package:window_manager/window_manager.dart'
+    show MaximizeButtonArea, WindowCaptionButton;
+
+class _WorkspaceTrayBackend implements DesktopTrayBackend {
+  int mounts = 0;
+  int updates = 0;
+  int disposes = 0;
+  bool active = false;
+  List<DesktopTrayEntry> entries = const [];
+
+  @override
+  bool mount({
+    required String tooltip,
+    required List<DesktopTrayEntry> entries,
+    required VoidCallback onActivate,
+    required ValueChanged<DesktopTrayAction> onAction,
+  }) {
+    mounts++;
+    active = true;
+    this.entries = entries;
+    return true;
+  }
+
+  @override
+  void update({
+    required String tooltip,
+    required List<DesktopTrayEntry> entries,
+  }) {
+    updates++;
+    this.entries = entries;
+  }
+
+  @override
+  void dispose() {
+    disposes++;
+    active = false;
+  }
+}
 
 class _PaneSession extends Fake implements DiaryEditSession {
   _PaneSession(this.editor, this.diary, {this.sessionSavedAt});
@@ -1656,6 +1696,7 @@ void main() {
     ExportService? exportService,
     IBackupArchive? restore,
     DiaryShareHandler? share,
+    DesktopTrayBackend? trayBackend,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1200, 800);
@@ -1751,8 +1792,11 @@ void main() {
               density: const MuiDensity.pointer(),
             ),
             routerConfig: router,
-            builder: (_, child) =>
-                DesktopWorkspace(router: router, child: child!),
+            builder: (_, child) => DesktopWorkspace(
+              router: router,
+              trayBackend: trayBackend,
+              child: child!,
+            ),
           ),
         ),
       ),
@@ -4619,4 +4663,297 @@ void main() {
       'recycle',
     ]);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets(
+    'Windows custom chrome renders caption buttons, aligns controls, and hides in fullscreen',
+    (tester) async {
+      addTearDown(() {
+        desktopWindow.isFullScreen.value = false;
+        desktopWindow.maximized.value = false;
+      });
+      await mountWorkspace(tester);
+      expect(find.byType(PlatformMenuBar), findsNothing);
+      expect(find.byType(WindowCaptionButton), findsNWidgets(3));
+      expect(find.byType(MaximizeButtonArea), findsNothing);
+
+      final captions = find.byType(WindowCaptionButton);
+      final minRect = tester.getRect(captions.at(0));
+      final maxRect = tester.getRect(captions.at(1));
+      final closeRect = tester.getRect(captions.at(2));
+      expect(minRect.left, closeTo(1200 - 138, 1));
+      expect(closeRect.right, closeTo(1200, 1));
+      expect(maxRect.width, closeTo(46, 1));
+
+      final detailsRect = tester.getRect(find.byIcon(LucideIcons.panelRight));
+      expect(detailsRect.right, lessThan(minRect.left));
+
+      final menuRect = tester.getRect(find.byIcon(LucideIcons.menu));
+      expect(menuRect.left, lessThan(40));
+
+      // Collapse sidebar and verify toggle aligns without macOS 76px offset.
+      await tester.tap(find.byIcon(LucideIcons.panelLeft));
+      await tester.pumpAndSettle();
+      final collapsedToggle = tester.getRect(
+        find.byIcon(LucideIcons.panelLeft),
+      );
+      expect(collapsedToggle.left, greaterThan(menuRect.right));
+      expect(collapsedToggle.left, lessThan(76));
+
+      desktopWindow.maximized.value = true;
+      await tester.pump();
+      expect(find.byType(WindowCaptionButton), findsNWidgets(3));
+
+      desktopWindow.isFullScreen.value = true;
+      await tester.pump();
+      expect(find.byType(WindowCaptionButton), findsNothing);
+
+      desktopWindow.isFullScreen.value = false;
+      await tester.pump();
+      expect(find.byType(WindowCaptionButton), findsNWidgets(3));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'ViewerWindowBar renders caption buttons on Windows and hides in fullscreen',
+    (tester) async {
+      addTearDown(() => desktopWindow.isFullScreen.value = false);
+      await mount(
+        tester,
+        const ViewerWindowBar(child: Text('viewer title')),
+        platform: TargetPlatform.windows,
+      );
+      expect(find.byType(WindowCaptionButton), findsNWidgets(3));
+      desktopWindow.isFullScreen.value = true;
+      await tester.pump();
+      expect(find.byType(WindowCaptionButton), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'Windows app menu exposes grouped commands, Windows shortcuts sheet, and PIN-gated LAN send',
+    (tester) async {
+      await mountWorkspace(tester);
+      await tester.tap(find.byIcon(LucideIcons.menu));
+      await tester.pumpAndSettle();
+
+      for (final label in [
+        l10n.media.typeFile,
+        l10n.app.homePageAddDiaryButton,
+        l10n.sync.syncNow,
+        l10n.export.pageTitle,
+        l10n.export.importMarkdown,
+        l10n.export.restoreFromBackup,
+        l10n.sync.lanSection,
+        l10n.desktop.viewMenu,
+        l10n.desktop.sidebar,
+        l10n.desktop.toggleList,
+        l10n.desktop.toggleMetadata,
+        l10n.diary.knowledgeGraph,
+        l10n.desktop.toggleFullScreen,
+        l10n.desktop.help,
+        l10n.desktop.showDataExplorer,
+        l10n.desktop.shortcuts,
+        l10n.desktop.documentation,
+        l10n.desktop.feedback,
+        l10n.desktop.settingsMenu,
+        l10n.desktop.lockNow,
+        l10n.desktop.trayQuit,
+      ]) {
+        expect(find.text(label), findsWidgets, reason: label);
+      }
+      expect(find.text(l10n.desktop.showDataFinder), findsNothing);
+
+      await tester.tap(find.text(l10n.desktop.shortcuts).last);
+      await tester.pumpAndSettle();
+      expect(find.text('Delete'), findsOneWidget);
+      expect(find.text('F11'), findsOneWidget);
+      expect(find.text('Ctrl+Y / Ctrl+Shift+Z'), findsOneWidget);
+      expect(find.text('Ctrl+H / Ctrl+Alt+F'), findsOneWidget);
+      for (final glyph in const ['⌘', '⇧', '⌥', '⌃', '⌫']) {
+        expect(find.textContaining(glyph), findsNothing, reason: glyph);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      // Open LAN Send through the app menu and verify PIN gate runs first.
+      await tester.tap(find.byIcon(LucideIcons.menu));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.sync.lanSection));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.sync.lanSendTitle));
+      await tester.pumpAndSettle();
+      expect(find.byType(PasscodeGate), findsOneWidget);
+      for (final key in [
+        LogicalKeyboardKey.digit1,
+        LogicalKeyboardKey.digit2,
+        LogicalKeyboardKey.digit3,
+        LogicalKeyboardKey.digit4,
+      ]) {
+        await tester.sendKeyEvent(key);
+      }
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(PasscodeGate), findsNothing);
+      expect(find.byType(DesktopSettingsView), findsOneWidget);
+      expect(find.text(l10n.sync.lanSendTitle), findsWidgets);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'Windows primary, F11, Ctrl+H, Ctrl+A, and Ctrl+Shift+V shortcuts work without PlatformMenuBar',
+    (tester) async {
+      final events = <String>[];
+      final fieldFocus = FocusNode();
+      final bodyFocus = FocusNode();
+      addTearDown(fieldFocus.dispose);
+      addTearDown(bodyFocus.dispose);
+      await mount(
+        tester,
+        DesktopCommands(
+          enabled: true,
+          navigate: (s) => events.add(s.name),
+          search: () => events.add('find'),
+          create: () => events.add('new'),
+          settings: (path) => events.add(path ?? 'settings'),
+          toggleSidebar: () => events.add('sidebar'),
+          toggleMetadata: () => events.add('metadata'),
+          toggleFullScreen: () => events.add('fullscreen'),
+          editor: (cmd) => events.add('editor:${cmd.name}'),
+          selectEntries: () {
+            events.add('selectEntries');
+            return true;
+          },
+          theme: (_) {},
+          child: Actions(
+            actions: {
+              PasteTextIntent: CallbackAction<PasteTextIntent>(
+                onInvoke: (_) {
+                  events.add('pastePlain');
+                  return null;
+                },
+              ),
+            },
+            child: Column(
+              children: [
+                Focus(
+                  focusNode: bodyFocus,
+                  autofocus: true,
+                  child: const SizedBox(height: 20, width: 20),
+                ),
+                MField(focusNode: fieldFocus),
+              ],
+            ),
+          ),
+        ),
+        platform: TargetPlatform.windows,
+      );
+      expect(find.byType(PlatformMenuBar), findsNothing);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      for (final key in [
+        LogicalKeyboardKey.keyK,
+        LogicalKeyboardKey.keyF,
+        LogicalKeyboardKey.keyN,
+        LogicalKeyboardKey.comma,
+        LogicalKeyboardKey.keyH,
+        LogicalKeyboardKey.keyA,
+        ...DesktopSection.keys,
+      ]) {
+        await tester.sendKeyEvent(key);
+      }
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+
+      expect(events, [
+        'find',
+        'editor:find',
+        'new',
+        'settings',
+        'editor:replace',
+        'selectEntries',
+        'diaries',
+        'calendar',
+        'insights',
+        'media',
+        'assistant',
+        'categories',
+        'tags',
+        'places',
+        'recycle',
+        'pastePlain',
+        'fullscreen',
+      ]);
+
+      // Inside an editable field, Ctrl+A must stay local to text selection.
+      events.clear();
+      fieldFocus.requestFocus();
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      expect(events, isNot(contains('selectEntries')));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'Windows workspace drives Mode 1 system tray lifecycle and menu state',
+    (tester) async {
+      final tray = _WorkspaceTrayBackend();
+      await mountWorkspace(tester, configured: true, trayBackend: tray);
+      expect(tray.mounts, 0);
+      expect(tray.active, isFalse);
+
+      MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.tray.value);
+      await tester.pumpAndSettle();
+      expect(tray.mounts, 1);
+      expect(tray.active, isTrue);
+      expect(
+        tray.entries.whereType<DesktopTrayItem>().map(
+          (e) => (e.action, e.enabled),
+        ),
+        containsAll([
+          (DesktopTrayAction.showWindow, true),
+          (DesktopTrayAction.newDiary, true),
+          (DesktopTrayAction.syncNow, true),
+          (DesktopTrayAction.lockApp, true),
+          (DesktopTrayAction.settings, true),
+          (DesktopTrayAction.quit, true),
+        ]),
+      );
+
+      desktopWindow.setLocked(true);
+      await tester.pumpAndSettle();
+      expect(
+        tray.entries.whereType<DesktopTrayItem>().map(
+          (e) => (e.action, e.enabled),
+        ),
+        containsAll([
+          (DesktopTrayAction.showWindow, true),
+          (DesktopTrayAction.newDiary, false),
+          (DesktopTrayAction.syncNow, false),
+          (DesktopTrayAction.lockApp, false),
+          (DesktopTrayAction.settings, false),
+          (DesktopTrayAction.quit, true),
+        ]),
+      );
+
+      desktopWindow.setLocked(false);
+      await tester.pumpAndSettle();
+      MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.quit.value);
+      await tester.pumpAndSettle();
+      expect(tray.active, isFalse);
+      expect(tray.disposes, 1);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 }
