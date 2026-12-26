@@ -5,6 +5,9 @@ import 'package:pigeon/pigeon.dart';
     dartOut: 'lib/app/window/window_events.g.dart',
     dartPackageName: 'moodiary_desktop',
     swiftOut: 'macos/Runner/WindowEvents.g.swift',
+    cppHeaderOut: 'windows/runner/window_events.g.h',
+    cppSourceOut: 'windows/runner/window_events.g.cpp',
+    cppOptions: CppOptions(namespace: 'moodiary_desktop'),
   ),
 )
 @FlutterApi()
