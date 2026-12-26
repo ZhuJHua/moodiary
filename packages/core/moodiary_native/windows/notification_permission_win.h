@@ -1,7 +1,6 @@
 #ifndef FLUTTER_PLUGIN_MOODIARY_NATIVE_NOTIFICATION_PERMISSION_WIN_H_
 #define FLUTTER_PLUGIN_MOODIARY_NATIVE_NOTIFICATION_PERMISSION_WIN_H_
 
-#include <atomic>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -17,7 +16,7 @@ class NotificationPermissionWin
  public:
   explicit NotificationPermissionWin(
       std::shared_ptr<UiThreadDispatcher> dispatcher);
-  ~NotificationPermissionWin() override;
+  ~NotificationPermissionWin() override = default;
 
   void IsEnabled(
       std::function<void(notification_permission::ErrorOr<bool> reply)> result)
@@ -28,7 +27,7 @@ class NotificationPermissionWin
   std::optional<notification_permission::FlutterError> OpenSettings() override;
 
  private:
-  std::shared_ptr<std::atomic<bool>> alive_;
+  std::shared_ptr<bool> lifetime_ = std::make_shared<bool>(true);
   std::shared_ptr<UiThreadDispatcher> dispatcher_;
 };
 

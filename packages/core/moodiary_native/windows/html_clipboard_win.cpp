@@ -1,10 +1,8 @@
 #include "html_clipboard_win.h"
 
-#include <cctype>
+#include <charconv>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
-#include <cwchar>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -19,52 +17,27 @@ using html_clipboard::ErrorOr;
 using html_clipboard::FlutterError;
 using html_clipboard::HtmlClipboardContent;
 
-UINT GetHtmlClipboardFormat() {
-  static const UINT format = RegisterClipboardFormatW(L"HTML Format");
-  return format;
-}
-
-bool StartsWithCaseInsensitive(std::string_view text, std::string_view prefix) {
-  if (text.size() < prefix.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < prefix.size(); ++i) {
-    if (std::tolower(static_cast<unsigned char>(text[i])) !=
-        std::tolower(static_cast<unsigned char>(prefix[i]))) {
-      return false;
-    }
-  }
-  return true;
-}
-
-std::optional<int64_t> ParseHeaderOffset(std::string_view header,
-                                         std::string_view key) {
-  size_t pos = 0;
-  while (pos < header.size()) {
-    size_t line_end = header.find('\n', pos);
-    if (line_end == std::string_view::npos) {
-      line_end = header.size();
-    }
-    std::string_view line = header.substr(pos, line_end - pos);
-    if (!line.empty() && line.back() == '\r') {
-      line.remove_suffix(1);
-    }
-    if (StartsWithCaseInsensitive(line, key)) {
-      std::string_view value = line.substr(key.size());
-      while (!value.empty() &&
-             (value.front() == ' ' || value.front() == '\t')) {
-        value.remove_prefix(1);
+std::optional<size_t> ParseHeaderOffset(std::string_view header,
+                                        std::string_view key) {
+  for (size_t pos = 0; pos < header.size();) {
+    size_t end = header.find('\n', pos);
+    if (end == std::string_view::npos) end = header.size();
+    std::string_view line = header.substr(pos, end - pos);
+    pos = end + 1;
+    if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+    if (line.size() >= key.size() &&
+        _strnicmp(line.data(), key.data(), key.size()) == 0) {
+      std::string_view val = line.substr(key.size());
+      while (!val.empty() && (val.front() == ' ' || val.front() == '\t')) {
+        val.remove_prefix(1);
       }
-      if (!value.empty()) {
-        std::string tmp(value);
-        char* end_ptr = nullptr;
-        long long parsed = std::strtoll(tmp.c_str(), &end_ptr, 10);
-        if (end_ptr != tmp.c_str()) {
-          return static_cast<int64_t>(parsed);
-        }
+      int64_t parsed = -1;
+      auto [ptr, ec] =
+          std::from_chars(val.data(), val.data() + val.size(), parsed);
+      if (ec == std::errc{} && ptr != val.data() && parsed >= 0) {
+        return static_cast<size_t>(parsed);
       }
     }
-    pos = line_end < header.size() ? line_end + 1 : header.size();
   }
   return std::nullopt;
 }
@@ -75,35 +48,29 @@ std::string ExtractCfHtmlFragment(std::string_view raw) {
   std::string_view header =
       header_end == std::string_view::npos ? raw : raw.substr(0, header_end);
 
-  auto start_frag = ParseHeaderOffset(header, "StartFragment:");
-  auto end_frag = ParseHeaderOffset(header, "EndFragment:");
-  if (start_frag && end_frag && *start_frag >= 0 && *end_frag >= *start_frag &&
-      static_cast<size_t>(*end_frag) <= raw.size()) {
-    const size_t start = static_cast<size_t>(*start_frag);
-    const size_t end = static_cast<size_t>(*end_frag);
-    return std::string(raw.substr(start, end - start));
-  }
+  auto slice = [&](std::string_view start_key,
+                   std::string_view end_key) -> std::optional<std::string> {
+    auto s = ParseHeaderOffset(header, start_key);
+    auto e = ParseHeaderOffset(header, end_key);
+    if (s && e && *e >= *s && *e <= raw.size()) {
+      return std::string(raw.substr(*s, *e - *s));
+    }
+    return std::nullopt;
+  };
+
+  if (auto frag = slice("StartFragment:", "EndFragment:")) return *frag;
 
   constexpr std::string_view kStartMarker = "<!--StartFragment-->";
   constexpr std::string_view kEndMarker = "<!--EndFragment-->";
-  size_t marker_start = raw.find(kStartMarker);
-  if (marker_start != std::string_view::npos) {
-    marker_start += kStartMarker.size();
-    size_t marker_end = raw.find(kEndMarker, marker_start);
-    if (marker_end != std::string_view::npos) {
-      return std::string(raw.substr(marker_start, marker_end - marker_start));
+  if (size_t start = raw.find(kStartMarker); start != std::string_view::npos) {
+    start += kStartMarker.size();
+    if (size_t end = raw.find(kEndMarker, start);
+        end != std::string_view::npos) {
+      return std::string(raw.substr(start, end - start));
     }
   }
 
-  auto start_html = ParseHeaderOffset(header, "StartHTML:");
-  auto end_html = ParseHeaderOffset(header, "EndHTML:");
-  if (start_html && end_html && *start_html >= 0 && *end_html >= *start_html &&
-      static_cast<size_t>(*end_html) <= raw.size()) {
-    const size_t start = static_cast<size_t>(*start_html);
-    const size_t end = static_cast<size_t>(*end_html);
-    return std::string(raw.substr(start, end - start));
-  }
-
+  if (auto doc = slice("StartHTML:", "EndHTML:")) return *doc;
   return std::string(raw);
 }
 
@@ -120,11 +87,11 @@ std::string BuildCfHtmlPayload(std::string_view html) {
       "<!--EndFragment-->\r\n</body>\r\n</html>";
 
   const size_t start_html = kHeaderTemplate.size();
-  const size_t start_fragment = start_html + kPrefix.size();
-  const size_t end_fragment = start_fragment + html.size();
-  const size_t end_html = end_fragment + kSuffix.size();
+  const size_t start_frag = start_html + kPrefix.size();
+  const size_t end_frag = start_frag + html.size();
+  const size_t end_html = end_frag + kSuffix.size();
 
-  char header[160] = {};
+  char header[160];
   const int written = std::snprintf(
       header, sizeof(header),
       "Version:0.9\r\n"
@@ -132,7 +99,7 @@ std::string BuildCfHtmlPayload(std::string_view html) {
       "EndHTML:%010zu\r\n"
       "StartFragment:%010zu\r\n"
       "EndFragment:%010zu\r\n",
-      start_html, end_html, start_fragment, end_fragment);
+      start_html, end_html, start_frag, end_frag);
 
   std::string payload;
   if (written > 0) {
@@ -144,26 +111,6 @@ std::string BuildCfHtmlPayload(std::string_view html) {
   payload.append(html);
   payload.append(kSuffix);
   return payload;
-}
-
-bool SetClipboardGlobalBytes(UINT format, const void* data, size_t size) {
-  HGLOBAL handle = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, size);
-  if (handle == nullptr) {
-    return false;
-  }
-  {
-    ScopedGlobalLock lock(handle);
-    if (!lock) {
-      GlobalFree(handle);
-      return false;
-    }
-    std::memcpy(lock.data(), data, size);
-  }
-  if (SetClipboardData(format, handle) == nullptr) {
-    GlobalFree(handle);
-    return false;
-  }
-  return true;
 }
 
 }  // namespace
@@ -181,73 +128,58 @@ void HtmlClipboardWin::Read(
   }
 
   std::optional<std::string> html;
-  const UINT cf_html = GetHtmlClipboardFormat();
-  if (cf_html != 0 && IsClipboardFormatAvailable(cf_html)) {
+  if (const UINT cf_html = HtmlClipboardFormat();
+      cf_html != 0 && IsClipboardFormatAvailable(cf_html)) {
     if (HGLOBAL handle = GetClipboardData(cf_html)) {
       const size_t alloc_size = GlobalSize(handle);
       ScopedGlobalLock lock(handle);
       if (lock && alloc_size > 0) {
         const auto* bytes = static_cast<const char*>(lock.data());
-        const size_t len = strnlen(bytes, alloc_size);
-        if (len > 0) {
-          html = ExtractCfHtmlFragment(std::string_view(bytes, len));
+        if (const size_t len = strnlen(bytes, alloc_size); len > 0) {
+          html = ExtractCfHtmlFragment({bytes, len});
         }
       }
     }
   }
 
   std::optional<std::string> text;
-  if (IsClipboardFormatAvailable(CF_UNICODETEXT)) {
-    if (HGLOBAL handle = GetClipboardData(CF_UNICODETEXT)) {
-      const size_t alloc_size = GlobalSize(handle);
-      ScopedGlobalLock lock(handle);
-      if (lock && alloc_size >= sizeof(wchar_t)) {
-        const auto* chars = static_cast<const wchar_t*>(lock.data());
-        const size_t max_chars = alloc_size / sizeof(wchar_t);
-        const size_t len = wcsnlen(chars, max_chars);
-        text = WideToUtf8(std::wstring_view(chars, len));
-      }
-    }
+  if (auto wide = ReadClipboardText()) {
+    text = WideToUtf8(*wide);
   }
-
   clipboard.Close();
 
-  if (!html.has_value() && !text.has_value()) {
+  if (!html && !text) {
     result(std::optional<HtmlClipboardContent>(std::nullopt));
     return;
   }
-  result(std::optional<HtmlClipboardContent>(HtmlClipboardContent(
-      text.value_or(""), html.has_value() ? &(*html) : nullptr)));
+  result(std::optional<HtmlClipboardContent>(
+      HtmlClipboardContent(text.value_or(""), html ? &*html : nullptr)));
 }
 
 std::optional<FlutterError> HtmlClipboardWin::Write(
     const HtmlClipboardContent& content) {
+  auto fail = [] {
+    return FlutterError("clipboard_error", FormatWin32Error(GetLastError()));
+  };
   ScopedClipboard clipboard;
-  if (!clipboard.Open(GetRootWindow(registrar_))) {
-    return FlutterError("clipboard_error", FormatWin32Error(GetLastError()));
-  }
-  if (!EmptyClipboard()) {
-    return FlutterError("clipboard_error", FormatWin32Error(GetLastError()));
+  if (!clipboard.Open(GetRootWindow(registrar_)) || !EmptyClipboard()) {
+    return fail();
   }
 
   std::wstring wide_text = Utf8ToWide(content.text());
-  const size_t text_bytes = (wide_text.size() + 1) * sizeof(wchar_t);
-  if (!SetClipboardGlobalBytes(CF_UNICODETEXT, wide_text.c_str(), text_bytes)) {
-    return FlutterError("clipboard_error", FormatWin32Error(GetLastError()));
+  if (!SetClipboardBytes(CF_UNICODETEXT, wide_text.c_str(),
+                         (wide_text.size() + 1) * sizeof(wchar_t))) {
+    return fail();
   }
 
-  if (const std::string* html = content.html(); html != nullptr) {
-    const UINT cf_html = GetHtmlClipboardFormat();
-    if (cf_html != 0) {
-      std::string cf_payload = BuildCfHtmlPayload(*html);
-      if (!SetClipboardGlobalBytes(cf_html, cf_payload.c_str(),
-                                   cf_payload.size() + 1)) {
-        return FlutterError("clipboard_error",
-                            FormatWin32Error(GetLastError()));
+  if (const std::string* html = content.html()) {
+    if (const UINT cf_html = HtmlClipboardFormat(); cf_html != 0) {
+      std::string payload = BuildCfHtmlPayload(*html);
+      if (!SetClipboardBytes(cf_html, payload.c_str(), payload.size() + 1)) {
+        return fail();
       }
     }
   }
-
   return std::nullopt;
 }
 

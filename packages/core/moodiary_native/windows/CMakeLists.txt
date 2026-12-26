@@ -1,81 +1,68 @@
-# The Flutter tooling requires that developers have a version of Visual Studio
-# installed that includes CMake 3.14 or later. You should not increase this
-# version, as doing so will cause the plugin to fail to compile for some
-# customers of the plugin.
 cmake_minimum_required(VERSION 3.14)
 
-# Project-level configuration.
 set(PROJECT_NAME "moodiary_native")
 project(${PROJECT_NAME} LANGUAGES CXX)
 
-# Explicitly opt in to modern CMake behaviors to avoid warnings with recent
-# versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
 
-# This value is used when generating builds using this plugin, so it must
-# not be changed.
 set(PLUGIN_NAME "moodiary_native_plugin")
 
 # Locate the Windows SDK built-in C++/WinRT headers (no NuGet required).
-set(_MOODIARY_CPPWINRT_DIR "")
-set(_MOODIARY_SDK_VER "")
-if(CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION)
-  set(_MOODIARY_SDK_VER "${CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION}")
-elseif(DEFINED ENV{WindowsSDKVersion})
-  string(REGEX REPLACE "[/\\\\]+$" "" _MOODIARY_SDK_VER "$ENV{WindowsSDKVersion}")
+set(_sdk_ver "${CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION}")
+if(NOT _sdk_ver AND DEFINED ENV{WindowsSDKVersion})
+  string(REGEX REPLACE "[/\\\\]+$" "" _sdk_ver "$ENV{WindowsSDKVersion}")
 endif()
 
-set(_MOODIARY_SDK_ROOTS "")
-if(DEFINED ENV{WindowsSdkDir})
-  string(REGEX REPLACE "[/\\\\]+$" "" _MOODIARY_ENV_SDK_ROOT "$ENV{WindowsSdkDir}")
-  list(APPEND _MOODIARY_SDK_ROOTS "${_MOODIARY_ENV_SDK_ROOT}")
-endif()
-get_filename_component(_MOODIARY_REG_KITS_ROOT
+get_filename_component(_reg_kits_root
   "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots;KitsRoot10]"
   ABSOLUTE)
-if(IS_DIRECTORY "${_MOODIARY_REG_KITS_ROOT}")
-  list(APPEND _MOODIARY_SDK_ROOTS "${_MOODIARY_REG_KITS_ROOT}")
-endif()
-if(DEFINED ENV{ProgramFiles\(x86\)})
-  list(APPEND _MOODIARY_SDK_ROOTS "$ENV{ProgramFiles\(x86\)}/Windows Kits/10")
-endif()
-list(APPEND _MOODIARY_SDK_ROOTS "C:/Program Files (x86)/Windows Kits/10")
-list(REMOVE_DUPLICATES _MOODIARY_SDK_ROOTS)
+set(_sdk_roots)
+foreach(_candidate
+    "$ENV{WindowsSdkDir}"
+    "${_reg_kits_root}"
+    "$ENV{ProgramFiles\(x86\)}/Windows Kits/10"
+    "C:/Program Files (x86)/Windows Kits/10")
+  string(REGEX REPLACE "[/\\\\]+$" "" _candidate "${_candidate}")
+  if(_candidate AND IS_DIRECTORY "${_candidate}")
+    list(APPEND _sdk_roots "${_candidate}")
+  endif()
+endforeach()
+list(REMOVE_DUPLICATES _sdk_roots)
 
-if(_MOODIARY_SDK_VER)
-  foreach(_root IN LISTS _MOODIARY_SDK_ROOTS)
-    if(EXISTS "${_root}/Include/${_MOODIARY_SDK_VER}/cppwinrt/winrt/base.h")
-      set(_MOODIARY_CPPWINRT_DIR "${_root}/Include/${_MOODIARY_SDK_VER}/cppwinrt")
-      break()
-    endif()
+set(_cppwinrt_candidates)
+if(_sdk_ver)
+  foreach(_root IN LISTS _sdk_roots)
+    list(APPEND _cppwinrt_candidates "${_root}/Include/${_sdk_ver}")
   endforeach()
 endif()
+foreach(_root IN LISTS _sdk_roots)
+  file(GLOB _ver_dirs LIST_DIRECTORIES TRUE "${_root}/Include/10.*")
+  if(_ver_dirs)
+    list(SORT _ver_dirs)
+    list(REVERSE _ver_dirs)
+    list(APPEND _cppwinrt_candidates ${_ver_dirs})
+  endif()
+endforeach()
 
-if(NOT _MOODIARY_CPPWINRT_DIR)
-  foreach(_root IN LISTS _MOODIARY_SDK_ROOTS)
-    file(GLOB _sdk_candidates LIST_DIRECTORIES TRUE "${_root}/Include/10.*")
-    if(_sdk_candidates)
-      list(SORT _sdk_candidates)
-      list(REVERSE _sdk_candidates)
-      foreach(_cand IN LISTS _sdk_candidates)
-        if(EXISTS "${_cand}/cppwinrt/winrt/base.h")
-          set(_MOODIARY_CPPWINRT_DIR "${_cand}/cppwinrt")
-          break()
-        endif()
-      endforeach()
-    endif()
-    if(_MOODIARY_CPPWINRT_DIR)
-      break()
-    endif()
-  endforeach()
-endif()
-
-if(NOT _MOODIARY_CPPWINRT_DIR)
+set(_cppwinrt_dir "")
+foreach(_cand IN LISTS _cppwinrt_candidates)
+  if(EXISTS "${_cand}/cppwinrt/winrt/base.h")
+    set(_cppwinrt_dir "${_cand}/cppwinrt")
+    break()
+  endif()
+endforeach()
+if(NOT _cppwinrt_dir)
   message(FATAL_ERROR
     "Windows SDK C++/WinRT headers (cppwinrt/winrt/base.h) not found.")
 endif()
 
-list(APPEND PLUGIN_SOURCES
+add_library(${PLUGIN_NAME} SHARED
+  "include/moodiary_native/moodiary_native_plugin_c_api.h"
+  "moodiary_native_plugin_c_api.cpp"
+  "moodiary_native_plugin.cpp"
+  "moodiary_native_plugin.h"
+  "win_utils.cpp"
+  "win_utils.h"
   "file_staging.g.cpp"
   "file_staging.g.h"
   "file_staging_win.cpp"
@@ -92,8 +79,6 @@ list(APPEND PLUGIN_SOURCES
   "location.g.h"
   "location_win.cpp"
   "location_win.h"
-  "moodiary_native_plugin.cpp"
-  "moodiary_native_plugin.h"
   "notification_permission.g.cpp"
   "notification_permission.g.h"
   "notification_permission_win.cpp"
@@ -102,30 +87,20 @@ list(APPEND PLUGIN_SOURCES
   "reminder_notifications.g.h"
   "reminder_notifications_win.cpp"
   "reminder_notifications_win.h"
-  "win_utils.cpp"
-  "win_utils.h"
-)
-
-add_library(${PLUGIN_NAME} SHARED
-  "include/moodiary_native/moodiary_native_plugin_c_api.h"
-  "moodiary_native_plugin_c_api.cpp"
-  ${PLUGIN_SOURCES}
 )
 
 apply_standard_settings(${PLUGIN_NAME})
 
 # C++/WinRT and Pigeon generated sources require C++ exceptions enabled.
-get_target_property(_MOODIARY_COMPILE_DEFS ${PLUGIN_NAME} COMPILE_DEFINITIONS)
-if(_MOODIARY_COMPILE_DEFS)
-  list(REMOVE_ITEM _MOODIARY_COMPILE_DEFS "_HAS_EXCEPTIONS=0")
+get_target_property(_compile_defs ${PLUGIN_NAME} COMPILE_DEFINITIONS)
+if(_compile_defs)
+  list(REMOVE_ITEM _compile_defs "_HAS_EXCEPTIONS=0")
   set_target_properties(${PLUGIN_NAME} PROPERTIES
-    COMPILE_DEFINITIONS "${_MOODIARY_COMPILE_DEFS}")
+    COMPILE_DEFINITIONS "${_compile_defs}")
 endif()
 
-set_target_properties(${PLUGIN_NAME} PROPERTIES
-  CXX_VISIBILITY_PRESET hidden)
-# Use C++20 so Windows SDK C++/WinRT headers use standard <coroutine> instead
-# of the deprecated <experimental/coroutine> removed in newer MSVC toolsets.
+set_target_properties(${PLUGIN_NAME} PROPERTIES CXX_VISIBILITY_PRESET hidden)
+# C++20 makes SDK C++/WinRT use standard <coroutine> instead of removed <experimental/coroutine>.
 target_compile_features(${PLUGIN_NAME} PRIVATE cxx_std_20)
 target_compile_definitions(${PLUGIN_NAME} PRIVATE
   FLUTTER_PLUGIN_IMPL
@@ -136,8 +111,7 @@ target_compile_options(${PLUGIN_NAME} PRIVATE /bigobj)
 
 target_include_directories(${PLUGIN_NAME} INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_include_directories(${PLUGIN_NAME} SYSTEM PRIVATE
-  "${_MOODIARY_CPPWINRT_DIR}")
+target_include_directories(${PLUGIN_NAME} SYSTEM PRIVATE "${_cppwinrt_dir}")
 
 target_link_libraries(${PLUGIN_NAME} PRIVATE
   flutter
@@ -146,12 +120,6 @@ target_link_libraries(${PLUGIN_NAME} PRIVATE
   windowscodecs
   ole32
   shell32
-  shlwapi
-  runtimeobject
-  advapi32
 )
 
-set(moodiary_native_bundled_libraries
-  ""
-  PARENT_SCOPE
-)
+set(moodiary_native_bundled_libraries "" PARENT_SCOPE)

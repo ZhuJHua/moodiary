@@ -35,11 +35,7 @@ class ImageTransferWin : public image_transfer::ImageTransferApi {
       std::function<void(image_transfer::ErrorOr<bool> reply)> result) override;
 
  private:
-  struct Anchor {
-    flutter::PluginRegistrarWindows* registrar = nullptr;
-  };
-
-  std::shared_ptr<Anchor> anchor_;
+  std::shared_ptr<flutter::PluginRegistrarWindows*> registrar_;
   std::shared_ptr<UiThreadDispatcher> dispatcher_;
 };
 

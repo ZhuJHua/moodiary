@@ -16,11 +16,9 @@
 
 namespace moodiary_native {
 
-// static
 void MoodiaryNativePlugin::RegisterWithRegistrar(
     flutter::PluginRegistrarWindows* registrar) {
-  auto plugin = std::make_unique<MoodiaryNativePlugin>(registrar);
-  registrar->AddPlugin(std::move(plugin));
+  registrar->AddPlugin(std::make_unique<MoodiaryNativePlugin>(registrar));
 }
 
 MoodiaryNativePlugin::MoodiaryNativePlugin(
@@ -63,6 +61,7 @@ MoodiaryNativePlugin::~MoodiaryNativePlugin() {
   image_transfer_.reset();
   html_clipboard_.reset();
   file_staging_.reset();
+  // Destroy the dispatcher HWND on the UI thread after handlers release it.
   if (dispatcher_) {
     dispatcher_->Shutdown();
   }

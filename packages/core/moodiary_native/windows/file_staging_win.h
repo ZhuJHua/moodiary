@@ -33,11 +33,7 @@ class FileStagingWin : public file_staging::FileStagingApi {
           result) override;
 
  private:
-  struct Anchor {
-    flutter::PluginRegistrarWindows* registrar = nullptr;
-  };
-
-  std::shared_ptr<Anchor> anchor_;
+  std::shared_ptr<flutter::PluginRegistrarWindows*> registrar_;
   std::shared_ptr<UiThreadDispatcher> dispatcher_;
 };
 
