@@ -4609,8 +4609,8 @@ class Translations$media$zh {
 	/// zh: '所有引用此文件的日记都会显示新名称。'
 	String get renameHint => '所有引用此文件的日记都会显示新名称。';
 
-	/// zh: '请输入有效名称，不能包含 \ / : * ? " < > |。'
-	String get invalidName => '请输入有效名称，不能包含 \ / : * ? " < > |。';
+	/// zh: '请输入有效名称，不能包含 \\ / : * ? " < > |。'
+	String get invalidName => '请输入有效名称，不能包含 \\ / : * ? " < > |。';
 
 	/// zh: '无法重命名此附件'
 	String get renameFailed => '无法重命名此附件';

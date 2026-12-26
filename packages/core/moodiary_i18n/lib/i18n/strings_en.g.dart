@@ -1663,7 +1663,7 @@ class _Translations$media$en extends Translations$media$zh {
 	@override String get waitingHint => 'This file hasn’t synced to this device yet. Once it syncs, you can open or download it.';
 	@override String get checkAgain => 'Check again';
 	@override String get renameHint => 'All entries that reference this file will show its new name.';
-	@override String get invalidName => 'Enter a valid file name without \ / : * ? " < > |.';
+	@override String get invalidName => 'Enter a valid file name without \\ / : * ? " < > |.';
 	@override String get renameFailed => 'Couldn’t rename this attachment';
 	@override String get download => 'Download';
 	@override String get downloadToFolder => 'Download to folder';
