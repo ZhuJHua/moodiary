@@ -195,6 +195,7 @@ class AssistantModelSelection {
                 .length,
       dropPending: !model.images && pending,
       smallerContext:
+          model.contextLimit < contextLimit &&
           inputTokens > model.contextLimit * assistantCompactionTriggerRatio,
     );
   }

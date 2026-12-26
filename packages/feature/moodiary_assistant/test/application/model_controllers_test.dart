@@ -109,6 +109,7 @@ void main() {
     type: .openaiCompletions,
     baseUrl: '',
     defaultModel: 'text',
+    customModels: const [CustomLlmModel(id: 'other', contextLimit: 8000)],
     sortOrder: 1,
     reasoning: true,
     attachment: false,
