@@ -29,14 +29,6 @@ pub struct Cancel {
 }
 
 impl Cancel {
-    #[cfg(test)]
-    pub fn for_test(request: CancellationToken) -> Self {
-        Self {
-            closing: CancellationToken::new(),
-            request,
-        }
-    }
-
     pub fn is_cancelled(&self) -> bool {
         self.request.is_cancelled() || self.closing.is_cancelled()
     }

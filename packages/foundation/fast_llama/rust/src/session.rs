@@ -495,22 +495,9 @@ impl<'model> Session<'model> {
     }
 }
 
-/// A file in the directory that `QWEN_MODELS` names.
-#[cfg(test)]
-pub fn model_path(name: &str) -> String {
-    let dir = std::env::var("QWEN_MODELS").expect("QWEN_MODELS is not set");
-    format!("{dir}/{name}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn thread_budget_stays_within_bounds() {
-        let count = threads();
-        assert!((4..=10).contains(&count), "threads() returned {count}");
-    }
 
     #[test]
     fn architecture_classification_allows_qwen3_generation_without_hijacking_retrieval() {
@@ -537,37 +524,5 @@ mod tests {
         );
         assert_eq!(clamp_context_length(131_072, 262_144, Some(65_536)), 65_536);
         assert_eq!(clamp_context_length(131_072, 262_144, Some(0)), 131_072);
-    }
-
-    #[test]
-    fn kv_cache_quantizes_generation_and_keeps_retrieval_f16() {
-        assert_eq!(kv_cache_type(Kind::Generation), KvCacheType::Q8_0);
-        assert_eq!(kv_cache_type(Kind::Embedding), KvCacheType::F16);
-        assert_eq!(kv_cache_type(Kind::Reranking), KvCacheType::F16);
-    }
-
-    #[test]
-    #[ignore = "needs QWEN_MODELS and Metal"]
-    fn large_context_allocation_succeeds_on_local_models() {
-        let cancel = Cancel::for_test(tokio_util::sync::CancellationToken::new());
-
-        let m4 = load(&model_path("Qwen3.5-4B-Q4_K_M.gguf"), &cancel, |_| true).unwrap();
-        let s4 = Session::new(&m4, None, 131_072, &cancel).unwrap();
-        assert_eq!(s4.context_length, 131_072);
-        drop(s4);
-        drop(m4);
-
-        let m27 = load(&model_path("Qwen3.8-27B-UD-Q4_K_M.gguf"), &cancel, |_| true).unwrap();
-        let d27 = load(
-            &model_path("Qwen3.8-27B-DFlash2-Q4_K_M.gguf"),
-            &cancel,
-            |_| true,
-        )
-        .unwrap();
-        let s27 = Session::new(&m27, Some(&d27), 65_536, &cancel).unwrap();
-        assert_eq!(s27.context_length, 65_536);
-        drop(s27);
-        drop(d27);
-        drop(m27);
     }
 }

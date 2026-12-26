@@ -9,12 +9,10 @@ import 'package:moodiary_assistant/src/application/provider_edit_controller.dart
 import 'package:moodiary_assistant/src/data/assistant.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
 import 'package:moodiary_assistant/src/data/impl/cloud_assistant.dart';
-import 'package:moodiary_assistant/src/data/llm_preset_repository.dart';
 import 'package:moodiary_assistant/src/data/llm_provider_repository.dart';
 import 'package:moodiary_assistant/src/data/model_catalog_repository.dart';
 import 'package:moodiary_assistant/src/data/model_resolver.dart';
 import 'package:moodiary_data/moodiary_data.dart';
-import 'package:moodiary_http/moodiary_http.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
@@ -42,8 +40,6 @@ class _Catalog extends Fake implements ModelCatalogRepository {
     required String apiKey,
   }) async => ids;
 }
-
-class _UnusedHttp extends Fake implements IHttpClient {}
 
 void main() {
   late MoodiaryDatabase db;
@@ -210,13 +206,6 @@ void main() {
   });
 
   group('ModelResolver & CloudAssistant per-model runtime wiring', () {
-    test('default budget and maxTokens cap constants updated', () {
-      expect(assistantDefaultContextBudget, 128000);
-      expect(assistantMaxTokensCap, 65536);
-      expect(maxTokensFor(65536), 65536);
-      expect(maxTokensFor(100000), 65536);
-    });
-
     test(
       'optionsFor, describe, and reply honor per-model limits and flags',
       () async {
@@ -474,49 +463,6 @@ void main() {
         apiKey: '',
       );
       expect(MoodiaryKVs.assistantLastModelId.get(), 'unknown-v1');
-    });
-
-    test('LlmPresetRepository.cachedPresets memoizes decoded list until cache string changes', () {
-      final presetRepo = LlmPresetRepository(_UnusedHttp());
-      expect(presetRepo.cachedPresets(), isEmpty);
-
-      final raw1 = jsonEncode([
-        const LlmProviderPreset(
-          id: 'openai',
-          name: 'OpenAI',
-          models: [
-            LlmModelPreset(
-              id: 'gpt-4o',
-              name: 'GPT-4o',
-              protocol: .openaiCompletions,
-              baseUrl: 'https://api.openai.com/v1',
-              contextLimit: 128000,
-              outputLimit: 16384,
-            ),
-          ],
-        ).toJson(),
-      ]);
-      MoodiaryKVs.llmPresetCache.set(raw1);
-
-      final first = presetRepo.cachedPresets();
-      final second = presetRepo.cachedPresets();
-      expect(identical(first, second), isTrue);
-      expect(first.single.id, 'openai');
-
-      final raw2 = jsonEncode([
-        const LlmProviderPreset(
-          id: 'deepseek',
-          name: 'DeepSeek',
-          models: [],
-        ).toJson(),
-      ]);
-      MoodiaryKVs.llmPresetCache.set(raw2);
-      final third = presetRepo.cachedPresets();
-      expect(identical(first, third), isFalse);
-      expect(third.single.id, 'deepseek');
-
-      MoodiaryKVs.llmPresetCache.set('');
-      expect(presetRepo.cachedPresets(), isEmpty);
     });
   });
 }

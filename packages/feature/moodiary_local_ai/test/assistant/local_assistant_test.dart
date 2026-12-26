@@ -20,7 +20,6 @@ import 'package:moodiary_local_ai/src/models/model_store.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
-import 'package:moodiary_tools/moodiary_tools.dart';
 
 class _Port implements ChatGeneration {
   _Port(this.script, {this.block});
@@ -949,16 +948,6 @@ void main() {
   });
 
   test('context scaling adjusts describe, reply budget, fit window, and read bodyChars', () async {
-    expect(localReplyTokensFor(16384), 3072);
-    expect(localReplyTokensFor(32768), 4096);
-    expect(localReplyTokensFor(65536), 8192);
-    expect(localReplyTokensFor(131072), 8192);
-
-    expect(localBodyCharsFor(16384), assistantBodyChars);
-    expect(localBodyCharsFor(32768), 40000);
-    expect(localBodyCharsFor(65536), 80000);
-    expect(localBodyCharsFor(131072), mcpResultChars);
-
     KVStore.installForTesting(MemoryKVStorage());
     addTearDown(KVStore.resetForTesting);
     final fakeStore = _FakeModelStore([

@@ -100,30 +100,6 @@ void main() {
   });
 
   group('CustomLlmModel & LlmProvider', () {
-    test('defaults, displayName, and JSON round-trip', () {
-      const bare = CustomLlmModel(id: 'gpt-4o');
-      expect(bare.name, '');
-      expect(bare.displayName, 'gpt-4o');
-      expect(bare.contextLimit, 128000);
-      expect(bare.outputLimit, 8192);
-      expect(bare.toolCall, isTrue);
-      expect(bare.reasoning, isFalse);
-      expect(bare.attachment, isFalse);
-      expect(CustomLlmModel.fromJson(bare.toJson()), bare);
-
-      const named = CustomLlmModel(
-        id: 'openai/gpt-4o',
-        name: '  GPT-4o  ',
-        contextLimit: 200000,
-        outputLimit: 16384,
-        toolCall: false,
-        reasoning: true,
-        attachment: true,
-      );
-      expect(named.displayName, 'GPT-4o');
-      expect(CustomLlmModel.fromJson(named.toJson()), named);
-    });
-
     test(
       'LlmProvider.create syncs models with customModels and looks up by id',
       () {

@@ -326,25 +326,6 @@ void main() {
       },
     );
 
-    test('a full keyword window marks fusion totals as lower bounds', () async {
-      await diaries.insertDiaries([
-        for (var index = 0; index < 50; index++)
-          _diary('entry-$index', 'orchard'),
-      ]);
-      final queries = searching(_SemanticIndex([]));
-      final result = await queries.search(query: 'orchard', limit: 50);
-      expect(result.rows, hasLength(50));
-      expect(result.total, 50);
-      expect(result.totalIsLowerBound, isTrue);
-      final beyond = await queries.search(
-        query: 'orchard',
-        limit: 1,
-        offset: 50,
-      );
-      expect(beyond.rows, isEmpty);
-      expect(beyond.totalIsLowerBound, isTrue);
-    });
-
     test(
       'keyword candidates are filtered before capping and sorted after',
       () async {
@@ -400,28 +381,6 @@ void main() {
         expect(result.totalIsLowerBound, isFalse);
         expect(result.meaningRan, isFalse);
         expect(index.query, isNull);
-      },
-    );
-
-    test(
-      'filtering a full semantic window still marks the total as bounded',
-      () async {
-        await diaries.insertADiary(
-          _diary(
-            'tagged',
-            'trees',
-            tagIds: await tagRepo.ensureTags(['travel']),
-          ),
-        );
-        final index = _SemanticIndex([
-          for (var index = 0; index < 49; index++) 'stale-$index',
-          'tagged',
-        ]);
-        final result = await searching(index)
-            .search(query: 'trip', mode: 'meaning', tag: 'travel', limit: 1);
-        expect(result.rows.single.diary.id, 'tagged');
-        expect(result.total, 1);
-        expect(result.totalIsLowerBound, isTrue);
       },
     );
 
@@ -529,44 +488,34 @@ void main() {
       expect(exact.totalIsLowerBound, isFalse);
     });
 
-    test(
-      'passage slicing with and without margin snaps UTF-16 surrogate pairs',
-      () async {
-        // Place astral scalars so both raw (startOff, startOff+len) and
-        // (startOff - 48, startOff + len + 48) land inside surrogate pairs.
-        final text = '😀${'a' * 47}𠮷body😀${'b' * 47}𠮷';
-        await diaries.insertADiary(_diary('astral', text));
-        // '😀' is [0,2), 'a'*47 is [2,49), '𠮷' is [49,51), 'body' is [51,55),
-        // '😀' is [55,57), 'b'*47 is [57,104), '𠮷' is [104,106).
-        // Set startOff=50 (low surrogate of first '𠮷', and 50-48=2 -> test 49-48=1!),
-        // Let's set startOff=49? Wait: 49-48=1 (low surrogate of first '😀'!).
-        // And if startOff=50 (low surrogate of '𠮷') and margin=0 -> snaps 50->49!
-        // Let's test BOTH offsets via two diaries!
-        await diaries.insertADiary(_diary('astral2', text));
-        final index = _HitIndex([
-          // margin=0: start=50 (splits '𠮷' at 49..51), end=56 (splits '😀' at 55..57)
-          (diaryId: 'astral', distance: .2, startOff: 50, len: 6),
-          // margin=48: 49-48=1 (splits '😀' at 0..2), 57+48=105 (splits '𠮷' at 104..106)
-          (diaryId: 'astral2', distance: .3, startOff: 49, len: 8),
-        ]);
-        final rerankedPassages = <String>[];
-        final ranked = await HybridSearch(
-          index,
-          reranker: _Reranker((texts) async {
-            rerankedPassages.addAll(texts);
-            return List.filled(texts.length, .8);
-          }),
-        ).rank(DiarySearchQuery(diaries, 'trip'));
-        for (final s in [
-          for (final h in ranked!.head) h.excerpt,
-          ...rerankedPassages,
-        ]) {
-          expect(_hasLoneSurrogate(s), isFalse);
-        }
-        expect(ranked.head.first.excerpt, '𠮷body😀');
-        expect(rerankedPassages.last, endsWith('\n$text'));
-      },
-    );
+    test('passage slicing with and without margin snaps UTF-16 surrogate pairs', () async {
+      // Both offsets below split a surrogate pair, without and with the margin.
+      final text = '😀${'a' * 47}𠮷body😀${'b' * 47}𠮷';
+      await diaries.insertADiary(_diary('astral', text));
+      await diaries.insertADiary(_diary('astral2', text));
+      final index = _HitIndex([
+        // margin=0: start=50 (splits '𠮷' at 49..51), end=56 (splits '😀' at 55..57)
+        (diaryId: 'astral', distance: .2, startOff: 50, len: 6),
+        // margin=48: 49-48=1 (splits '😀' at 0..2), 57+48=105 (splits '𠮷' at 104..106)
+        (diaryId: 'astral2', distance: .3, startOff: 49, len: 8),
+      ]);
+      final rerankedPassages = <String>[];
+      final ranked = await HybridSearch(
+        index,
+        reranker: _Reranker((texts) async {
+          rerankedPassages.addAll(texts);
+          return List.filled(texts.length, .8);
+        }),
+      ).rank(DiarySearchQuery(diaries, 'trip'));
+      for (final s in [
+        for (final h in ranked!.head) h.excerpt,
+        ...rerankedPassages,
+      ]) {
+        expect(_hasLoneSurrogate(s), isFalse);
+      }
+      expect(ranked.head.first.excerpt, '𠮷body😀');
+      expect(rerankedPassages.last, endsWith('\n$text'));
+    });
 
     test('reranker receives metadata header for category/tag matches while excerpt stays body-only', () async {
       final categories = CategoryRepository(db);

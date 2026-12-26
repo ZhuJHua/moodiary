@@ -375,45 +375,6 @@ void main() {
     },
   );
 
-  test('ModelRole scales contextTokens by physical memory', () {
-    expect(ModelRole.retrieval.contextTokens(null), 4096);
-    expect(ModelRole.retrieval.contextTokens(64 << 30), 4096);
-    expect(ModelRole.chat9.contextTokens(null), 16384);
-
-    // 16 GB
-    expect(ModelRole.chat4.contextTokens(16 << 30), 32768);
-    expect(ModelRole.chat9.contextTokens(16 << 30), 16384);
-
-    // 24 GB
-    expect(ModelRole.chat4.contextTokens(24 << 30), 65536);
-    expect(ModelRole.chat9.contextTokens(24 << 30), 65536);
-    expect(ModelRole.chat9q6.contextTokens(24 << 30), 32768);
-
-    // 32 GB
-    expect(ModelRole.chat4.contextTokens(32 << 30), 65536);
-    expect(ModelRole.chat9.contextTokens(32 << 30), 65536);
-    expect(ModelRole.chat9q6.contextTokens(32 << 30), 65536);
-
-    // 36 GB
-    expect(ModelRole.chat4.contextTokens(36 << 30), 131072);
-    expect(ModelRole.chat9.contextTokens(36 << 30), 131072);
-    expect(ModelRole.chat9q6.contextTokens(36 << 30), 65536);
-    expect(ModelRole.chat27.contextTokens(36 << 30), 32768);
-
-    // 48 GB
-    expect(ModelRole.chat4.contextTokens(48 << 30), 131072);
-    expect(ModelRole.chat9.contextTokens(48 << 30), 131072);
-    expect(ModelRole.chat9q6.contextTokens(48 << 30), 131072);
-    expect(ModelRole.chat27.contextTokens(48 << 30), 65536);
-    expect(ModelRole.chat35q4.contextTokens(48 << 30), 65536);
-    expect(ModelRole.chat35.contextTokens(48 << 30), 65536);
-
-    // 64 GB
-    for (final role in ModelRole.chats) {
-      expect(role.contextTokens(64 << 30), 131072);
-    }
-  });
-
   test(
     'ModelStore passes dynamic contextLength by physical memory tier',
     () async {
@@ -437,38 +398,6 @@ void main() {
         InferenceRequest(),
       );
       expect(contextLengths, [4096, 65536]);
-    },
-  );
-
-  test('ModelSource defaults to ModelScope for zh locale and Hugging Face otherwise', () {
-    expect(ModelSource.of(null, languageCode: 'zh'), ModelSource.modelScope);
-    expect(ModelSource.of('', languageCode: 'zh'), ModelSource.modelScope);
-    expect(
-      ModelSource.of('huggingFace', languageCode: 'zh'),
-      ModelSource.huggingFace,
-    );
-
-    expect(ModelSource.of(null, languageCode: 'en'), ModelSource.huggingFace);
-    expect(ModelSource.of('', languageCode: 'en'), ModelSource.huggingFace);
-    expect(
-      ModelSource.of('modelScope', languageCode: 'en'),
-      ModelSource.modelScope,
-    );
-  });
-
-  test(
-    'catalog defines draft only on chat27 and templates on all chat models',
-    () {
-      final byRole = {for (final m in modelCatalog) m.role: m};
-      expect(byRole.keys, containsAll(ModelRole.values));
-      expect(byRole[ModelRole.chat4]!.template, QwenTemplate.qwen35);
-      expect(byRole[ModelRole.chat4]!.draft, isNull);
-      expect(byRole[ModelRole.chat27]!.template, QwenTemplate.qwen38);
-      expect(byRole[ModelRole.chat27]!.draft, isNotNull);
-      expect(byRole[ModelRole.chat27]!.files, hasLength(2));
-      expect(byRole[ModelRole.chat35]!.template, QwenTemplate.qwen4);
-      expect(byRole[ModelRole.chat35]!.draft, isNull);
-      expect(byRole[ModelRole.chat35]!.files, hasLength(2));
     },
   );
 

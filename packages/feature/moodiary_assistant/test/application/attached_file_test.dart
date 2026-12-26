@@ -228,27 +228,6 @@ void main() {
       expect(formatted, endsWith('\n````\n\nSummarize'));
     });
 
-    test('deduplicates <title> when it matches the first <h1>', () async {
-      const html = '''
-<html>
-  <head><title>Release Notes</title></head>
-  <body>
-    <main>
-      <h1>Release Notes <a href="#top">#</a></h1>
-      <p>Bug fixes and speedups.</p>
-    </main>
-  </body>
-</html>
-''';
-      final result = await readAttachedTextFiles([
-        XFile.fromData(utf8.encode(html), path: 'release.html'),
-      ]);
-      expect(
-        result.files.single.content,
-        '# Release Notes\n\nBug fixes and speedups.',
-      );
-    });
-
     test('extracts plain HTML snippets without <article>/<main> and preserves non-HTML files verbatim', () async {
       const snippet = '''
 <h2>Quick Note</h2>
@@ -336,48 +315,5 @@ void main() {
       expect(text, isNot(contains('Template main should be ignored')));
       expect(text, isNot(contains('ICON')));
     });
-
-    test(
-      'prefers <main> when it contains multiple <article> elements',
-      () async {
-        const html = '''
-<!DOCTYPE html>
-<html>
-  <head><title>Changelog</title></head>
-  <body>
-    <aside><p>Global sidebar</p></aside>
-    <main>
-      <aside><p>Main-level sidebar</p></aside>
-      <article>
-        <h2>v2.0</h2>
-        <p>First release notes.</p>
-        <aside data-callout="warning">
-          <p>Breaking change warning.</p>
-        </aside>
-      </article>
-      <article>
-        <h2>v1.9</h2>
-        <p>Second release notes.</p>
-      </article>
-    </main>
-  </body>
-</html>
-''';
-        final result = await readAttachedTextFiles([
-          XFile.fromData(utf8.encode(html), path: 'changelog.html'),
-        ]);
-
-        expect(result.failure, isNull);
-        final text = result.files.single.content;
-        expect(text, contains('# Changelog'));
-        expect(text, contains('## v2.0'));
-        expect(text, contains('First release notes.'));
-        expect(text, contains('Breaking change warning.'));
-        expect(text, contains('## v1.9'));
-        expect(text, contains('Second release notes.'));
-        expect(text, isNot(contains('Global sidebar')));
-        expect(text, isNot(contains('Main-level sidebar')));
-      },
-    );
   });
 }

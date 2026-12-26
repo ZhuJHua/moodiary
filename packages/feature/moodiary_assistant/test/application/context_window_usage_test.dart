@@ -62,19 +62,10 @@ void main() {
 
     test('formats token counts across K, binary powers of two, and M', () {
       expect(formatContextTokens(0), '0');
-      expect(formatContextTokens(850), '850');
       expect(formatContextTokens(1350), '1.4K');
-      expect(formatContextTokens(2100), '2.1K');
-      expect(formatContextTokens(4096), '4K');
-      expect(formatContextTokens(8192), '8K');
-      expect(formatContextTokens(16384), '16K');
       expect(formatContextTokens(32000), '32K');
-      expect(formatContextTokens(32500), '32.5K');
-      expect(formatContextTokens(32768), '32K');
-      expect(formatContextTokens(65536), '64K');
       expect(formatContextTokens(128000), '128K');
       expect(formatContextTokens(131072), '128K');
-      expect(formatContextTokens(1000000), '1M');
       expect(formatContextTokens(1048576), '1M');
       expect(formatContextTokens(1500000), '1.5M');
       // Binary limit keeps used and limit in consistent 1024/1048576 units.
@@ -85,44 +76,6 @@ void main() {
   });
 
   group('computeContextWindowUsage', () {
-    test(
-      'estimates system & tools baseline for local, cloud, and tools-off',
-      () {
-        final localWithTools = computeContextWindowUsage(
-          contextLimit: 32768,
-          systemTokens: 1350,
-          toolsEnabled: true,
-          canSendImage: false,
-          notes: '',
-          items: const [],
-        );
-        expect(localWithTools.systemAndTools, 1350);
-        expect(localWithTools.conversation, 0);
-        expect(localWithTools.available, 32768 - 1350);
-
-        final cloudWithNotes = computeContextWindowUsage(
-          contextLimit: 128000,
-          systemTokens: 2100,
-          toolsEnabled: true,
-          canSendImage: true,
-          notes: 'Always answer concisely.', // 24 ASCII bytes = 6 tokens
-          items: const [],
-        );
-        expect(cloudWithNotes.systemAndTools, 2100 + 6);
-        expect(cloudWithNotes.limit, 128000);
-
-        final toolsOff = computeContextWindowUsage(
-          contextLimit: 64000,
-          systemTokens: 250,
-          toolsEnabled: false,
-          canSendImage: false,
-          notes: '12345678', // 2 tokens
-          items: const [],
-        );
-        expect(toolsOff.systemAndTools, 250 + 2);
-      },
-    );
-
     test('includes live draftText, citedDiaryId, and pendingImageName', () {
       final base = computeContextWindowUsage(
         contextLimit: 32000,

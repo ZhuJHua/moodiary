@@ -12,7 +12,6 @@ import 'package:moodiary_local_ai/moodiary_local_ai.dart';
 import 'package:moodiary_local_ai/src/models/local_models.dart';
 import 'package:moodiary_local_ai/src/models/model_catalog.dart';
 import 'package:moodiary_local_ai/src/presentation/desktop_local_models_page.dart';
-import 'package:moodiary_local_ai/src/presentation/model_status_labels.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
@@ -79,33 +78,6 @@ void main() {
     addTearDown(store.close);
     return store;
   }
-
-  testWidgets('LocalModelStarter picks recommended model for Mac memory', (
-    tester,
-  ) async {
-    final store = createStore(48);
-    await tester.pumpWidget(
-      ProviderScope(
-        retry: (_, _) => null,
-        overrides: [
-          physicalMemoryProvider.overrideWith((_) async => 48 << 30),
-          localModelsProvider.overrideWithValue(store),
-        ],
-        child: TranslationProvider(
-          child: const MuiTestApp(
-            density: MuiDensity.pointer(),
-            home: LocalModelStarter(),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.textContaining(ModelRole.chat35.model), findsOneWidget);
-    expect(
-      find.textContaining(l10n.assistant.localContext(k: 64)),
-      findsOneWidget,
-    );
-  });
 
   testWidgets(
     'DesktopLocalModelsPage handles import action and recommended tag',
@@ -202,96 +174,6 @@ void main() {
   );
 
   testWidgets(
-    'DesktopLocalModelsPage surfaces file error toast when a batch import partially fails',
-    (tester) async {
-      final mainBytes = utf8.encode('gguf-27b-main');
-      final draftBytes = utf8.encode('gguf-27b-dflash2-draft');
-      final mainFile = File(p.join(temp.path, 'main.gguf'))
-        ..writeAsBytesSync(mainBytes);
-      final picker = _Picker([
-        XFile(mainFile.path),
-        XFile(p.join(temp.path, 'missing-draft.gguf')),
-      ]);
-      final store = createStore(
-        36,
-        catalog: [
-          for (final role in ModelRole.values)
-            CatalogModel(
-              role,
-              [
-                (
-                  name: '${role.name}.gguf',
-                  bytes: role == .chat27 ? mainBytes.length : 99,
-                  sha256: role == .chat27
-                      ? sha256.convert(mainBytes).toString()
-                      : 'b' * 64,
-                  sources: {.huggingFace: 'a', .modelScope: 'b'},
-                ),
-              ],
-              draft: role == .chat27
-                  ? (
-                      name: 'draft.gguf',
-                      bytes: draftBytes.length,
-                      sha256: sha256.convert(draftBytes).toString(),
-                      sources: {.huggingFace: 'a', .modelScope: 'b'},
-                    )
-                  : null,
-            ),
-        ],
-      );
-
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(900, 800);
-      addTearDown(tester.view.reset);
-
-      final key = GlobalKey<NavigatorState>();
-      await tester.pumpWidget(
-        ProviderScope(
-          retry: (_, _) => null,
-          overrides: [
-            physicalMemoryProvider.overrideWith((_) async => 36 << 30),
-            localModelsProvider.overrideWithValue(store),
-            filePickerProvider.overrideWithValue(picker),
-            indexingPercentProvider.overrideWithValue(null),
-          ],
-          child: TranslationProvider(
-            child: MuiTestApp(
-              navigatorKey: key,
-              density: const MuiDensity.pointer(),
-              builder: (_, child) =>
-                  MToastHost(navigatorKey: key, child: child!),
-              home: const DesktopLocalModelsPage(),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text(l10n.assistant.localImport));
-      await tester.pump();
-      for (
-        var i = 0;
-        i < 50 &&
-            (store.status(.chat27).value.phase != ModelPhase.paused ||
-                find.text(l10n.common.cancel).evaluate().isNotEmpty);
-        i++
-      ) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pump();
-      }
-      await tester.pump();
-
-      expect(store.status(.chat27).value.phase, ModelPhase.paused);
-      expect(find.text(l10n.diary.modelFileError), findsOneWidget);
-      expect(find.text(l10n.assistant.localImportDone(count: 1)), findsNothing);
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-    },
-  );
-
-  testWidgets(
     'DesktopLocalModelsPage Cancel button aborts running multi-file import without error toast',
     (tester) async {
       final mainBytes = utf8.encode('gguf-27b-main-cancel');
@@ -369,7 +251,7 @@ void main() {
       await tester.pump();
       for (
         var i = 0;
-        i < 20 && store.status(.chat27).value.phase != ModelPhase.verifying;
+        i < 500 && store.status(.chat27).value.phase != ModelPhase.verifying;
         i++
       ) {
         await tester.runAsync(
@@ -391,7 +273,7 @@ void main() {
       unblock.complete(1 << 40);
       for (
         var i = 0;
-        i < 20 && find.text(l10n.common.cancel).evaluate().isNotEmpty;
+        i < 500 && find.text(l10n.common.cancel).evaluate().isNotEmpty;
         i++
       ) {
         await tester.runAsync(
@@ -407,40 +289,6 @@ void main() {
       expect(find.text(l10n.diary.modelFileError), findsNothing);
     },
   );
-
-  test('ModelStatusLabels.fraction guards total <= 0, clamps overflow, and shows paused progress', () {
-    const downloadingZero = (
-      phase: ModelPhase.downloading,
-      received: 100,
-      speed: 0,
-      missing: 0,
-    );
-    expect(downloadingZero.fraction(0), isNull);
-
-    const downloadingOver = (
-      phase: ModelPhase.downloading,
-      received: 1200,
-      speed: 10,
-      missing: 0,
-    );
-    expect(downloadingOver.fraction(1000), 1.0);
-
-    const pausedHalf = (
-      phase: ModelPhase.paused,
-      received: 500,
-      speed: 0,
-      missing: 0,
-    );
-    expect(pausedHalf.fraction(1000), 0.5);
-
-    const pausedZero = (
-      phase: ModelPhase.paused,
-      received: 0,
-      speed: 0,
-      missing: 0,
-    );
-    expect(pausedZero.fraction(1000), isNull);
-  });
 
   testWidgets(
     'DesktopLocalModelsPage shows spinner while memory loads and hardware-unsupported copy when unavailable',

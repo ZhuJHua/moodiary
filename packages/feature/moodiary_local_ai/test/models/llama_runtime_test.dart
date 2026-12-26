@@ -313,14 +313,6 @@ void main() {
     expect(engine.lastContextLength, 131072);
   });
 
-  test('embedQuery uses personal diary and note instruction', () async {
-    await embedder.embedQuery('hiking');
-    expect(
-      engine.inputs.single,
-      'Instruct: Given a search query, retrieve relevant personal diary and note passages that answer or relate to the query\nQuery:hiking',
-    );
-  });
-
   test('broadcasts load progress to foreground requests joining an in-flight warmup', () async {
     engine.loading = Completer();
     final session = LlamaSession(

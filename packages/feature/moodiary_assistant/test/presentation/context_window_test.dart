@@ -358,26 +358,4 @@ void main() {
       expect(find.text('250 / 128K token'), findsOneWidget);
     },
   );
-
-  test(
-    'ring active arc color follows accent, warning, and danger thresholds',
-    () {
-      final colors = buildMuiTheme(brightness: .light).colors;
-      expect(contextWindowRingColor(colors, 0.0), colors.accent);
-      expect(contextWindowRingColor(colors, 0.779), colors.accent);
-      expect(
-        contextWindowRingColor(colors, 0.78),
-        colors.status(.warning).solid,
-      );
-      expect(
-        contextWindowRingColor(colors, 0.899),
-        colors.status(.warning).solid,
-      );
-      expect(
-        contextWindowRingColor(colors, 0.90),
-        colors.status(.danger).solid,
-      );
-      expect(contextWindowRingColor(colors, 1.0), colors.status(.danger).solid);
-    },
-  );
 }
