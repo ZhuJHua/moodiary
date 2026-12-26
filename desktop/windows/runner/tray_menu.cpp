@@ -1073,11 +1073,11 @@ LRESULT TrayMenu::HandleMessage(HWND hwnd,
     }
 
     case WM_LBUTTONUP: {
+      const int pressed = pressed_index_;
+      pressed_index_ = -1;
       if (::GetCapture() == hwnd) {
         ::ReleaseCapture();
       }
-      const int pressed = pressed_index_;
-      pressed_index_ = -1;
       const float inv_scale = 96.0f / static_cast<float>(dpi_);
       const int hit =
           HitTest(static_cast<float>(GET_X_LPARAM(lparam)) * inv_scale,
@@ -1162,6 +1162,13 @@ LRESULT TrayMenu::HandleMessage(HWND hwnd,
       ::SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
       if (hwnd_ == hwnd) {
         hwnd_ = nullptr;
+        dismiss_on_deactivate_ = false;
+        tracking_mouse_ = false;
+        has_last_mouse_ = false;
+        active_index_ = -1;
+        pressed_index_ = -1;
+        DiscardDeviceResources();
+        ResolvePending(std::nullopt);
       }
       return 0;
 
