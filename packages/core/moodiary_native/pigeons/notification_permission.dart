@@ -11,6 +11,11 @@ import 'package:pigeon/pigeon.dart';
     ),
     swiftOut: 'darwin/moodiary_native/Sources/moodiary_native/NotificationPermission.g.swift',
     swiftOptions: SwiftOptions(includeErrorClass: false),
+    cppHeaderOut: 'windows/notification_permission.g.h',
+    cppSourceOut: 'windows/notification_permission.g.cpp',
+    cppOptions: CppOptions(
+      namespace: 'moodiary_native::notification_permission',
+    ),
   ),
 )
 @HostApi()

@@ -11,6 +11,9 @@ import 'package:pigeon/pigeon.dart';
     ),
     swiftOut: 'darwin/moodiary_native/Sources/moodiary_native/Location.g.swift',
     swiftOptions: SwiftOptions(includeErrorClass: false),
+    cppHeaderOut: 'windows/location.g.h',
+    cppSourceOut: 'windows/location.g.cpp',
+    cppOptions: CppOptions(namespace: 'moodiary_native::location'),
   ),
 )
 enum LocationAuthorization { granted, denied, deniedForever }
