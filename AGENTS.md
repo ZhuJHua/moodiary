@@ -17,31 +17,27 @@ Moodiary is a Flutter + Rust diary app. Shared packages under `packages/` form f
 fvm use
 fvm dart run melos bs                  # melos bootstrap (syncs shared deps + pub get)
 
-# Run & Build (mobile app)
-fvm dart tool/task.dart run -- --flavor production # Android
-fvm dart tool/task.dart run            # iOS; select an iOS device
-fvm dart tool/task.dart build-apk      # defaults to the production flavor
-fvm dart tool/task.dart build-ios
-fvm dart tool/task.dart build-apk -- --flavor alpha --release
-# Extra flutter flags go after --:  fvm dart tool/task.dart run -- --release
-
-# Desktop (on the target OS)
-fvm dart tool/task.dart run-desktop
-fvm dart tool/task.dart build-macos
+# Run & Build
+(cd mobile && fvm flutter run --flavor production)       # Android
+(cd mobile && fvm flutter run)                           # iOS; select an iOS device
+(cd mobile && fvm flutter build apk --flavor production)
+(cd mobile && fvm flutter build ios)
+(cd desktop && fvm flutter run -d macos)
+(cd desktop && fvm flutter build macos)
 
 # Code Gen
 fvm dart tool/task.dart build-runner   # whole workspace
 fvm dart tool/task.dart gen-rust       # regenerate Rust FFI bindings after touching rust/src/api
 fvm dart tool/task.dart i18n           # slang codegen after editing i18n/flutter
 fvm dart tool/task.dart pigeon         # pigeon bindings after editing desktop / moodiary_native / mhaptics pigeons/*.dart
-fvm dart tool/task.dart migrations     # drift schema snapshot + step-by-step migration codegen, after bumping schemaVersion
 fvm dart tool/task.dart gen            # gen-rust + i18n + pigeon
+(cd packages/feature_base/moodiary_data && fvm dart run drift_dev make-migrations)  # after bumping schemaVersion
 
 # Lint & Test
 fvm dart tool/task.dart analyze        # generated-binding checks + layer checks + dart format check (tracked files) + flutter analyze (whole repo; --diff=<ref> limits format and analyze to affected packages, as test does)
 fvm dart tool/task.dart test           # affected packages only: changed vs --diff=<ref> (default: the merge-base with origin/develop, plus uncommitted/untracked; commit ranges like HEAD^1..HEAD inspect committed diffs only) plus transitive dependents; files under a package's rust/ crate don't count; root config/tool/i18n changes or --all run everything
-fvm dart tool/task.dart test-mobile    # mobile/ only
-fvm dart tool/task.dart test-desktop   # desktop/ only
+(cd mobile && fvm flutter test)        # mobile/ only
+(cd desktop && fvm flutter test)       # desktop/ only
 for d in packages/foundation/*/rust; do (cd "$d" && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test); done
 
 # Release (run on develop, clean tree, in sync with origin)
@@ -58,7 +54,7 @@ For full verification, use `test --all` alongside the analysis and Rust commands
 - The root dev-depends on `moodiary_data` (to pull `sqlite3_simple` into the hook tree), `sqlite3_vec` and `mui` (to pull its test assets into `build/unit_test_assets`): hooks and test assets only build for the cwd package's deps.
 - cwd is the repo root, so tests read repo files through `repoRoot` (`moodiary_lint/testing.dart`), never a relative path, and write only into their own `createTempSync` directory.
 
-**Melos**: `melos bootstrap` (`fvm dart run melos bs`) syncs shared dependencies and SDK constraints from `melos.command.bootstrap` in the root `pubspec.yaml`, runs `pub get`, and regenerates IDE module files; it runs no codegen. `melos list` / `melos run <script> --category <layer>` filter by layer.
+**Melos**: `melos bootstrap` (`fvm dart run melos bs`) syncs shared dependencies and SDK constraints from `melos.command.bootstrap` in the root `pubspec.yaml`, runs `pub get`, and regenerates IDE module files; it runs no codegen. `melos list` / `melos exec --category <layer>` filter by layer.
 
 Keep dependency versions pinned; match shared native pins across packages.
 

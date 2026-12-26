@@ -66,6 +66,7 @@ Map<String, String> rustCargoEnvironment(
           code.macOS.deploymentVersion,
         ),
       },
+      OS.windows => const {'CMAKE_GENERATOR': 'Ninja'},
       OS.android when androidNdkRoot != null => _androidCmakeEnvironment(
         code,
         androidNdkRoot,

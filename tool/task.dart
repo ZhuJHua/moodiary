@@ -39,9 +39,8 @@ Future<void> _run(
   if (code != 0) exit(code);
 }
 
-Future<void> _flutter(List<String> args, {required String? cwd}) => _hasFvm
-    ? _run('fvm', ['flutter', ...args], cwd: cwd)
-    : _run('flutter', args, cwd: cwd);
+Future<void> _flutter(List<String> args) =>
+    _hasFvm ? _run('fvm', ['flutter', ...args]) : _run('flutter', args);
 
 Future<void> _dart(List<String> args, {String? echo}) => _hasFvm
     ? _run('fvm', ['dart', ...args], echo: echo)
@@ -122,7 +121,9 @@ Future<Map<String, String>> _packageDirs() async {
   ) as List).cast<Map<String, dynamic>>();
   return {
     for (final p in packages)
-      p['name'] as String: (p['location'] as String).substring(root.length + 1),
+      p['name'] as String: (p['location'] as String)
+          .substring(root.length + 1)
+          .replaceAll('\\', '/'),
   };
 }
 
@@ -286,8 +287,6 @@ Future<void> _genRust() async {
   }
 }
 
-Future<void> _checkLayers() => _dart(['tool/check_layers.dart']);
-
 const _slangPkgDirs = [
   'packages/core/moodiary_i18n',
   'packages/foundation/mui',
@@ -324,39 +323,9 @@ Future<void> _i18n() async {
 }
 
 final Map<String, Future<void> Function(List<String> rest)> _tasks = {
-  'run': (rest) async {
-    await _flutter(['run', ...rest], cwd: 'mobile');
-  },
-  'build-apk': (rest) async {
-    final hasFlavor = rest.any(
-      (arg) => arg == '--flavor' || arg.startsWith('--flavor='),
-    );
-    await _flutter([
-      'build',
-      'apk',
-      if (!hasFlavor) ...['--flavor', 'production'],
-      ...rest,
-    ], cwd: 'mobile');
-  },
-  'build-ios': (rest) async {
-    await _flutter(['build', 'ios', ...rest], cwd: 'mobile');
-  },
-  'run-desktop': (rest) => _flutter([
-    'run',
-    if (!rest.any(
-      (arg) =>
-          arg == '-d' || arg.startsWith('--device-id') || arg.startsWith('-d='),
-    )) ...[
-      '-d',
-      Platform.operatingSystem,
-    ],
-    ...rest,
-  ], cwd: 'desktop'),
-  'build-macos': (rest) =>
-      _flutter(['build', 'macos', ...rest], cwd: 'desktop'),
   'analyze': (rest) async {
     await _dart(['tool/check_generated.dart']);
-    await _checkLayers();
+    await _dart(['tool/check_layers.dart']);
     final scope = await _scope(rest, wholeRepoByDefault: true);
     final packages = scope.packages;
     if (packages != null && packages.isEmpty) {
@@ -367,10 +336,8 @@ final Map<String, Future<void> Function(List<String> rest)> _tasks = {
         ? null
         : [for (final name in packages) scope.dirs[name]!];
     await _checkFormat(dirs);
-    await _flutter(['analyze', ...?dirs, ...scope.rest], cwd: null);
+    await _flutter(['analyze', ...?dirs, ...scope.rest]);
   },
-  'check-layers': (_) => _checkLayers(),
-  'deps': (rest) => _run('fvm', ['dart', 'tool/dep_graph.dart', ...rest]),
   'test': (rest) async {
     final scope = await _scope(rest, wholeRepoByDefault: false);
     final packages = scope.packages;
@@ -387,10 +354,8 @@ final Map<String, Future<void> Function(List<String> rest)> _tasks = {
       stdout.writeln('受影响的包里没有测试，跳过。');
       return;
     }
-    await _flutter(['test', ...testDirs, ...scope.rest], cwd: null);
+    await _flutter(['test', ...testDirs, ...scope.rest]);
   },
-  'test-mobile': (rest) => _flutter(['test', ...rest], cwd: 'mobile'),
-  'test-desktop': (rest) => _flutter(['test', ...rest], cwd: 'desktop'),
   'build-runner': (_) async {
     await _run('melos', [
       'exec',
@@ -409,27 +374,10 @@ final Map<String, Future<void> Function(List<String> rest)> _tasks = {
   'gen-rust': (_) => _genRust(),
   'i18n': (_) => _i18n(),
   'pigeon': (_) => _pigeon(),
-  'migrations': (_) => _run('fvm', [
-    'dart',
-    'run',
-    'drift_dev',
-    'make-migrations',
-  ], cwd: 'packages/feature_base/moodiary_data'),
   'gen': (_) async {
     await _genRust();
     await _i18n();
     await _pigeon();
-  },
-  'clean': (_) async {
-    for (final path in ['.dart_tool/hooks_runner']) {
-      final dir = Directory(path);
-      if (dir.existsSync()) {
-        dir.deleteSync(recursive: true);
-        stdout.writeln('已删除 $path/');
-      } else {
-        stdout.writeln('$path/ 不存在，跳过。');
-      }
-    }
   },
 };
 
