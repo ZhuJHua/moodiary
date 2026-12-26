@@ -5,13 +5,14 @@ import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_migration/moodiary_migration.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   late Directory root;
   late Directory support;
   setUp(() {
     support = Directory.systemTemp.createTempSync('legacy-backups-');
-    root = Directory('${support.path}/database')..createSync();
+    root = Directory(p.join(support.path, 'database'))..createSync();
     KVStore.installForTesting(MemoryKVStorage());
     addTearDown(KVStore.resetForTesting);
     for (final name in [
@@ -19,7 +20,7 @@ void main() {
       'default.isar.v273bak',
       'diary.sqlite',
     ]) {
-      File('${root.path}/$name').writeAsStringSync('data');
+      File(p.join(root.path, name)).writeAsStringSync('data');
     }
   });
   tearDown(() async {
@@ -28,21 +29,25 @@ void main() {
 
   test('snapshot cleanup keeps a backup absent from that snapshot', () async {
     MoodiaryKVs.dbEngineMigrated.set(true);
-    final path = '${root.path}/default.isar.pre-sqlite.bak';
+    final path = p.join(root.path, 'default.isar.pre-sqlite.bak');
     expect(
       await LegacyBackups(databasePath: root.path).delete(filePaths: {path}),
       4,
     );
     expect(File(path).existsSync(), isFalse);
-    expect(File('${root.path}/default.isar.v273bak').existsSync(), isTrue);
+    expect(
+      File(p.join(root.path, 'default.isar.v273bak')).existsSync(),
+      isTrue,
+    );
   });
 
   test('quarantine cleanup honors the journal and the file snapshot', () async {
-    final quarantine = Directory('${support.path}/$legacyAbandonedDirName');
-    final image = Directory('${quarantine.path}/20261124-120000/image')
+    final quarantine = Directory(p.join(support.path, legacyAbandonedDirName));
+    final image = Directory(p.join(quarantine.path, '20261124-120000', 'image'))
       ..createSync(recursive: true);
-    final first = File('${image.path}/first')..writeAsStringSync('123');
-    final second = File('${image.path}/second')..writeAsStringSync('45678');
+    final first = File(p.join(image.path, 'first'))..writeAsStringSync('123');
+    final second = File(p.join(image.path, 'second'))
+      ..writeAsStringSync('45678');
     final backups = LegacyBackups(databasePath: root.path);
     MoodiaryKVs.dbEngineMigrated.set(true);
     MoodiaryKVs.legacyAbandonJournal.set(image.parent.path);

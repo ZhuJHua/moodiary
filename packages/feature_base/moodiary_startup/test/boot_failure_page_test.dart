@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_startup/moodiary_startup.dart';
 import 'package:mui/mui.dart' show MButton;
+import 'package:path/path.dart' as p;
 
 void main() {
   testWidgets('desktop quit is disabled only while reset runs', (tester) async {
@@ -144,6 +145,9 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     PlatformService.get().applicationSupportPath = '/support';
     await copy();
-    expect(copied, 'Error: failure\n\ntrace\n\n日志 / Log: /support/error.log');
+    expect(
+      copied,
+      'Error: failure\n\ntrace\n\n日志 / Log: ${p.join('/support', 'error.log')}',
+    );
   });
 }

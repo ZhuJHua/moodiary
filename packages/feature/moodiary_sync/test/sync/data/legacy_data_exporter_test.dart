@@ -44,7 +44,7 @@ void main() {
   late SyncLegacyDataExporter exporter;
 
   Future<File> put(String path, List<int> bytes) async {
-    final file = File(p.join(support.path, path));
+    final file = File(p.joinAll([support.path, ...path.split('/')]));
     await file.parent.create(recursive: true);
     return file.writeAsBytes(bytes);
   }
@@ -79,8 +79,13 @@ void main() {
     await stale.create();
     await File(p.join(stale.path, 'unfinished.zip')).create();
     final unrelated = await Directory(p.join(cache.path, 'other')).create();
-    final link = await Link(p.join(cache.path, 'legacy-export-link'))
-        .create(unrelated.path);
+    Link? link;
+    try {
+      link = await Link(p.join(cache.path, 'legacy-export-link'))
+          .create(unrelated.path);
+    } on FileSystemException catch (e) {
+      if (!Platform.isWindows || e.osError?.errorCode != 1314) rethrow;
+    }
     final regular = await File(p.join(cache.path, 'legacy-export-file'))
         .create();
     exporter = SyncLegacyDataExporter.withDependencies(
@@ -89,7 +94,7 @@ void main() {
       openZip: (_) async {
         expect(await stale.exists(), isFalse);
         expect(await unrelated.exists(), isTrue);
-        expect(await link.exists(), isTrue);
+        if (link != null) expect(await link.exists(), isTrue);
         expect(await regular.exists(), isTrue);
         return zip;
       },
@@ -117,8 +122,12 @@ void main() {
         await put(path, [77]);
       }
       await Directory(p.join(support.path, 'image', 'empty')).create();
-      await Link(p.join(support.path, 'image', 'linked'))
-          .create(p.join(support.path, 'database'));
+      try {
+        await Link(p.join(support.path, 'image', 'linked'))
+            .create(p.join(support.path, 'database'));
+      } on FileSystemException catch (e) {
+        if (!Platform.isWindows || e.osError?.errorCode != 1314) rethrow;
+      }
       expect(await exporter.inspect(), (
         databaseBytes: 3,
         mediaCount: 4,

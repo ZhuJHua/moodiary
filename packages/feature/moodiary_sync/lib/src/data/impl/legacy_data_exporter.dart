@@ -30,7 +30,9 @@ class SyncLegacyDataExporter implements LegacyDataExporter {
 
   Stream<_Entry> _media(Directory directory) async* {
     await for (final child in directory.list(followLinks: false)) {
-      final name = p.relative(child.path, from: _support.path);
+      final name = p.posix.joinAll(
+        p.split(p.relative(child.path, from: _support.path)),
+      );
       if (child is Directory && name != 'image/thumb') {
         yield* _media(child);
       } else if (child is File) {
