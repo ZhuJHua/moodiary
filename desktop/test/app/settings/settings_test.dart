@@ -9,6 +9,7 @@ import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_desktop/app/settings/about_settings.dart';
 import 'package:moodiary_desktop/app/settings/appearance_settings.dart';
 import 'package:moodiary_desktop/app/settings/desktop_settings_view.dart';
+import 'package:moodiary_desktop/app/settings/general_settings.dart';
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_files/moodiary_files.dart';
@@ -154,60 +155,96 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('appearance, preview, font and back shortcuts on macOS', (
-    tester,
-  ) async {
-    await mount(tester, brightness: Brightness.dark);
-    expect(find.text(l10n.app.appLanguage), findsOneWidget);
-    expect(find.text(l10n.app.moodColors), findsOneWidget);
-    expect(find.text(l10n.reminder.sectionTitle), findsOneWidget);
-    expect(find.text(l10n.desktop.windowSection), findsNothing);
-    expect(find.text(l10n.desktop.closeBehaviorTitle), findsNothing);
-    await tap(tester, l10n.app.accentTitle);
-    expect(find.byType(MSwatchGrid), findsOneWidget);
-    await tap(tester, l10n.app.accentPreviewLight);
-    expect(find.text(l10n.app.accentPreviewDark), findsOneWidget);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.bracketLeft);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-    await tester.pumpAndSettle();
-    expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
-    await tap(tester, l10n.app.fontStyle);
-    expect(find.text(l10n.app.fontAdd), findsOneWidget);
-    expect(find.text(l10n.app.fontSample), findsOneWidget);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  testWidgets(
+    'general defaults first on macOS; appearance covers display, preview, font and back shortcuts',
+    (tester) async {
+      await mount(tester, brightness: Brightness.dark);
+      expect(find.byType(DesktopGeneralSettingsPage), findsOneWidget);
+      expect(find.byType(DesktopAppearanceSettingsPage), findsNothing);
+      expect(
+        tester.getTopLeft(find.text(l10n.app.sectionPreferences)).dy,
+        lessThan(
+          tester.getTopLeft(find.text(l10n.app.settingsGeneral).first).dy,
+        ),
+      );
+      expect(
+        tester.getTopLeft(find.text(l10n.app.settingsGeneral).first).dy,
+        lessThan(
+          tester.getTopLeft(find.text(l10n.app.settingsAppearance).first).dy,
+        ),
+      );
+      expect(find.text(l10n.app.appLanguage), findsOneWidget);
+      expect(find.text(l10n.desktop.windowSection), findsNothing);
+      expect(find.text(l10n.desktop.closeBehaviorTitle), findsNothing);
+      expect(find.text(l10n.reminder.sectionTitle), findsOneWidget);
 
-  testWidgets('appearance shows close behavior and back shortcuts on Windows', (
-    tester,
-  ) async {
-    await mount(tester, platform: TargetPlatform.windows);
-    expect(find.text(l10n.desktop.windowSection), findsOneWidget);
-    expect(find.text(l10n.desktop.closeBehaviorTitle), findsOneWidget);
-    expect(find.text(l10n.desktop.closeBehaviorQuit), findsOneWidget);
-    expect(MoodiaryKVs.desktopCloseBehavior.get(), 'quit');
+      await tap(tester, l10n.app.settingsAppearance);
+      expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
+      expect(find.text(l10n.app.themeMode), findsOneWidget);
+      expect(find.text(l10n.app.moodColors), findsOneWidget);
+      expect(find.text(l10n.app.appLanguage), findsNothing);
+      expect(find.text(l10n.desktop.windowSection), findsNothing);
+      expect(find.text(l10n.desktop.closeBehaviorTitle), findsNothing);
 
-    await tester.ensureVisible(find.text(l10n.desktop.closeBehaviorQuit));
-    await tap(tester, l10n.desktop.closeBehaviorQuit);
-    await tap(tester, l10n.desktop.closeBehaviorTray);
-    expect(MoodiaryKVs.desktopCloseBehavior.get(), 'tray');
-    expect(find.text(l10n.desktop.closeBehaviorTray), findsOneWidget);
+      await tap(tester, l10n.app.accentTitle);
+      expect(find.byType(MSwatchGrid), findsOneWidget);
+      await tap(tester, l10n.app.accentPreviewLight);
+      expect(find.text(l10n.app.accentPreviewDark), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.bracketLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
+      await tap(tester, l10n.app.fontStyle);
+      expect(find.text(l10n.app.fontAdd), findsOneWidget);
+      expect(find.text(l10n.app.fontSample), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
-    await tap(tester, l10n.app.accentTitle);
-    expect(find.byType(MSwatchGrid), findsOneWidget);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.bracketLeft);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
-    expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
+  testWidgets(
+    'general shows language and close behavior on Windows; appearance stays visual with back shortcuts',
+    (tester) async {
+      await mount(tester, platform: TargetPlatform.windows);
+      expect(find.byType(DesktopGeneralSettingsPage), findsOneWidget);
+      expect(find.text(l10n.app.appLanguage), findsOneWidget);
+      expect(find.text(l10n.desktop.windowSection), findsOneWidget);
+      expect(find.text(l10n.desktop.closeBehaviorTitle), findsOneWidget);
+      expect(find.text(l10n.desktop.closeBehaviorQuit), findsOneWidget);
+      expect(MoodiaryKVs.desktopCloseBehavior.get(), 'quit');
 
-    await tap(tester, l10n.app.fontStyle);
-    expect(find.text(l10n.app.fontAdd), findsOneWidget);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
-    await tester.pumpAndSettle();
-    expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+      await tester.ensureVisible(find.text(l10n.desktop.closeBehaviorQuit));
+      await tap(tester, l10n.desktop.closeBehaviorQuit);
+      await tap(tester, l10n.desktop.closeBehaviorTray);
+      expect(MoodiaryKVs.desktopCloseBehavior.get(), 'tray');
+      expect(find.text(l10n.desktop.closeBehaviorTray), findsOneWidget);
+
+      await tap(tester, l10n.app.settingsAppearance);
+      expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
+      expect(find.text(l10n.app.themeMode), findsOneWidget);
+      expect(find.text(l10n.app.moodColors), findsOneWidget);
+      expect(find.text(l10n.app.appLanguage), findsNothing);
+      expect(find.text(l10n.desktop.windowSection), findsNothing);
+      expect(find.text(l10n.desktop.closeBehaviorTitle), findsNothing);
+
+      await tap(tester, l10n.app.accentTitle);
+      expect(find.byType(MSwatchGrid), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.bracketLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
+
+      await tap(tester, l10n.app.fontStyle);
+      expect(find.text(l10n.app.fontAdd), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   test(
     'about version formats Windows 10, Windows 11, macOS, and fallback cleanly',

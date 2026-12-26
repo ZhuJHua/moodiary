@@ -195,7 +195,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     if (_settingsOpen && path == null) return;
     _settingsParams = params;
     _settings.value = (
-      path: path ?? AppearanceRoute.path,
+      path: path ?? GeneralRoute.path,
       sequence: (_settings.value?.sequence ?? 0) + 1,
     );
     if (_settingsOpen) return;
@@ -375,7 +375,6 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
             MMenu.show<String>(
               buttonContext,
               entries: [
-                MMenuHeader(l10n.media.typeFile),
                 MMenuEntry(
                   value: 'new',
                   label: l10n.app.homePageAddDiaryButton,
@@ -383,41 +382,43 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                   shortcut: key(LogicalKeyboardKey.keyN),
                   onSelected: _new,
                 ),
+                const MMenuDivider(),
                 MMenuEntry(
-                  value: 'sync',
-                  label: l10n.sync.syncNow,
-                  icon: LucideIcons.refreshCw,
-                  shortcut: key(LogicalKeyboardKey.keyS, shift: true),
-                  onSelected: syncNow,
-                ),
-                MMenuEntry(
-                  value: 'export',
-                  label: l10n.export.pageTitle,
-                  icon: LucideIcons.arrowLeftRight,
-                  shortcut: key(LogicalKeyboardKey.keyE, shift: true),
-                  onSelected: () => _openSettings(ExportRoute.path),
-                ),
-                MMenuEntry(
-                  value: 'import',
-                  label: l10n.export.importMarkdown,
-                  icon: LucideIcons.fileInput,
-                  onSelected: () => _openSettings(ImportMarkdownRoute.path),
-                ),
-                MMenuEntry(
-                  value: 'restore',
-                  label: l10n.export.restoreFromBackup,
-                  icon: LucideIcons.rotateCcw,
-                  onSelected: () => restoreBackup(
-                    _frameKey.currentContext!,
-                    ref,
-                    desktop: true,
-                  ),
-                ),
-                MMenuEntry(
-                  value: 'lan',
-                  label: l10n.sync.lanSection,
-                  icon: LucideIcons.radioTower,
+                  value: 'file',
+                  label: l10n.media.typeFile,
+                  icon: LucideIcons.folder,
                   submenu: [
+                    MMenuEntry(
+                      value: 'sync',
+                      label: l10n.sync.syncNow,
+                      icon: LucideIcons.refreshCw,
+                      shortcut: key(LogicalKeyboardKey.keyS, shift: true),
+                      onSelected: syncNow,
+                    ),
+                    MMenuEntry(
+                      value: 'export',
+                      label: l10n.export.pageTitle,
+                      icon: LucideIcons.arrowLeftRight,
+                      shortcut: key(LogicalKeyboardKey.keyE, shift: true),
+                      onSelected: () => _openSettings(ExportRoute.path),
+                    ),
+                    MMenuEntry(
+                      value: 'import',
+                      label: l10n.export.importMarkdown,
+                      icon: LucideIcons.fileInput,
+                      onSelected: () => _openSettings(ImportMarkdownRoute.path),
+                    ),
+                    MMenuEntry(
+                      value: 'restore',
+                      label: l10n.export.restoreFromBackup,
+                      icon: LucideIcons.rotateCcw,
+                      onSelected: () => restoreBackup(
+                        _frameKey.currentContext!,
+                        ref,
+                        desktop: true,
+                      ),
+                    ),
+                    const MMenuDivider(),
                     MMenuEntry(
                       value: 'lan-send',
                       label: l10n.sync.lanSendTitle,
@@ -432,72 +433,84 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                     ),
                   ],
                 ),
-                const MMenuDivider(),
-                MMenuHeader(l10n.desktop.viewMenu),
                 MMenuEntry(
-                  value: 'sidebar',
-                  label: l10n.desktop.sidebar,
+                  value: 'view',
+                  label: l10n.desktop.viewMenu,
                   icon: LucideIcons.panelLeft,
-                  shortcut: key(LogicalKeyboardKey.keyB, shift: true),
-                  onSelected: _sidebar,
+                  submenu: [
+                    MMenuEntry(
+                      value: 'sidebar',
+                      label: l10n.desktop.sidebar,
+                      icon: LucideIcons.panelLeft,
+                      shortcut: key(LogicalKeyboardKey.keyB, shift: true),
+                      onSelected: _sidebar,
+                    ),
+                    MMenuEntry(
+                      value: 'list',
+                      label: l10n.desktop.toggleList,
+                      icon: LucideIcons.columns2,
+                      shortcut: key(LogicalKeyboardKey.backslash),
+                      enabled: toggleList != null,
+                      onSelected: toggleList,
+                    ),
+                    MMenuEntry(
+                      value: 'details',
+                      label: l10n.desktop.toggleMetadata,
+                      icon: LucideIcons.panelRight,
+                      shortcut: key(LogicalKeyboardKey.keyI, shift: true),
+                      enabled: showDetailsToggle,
+                      onSelected: showDetailsToggle ? _metadata : null,
+                    ),
+                    MMenuEntry(
+                      value: 'graph',
+                      label: l10n.diary.knowledgeGraph,
+                      icon: LucideIcons.network,
+                      shortcut: key(LogicalKeyboardKey.keyG),
+                      onSelected: nav.showGraph,
+                    ),
+                    const MMenuDivider(),
+                    MMenuEntry(
+                      value: 'fullscreen',
+                      label: l10n.desktop.toggleFullScreen,
+                      icon: LucideIcons.maximize2,
+                      shortcut: const SingleActivator(LogicalKeyboardKey.f11),
+                      onSelected: desktopWindow.toggleFullScreen,
+                    ),
+                  ],
                 ),
                 MMenuEntry(
-                  value: 'list',
-                  label: l10n.desktop.toggleList,
-                  icon: LucideIcons.columns2,
-                  shortcut: key(LogicalKeyboardKey.backslash),
-                  enabled: toggleList != null,
-                  onSelected: toggleList,
-                ),
-                MMenuEntry(
-                  value: 'details',
-                  label: l10n.desktop.toggleMetadata,
-                  icon: LucideIcons.panelRight,
-                  shortcut: key(LogicalKeyboardKey.keyI, shift: true),
-                  enabled: showDetailsToggle,
-                  onSelected: showDetailsToggle ? _metadata : null,
-                ),
-                MMenuEntry(
-                  value: 'graph',
-                  label: l10n.diary.knowledgeGraph,
-                  icon: LucideIcons.network,
-                  shortcut: key(LogicalKeyboardKey.keyG),
-                  onSelected: nav.showGraph,
-                ),
-                MMenuEntry(
-                  value: 'fullscreen',
-                  label: l10n.desktop.toggleFullScreen,
-                  icon: LucideIcons.maximize2,
-                  shortcut: const SingleActivator(LogicalKeyboardKey.f11),
-                  onSelected: desktopWindow.toggleFullScreen,
-                ),
-                const MMenuDivider(),
-                MMenuHeader(l10n.desktop.help),
-                MMenuEntry(
-                  value: 'data-folder',
-                  label: l10n.desktop.showDataExplorer,
-                  icon: LucideIcons.folderOpen,
-                  onSelected: () => unawaited(commands?.openDataFolder()),
-                ),
-                MMenuEntry(
-                  value: 'shortcuts',
-                  label: l10n.desktop.shortcuts,
-                  icon: LucideIcons.keyboard,
-                  shortcut: key(LogicalKeyboardKey.slash),
-                  onSelected: () => unawaited(commands?.showShortcuts()),
-                ),
-                MMenuEntry(
-                  value: 'docs',
-                  label: l10n.desktop.documentation,
-                  icon: LucideIcons.bookOpen,
-                  shortcut: const SingleActivator(LogicalKeyboardKey.f1),
-                  onSelected: () => unawaited(commands?.openDocs()),
-                ),
-                MMenuEntry(
-                  value: 'feedback',
-                  label: l10n.desktop.feedback,
-                  icon: LucideIcons.bug,
-                  onSelected: () => unawaited(commands?.openFeedback()),
+                  value: 'help',
+                  label: l10n.desktop.help,
+                  icon: LucideIcons.circleHelp,
+                  submenu: [
+                    MMenuEntry(
+                      value: 'shortcuts',
+                      label: l10n.desktop.shortcuts,
+                      icon: LucideIcons.keyboard,
+                      shortcut: key(LogicalKeyboardKey.slash),
+                      onSelected: () => unawaited(commands?.showShortcuts()),
+                    ),
+                    MMenuEntry(
+                      value: 'docs',
+                      label: l10n.desktop.documentation,
+                      icon: LucideIcons.bookOpen,
+                      shortcut: const SingleActivator(LogicalKeyboardKey.f1),
+                      onSelected: () => unawaited(commands?.openDocs()),
+                    ),
+                    MMenuEntry(
+                      value: 'data-folder',
+                      label: l10n.desktop.showDataExplorer,
+                      icon: LucideIcons.folderOpen,
+                      onSelected: () => unawaited(commands?.openDataFolder()),
+                    ),
+                    const MMenuDivider(),
+                    MMenuEntry(
+                      value: 'feedback',
+                      label: l10n.desktop.feedback,
+                      icon: LucideIcons.bug,
+                      onSelected: () => unawaited(commands?.openFeedback()),
+                    ),
+                  ],
                 ),
                 const MMenuDivider(),
                 MMenuEntry(
@@ -507,16 +520,15 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                   shortcut: key(LogicalKeyboardKey.comma),
                   onSelected: () => _openSettings(null),
                 ),
-                MMenuEntry(
-                  value: 'lock',
-                  label: l10n.desktop.lockNow,
-                  icon: LucideIcons.lockKeyhole,
-                  shortcut: key(LogicalKeyboardKey.keyL, shift: true),
-                  enabled: appLockEnabled,
-                  onSelected: appLockEnabled
-                      ? () => desktopWindow.setLocked(true)
-                      : null,
-                ),
+                if (appLockEnabled)
+                  MMenuEntry(
+                    value: 'lock',
+                    label: l10n.desktop.lockNow,
+                    icon: LucideIcons.lockKeyhole,
+                    shortcut: key(LogicalKeyboardKey.keyL, shift: true),
+                    onSelected: () => desktopWindow.setLocked(true),
+                  ),
+                const MMenuDivider(),
                 MMenuEntry(
                   value: 'quit',
                   label: l10n.desktop.trayQuit,

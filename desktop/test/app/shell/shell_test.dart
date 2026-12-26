@@ -1401,6 +1401,9 @@ void main() {
       installTestPinCrypto();
       await AppLockPin.set('1234');
       await mount(tester, const DesktopSettingsView());
+      expect(find.text(l10n.app.appLanguage), findsOneWidget);
+      await tester.tap(find.text(l10n.app.settingsAppearance));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.app.accentTitle));
       await tester.pumpAndSettle();
       expect(find.byType(DesktopAccentSettingsPage), findsOneWidget);
@@ -4732,36 +4735,76 @@ void main() {
   );
 
   testWidgets(
-    'Windows app menu exposes grouped commands, Windows shortcuts sheet, and PIN-gated LAN send',
+    'Windows app menu exposes compact File/View/Help submenus, Windows shortcuts sheet, PIN-gated LAN send, and conditional lock item',
     (tester) async {
       await mountWorkspace(tester);
       await tester.tap(find.byIcon(LucideIcons.menu));
       await tester.pumpAndSettle();
 
+      // Top-level menu stays compact: 7 rows when app lock is enabled.
       for (final label in [
-        l10n.media.typeFile,
         l10n.app.homePageAddDiaryButton,
-        l10n.sync.syncNow,
-        l10n.export.pageTitle,
-        l10n.export.importMarkdown,
-        l10n.export.restoreFromBackup,
-        l10n.sync.lanSection,
+        l10n.media.typeFile,
         l10n.desktop.viewMenu,
-        l10n.desktop.sidebar,
-        l10n.desktop.toggleList,
-        l10n.desktop.toggleMetadata,
-        l10n.diary.knowledgeGraph,
-        l10n.desktop.toggleFullScreen,
         l10n.desktop.help,
-        l10n.desktop.showDataExplorer,
-        l10n.desktop.shortcuts,
-        l10n.desktop.documentation,
-        l10n.desktop.feedback,
         l10n.desktop.settingsMenu,
         l10n.desktop.lockNow,
         l10n.desktop.trayQuit,
       ]) {
         expect(find.text(label), findsWidgets, reason: label);
+      }
+      for (final submenuOnly in [
+        l10n.sync.syncNow,
+        l10n.export.pageTitle,
+        l10n.desktop.sidebar,
+        l10n.desktop.toggleFullScreen,
+        l10n.desktop.shortcuts,
+        l10n.desktop.showDataExplorer,
+      ]) {
+        expect(find.text(submenuOnly), findsNothing, reason: submenuOnly);
+      }
+
+      // Inspect File submenu entries.
+      await tester.tap(find.text(l10n.media.typeFile));
+      await tester.pumpAndSettle();
+      for (final label in [
+        l10n.sync.syncNow,
+        l10n.export.pageTitle,
+        l10n.export.importMarkdown,
+        l10n.export.restoreFromBackup,
+        l10n.sync.lanSendTitle,
+        l10n.sync.lanReceiveTitle,
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+
+      // Inspect View submenu entries.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.desktop.viewMenu));
+      await tester.pumpAndSettle();
+      for (final label in [
+        l10n.desktop.sidebar,
+        l10n.desktop.toggleList,
+        l10n.desktop.toggleMetadata,
+        l10n.diary.knowledgeGraph,
+        l10n.desktop.toggleFullScreen,
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+
+      // Inspect Help submenu entries and open Windows shortcuts sheet.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.desktop.help));
+      await tester.pumpAndSettle();
+      for (final label in [
+        l10n.desktop.shortcuts,
+        l10n.desktop.documentation,
+        l10n.desktop.showDataExplorer,
+        l10n.desktop.feedback,
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
       }
       expect(find.text(l10n.desktop.showDataFinder), findsNothing);
 
@@ -4777,10 +4820,10 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
-      // Open LAN Send through the app menu and verify PIN gate runs first.
+      // Open LAN Send through File submenu and verify PIN gate runs first.
       await tester.tap(find.byIcon(LucideIcons.menu));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.sync.lanSection));
+      await tester.tap(find.text(l10n.media.typeFile));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.sync.lanSendTitle));
       await tester.pumpAndSettle();
@@ -4800,6 +4843,33 @@ void main() {
       expect(find.byType(PasscodeGate), findsNothing);
       expect(find.byType(DesktopSettingsView), findsOneWidget);
       expect(find.text(l10n.sync.lanSendTitle), findsWidgets);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(DesktopSettingsView), findsNothing);
+
+      // Opening Settings from the app menu lands on General by default.
+      await tester.tap(find.byIcon(LucideIcons.menu));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.desktop.settingsMenu));
+      await tester.pumpAndSettle();
+      expect(find.byType(DesktopSettingsView), findsOneWidget);
+      expect(find.text(l10n.app.appLanguage), findsOneWidget);
+      expect(find.text(l10n.desktop.closeBehaviorTitle), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      // Disabling app lock omits the Lock now row from the app menu.
+      await AppLockPin.clear();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(LucideIcons.menu));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.desktop.lockNow), findsNothing);
+      expect(find.text(l10n.desktop.settingsMenu), findsOneWidget);
+      expect(find.text(l10n.desktop.trayQuit), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),

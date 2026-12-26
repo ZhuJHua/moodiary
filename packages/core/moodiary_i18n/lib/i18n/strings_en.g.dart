@@ -287,6 +287,7 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get mcpKeepAliveNotificationsTurnOn => 'Turn on';
 	@override String get sectionPreferences => 'Preferences';
 	@override String get sectionSmartServices => 'AI and services';
+	@override String get settingsGeneral => 'General';
 	@override String get settingsAppearance => 'Appearance';
 	@override String get settingsDiaryAndEditor => 'Diary & Editor';
 	@override String get settingsPrivacyAndLock => 'Privacy & Lock';

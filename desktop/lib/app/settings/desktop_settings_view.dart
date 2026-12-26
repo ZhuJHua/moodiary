@@ -17,6 +17,7 @@ import 'package:moodiary_sync/moodiary_sync.dart';
 import '../window/desktop_window.dart';
 import 'about_settings.dart';
 import 'appearance_settings.dart';
+import 'general_settings.dart';
 
 /// Owns its router, so no settings routes land in the host window.
 class DesktopSettingsView extends StatefulWidget {
@@ -40,13 +41,17 @@ class DesktopSettingsView extends StatefulWidget {
 }
 
 class _DesktopSettingsViewState extends State<DesktopSettingsView> {
-  late String _activePath = widget.request?.path ?? AppearanceRoute.path;
+  late String _activePath = widget.request?.path ?? GeneralRoute.path;
 
   late final router = GoRouter(
     initialLocation: _trail(_activePath).first,
     overridePlatformDefaultLocation: true,
     requestFocus: false,
     routes: [
+      moodiaryRoute(
+        path: GeneralRoute.path,
+        builder: (_, _) => const DesktopGeneralSettingsPage(),
+      ),
       moodiaryRoute(
         path: AppearanceRoute.path,
         builder: (_, _) => const DesktopAppearanceSettingsPage(),
@@ -177,6 +182,10 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
     final colors = context.theme.colors;
     final selectedCategory = _trail(_activePath).first;
     final categories = {
+      GeneralRoute.path: (
+        context.l10n.app.settingsGeneral,
+        LucideIcons.slidersHorizontal,
+      ),
       AppearanceRoute.path: (
         context.l10n.app.settingsAppearance,
         LucideIcons.palette,
@@ -211,7 +220,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
       AboutRoute.path: (context.l10n.app.about, LucideIcons.info),
     };
     final sections = {
-      AppearanceRoute.path: context.l10n.app.sectionPreferences,
+      GeneralRoute.path: context.l10n.app.sectionPreferences,
       AssistantSettingRoute.path: context.l10n.app.sectionSmartServices,
       BackupSyncRoute.path: context.l10n.app.sectionData,
     };
@@ -278,7 +287,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
                                 Padding(
                                   padding: EdgeInsets.fromLTRB(
                                     8,
-                                    path == AppearanceRoute.path ? 4 : 15,
+                                    path == GeneralRoute.path ? 4 : 15,
                                     8,
                                     6,
                                   ),

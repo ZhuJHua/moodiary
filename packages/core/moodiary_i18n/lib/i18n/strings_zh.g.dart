@@ -746,6 +746,9 @@ class Translations$app$zh {
 	/// zh: '智能与服务'
 	String get sectionSmartServices => '智能与服务';
 
+	/// zh: '通用'
+	String get settingsGeneral => '通用';
+
 	/// zh: '外观'
 	String get settingsAppearance => '外观';
 
