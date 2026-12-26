@@ -2,24 +2,32 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_native/moodiary_native.dart';
 import 'package:path/path.dart' as path;
 
 abstract final class FileDelivery {
-  static final _illegalChars = RegExp(r'[\x00-\x1f\x7f<>:"|?*]');
-  static final _trailingDotsOrSpaces = RegExp(r'[. ]+$');
+  static final illegalFileNameChars = RegExp(r'[/\\:*?"<>|\x00-\x1f\x7f]');
+  static final trailingDotsOrSpaces = RegExp(r'[. ]+$');
   static final _windowsReservedName = RegExp(
     r'^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$',
     caseSensitive: false,
   );
 
-  static bool _isWindowsReserved(String stem) {
-    final dot = stem.indexOf('.');
-    final head = (dot < 0 ? stem : stem.substring(0, dot)).trimRight();
+  static bool isWindowsReservedName(String name) {
+    final dot = name.indexOf('.');
+    final head = (dot < 0 ? name : name.substring(0, dot)).trimRight();
     return _windowsReservedName.hasMatch(head);
   }
+
+  static bool isValidFileName(String value) =>
+      value.trim().isNotEmpty &&
+      value != '.' &&
+      value != '..' &&
+      !value.endsWith('.') &&
+      !value.endsWith(' ') &&
+      !illegalFileNameChars.hasMatch(value) &&
+      !isWindowsReservedName(value);
 
   static Future<String?> pickDirectory() async =>
       (await FilePicker.pickDirectory())?.toFilePath();
@@ -45,38 +53,34 @@ abstract final class FileDelivery {
     return result.toString();
   }
 
-  @visibleForTesting
   static String sanitizeFileName(String name, {int number = 1}) {
     final raw = path.posix.basename(name.replaceAll('\\', '/'));
     final cleaned = raw
-        .replaceAll(_illegalChars, '_')
-        .replaceFirst(_trailingDotsOrSpaces, '');
+        .replaceAll(illegalFileNameChars, '_')
+        .replaceFirst(trailingDotsOrSpaces, '');
     final suffix = number == 1 ? '' : ' ($number)';
     var extension = _truncate(
       path.extension(cleaned),
       255 - suffix.length - 4,
-    ).replaceFirst(_trailingDotsOrSpaces, '');
+    ).replaceFirst(trailingDotsOrSpaces, '');
     if (extension == '.') extension = '';
     final budget = 255 - utf8.encode(extension).length - suffix.length;
     var stem = _truncate(
       path
           .basenameWithoutExtension(cleaned)
-          .replaceFirst(_trailingDotsOrSpaces, ''),
+          .replaceFirst(trailingDotsOrSpaces, ''),
       budget,
-    ).replaceFirst(_trailingDotsOrSpaces, '');
+    ).replaceFirst(trailingDotsOrSpaces, '');
     if (const {'', '.', '..'}.contains(stem)) {
       stem = 'file';
-    } else if (_isWindowsReserved(stem)) {
+    } else if (isWindowsReservedName(stem)) {
       stem = '_${_truncate(stem, budget - 1)}'.replaceFirst(
-        _trailingDotsOrSpaces,
+        trailingDotsOrSpaces,
         '',
       );
     }
     return '$stem$suffix$extension';
   }
-
-  static String _fileName(String name, int number) =>
-      sanitizeFileName(name, number: number);
 
   /// Only the save panel authorizes replacement. Folder exports never overwrite.
   static Future<bool> save(
@@ -90,7 +94,7 @@ abstract final class FileDelivery {
     final String? target;
     final Directory directory;
     if (folder == null) {
-      target = await showSavePanel(_fileName(name, 1));
+      target = await showSavePanel(sanitizeFileName(name));
       if (target == null || !canDeliver()) return false;
       directory = Directory(
         await FileStagingApi().replacementDirectory(target),
@@ -118,7 +122,7 @@ abstract final class FileDelivery {
         return true;
       }
       for (var n = 1; canDeliver(); n++) {
-        final dest = path.join(folder!, _fileName(name, n));
+        final dest = path.join(folder!, sanitizeFileName(name, number: n));
         if (await publish(staged.path, dest)) return true;
       }
       return false;

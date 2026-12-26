@@ -693,13 +693,12 @@ class _FocusRing extends StatefulWidget {
   State<_FocusRing> createState() => _FocusRingState();
 }
 
-// Drawn in a purely visual OverlayEntry (not OverlayPortal) so focus rings
-// never allocate SemanticsNodes or collide with enclosing MTooltip portals.
+// OverlayEntry (not OverlayPortal) avoids SemanticsNode collisions with MTooltip.
 class _FocusRingState extends State<_FocusRing> {
   final _link = LayerLink();
-  final _snapshot = ValueNotifier<_FocusRingSnapshot?>(null);
   OverlayState? _overlay;
   OverlayEntry? _entry;
+  _FocusRingSnapshot? _data;
   _FocusRingSnapshot? _pending;
   bool _syncScheduled = false;
   bool _active = true;
@@ -737,13 +736,14 @@ class _FocusRingState extends State<_FocusRing> {
       }
       final pending = _pending;
       if (pending == null) return;
-      if (!_sameSnapshot(_snapshot.value, pending)) {
-        _snapshot.value = pending;
-      }
+      final changed = !_sameSnapshot(_data, pending);
+      if (changed) _data = pending;
       if (_entry == null) {
         final entry = OverlayEntry(builder: _buildOverlay);
         _entry = entry;
         overlay.insert(entry);
+      } else if (changed) {
+        _entry!.markNeedsBuild();
       }
     });
   }
@@ -766,45 +766,40 @@ class _FocusRingState extends State<_FocusRing> {
   void dispose() {
     _active = false;
     _removeEntry();
-    _snapshot.dispose();
     super.dispose();
   }
 
   RenderObject? get _targetRenderObject =>
       _active && mounted ? context.findRenderObject() : null;
 
-  Widget _buildOverlay(BuildContext context) => ValueListenableBuilder(
-    valueListenable: _snapshot,
-    builder: (_, data, _) {
-      if (data == null || !mounted || !_active) {
-        return const SizedBox.shrink();
-      }
-      final padding = data.painter.gap + data.painter.width;
-      Widget ring = CustomPaint(painter: data.painter);
-      if (data.scrollPosition case final position?) {
-        ring = ClipRect(
-          clipper: _ViewportClipper(this, padding, position),
-          child: ring,
-        );
-      }
-      return Positioned(
-        left: 0,
-        top: 0,
-        width: data.size.width + 2 * padding,
-        height: data.size.height + 2 * padding,
-        child: ExcludeSemantics(
-          child: IgnorePointer(
-            child: CompositedTransformFollower(
-              link: _link,
-              offset: Offset(-padding, -padding),
-              showWhenUnlinked: false,
-              child: ring,
-            ),
+  Widget _buildOverlay(BuildContext context) {
+    final data = _data;
+    if (data == null || !mounted || !_active) return const SizedBox.shrink();
+    final padding = data.painter.gap + data.painter.width;
+    Widget ring = CustomPaint(painter: data.painter);
+    if (data.scrollPosition case final position?) {
+      ring = ClipRect(
+        clipper: _ViewportClipper(this, padding, position),
+        child: ring,
+      );
+    }
+    return Positioned(
+      left: 0,
+      top: 0,
+      width: data.size.width + 2 * padding,
+      height: data.size.height + 2 * padding,
+      child: ExcludeSemantics(
+        child: IgnorePointer(
+          child: CompositedTransformFollower(
+            link: _link,
+            offset: Offset(-padding, -padding),
+            showWhenUnlinked: false,
+            child: ring,
           ),
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

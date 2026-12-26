@@ -67,42 +67,35 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final boldSemantics = find.semantics.byLabel('Bold');
-        final chipSemantics = find.semantics.byLabel('Morning memo');
-        expect(boldSemantics.evaluate().single.tooltip, isEmpty);
-        expect(chipSemantics.evaluate().single.tooltip, isEmpty);
-        expect(chipSemantics.evaluate().single.hint, 'Rename');
+        final bold = find.semantics.byLabel('Bold');
+        final chip = find.semantics.byLabel('Morning memo');
+        expect(bold.evaluate().single.tooltip, isEmpty);
+        expect(chip.evaluate().single.tooltip, isEmpty);
+        expect(chip.evaluate().single.hint, 'Rename');
 
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
         addTearDown(mouse.removePointer);
         await mouse.addPointer(location: Offset.zero);
-
-        await mouse.moveTo(tester.getCenter(find.byIcon(LucideIcons.bold)));
-        await tester.pump(const Duration(milliseconds: 600));
-        expect(find.text('Bold', findRichText: true), findsOneWidget);
-
-        await mouse.moveTo(tester.getCenter(find.byIcon(LucideIcons.undo2)));
-        await tester.pump(const Duration(milliseconds: 600));
-        expect(find.text('Undo', findRichText: true), findsOneWidget);
-
-        await mouse.moveTo(tester.getCenter(find.byType(ToolbarNameChip)));
-        await tester.pump(const Duration(milliseconds: 600));
-        expect(find.text('Rename', findRichText: true), findsOneWidget);
-
+        for (final (target, tip) in [
+          (find.byIcon(LucideIcons.bold), 'Bold'),
+          (find.byIcon(LucideIcons.undo2), 'Undo'),
+          (find.byType(ToolbarNameChip), 'Rename'),
+        ]) {
+          await mouse.moveTo(tester.getCenter(target));
+          await tester.pump(const Duration(milliseconds: 600));
+          expect(find.text(tip, findRichText: true), findsOneWidget);
+        }
         await mouse.moveTo(Offset.zero);
         await tester.pump(const Duration(seconds: 1));
         await tester.pumpAndSettle();
 
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await tester.pumpAndSettle();
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pumpAndSettle();
 
-        tester.semantics.tap(boldSemantics);
-        tester.semantics.tap(chipSemantics);
-        expect(boldTaps, 1);
-        expect(chipTaps, 1);
-
+        tester.semantics.tap(bold);
+        tester.semantics.tap(chip);
+        expect((boldTaps, chipTaps), (1, 1));
         expect(binding.axTree.batchCount, greaterThan(0));
         expect(binding.axTree.violations, isEmpty);
       } finally {

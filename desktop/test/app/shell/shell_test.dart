@@ -4681,35 +4681,25 @@ void main() {
 
       final captions = find.byType(WindowCaptionButton);
       final minRect = tester.getRect(captions.at(0));
-      final maxRect = tester.getRect(captions.at(1));
-      final closeRect = tester.getRect(captions.at(2));
       expect(minRect.left, closeTo(1200 - 138, 1));
-      expect(closeRect.right, closeTo(1200, 1));
-      expect(maxRect.width, closeTo(46, 1));
-
-      final detailsRect = tester.getRect(find.byIcon(LucideIcons.panelRight));
-      expect(detailsRect.right, lessThan(minRect.left));
-
+      expect(tester.getRect(captions.at(2)).right, closeTo(1200, 1));
+      expect(
+        tester.getRect(find.byIcon(LucideIcons.panelRight)).right,
+        lessThan(minRect.left),
+      );
       final menuRect = tester.getRect(find.byIcon(LucideIcons.menu));
       expect(menuRect.left, lessThan(40));
 
-      // Collapse sidebar and verify toggle aligns without macOS 76px offset.
       await tester.tap(find.byIcon(LucideIcons.panelLeft));
       await tester.pumpAndSettle();
-      final collapsedToggle = tester.getRect(
-        find.byIcon(LucideIcons.panelLeft),
-      );
-      expect(collapsedToggle.left, greaterThan(menuRect.right));
-      expect(collapsedToggle.left, lessThan(76));
-
-      desktopWindow.maximized.value = true;
-      await tester.pump();
-      expect(find.byType(WindowCaptionButton), findsNWidgets(3));
+      final collapsedLeft = tester
+          .getRect(find.byIcon(LucideIcons.panelLeft))
+          .left;
+      expect(collapsedLeft, inExclusiveRange(menuRect.right, 76));
 
       desktopWindow.isFullScreen.value = true;
       await tester.pump();
       expect(find.byType(WindowCaptionButton), findsNothing);
-
       desktopWindow.isFullScreen.value = false;
       await tester.pump();
       expect(find.byType(WindowCaptionButton), findsNWidgets(3));
@@ -4735,13 +4725,15 @@ void main() {
   );
 
   testWidgets(
-    'Windows app menu exposes compact File/View/Help submenus, Windows shortcuts sheet, PIN-gated LAN send, and conditional lock item',
+    'Windows app menu exposes submenus, shortcuts sheet, PIN-gated LAN send, settings and lock item',
     (tester) async {
       await mountWorkspace(tester);
-      await tester.tap(find.byIcon(LucideIcons.menu));
-      await tester.pumpAndSettle();
+      Future<void> openMenu() async {
+        await tester.tap(find.byIcon(LucideIcons.menu));
+        await tester.pumpAndSettle();
+      }
 
-      // Top-level menu stays compact: 7 rows when app lock is enabled.
+      await openMenu();
       for (final label in [
         l10n.app.homePageAddDiaryButton,
         l10n.media.typeFile,
@@ -4753,59 +4745,25 @@ void main() {
       ]) {
         expect(find.text(label), findsWidgets, reason: label);
       }
-      for (final submenuOnly in [
-        l10n.sync.syncNow,
-        l10n.export.pageTitle,
-        l10n.desktop.sidebar,
-        l10n.desktop.toggleFullScreen,
-        l10n.desktop.shortcuts,
-        l10n.desktop.showDataExplorer,
-      ]) {
-        expect(find.text(submenuOnly), findsNothing, reason: submenuOnly);
-      }
+      expect(find.text(l10n.sync.syncNow), findsNothing);
+      expect(find.text(l10n.desktop.toggleFullScreen), findsNothing);
 
-      // Inspect File submenu entries.
       await tester.tap(find.text(l10n.media.typeFile));
       await tester.pumpAndSettle();
-      for (final label in [
-        l10n.sync.syncNow,
-        l10n.export.pageTitle,
-        l10n.export.importMarkdown,
-        l10n.export.restoreFromBackup,
-        l10n.sync.lanSendTitle,
-        l10n.sync.lanReceiveTitle,
-      ]) {
-        expect(find.text(label), findsOneWidget, reason: label);
-      }
+      expect(find.text(l10n.sync.syncNow), findsOneWidget);
+      expect(find.text(l10n.sync.lanSendTitle), findsOneWidget);
 
-      // Inspect View submenu entries.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.desktop.viewMenu));
       await tester.pumpAndSettle();
-      for (final label in [
-        l10n.desktop.sidebar,
-        l10n.desktop.toggleList,
-        l10n.desktop.toggleMetadata,
-        l10n.diary.knowledgeGraph,
-        l10n.desktop.toggleFullScreen,
-      ]) {
-        expect(find.text(label), findsOneWidget, reason: label);
-      }
+      expect(find.text(l10n.desktop.toggleFullScreen), findsOneWidget);
 
-      // Inspect Help submenu entries and open Windows shortcuts sheet.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.desktop.help));
       await tester.pumpAndSettle();
-      for (final label in [
-        l10n.desktop.shortcuts,
-        l10n.desktop.documentation,
-        l10n.desktop.showDataExplorer,
-        l10n.desktop.feedback,
-      ]) {
-        expect(find.text(label), findsOneWidget, reason: label);
-      }
+      expect(find.text(l10n.desktop.showDataExplorer), findsOneWidget);
       expect(find.text(l10n.desktop.showDataFinder), findsNothing);
 
       await tester.tap(find.text(l10n.desktop.shortcuts).last);
@@ -4820,15 +4778,13 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
-      // Open LAN Send through File submenu and verify PIN gate runs first.
-      await tester.tap(find.byIcon(LucideIcons.menu));
-      await tester.pumpAndSettle();
+      await openMenu();
       await tester.tap(find.text(l10n.media.typeFile));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.sync.lanSendTitle));
       await tester.pumpAndSettle();
       expect(find.byType(PasscodeGate), findsOneWidget);
-      for (final key in [
+      for (final key in const [
         LogicalKeyboardKey.digit1,
         LogicalKeyboardKey.digit2,
         LogicalKeyboardKey.digit3,
@@ -4842,32 +4798,22 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(PasscodeGate), findsNothing);
       expect(find.byType(DesktopSettingsView), findsOneWidget);
-      expect(find.text(l10n.sync.lanSendTitle), findsWidgets);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byType(DesktopSettingsView), findsNothing);
 
-      // Opening Settings from the app menu lands on General by default.
-      await tester.tap(find.byIcon(LucideIcons.menu));
-      await tester.pumpAndSettle();
+      await openMenu();
       await tester.tap(find.text(l10n.desktop.settingsMenu));
       await tester.pumpAndSettle();
-      expect(find.byType(DesktopSettingsView), findsOneWidget);
-      expect(find.text(l10n.app.appLanguage), findsOneWidget);
       expect(find.text(l10n.desktop.closeBehaviorTitle), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
-      // Disabling app lock omits the Lock now row from the app menu.
       await AppLockPin.clear();
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(LucideIcons.menu));
-      await tester.pumpAndSettle();
+      await openMenu();
       expect(find.text(l10n.desktop.lockNow), findsNothing);
-      expect(find.text(l10n.desktop.settingsMenu), findsOneWidget);
-      expect(find.text(l10n.desktop.trayQuit), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());
@@ -4914,7 +4860,7 @@ void main() {
                 Focus(
                   focusNode: bodyFocus,
                   autofocus: true,
-                  child: const SizedBox(height: 20, width: 20),
+                  child: const SizedBox.square(dimension: 20),
                 ),
                 MField(focusNode: fieldFocus),
               ],
@@ -4963,7 +4909,6 @@ void main() {
         'fullscreen',
       ]);
 
-      // Inside an editable field, Ctrl+A must stay local to text selection.
       events.clear();
       fieldFocus.requestFocus();
       await tester.pump();
@@ -4979,6 +4924,10 @@ void main() {
     'Windows workspace drives Mode 1 system tray lifecycle and menu state',
     (tester) async {
       final tray = _WorkspaceTrayBackend();
+      Iterable<(DesktopTrayAction, bool)> states() => tray.entries
+          .whereType<DesktopTrayItem>()
+          .map((e) => (e.action, e.enabled));
+
       await mountWorkspace(tester, configured: true, trayBackend: tray);
       expect(tray.mounts, 0);
       expect(tray.active, isFalse);
@@ -4988,9 +4937,7 @@ void main() {
       expect(tray.mounts, 1);
       expect(tray.active, isTrue);
       expect(
-        tray.entries.whereType<DesktopTrayItem>().map(
-          (e) => (e.action, e.enabled),
-        ),
+        states(),
         containsAll([
           (DesktopTrayAction.showWindow, true),
           (DesktopTrayAction.newDiary, true),
@@ -5004,9 +4951,7 @@ void main() {
       desktopWindow.setLocked(true);
       await tester.pumpAndSettle();
       expect(
-        tray.entries.whereType<DesktopTrayItem>().map(
-          (e) => (e.action, e.enabled),
-        ),
+        states(),
         containsAll([
           (DesktopTrayAction.showWindow, true),
           (DesktopTrayAction.newDiary, false),

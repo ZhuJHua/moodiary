@@ -234,5 +234,23 @@ void main() {
         expect(FileDelivery.sanitizeFileName('console.txt'), 'console.txt');
       },
     );
+
+    test('isValidFileName enforces cross-platform and Windows rules', () {
+      expect(FileDelivery.isValidFileName('notes.txt'), isTrue);
+      expect(FileDelivery.isValidFileName('COM0.txt'), isTrue);
+      for (final bad in const [
+        '',
+        '  ',
+        '.',
+        '..',
+        'a.',
+        'a ',
+        'a:b',
+        'CON',
+        'nul.txt',
+      ]) {
+        expect(FileDelivery.isValidFileName(bad), isFalse, reason: bad);
+      }
+    });
   });
 }

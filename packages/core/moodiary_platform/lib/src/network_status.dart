@@ -5,15 +5,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:network_info_plus/network_info_plus.dart';
 
 class NetworkStatus {
-  static const _virtualPrefixes = [
-    'utun',
-    'tun',
-    'tap',
-    'ppp',
-    'ipsec',
-    'wg',
-    'tailscale',
-  ];
+  static const _virtualPrefixes = ['utun', 'tun', 'tap', 'ppp', 'ipsec', 'wg'];
 
   static const _virtualSubstrings = [
     'vethernet',

@@ -74,8 +74,8 @@ class DesktopCommands extends StatefulWidget {
 
 class DesktopCommandsState extends State<DesktopCommands> {
   late SingleActivator _lockShortcut;
+  late SingleActivator _selectAllShortcut;
   bool _hasPlatformMenu = false;
-  SingleActivator? _selectAllShortcut;
   Map<SingleActivator, VoidCallback> _bindings = {};
   List<_ShortcutGroup> _groups = const [];
   BuildContext? _help;
@@ -127,8 +127,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
     }
     if (_covered) return .ignored;
     if (!_hasPlatformMenu &&
-        _selectAllShortcut != null &&
-        _selectAllShortcut!.accepts(event, HardwareKeyboard.instance)) {
+        _selectAllShortcut.accepts(event, HardwareKeyboard.instance)) {
       if (!widget.settingsOpen &&
           !_isEditableFocused() &&
           widget.selectEntries?.call() == true) {
@@ -373,17 +372,12 @@ class DesktopCommandsState extends State<DesktopCommands> {
       group: general,
     );
     if (isWindows) {
-      const fullScreenKey = SingleActivator(LogicalKeyboardKey.f11);
-      general.add(context.l10n.desktop.toggleFullScreen, fullScreenKey);
-      if (widget.enabled &&
-          !widget.settingsOpen &&
-          widget.toggleFullScreen != null) {
-        _bindings[fullScreenKey] = () {
-          if (mounted && widget.enabled && !_covered) {
-            widget.toggleFullScreen?.call();
-          }
-        };
-      }
+      item(
+        context.l10n.desktop.toggleFullScreen,
+        widget.toggleFullScreen,
+        shortcut: const SingleActivator(LogicalKeyboardKey.f11),
+        group: general,
+      );
     }
     final app = PlatformMenu(
       label: context.l10n.common.appName,
@@ -493,19 +487,12 @@ class DesktopCommandsState extends State<DesktopCommands> {
     );
     if (isWindows) {
       final ctrlH = key(LogicalKeyboardKey.keyH);
-      final replaceAction = editor(.replace);
+      item(context.l10n.desktop.findReplace, editor(.replace), shortcut: ctrlH);
       editing.add(
         context.l10n.desktop.findReplace,
         ctrlH,
         key(LogicalKeyboardKey.keyF, alt: true),
       );
-      if (widget.enabled && !widget.settingsOpen && replaceAction != null) {
-        _bindings[ctrlH] = () {
-          if (mounted && widget.enabled && !_covered) {
-            replaceAction();
-          }
-        };
-      }
       editing.add(
         context.l10n.editor.toolbar.redo,
         key(LogicalKeyboardKey.keyY),

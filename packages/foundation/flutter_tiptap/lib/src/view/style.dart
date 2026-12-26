@@ -423,32 +423,20 @@ class TiptapEditorStyle {
 
   TextStyle _resolveBlockStyle(TextStyle base, {bool code = false}) {
     if (defaultTargetPlatform == TargetPlatform.windows) {
-      if (code) {
-        return base.copyWith(
-          fontFamily: base.fontFamily == 'monospace' || base.fontFamily == null
-              ? 'Cascadia Mono'
-              : base.fontFamily,
-          fontFamilyFallback: [
-            ...?base.fontFamilyFallback,
-            for (final family in const [
-              'Consolas',
-              'Microsoft YaHei UI',
-              'Segoe UI Emoji',
-            ])
-              if (!(base.fontFamilyFallback?.contains(family) ?? false)) family,
-          ],
-        );
-      }
+      final fallbacks = code
+          ? const ['Consolas', 'Microsoft YaHei UI', 'Segoe UI Emoji']
+          : const ['Segoe UI', 'Microsoft YaHei UI', 'Segoe UI Emoji'];
+      final existing = base.fontFamilyFallback;
       return base.copyWith(
-        fontFamily: base.fontFamily ?? 'Segoe UI Variable',
+        fontFamily: code
+            ? (base.fontFamily == null || base.fontFamily == 'monospace'
+                  ? 'Cascadia Mono'
+                  : base.fontFamily)
+            : (base.fontFamily ?? 'Segoe UI Variable'),
         fontFamilyFallback: [
-          ...?base.fontFamilyFallback,
-          for (final family in const [
-            'Segoe UI',
-            'Microsoft YaHei UI',
-            'Segoe UI Emoji',
-          ])
-            if (!(base.fontFamilyFallback?.contains(family) ?? false)) family,
+          ...?existing,
+          for (final family in fallbacks)
+            if (!(existing?.contains(family) ?? false)) family,
         ],
       );
     }

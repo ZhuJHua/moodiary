@@ -9,10 +9,8 @@ typedef RecordedSemanticsNode = ({
   List<int> childrenInTraversalOrder,
 });
 
-/// Replays Flutter's serialized semantics batches against the invariants
-/// enforced by Chromium's `ui::AXTree::Unserialize` on Windows.
+/// Verifies Chromium's Windows AXTree invariants across semantics updates.
 class AxTreeVerifier {
-  final _children = <int, List<int>>{};
   final _nodes = <int, RecordedSemanticsNode>{};
   final _violations = <String>[];
   var _batchCount = 0;
@@ -22,7 +20,6 @@ class AxTreeVerifier {
   Map<int, RecordedSemanticsNode> get liveNodes => Map.unmodifiable(_nodes);
 
   void reset() {
-    _children.clear();
     _nodes.clear();
     _violations.clear();
     _batchCount = 0;
@@ -35,32 +32,25 @@ class AxTreeVerifier {
     _batchCount++;
     if (batch.isEmpty) return;
 
-    final batchViolations = <String>[];
-    final seenInBatch = <int>{};
-    final candidateChildren = Map<int, List<int>>.of(_children);
-    final candidateNodes = Map<int, RecordedSemanticsNode>.of(_nodes);
+    final errors = <String>[];
+    final seen = <int>{};
+    final next = Map<int, RecordedSemanticsNode>.of(_nodes);
 
     for (final node in batch) {
-      if (!seenInBatch.add(node.id)) {
-        batchViolations.add('Duplicate node ${node.id} in the same batch');
+      if (!seen.add(node.id)) {
+        errors.add('Duplicate node ${node.id} in batch');
       }
-      final uniqueChildren = <int>{};
+      final children = <int>{};
       for (final childId in node.childrenInTraversalOrder) {
-        if (!uniqueChildren.add(childId)) {
-          batchViolations.add(
-            'Node ${node.id} lists duplicate child $childId in traversal order',
-          );
+        if (!children.add(childId)) {
+          errors.add('Node ${node.id} lists duplicate child $childId');
         }
       }
-      candidateChildren[node.id] = node.childrenInTraversalOrder;
-      candidateNodes[node.id] = node;
+      next[node.id] = node;
     }
 
-    if (!candidateChildren.containsKey(0)) {
-      for (final node in batch) {
-        batchViolations.add(_orphanMessage(node));
-      }
-      _violations.addAll(batchViolations);
+    if (!next.containsKey(0)) {
+      _violations.addAll([...errors, for (final n in batch) _orphan(n)]);
       return;
     }
 
@@ -69,15 +59,12 @@ class AxTreeVerifier {
     final queue = <int>[0];
     for (var i = 0; i < queue.length; i++) {
       final parentId = queue[i];
-      for (final childId in candidateChildren[parentId] ?? const <int>[]) {
-        if (!candidateChildren.containsKey(childId)) {
-          batchViolations.add(
-            'Node $childId referenced by $parentId is missing from the tree',
-          );
+      for (final childId in next[parentId]!.childrenInTraversalOrder) {
+        if (!next.containsKey(childId)) {
+          errors.add('Node $childId referenced by $parentId is missing');
         } else if (!reachable.add(childId)) {
-          batchViolations.add(
-            'Node $childId has multiple parents '
-            '(${parentOf[childId]} and $parentId)',
+          errors.add(
+            'Node $childId has multiple parents (${parentOf[childId]}, $parentId)',
           );
         } else {
           parentOf[childId] = parentId;
@@ -88,30 +75,22 @@ class AxTreeVerifier {
 
     for (final node in batch) {
       if (node.id != 0 && !reachable.contains(node.id)) {
-        batchViolations.add(_orphanMessage(node));
+        errors.add(_orphan(node));
       }
     }
 
-    if (batchViolations.isNotEmpty) {
-      _violations.addAll(batchViolations);
+    if (errors.isNotEmpty) {
+      _violations.addAll(errors);
       return;
     }
 
-    _children
-      ..clear()
-      ..addEntries(
-        candidateChildren.entries.where((e) => reachable.contains(e.key)),
-      );
     _nodes
       ..clear()
-      ..addEntries(
-        candidateNodes.entries.where((e) => reachable.contains(e.key)),
-      );
+      ..addEntries(next.entries.where((e) => reachable.contains(e.key)));
   }
 
-  static String _orphanMessage(RecordedSemanticsNode node) =>
-      '${node.id} will not be in the tree and is not the new root '
-      '(traversalParent=${node.traversalParent}, '
+  static String _orphan(RecordedSemanticsNode node) =>
+      'Orphan node ${node.id} (parent=${node.traversalParent}, '
       'label="${node.label}", tooltip="${node.tooltip}")';
 }
 

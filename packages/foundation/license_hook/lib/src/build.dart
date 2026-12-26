@@ -20,13 +20,15 @@ typedef _Entry = ({List<String> packages, String text});
 Future<void> buildLicenseManifest(
   List<String> args, {
   List<String> rustDirs = const [],
+  List<String> Function(BuildInput input)? rustDirsFor,
   List<String> packages = const [],
 }) => build(args, (input, output) async {
   // Flutter tests and native desktop builds share the host target.
   if (input.userDefines['licenses'] == false) return;
   final repoRoot = input.packageRoot.resolve('../');
   final crates = [
-    for (final dir in [..._rustDirs, ...rustDirs]) repoRoot.resolve('$dir/'),
+    for (final dir in [..._rustDirs, ...rustDirs, ...?rustDirsFor?.call(input)])
+      repoRoot.resolve('$dir/'),
   ];
   final externalManifests = _externalLicenseManifests(repoRoot, [
     ..._externalLicensePackages,

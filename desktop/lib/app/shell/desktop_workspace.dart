@@ -69,7 +69,6 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
   VoidCallback? _removeTrayShutdown;
   DesktopTrayState? _pendingTrayState;
   bool _traySyncScheduled = false;
-  VoidCallback? _latestSyncNow;
 
   @override
   void initState() {
@@ -99,7 +98,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
         if (!desktopWindow.locked.value && !gate) _new();
       },
       syncNow: () {
-        if (!desktopWindow.locked.value && !gate) _latestSyncNow?.call();
+        if (!desktopWindow.locked.value && !gate) _syncNow();
       },
       lockApp: () {
         if (!desktopWindow.locked.value &&
@@ -117,26 +116,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
 
   void _onLockedChanged() {
     _drainReminderTaps();
-    if (_tray != null && mounted) {
-      final previous = _pendingTrayState;
-      if (previous != null) {
-        _scheduleTraySync((
-          enabled: previous.enabled,
-          locked: desktopWindow.locked.value,
-          gate: previous.gate,
-          appLockEnabled: previous.appLockEnabled,
-          syncReady: previous.syncReady,
-          syncRunning: previous.syncRunning,
-          tooltip: previous.tooltip,
-          showWindowLabel: previous.showWindowLabel,
-          newDiaryLabel: previous.newDiaryLabel,
-          syncNowLabel: previous.syncNowLabel,
-          lockAppLabel: previous.lockAppLabel,
-          settingsLabel: previous.settingsLabel,
-          quitLabel: previous.quitLabel,
-        ));
-      }
-    }
+    if (_tray != null && mounted) setState(() {});
   }
 
   void _scheduleTraySync(DesktopTrayState state) {
@@ -351,9 +331,25 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     );
   }
 
+  void _syncNow() {
+    final anchor = _frameKey.currentContext;
+    if (anchor == null ||
+        ref.read(syncControllerProvider).isRunning ||
+        ref.read(syncOperationGuardProvider).isBusy) {
+      return;
+    }
+    switch (ref.read(syncBackendReadyProvider).asData?.value) {
+      case null:
+        return;
+      case false:
+        _openSettings(BackupSyncRoute.path);
+      case true:
+        syncDesktopNow(anchor, ref, desktopWindow.canDeliver);
+    }
+  }
+
   Widget _appMenuButton(
     BuildContext context, {
-    required VoidCallback syncNow,
     required VoidCallback? toggleList,
     required bool showDetailsToggle,
     required bool appLockEnabled,
@@ -362,6 +358,22 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     final platform = theme.platform;
     SingleActivator key(LogicalKeyboardKey k, {bool shift = false}) =>
         MKeys.primary(k, shift: shift, platform: platform);
+    MMenuEntry<void> entry(
+      String label,
+      IconData icon, {
+      SingleActivator? shortcut,
+      bool enabled = true,
+      VoidCallback? onSelected,
+      List<MMenuEntry<void>> submenu = const [],
+    }) => MMenuEntry(
+      value: null,
+      label: label,
+      icon: icon,
+      shortcut: shortcut,
+      enabled: enabled,
+      onSelected: onSelected,
+      submenu: submenu,
+    );
     return Builder(
       builder: (buttonContext) => MIconButton(
         size: .sm,
@@ -369,49 +381,43 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
         foregroundColor: theme.colors.textMuted,
         tooltip: context.l10n.desktop.appMenuTooltip,
         onPressed: () {
-          final l10n = context.l10n;
+          final t = context.l10n;
           final commands = _commandsKey.currentState;
           unawaited(
-            MMenu.show<String>(
+            MMenu.show<void>(
               buttonContext,
               entries: [
-                MMenuEntry(
-                  value: 'new',
-                  label: l10n.app.homePageAddDiaryButton,
-                  icon: LucideIcons.squarePen,
+                entry(
+                  t.app.homePageAddDiaryButton,
+                  LucideIcons.squarePen,
                   shortcut: key(LogicalKeyboardKey.keyN),
                   onSelected: _new,
                 ),
                 const MMenuDivider(),
-                MMenuEntry(
-                  value: 'file',
-                  label: l10n.media.typeFile,
-                  icon: LucideIcons.folder,
+                entry(
+                  t.media.typeFile,
+                  LucideIcons.folder,
                   submenu: [
-                    MMenuEntry(
-                      value: 'sync',
-                      label: l10n.sync.syncNow,
-                      icon: LucideIcons.refreshCw,
+                    entry(
+                      t.sync.syncNow,
+                      LucideIcons.refreshCw,
                       shortcut: key(LogicalKeyboardKey.keyS, shift: true),
-                      onSelected: syncNow,
+                      onSelected: _syncNow,
                     ),
-                    MMenuEntry(
-                      value: 'export',
-                      label: l10n.export.pageTitle,
-                      icon: LucideIcons.arrowLeftRight,
+                    entry(
+                      t.export.pageTitle,
+                      LucideIcons.arrowLeftRight,
                       shortcut: key(LogicalKeyboardKey.keyE, shift: true),
                       onSelected: () => _openSettings(ExportRoute.path),
                     ),
-                    MMenuEntry(
-                      value: 'import',
-                      label: l10n.export.importMarkdown,
-                      icon: LucideIcons.fileInput,
+                    entry(
+                      t.export.importMarkdown,
+                      LucideIcons.fileInput,
                       onSelected: () => _openSettings(ImportMarkdownRoute.path),
                     ),
-                    MMenuEntry(
-                      value: 'restore',
-                      label: l10n.export.restoreFromBackup,
-                      icon: LucideIcons.rotateCcw,
+                    entry(
+                      t.export.restoreFromBackup,
+                      LucideIcons.rotateCcw,
                       onSelected: () => restoreBackup(
                         _frameKey.currentContext!,
                         ref,
@@ -419,120 +425,104 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                       ),
                     ),
                     const MMenuDivider(),
-                    MMenuEntry(
-                      value: 'lan-send',
-                      label: l10n.sync.lanSendTitle,
-                      icon: LucideIcons.upload,
+                    entry(
+                      t.sync.lanSendTitle,
+                      LucideIcons.upload,
                       onSelected: () => unawaited(commands?.openLanSend()),
                     ),
-                    MMenuEntry(
-                      value: 'lan-receive',
-                      label: l10n.sync.lanReceiveTitle,
-                      icon: LucideIcons.download,
+                    entry(
+                      t.sync.lanReceiveTitle,
+                      LucideIcons.download,
                       onSelected: () => _openSettings(LanReceiveRoute.path),
                     ),
                   ],
                 ),
-                MMenuEntry(
-                  value: 'view',
-                  label: l10n.desktop.viewMenu,
-                  icon: LucideIcons.panelLeft,
+                entry(
+                  t.desktop.viewMenu,
+                  LucideIcons.panelLeft,
                   submenu: [
-                    MMenuEntry(
-                      value: 'sidebar',
-                      label: l10n.desktop.sidebar,
-                      icon: LucideIcons.panelLeft,
+                    entry(
+                      t.desktop.sidebar,
+                      LucideIcons.panelLeft,
                       shortcut: key(LogicalKeyboardKey.keyB, shift: true),
                       onSelected: _sidebar,
                     ),
-                    MMenuEntry(
-                      value: 'list',
-                      label: l10n.desktop.toggleList,
-                      icon: LucideIcons.columns2,
+                    entry(
+                      t.desktop.toggleList,
+                      LucideIcons.columns2,
                       shortcut: key(LogicalKeyboardKey.backslash),
                       enabled: toggleList != null,
                       onSelected: toggleList,
                     ),
-                    MMenuEntry(
-                      value: 'details',
-                      label: l10n.desktop.toggleMetadata,
-                      icon: LucideIcons.panelRight,
+                    entry(
+                      t.desktop.toggleMetadata,
+                      LucideIcons.panelRight,
                       shortcut: key(LogicalKeyboardKey.keyI, shift: true),
                       enabled: showDetailsToggle,
                       onSelected: showDetailsToggle ? _metadata : null,
                     ),
-                    MMenuEntry(
-                      value: 'graph',
-                      label: l10n.diary.knowledgeGraph,
-                      icon: LucideIcons.network,
+                    entry(
+                      t.diary.knowledgeGraph,
+                      LucideIcons.network,
                       shortcut: key(LogicalKeyboardKey.keyG),
                       onSelected: nav.showGraph,
                     ),
                     const MMenuDivider(),
-                    MMenuEntry(
-                      value: 'fullscreen',
-                      label: l10n.desktop.toggleFullScreen,
-                      icon: LucideIcons.maximize2,
+                    entry(
+                      t.desktop.toggleFullScreen,
+                      LucideIcons.maximize2,
                       shortcut: const SingleActivator(LogicalKeyboardKey.f11),
                       onSelected: desktopWindow.toggleFullScreen,
                     ),
                   ],
                 ),
-                MMenuEntry(
-                  value: 'help',
-                  label: l10n.desktop.help,
-                  icon: LucideIcons.circleHelp,
+                entry(
+                  t.desktop.help,
+                  LucideIcons.circleHelp,
                   submenu: [
-                    MMenuEntry(
-                      value: 'shortcuts',
-                      label: l10n.desktop.shortcuts,
-                      icon: LucideIcons.keyboard,
+                    entry(
+                      t.desktop.shortcuts,
+                      LucideIcons.keyboard,
                       shortcut: key(LogicalKeyboardKey.slash),
                       onSelected: () => unawaited(commands?.showShortcuts()),
                     ),
-                    MMenuEntry(
-                      value: 'docs',
-                      label: l10n.desktop.documentation,
-                      icon: LucideIcons.bookOpen,
+                    entry(
+                      t.desktop.documentation,
+                      LucideIcons.bookOpen,
                       shortcut: const SingleActivator(LogicalKeyboardKey.f1),
                       onSelected: () => unawaited(commands?.openDocs()),
                     ),
-                    MMenuEntry(
-                      value: 'data-folder',
-                      label: l10n.desktop.showDataExplorer,
-                      icon: LucideIcons.folderOpen,
+                    entry(
+                      t.desktop.showDataExplorer,
+                      LucideIcons.folderOpen,
                       onSelected: () => unawaited(commands?.openDataFolder()),
                     ),
                     const MMenuDivider(),
-                    MMenuEntry(
-                      value: 'feedback',
-                      label: l10n.desktop.feedback,
-                      icon: LucideIcons.bug,
+                    entry(
+                      t.desktop.feedback,
+                      LucideIcons.bug,
                       onSelected: () => unawaited(commands?.openFeedback()),
                     ),
                   ],
                 ),
                 const MMenuDivider(),
-                MMenuEntry(
-                  value: 'settings',
-                  label: l10n.desktop.settingsMenu,
-                  icon: LucideIcons.settings,
+                entry(
+                  t.desktop.settingsMenu,
+                  LucideIcons.settings,
                   shortcut: key(LogicalKeyboardKey.comma),
                   onSelected: () => _openSettings(null),
                 ),
                 if (appLockEnabled)
-                  MMenuEntry(
-                    value: 'lock',
-                    label: l10n.desktop.lockNow,
-                    icon: LucideIcons.lockKeyhole,
+                  entry(
+                    t.desktop.lockNow,
+                    LucideIcons.lockKeyhole,
                     shortcut: key(LogicalKeyboardKey.keyL, shift: true),
                     onSelected: () => desktopWindow.setLocked(true),
                   ),
                 const MMenuDivider(),
-                MMenuEntry(
-                  value: 'quit',
-                  label: l10n.desktop.trayQuit,
-                  icon: LucideIcons.logOut,
+                entry(
+                  t.desktop.trayQuit,
+                  LucideIcons.logOut,
                   onSelected: () => unawaited(desktopWindow.requestExit()),
                 ),
               ],
@@ -661,25 +651,6 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                           nav.canToggleDiaryList)
                     ? nav.toggleList
                     : null;
-                void syncNow() {
-                  final anchor = _frameKey.currentContext;
-                  if (anchor == null ||
-                      ref.read(syncControllerProvider).isRunning ||
-                      ref.read(syncOperationGuardProvider).isBusy) {
-                    return;
-                  }
-                  switch (ref.read(syncBackendReadyProvider).asData?.value) {
-                    case null:
-                      return;
-                    case false:
-                      _openSettings(BackupSyncRoute.path);
-                    case true:
-                      syncDesktopNow(anchor, ref, desktopWindow.canDeliver);
-                  }
-                }
-
-                _latestSyncNow = syncNow;
-
                 final frame = WindowFrame(
                   showDivider: active,
                   leadingRegion: _leadingRegion(
@@ -689,7 +660,6 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                   leadingMenu: active && platform == TargetPlatform.windows
                       ? _appMenuButton(
                           context,
-                          syncNow: syncNow,
                           toggleList: toggleList,
                           showDetailsToggle: showDetailsToggle,
                           appLockEnabled: enabled,
@@ -767,7 +737,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                   key: _frameKey,
                   bindings: {
                     if (active && !_settingsOpen)
-                      desktopSyncShortcut(platform): syncNow,
+                      desktopSyncShortcut(platform): _syncNow,
                   },
                   child: frame,
                 );
@@ -781,7 +751,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                   settingsSheet: _settingsSheet,
                   close: desktopWindow.requestClose,
                   lock: enabled ? () => desktopWindow.setLocked(true) : null,
-                  sync: syncNow,
+                  sync: _syncNow,
                   restore: () => restoreBackup(
                     _frameKey.currentContext!,
                     ref,

@@ -585,18 +585,6 @@ class ExportService {
   }
 
   static const int _kMaxBaseNameBytes = 200;
-  static final _illegalFileNameChars = RegExp(r'[/\\:*?"<>|\x00-\x1f\x7f]');
-  static final _trailingDotsOrSpaces = RegExp(r'[. ]+$');
-  static final _windowsReservedName = RegExp(
-    r'^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$',
-    caseSensitive: false,
-  );
-
-  static bool _isWindowsReserved(String base) {
-    final dot = base.indexOf('.');
-    final head = (dot < 0 ? base : base.substring(0, dot)).trimRight();
-    return _windowsReservedName.hasMatch(head);
-  }
 
   static String _clipFileNameBase(String base) {
     final buf = StringBuffer();
@@ -616,14 +604,15 @@ class ExportService {
   @visibleForTesting
   static String sanitizeFileNameBase(String raw) {
     var base = raw
-        .replaceAll(_illegalFileNameChars, '_')
+        .replaceAll(FileDelivery.illegalFileNameChars, '_')
         .trim()
-        .replaceFirst(_trailingDotsOrSpaces, '');
-    base = _clipFileNameBase(base).replaceFirst(_trailingDotsOrSpaces, '');
+        .replaceFirst(FileDelivery.trailingDotsOrSpaces, '');
+    base = _clipFileNameBase(base)
+        .replaceFirst(FileDelivery.trailingDotsOrSpaces, '');
     if (base.isEmpty || base == '.' || base == '..') return 'diary';
-    if (_isWindowsReserved(base)) {
+    if (FileDelivery.isWindowsReservedName(base)) {
       base = _clipFileNameBase('_$base')
-          .replaceFirst(_trailingDotsOrSpaces, '');
+          .replaceFirst(FileDelivery.trailingDotsOrSpaces, '');
     }
     return base;
   }

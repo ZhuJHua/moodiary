@@ -122,19 +122,8 @@ class ImageCardStyle {
       mono: body.copyWith(
         fontSize: 14.08,
         height: 1.6,
-        fontFamily: theme.platform == TargetPlatform.windows
-            ? typography.monospaceFamily
-            : 'monospace',
-        fontFamilyFallback: theme.platform == TargetPlatform.windows
-            ? typography.monospaceFallback
-            : const [
-                'Menlo',
-                'Cascadia Mono',
-                'Consolas',
-                'Microsoft YaHei UI',
-                'Courier New',
-                'monospace',
-              ],
+        fontFamily: typography.monospaceFamily,
+        fontFamilyFallback: typography.monospaceFallback,
       ),
       codeTheme: theme.brightness == Brightness.dark
           ? darkCodeTheme

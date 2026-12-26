@@ -264,28 +264,20 @@ jobs:
       - name: Set up Ninja and NASM
         id: build_tools
         run: |
-          if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) {
-            choco install ninja --no-progress -y
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($tool in 'ninja', 'nasm') {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              choco install $tool --no-progress -y
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
           }
-          if (-not (Get-Command nasm -ErrorAction SilentlyContinue)) {
-            choco install nasm --no-progress -y
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          foreach ($dir in @(
-            'C:\Program Files\NASM',
-            'C:\Program Files (x86)\NASM',
-            'C:\ProgramData\chocolatey\bin'
-          )) {
+          foreach ($dir in 'C:\Program Files\NASM', 'C:\Program Files (x86)\NASM', 'C:\ProgramData\chocolatey\bin') {
             if ((Test-Path $dir) -and ($env:PATH -split ';' -notcontains $dir)) {
               $env:PATH = "$dir;$env:PATH"
               Add-Content -Path $env:GITHUB_PATH -Value $dir
             }
           }
-          ninja --version
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          nasm -v
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ninja --version; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          nasm -v; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Cache Cargo
         uses: actions/cache@v4
@@ -303,12 +295,8 @@ jobs:
       - name: Rust format
         run: &win-each-crate |
           $crates = Get-ChildItem packages/foundation -Directory |
-            Where-Object {
-              $_.Name -ne 'fast_llama' -and
-              (Test-Path (Join-Path $_.FullName 'rust/Cargo.toml'))
-            } |
-            Select-Object -ExpandProperty Name |
-            Sort-Object
+            Where-Object { $_.Name -ne 'fast_llama' -and (Test-Path (Join-Path $_.FullName 'rust/Cargo.toml')) } |
+            Select-Object -ExpandProperty Name | Sort-Object
           $failed = @()
           $cargoArgs = $env:CARGO_ARGS -split ' '
           foreach ($c in $crates) {
@@ -323,9 +311,7 @@ jobs:
             Write-Output "::endgroup::"
           }
           if ($failed.Count -gt 0) {
-            foreach ($c in $failed) {
-              Write-Output "::error title=$c::cargo $($env:CARGO_ARGS) failed in $c"
-            }
+            foreach ($c in $failed) { Write-Output "::error title=$c::cargo $($env:CARGO_ARGS) failed in $c" }
             exit 1
           }
         env:
@@ -352,20 +338,9 @@ jobs:
 
       - name: Skip Rust builds and license generation for tests
         run: |
-          $content = Get-Content -Raw pubspec.yaml
-          $content = $content -replace '\{build_assets:\s*true\}', '{build_assets: false}'
-          $extra = @()
-          foreach ($app in @('moodiary_mobile', 'moodiary_desktop')) {
-            if ($content -match "(?m)^    ${app}:") {
-              $content = $content -replace "(?m)^    ${app}:[^\r\n]*", "    ${app}: {licenses: false}"
-            } else {
-              $extra += "    ${app}: {licenses: false}"
-            }
-          }
-          if ($extra.Count -gt 0) {
-            $block = ($extra -join "`n") + "`n"
-            $content = $content -replace '(?m)^(  user_defines:\r?\n)', "`$1$block"
-          }
+          $content = (Get-Content -Raw pubspec.yaml) `
+            -replace '\{build_assets:\s*true\}', '{build_assets: false}' `
+            -replace '(?m)^  user_defines:\r?\n', "  user_defines:`n    moodiary_mobile: {licenses: false}`n    moodiary_desktop: {licenses: false}`n"
           Set-Content -NoNewline -Path pubspec.yaml -Value $content
 
       - name: Test
