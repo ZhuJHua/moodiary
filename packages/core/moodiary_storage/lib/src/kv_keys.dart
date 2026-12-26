@@ -15,6 +15,7 @@ enum MoodiaryKVs<T extends Object> {
   desktopMediaGrid<int>(defaultValue: 1),
   desktopLockMinutes<int>(defaultValue: 5),
   desktopLockOnSleep<bool>(defaultValue: true),
+  desktopCloseBehavior<String>(defaultValue: 'quit'),
 
   firstStart<bool>(defaultValue: true),
 

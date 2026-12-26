@@ -28,7 +28,9 @@ class DesktopStoragePage extends ConsumerWidget {
     return DesktopSettingsPage(
       title: context.l10n.storage.title,
       action: MButton(
-        label: context.l10n.storage.showInFinder,
+        label: theme.platform == TargetPlatform.windows
+            ? context.l10n.storage.showInExplorer
+            : context.l10n.storage.showInFinder,
         variant: .neutral,
         icon: const Icon(LucideIcons.folderOpen, size: 16),
         onPressed: () async {

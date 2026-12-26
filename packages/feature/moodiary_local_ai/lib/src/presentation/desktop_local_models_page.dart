@@ -34,7 +34,9 @@ class DesktopLocalModelsPage extends ConsumerWidget {
           child: memoryAsync.isLoading
               ? const MSpinner()
               : Text(
-                  context.l10n.assistant.localHardwareUnsupported,
+                  context.theme.platform == TargetPlatform.windows
+                      ? context.l10n.assistant.localHardwareUnsupportedWindows
+                      : context.l10n.assistant.localHardwareUnsupported,
                   style: type.bodyMedium.textMuted,
                 ),
         ),

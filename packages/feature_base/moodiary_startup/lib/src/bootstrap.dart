@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fast_image/fast_image.dart';
 import 'package:flutter/widgets.dart';
 import 'package:moodiary_components/moodiary_components.dart'
@@ -105,11 +107,22 @@ Future<void> resetAllData(Ref ref) async {
     'platform.directories',
     () => ref.read(_platformDirectoriesProvider.future),
   );
+  Future<void> deleteDbFile(String filePath) async {
+    const maxAttempts = 5;
+    for (var attempt = 0; ; attempt++) {
+      try {
+        await AppFiles.deleteFile(filePath);
+        return;
+      } on FileSystemException {
+        if (!Platform.isWindows || attempt + 1 >= maxAttempts) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 50 * (attempt + 1)));
+      }
+    }
+  }
+
   Future<void> deleteDbFiles() => Future.wait([
     for (final suffix in const ['', '-wal', '-shm', '-journal'])
-      AppFiles.deleteFile(
-        AppFiles.getRealPath('database', 'moodiary.db$suffix'),
-      ),
+      deleteDbFile(AppFiles.getRealPath('database', 'moodiary.db$suffix')),
   ]);
 
   MoodiaryDatabase? database;

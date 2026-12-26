@@ -174,7 +174,8 @@ void main() {
     }
     return {
       for (final file in out.listSync(recursive: true).whereType<File>())
-        p.relative(file.path, from: out.path): file.readAsStringSync(),
+        p.posix.joinAll(p.split(p.relative(file.path, from: out.path))): file
+            .readAsStringSync(),
     };
   }
 
@@ -230,7 +231,7 @@ void main() {
         expect(entries, hasLength(6));
         for (final item in assets.entries) {
           expect(
-            entries[p.join('assets', item.key, item.value)],
+            entries[p.posix.join('assets', item.key, item.value)],
             'private ${item.key}',
           );
           expect(body, contains('assets/${item.key}/${item.value}'));
@@ -307,7 +308,7 @@ void main() {
         expect(result.diaryCount, 1);
         final entries = await readArchive(result);
         expect(entries, hasLength(2));
-        expect(entries[p.join('assets', 'file', 'kept.txt')], 'present');
+        expect(entries[p.posix.join('assets', 'file', 'kept.txt')], 'present');
         final markdown = entries.entries
             .singleWhere((e) => e.key.endsWith('.md'))
             .value;

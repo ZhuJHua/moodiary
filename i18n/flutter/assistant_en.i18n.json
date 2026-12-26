@@ -172,6 +172,7 @@
   "localLoading": "Loading model {percent}%",
   "localUnavailable": "The original provider is unavailable on this device.",
   "localHardwareUnsupported": "Requires an Apple Silicon Mac with at least 16 GB of memory.",
+  "localHardwareUnsupportedWindows": "Local models are not yet available on Windows.",
   "localModelMissing": "The previous local model was removed. Tap to switch to another downloaded local model.",
   "localSkipped": "I skipped that action. What would you like to do instead?",
   "localContextFull": "This conversation is too long. Shorten your question or start a new chat.",

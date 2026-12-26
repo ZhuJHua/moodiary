@@ -12,6 +12,10 @@ String compactDesktopPathLabel(String text) {
   if (macHome.hasMatch(text)) {
     return text.replaceFirst(macHome, '~/');
   }
+  final winHome = RegExp(r'[A-Za-z]:\\Users\\[^\\]+\\', caseSensitive: false);
+  if (winHome.hasMatch(text)) {
+    return text.replaceFirst(winHome, r'~\');
+  }
   return text;
 }
 
@@ -42,7 +46,9 @@ class DataLocation extends StatelessWidget {
         MButton(
           size: .sm,
           variant: .neutral,
-          label: context.l10n.storage.showInFinder,
+          label: theme.platform == TargetPlatform.windows
+              ? context.l10n.storage.showInExplorer
+              : context.l10n.storage.showInFinder,
           onPressed: () async {
             try {
               if (await launchUrl(Uri.directory(directory))) return;

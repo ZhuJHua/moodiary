@@ -55,7 +55,7 @@
   "waitingHint": "文件尚未同步到此设备，完成后即可打开或下载。",
   "checkAgain": "重新检查",
   "renameHint": "所有引用此文件的日记都会显示新名称。",
-  "invalidName": "请输入名称，不能包含斜杠、反斜杠或冒号。",
+  "invalidName": "请输入有效名称，不能包含 \\ / : * ? \" < > |。",
   "renameFailed": "无法重命名此附件",
   "download": "下载",
   "downloadToFolder": "下载到文件夹",

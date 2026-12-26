@@ -1040,7 +1040,8 @@ class _DesktopDiaryPanesState extends ConsumerState<DesktopDiaryPanes> {
   KeyEventResult _move(FocusNode node, KeyEvent event) {
     final current = multi ? _cursor : currentId;
     if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.backspace) {
+        (event.logicalKey == LogicalKeyboardKey.backspace ||
+            event.logicalKey == LogicalKeyboardKey.delete)) {
       if (multi) {
         _deleteMany();
       } else {
@@ -1224,7 +1225,11 @@ class _DesktopDiaryPanesState extends ConsumerState<DesktopDiaryPanes> {
             value: 'delete',
             label: context.l10n.diary.recycleDiary,
             icon: LucideIcons.trash2,
-            shortcut: const SingleActivator(LogicalKeyboardKey.backspace),
+            shortcut: SingleActivator(
+              platform == TargetPlatform.windows
+                  ? LogicalKeyboardKey.delete
+                  : LogicalKeyboardKey.backspace,
+            ),
             isDestructive: true,
             onSelected: () => _delete(row.id),
           ),

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:fast_image/fast_image.dart';
 import 'package:fast_press/fast_press.dart' as press;
 import 'package:fast_zip/fast_zip.dart' as archive;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:moodiary_components/moodiary_components.dart' show MoodPalette;
 import 'package:moodiary_content/moodiary_content.dart';
@@ -584,6 +585,18 @@ class ExportService {
   }
 
   static const int _kMaxBaseNameBytes = 200;
+  static final _illegalFileNameChars = RegExp(r'[/\\:*?"<>|\x00-\x1f\x7f]');
+  static final _trailingDotsOrSpaces = RegExp(r'[. ]+$');
+  static final _windowsReservedName = RegExp(
+    r'^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$',
+    caseSensitive: false,
+  );
+
+  static bool _isWindowsReserved(String base) {
+    final dot = base.indexOf('.');
+    final head = (dot < 0 ? base : base.substring(0, dot)).trimRight();
+    return _windowsReservedName.hasMatch(head);
+  }
 
   static String _clipFileNameBase(String base) {
     final buf = StringBuffer();
@@ -600,15 +613,28 @@ class ExportService {
     return buf.toString().trimRight();
   }
 
+  @visibleForTesting
+  static String sanitizeFileNameBase(String raw) {
+    var base = raw
+        .replaceAll(_illegalFileNameChars, '_')
+        .trim()
+        .replaceFirst(_trailingDotsOrSpaces, '');
+    base = _clipFileNameBase(base).replaceFirst(_trailingDotsOrSpaces, '');
+    if (base.isEmpty || base == '.' || base == '..') return 'diary';
+    if (_isWindowsReserved(base)) {
+      base = _clipFileNameBase('_$base')
+          .replaceFirst(_trailingDotsOrSpaces, '');
+    }
+    return base;
+  }
+
   static String _reserveName(
     Directory outDir,
     String raw,
     String extension,
     Set<String> used,
   ) {
-    var base = raw.replaceAll(RegExp(r'[/\\:*?"<>|\x00-\x1f]'), '_').trim();
-    base = _clipFileNameBase(base);
-    if (base.isEmpty) base = 'diary';
+    final base = sanitizeFileNameBase(raw);
 
     // Case-insensitive volumes would merge names that differ only in case.
     for (var n = 1; ; n++) {
@@ -643,7 +669,9 @@ class ExportService {
         _throwIfCancelled(token);
         await zip.addFile(
           filePath: entity.path,
-          zipPath: p.relative(entity.path, from: dir.path),
+          zipPath: p.posix.joinAll(
+            p.split(p.relative(entity.path, from: dir.path)),
+          ),
           stored: true,
         );
       }

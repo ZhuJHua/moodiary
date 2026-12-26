@@ -47,5 +47,36 @@ void main() {
         );
       },
     );
+
+    test('filters Windows virtual adapters and keeps physical adapters', () {
+      for (final name in const [
+        'vEthernet (Default Switch)',
+        'vEthernet (WSL (Hyper-V firewall))',
+        'VMware Network Adapter VMnet8',
+        'VirtualBox Host-Only Ethernet Adapter',
+        'Hyper-V Virtual Ethernet Adapter',
+        'Loopback Pseudo-Interface 1',
+        'WireGuard Tunnel',
+        'Tailscale',
+        'ZeroTier One [a1b2c3]',
+        'Npcap Loopback Adapter',
+        'Radmin VPN',
+        'WSL',
+      ]) {
+        expect(
+          NetworkStatus.isUsableLanIPv4('192.168.56.1', interfaceName: name),
+          isFalse,
+          reason: name,
+        );
+      }
+
+      for (final name in const ['Ethernet', 'Wi-Fi', 'WLAN']) {
+        expect(
+          NetworkStatus.isUsableLanIPv4('192.168.1.42', interfaceName: name),
+          isTrue,
+          reason: name,
+        );
+      }
+    });
   });
 }

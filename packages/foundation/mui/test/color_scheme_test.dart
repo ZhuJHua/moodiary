@@ -302,6 +302,7 @@ void main() {
           expect(typo().bodyMedium.text.fontFamilyFallback, [
             'Segoe UI',
             'Microsoft YaHei UI',
+            'Segoe UI Emoji',
           ]);
         }
       }

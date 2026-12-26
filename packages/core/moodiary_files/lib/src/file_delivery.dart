@@ -2,11 +2,25 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_native/moodiary_native.dart';
 import 'package:path/path.dart' as path;
 
 abstract final class FileDelivery {
+  static final _illegalChars = RegExp(r'[\x00-\x1f\x7f<>:"|?*]');
+  static final _trailingDotsOrSpaces = RegExp(r'[. ]+$');
+  static final _windowsReservedName = RegExp(
+    r'^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$',
+    caseSensitive: false,
+  );
+
+  static bool _isWindowsReserved(String stem) {
+    final dot = stem.indexOf('.');
+    final head = (dot < 0 ? stem : stem.substring(0, dot)).trimRight();
+    return _windowsReservedName.hasMatch(head);
+  }
+
   static Future<String?> pickDirectory() async =>
       (await FilePicker.pickDirectory())?.toFilePath();
 
@@ -31,15 +45,38 @@ abstract final class FileDelivery {
     return result.toString();
   }
 
-  static String _fileName(String name, int number) {
-    final safe = path.posix.basename(name.replaceAll('\\', '/'));
+  @visibleForTesting
+  static String sanitizeFileName(String name, {int number = 1}) {
+    final raw = path.posix.basename(name.replaceAll('\\', '/'));
+    final cleaned = raw
+        .replaceAll(_illegalChars, '_')
+        .replaceFirst(_trailingDotsOrSpaces, '');
     final suffix = number == 1 ? '' : ' ($number)';
-    final extension = _truncate(path.extension(safe), 255 - suffix.length - 4);
+    var extension = _truncate(
+      path.extension(cleaned),
+      255 - suffix.length - 4,
+    ).replaceFirst(_trailingDotsOrSpaces, '');
+    if (extension == '.') extension = '';
     final budget = 255 - utf8.encode(extension).length - suffix.length;
-    final stem = _truncate(path.basenameWithoutExtension(safe), budget);
-    final base = const {'', '.', '..'}.contains(stem) ? 'file' : stem;
-    return '$base$suffix$extension';
+    var stem = _truncate(
+      path
+          .basenameWithoutExtension(cleaned)
+          .replaceFirst(_trailingDotsOrSpaces, ''),
+      budget,
+    ).replaceFirst(_trailingDotsOrSpaces, '');
+    if (const {'', '.', '..'}.contains(stem)) {
+      stem = 'file';
+    } else if (_isWindowsReserved(stem)) {
+      stem = '_${_truncate(stem, budget - 1)}'.replaceFirst(
+        _trailingDotsOrSpaces,
+        '',
+      );
+    }
+    return '$stem$suffix$extension';
   }
+
+  static String _fileName(String name, int number) =>
+      sanitizeFileName(name, number: number);
 
   /// Only the save panel authorizes replacement. Folder exports never overwrite.
   static Future<bool> save(

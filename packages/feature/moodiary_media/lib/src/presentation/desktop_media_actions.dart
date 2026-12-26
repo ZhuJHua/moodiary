@@ -1,5 +1,21 @@
 part of 'desktop_media_page.dart';
 
+final _illegalMediaNameChars = RegExp(r'[/\\:*?"<>|\x00-\x1f\x7f]');
+final _windowsReservedMediaName = RegExp(
+  r'^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$',
+  caseSensitive: false,
+);
+
+bool _isValidMediaName(String value) {
+  if (value.isEmpty || value.trim().isEmpty) return false;
+  if (value == '.' || value == '..') return false;
+  if (value.endsWith('.') || value.endsWith(' ')) return false;
+  if (_illegalMediaNameChars.hasMatch(value)) return false;
+  final dot = value.indexOf('.');
+  final head = (dot < 0 ? value : value.substring(0, dot)).trimRight();
+  return !_windowsReservedMediaName.hasMatch(head);
+}
+
 extension _MediaActions on _MediaState {
   Future<void> showOptions(BuildContext anchor) async {
     final shortcut = MKeys.primary(
@@ -66,9 +82,8 @@ extension _MediaActions on _MediaState {
         extentOffset: dot > 0 ? dot : item.label.length,
       ),
       hintText: l10n.common.name,
-      validator: (value) => value.isEmpty || RegExp(r'[/\\:]').hasMatch(value)
-          ? l10n.media.invalidName
-          : null,
+      validator: (value) =>
+          _isValidMediaName(value) ? null : l10n.media.invalidName,
       onSubmit: (value) async {
         if (value == item.label) return null;
         final ok = await ref

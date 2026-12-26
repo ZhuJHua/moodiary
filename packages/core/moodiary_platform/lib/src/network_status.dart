@@ -15,10 +15,27 @@ class NetworkStatus {
     'tailscale',
   ];
 
+  static const _virtualSubstrings = [
+    'vethernet',
+    'vmware',
+    'virtualbox',
+    'hyper-v',
+    'loopback',
+    'wireguard',
+    'tailscale',
+    'zerotier',
+    'npcap',
+    'radmin',
+    'wsl',
+  ];
+
   @visibleForTesting
   static bool isUsableLanIPv4(String ip, {String interfaceName = ''}) {
     final lower = interfaceName.toLowerCase();
-    if (_virtualPrefixes.any(lower.startsWith)) return false;
+    if (_virtualPrefixes.any(lower.startsWith) ||
+        _virtualSubstrings.any(lower.contains)) {
+      return false;
+    }
     final octets = [for (final part in ip.split('.')) ?int.tryParse(part)];
     if (octets.length != 4 || octets.any((o) => o < 0 || o > 255)) return false;
     final [a, b, _, _] = octets;

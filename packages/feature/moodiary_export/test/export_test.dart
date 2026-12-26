@@ -979,4 +979,38 @@ void main() {
       expect(nestedCode.tokens.any((t) => t.color != null), isTrue);
     });
   });
+
+  group('ExportService.sanitizeFileNameBase', () {
+    test('strips Windows illegal chars, control chars, and trailing dots or spaces', () {
+      expect(
+        ExportService.sanitizeFileNameBase('a<b>c:d"e/f\\g|h?i*j\x01\x7f'),
+        'a_b_c_d_e_f_g_h_i_j__',
+      );
+      expect(ExportService.sanitizeFileNameBase('hello...  '), 'hello');
+      expect(ExportService.sanitizeFileNameBase('...'), 'diary');
+      expect(ExportService.sanitizeFileNameBase('   '), 'diary');
+    });
+
+    test('escapes Windows reserved device names', () {
+      for (final reserved in const [
+        'CON',
+        'con',
+        'PRN',
+        'AUX',
+        'NUL',
+        'COM1',
+        'com9',
+        'LPT1',
+        'lpt9',
+      ]) {
+        expect(ExportService.sanitizeFileNameBase(reserved), '_$reserved');
+        expect(
+          ExportService.sanitizeFileNameBase('$reserved.notes'),
+          '_$reserved.notes',
+        );
+      }
+      expect(ExportService.sanitizeFileNameBase('COM0'), 'COM0');
+      expect(ExportService.sanitizeFileNameBase('journal'), 'journal');
+    });
+  });
 }

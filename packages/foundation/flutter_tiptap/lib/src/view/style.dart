@@ -422,6 +422,36 @@ class TiptapEditorStyle {
   }
 
   TextStyle _resolveBlockStyle(TextStyle base, {bool code = false}) {
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      if (code) {
+        return base.copyWith(
+          fontFamily: base.fontFamily == 'monospace' || base.fontFamily == null
+              ? 'Cascadia Mono'
+              : base.fontFamily,
+          fontFamilyFallback: [
+            ...?base.fontFamilyFallback,
+            for (final family in const [
+              'Consolas',
+              'Microsoft YaHei UI',
+              'Segoe UI Emoji',
+            ])
+              if (!(base.fontFamilyFallback?.contains(family) ?? false)) family,
+          ],
+        );
+      }
+      return base.copyWith(
+        fontFamily: base.fontFamily ?? 'Segoe UI Variable',
+        fontFamilyFallback: [
+          ...?base.fontFamilyFallback,
+          for (final family in const [
+            'Segoe UI',
+            'Microsoft YaHei UI',
+            'Segoe UI Emoji',
+          ])
+            if (!(base.fontFamilyFallback?.contains(family) ?? false)) family,
+        ],
+      );
+    }
     if (code &&
         (defaultTargetPlatform == TargetPlatform.iOS ||
             defaultTargetPlatform == TargetPlatform.macOS)) {

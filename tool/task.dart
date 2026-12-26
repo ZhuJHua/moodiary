@@ -3,7 +3,10 @@ import 'dart:io';
 
 final bool _hasFvm = () {
   try {
-    return Process.runSync('fvm', ['--version']).exitCode == 0;
+    return Process.runSync('fvm', [
+          '--version',
+        ], runInShell: Platform.isWindows).exitCode ==
+        0;
   } catch (_) {
     return false;
   }
@@ -42,9 +45,9 @@ Future<void> _run(
 Future<void> _flutter(List<String> args) =>
     _hasFvm ? _run('fvm', ['flutter', ...args]) : _run('flutter', args);
 
-Future<void> _dart(List<String> args, {String? echo}) => _hasFvm
-    ? _run('fvm', ['dart', ...args], echo: echo)
-    : _run('dart', args, echo: echo);
+Future<void> _dart(List<String> args, {String? cwd, String? echo}) => _hasFvm
+    ? _run('fvm', ['dart', ...args], cwd: cwd, echo: echo)
+    : _run('dart', args, cwd: cwd, echo: echo);
 
 /// `dart format <dir>` would also walk the ignored `mobile/build/`.
 Future<void> _checkFormat(List<String>? dirs) async {
@@ -283,7 +286,7 @@ Future<void> _genRust() async {
   for (final dir in _frbPkgDirs) {
     await _run('flutter_rust_bridge_codegen', ['generate'], cwd: dir);
     await _run('cargo', ['fmt', '--all'], cwd: '$dir/rust');
-    await _run('fvm', ['dart', 'analyze', '$dir/lib/src/rust']);
+    await _dart(['analyze', '$dir/lib/src/rust']);
   }
 }
 
@@ -304,21 +307,20 @@ Future<void> _pigeon() async {
         Directory('$dir/pigeons').listSync().whereType<File>().toList()
           ..sort((a, b) => a.path.compareTo(b.path));
     for (final input in inputs) {
-      await _run('fvm', [
-        'dart',
+      await _dart([
         'run',
         'pigeon',
         '--input',
         'pigeons/${input.uri.pathSegments.last}',
       ], cwd: dir);
     }
-    await _run('fvm', ['dart', 'format', '$dir/lib']);
+    await _dart(['format', '$dir/lib']);
   }
 }
 
 Future<void> _i18n() async {
   for (final dir in _slangPkgDirs) {
-    await _run('fvm', ['dart', 'run', 'slang'], cwd: dir);
+    await _dart(['run', 'slang'], cwd: dir);
   }
 }
 
@@ -363,13 +365,13 @@ final Map<String, Future<void> Function(List<String> rest)> _tasks = {
       '-c',
       '1',
       '--',
-      'fvm',
+      if (_hasFvm) 'fvm',
       'dart',
       'run',
       'build_runner',
       'build',
     ]);
-    await _run('fvm', ['dart', 'format', '.']);
+    await _dart(['format', '.']);
   },
   'gen-rust': (_) => _genRust(),
   'i18n': (_) => _i18n(),

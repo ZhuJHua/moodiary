@@ -22,7 +22,9 @@ class FlutterSecureStorageKVStorage implements ISecureKVStorage {
 
   @override
   Future<void> init() async {
-    _storage = const FlutterSecureStorage();
+    _storage = const FlutterSecureStorage(
+      wOptions: WindowsOptions(useBackwardCompatibility: false),
+    );
   }
 
   @override

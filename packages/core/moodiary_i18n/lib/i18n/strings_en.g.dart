@@ -500,6 +500,7 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String localLoading({required Object percent}) => 'Loading model ${percent}%';
 	@override String get localUnavailable => 'The original provider is unavailable on this device.';
 	@override String get localHardwareUnsupported => 'Requires an Apple Silicon Mac with at least 16 GB of memory.';
+	@override String get localHardwareUnsupportedWindows => 'Local models are not yet available on Windows.';
 	@override String get localModelMissing => 'The previous local model was removed. Tap to switch to another downloaded local model.';
 	@override String get localSkipped => 'I skipped that action. What would you like to do instead?';
 	@override String get localContextFull => 'This conversation is too long. Shorten your question or start a new chat.';
@@ -774,6 +775,7 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String get moodWeather => 'Set mood and weather';
 	@override String get documentation => 'Documentation';
 	@override String get showDataFinder => 'Show data folder in Finder';
+	@override String get showDataExplorer => 'Show data folder in File Explorer';
 	@override String get repository => 'Source repository';
 	@override String get feedback => 'Report an issue…';
 	@override String get quitAnyway => 'Quit anyway';
@@ -783,6 +785,18 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String get toggleList => 'Toggle List';
 	@override String get toggleMetadata => 'Toggle Details';
 	@override String get window => 'Window';
+	@override String get windowSection => 'Window';
+	@override String get closeBehaviorTitle => 'When closing window';
+	@override String get closeBehaviorQuit => 'Quit application';
+	@override String get closeBehaviorTray => 'Minimize to system tray';
+	@override String get trayShowWindow => 'Show Moodiary';
+	@override String get trayNewDiary => 'New Diary';
+	@override String get traySyncNow => 'Sync Now';
+	@override String get trayLockApp => 'Lock App';
+	@override String get traySettings => 'Settings…';
+	@override String get trayQuit => 'Quit Moodiary';
+	@override String get appMenuTooltip => 'Menu';
+	@override String get toggleFullScreen => 'Toggle Full Screen';
 	@override String get help => 'Help';
 	@override String get cut => 'Cut';
 	@override String get paste => 'Paste';
@@ -1574,6 +1588,7 @@ class _Translations$lock$en extends Translations$lock$zh {
 	@override String get changePasscodeShort => 'Change passcode';
 	@override String get pinSubtitle => '4-digit numeric passcode';
 	@override String get touchIdTitle => 'Unlock with Touch ID';
+	@override String get windowsHelloTitle => 'Unlock with Windows Hello';
 	@override String get onSleepTitle => 'Lock on system sleep or screen lock';
 	@override String get lockedTitle => 'Moodiary is locked';
 	@override String reasonIdle({required Object minutes}) => 'Locked after ${minutes} min of inactivity. Enter passcode to continue.';
@@ -1648,7 +1663,7 @@ class _Translations$media$en extends Translations$media$zh {
 	@override String get waitingHint => 'This file hasn’t synced to this device yet. Once it syncs, you can open or download it.';
 	@override String get checkAgain => 'Check again';
 	@override String get renameHint => 'All entries that reference this file will show its new name.';
-	@override String get invalidName => 'Enter a name without slashes, backslashes or colons.';
+	@override String get invalidName => 'Enter a valid file name without \ / : * ? " < > |.';
 	@override String get renameFailed => 'Couldn’t rename this attachment';
 	@override String get download => 'Download';
 	@override String get downloadToFolder => 'Download to folder';
@@ -1843,6 +1858,7 @@ class _Translations$storage$en extends Translations$storage$zh {
 	@override String get cleanFailed => 'Could not clean. Try again.';
 	@override String get listSeparator => ', ';
 	@override String get showInFinder => 'Show in Finder';
+	@override String get showInExplorer => 'Show in File Explorer';
 	@override String dataDirectory({required Object path}) => 'Data folder: ${path}';
 	@override String scanFiles({required Object count}) => 'Files scanned · ${count}';
 	@override String get scanPending => 'Scanning local data. Choose items to clean when the scan finishes.';

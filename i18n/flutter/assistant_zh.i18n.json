@@ -172,6 +172,7 @@
   "localLoading": "正在加载模型 {percent}%",
   "localUnavailable": "此设备上没有原来的模型供应商。",
   "localHardwareUnsupported": "需要配备 Apple 芯片且内存不低于 16 GB 的 Mac。",
+  "localHardwareUnsupportedWindows": "Windows 端暂不支持本地模型。",
   "localModelMissing": "原本地模型已删除，点此切换到其他已下载的本地模型",
   "localSkipped": "已跳过这项操作。接下来想做什么？",
   "localContextFull": "对话太长，请缩短问题或开始新对话。",

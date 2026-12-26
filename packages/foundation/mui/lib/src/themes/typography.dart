@@ -210,6 +210,7 @@ TextStyle _styleOf(
             if (font.family != null) 'Segoe UI Variable',
             'Segoe UI',
             'Microsoft YaHei UI',
+            'Segoe UI Emoji',
           ]
         : null,
     fontSize: baseSize,

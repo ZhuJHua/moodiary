@@ -16,10 +16,11 @@ TextStyle _textStyle({
   final apple =
       defaultTargetPlatform == TargetPlatform.iOS ||
       defaultTargetPlatform == TargetPlatform.macOS;
+  final windows = defaultTargetPlatform == TargetPlatform.windows;
   final system = apple
       ? '.AppleSystemUIFont'
-      : defaultTargetPlatform == TargetPlatform.windows
-      ? 'Segoe UI'
+      : windows
+      ? 'Segoe UI Variable'
       : 'sans-serif';
   return TextStyle(
     inherit: false,
@@ -29,9 +30,11 @@ TextStyle _textStyle({
       if (family != null) system,
       if (apple)
         'Apple Color Emoji'
-      else if (defaultTargetPlatform == TargetPlatform.windows)
-        'Segoe UI Emoji'
-      else
+      else if (windows) ...const [
+        'Segoe UI',
+        'Microsoft YaHei UI',
+        'Segoe UI Emoji',
+      ] else
         'Noto Color Emoji',
     ],
     fontSize: size,
@@ -58,9 +61,16 @@ ft.TiptapEditorStyle buildEditorStyle({
   final apple =
       defaultTargetPlatform == TargetPlatform.iOS ||
       defaultTargetPlatform == TargetPlatform.macOS;
-  final mono = apple ? '.AppleSystemUIFontMonospaced' : 'monospace';
+  final windows = defaultTargetPlatform == TargetPlatform.windows;
+  final mono = apple
+      ? '.AppleSystemUIFontMonospaced'
+      : windows
+      ? 'Cascadia Mono'
+      : 'monospace';
   final monoFallback = apple
       ? const ['Menlo', 'PingFang SC', 'Apple Color Emoji']
+      : windows
+      ? const ['Consolas', 'Microsoft YaHei UI', 'Segoe UI Emoji']
       : null;
   final palette = colors ?? resolveColorScheme(brightness, MuiAccent.gray);
   final textColor = palette.text,

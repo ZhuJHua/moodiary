@@ -145,6 +145,7 @@ class _PasscodeGateState extends ConsumerState<PasscodeGate> {
       (Platform.isAndroid ||
           Platform.isIOS ||
           Platform.isMacOS ||
+          Platform.isWindows ||
           widget.canCheckBiometrics != null ||
           widget.biometricAvailable != null) &&
       ref.read(kvValueProvider(MoodiaryKVs.supportBiometrics));
@@ -319,7 +320,9 @@ class _PasscodeGateState extends ConsumerState<PasscodeGate> {
               MButton(
                 variant: .neutral,
                 icon: Icon(_bioIcon, size: context.theme.density.icon),
-                label: context.l10n.lock.touchIdTitle,
+                label: context.theme.platform == TargetPlatform.windows
+                    ? context.l10n.lock.windowsHelloTitle
+                    : context.l10n.lock.touchIdTitle,
                 onPressed: enabled && !_authenticating ? _tryBiometric : null,
               ),
             ],

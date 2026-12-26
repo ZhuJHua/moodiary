@@ -119,6 +119,22 @@ void main() {
     );
   });
 
+  test('Windows sets Ninja CMake generator and falls back to USERPROFILE', () {
+    expect(
+      rustCargoEnvironment(code(OS.windows, architecture: Architecture.x64)),
+      {...reproducibleEnv, 'CMAKE_GENERATOR': 'Ninja'},
+    );
+    final env = rustCargoEnvironment(
+      code(OS.windows, architecture: Architecture.x64),
+      processEnvironment: const {'USERPROFILE': r'C:\Users\runner'},
+    );
+    expect(env['CMAKE_GENERATOR'], 'Ninja');
+    expect(env['CARGO_ENCODED_RUSTFLAGS']!.split('\x1f'), [
+      r'--remap-path-prefix=C:\Users\runner/.cargo=/cargo',
+      r'--remap-path-prefix=C:\Users\runner/.rustup=/rustup',
+    ]);
+  });
+
   test('other platforms only set reproducible timestamp defaults', () {
     expect(rustCargoEnvironment(code(OS.linux)), reproducibleEnv);
   });
