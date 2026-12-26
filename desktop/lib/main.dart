@@ -7,6 +7,7 @@ import 'package:moodiary_desktop/app/di/overrides.dart';
 import 'package:moodiary_desktop/app/router/router.dart';
 import 'package:moodiary_desktop/app/shell/desktop_workspace.dart';
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
+import 'package:moodiary_desktop/app/window/tray_menu.g.dart';
 import 'package:moodiary_desktop/app/window/window_bar.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
@@ -70,19 +71,23 @@ class DesktopApp extends ConsumerStatefulWidget {
 class _DesktopAppState extends ConsumerState<DesktopApp> {
   Brightness? _lastBrightness;
   Color? _lastBackground;
+  TrayMenuPalette? _lastTrayPalette;
 
   void _syncMainAppearance(MuiThemeData theme) {
     final brightness = theme.brightness;
     final background = theme.colors.background;
-    if (_lastBrightness == brightness && _lastBackground == background) return;
+    final trayPalette = trayMenuPaletteFromTheme(theme);
+    if (_lastBrightness == brightness &&
+        _lastBackground == background &&
+        _lastTrayPalette == trayPalette) {
+      return;
+    }
     _lastBrightness = brightness;
     _lastBackground = background;
+    _lastTrayPalette = trayPalette;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      desktopWindow.syncWindowAppearance(
-        brightness: brightness,
-        backgroundColor: background,
-      );
+      desktopWindow.syncWindowAppearance(theme);
     });
   }
 

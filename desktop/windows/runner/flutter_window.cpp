@@ -32,11 +32,13 @@ bool FlutterWindow::OnCreate() {
   window_bridge_.Attach(
       GetHandle(), GetChildContent(), flutter_controller_->engine()->messenger(),
       [this](bool dark) { SetAppearance(dark); });
+  tray_menu_.Attach(flutter_controller_->engine()->messenger());
 
   return true;
 }
 
 void FlutterWindow::OnDestroy() {
+  tray_menu_.Detach();
   window_bridge_.Detach();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;

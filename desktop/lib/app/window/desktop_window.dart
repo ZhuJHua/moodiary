@@ -6,6 +6,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart' show ServicesBinding;
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
+import 'package:moodiary_desktop/app/window/tray_menu.g.dart';
 import 'package:moodiary_desktop/app/window/window_bounds.dart';
 import 'package:moodiary_desktop/app/window/window_events.g.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
@@ -50,6 +51,24 @@ enum DesktopCloseBehavior {
 
   static DesktopCloseBehavior fromValue(String? raw) =>
       raw == tray.value ? tray : quit;
+}
+
+TrayMenuPalette trayMenuPaletteFromTheme(MuiThemeData theme) {
+  final colors = theme.colors;
+  return TrayMenuPalette(
+    raised: colors.raised.toARGB32(),
+    border: colors.border.toARGB32(),
+    divider: colors.divider.toARGB32(),
+    fillHover: colors.fillHover.toARGB32(),
+    fillPressed: colors.fillPressed.toARGB32(),
+    text: colors.text.toARGB32(),
+    textMuted: colors.textMuted.toARGB32(),
+    disabledText: theme.disabledForeground.toARGB32(),
+    dangerSubtle: colors.danger.subtle.toARGB32(),
+    dangerSubtlePressed: colors.danger.subtlePressed.toARGB32(),
+    dangerText: colors.danger.text.toARGB32(),
+    dark: theme.isDark,
+  );
 }
 
 class DesktopWindow implements WindowEvents {
@@ -97,6 +116,7 @@ class DesktopWindow implements WindowEvents {
   void toggleFullScreen() => setFullScreen(!fullScreen);
   final maximized = ValueNotifier(false);
   final locked = ValueNotifier(false);
+  final trayPalette = ValueNotifier<TrayMenuPalette?>(null);
   bool canDeliver() => !locked.value;
   final lockFromSleep = ValueNotifier(false);
   Future<bool> Function()? onFlush;
@@ -157,10 +177,7 @@ class DesktopWindow implements WindowEvents {
     window.addListener(_onWindowEvent);
     maximized.value = window.isMaximized;
     isFullScreen.value = window.isFullScreen;
-    syncWindowAppearance(
-      brightness: theme.brightness,
-      backgroundColor: theme.colors.background,
-    );
+    syncWindowAppearance(theme);
     AppLifecycleListener(
       onExitRequested: () async {
         try {
@@ -261,13 +278,14 @@ class DesktopWindow implements WindowEvents {
     maximized.value = main.isMaximized;
   });
 
-  void syncWindowAppearance({
-    required Brightness brightness,
-    required Color backgroundColor,
-  }) {
+  void syncWindowAppearance(MuiThemeData theme) {
+    final nextPalette = trayMenuPaletteFromTheme(theme);
+    if (trayPalette.value != nextPalette) {
+      trayPalette.value = nextPalette;
+    }
     if (_window == null) return;
-    unawaited(WindowHost().setAppearance(brightness == Brightness.dark));
-    _window!.backgroundColor = backgroundColor.toNative();
+    unawaited(WindowHost().setAppearance(theme.isDark));
+    _window!.backgroundColor = theme.colors.background.toNative();
   }
 
   void setLocked(bool value, {bool fromSleep = false}) {

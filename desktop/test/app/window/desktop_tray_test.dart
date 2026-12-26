@@ -1,6 +1,10 @@
-import 'package:flutter/foundation.dart' show ValueChanged, VoidCallback;
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_desktop/app/window/desktop_tray.dart';
+import 'package:moodiary_desktop/app/window/desktop_window.dart';
+import 'package:moodiary_desktop/app/window/tray_menu.g.dart';
+import 'package:mui/mui.dart';
 
 class _FakeTrayBackend implements DesktopTrayBackend {
   int mounts = 0;
@@ -50,6 +54,29 @@ class _FakeTrayBackend implements DesktopTrayBackend {
     onActivate = null;
     onAction = null;
     log.add('dispose');
+  }
+}
+
+class _FakeTrayMenuHost extends TrayMenuHost {
+  final List<({List<TrayMenuItemData> items, TrayMenuPalette palette})> shows =
+      [];
+  final List<Completer<int?>> pending = [];
+  int hideCalls = 0;
+
+  @override
+  Future<int?> show(List<TrayMenuItemData> items, TrayMenuPalette palette) {
+    shows.add((items: items, palette: palette));
+    final completer = Completer<int?>();
+    pending.add(completer);
+    return completer.future;
+  }
+
+  @override
+  Future<void> hide() async {
+    hideCalls++;
+    for (final completer in pending) {
+      if (!completer.isCompleted) completer.complete(null);
+    }
   }
 }
 
@@ -166,6 +193,247 @@ void main() {
         DesktopTrayAction.quit: true,
       });
     });
+  });
+
+  group('trayMenuPaletteFromTheme & buildTrayMenuItems', () {
+    test('extracts exact ARGB tokens for light, dark, and high-contrast', () {
+      for (final theme in [
+        buildMuiTheme(brightness: Brightness.light),
+        buildMuiTheme(brightness: Brightness.dark, accent: MuiAccent.blue),
+        buildMuiTheme(
+          brightness: Brightness.light,
+          accent: MuiAccent.jade,
+          contrastLevel: 1,
+        ),
+        buildMuiTheme(
+          brightness: Brightness.dark,
+          accent: MuiAccent.crimson,
+          contrastLevel: 1,
+        ),
+      ]) {
+        final palette = trayMenuPaletteFromTheme(theme);
+        expect(palette.raised, theme.colors.raised.toARGB32());
+        expect(palette.border, theme.colors.border.toARGB32());
+        expect(palette.divider, theme.colors.divider.toARGB32());
+        expect(palette.fillHover, theme.colors.fillHover.toARGB32());
+        expect(palette.fillPressed, theme.colors.fillPressed.toARGB32());
+        expect(palette.text, theme.colors.text.toARGB32());
+        expect(palette.textMuted, theme.colors.textMuted.toARGB32());
+        expect(palette.disabledText, theme.disabledForeground.toARGB32());
+        expect(palette.dangerSubtle, theme.colors.danger.subtle.toARGB32());
+        expect(
+          palette.dangerSubtlePressed,
+          theme.colors.danger.subtlePressed.toARGB32(),
+        );
+        expect(palette.dangerText, theme.colors.danger.text.toARGB32());
+        expect(palette.dark, theme.isDark);
+      }
+
+      final normalLight = trayMenuPaletteFromTheme(
+        buildMuiTheme(brightness: Brightness.light),
+      );
+      final highContrastLight = trayMenuPaletteFromTheme(
+        buildMuiTheme(brightness: Brightness.light, contrastLevel: 1),
+      );
+      expect(highContrastLight, isNot(normalLight));
+      expect(highContrastLight.border, isNot(normalLight.border));
+      expect(highContrastLight.text, isNot(normalLight.text));
+    });
+
+    test('DesktopWindow.syncWindowAppearance updates trayPalette notifier', () {
+      final window = DesktopWindow();
+      var notifications = 0;
+      window.trayPalette.addListener(() => notifications++);
+
+      final light = buildMuiTheme(brightness: Brightness.light);
+      final highContrast = buildMuiTheme(
+        brightness: Brightness.light,
+        contrastLevel: 1,
+      );
+      final dark = buildMuiTheme(
+        brightness: Brightness.dark,
+        accent: MuiAccent.blue,
+      );
+
+      window.syncWindowAppearance(light);
+      expect(window.trayPalette.value, trayMenuPaletteFromTheme(light));
+      expect(notifications, 1);
+
+      // Identical palette does not fire redundant notifications.
+      window.syncWindowAppearance(light);
+      expect(notifications, 1);
+
+      window.syncWindowAppearance(highContrast);
+      expect(window.trayPalette.value, trayMenuPaletteFromTheme(highContrast));
+      expect(notifications, 2);
+
+      window.syncWindowAppearance(dark);
+      expect(window.trayPalette.value, trayMenuPaletteFromTheme(dark));
+      expect(notifications, 3);
+    });
+
+    test('sets icons, separator flags, and hoverDestructive on quit only', () {
+      final entries = buildDesktopTrayMenu(
+        _state(syncReady: true, appLockEnabled: true, syncRunning: true),
+      );
+      final items = buildTrayMenuItems(entries);
+      expect(items, [
+        TrayMenuItemData(
+          id: DesktopTrayAction.showWindow.index,
+          isSeparator: false,
+          label: 'Show Moodiary',
+          icon: 'show',
+          enabled: true,
+          hoverDestructive: false,
+        ),
+        TrayMenuItemData(
+          id: DesktopTrayAction.newDiary.index,
+          isSeparator: false,
+          label: 'New Diary',
+          icon: 'newDiary',
+          enabled: true,
+          hoverDestructive: false,
+        ),
+        TrayMenuItemData(
+          id: -1,
+          isSeparator: true,
+          label: '',
+          icon: '',
+          enabled: false,
+          hoverDestructive: false,
+        ),
+        TrayMenuItemData(
+          id: DesktopTrayAction.syncNow.index,
+          isSeparator: false,
+          label: 'Sync Now',
+          icon: 'sync',
+          enabled: false,
+          hoverDestructive: false,
+        ),
+        TrayMenuItemData(
+          id: DesktopTrayAction.lockApp.index,
+          isSeparator: false,
+          label: 'Lock App',
+          icon: 'lock',
+          enabled: true,
+          hoverDestructive: false,
+        ),
+        TrayMenuItemData(
+          id: -1,
+          isSeparator: true,
+          label: '',
+          icon: '',
+          enabled: false,
+          hoverDestructive: false,
+        ),
+        TrayMenuItemData(
+          id: DesktopTrayAction.settings.index,
+          isSeparator: false,
+          label: 'Settings…',
+          icon: 'settings',
+          enabled: true,
+          hoverDestructive: false,
+        ),
+        TrayMenuItemData(
+          id: -1,
+          isSeparator: true,
+          label: '',
+          icon: '',
+          enabled: false,
+          hoverDestructive: false,
+        ),
+        TrayMenuItemData(
+          id: DesktopTrayAction.quit.index,
+          isSeparator: false,
+          label: 'Quit Moodiary',
+          icon: 'quit',
+          enabled: true,
+          hoverDestructive: true,
+        ),
+      ]);
+      expect(
+        items.where((item) => item.hoverDestructive).map((item) => item.id),
+        [DesktopTrayAction.quit.index],
+      );
+    });
+  });
+
+  group('DesktopTrayMenuPresenter', () {
+    test('dispatches selected action and returns null on dismissal', () async {
+      final host = _FakeTrayMenuHost();
+      var currentTheme = buildMuiTheme(brightness: Brightness.light);
+      final presenter = DesktopTrayMenuPresenter(
+        host: host,
+        resolvePalette: () => trayMenuPaletteFromTheme(currentTheme),
+      );
+      final entries = buildDesktopTrayMenu(
+        _state(syncReady: true, appLockEnabled: true),
+      );
+
+      final first = presenter.show(entries);
+      expect(host.shows, hasLength(1));
+      expect(host.shows.last.palette, trayMenuPaletteFromTheme(currentTheme));
+      host.pending.last.complete(DesktopTrayAction.settings.index);
+      expect(await first, DesktopTrayAction.settings);
+
+      currentTheme = buildMuiTheme(brightness: Brightness.dark);
+      final second = presenter.show(entries);
+      expect(host.shows, hasLength(2));
+      expect(host.shows.last.palette, trayMenuPaletteFromTheme(currentTheme));
+      host.pending.last.complete(null);
+      expect(await second, isNull);
+    });
+
+    test('ignores disabled item selections and invalid ids', () async {
+      final host = _FakeTrayMenuHost();
+      final presenter = DesktopTrayMenuPresenter(
+        host: host,
+        resolvePalette: () => trayMenuPaletteFromTheme(
+          buildMuiTheme(brightness: Brightness.light),
+        ),
+      );
+      final entries = buildDesktopTrayMenu(
+        _state(locked: true, syncReady: true, appLockEnabled: true),
+      );
+
+      final disabledPick = presenter.show(entries);
+      host.pending.last.complete(DesktopTrayAction.settings.index);
+      expect(await disabledPick, isNull);
+
+      final outOfRangePick = presenter.show(entries);
+      host.pending.last.complete(999);
+      expect(await outOfRangePick, isNull);
+
+      final quitPick = presenter.show(entries);
+      host.pending.last.complete(DesktopTrayAction.quit.index);
+      expect(await quitPick, DesktopTrayAction.quit);
+    });
+
+    test(
+      'supersedes prior pending menu on re-entrant show and on hide',
+      () async {
+        final host = _FakeTrayMenuHost();
+        final presenter = DesktopTrayMenuPresenter(
+          host: host,
+          resolvePalette: () => trayMenuPaletteFromTheme(
+            buildMuiTheme(brightness: Brightness.light),
+          ),
+        );
+        final entries = buildDesktopTrayMenu(_state());
+
+        final first = presenter.show(entries);
+        final second = presenter.show(entries);
+        host.pending[0].complete(DesktopTrayAction.showWindow.index);
+        host.pending[1].complete(DesktopTrayAction.newDiary.index);
+        expect(await first, isNull);
+        expect(await second, DesktopTrayAction.newDiary);
+
+        final third = presenter.show(entries);
+        await presenter.hide();
+        expect(host.hideCalls, 1);
+        expect(await third, isNull);
+      },
+    );
   });
 
   group('DesktopTrayController Mode 1 lifecycle', () {

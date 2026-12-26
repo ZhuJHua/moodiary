@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "tray_menu.h"
 #include "win32_window.h"
 #include "window_bridge.h"
 
@@ -33,6 +34,7 @@ class FlutterWindow : public Win32Window {
   flutter::DartProject project_;
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   WindowBridge window_bridge_;
+  TrayMenu tray_menu_;
   UINT reveal_message_ = 0;
   bool has_been_presented_ = false;
 };

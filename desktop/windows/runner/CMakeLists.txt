@@ -10,6 +10,8 @@ add_executable(${BINARY_NAME} WIN32
   "file_drop_target.cpp"
   "flutter_window.cpp"
   "main.cpp"
+  "tray_menu.cpp"
+  "tray_menu.g.cpp"
   "utils.cpp"
   "win32_window.cpp"
   "window_bridge.cpp"
@@ -37,6 +39,8 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE
+  "d2d1.lib"
+  "dwrite.lib"
   "dwmapi.lib"
   "wtsapi32.lib"
   "ole32.lib"
