@@ -70,6 +70,27 @@ struct InFlightRequest {
   IAsyncOperation<Geoposition> op{nullptr};
 };
 
+struct InFlightPermissionRequest {
+  std::mutex mutex;
+  std::condition_variable cv;
+  bool done = false;
+  bool cancelled = false;
+  std::atomic<bool> replied{false};
+  IAsyncOperation<GeolocationAccessStatus> op{nullptr};
+};
+
+LocationAuthorization MapAccessStatus(GeolocationAccessStatus access) {
+  switch (access) {
+    case GeolocationAccessStatus::Allowed:
+      return LocationAuthorization::kGranted;
+    case GeolocationAccessStatus::Denied:
+      return LocationAuthorization::kDeniedForever;
+    case GeolocationAccessStatus::Unspecified:
+    default:
+      return LocationAuthorization::kDenied;
+  }
+}
+
 }  // namespace
 
 struct LocationWin::SharedState {
@@ -79,6 +100,12 @@ struct LocationWin::SharedState {
   std::mutex ops_mutex;
   bool shutdown = false;
   std::vector<std::weak_ptr<InFlightRequest>> active_ops;
+  std::vector<std::weak_ptr<InFlightPermissionRequest>> active_perm_ops;
+
+  bool IsShutdown() {
+    std::lock_guard<std::mutex> lock(ops_mutex);
+    return shutdown;
+  }
 
   void StoreFix(double lat, double lon, int64_t age_ms) {
     std::lock_guard<std::mutex> lock(cache_mutex);
@@ -114,8 +141,24 @@ struct LocationWin::SharedState {
     return true;
   }
 
+  bool RegisterPermOp(const std::shared_ptr<InFlightPermissionRequest>& req) {
+    std::lock_guard<std::mutex> lock(ops_mutex);
+    if (shutdown) {
+      return false;
+    }
+    active_perm_ops.erase(
+        std::remove_if(active_perm_ops.begin(), active_perm_ops.end(),
+                       [](const std::weak_ptr<InFlightPermissionRequest>& w) {
+                         return w.expired();
+                       }),
+        active_perm_ops.end());
+    active_perm_ops.push_back(req);
+    return true;
+  }
+
   void Shutdown() {
     std::vector<std::shared_ptr<InFlightRequest>> to_cancel;
+    std::vector<std::shared_ptr<InFlightPermissionRequest>> perm_to_cancel;
     {
       std::lock_guard<std::mutex> lock(ops_mutex);
       shutdown = true;
@@ -125,6 +168,12 @@ struct LocationWin::SharedState {
         }
       }
       active_ops.clear();
+      for (const auto& weak : active_perm_ops) {
+        if (auto req = weak.lock()) {
+          perm_to_cancel.push_back(std::move(req));
+        }
+      }
+      active_perm_ops.clear();
     }
     for (const auto& req : to_cancel) {
       IAsyncOperation<Geoposition> op{nullptr};
@@ -132,6 +181,22 @@ struct LocationWin::SharedState {
         std::lock_guard<std::mutex> lock(req->mutex);
         req->cancelled = true;
         op = req->op;
+      }
+      if (op != nullptr) {
+        try {
+          op.Cancel();
+        } catch (...) {
+        }
+      }
+      req->cv.notify_all();
+    }
+    for (const auto& req : perm_to_cancel) {
+      IAsyncOperation<GeolocationAccessStatus> op{nullptr};
+      {
+        std::lock_guard<std::mutex> lock(req->mutex);
+        req->cancelled = true;
+        op = req->op;
+        req->op = nullptr;
       }
       if (op != nullptr) {
         try {
@@ -152,71 +217,108 @@ LocationWin::~LocationWin() { state_->Shutdown(); }
 
 void LocationWin::RequestPermission(
     std::function<void(ErrorOr<LocationAuthorization> reply)> result) {
+  auto req = std::make_shared<InFlightPermissionRequest>();
+  if (!state_->RegisterPermOp(req)) {
+    result(LocationAuthorization::kDenied);
+    return;
+  }
+
+  // Must initiate RequestAccessAsync() on the UI thread so Windows can
+  // display the location consent prompt when required.
+  IAsyncOperation<GeolocationAccessStatus> op{nullptr};
+  try {
+    op = Geolocator::RequestAccessAsync();
+  } catch (...) {
+    result(LocationAuthorization::kDenied);
+    return;
+  }
+
+  {
+    std::lock_guard<std::mutex> lock(req->mutex);
+    if (req->cancelled) {
+      try {
+        op.Cancel();
+      } catch (...) {
+      }
+      return;
+    }
+    req->op = op;
+  }
+
+  auto shared_result =
+      std::make_shared<std::function<void(ErrorOr<LocationAuthorization>)>>(
+          std::move(result));
   std::weak_ptr<UiThreadDispatcher> weak_dispatcher = dispatcher_;
   std::shared_ptr<SharedState> state = state_;
 
-  std::thread([state, weak_dispatcher, result = std::move(result)]() mutable {
-    ScopedWinRtMta winrt_scope;
-    LocationAuthorization auth = LocationAuthorization::kDenied;
-    try {
-      auto op = Geolocator::RequestAccessAsync();
-      struct PermWait {
-        std::mutex mutex;
-        std::condition_variable cv;
-        bool done = false;
-        AsyncStatus status = AsyncStatus::Started;
-      };
-      auto wait = std::make_shared<PermWait>();
-      op.Completed([wait](const IAsyncOperation<GeolocationAccessStatus>&,
-                          AsyncStatus status) {
-        {
-          std::lock_guard<std::mutex> lock(wait->mutex);
-          wait->status = status;
-          wait->done = true;
+  auto finish = [req, state, weak_dispatcher,
+                 shared_result](LocationAuthorization auth) {
+    if (req->replied.exchange(true)) {
+      return;
+    }
+    if (auto disp = weak_dispatcher.lock()) {
+      disp->Post([state, shared_result, auth]() {
+        if (!state->IsShutdown() && *shared_result) {
+          auto callback = std::move(*shared_result);
+          callback(auth);
         }
-        wait->cv.notify_one();
       });
+    }
+  };
 
-      bool completed_ok = false;
-      bool timed_out = false;
-      {
-        std::unique_lock<std::mutex> lock(wait->mutex);
-        wait->cv.wait_for(lock, std::chrono::seconds(30),
-                          [&] { return wait->done; });
-        completed_ok = wait->done && wait->status == AsyncStatus::Completed;
-        timed_out = !wait->done;
-      }
-
-      if (completed_ok) {
-        switch (op.GetResults()) {
-          case GeolocationAccessStatus::Allowed:
-            auth = LocationAuthorization::kGranted;
-            break;
-          case GeolocationAccessStatus::Denied:
-            auth = LocationAuthorization::kDeniedForever;
-            break;
-          case GeolocationAccessStatus::Unspecified:
-          default:
-            auth = LocationAuthorization::kDenied;
-            break;
-        }
-      } else if (timed_out) {
+  try {
+    op.Completed([req, finish](
+                     const IAsyncOperation<GeolocationAccessStatus>& async_op,
+                     AsyncStatus status) {
+      LocationAuthorization auth = LocationAuthorization::kDenied;
+      if (status == AsyncStatus::Completed) {
         try {
-          op.Cancel();
+          auth = MapAccessStatus(async_op.GetResults());
+        } catch (...) {
+          auth = LocationAuthorization::kDenied;
+        }
+      }
+      {
+        std::lock_guard<std::mutex> lock(req->mutex);
+        req->done = true;
+        req->op = nullptr;
+      }
+      req->cv.notify_all();
+      finish(auth);
+    });
+  } catch (...) {
+    {
+      std::lock_guard<std::mutex> lock(req->mutex);
+      req->done = true;
+      req->op = nullptr;
+    }
+    finish(LocationAuthorization::kDenied);
+    return;
+  }
+
+  // Guard against a stalled OS consent dialog with a 30-second timeout.
+  std::thread([req, finish]() {
+    ScopedWinRtMta winrt_scope;
+    bool timed_out = false;
+    IAsyncOperation<GeolocationAccessStatus> to_cancel{nullptr};
+    {
+      std::unique_lock<std::mutex> lock(req->mutex);
+      req->cv.wait_for(lock, std::chrono::seconds(30),
+                       [&] { return req->done || req->cancelled; });
+      if (!req->done && !req->cancelled) {
+        timed_out = true;
+        to_cancel = req->op;
+        req->op = nullptr;
+      }
+    }
+    if (timed_out) {
+      if (to_cancel != nullptr) {
+        try {
+          to_cancel.Cancel();
         } catch (...) {
         }
       }
-    } catch (...) {
-      auth = LocationAuthorization::kDenied;
-    }
-
-    if (auto disp = weak_dispatcher.lock()) {
-      disp->Post([state, result = std::move(result), auth]() mutable {
-        std::lock_guard<std::mutex> lock(state->ops_mutex);
-        if (!state->shutdown) {
-          result(auth);
-        }
-      });
+      finish(LocationAuthorization::kDenied);
     }
   }).detach();
 }
@@ -240,8 +342,7 @@ void LocationWin::IsServiceEnabled(
 
     if (auto disp = weak_dispatcher.lock()) {
       disp->Post([state, result = std::move(result), enabled]() mutable {
-        std::lock_guard<std::mutex> lock(state->ops_mutex);
-        if (!state->shutdown) {
+        if (!state->IsShutdown()) {
           result(enabled);
         }
       });
@@ -362,8 +463,7 @@ void LocationWin::Current(
     if (auto disp = weak_dispatcher.lock()) {
       disp->Post([state, result = std::move(result),
                   fix = std::move(fix)]() mutable {
-        std::lock_guard<std::mutex> lock(state->ops_mutex);
-        if (!state->shutdown) {
+        if (!state->IsShutdown()) {
           result(std::move(fix));
         }
       });

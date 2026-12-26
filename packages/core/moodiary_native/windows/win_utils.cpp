@@ -191,25 +191,27 @@ ScopedGlobalLock::~ScopedGlobalLock() {
 std::shared_ptr<UiThreadDispatcher> UiThreadDispatcher::Create() {
   auto dispatcher =
       std::shared_ptr<UiThreadDispatcher>(new UiThreadDispatcher());
+  dispatcher->InitWindow();
   return dispatcher;
 }
 
 UiThreadDispatcher::UiThreadDispatcher() : module_(CurrentPluginModule()) {
-  {
-    std::lock_guard<std::mutex> lock(g_class_mutex);
-    if (g_dispatcher_instances == 0) {
-      WNDCLASSEXW wc = {};
-      wc.cbSize = sizeof(wc);
-      wc.lpfnWndProc = &UiThreadDispatcher::WindowProc;
-      wc.hInstance = module_;
-      wc.lpszClassName = kDispatcherClassName;
-      RegisterClassExW(&wc);
-    }
-    ++g_dispatcher_instances;
+  std::lock_guard<std::mutex> lock(g_class_mutex);
+  if (g_dispatcher_instances == 0) {
+    WNDCLASSEXW wc = {};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = &UiThreadDispatcher::WindowProc;
+    wc.hInstance = module_;
+    wc.lpszClassName = kDispatcherClassName;
+    RegisterClassExW(&wc);
   }
+  ++g_dispatcher_instances;
+}
 
+void UiThreadDispatcher::InitWindow() {
+  CreateParam param{weak_from_this()};
   hwnd_ = CreateWindowExW(0, kDispatcherClassName, L"", 0, 0, 0, 0, 0,
-                          HWND_MESSAGE, nullptr, module_, this);
+                          HWND_MESSAGE, nullptr, module_, &param);
   if (hwnd_ != nullptr) {
     alive_ = true;
   }
@@ -248,7 +250,7 @@ void UiThreadDispatcher::Shutdown() {
     dropped.swap(queue_);
   }
   if (target != nullptr) {
-    SetWindowLongPtrW(target, GWLP_USERDATA, 0);
+    // WM_NCDESTROY deletes the GWLP_USERDATA weak_ptr holder synchronously.
     DestroyWindow(target);
   }
 }
@@ -279,19 +281,32 @@ LRESULT CALLBACK UiThreadDispatcher::WindowProc(HWND hwnd, UINT message,
                                                 WPARAM wparam, LPARAM lparam) {
   if (message == WM_NCCREATE) {
     auto* cs = reinterpret_cast<CREATESTRUCTW*>(lparam);
-    if (cs != nullptr) {
+    if (cs != nullptr && cs->lpCreateParams != nullptr) {
+      auto* param = reinterpret_cast<CreateParam*>(cs->lpCreateParams);
+      auto* holder = new std::weak_ptr<UiThreadDispatcher>(param->weak_self);
       SetWindowLongPtrW(hwnd, GWLP_USERDATA,
-                        reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
+                        reinterpret_cast<LONG_PTR>(holder));
     }
     return DefWindowProcW(hwnd, message, wparam, lparam);
   }
   if (message == kDispatchMessage) {
-    auto* self = reinterpret_cast<UiThreadDispatcher*>(
+    auto* holder = reinterpret_cast<std::weak_ptr<UiThreadDispatcher>*>(
         GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-    if (self != nullptr) {
-      self->Drain();
+    if (holder != nullptr) {
+      // Hold a strong reference across Drain() so re-entrant teardown during a
+      // nested modal loop cannot destroy this object while Drain() is active.
+      if (auto self = holder->lock()) {
+        self->Drain();
+      }
     }
     return 0;
+  }
+  if (message == WM_NCDESTROY) {
+    auto* holder = reinterpret_cast<std::weak_ptr<UiThreadDispatcher>*>(
+        GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+    delete holder;
+    return DefWindowProcW(hwnd, message, wparam, lparam);
   }
   return DefWindowProcW(hwnd, message, wparam, lparam);
 }

@@ -123,7 +123,8 @@ class ScopedGlobalLock {
 
 // Marshals callbacks from background / WinRT threads back to the Flutter UI
 // thread via a hidden message-only HWND.
-class UiThreadDispatcher {
+class UiThreadDispatcher
+    : public std::enable_shared_from_this<UiThreadDispatcher> {
  public:
   static std::shared_ptr<UiThreadDispatcher> Create();
   ~UiThreadDispatcher();
@@ -136,7 +137,12 @@ class UiThreadDispatcher {
   bool IsAlive() const;
 
  private:
+  struct CreateParam {
+    std::weak_ptr<UiThreadDispatcher> weak_self;
+  };
+
   UiThreadDispatcher();
+  void InitWindow();
   void Drain();
   static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam,
                                      LPARAM lparam);

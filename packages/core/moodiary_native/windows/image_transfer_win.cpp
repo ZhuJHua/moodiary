@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
 #include <cwctype>
 #include <filesystem>
 #include <optional>
@@ -32,6 +33,45 @@ constexpr DWORD kBiAlphaBitfields = 6u;
 UINT GetPngClipboardFormat() {
   static const UINT format = RegisterClipboardFormatW(L"PNG");
   return format;
+}
+
+UINT GetHtmlClipboardFormat() {
+  static const UINT format = RegisterClipboardFormatW(L"HTML Format");
+  return format;
+}
+
+UINT GetRtfClipboardFormat() {
+  static const UINT format = RegisterClipboardFormatW(L"Rich Text Format");
+  return format;
+}
+
+// Match Darwin's rich-text guard: when HTML or RTF is paired with non-blank
+// plain text (e.g. Word/Excel selections), skip bitmap fallbacks.
+bool ClipboardHasRichTextWithPlainText() {
+  const UINT cf_html = GetHtmlClipboardFormat();
+  const UINT cf_rtf = GetRtfClipboardFormat();
+  const bool has_rich = (cf_html != 0 && IsClipboardFormatAvailable(cf_html)) ||
+                        (cf_rtf != 0 && IsClipboardFormatAvailable(cf_rtf));
+  if (!has_rich || !IsClipboardFormatAvailable(CF_UNICODETEXT)) {
+    return false;
+  }
+  HGLOBAL handle = GetClipboardData(CF_UNICODETEXT);
+  if (handle == nullptr) {
+    return false;
+  }
+  const size_t alloc_size = GlobalSize(handle);
+  ScopedGlobalLock lock(handle);
+  if (!lock || alloc_size < sizeof(wchar_t)) {
+    return false;
+  }
+  const auto* chars = static_cast<const wchar_t*>(lock.data());
+  const size_t len = wcsnlen(chars, alloc_size / sizeof(wchar_t));
+  for (size_t i = 0; i < len; ++i) {
+    if (!std::iswspace(chars[i])) {
+      return true;
+    }
+  }
+  return false;
 }
 
 std::optional<std::string> MimeTypeForExtension(std::wstring_view ext) {
@@ -103,8 +143,9 @@ bool ReadFileExact(const std::wstring& path, size_t max_bytes,
   }
 
   HANDLE file =
-      CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
-                  OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+      CreateFileW(path.c_str(), GENERIC_READ,
+                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                  nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
   if (file == INVALID_HANDLE_VALUE) {
     return false;
   }
@@ -536,9 +577,8 @@ void ImageTransferWin::ReadClipboardImages(
         }
       }
     }
-    clipboard.Close();
-
     if (!file_paths.empty()) {
+      clipboard.Close();
       std::weak_ptr<UiThreadDispatcher> weak_dispatcher = dispatcher_;
       std::shared_ptr<Anchor> anchor = anchor_;
       std::thread([paths = std::move(file_paths), limit, weak_dispatcher,
@@ -577,6 +617,12 @@ void ImageTransferWin::ReadClipboardImages(
       }).detach();
       return;
     }
+  }
+
+  if (ClipboardHasRichTextWithPlainText()) {
+    clipboard.Close();
+    result(flutter::EncodableList{});
+    return;
   }
 
   // 2. Check registered "PNG" clipboard format.
