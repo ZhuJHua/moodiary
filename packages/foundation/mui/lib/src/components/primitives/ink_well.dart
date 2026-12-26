@@ -679,6 +679,12 @@ class _InkPainter extends CustomPainter {
       direction != old.direction;
 }
 
+typedef _FocusRingSnapshot = ({
+  Size size,
+  _RingPainter painter,
+  ScrollPosition? scrollPosition,
+});
+
 class _FocusRing extends StatefulWidget {
   const _FocusRing({required this.painter});
   final _RingPainter painter;
@@ -687,54 +693,155 @@ class _FocusRing extends StatefulWidget {
   State<_FocusRing> createState() => _FocusRingState();
 }
 
+// Drawn in a purely visual OverlayEntry (not OverlayPortal) so focus rings
+// never allocate SemanticsNodes or collide with enclosing MTooltip portals.
 class _FocusRingState extends State<_FocusRing> {
-  final _controller = OverlayPortalController()..show();
   final _link = LayerLink();
+  final _snapshot = ValueNotifier<_FocusRingSnapshot?>(null);
+  OverlayState? _overlay;
+  OverlayEntry? _entry;
+  _FocusRingSnapshot? _pending;
+  bool _syncScheduled = false;
+  bool _active = true;
+
+  bool _sameSnapshot(_FocusRingSnapshot? a, _FocusRingSnapshot? b) =>
+      a != null &&
+      b != null &&
+      a.size == b.size &&
+      identical(a.scrollPosition, b.scrollPosition) &&
+      !a.painter.shouldRepaint(b.painter);
+
+  void _removeEntry() {
+    final entry = _entry;
+    _entry = null;
+    if (entry != null) {
+      entry.remove();
+      entry.dispose();
+    }
+  }
+
+  void _scheduleSync() {
+    if (_syncScheduled) return;
+    _syncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncScheduled = false;
+      if (!mounted || !_active) return;
+      final overlay = Overlay.maybeOf(context);
+      if (!identical(overlay, _overlay)) {
+        _removeEntry();
+        _overlay = overlay;
+      }
+      if (overlay == null || !overlay.mounted) {
+        _removeEntry();
+        return;
+      }
+      final pending = _pending;
+      if (pending == null) return;
+      if (!_sameSnapshot(_snapshot.value, pending)) {
+        _snapshot.value = pending;
+      }
+      if (_entry == null) {
+        final entry = OverlayEntry(builder: _buildOverlay);
+        _entry = entry;
+        overlay.insert(entry);
+      }
+    });
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _active = true;
+    if (_pending != null) _scheduleSync();
+  }
+
+  @override
+  void deactivate() {
+    _active = false;
+    _removeEntry();
+    super.deactivate();
+  }
+
+  @override
+  void dispose() {
+    _active = false;
+    _removeEntry();
+    _snapshot.dispose();
+    super.dispose();
+  }
+
+  RenderObject? get _targetRenderObject =>
+      _active && mounted ? context.findRenderObject() : null;
+
+  Widget _buildOverlay(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _snapshot,
+    builder: (_, data, _) {
+      if (data == null || !mounted || !_active) {
+        return const SizedBox.shrink();
+      }
+      final padding = data.painter.gap + data.painter.width;
+      Widget ring = CustomPaint(painter: data.painter);
+      if (data.scrollPosition case final position?) {
+        ring = ClipRect(
+          clipper: _ViewportClipper(this, padding, position),
+          child: ring,
+        );
+      }
+      return Positioned(
+        left: 0,
+        top: 0,
+        width: data.size.width + 2 * padding,
+        height: data.size.height + 2 * padding,
+        child: ExcludeSemantics(
+          child: IgnorePointer(
+            child: CompositedTransformFollower(
+              link: _link,
+              offset: Offset(-padding, -padding),
+              showWhenUnlinked: false,
+              child: ring,
+            ),
+          ),
+        ),
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
     final padding = widget.painter.gap + widget.painter.width;
-    if (Overlay.maybeOf(context) == null) {
+    final overlay = Overlay.maybeOf(context);
+    if (!identical(overlay, _overlay)) {
+      _removeEntry();
+      _overlay = overlay;
+    }
+    if (overlay == null) {
+      _pending = null;
       return Positioned(
         left: -padding,
         right: -padding,
         top: -padding,
         bottom: -padding,
-        child: IgnorePointer(child: CustomPaint(painter: widget.painter)),
+        child: ExcludeSemantics(
+          child: IgnorePointer(child: CustomPaint(painter: widget.painter)),
+        ),
       );
     }
+    final scrollPosition = Scrollable.maybeOf(context)?.position;
     return Positioned.fill(
       child: LayoutBuilder(
-        builder: (context, constraints) {
-          final size = constraints.biggest;
-          final scrollable = Scrollable.maybeOf(context);
-          Widget ring = CustomPaint(painter: widget.painter);
-          if (scrollable != null) {
-            ring = ClipRect(
-              clipper: _ViewportClipper(context, padding, scrollable.position),
-              child: ring,
-            );
+        builder: (_, constraints) {
+          final next = (
+            size: constraints.biggest,
+            painter: widget.painter,
+            scrollPosition: scrollPosition,
+          );
+          if (_entry == null || !_sameSnapshot(_pending, next)) {
+            _pending = next;
+            _scheduleSync();
           }
-          return OverlayPortal(
-            controller: _controller,
-            overlayChildBuilder: (_) => Positioned(
-              left: 0,
-              top: 0,
-              width: size.width + 2 * padding,
-              height: size.height + 2 * padding,
-              child: IgnorePointer(
-                child: CompositedTransformFollower(
-                  link: _link,
-                  offset: Offset(-padding, -padding),
-                  showWhenUnlinked: false,
-                  child: ring,
-                ),
-              ),
-            ),
-            child: CompositedTransformTarget(
-              link: _link,
-              child: const SizedBox.expand(),
-            ),
+          return CompositedTransformTarget(
+            link: _link,
+            child: const SizedBox.expand(),
           );
         },
       ),
@@ -746,14 +853,13 @@ class _ViewportClipper extends CustomClipper<Rect> {
   _ViewportClipper(this.target, this.padding, this.position)
     : super(reclip: position);
 
-  final BuildContext target;
+  final _FocusRingState target;
   final double padding;
   final ScrollPosition position;
 
   @override
   Rect getClip(Size size) {
-    if (!target.mounted) return Rect.zero;
-    final box = target.findRenderObject();
+    final box = target._targetRenderObject;
     if (box == null || !box.attached) return Rect.zero;
     final viewport = RenderAbstractViewport.maybeOf(box);
     if (viewport == null || !viewport.attached) return Offset.zero & size;

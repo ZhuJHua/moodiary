@@ -33,12 +33,18 @@ class MAttachedPopover extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MPointerFocus(
     enabled: false,
-    child: OverlayPortal.overlayChildLayoutBuilder(
-      controller: controller,
-      overlayChildBuilder: _panel,
-      child: TapRegion(
-        groupId: (MAttachedPopover, controller),
-        child: TextFieldTapRegion(groupId: groupId ?? controller, child: child),
+    child: Semantics(
+      container: true,
+      child: OverlayPortal.overlayChildLayoutBuilder(
+        controller: controller,
+        overlayChildBuilder: _panel,
+        child: TapRegion(
+          groupId: (MAttachedPopover, controller),
+          child: TextFieldTapRegion(
+            groupId: groupId ?? controller,
+            child: child,
+          ),
+        ),
       ),
     ),
   );

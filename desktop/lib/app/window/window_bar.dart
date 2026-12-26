@@ -288,10 +288,15 @@ class _WindowFrameState extends State<WindowFrame>
             ),
           ),
           Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: widget.child,
+            // Isolate route ModalBarrier BlockSemantics from the window bar above.
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: widget.child,
+              ),
             ),
           ),
         ],

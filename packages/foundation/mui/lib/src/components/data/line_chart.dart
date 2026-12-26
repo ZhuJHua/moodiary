@@ -70,94 +70,95 @@ class MLineChart extends StatelessWidget {
         height: height,
         borderRadius: .circular(12),
       ),
-      child: Semantics(
-        label: semanticsLabel,
-        excludeSemantics: true,
-        child: SizedBox(
-          height: height,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final left = yLabelBuilder == null ? 10.0 : 28.0;
-              final plot = Rect.fromLTRB(
-                left + 7,
-                yLabelBuilder == null ? 7 : 10,
-                constraints.maxWidth - 10,
-                height - 30,
-              );
-              final ticks = _ticks(plot.height);
-              double x(int index) => values.length <= 1
-                  ? plot.center.dx
-                  : plot.left + plot.width * index / (values.length - 1);
-              double y(double value) =>
-                  plot.bottom -
-                  plot.height * ((value - yMin) / (yMax - yMin)).clamp(0, 1);
-              final chart = Stack(
-                children: [
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _LinePainter(
-                        values: values,
-                        connectGaps: connectGaps,
-                        yMin: yMin,
-                        yMax: yMax,
-                        baseline: baseline,
-                        plot: plot,
-                        ticks: ticks,
-                        grid: colors.divider,
-                        line: colors.textMuted,
-                        ring: ringColor ?? colors.fillSubtle,
-                        pointColors: [
-                          for (var i = 0; i < values.length; i++)
-                            values[i] == null
-                                ? colors.border
-                                : pointColor(i, values[i]!),
-                        ],
-                      ),
+      child: SizedBox(
+        height: height,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final left = yLabelBuilder == null ? 10.0 : 28.0;
+            final plot = Rect.fromLTRB(
+              left + 7,
+              yLabelBuilder == null ? 7 : 10,
+              constraints.maxWidth - 10,
+              height - 30,
+            );
+            final ticks = _ticks(plot.height);
+            double x(int index) => values.length <= 1
+                ? plot.center.dx
+                : plot.left + plot.width * index / (values.length - 1);
+            double y(double value) =>
+                plot.bottom -
+                plot.height * ((value - yMin) / (yMax - yMin)).clamp(0, 1);
+            final chart = Stack(
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _LinePainter(
+                      values: values,
+                      connectGaps: connectGaps,
+                      yMin: yMin,
+                      yMax: yMax,
+                      baseline: baseline,
+                      plot: plot,
+                      ticks: ticks,
+                      grid: colors.divider,
+                      line: colors.textMuted,
+                      ring: ringColor ?? colors.fillSubtle,
+                      pointColors: [
+                        for (var i = 0; i < values.length; i++)
+                          values[i] == null
+                              ? colors.border
+                              : pointColor(i, values[i]!),
+                      ],
                     ),
                   ),
-                  if (yLabelBuilder != null)
-                    for (final tick in ticks)
-                      Positioned(
-                        left: 0,
-                        top: y(tick.toDouble()) - 10,
-                        width: left,
-                        height: 20,
-                        child: Center(child: yLabelBuilder!(tick)),
+                ),
+                if (yLabelBuilder != null)
+                  for (final tick in ticks)
+                    Positioned(
+                      left: 0,
+                      top: y(tick.toDouble()) - 10,
+                      width: left,
+                      height: 20,
+                      child: Center(child: yLabelBuilder!(tick)),
+                    ),
+                for (final (index, label) in xLabels)
+                  if (index >= 0 && index < values.length)
+                    Positioned(
+                      left: (x(index) - 18).clamp(
+                        0.0,
+                        math.max(0.0, constraints.maxWidth - 36),
                       ),
-                  for (final (index, label) in xLabels)
-                    if (index >= 0 && index < values.length)
-                      Positioned(
-                        left: (x(index) - 18).clamp(
-                          0.0,
-                          math.max(0.0, constraints.maxWidth - 36),
-                        ),
-                        bottom: 0,
-                        width: 36,
-                        height: 22,
-                        child: Center(
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            style:
-                                context.theme.typography.labelSmall.textMuted,
-                          ),
+                      bottom: 0,
+                      width: 36,
+                      height: 22,
+                      child: Center(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          style: context.theme.typography.labelSmall.textMuted,
                         ),
                       ),
-                ],
-              );
-              if (tooltipBuilder == null || plot.isEmpty || values.isEmpty) {
-                return chart;
-              }
-              return _ChartInspector(
-                plot: plot,
-                values: values,
-                point: (index) => Offset(x(index), y(values[index]!)),
-                builder: tooltipBuilder!,
-                onSelected: onPointSelected,
+                    ),
+              ],
+            );
+            if (tooltipBuilder == null || plot.isEmpty || values.isEmpty) {
+              return Semantics(
+                container: true,
+                label: semanticsLabel,
+                excludeSemantics: true,
                 child: chart,
               );
-            },
-          ),
+            }
+            return _ChartInspector(
+              semanticsLabel: semanticsLabel,
+              plot: plot,
+              values: values,
+              point: (index) => Offset(x(index), y(values[index]!)),
+              builder: tooltipBuilder!,
+              onSelected: onPointSelected,
+              child: chart,
+            );
+          },
         ),
       ),
     );
@@ -264,6 +265,7 @@ class _LinePainter extends CustomPainter {
 
 class _ChartInspector extends StatefulWidget {
   const _ChartInspector({
+    required this.semanticsLabel,
     required this.plot,
     required this.values,
     required this.point,
@@ -272,6 +274,7 @@ class _ChartInspector extends StatefulWidget {
     required this.child,
   });
 
+  final String semanticsLabel;
   final Rect plot;
   final List<double?> values;
   final Offset Function(int) point;
@@ -327,84 +330,91 @@ class _ChartInspectorState extends State<_ChartInspector> {
   }
 
   @override
-  Widget build(BuildContext context) => Focus(
-    onFocusChange: (focused) {
-      if (!focused) {
-        _show(null);
-      } else if (_index == null) {
-        _step(1);
-      }
-    },
-    onKeyEvent: (_, event) {
-      if (event is KeyUpEvent) return KeyEventResult.ignored;
-      switch (event.logicalKey) {
-        case LogicalKeyboardKey.arrowLeft:
-          _step(-1);
-        case LogicalKeyboardKey.arrowRight:
-          _step(1);
-        case LogicalKeyboardKey.enter
-            when _index != null && widget.onSelected != null:
-          if (event is KeyDownEvent) widget.onSelected!(_index!);
-        case LogicalKeyboardKey.escape when _index != null:
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    child: Focus(
+      onFocusChange: (focused) {
+        if (!focused) {
           _show(null);
-        default:
-          return KeyEventResult.ignored;
-      }
-      return KeyEventResult.handled;
-    },
-    child: MouseRegion(
-      onEnter: (event) => _show(_sample(event.localPosition)),
-      onHover: (event) => _show(_sample(event.localPosition)),
-      onExit: (_) => _show(null),
-      child: OverlayPortal.overlayChildLayoutBuilder(
-        controller: _portal,
-        overlayChildBuilder: (context, info) {
-          final index = _index!;
-          final point = MatrixUtils.transformPoint(
-            info.childPaintTransform,
-            widget.point(index),
-          );
-          return IgnorePointer(
-            child: CustomSingleChildLayout(
-              delegate: _PointPlacement(point),
-              child: MSurface.floating(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 9,
+        } else if (_index == null) {
+          _step(1);
+        }
+      },
+      onKeyEvent: (_, event) {
+        if (event is KeyUpEvent) return KeyEventResult.ignored;
+        switch (event.logicalKey) {
+          case LogicalKeyboardKey.arrowLeft:
+            _step(-1);
+          case LogicalKeyboardKey.arrowRight:
+            _step(1);
+          case LogicalKeyboardKey.enter
+              when _index != null && widget.onSelected != null:
+            if (event is KeyDownEvent) widget.onSelected!(_index!);
+          case LogicalKeyboardKey.escape when _index != null:
+            _show(null);
+          default:
+            return KeyEventResult.ignored;
+        }
+        return KeyEventResult.handled;
+      },
+      child: MouseRegion(
+        onEnter: (event) => _show(_sample(event.localPosition)),
+        onHover: (event) => _show(_sample(event.localPosition)),
+        onExit: (_) => _show(null),
+        child: OverlayPortal.overlayChildLayoutBuilder(
+          controller: _portal,
+          overlayChildBuilder: (context, info) {
+            final index = _index!;
+            final point = MatrixUtils.transformPoint(
+              info.childPaintTransform,
+              widget.point(index),
+            );
+            return IgnorePointer(
+              child: CustomSingleChildLayout(
+                delegate: _PointPlacement(point),
+                child: MSurface.floating(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 9,
+                  ),
+                  child: widget.builder(index, widget.values[index]!),
                 ),
-                child: widget.builder(index, widget.values[index]!),
               ),
-            ),
-          );
-        },
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            widget.child,
-            if (widget.onSelected case final select?)
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (event) {
-                    if (_sample(event.localPosition) case final index?) {
-                      select(index);
-                    }
-                  },
-                ),
-              ),
-            if (_index case final i?)
-              Positioned.fromRect(
-                rect: Rect.fromCircle(center: widget.point(i), radius: 9),
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: .circle,
-                      border: Border.all(color: context.theme.colors.text),
+            );
+          },
+          child: Semantics(
+            label: widget.semanticsLabel,
+            excludeSemantics: true,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                widget.child,
+                if (widget.onSelected case final select?)
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: (event) {
+                        if (_sample(event.localPosition) case final index?) {
+                          select(index);
+                        }
+                      },
                     ),
                   ),
-                ),
-              ),
-          ],
+                if (_index case final i?)
+                  Positioned.fromRect(
+                    rect: Rect.fromCircle(center: widget.point(i), radius: 9),
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: .circle,
+                          border: Border.all(color: context.theme.colors.text),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     ),

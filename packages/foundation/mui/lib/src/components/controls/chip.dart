@@ -155,13 +155,13 @@ class MChip extends StatelessWidget {
           top: 0,
           bottom: 0,
           width: height,
-          child: Semantics(
-            container: true,
-            button: true,
-            label: removeLabel,
-            child: MTooltip(
-              message: removeLabel,
-              excludeFromSemantics: true,
+          child: MTooltip(
+            message: removeLabel,
+            excludeFromSemantics: true,
+            child: Semantics(
+              container: removeLabel.isEmpty,
+              button: true,
+              label: removeLabel,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 excludeFromSemantics: true,

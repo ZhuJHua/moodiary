@@ -456,7 +456,7 @@ class _ActionButtonState extends State<_ActionButton>
     final tooltip = action.tooltip;
     final animate =
         onPressed != null && !MediaQuery.disableAnimationsOf(context);
-    Widget button = Listener(
+    final button = Listener(
       onPointerDown: animate ? (_) => _press() : null,
       onPointerUp: animate ? (_) => _release() : null,
       onPointerCancel: animate ? (_) => _release() : null,
@@ -485,19 +485,21 @@ class _ActionButtonState extends State<_ActionButton>
         ),
       ),
     );
-    if (tooltip != null) {
-      button = MTooltip(
-        message: tooltip,
-        excludeFromSemantics: true,
-        child: button,
-      );
-    }
-    return Semantics(
-      container: true,
+    final hasTooltip = tooltip != null && tooltip.isNotEmpty;
+    Widget result = Semantics(
+      container: !hasTooltip,
       button: true,
       enabled: onPressed != null,
       label: tooltip,
       child: button,
     );
+    if (hasTooltip) {
+      result = MTooltip(
+        message: tooltip,
+        excludeFromSemantics: true,
+        child: result,
+      );
+    }
+    return result;
   }
 }
