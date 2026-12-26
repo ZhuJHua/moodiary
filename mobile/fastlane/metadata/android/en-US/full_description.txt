@@ -8,7 +8,6 @@ Capture
 AI assistant
 · Connect your own model provider and keep your own keys
 · Ask your diary questions, with tool calling and long-term memory
-· Local semantic search that works offline once the model is downloaded
 
 Sync and export
 · WebDAV, S3 and local network transfer, with end-to-end encryption

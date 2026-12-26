@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:moodiary_data/moodiary_data.dart';
+import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -14,6 +16,10 @@ abstract class DiarySearchState with _$DiarySearchState {
   const factory DiarySearchState({
     @Default([]) List<DiarySearchHit> results,
     @Default(0) int totalCount,
+
+    /// Found by meaning only, best first. [relatedHits] follows [sort].
+    @Default([]) List<DiarySearchHit> related,
+    @Default(false) bool findingRelated,
     @Default(false) bool isSearching,
     @Default(false) bool isLoadingMore,
     Duration? elapsed,
@@ -31,6 +37,12 @@ abstract class DiarySearchState with _$DiarySearchState {
   const DiarySearchState._();
 
   bool get hasMore => results.length < totalCount;
+
+  List<DiarySearchHit> get relatedHits => switch (sort) {
+    .relevance => related,
+    .timeDesc => related.sorted((a, b) => b.diary.time.compareTo(a.diary.time)),
+    .timeAsc => related.sorted((a, b) => a.diary.time.compareTo(b.diary.time)),
+  };
   bool get hasSearch =>
       query.isNotEmpty ||
       tagName != null ||
@@ -45,9 +57,47 @@ class DiarySearchController extends _$DiarySearchController {
   late DiaryRepository _repository;
 
   int _seq = 0;
+  RelatedRun? _run;
+  DiarySearchQuery? _request;
+
+  void _stopRelated() {
+    _run?.cancel();
+    _run = null;
+  }
+
+  Future<void> _findRelated() async {
+    _stopRelated();
+    final request = _request;
+    final semantic = ref.read(semanticSearchProvider);
+    if (request == null ||
+        request.text.isEmpty ||
+        semantic == null ||
+        !ref.read(kvValueProvider(MoodiaryKVs.showSemanticResults))) {
+      state = state.copyWith(related: [], findingRelated: false);
+      return;
+    }
+    state = state.copyWith(related: [], findingRelated: true);
+    final run = _run = semantic.related(request);
+    var hits = const <DiarySearchHit>[];
+    try {
+      hits = await run.result;
+    } catch (e, s) {
+      logger.e('Related search failed', error: e, stackTrace: s);
+    }
+    if (_run != run) return;
+    _run = null;
+    state = state.copyWith(related: hits, findingRelated: false);
+  }
 
   @override
   DiarySearchState build() {
+    ref.onDispose(_stopRelated);
+    void restart() => unawaited(_findRelated());
+    ref.listen(semanticSearchProvider, (_, _) => restart());
+    ref.listen(
+      kvValueProvider(MoodiaryKVs.showSemanticResults),
+      (_, _) => restart(),
+    );
     _repository = ref.watch(diaryRepositoryProvider);
     unawaited(_repository.warmUpSearch());
     return const DiarySearchState();
@@ -55,7 +105,7 @@ class DiarySearchController extends _$DiarySearchController {
 
   Future<void> search(String text) {
     state = state.copyWith(query: text.trim());
-    return _run();
+    return _search();
   }
 
   Future<void> browse({
@@ -69,27 +119,27 @@ class DiarySearchController extends _$DiarySearchController {
       placeId: placeId,
       datePreset: datePreset,
     );
-    return _run();
+    return _search();
   }
 
   Future<void> resetFilters() {
     state = DiarySearchState(query: state.query, sort: state.sort);
-    return _run();
+    return _search();
   }
 
   Future<void> setPlace(String? placeId) {
     state = state.copyWith(placeId: placeId);
-    return _run();
+    return _search();
   }
 
   Future<void> setCategory(String? categoryId) {
     state = state.copyWith(categoryId: categoryId);
-    return _run();
+    return _search();
   }
 
   Future<void> setTag(String? tagName) {
     state = state.copyWith(tagName: tagName);
-    return _run();
+    return _search();
   }
 
   Future<void> setDatePreset(DateRangePreset preset) {
@@ -98,7 +148,7 @@ class DiarySearchController extends _$DiarySearchController {
       customStart: null,
       customEnd: null,
     );
-    return _run();
+    return _search();
   }
 
   Future<void> setCustomRange(DateTime start, DateTime end) {
@@ -107,12 +157,12 @@ class DiarySearchController extends _$DiarySearchController {
       customStart: start,
       customEnd: end,
     );
-    return _run();
+    return _search();
   }
 
   Future<void> setSort(SearchSort sort) {
     state = state.copyWith(sort: sort);
-    return _run();
+    return _search(related: false);
   }
 
   ({DateTime? start, DateTime? end}) _resolveRange() {
@@ -136,12 +186,12 @@ class DiarySearchController extends _$DiarySearchController {
     }
   }
 
-  Future<void> _run() async {
+  Future<void> _search({bool related = true}) async {
     final operationRef = ref;
-    final trimmed = state.query;
+    final seq = ++_seq;
     if (!state.hasSearch) {
-      _seq++;
-      if (!ref.mounted) return;
+      _request = null;
+      unawaited(_findRelated());
       state = state.copyWith(
         results: [],
         totalCount: 0,
@@ -151,31 +201,27 @@ class DiarySearchController extends _$DiarySearchController {
       );
       return;
     }
-    final seq = ++_seq;
     // An in-flight loadMore exits at its seq check without clearing the flag.
     state = state.copyWith(isSearching: true, isLoadingMore: false);
     final stopwatch = Stopwatch()..start();
     final range = _resolveRange();
-    final (total, results) = await (
-      _repository.countSearchDiaries(
-        query: trimmed,
+    final request = _request = DiarySearchQuery(
+      _repository,
+      state.query,
+      DiarySearchFilter(
+        categoryId: state.categoryId,
         tagName: state.tagName,
         placeId: state.placeId,
-        categoryId: state.categoryId,
         start: range.start,
-        end: range.end,
+        endExclusive: range.end,
       ),
-      _repository.searchDiaries(
-        query: trimmed,
-        tagName: state.tagName,
-        placeId: state.placeId,
-        categoryId: state.categoryId,
-        start: range.start,
-        end: range.end,
-        sort: state.sort,
-        limit: _pageSize,
-      ),
-    ).wait;
+    );
+    final keywords = request.keywords(sort: state.sort, limit: _pageSize);
+    if (related) unawaited(_findRelated());
+    final results = await keywords;
+    final total = results.length < _pageSize
+        ? results.length
+        : await request.count();
     stopwatch.stop();
     if (!operationRef.mounted || seq != _seq) return;
     state = state.copyWith(
@@ -191,14 +237,7 @@ class DiarySearchController extends _$DiarySearchController {
     if (state.isSearching || state.isLoadingMore || !state.hasMore) return;
     final seq = _seq;
     state = state.copyWith(isLoadingMore: true);
-    final range = _resolveRange();
-    final next = await _repository.searchDiaries(
-      query: state.query,
-      tagName: state.tagName,
-      placeId: state.placeId,
-      categoryId: state.categoryId,
-      start: range.start,
-      end: range.end,
+    final next = await _request!.keywords(
       sort: state.sort,
       limit: _pageSize,
       offset: state.results.length,
@@ -215,6 +254,8 @@ class DiarySearchController extends _$DiarySearchController {
 
   void clear() {
     _seq++;
+    _stopRelated();
+    _request = null;
     if (!ref.mounted) return;
     state = const DiarySearchState();
   }

@@ -30,10 +30,10 @@ final class StartupContribution {
   /// After the editor gate refresh, before legacy mood scenes are applied.
   final Future<void> Function(Ref ref)? onDataStart;
 
-  /// After upgrade flags are set, before the embedding watcher starts.
+  /// After upgrade flags are set.
   final void Function(Ref ref)? onStartWatchers;
 
-  /// Launch background work after the first frame, before the embedding drain.
+  /// After the first frame.
   final void Function(Ref ref)? onMaintenance;
 
   /// Restore services after background work has been launched.

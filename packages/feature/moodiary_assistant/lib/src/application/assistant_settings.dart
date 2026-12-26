@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/assistant_providers.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -23,10 +24,12 @@ class AssistantSessions extends _$AssistantSessions {
 
 @riverpod
 Future<List<LlmProvider>> configuredProviders(Ref ref) {
-  final repo = ref.watch(llmProviderRepositoryProvider);
-  final events = repo.providerEvents.listen((_) => ref.invalidateSelf());
-  ref.onDispose(events.cancel);
-  return repo.getAllProviders();
+  final backends = ref.watch(assistantBackendsProvider);
+  for (final backend in backends.all) {
+    final events = backend.changes.listen((_) => ref.invalidateSelf());
+    ref.onDispose(events.cancel);
+  }
+  return backends.providers();
 }
 
 @riverpod
@@ -34,15 +37,15 @@ class ProviderList extends _$ProviderList {
   @override
   Future<List<({LlmProvider provider, bool hasKey})>> build() async {
     final repo = ref.watch(llmProviderRepositoryProvider);
-    final providers = await ref.watch(configuredProvidersProvider.future);
+    final events = repo.providerEvents.listen((_) => ref.invalidateSelf());
+    ref.onDispose(events.cancel);
     return [
-      for (final p in providers)
+      for (final p in await repo.getAllProviders())
         (provider: p, hasKey: (await repo.getKey(p.id))?.isNotEmpty ?? false),
     ];
   }
 
-  void setDefault(LlmProvider provider) =>
-      MoodiaryKVs.assistantActiveProviderId.set(provider.id);
+  void setDefault(LlmProvider provider) => setAssistantDefault(provider.id);
 
   Future<void> reorder(int oldIndex, int newIndex) async {
     if (oldIndex == newIndex) return;

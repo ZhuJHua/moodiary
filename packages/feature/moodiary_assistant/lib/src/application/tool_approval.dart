@@ -16,7 +16,7 @@ class ToolApprovalRequest {
   });
 }
 
-// Every pending approval must be settled, or the Rust run hangs forever.
+// Every pending approval must be settled, including on stop and disposal.
 class ToolApprovalGate {
   ToolApprovalGate({this.timeout = const Duration(minutes: 5)});
 
@@ -29,8 +29,8 @@ class ToolApprovalGate {
   Future<bool> request(String callId) {
     final completer = Completer<bool>();
     _pending[callId] = completer;
-    Timer(timeout, () => resolve(callId, false));
-    return completer.future;
+    final timer = Timer(timeout, () => resolve(callId, false));
+    return completer.future.whenComplete(timer.cancel);
   }
 
   void resolve(String callId, bool approved) {

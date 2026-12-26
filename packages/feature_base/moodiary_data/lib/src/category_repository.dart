@@ -69,20 +69,25 @@ class CategoryRepository {
             _db.tombstones,
           )..where((t) => t.key.equals(SyncTombstone.categoryKey(category.id))))
           .go();
+      await _db.enqueueEmbed(categoryId: category.id);
     });
     _events.add(CategoryUpserted(category, fromSync: fromSync));
   }
 
   Future<bool> deleteACategory(String id) async {
-    final rows =
-        await (_db.update(
-          _db.categories,
-        )..where((c) => c.id.equals(id) & c.deleted.equals(0))).writeReturning(
-          CategoriesCompanion(
-            deleted: const Value(1),
-            lastModified: Value(dbTime(DateTime.timestamp())),
-          ),
-        );
+    final rows = await _db.transaction(() async {
+      final updated =
+          await (_db.update(_db.categories)
+                ..where((c) => c.id.equals(id) & c.deleted.equals(0)))
+              .writeReturning(
+                CategoriesCompanion(
+                  deleted: const Value(1),
+                  lastModified: Value(dbTime(DateTime.timestamp())),
+                ),
+              );
+      if (updated.isNotEmpty) await _db.enqueueEmbed(categoryId: id);
+      return updated;
+    });
     if (rows.isEmpty) return false;
     _events.add(CategoryUpserted(_toCategory(rows.single)));
     return true;

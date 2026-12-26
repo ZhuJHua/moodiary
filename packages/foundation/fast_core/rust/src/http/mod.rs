@@ -1,4 +1,5 @@
 pub mod client;
+pub mod download;
 pub mod request;
 pub mod server;
 

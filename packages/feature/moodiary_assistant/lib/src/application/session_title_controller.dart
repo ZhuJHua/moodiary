@@ -1,23 +1,28 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:moodiary_assistant/src/data/assistant.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
-import 'package:moodiary_assistant/src/data/model_resolver.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
 class SessionTitleController {
-  SessionTitleController(this._service, this._resolver);
-  final AssistantService _service;
-  final ModelResolver _resolver;
+  final _active = <StreamIterator<AssistantStreamEvent>>{};
   final Set<String> _inFlight = <String>{};
+
+  void cancel() {
+    for (final stream in _active) {
+      unawaited(stream.cancel());
+    }
+    _active.clear();
+  }
 
   Future<ChatSession?> maybeTitle({
     required ChatSession session,
     required String firstUserText,
+    required AssistantBackend backend,
     required LlmProvider provider,
     required String model,
-    required String apiKey,
+    AssistantChatContext? chat,
     Duration timeout = assistantTitleTimeout,
   }) async {
     if (session.title.isNotEmpty) return null;
@@ -34,10 +39,11 @@ class SessionTitleController {
     try {
       for (var attempt = 0; attempt <= assistantTitleRetries; attempt++) {
         final raw = await _generate(
+          backend: backend,
           provider: provider,
           model: model,
-          apiKey: apiKey,
           framed: framed,
+          chat: chat,
           timeout: timeout,
         );
         final title = raw == null
@@ -56,48 +62,50 @@ class SessionTitleController {
   }
 
   Future<String?> _generate({
+    required AssistantBackend backend,
     required LlmProvider provider,
     required String model,
-    required String apiKey,
     required String framed,
+    required AssistantChatContext? chat,
     required Duration timeout,
   }) async {
-    final route = _resolver.resolve(provider, model);
-    final request = AssistantChatRequest(
-      type: route.protocol,
-      baseUrl: route.baseUrl,
-      apiKey: apiKey,
-      model: route.modelId,
-      systemPrompt: buildTitleSystemPrompt(),
-      maxTokens: assistantTitleMaxOutputTokens,
-      history: [.user(framed)],
-      tools: false,
-    );
-
     final buffer = StringBuffer();
-    final done = Completer<bool>();
-    late final StreamSubscription<AssistantStreamEvent> sub;
-    sub = _service
-        .chat(request)
-        .listen(
-          (event) {
-            if (event case AssistantTextDelta(:final text)) buffer.write(text);
-          },
-          onError: (_) {
-            if (!done.isCompleted) done.complete(false);
-          },
-          onDone: () {
-            if (!done.isCompleted) done.complete(true);
-          },
-        );
-    final deadline = Timer(timeout, () {
-      if (!done.isCompleted) done.complete(false);
-    });
-
-    final ok = await done.future;
-    deadline.cancel();
-    await sub.cancel();
-    return ok ? buffer.toString() : null;
+    final deadline = DateTime.timestamp().add(timeout);
+    final stream = StreamIterator(
+      backend.complete((
+        provider: provider,
+        model: model,
+        systemPrompt: buildTitleSystemPrompt(),
+        history: [.user(framed)],
+        maxTokens: assistantTitleMaxOutputTokens,
+        chat: chat,
+      )),
+    );
+    _active.add(stream);
+    try {
+      while (true) {
+        final remaining = deadline.difference(DateTime.timestamp());
+        if (remaining <= Duration.zero) return null;
+        if (!await stream.moveNext().timeout(remaining)) break;
+        if (stream.current case AssistantTextDelta(:final text)) {
+          buffer.write(text);
+        }
+      }
+      if (!_active.contains(stream)) throw const AssistantCancelledException();
+      return buffer.toString();
+    } on TimeoutException {
+      return null;
+    } on AssistantCancelledException {
+      rethrow;
+    } on AssistantNotConfiguredException {
+      rethrow;
+    } catch (_) {
+      if (!_active.contains(stream)) throw const AssistantCancelledException();
+      return null;
+    } finally {
+      _active.remove(stream);
+      await stream.cancel();
+    }
   }
 }
 

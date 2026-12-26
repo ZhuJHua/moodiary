@@ -180,6 +180,9 @@ class _GlobalModelPickerBodyState extends State<_GlobalModelPickerBody> {
                             ? _currentKey
                             : null,
                         option: option,
+                        custom: group.provider.isPreset
+                            ? null
+                            : group.provider.customModel(option.id),
                         selected:
                             group.provider.id == picker.providerId &&
                             option.id == picker.modelId,

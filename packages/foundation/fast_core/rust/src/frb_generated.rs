@@ -619,6 +619,8 @@ fn wire__crate__api__http__HttpClient_download_file_impl(
     >,
     options: impl CstDecode<crate::api::http::RequestOptions>,
     dest_path: impl CstDecode<String>,
+    size: impl CstDecode<i64>,
+    sha256: impl CstDecode<String>,
     cancel: impl CstDecode<
         RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>,
     >,
@@ -634,6 +636,8 @@ fn wire__crate__api__http__HttpClient_download_file_impl(
             let api_sink = sink.cst_decode();
             let api_options = options.cst_decode();
             let api_dest_path = dest_path.cst_decode();
+            let api_size = size.cst_decode();
+            let api_sha256 = sha256.cst_decode();
             let api_cancel = cancel.cst_decode();
             move |context| async move {
                 transform_result_dco::<_, _, crate::api::http::HttpError>(
@@ -673,6 +677,8 @@ fn wire__crate__api__http__HttpClient_download_file_impl(
                             api_sink,
                             api_options,
                             api_dest_path,
+                            api_size,
+                            api_sha256,
                             &*api_cancel_guard,
                         )
                         .await?;
@@ -1860,6 +1866,8 @@ impl CstDecode<crate::api::http::HttpErrorKind> for i32 {
             4 => crate::api::http::HttpErrorKind::Decode,
             5 => crate::api::http::HttpErrorKind::Status,
             6 => crate::api::http::HttpErrorKind::Unknown,
+            7 => crate::api::http::HttpErrorKind::DiskFull,
+            8 => crate::api::http::HttpErrorKind::HashMismatch,
             _ => unreachable!("Invalid variant for HttpErrorKind: {}", self),
         }
     }
@@ -2116,10 +2124,12 @@ impl SseDecode for crate::api::http::DownloadEvent {
         let mut var_received = <i64>::sse_decode(deserializer);
         let mut var_total = <i64>::sse_decode(deserializer);
         let mut var_done = <bool>::sse_decode(deserializer);
+        let mut var_error = <Option<crate::api::http::HttpError>>::sse_decode(deserializer);
         return crate::api::http::DownloadEvent {
             received: var_received,
             total: var_total,
             done: var_done,
+            error: var_error,
         };
     }
 }
@@ -2206,6 +2216,8 @@ impl SseDecode for crate::api::http::HttpErrorKind {
             4 => crate::api::http::HttpErrorKind::Decode,
             5 => crate::api::http::HttpErrorKind::Status,
             6 => crate::api::http::HttpErrorKind::Unknown,
+            7 => crate::api::http::HttpErrorKind::DiskFull,
+            8 => crate::api::http::HttpErrorKind::HashMismatch,
             _ => unreachable!("Invalid variant for HttpErrorKind: {}", inner),
         };
     }
@@ -2407,6 +2419,17 @@ impl SseDecode for Option<bool> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<bool>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::http::HttpError> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::http::HttpError>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -2806,6 +2829,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::http::DownloadEvent {
             self.received.into_into_dart().into_dart(),
             self.total.into_into_dart().into_dart(),
             self.done.into_into_dart().into_dart(),
+            self.error.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2903,6 +2927,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::http::HttpErrorKind {
             Self::Decode => 4.into_dart(),
             Self::Status => 5.into_dart(),
             Self::Unknown => 6.into_dart(),
+            Self::DiskFull => 7.into_dart(),
+            Self::HashMismatch => 8.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -3429,6 +3455,7 @@ impl SseEncode for crate::api::http::DownloadEvent {
         <i64>::sse_encode(self.received, serializer);
         <i64>::sse_encode(self.total, serializer);
         <bool>::sse_encode(self.done, serializer);
+        <Option<crate::api::http::HttpError>>::sse_encode(self.error, serializer);
     }
 }
 
@@ -3497,6 +3524,8 @@ impl SseEncode for crate::api::http::HttpErrorKind {
                 crate::api::http::HttpErrorKind::Decode => 4,
                 crate::api::http::HttpErrorKind::Status => 5,
                 crate::api::http::HttpErrorKind::Unknown => 6,
+                crate::api::http::HttpErrorKind::DiskFull => 7,
+                crate::api::http::HttpErrorKind::HashMismatch => 8,
                 _ => {
                     unimplemented!("");
                 }
@@ -3674,6 +3703,16 @@ impl SseEncode for Option<bool> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <bool>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::http::HttpError> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::http::HttpError>::sse_encode(value, serializer);
         }
     }
 }
@@ -4126,6 +4165,13 @@ mod io {
             CstDecode::<crate::api::graph_layout::GraphLayoutParams>::cst_decode(*wrap).into()
         }
     }
+    impl CstDecode<crate::api::http::HttpError> for *mut wire_cst_http_error {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::http::HttpError {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::http::HttpError>::cst_decode(*wrap).into()
+        }
+    }
     impl CstDecode<crate::api::http::HttpResponse> for *mut wire_cst_http_response {
         // Codec=Cst (C-struct based), see doc to use other codecs
         fn cst_decode(self) -> crate::api::http::HttpResponse {
@@ -4179,6 +4225,7 @@ mod io {
                 received: self.received.cst_decode(),
                 total: self.total.cst_decode(),
                 done: self.done.cst_decode(),
+                error: self.error.cst_decode(),
             }
         }
     }
@@ -4504,6 +4551,7 @@ mod io {
                 received: Default::default(),
                 total: Default::default(),
                 done: Default::default(),
+                error: core::ptr::null_mut(),
             }
         }
     }
@@ -4837,10 +4885,12 @@ mod io {
         sink: *mut wire_cst_list_prim_u_8_strict,
         options: *mut wire_cst_request_options,
         dest_path: *mut wire_cst_list_prim_u_8_strict,
+        size: i64,
+        sha256: *mut wire_cst_list_prim_u_8_strict,
         cancel: usize,
     ) {
         wire__crate__api__http__HttpClient_download_file_impl(
-            port_, that, sink, options, dest_path, cancel,
+            port_, that, sink, options, dest_path, size, sha256, cancel,
         )
     }
 
@@ -5148,6 +5198,14 @@ mod io {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_fast_core_cst_new_box_autoadd_http_error() -> *mut wire_cst_http_error
+    {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(
+            wire_cst_http_error::new_with_null_ptr(),
+        )
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_fast_core_cst_new_box_autoadd_http_response()
     -> *mut wire_cst_http_response {
         flutter_rust_bridge::for_generated::new_leak_box_ptr(
@@ -5317,6 +5375,7 @@ mod io {
         received: i64,
         total: i64,
         done: bool,
+        error: *mut wire_cst_http_error,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]

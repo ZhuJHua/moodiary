@@ -83,14 +83,6 @@ void main() {
       final definition = moodiaryTools.firstWhere(
         (tool) => tool.name == 'search_diaries',
       );
-      expect(
-        definition.description(ToolSurface.mcp),
-        definition.description(ToolSurface.assistant),
-      );
-      expect(
-        definition.input(ToolSurface.mcp).value,
-        definition.input(ToolSurface.assistant).value,
-      );
       for (final surface in ToolSurface.values) {
         final context = ToolContext(
           tags: tagRepo,
@@ -99,7 +91,7 @@ void main() {
           insights: MoodInsightsRepository(db),
           surface: surface,
         );
-        final properties = definition.input(surface).value['properties'] as Map;
+        final properties = definition.input.value['properties'] as Map;
         final limit =
             ((properties['limit'] as Map)['anyOf'] as List).first as Map;
         expect(limit['default'], 10);

@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:moodiary_assistant/src/application/attached_file.dart';
 import 'package:moodiary_assistant/src/application/conversation_controller.dart';
 import 'package:moodiary_assistant/src/application/model_selection.dart';
 import 'package:moodiary_assistant/src/presentation/widget/provider_logo.dart';
 import 'package:moodiary_assistant/src/presentation/widget/reasoning_label.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -75,10 +77,16 @@ class _ModelChip extends StatelessWidget {
     final provider = this.provider;
     final broken = modelLabel.isEmpty || modelMissing;
 
-    final chip = MInkWell.fade(
+    final chip = MInkWell(
       enabled: onTap != null,
       semanticButton: false,
       onTap: onTap,
+      borderRadius: BorderRadius.circular(
+        MuiRadius.forHeight(_kModelChipMinHeight),
+      ),
+      backgroundColor: MColors.transparent,
+      hoverColor: scheme.fill,
+      pressedColor: scheme.fillHover,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: _kModelChipMinHeight),
         child: Padding(
@@ -93,10 +101,7 @@ class _ModelChip extends StatelessWidget {
                   color: scheme.danger.text,
                 )
               else if (provider != null)
-                ProviderLogo(
-                  logoUrl: ProviderLogo.urlOf(provider.presetId),
-                  size: 18,
-                ),
+                ProviderLogo.of(provider, size: 18),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
@@ -112,20 +117,14 @@ class _ModelChip extends StatelessWidget {
               ),
               if (modelMissing) ...[
                 const SizedBox(width: 6),
-                if (context.theme.density.mode == .pointer)
-                  MTooltip(
-                    message: l10n.assistant.modelNotInCatalog,
-                    child: Icon(
-                      LucideIcons.triangleAlert,
-                      size: 14,
-                      color: scheme.danger.text,
-                    ),
-                  )
-                else
-                  Text(
-                    l10n.assistant.modelNotInCatalog,
-                    style: typography.labelSmall.dangerText,
+                MTooltip(
+                  message: l10n.assistant.modelNotInCatalog,
+                  child: Icon(
+                    LucideIcons.triangleAlert,
+                    size: 14,
+                    color: scheme.danger.text,
                   ),
+                ),
               ] else if (catalogMissing) ...[
                 const SizedBox(width: 6),
                 Icon(LucideIcons.cloudOff, size: 14, color: scheme.textMuted),
@@ -203,11 +202,20 @@ Widget? conversationStatus(
 }) {
   if (!conversation.selection.resolved) return null;
   final provider = conversation.selection.provider;
+  if (conversation.pinnedNotice case final notice?) {
+    return _StatusBanner(
+      text: notice,
+      error: true,
+      onTap: conversation.backendUnavailable ? null : pickModel,
+    );
+  }
   if (provider == null) {
     return _StatusBanner(
       text: l10n.assistant.notConfiguredBanner,
       error: true,
-      onTap: openSettings,
+      onTap: conversation.selection.providers.isNotEmpty
+          ? pickModel
+          : openSettings,
     );
   }
   if (!conversation.selection.ready) {
@@ -221,7 +229,9 @@ Widget? conversationStatus(
     return _StatusBanner(
       text: l10n.assistant.providerMissingBanner(name: provider.name),
       error: false,
-      onTap: conversation.sending ? null : pickModel,
+      onTap: conversation.sending || conversation.backendUnavailable
+          ? null
+          : pickModel,
     );
   }
   return null;
@@ -235,9 +245,7 @@ Widget conversationModelChip(
   return _ModelChip(
     provider: conversation.selection.provider,
     providerMissing: conversation.selection.providerMissing,
-    modelLabel:
-        conversation.selection.activeModel?.name ??
-        conversation.selection.modelId,
+    modelLabel: conversation.selection.modelLabel,
     modelMissing: conversation.selection.modelMissing,
     catalogMissing: conversation.selection.catalogMissing,
     levelLabel: conversation.selection.reasoningLevels.isEmpty
@@ -245,7 +253,9 @@ Widget conversationModelChip(
         : conversation.selection.effectiveLevel.isEmpty
         ? l10n.assistant.reasoningOff
         : reasoningLevelLabel(conversation.selection.effectiveLevel, l10n),
-    onTap: conversation.sending ? null : pickModel,
+    onTap: conversation.sending || conversation.backendUnavailable
+        ? null
+        : pickModel,
   );
 }
 
@@ -273,18 +283,151 @@ Future<bool> confirmModelSwitch(
   );
 }
 
-Future<bool> reviewDisclaimer(BuildContext context) async {
+Future<bool> reviewDisclaimer(
+  BuildContext context,
+  MoodiaryKVs<bool> key,
+) async {
   final l10n = context.l10n;
+  final message = key == MoodiaryKVs.assistantLocalDisclaimerAccepted
+      ? l10n.assistant.disclaimerLocalContent
+      : l10n.assistant.disclaimerContent;
   final agreed = await MAlert.confirm(
     context,
     icon: LucideIcons.shieldAlert,
     title: l10n.assistant.disclaimerTitle,
-    message: l10n.assistant.disclaimerContent,
+    message: message,
     confirmLabel: l10n.assistant.disclaimerAgree,
     cancelLabel: l10n.assistant.disclaimerDecline,
     barrierDismissible: false,
   );
 
-  if (agreed) MoodiaryKVs.assistantDisclaimerAccepted.set(true);
+  if (agreed) key.set(true);
   return agreed;
+}
+
+enum AssistantContextAction { file, image }
+
+Future<void> showAddContextMenu(
+  BuildContext anchorContext, {
+  required Translations l10n,
+  required VoidCallback onPickFile,
+  VoidCallback? onPickImage,
+}) async {
+  final a = l10n.assistant;
+  final selected = await MMenu.show<AssistantContextAction>(
+    anchorContext,
+    entries: [
+      MMenuHeader(a.addContextTitle),
+      MMenuEntry(
+        value: .file,
+        label: a.addContextFile,
+        icon: LucideIcons.paperclip,
+      ),
+      if (onPickImage != null)
+        MMenuEntry(
+          value: .image,
+          label: a.addContextImage,
+          icon: LucideIcons.image,
+        ),
+    ],
+  );
+  switch (selected) {
+    case null:
+      return;
+    case .file:
+      onPickFile();
+    case .image:
+      onPickImage?.call();
+  }
+}
+
+Future<void> compactConversationWithFeedback(
+  AssistantConversationController conversation,
+  Translations l10n, {
+  required bool Function() isMounted,
+}) async {
+  final a = l10n.assistant;
+  final result = await conversation.compact();
+  if (!isMounted()) return;
+  switch (result) {
+    case null:
+      return;
+    case .nothing:
+      toast.info(message: a.compactNothing);
+    case .failed:
+      toast.error(message: a.compactFailed);
+    case .compacted:
+      toast.success(message: a.compactedNow);
+  }
+}
+
+Future<bool> attachPickedAssistantFiles({
+  required Iterable<XFile> files,
+  required AssistantConversationController conversation,
+  required IHeifDecoder? heifDecoder,
+  required Translations l10n,
+  required bool Function() isMounted,
+}) async {
+  final generation = conversation.generation;
+  final allowImages = conversation.selection.canSendImage;
+  XFile? imageFile;
+  final textCandidates = <XFile>[];
+  TextFileReadFailure? failure;
+
+  for (final file in files) {
+    final nameOrPath = file.name.isNotEmpty ? file.name : file.path;
+    if (allowImages && FileExtensions.isImage(nameOrPath)) {
+      imageFile ??= file;
+    } else if (FileExtensions.isTextDocument(nameOrPath)) {
+      textCandidates.add(file);
+    } else {
+      failure ??= .unsupportedText;
+    }
+  }
+
+  var attached = false;
+  if (imageFile != null) {
+    final saved = await MediaManager.saveImage(imageFile, decoder: heifDecoder);
+    if (!isMounted() ||
+        conversation.sending ||
+        generation != conversation.generation) {
+      return false;
+    }
+    if (saved == null) {
+      toast.error(message: l10n.editor.toolbar.insertFailed);
+    } else {
+      conversation.setPendingImage(saved);
+      attached = true;
+    }
+  }
+
+  var dropped = 0;
+  if (textCandidates.isNotEmpty) {
+    final result = await readAttachedTextFiles(textCandidates);
+    if (!isMounted() ||
+        conversation.sending ||
+        generation != conversation.generation) {
+      return attached;
+    }
+    if (result.files.isNotEmpty) {
+      dropped = conversation.addPendingFiles(result.files);
+      if (dropped < result.files.length) attached = true;
+    }
+    failure ??= result.failure;
+  }
+
+  if (!isMounted()) return attached;
+  if (failure != null) {
+    toast.error(
+      message: switch (failure) {
+        .tooLarge => l10n.assistant.fileTooLarge,
+        .unsupportedText => l10n.assistant.fileUnsupportedText,
+      },
+    );
+  } else if (dropped > 0) {
+    toast.info(
+      message: l10n.assistant.fileLimitReached(max: kMaxPendingAttachedFiles),
+    );
+  }
+  return attached;
 }

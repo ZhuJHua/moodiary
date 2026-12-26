@@ -7,6 +7,22 @@ import 'package:mui/mui.dart';
 class ProviderProtocolSelector extends StatelessWidget {
   const ProviderProtocolSelector({super.key, required this.editor});
   final ProviderEditController editor;
+
+  Future<void> _select(BuildContext context, AssistantProviderType next) async {
+    if (editor.type == next) return;
+    if (editor.customModels.isNotEmpty) {
+      final a = context.l10n.assistant;
+      final confirmed = await MAlert.confirm(
+        context,
+        title: a.protocolSwitchTitle,
+        message: a.protocolSwitchMessage,
+        isDestructive: true,
+      );
+      if (!confirmed) return;
+    }
+    editor.changeProtocol(next);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -30,7 +46,7 @@ class ProviderProtocolSelector extends StatelessWidget {
               MChip(
                 label: label(t),
                 selected: editor.type == t,
-                onTap: () => editor.changeProtocol(t),
+                onTap: () => _select(context, t),
               ),
           ],
         ),

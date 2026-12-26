@@ -9,13 +9,11 @@ import 'dart:typed_data';
 const _defaultLibs = [
   'libdartjni.so',
   'libsqlite3.so',
-  'libsqlite3_vec.so',
   'libsqlite3_simple.so',
   'libfastcore.so',
   'libfastcrypto.so',
   'libfastimage.so',
   'libfastpress.so',
-  'libfasttokenizer.so',
   'libfastzip.so',
 ];
 

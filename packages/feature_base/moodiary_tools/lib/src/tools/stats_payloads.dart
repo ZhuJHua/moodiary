@@ -33,7 +33,7 @@ class DiaryStatsPayloads {
     final monthRows = <Map<String, dynamic>>[];
     for (var back = windowMonths - 1; back >= 0; back--) {
       final key = DateTime(now.year, now.month - back);
-      monthRows.add({'month': _monthKey(key), 'diaries': monthly[key] ?? 0});
+      monthRows.add({'month': monthKey(key), 'diaries': monthly[key] ?? 0});
     }
     var olderDiaries = 0;
     var futureDiaries = 0;
@@ -84,8 +84,8 @@ class DiaryStatsPayloads {
             ),
       'months': monthRows,
       'monthsWindow': {
-        'from': _monthKey(windowStart),
-        'to': _monthKey(windowEnd),
+        'from': monthKey(windowStart),
+        'to': monthKey(windowEnd),
       },
       'olderDiaries': olderDiaries,
       'futureDiaries': futureDiaries,
@@ -103,7 +103,7 @@ class DiaryStatsPayloads {
       'generatedAt': isoUtc(DateTime.now()),
     };
   }
-
-  String _monthKey(DateTime month) =>
-      '${month.year}-${month.month.toString().padLeft(2, '0')}';
 }
+
+String monthKey(DateTime month) =>
+    '${month.year}-${month.month.toString().padLeft(2, '0')}';

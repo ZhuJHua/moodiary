@@ -208,6 +208,9 @@ abstract class FastCoreLibApiImplPlatform extends BaseApiImpl<FastCoreLibWire> {
   GraphLayoutParams dco_decode_box_autoadd_graph_layout_params(dynamic raw);
 
   @protected
+  HttpError dco_decode_box_autoadd_http_error(dynamic raw);
+
+  @protected
   HttpResponse dco_decode_box_autoadd_http_response(dynamic raw);
 
   @protected
@@ -302,6 +305,9 @@ abstract class FastCoreLibApiImplPlatform extends BaseApiImpl<FastCoreLibWire> {
 
   @protected
   bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
+
+  @protected
+  HttpError? dco_decode_opt_box_autoadd_http_error(dynamic raw);
 
   @protected
   HttpResponse? dco_decode_opt_box_autoadd_http_response(dynamic raw);
@@ -493,6 +499,9 @@ abstract class FastCoreLibApiImplPlatform extends BaseApiImpl<FastCoreLibWire> {
   );
 
   @protected
+  HttpError sse_decode_box_autoadd_http_error(SseDeserializer deserializer);
+
+  @protected
   HttpResponse sse_decode_box_autoadd_http_response(
     SseDeserializer deserializer,
   );
@@ -601,6 +610,11 @@ abstract class FastCoreLibApiImplPlatform extends BaseApiImpl<FastCoreLibWire> {
 
   @protected
   bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
+  HttpError? sse_decode_opt_box_autoadd_http_error(
+    SseDeserializer deserializer,
+  );
 
   @protected
   HttpResponse? sse_decode_opt_box_autoadd_http_response(
@@ -750,6 +764,16 @@ abstract class FastCoreLibApiImplPlatform extends BaseApiImpl<FastCoreLibWire> {
     // Codec=Cst (C-struct based), see doc to use other codecs
     final ptr = wire.cst_new_box_autoadd_graph_layout_params();
     cst_api_fill_to_wire_graph_layout_params(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_http_error> cst_encode_box_autoadd_http_error(
+    HttpError raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_http_error();
+    cst_api_fill_to_wire_http_error(raw, ptr.ref);
     return ptr;
   }
 
@@ -928,6 +952,14 @@ abstract class FastCoreLibApiImplPlatform extends BaseApiImpl<FastCoreLibWire> {
   }
 
   @protected
+  ffi.Pointer<wire_cst_http_error> cst_encode_opt_box_autoadd_http_error(
+    HttpError? raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_http_error(raw);
+  }
+
+  @protected
   ffi.Pointer<wire_cst_http_response> cst_encode_opt_box_autoadd_http_response(
     HttpResponse? raw,
   ) {
@@ -979,6 +1011,14 @@ abstract class FastCoreLibApiImplPlatform extends BaseApiImpl<FastCoreLibWire> {
   }
 
   @protected
+  void cst_api_fill_to_wire_box_autoadd_http_error(
+    HttpError apiObj,
+    ffi.Pointer<wire_cst_http_error> wireObj,
+  ) {
+    cst_api_fill_to_wire_http_error(apiObj, wireObj.ref);
+  }
+
+  @protected
   void cst_api_fill_to_wire_box_autoadd_http_response(
     HttpResponse apiObj,
     ffi.Pointer<wire_cst_http_response> wireObj,
@@ -1027,6 +1067,7 @@ abstract class FastCoreLibApiImplPlatform extends BaseApiImpl<FastCoreLibWire> {
     wireObj.received = cst_encode_i_64(apiObj.received);
     wireObj.total = cst_encode_i_64(apiObj.total);
     wireObj.done = cst_encode_bool(apiObj.done);
+    wireObj.error = cst_encode_opt_box_autoadd_http_error(apiObj.error);
   }
 
   @protected
@@ -1601,6 +1642,12 @@ abstract class FastCoreLibApiImplPlatform extends BaseApiImpl<FastCoreLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_http_error(
+    HttpError self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_http_response(
     HttpResponse self,
     SseSerializer serializer,
@@ -1742,6 +1789,12 @@ abstract class FastCoreLibApiImplPlatform extends BaseApiImpl<FastCoreLibWire> {
   void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_http_error(
+    HttpError? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_http_response(
     HttpResponse? self,
     SseSerializer serializer,
@@ -1869,6 +1922,18 @@ class FastCoreLibWire implements BaseWire {
   late final _cst_new_box_autoadd_graph_layout_params =
       _cst_new_box_autoadd_graph_layout_paramsPtr
           .asFunction<ffi.Pointer<wire_cst_graph_layout_params> Function()>();
+
+  ffi.Pointer<wire_cst_http_error> cst_new_box_autoadd_http_error() {
+    return _cst_new_box_autoadd_http_error();
+  }
+
+  late final _cst_new_box_autoadd_http_errorPtr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<wire_cst_http_error> Function()>>(
+        'frbgen_fast_core_cst_new_box_autoadd_http_error',
+      );
+  late final _cst_new_box_autoadd_http_error =
+      _cst_new_box_autoadd_http_errorPtr
+          .asFunction<ffi.Pointer<wire_cst_http_error> Function()>();
 
   ffi.Pointer<wire_cst_http_response> cst_new_box_autoadd_http_response() {
     return _cst_new_box_autoadd_http_response();
@@ -2352,6 +2417,8 @@ class FastCoreLibWire implements BaseWire {
     ffi.Pointer<wire_cst_list_prim_u_8_strict> sink,
     ffi.Pointer<wire_cst_request_options> options,
     ffi.Pointer<wire_cst_list_prim_u_8_strict> dest_path,
+    int size,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> sha256,
     int cancel,
   ) {
     return _wire__crate__api__http__HttpClient_download_file(
@@ -2360,6 +2427,8 @@ class FastCoreLibWire implements BaseWire {
       sink,
       options,
       dest_path,
+      size,
+      sha256,
       cancel,
     );
   }
@@ -2373,6 +2442,8 @@ class FastCoreLibWire implements BaseWire {
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
             ffi.Pointer<wire_cst_request_options>,
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
             ffi.UintPtr,
           )
         >
@@ -2385,6 +2456,8 @@ class FastCoreLibWire implements BaseWire {
               int,
               ffi.Pointer<wire_cst_list_prim_u_8_strict>,
               ffi.Pointer<wire_cst_request_options>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              int,
               ffi.Pointer<wire_cst_list_prim_u_8_strict>,
               int,
             )
@@ -3384,15 +3457,19 @@ final class wire_cst_download_event extends ffi.Struct {
   @ffi.Bool()
   external bool done;
 
+  external ffi.Pointer<wire_cst_http_error> error;
+
   static ffi.Pointer<wire_cst_download_event> $allocate(
     ffi.Allocator $allocator, {
     required int received,
     required int total,
     required bool done,
+    required ffi.Pointer<wire_cst_http_error> error,
   }) => $allocator<wire_cst_download_event>()
     ..ref.received = received
     ..ref.total = total
-    ..ref.done = done;
+    ..ref.done = done
+    ..ref.error = error;
 }
 
 final class wire_cst_graph_layout_params extends ffi.Struct {

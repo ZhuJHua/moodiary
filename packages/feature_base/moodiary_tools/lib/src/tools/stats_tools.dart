@@ -15,7 +15,7 @@ final List<ToolDef> statsTools = [
   ToolDef(
     name: 'get_stats',
     title: 'Diary statistics',
-    description: (_) =>
+    description:
         'Reports the diary totals (all rows, visible, recycle bin, '
         'uncategorized), the diary count per local calendar month for the '
         'last months, the count per category, the mood distribution of '
@@ -26,7 +26,7 @@ final List<ToolDef> statsTools = [
         'the visible diaries outside that window, so '
         'sum(months.diaries) + olderDiaries + futureDiaries == '
         'visibleDiaries always holds and no diary is missing from the sum.',
-    input: (_) => S.object(properties: {'months': statsMonthsSchema}),
+    input: S.object(properties: {'months': statsMonthsSchema}),
     surfaces: const {ToolSurface.assistant, ToolSurface.mcp},
     effect: ToolEffect.read,
     idempotent: true,

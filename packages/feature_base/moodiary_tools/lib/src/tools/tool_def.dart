@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'package:json_schema_builder/json_schema_builder.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_files/moodiary_files.dart';
-import 'package:moodiary_semantic/moodiary_semantic.dart';
 
 import '../media/diary_media.dart';
 import 'diary_payloads.dart';
@@ -69,7 +68,7 @@ class ToolContext {
   final ToolSurface surface;
   final int bodyChars;
   final bool includeLinks;
-  final EmbedIndexService? semantic;
+  final SemanticSearch? semantic;
   final IHeifDecoder? heifDecoder;
   final DateTime Function() now;
 }
@@ -83,12 +82,11 @@ class ToolDef<I> {
     ToolEffect Function(Map<String, Object?> args)? tierOf,
     required this.idempotent,
     required this.description,
-    required Schema Function(ToolSurface) input,
+    required this.input,
     required this.output,
     required this.parse,
     required this.run,
-  }) : tierOf = tierOf ?? ((_) => effect),
-       input = _cachedInput(input);
+  }) : tierOf = tierOf ?? ((_) => effect);
 
   final String name;
   final String title;
@@ -96,26 +94,22 @@ class ToolDef<I> {
   final ToolEffect effect;
   final ToolEffect Function(Map<String, Object?> args) tierOf;
   final bool idempotent;
-  final String Function(ToolSurface) description;
-  final Schema Function(ToolSurface) input;
-
+  final String description;
+  final Schema input;
   final Schema output;
   final I Function(Map<String, Object?>) parse;
   final Future<ToolResult> Function(I, ToolContext) run;
 
-  Future<ToolResult> call(Map<String, Object?> raw, ToolContext ctx) async {
-    final schema = input(ctx.surface);
-    final errors = await schema.validate(raw);
+  Future<ToolResult> call(Map<String, Object?> raw, ToolContext ctx) async =>
+      run(await read(raw), ctx);
+
+  Future<I> read(Map<String, Object?> raw) async {
+    final errors = await input.validate(raw);
     if (errors.isNotEmpty) {
       throw ToolArgumentException(
         '$name: ${errors.map((error) => '${error.path.join('.')}: ${error.details ?? error.error.name}').join('; ')}',
       );
     }
-    return run(parse(raw), ctx);
+    return parse(raw);
   }
-}
-
-Schema Function(ToolSurface) _cachedInput(Schema Function(ToolSurface) build) {
-  final schemas = <ToolSurface, Schema>{};
-  return (surface) => schemas.putIfAbsent(surface, () => build(surface));
 }

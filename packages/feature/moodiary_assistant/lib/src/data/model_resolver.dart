@@ -1,57 +1,54 @@
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
 import 'package:moodiary_assistant/src/data/llm_preset_repository.dart';
 import 'package:moodiary_models/moodiary_models.dart';
-
-class ModelOption {
-  final String id;
-
-  final String label;
-
-  final LlmModelPreset? preset;
-
-  final List<String> levels;
-
-  const ModelOption({
-    required this.id,
-    required this.label,
-    required this.preset,
-    required this.levels,
-  });
-
-  bool get deprecated => preset?.deprecated ?? false;
-}
 
 typedef ResolvedModel = ({
   AssistantProviderType protocol,
   String baseUrl,
   String modelId,
   LlmModelPreset? preset,
+  CustomLlmModel? custom,
 });
 
 class ModelResolver {
   ModelResolver(this._presets);
   final LlmPresetRepository _presets;
+
+  CustomLlmModel customModelFor(LlmProvider provider, [String modelId = '']) {
+    final id = modelId.isEmpty ? provider.defaultModel : modelId;
+    return provider.customModel(id) ??
+        CustomLlmModel(
+          id: id,
+          toolCall: provider.toolCall,
+          reasoning: provider.reasoning,
+          attachment: provider.attachment,
+        );
+  }
+
   ResolvedModel resolve(LlmProvider provider, [String modelId = '']) {
     final id = modelId.isEmpty ? provider.defaultModel : modelId;
     final preset = provider.isPreset ? _presetModel(provider, id) : null;
+    final custom = provider.isPreset ? null : customModelFor(provider, id);
     return (
       protocol: preset?.protocol ?? provider.protocol,
       baseUrl: preset?.baseUrl ?? provider.baseUrl,
       modelId: id,
       preset: preset,
+      custom: custom,
     );
   }
 
   List<ModelOption> optionsFor(LlmProvider provider) {
     if (!provider.isPreset) {
-      final ids = <String>{...provider.models};
-      if (provider.defaultModel.isNotEmpty) ids.add(provider.defaultModel);
-      final levels = provider.reasoning
-          ? customReasoningLevels
-          : const <String>[];
       return [
-        for (final id in ids.toList()..sort())
-          ModelOption(id: id, label: id, preset: null, levels: levels),
+        for (final m in provider.customModels)
+          ModelOption(
+            id: m.id,
+            label: m.displayName,
+            preset: null,
+            levels: m.reasoning ? customReasoningLevels : const <String>[],
+          ),
       ];
     }
     for (final preset in _presets.cachedPresets()) {
@@ -70,9 +67,12 @@ class ModelResolver {
   }
 
   List<String> levelsFor(LlmProvider provider, String modelId) {
-    final preset = resolve(provider, modelId).preset;
-    if (preset != null) return reasoningLevelsFor(preset);
-    return provider.reasoning ? customReasoningLevels : const [];
+    final resolved = resolve(provider, modelId);
+    if (resolved.preset != null) return reasoningLevelsFor(resolved.preset);
+    if (resolved.custom != null) {
+      return resolved.custom!.reasoning ? customReasoningLevels : const [];
+    }
+    return const [];
   }
 
   LlmModelPreset? _presetModel(LlmProvider provider, String modelId) {

@@ -31,15 +31,11 @@ enum StorageArea {
 }
 
 enum StorageCleanupKind {
-  retiredModel,
-  unusedModel,
-  partialDownload,
   cache,
   unusedMedia,
   legacyBackup;
 
   Set<StorageArea> get areas => switch (this) {
-    .retiredModel || .unusedModel || .partialDownload => const {.model},
     .cache => const {.cache},
     .unusedMedia => const {.image, .audio, .video, .file},
     .legacyBackup => const {.legacyBackups},
@@ -56,8 +52,6 @@ typedef ReferencedMedia = ({
 /// Only filenames and flags cross into the scanner isolate.
 class StorageScanInput {
   final ReferencedMedia referencedMedia;
-  final Set<String> liveModelFiles;
-  final Set<String> retiredModelStems;
   final bool includeLegacyBackups;
   final Set<String> _imageStems;
   final Set<String> _videos;
@@ -70,8 +64,6 @@ class StorageScanInput {
       files: const {},
     ),
     Map<MediaType, Set<String>> heldMedia = const {},
-    Set<String> liveModelFiles = const {},
-    Set<String> retiredModelStems = const {},
     this.includeLegacyBackups = false,
   }) : referencedMedia = (
          images: Set.unmodifiable({
@@ -91,8 +83,6 @@ class StorageScanInput {
            ...?heldMedia[MediaType.file],
          }),
        ),
-       liveModelFiles = Set.unmodifiable(liveModelFiles),
-       retiredModelStems = Set.unmodifiable(retiredModelStems),
        _imageStems = {
          for (final name in referencedMedia.images)
            p.basenameWithoutExtension(name),
@@ -133,7 +123,6 @@ class StorageCandidate {
   /// Present for originals and video thumbnails, absent for image derivatives.
   final String? mediaName;
   final String? imageStem;
-  final DateTime? modified;
 
   const StorageCandidate({
     required this.path,
@@ -141,7 +130,6 @@ class StorageCandidate {
     required this.area,
     this.mediaName,
     this.imageStem,
-    this.modified,
   });
 }
 
@@ -320,21 +308,8 @@ void _scan((SendPort, String, String, StorageScanInput) args) {
           path: entity.path,
           bytes: size,
           area: area,
-          modified: stat.modified,
         );
-        if (area == .model) {
-          if (name.endsWith('.part')) {
-            if (now.difference(stat.modified) > AppFiles.partialDownloadGrace) {
-              kind = .partialDownload;
-            }
-          } else if (input.retiredModelStems.any(
-            (stem) => name == stem || name.startsWith('$stem.'),
-          )) {
-            kind = .retiredModel;
-          } else if (!input.liveModelFiles.contains(name)) {
-            kind = .unusedModel;
-          }
-        } else if (area.mediaType != null) {
+        if (area.mediaType != null) {
           final relative = p.relative(
             entity.path,
             from: p.join(support, area.name),

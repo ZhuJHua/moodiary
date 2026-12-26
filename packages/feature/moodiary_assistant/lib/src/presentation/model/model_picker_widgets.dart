@@ -1,3 +1,4 @@
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
 import 'package:moodiary_assistant/src/presentation/widget/provider_logo.dart';
 import 'package:moodiary_assistant/src/presentation/widget/reasoning_label.dart';
@@ -86,10 +87,7 @@ class ProviderHeader extends StatelessWidget {
       padding: const .only(top: 8, bottom: 6, left: 2),
       child: Row(
         children: [
-          ProviderLogo(
-            logoUrl: ProviderLogo.urlOf(provider.presetId),
-            size: 20,
-          ),
+          ProviderLogo.of(provider, size: 20),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
@@ -167,16 +165,6 @@ class LevelChips extends StatelessWidget {
       ),
     );
   }
-}
-
-String? formatContext(int? n) {
-  if (n == null || n <= 0) return null;
-  if (n >= 1000000) {
-    final m = n / 1000000;
-    return '${m == m.roundToDouble() ? m.toStringAsFixed(0) : m.toStringAsFixed(1)}M';
-  }
-  if (n >= 1000) return '${(n / 1000).round()}K';
-  return '$n';
 }
 
 String? formatPrice(num? input, num? output) {

@@ -167,20 +167,18 @@ void main() {
           DateTime? start,
           String? tagName = 'Travel',
         }) async {
+          final filter = DiarySearchFilter(
+            tagName: tagName,
+            categoryId: categoryId,
+            start: start,
+          );
           expect(
-            await repo.countSearchDiaries(
-              query: query,
-              tagName: tagName,
-              categoryId: categoryId,
-              start: start,
-            ),
+            await repo.countSearchDiaries(query: query, filter: filter),
             expected.length,
           );
           final hits = await repo.searchDiaries(
             query: query,
-            tagName: tagName,
-            categoryId: categoryId,
-            start: start,
+            filter: filter,
             sort: .timeAsc,
           );
           expect(hits.map((hit) => hit.diary.id), expected);
@@ -198,7 +196,7 @@ void main() {
             for (var offset = 0; offset < 4; offset += 2)
               ...await repo.searchDiaries(
                 query: '',
-                tagName: 'Travel',
+                filter: const DiarySearchFilter(tagName: 'Travel'),
                 sort: sort,
                 limit: 2,
                 offset: offset,
@@ -206,7 +204,10 @@ void main() {
           ];
           expect(
             pages.length,
-            await repo.countSearchDiaries(query: '', tagName: 'Travel'),
+            await repo.countSearchDiaries(
+              query: '',
+              filter: const DiarySearchFilter(tagName: 'Travel'),
+            ),
           );
           expect(
             pages.map((hit) => hit.diary.id),
@@ -274,12 +275,17 @@ void main() {
         makeDiary('b', '苹果', categoryId: 'c2', time: DateTime.utc(2026, 2, 1)),
         makeDiary('c', '苹果', categoryId: 'c1', time: DateTime.utc(2026, 3, 1)),
       ]);
-      final byCat = await repo.searchDiaries(query: '苹果', categoryId: 'c1');
+      final byCat = await repo.searchDiaries(
+        query: '苹果',
+        filter: const DiarySearchFilter(categoryId: 'c1'),
+      );
       expect(byCat.map((h) => h.diary.id).toSet(), {'a', 'c'});
       final byTime = await repo.searchDiaries(
         query: '苹果',
-        start: DateTime.utc(2026, 1, 15),
-        end: DateTime.utc(2026, 2, 15),
+        filter: DiarySearchFilter(
+          start: DateTime.utc(2026, 1, 15),
+          endExclusive: DateTime.utc(2026, 2, 15),
+        ),
       );
       expect(byTime.map((h) => h.diary.id), ['b']);
     });

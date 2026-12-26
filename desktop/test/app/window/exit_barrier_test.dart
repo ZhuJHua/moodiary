@@ -361,6 +361,34 @@ void main() {
     expect(attempts, 1);
   });
 
+  test(
+    'quit waits once for model disposal after flushing, hide leaves it alone',
+    () async {
+      final stopped = Completer<void>();
+      final started = Completer<void>();
+      final events = <String>[];
+      final window = DesktopWindow(hide: () => events.add('hide'))
+        ..onFlush = () async {
+          events.add('flush');
+          return true;
+        }
+        ..onShutdown = () {
+          events.add('shutdown');
+          started.complete();
+          return stopped.future;
+        };
+      await window.handleMainCloseRequest();
+      expect(events, ['flush', 'hide']);
+      final first = window.handleTerminateRequest();
+      await started.future;
+      final second = window.handleTerminateRequest();
+      stopped.complete();
+      expect(await first, AppExitResponse.exit);
+      expect(await second, AppExitResponse.exit);
+      expect(events, ['flush', 'hide', 'flush', 'shutdown']);
+    },
+  );
+
   test('main close hides after flush while terminate exits', () async {
     var hides = 0;
     var quits = 0;

@@ -53,7 +53,54 @@ final class AssistantServiceProvider
   }
 }
 
-String _$assistantServiceHash() => r'aa7f76c7230df13775e53c5c61ce59d6def810ad';
+String _$assistantServiceHash() => r'ca8c78829ce7fc7a8ce03811eb95babd21bdaece';
+
+@ProviderFor(assistantBackends)
+final assistantBackendsProvider = AssistantBackendsProvider._();
+
+final class AssistantBackendsProvider
+    extends
+        $FunctionalProvider<
+          AssistantBackends,
+          AssistantBackends,
+          AssistantBackends
+        >
+    with $Provider<AssistantBackends> {
+  AssistantBackendsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'assistantBackendsProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$assistantBackendsHash();
+
+  @$internal
+  @override
+  $ProviderElement<AssistantBackends> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  AssistantBackends create(Ref ref) {
+    return assistantBackends(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AssistantBackends value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AssistantBackends>(value),
+    );
+  }
+}
+
+String _$assistantBackendsHash() => r'da43220fc27da9f34895df673ce87626f7fcae57';
 
 @ProviderFor(chatRepository)
 final chatRepositoryProvider = ChatRepositoryProvider._();
@@ -239,49 +286,3 @@ final class ModelCatalogRepositoryProvider
 
 String _$modelCatalogRepositoryHash() =>
     r'e4a86b9c9da99eb156037eccfa2eb3ed9a2e8e62';
-
-@ProviderFor(memoryRepository)
-final memoryRepositoryProvider = MemoryRepositoryProvider._();
-
-final class MemoryRepositoryProvider
-    extends
-        $FunctionalProvider<
-          MemoryRepository,
-          MemoryRepository,
-          MemoryRepository
-        >
-    with $Provider<MemoryRepository> {
-  MemoryRepositoryProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'memoryRepositoryProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$memoryRepositoryHash();
-
-  @$internal
-  @override
-  $ProviderElement<MemoryRepository> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
-
-  @override
-  MemoryRepository create(Ref ref) {
-    return memoryRepository(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(MemoryRepository value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<MemoryRepository>(value),
-    );
-  }
-}
-
-String _$memoryRepositoryHash() => r'0793b87a0eb80c6e663cdc36018203b5e4d485fc';

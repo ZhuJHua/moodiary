@@ -23,6 +23,7 @@ import 'package:moodiary_export/moodiary_export.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_http/moodiary_http.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_local_ai/moodiary_local_ai.dart';
 import 'package:moodiary_lock/moodiary_lock.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_native/moodiary_native.dart';
@@ -362,6 +363,28 @@ Diary _entry(String text) => Diary.empty(type: .tiptap).copyWith(
       '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"$text"}]}]}',
 );
 
+class _Semantic extends Fake implements SemanticSearch {
+  final ready = Completer<void>();
+  int calls = 0;
+  @override
+  RelatedRun related(DiarySearchQuery query) {
+    calls++;
+    return (result: _find(query), cancel: () {});
+  }
+
+  Future<List<DiarySearchHit>> _find(DiarySearchQuery query) async {
+    await ready.future;
+    return [
+      for (final diary in await query.diaries.getDiariesByIds(['similar']))
+        DiarySearchHit(
+          diary: diary,
+          excerpt: 'Apple trees in bloom',
+          keyword: false,
+        ),
+    ];
+  }
+}
+
 class _Search extends DiarySearchController {
   @override
   DiarySearchState build() => const DiarySearchState();
@@ -485,6 +508,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
+        overrides: [localModelsProvider.overrideWithValue(null)],
         child: TranslationProvider(
           child: MuiTestApp(
             density: const MuiDensity.pointer(),
@@ -1625,6 +1649,7 @@ void main() {
     DateTime? nextPoll,
     Tag? sampleTag,
     MoodiaryDatabase? database,
+    SemanticSearch? semantic,
     DiaryRepository? diaryRepository,
     TagRepository? delayedTags,
     Future<bool>? pendingRestore,
@@ -1652,7 +1677,10 @@ void main() {
         retry: (_, _) => null,
         overrides: [
           recycleBinDiariesProvider.overrideWith(() => _Bin(pendingRestore)),
-          diarySearchControllerProvider.overrideWith(_Search.new),
+          if (semantic == null)
+            diarySearchControllerProvider.overrideWith(_Search.new)
+          else
+            semanticSearchProvider.overrideWithValue(semantic),
           if (database != null)
             moodiaryDatabaseProvider.overrideWithValue(database)
           else ...[
@@ -1918,6 +1946,57 @@ void main() {
       addTearDown(tags.dispose);
       await repo.insertADiary(_entry('Outside'), index: .skip);
     });
+    testWidgets(
+      'semantic results join the preview and carry over to the page',
+      (tester) async {
+        final semantic = _Semantic();
+        await repo.insertDiaries([
+          _entry('Orchard keyword'),
+          Diary.empty(type: .tiptap).copyWith(
+            id: 'similar',
+            content: TiptapContent.wrapPlainText(
+              'Opening line\nApple trees in bloom',
+            ),
+          ),
+        ]);
+        await mountWorkspace(tester, database: db, semantic: semantic);
+        await tester.tap(find.byType(MField));
+        await tester.enterText(find.byType(EditableText), 'Orchard');
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pump();
+        expect(find.text(l10n.diary.semanticMatches), findsOneWidget);
+        final keyword = tester.getRect(find.text(l10n.diary.keywordMatches));
+        semantic.ready.complete();
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(MPopover),
+            matching: find.text('Apple trees in bloom', findRichText: true),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.getRect(find.text(l10n.diary.keywordMatches)), keyword);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pumpAndSettle();
+        final tile = find.descendant(
+          of: find.byType(DesktopSearchPage),
+          matching: find.byType(DesktopDiaryTile),
+        );
+        expect(tile, findsNWidgets(2));
+        expect(semantic.calls, 1);
+        expect(
+          tester.getRect(find.text(l10n.diary.semanticMatches)).top,
+          inExclusiveRange(
+            tester.getRect(tile.first).top,
+            tester.getRect(tile.last).top,
+          ),
+        );
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+
     Future<void> addPlace(String id, [String? name]) => places.insertAPlace(
       Place(
         id: id,

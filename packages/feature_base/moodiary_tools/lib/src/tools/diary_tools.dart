@@ -26,23 +26,22 @@ final List<ToolDef> diaryTools = [
   ToolDef<_GetDiaryInput>(
     name: 'get_diary',
     title: 'Read diaries',
-    description: (_) =>
+    description:
         'Read diary bodies and metadata by ids (max 10). Pass every id you '
         'need in one call, using ids from search_diaries. Unknown or recycled '
         'ids are reported in missing. Markdown preserves media as ![name](src); '
         'keep these references when rewriting content. '
         'timeLocal gives the local date and time including hours and minutes. '
         'contentFormat selects markdown (default), text or the raw Tiptap '
-        'document JSON. Bodies are capped at $assistantBodyChars characters '
-        'in the assistant and $mcpResultChars in MCP; truncated and fullLength '
-        'report any cap. document is subject to the same cap. Never rewrite '
+        'document JSON. Bodies are capped at $mcpResultChars characters; '
+        'truncated and fullLength report any cap. document is subject to the same cap. Never rewrite '
         'from a truncated body; use append/prepend for additions. '
         'linkStyle=uri (default) preserves diary mention targets; label keeps '
         'only labels. includeLinks=true includes the graph of forward links, '
         'backlinks and dangling diary ids; it defaults to false. '
         'Attach files with add_diary_image or add_diary_attachment and inspect '
         'them with list_diary_media.',
-    input: (_) => S.object(
+    input: S.object(
       properties: {
         'ids': toolIdsSchema(diaryIdSchema, max: maxBatchRead),
         'contentFormat': readContentFormatSchema,
@@ -72,7 +71,7 @@ final List<ToolDef> diaryTools = [
   ToolDef(
     name: 'create_diary',
     title: 'Create a diary',
-    description: (_) =>
+    description:
         '$toolBatchDescription'
         'Save content as new diaries in items (1–20) and return their summaries. '
         'Call this when the user asks you to write something down or keep an entry. '
@@ -86,7 +85,7 @@ final List<ToolDef> diaryTools = [
         'media: a body with media nodes is invalid params, because media has '
         'to be added to an existing diary with add_diary_image or '
         'add_diary_attachment (which also creates its media index row).',
-    input: (_) => batchItemsSchema(
+    input: batchItemsSchema(
       S.object(
         additionalProperties: false,
         properties: {
@@ -120,7 +119,7 @@ final List<ToolDef> diaryTools = [
   ToolDef(
     name: 'update_diary',
     title: 'Update a diary',
-    description: (_) =>
+    description:
         '$toolBatchDescription'
         'Updates the given fields of each diary in the batch and leaves every omitted field '
         'unchanged; lastModified is bumped. Send null to clear a nullable '
@@ -140,11 +139,11 @@ final List<ToolDef> diaryTools = [
         'params. Rewrites must preserve every owned media reference from '
         'get_diary as ![name](src), unless its stored file name is explicitly '
         'listed in removeMedia. Unknown removeMedia names fail the item; '
-        'removeMedia requires content. Bodies longer than the surface read cap '
+        'removeMedia requires content. Bodies longer than the read cap '
         'cannot be rewritten; use append/prepend. '
         'Recycled diaries are not found. An unknown category id is '
         'an item error; an unknown diary id also fails only that item.',
-    input: (_) => batchItemsSchema(
+    input: batchItemsSchema(
       S.object(
         additionalProperties: false,
         properties: {
@@ -207,13 +206,13 @@ final List<ToolDef> diaryTools = [
   ToolDef(
     name: 'delete_diary',
     title: 'Delete a diary',
-    description: (_) =>
+    description:
         '$toolBatchDescription'
         'Moves each diary in the batch to the recycle bin (show=false). This can be undone '
         'in the app. Permanent deletion is only available in the app. preview '
         'is a short snippet of the diary body. An unknown id '
         'fails only that item.',
-    input: (_) => S.object(
+    input: S.object(
       properties: {'ids': toolIdsSchema(diaryIdSchema)},
       required: ['ids'],
     ),
@@ -234,9 +233,9 @@ final List<ToolDef> diaryTools = [
   ToolDef<_SearchDiariesInput>(
     name: 'search_diaries',
     title: 'Search diaries',
-    description: (_) =>
-        'Search or browse visible diaries. Omit query to browse by date, category '
-        'or exact tag. Keyword terms combine with AND; prefer one or two specific '
+    description:
+        'Search or browse visible diaries. Omit query to browse by date, category, '
+        'mood or exact tag. Keyword terms combine with AND; prefer one or two specific '
         'words. Chinese text, pinyin and Latin text match. Results contain ids, '
         'times, moods, categories, tags and excerpts; use get_diary for '
         'the full Markdown body before editing. Page with limit and offset. '
@@ -246,12 +245,15 @@ final List<ToolDef> diaryTools = [
         'mode=auto fuses keyword and meaning search; keyword selects keywords, '
         'and meaning selects meaning search. Meaning search depends on the '
         'on-device semantic index; semanticAvailable: false means only keywords '
-        'ran. Each hit reports via and similarity. When meaning search runs, '
+        'ran. For meaning, ask a short natural question rather than listing synonyms. '
+        'Each hit reports via and similarity. via=nearest rows top up a short '
+        'result with the closest diaries: they may be unrelated and total leaves '
+        'them out. When meaning search runs, '
         'each path uses a fixed window of 50 candidates; filters and sorting '
         'apply within that window before paging. Offsets beyond the combined '
         'results return no rows. '
         'Mood is ${toolMoodNames.join(', ')}; null means not recorded.',
-    input: (_) => S.object(
+    input: S.object(
       properties: {
         'query': nullableSchema(
           S.string(description: 'Keywords or a sentence; omit to browse.'),
@@ -263,6 +265,13 @@ final List<ToolDef> diaryTools = [
         ),
         'tag': nullableSchema(S.string(), JsonType.string),
         'categoryId': categoryIdSchema,
+        'mood': nullableSchema(
+          S.string(
+            description: 'Only diaries with this mood.',
+            enumValues: toolMoodNames,
+          ),
+          JsonType.string,
+        ),
         'startDate': startDateSchema,
         'endDate': endDateSchema,
         'sort': diarySearchSortSchema,
@@ -282,13 +291,13 @@ final List<ToolDef> diaryTools = [
   ToolDef<String>(
     name: 'get_diary_links',
     title: 'Read diary links',
-    description: (_) =>
+    description:
         'Lists the diaries this diary links to (forward), the diaries that '
         'link to it (backlinks) and the ids it mentions that do not exist '
         '(dangling), each with id, preview and time. A dangling id is a '
         'moodiary://diary/<id> link to a diary that was deleted or never '
         'synced to this device.',
-    input: (_) => S.object(properties: {'id': diaryIdSchema}, required: ['id']),
+    input: S.object(properties: {'id': diaryIdSchema}, required: ['id']),
     surfaces: const {ToolSurface.assistant, ToolSurface.mcp},
     effect: ToolEffect.read,
     idempotent: true,
@@ -299,10 +308,10 @@ final List<ToolDef> diaryTools = [
   ToolDef<int>(
     name: 'list_tags',
     title: 'List tags',
-    description: (_) =>
+    description:
         'Lists the tags used by visible diaries with their usage counts, '
         'most used first.',
-    input: (_) => S.object(properties: {'limit': tagLimitSchema}),
+    input: S.object(properties: {'limit': tagLimitSchema}),
     surfaces: const {ToolSurface.assistant, ToolSurface.mcp},
     effect: ToolEffect.read,
     idempotent: true,
@@ -430,10 +439,7 @@ Never _writeFailure(
 };
 
 Future<ToolResult> _getDiaries(_GetDiaryInput input, ToolContext ctx) async {
-  final read = await DiaryQueries(
-    tags: ctx.tags,
-    diaries: ctx.diaries,
-  ).read(input.ids);
+  final read = await DiaryQueries(diaries: ctx.diaries).read(input.ids);
   final names = await categoryNames(ctx.categories);
   final results = <Map<String, Object?>>[];
   final tags = await ctx.tags.getTagsByIds(
@@ -571,17 +577,14 @@ Future<ToolResult> _searchDiaries(
   _SearchDiariesInput input,
   ToolContext ctx,
 ) async {
-  final (:query, :mode, :tag, :paging, :sort, :excerpt) = input;
+  final (:query, :mode, :tag, :mood, :paging, :sort, :excerpt) = input;
   await _categoryFilter(paging.categoryId, 'search_diaries', ctx.categories);
   final result =
-      await DiaryQueries(
-        tags: ctx.tags,
-        diaries: ctx.diaries,
-        semantic: ctx.semantic,
-      ).search(
+      await DiaryQueries(diaries: ctx.diaries, semantic: ctx.semantic).search(
         query: query,
         mode: mode,
         tag: tag,
+        mood: mood,
         categoryId: paging.categoryId,
         start: paging.start,
         endExclusive: paging.end?.add(const Duration(microseconds: 1)),
@@ -599,9 +602,7 @@ Future<ToolResult> _searchDiaries(
     'totalIsLowerBound': result.totalIsLowerBound,
     'offset': paging.offset,
     'limit': paging.limit,
-    'hasMore':
-        paging.offset + result.rows.length < result.total ||
-        result.totalIsLowerBound,
+    'hasMore': result.hasMore,
     'meaningRan': result.meaningRan,
     'semanticAvailable': result.semanticAvailable,
     'hits': [
@@ -614,16 +615,19 @@ Future<ToolResult> _searchDiaries(
             renderMarkdown: excerpt == 'markdown',
             includeExcerpt: excerpt != 'none',
           ),
-          if (result.keywordHits[row.diary.id] case final hit?)
-            'excerpt': _markHighlight(hit.excerpt),
+          if (row.excerpt case final text?
+              when row.keyword || excerpt != 'none')
+            'excerpt': _markHighlight(text),
           if (query.isNotEmpty && excerpt != 'none')
             'preview': excerptOf(
               row.diary,
               renderMarkdown: excerpt == 'markdown',
             ),
-          'via': row.keyword && row.meaning
+          'via': row.nearest
+              ? 'nearest'
+              : row.keyword && row.score != null
               ? 'keyword+meaning'
-              : row.meaning
+              : row.score != null
               ? 'meaning'
               : 'keyword',
           'similarity': row.score,
@@ -763,6 +767,7 @@ typedef _SearchDiariesInput = ({
   String query,
   String mode,
   String? tag,
+  DiaryMood? mood,
   _PageArgs paging,
   String? sort,
   String excerpt,
@@ -774,6 +779,7 @@ _SearchDiariesInput _parseSearchDiaries(Map<String, Object?> raw) {
     query: args.optionalText('query') ?? '',
     mode: args.optionalText('mode') ?? 'auto',
     tag: args.optionalText('tag'),
+    mood: args.optionalMood('mood'),
     paging: _pageArgs(args),
     sort: args.optionalText('sort'),
     excerpt: args.optionalText('excerpt') ?? 'plain',

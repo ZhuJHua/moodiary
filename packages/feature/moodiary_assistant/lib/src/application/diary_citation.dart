@@ -51,9 +51,6 @@ String citeDiary(String text, String diaryId) => '$_citePrefix$diaryId]\n$text';
   return (diaryId: id, text: rest);
 }
 
-String diaryCitationForModel(String text) {
-  final (:diaryId, text: body) = splitDiaryCitation(text);
-  if (diaryId == null) return text;
-  return 'The user is asking about the diary with id=$diaryId. '
-      'Read it with get_diary before answering.\n\n$body';
-}
+String diaryCitationForModel(String diaryId, String text) =>
+    'The user is asking about the diary with id=$diaryId. '
+    'Read it with get_diary before answering.\n\n$text';

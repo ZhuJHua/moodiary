@@ -21,11 +21,9 @@ dependencies:
   moodiary_i18n: 0.0.1
   moodiary_logging: 0.0.1
   moodiary_migration: 0.0.1
-  moodiary_ml: 0.0.1
   moodiary_platform: 0.0.1
   moodiary_preferences: 0.0.1
   moodiary_router: 0.0.1
-  moodiary_semantic: 0.0.1
   moodiary_storage: 0.0.1
   moodiary_theme: 0.0.1
   mui: 0.0.1

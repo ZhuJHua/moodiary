@@ -11,6 +11,8 @@ import 'package:pigeon/pigeon.dart';
 )
 @HostApi()
 abstract class FileStagingApi {
+  int prepareDownloadDirectory(String path);
+
   String replacementDirectory(String destination);
 
   /// Returns 'exists' on a name collision and null on success.

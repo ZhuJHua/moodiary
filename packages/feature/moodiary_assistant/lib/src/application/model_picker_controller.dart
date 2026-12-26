@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/application/model_selection.dart';
-import 'package:moodiary_assistant/src/data/model_resolver.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
 typedef ModelGroup = ({

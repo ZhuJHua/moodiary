@@ -19,8 +19,6 @@ import 'src/presentation/settings/mobile_assistant_setting_page.dart';
 import 'src/presentation/settings/mobile_memory_list_page.dart';
 
 export 'src/assistant_providers.dart';
-export 'src/data/assistant.dart';
-export 'src/data/impl/rig_assistant.dart';
 export 'src/presentation/chat/desktop_assistant_page.dart';
 export 'src/presentation/chat/mobile_assistant_session_list_page.dart';
 export 'src/presentation/services/assistant_summary_tile.dart';

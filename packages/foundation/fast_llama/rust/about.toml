@@ -1,0 +1,32 @@
+accepted = [
+    "Apache-2.0",
+    "MIT",
+    "MIT-0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "MPL-2.0",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "Unlicense",
+    "0BSD",
+    "NCSA",
+    "OpenSSL",
+    "CDLA-Permissive-2.0",
+]
+
+targets = ["aarch64-apple-darwin"]
+
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+
+# The crate declares only its own license.
+[llama-cpp-sys-2.clarify]
+license = "MIT"
+
+[[llama-cpp-sys-2.clarify.files]]
+path = "llama.cpp/LICENSE"
+checksum = "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"

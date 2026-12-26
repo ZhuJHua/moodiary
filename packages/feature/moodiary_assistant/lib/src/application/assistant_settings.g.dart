@@ -94,7 +94,7 @@ final class ConfiguredProvidersProvider
 }
 
 String _$configuredProvidersHash() =>
-    r'cef87883ae97e2e26a8d21dc9092281c07466cc8';
+    r'af3811545121149be2888beec4a2df0fec56cdb7';
 
 @ProviderFor(ProviderList)
 final providerListProvider = ProviderListProvider._();
@@ -124,7 +124,7 @@ final class ProviderListProvider
   ProviderList create() => ProviderList();
 }
 
-String _$providerListHash() => r'6cb933f30bdd51a20237addbd5aa451bbfe51488';
+String _$providerListHash() => r'9faf9dd123793815b40e3b508afa728c3e523120';
 
 abstract class _$ProviderList
     extends $AsyncNotifier<List<({bool hasKey, LlmProvider provider})>> {

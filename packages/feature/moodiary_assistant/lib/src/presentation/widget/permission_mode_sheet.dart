@@ -1,4 +1,4 @@
-import 'package:moodiary_assistant/src/data/assistant_defs.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 

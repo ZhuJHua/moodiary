@@ -2,20 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_assistant/moodiary_assistant.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
-import 'package:moodiary_ml/moodiary_ml.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
-
-class _Models extends Fake implements EmbeddingModelManager {
-  @override
-  EmbeddingModelSpec get active => embeddingModelCatalog.first;
-
-  @override
-  bool isDownloaded(EmbeddingModelSpec spec) => spec == active;
-}
 
 void main() {
   setUp(() {
@@ -33,7 +24,6 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
-        overrides: [embeddingModelManagerProvider.overrideWithValue(_Models())],
         child: TranslationProvider(
           child: const MuiTestApp(home: MobileServicesPage()),
         ),
@@ -41,37 +31,6 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
-
-  testWidgets(
-    'model download endpoint supports editing custom URL and resetting to official',
-    (tester) async {
-      MoodiaryKVs.modelDownloadEndpoint.set('https://mirror.example.com');
-      await pumpServices(tester);
-
-      await tester.tap(find.text(l10n.app.servicesHfEndpoint));
-      await tester.pumpAndSettle();
-      expect(find.text('https://mirror.example.com'), findsOneWidget);
-      await tester.tap(find.text(l10n.app.servicesHfCustomAddress));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byType(MField),
-        'https://mirror2.example.com',
-      );
-      final okLabel = tester.element(find.byType(MField)).muiL10n.ok;
-      await tester.tap(find.text(okLabel));
-      await tester.pumpAndSettle();
-      expect(
-        MoodiaryKVs.modelDownloadEndpoint.get(),
-        'https://mirror2.example.com',
-      );
-
-      await tester.tap(find.text(l10n.app.servicesHfEndpoint));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.app.servicesHfOfficial));
-      await tester.pumpAndSettle();
-      expect(MoodiaryKVs.modelDownloadEndpoint.get(), '');
-    },
-  );
 
   testWidgets('map source toggles Tianditu key row', (tester) async {
     await pumpServices(tester);

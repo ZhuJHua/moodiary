@@ -4,11 +4,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/application/assistant_settings.dart';
 import 'package:moodiary_assistant/src/application/conversation_controller.dart';
 import 'package:moodiary_assistant/src/application/model_selection.dart';
 import 'package:moodiary_assistant/src/assistant_providers.dart';
 import 'package:moodiary_assistant/src/presentation/chat/chat_list.dart';
+import 'package:moodiary_assistant/src/presentation/chat/context_window_button.dart';
 import 'package:moodiary_assistant/src/presentation/chat/conversation_controls.dart';
 import 'package:moodiary_assistant/src/presentation/chat/conversation_messages.dart';
 import 'package:moodiary_assistant/src/presentation/chat/desktop_chat_model_picker.dart';
@@ -18,12 +20,12 @@ import 'package:moodiary_assistant/src/presentation/chat/session_history.dart';
 import 'package:moodiary_assistant/src/presentation/chat/tool_approval_card.dart';
 import 'package:moodiary_assistant/src/presentation/widget/permission_mode_sheet.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_native/moodiary_native.dart';
 import 'package:moodiary_router/moodiary_router.dart';
-import 'package:moodiary_semantic/moodiary_semantic.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 
@@ -38,8 +40,11 @@ class DesktopAssistantPage extends ConsumerStatefulWidget {
     this.active = true,
     this.collapsed,
     this.onToggleCollapsed,
+    this.localStarter,
   });
 
+  /// Sets up the on-device model when no provider is configured.
+  final Widget? localStarter;
   final void Function(String path, {String? providerId}) openSettings;
   final ValueChanged<String> openDiary;
   final ({String id, int sequence})? citation, session;
@@ -147,6 +152,7 @@ class _DesktopChat extends ConsumerStatefulWidget {
 
 class _DesktopChatState extends ConsumerState<_DesktopChat> {
   final _picker = OverlayPortalController();
+  final _composerGroup = Object();
   List<ProviderModels> _groups = const [];
   bool _fits = true;
   bool _loading = false;
@@ -159,19 +165,18 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
   late final _conversation = AssistantConversationController(
     chats: ref.read(chatRepositoryProvider),
     selection: AssistantModelSelection(
-      ref.read(llmProviderRepositoryProvider),
+      ref.read(assistantBackendsProvider),
       ref.read(llmPresetRepositoryProvider),
     ),
-    assistantService: ref.read(assistantServiceProvider),
     memories: ref.read(memoryRepositoryProvider),
-    index: ref.read(embedIndexServiceProvider),
+    semanticEnabled: () => ref.read(semanticSearchProvider) != null,
     citedDiaryId: widget.initialSessionId == null ? widget.citedDiaryId : null,
     translations: context.l10n,
     onTurnStarted: () => _listKey.currentState?.pinToBottom(),
   );
   bool _initialized = false;
   bool get _disclaimerAccepted =>
-      ref.watch(kvValueProvider(MoodiaryKVs.assistantDisclaimerAccepted));
+      ref.watch(kvValueProvider(_conversation.disclaimerKey));
   String _titleText(Translations l10n) {
     for (final candidate in [
       _conversation.session?.title,
@@ -239,46 +244,47 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
     if (!mounted || !await confirmModelSwitch(context, impact) || !mounted) {
       return false;
     }
+    final disclaimer = _conversation.disclaimerKeyFor(choice.providerId);
+    if (_conversation.pinsOnSwitchTo(choice.providerId) &&
+        disclaimer.get() != true) {
+      final accepted = await reviewDisclaimer(context, disclaimer);
+      if (!mounted || !accepted) return false;
+    }
     return _conversation.applyModel(choice);
   }
 
-  Future<void> _compactNow() async {
-    final t = context.l10n.assistant;
-    final result = await _conversation.compact();
-    if (!mounted) return;
-    switch (result) {
-      case null:
-        return;
-      case .nothing:
-        toast.info(message: t.compactNothing);
-      case .failed:
-        toast.error(message: t.compactFailed);
-      case .compacted:
-        toast.success(message: t.compactedNow);
-    }
-  }
+  Future<void> _compactNow() => compactConversationWithFeedback(
+    _conversation,
+    context.l10n,
+    isMounted: () => mounted,
+  );
 
   Future<void> _showDisclaimer() async {
-    if (await reviewDisclaimer(context) && mounted) {
+    if (await reviewDisclaimer(context, _conversation.disclaimerKey) &&
+        mounted) {
       await _conversation.refreshReady();
     }
   }
 
-  Future<void> _pickImage() async {
+  Future<void> _pickFiles() async {
+    if (_conversation.sending || _conversation.sessionBlocked) return;
     final picker = ref.read(filePickerProvider);
-    final decoder = ref.read(heifDecoderProvider);
-    if (_conversation.sending) return;
-    _inputFocusNode.unfocus();
-    final files = await picker.pickImages(context, maxAssets: 1);
-    if (files.isEmpty || !mounted) return;
-    final first = files.first;
-    final saved = await MediaManager.saveImages(
-      decoder: decoder,
-      imageFileList: [first],
+    final extensions = _conversation.selection.canSendImage
+        ? [...FileExtensions.textDocuments, ...FileExtensions.images]
+        : FileExtensions.textDocuments;
+    final files = await picker.pickFiles(allowedExtensions: extensions);
+    if (files.isNotEmpty && mounted) await _attach(files);
+  }
+
+  Future<void> _attach(List<XFile> files) async {
+    final attached = await attachPickedAssistantFiles(
+      files: files,
+      conversation: _conversation,
+      heifDecoder: ref.read(heifDecoderProvider),
+      l10n: context.l10n,
+      isMounted: () => mounted && widget.host.active,
     );
-    final name = saved[first.path];
-    if (name == null || !mounted) return;
-    _conversation.setPendingImage(name);
+    if (attached && mounted) _inputFocusNode.requestFocus();
   }
 
   void _removePendingImage() {
@@ -352,23 +358,40 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
       _picker.hide();
       return;
     }
-    final groups = await _conversation.selection.providerGroups();
+    final groups = (await _conversation.selection.providerGroups())
+        .where((g) => _conversation.canMoveTo(g.provider.id))
+        .toList();
     if (!mounted || _conversation.sending || !widget.host.active) return;
+    if (groups.isEmpty &&
+        _conversation.pinned &&
+        ref.read(localAssistantProvider) != null) {
+      return widget.host.openSettings(LocalModelsRoute.path);
+    }
     if (groups.isEmpty) return _providersPage();
     setState(() => _groups = groups);
     _picker.show();
   }
 
-  bool get _acceptImages =>
+  bool get _canAttachFiles =>
       mounted &&
       widget.host.active &&
-      !_conversation.sending &&
-      _conversation.selection.canSendImage;
+      !_conversation.sessionBlocked &&
+      !_conversation.sending;
+
+  bool get _acceptImages =>
+      _canAttachFiles && _conversation.selection.canSendImage;
+
+  bool _acceptsDroppedPath(String path) =>
+      FileExtensions.isTextDocument(path) ||
+      (_conversation.selection.canSendImage && FileExtensions.isImage(path));
 
   Future<void> _attachFiles(List<String> paths) async {
-    if (!_acceptImages) return;
-    final path = paths.where(FileExtensions.isImage).firstOrNull;
-    if (path != null) await _attachImage(path);
+    if (!_canAttachFiles) return;
+    final supported = [
+      for (final path in paths)
+        if (_acceptsDroppedPath(path)) XFile(path),
+    ];
+    if (supported.isNotEmpty) await _attach(supported);
   }
 
   Future<void> _attachImage(String path) async {
@@ -437,6 +460,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
     final a = context.l10n.assistant;
     if (_conversation.sending ||
         _inputController.text.isNotEmpty ||
+        _conversation.pendingFiles.isNotEmpty ||
         _conversation.pendingImageName != null ||
         _conversation.citedDiaryId != null) {
       final proceed = await MAlert.confirm(
@@ -577,6 +601,9 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
   }
 
   Widget _unconfigured() {
+    final starter = ref.watch(localAssistantProvider) == null
+        ? null
+        : widget.host.localStarter;
     final a = context.l10n.assistant;
     return Column(
       children: [
@@ -588,23 +615,59 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
           child: Center(
             child: SingleChildScrollView(
               child: SizedBox(
-                width: 360,
+                width: 430,
                 child: MEmptyState(
-                  icon: LucideIcons.cloudOff,
+                  icon: starter == null
+                      ? LucideIcons.cloudOff
+                      : LucideIcons.sparkles,
                   title: a.noModelConnected,
                   description: a.connectHint,
-                  action: Column(
-                    mainAxisSize: .min,
-                    spacing: 16,
-                    children: [
-                      MButton(label: a.connectModel, onPressed: _providersPage),
-                      Text(
-                        a.keyPrivacy,
-                        textAlign: .center,
-                        style: context.theme.typography.labelSmall.textMuted,
-                      ),
-                    ],
-                  ),
+                  action: starter == null
+                      ? Column(
+                          mainAxisSize: .min,
+                          spacing: 16,
+                          children: [
+                            MButton(
+                              label: a.connectModel,
+                              onPressed: _providersPage,
+                            ),
+                            Text(
+                              a.keyPrivacy,
+                              textAlign: .center,
+                              style:
+                                  context.theme.typography.labelSmall.textMuted,
+                            ),
+                          ],
+                        )
+                      : Column(
+                          mainAxisSize: .min,
+                          spacing: 12,
+                          children: [
+                            MListGroup(
+                              children: [
+                                starter,
+                                MListTile(
+                                  title: a.localCloud,
+                                  subtitle: a.localKey,
+                                  trailing: MButton(
+                                    label: a.localConnect,
+                                    variant: .tonal,
+                                    size: .sm,
+                                    onPressed: _providersPage,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            MButton(
+                              label: a.localOthers,
+                              variant: .plain,
+                              size: .sm,
+                              onPressed: () => widget.host.openSettings(
+                                LocalModelsRoute.path,
+                              ),
+                            ),
+                          ],
+                        ),
                 ),
               ),
             ),
@@ -617,10 +680,18 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
   @override
   Widget build(BuildContext context) {
     final t = context.l10n;
+    ref.listen(assistantBackendsProvider, (_, next) {
+      unawaited(_conversation.updateBackends(next));
+    });
+    ref.listen(configuredProvidersProvider, (_, next) {
+      if (next.hasValue && !_conversation.sending) {
+        unawaited(_conversation.refreshReady());
+      }
+    });
     if (!_conversation.selection.resolved || _loading) {
       return const Center(child: MSpinner());
     }
-    if (_conversation.selection.provider == null &&
+    if (_conversation.selection.providers.isEmpty &&
         widget.sessions.isEmpty &&
         !_conversation.sending) {
       return _unconfigured();
@@ -670,6 +741,8 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
                       label: t.assistant.menuCompactNow,
                       icon: LucideIcons.foldVertical,
                       enabled:
+                          _disclaimerAccepted &&
+                          !_conversation.sessionBlocked &&
                           _conversation.session != null &&
                           !_conversation.sending,
                       onSelected: _compactNow,
@@ -691,7 +764,10 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 772),
-                  child: !_disclaimerAccepted
+                  child:
+                      !_disclaimerAccepted &&
+                          !_conversation.backendUnavailable &&
+                          _conversation.selection.provider != null
                       ? DisclaimerGate(onReview: _showDisclaimer)
                       : DesktopDiaryScope(
                           open: widget.host.openDiary,
@@ -719,14 +795,14 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
             crossAxisAlignment: .stretch,
             children: [
               if (empty) _greeting(),
-              if (_conversation.approval case final request?)
+              if (_conversation.approval case final request?) ...[
                 PendingApprovalCard(
                   request: request,
                   onApprove: () => _conversation.resolveApproval(true),
                   onSkip: () => _conversation.resolveApproval(false),
                 ),
-              _bar(),
-              const SizedBox(height: 4),
+                const SizedBox(height: 8),
+              ],
               _editor(),
             ],
           ),
@@ -756,147 +832,18 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
   }
 
   Widget _greeting() {
-    final a = context.l10n.assistant;
+    final t = context.l10n;
     final type = context.theme.typography;
-    final hour = DateTime.now().hour;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
         crossAxisAlignment: .start,
         spacing: 6,
         children: [
-          Text(
-            hour < 5 || hour >= 18
-                ? a.emptyGreetingEvening
-                : hour < 11
-                ? a.emptyGreetingMorning
-                : a.emptyGreetingAfternoon,
-            style: type.titleLarge.emphasized.text,
-          ),
-          Text(a.emptySubtitle, style: type.bodyMedium.textMuted),
+          Text(assistantGreeting(t), style: type.titleLarge.emphasized.text),
+          Text(t.assistant.emptySubtitle, style: type.bodyMedium.textMuted),
         ],
       ),
-    );
-  }
-
-  Widget _bar() {
-    final t = context.l10n;
-    final theme = context.theme;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final showHint = !_conversation.sending && constraints.maxWidth >= 580;
-        return Row(
-          children: [
-            Expanded(
-              child: Row(
-                children: [
-                  Flexible(
-                    child: MAttachedPopover(
-                      controller: _picker,
-                      width: 404,
-                      builder: (context) {
-                        return DesktopChatModelPicker(
-                          groups: _groups,
-                          providerId:
-                              _conversation.selection.provider?.id ?? '',
-                          modelId: _conversation.selection.modelId,
-                          level: _conversation.selection.reasoningLevel,
-                          catalogUpdatedAt:
-                              _conversation.selection.catalogUpdatedAt,
-                          onDownloadCatalog:
-                              _conversation.selection.refreshCatalog,
-                          onManageProviders: () {
-                            _picker.hide();
-                            _providersPage();
-                          },
-                          onFillKey: (p) {
-                            _picker.hide();
-                            _fillKey(p.id);
-                          },
-                          onChoice: (choice, close) async {
-                            if (_conversation.sending) return false;
-                            if (close) {
-                              _picker.hide();
-                              _inputFocusNode.requestFocus();
-                            }
-                            return _applyModel(choice);
-                          },
-                        );
-                      },
-                      child: _buildModelChip(t),
-                    ),
-                  ),
-                  Flexible(
-                    child: Builder(
-                      builder: (anchor) => MInkWell(
-                        enabled: !_conversation.sending,
-                        backgroundColor: _conversation.hasSessionPermission
-                            ? theme.colors.fill
-                            : MColors.transparent,
-                        borderRadius: BorderRadius.circular(
-                          MuiRadius.forHeight(28),
-                        ),
-                        onTap: _conversation.sending
-                            ? null
-                            : () => _pickPermission(anchor),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 6,
-                          ),
-                          child: Row(
-                            mainAxisSize: .min,
-                            spacing: 5,
-                            children: [
-                              Icon(
-                                LucideIcons.shieldCheck,
-                                size: 14,
-                                color: theme.colors.textMuted,
-                              ),
-                              Flexible(
-                                child: Text(
-                                  permissionModeLabel(
-                                    t,
-                                    _conversation.permissionMode,
-                                  ),
-                                  style: theme.typography.bodySmall.textMuted,
-                                  maxLines: 1,
-                                  overflow: .ellipsis,
-                                ),
-                              ),
-                              if (!_conversation.sending)
-                                Icon(
-                                  LucideIcons.chevronDown,
-                                  size: 12,
-                                  color: theme.colors.textMuted,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (_conversation.sending || showHint) ...[
-              if (_conversation.sending)
-                MButton(
-                  label: t.assistant.stop,
-                  variant: .tonal,
-                  size: .sm,
-                  icon: const Icon(LucideIcons.square, size: 10),
-                  onPressed: _stop,
-                )
-              else
-                Text(
-                  t.assistant.sendHint,
-                  style: theme.typography.labelSmall.textMuted,
-                ),
-            ],
-          ],
-        );
-      },
     );
   }
 
@@ -906,81 +853,226 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
   }
 
   Widget _editor() {
-    final a = context.l10n.assistant;
-    final enabled = !_conversation.sending || _conversation.approval != null;
-    final attached =
+    final t = context.l10n;
+    final a = t.assistant;
+    final theme = context.theme;
+    final enabled =
+        !_conversation.sessionBlocked &&
+        (!_conversation.sending || _conversation.approval != null);
+    final hasCitationOrImage =
         _conversation.citedDiaryId != null ||
         _conversation.pendingImageName != null;
+
     final field = MField(
-      groupId: _picker,
+      groupId: _composerGroup,
       controller: _inputController,
       focusNode: _inputFocusNode,
       enabled: enabled,
       autofocus: widget.host.active,
       variant: .plain,
       maxLines: 8,
-      minHeight: 32,
+      minHeight: 36,
       showClear: false,
       submitOnEnter: true,
       onSubmitted: (_) => _send(),
       hintText: a.inputHint,
       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
     );
+
+    final modelPicker = MAttachedPopover(
+      controller: _picker,
+      groupId: _composerGroup,
+      width: 404,
+      builder: (context) {
+        final localOnly =
+            _conversation.pinned || _groups.every((g) => g.provider.isLocal);
+        return DesktopChatModelPicker(
+          groups: _groups,
+          pinned: _conversation.pinned,
+          localOnly: localOnly,
+          providerId: _conversation.selection.provider?.id ?? '',
+          modelId: _conversation.selection.modelId,
+          level: _conversation.selection.reasoningLevel,
+          catalogUpdatedAt: _conversation.selection.catalogUpdatedAt,
+          contextLimitOf: (p, m) => _conversation.selection.backends
+              .of(p.id)
+              ?.describe(p, m)
+              .contextLimit,
+          onDownloadCatalog: _conversation.pinned
+              ? () async => _groups
+              : _conversation.selection.refreshCatalog,
+          onManageProviders: () {
+            _picker.hide();
+            if (localOnly && ref.read(localAssistantProvider) != null) {
+              widget.host.openSettings(LocalModelsRoute.path);
+            } else {
+              _providersPage();
+            }
+          },
+          onFillKey: (p) {
+            _picker.hide();
+            _fillKey(p.id);
+          },
+          onChoice: (choice, close) async {
+            if (_conversation.sending) return false;
+            if (close) {
+              _picker.hide();
+              _inputFocusNode.requestFocus();
+            }
+            return _applyModel(choice);
+          },
+        );
+      },
+      child: _buildModelChip(t),
+    );
+
+    final permissionChip = Builder(
+      builder: (anchor) => MInkWell(
+        enabled: !_conversation.sending,
+        backgroundColor: _conversation.hasSessionPermission
+            ? theme.colors.fill
+            : MColors.transparent,
+        hoverColor: _conversation.hasSessionPermission
+            ? theme.colors.fillHover
+            : theme.colors.fill,
+        pressedColor: _conversation.hasSessionPermission
+            ? theme.colors.fillPressed
+            : theme.colors.fillHover,
+        borderRadius: BorderRadius.circular(MuiRadius.forHeight(32)),
+        onTap: _conversation.sending ? null : () => _pickPermission(anchor),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              mainAxisSize: .min,
+              spacing: 5,
+              children: [
+                Icon(
+                  LucideIcons.shieldCheck,
+                  size: 14,
+                  color: theme.colors.textMuted,
+                ),
+                Flexible(
+                  child: Text(
+                    permissionModeLabel(t, _conversation.permissionMode),
+                    style: theme.typography.labelSmall.textMuted,
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                  ),
+                ),
+                if (!_conversation.sending)
+                  Icon(
+                    LucideIcons.chevronDown,
+                    size: 12,
+                    color: theme.colors.textMuted,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
     final editor = MSurface.floating(
-      radius: context.theme.containerRadius(.modal),
+      radius: theme.containerRadius(.modal),
       padding: const EdgeInsets.all(8),
       child: Column(
         crossAxisAlignment: .stretch,
         mainAxisSize: .min,
         children: [
-          if (attached) ...[
-            Row(
-              children: [
-                if (_conversation.citedDiaryId case final id?)
-                  Flexible(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 254),
-                      child: DiaryCitations(
-                        ids: [id],
-                        raised: true,
-                        onRemove: _removeCitation,
+          if (hasCitationOrImage)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  if (_conversation.citedDiaryId case final id?)
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 254),
+                        child: DiaryCitations(
+                          ids: [id],
+                          raised: true,
+                          onRemove: _removeCitation,
+                        ),
                       ),
                     ),
-                  ),
-                if (_conversation.pendingImageName case final name?)
-                  ComposerImagePreview(
-                    imageName: name,
-                    onRemove: _removePendingImage,
-                  ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: field,
-            ),
-          ],
-          Row(
-            crossAxisAlignment: .end,
-            children: [
-              MIconButton(
-                icon: const Icon(LucideIcons.image, size: 16),
-                tooltip: a.toolSendImage,
-                onPressed:
-                    !_conversation.sending &&
-                        _conversation.selection.canSendImage
-                    ? _pickImage
-                    : null,
+                  if (_conversation.pendingImageName case final name?)
+                    ComposerImagePreview(
+                      imageName: name,
+                      onRemove: _removePendingImage,
+                    ),
+                ],
               ),
-              if (attached) const Spacer() else Expanded(child: field),
-              ValueListenableBuilder(
+            ),
+          if (_conversation.pendingFiles.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 2, 4, 4),
+              child: ComposerFileAttachments(
+                files: _conversation.pendingFiles,
+                onRemoveAt: _conversation.removePendingFileAt,
+              ),
+            ),
+          field,
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: Row(
+                  spacing: 2,
+                  children: [
+                    Builder(
+                      builder: (anchor) => MIconButton(
+                        icon: const Icon(LucideIcons.plus, size: 16),
+                        tooltip: a.addContextTitle,
+                        onPressed: enabled && !_conversation.sending
+                            ? () {
+                                if (_picker.isShowing) _picker.hide();
+                                unawaited(
+                                  showAddContextMenu(
+                                    anchor,
+                                    l10n: t,
+                                    onPickFile: _pickFiles,
+                                  ),
+                                );
+                              }
+                            : null,
+                      ),
+                    ),
+                    Flexible(child: modelPicker),
+                    Flexible(child: permissionChip),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              ContextWindowButton(
+                conversation: _conversation,
+                draftListenable: _inputController,
+                groupId: _composerGroup,
+                active: widget.host.active,
+              ),
+              const SizedBox(width: 4),
+              ValueListenableBuilder<TextEditingValue>(
                 valueListenable: _inputController,
                 builder: (_, value, _) {
+                  if (_conversation.sending && _conversation.approval == null) {
+                    return MCircleButton(
+                      size: 32,
+                      icon: const Icon(LucideIcons.square, size: 13),
+                      tooltip: a.stop,
+                      tone: .filled,
+                      onPressed: _stop,
+                    );
+                  }
                   final sendable =
                       enabled &&
+                      _conversation.selection.provider != null &&
                       (value.text.trim().isNotEmpty ||
-                          _conversation.pendingImageName != null);
+                          (_conversation.approval == null &&
+                              (_conversation.pendingFiles.isNotEmpty ||
+                                  _conversation.pendingImageName != null)));
                   return MCircleButton(
-                    size: 30,
+                    size: 32,
                     icon: const Icon(LucideIcons.arrowUp, size: 16),
                     tooltip: a.send,
                     tone: sendable ? .filled : .tonal,
@@ -994,7 +1086,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
       ),
     );
     final target = FileDropRegion(
-      accepts: (paths) => _acceptImages && paths.any(FileExtensions.isImage),
+      accepts: (paths) => _canAttachFiles && paths.any(_acceptsDroppedPath),
       onFiles: _attachFiles,
       child: editor,
     );
@@ -1079,6 +1171,9 @@ class _SessionRowState extends State<_SessionRow> {
                   ? colors.selected
                   : MColors.transparent,
               hoverColor: widget.selected ? colors.fillHover : colors.fill,
+              pressedColor: widget.selected
+                  ? colors.fillPressed
+                  : colors.fillHover,
               child: Container(
                 height: 32,
                 padding: const EdgeInsets.symmetric(horizontal: 8),

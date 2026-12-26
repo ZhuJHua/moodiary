@@ -5,6 +5,7 @@ import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_export/moodiary_export.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_local_ai/moodiary_local_ai.dart';
 import 'package:moodiary_lock/moodiary_lock.dart';
 import 'package:moodiary_mcp/moodiary_mcp.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
@@ -42,7 +43,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
   late String _activePath = widget.request?.path ?? AppearanceRoute.path;
 
   late final router = GoRouter(
-    initialLocation: _rootFor(_activePath),
+    initialLocation: _trail(_activePath).first,
     overridePlatformDefaultLocation: true,
     requestFocus: false,
     routes: [
@@ -62,7 +63,11 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
       ),
       moodiaryRoute(
         path: DiarySettingRoute.path,
-        builder: (_, _) => const DesktopDiarySettingsPage(),
+        builder: (_, _) => DesktopDiarySettingsPage(
+          search: DesktopSearchSettings(
+            onOpenModels: () => setState(() => _open(LocalModelsRoute.path)),
+          ),
+        ),
       ),
       moodiaryRoute(
         path: StorageRoute.path,
@@ -94,6 +99,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
         ),
       ),
       ...desktopAssistantRoutes(),
+      ...desktopLocalAiRoutes(),
       ...desktopMcpRoutes(),
       moodiaryRoute(
         path: ReminderRoute.path,
@@ -103,22 +109,30 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
     ],
   );
 
-  String _rootFor(String path) => switch (path) {
-    AccentRoute.path || FontRoute.path => AppearanceRoute.path,
-    EditorToolbarSettingRoute.path => DiarySettingRoute.path,
-    AssistantNotesRoute.path ||
-    AssistantToolsRoute.path ||
-    AssistantMemoriesRoute.path ||
-    AssistantProviderPickerRoute.path ||
-    AssistantProviderEditRoute.path ||
-    AssistantProvidersRoute.path => AssistantSettingRoute.path,
-    LanSendRoute.path ||
-    LanReceiveRoute.path ||
-    SyncLogRoute.path => BackupSyncRoute.path,
-    ImportMarkdownRoute.path || ExportFormatRoute.path => ExportRoute.path,
-    LicensesRoute.path => AboutRoute.path,
-    _ => path,
+  static const _parents = {
+    AccentRoute.path: AppearanceRoute.path,
+    FontRoute.path: AppearanceRoute.path,
+    EditorToolbarSettingRoute.path: DiarySettingRoute.path,
+    AssistantNotesRoute.path: AssistantSettingRoute.path,
+    AssistantToolsRoute.path: AssistantSettingRoute.path,
+    AssistantMemoriesRoute.path: AssistantSettingRoute.path,
+    AssistantProvidersRoute.path: AssistantSettingRoute.path,
+    LocalModelsRoute.path: AssistantProvidersRoute.path,
+    AssistantProviderPickerRoute.path: AssistantProvidersRoute.path,
+    AssistantProviderEditRoute.path: AssistantProvidersRoute.path,
+    LanSendRoute.path: BackupSyncRoute.path,
+    LanReceiveRoute.path: BackupSyncRoute.path,
+    SyncLogRoute.path: BackupSyncRoute.path,
+    ImportMarkdownRoute.path: ExportRoute.path,
+    ExportFormatRoute.path: ExportRoute.path,
+    LicensesRoute.path: AboutRoute.path,
   };
+
+  /// [path] and the pages above it, top first.
+  static List<String> _trail(String path) => [
+    if (_parents[path] case final parent?) ..._trail(parent),
+    path,
+  ];
 
   @override
   void initState() {
@@ -126,13 +140,20 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
     _pushRequestedChild();
   }
 
+  void _open(String path) {
+    _activePath = path;
+    router.go(_trail(path).first);
+    _pushRequestedChild();
+  }
+
   void _pushRequestedChild() {
     final path = _activePath;
-    if (path == _rootFor(path)) return;
     final request = widget.request;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && widget.request == request && _activePath == path) {
-        router.push(path, extra: widget.params);
+        for (final page in _trail(path).skip(1)) {
+          router.push(page, extra: page == path ? widget.params : null);
+        }
       }
     });
   }
@@ -141,9 +162,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
   void didUpdateWidget(DesktopSettingsView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.request != null && oldWidget.request != widget.request) {
-      _activePath = widget.request!.path;
-      router.go(_rootFor(_activePath));
-      _pushRequestedChild();
+      _open(widget.request!.path);
     }
   }
 
@@ -156,7 +175,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
-    final selectedCategory = _rootFor(_activePath);
+    final selectedCategory = _trail(_activePath).first;
     final categories = {
       AppearanceRoute.path: (
         context.l10n.app.settingsAppearance,

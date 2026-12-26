@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
@@ -9,10 +10,14 @@ import 'package:mui/mui.dart' show MuiAccent;
 import 'package:pub_semver/pub_semver.dart';
 
 class VersionMigrator {
-  static Future<void> run({IKVStorage? storage}) async {
+  static Future<void> run({
+    required MoodiaryDatabase database,
+    IKVStorage? storage,
+  }) async {
     if (MmkvKVStorage.legacyMigrationPending) return;
     final packageInfo = await AppInfo.getPackageInfo();
     await apply(
+      database: database,
       storage: storage,
       currentVersion: '${packageInfo.version}+${packageInfo.buildNumber}',
     );
@@ -21,13 +26,14 @@ class VersionMigrator {
   @visibleForTesting
   static Future<void> apply({
     required String currentVersion,
+    MoodiaryDatabase? database,
     IKVStorage? storage,
   }) async {
     final kv = storage ?? KVStore.instance;
     migrateThemeAccent(kv);
     final appVersion = kv.get<String>(MoodiaryKVs.appVersion.name);
     if (appVersion != null) {
-      await merge(lastAppVersion: appVersion, storage: kv);
+      await merge(lastAppVersion: appVersion, database: database, storage: kv);
     }
     if (appVersion == null) {
       kv.set(MoodiaryKVs.searchIndexBackfilled.name, true);
@@ -68,6 +74,7 @@ class VersionMigrator {
 
   static Future<void> merge({
     required String lastAppVersion,
+    MoodiaryDatabase? database,
     IKVStorage? storage,
   }) async {
     late final kv = storage ?? KVStore.instance;
@@ -93,28 +100,45 @@ class VersionMigrator {
     }
 
     if (below('2.9.1')) {
-      await _purgeMoodLlmModel(storage);
+      await _purgeModel(kv, 'qwen3-0.6b-int8', keys: const ['moodLlmModelId']);
+    }
+
+    if (below('2.11.0')) {
+      await _purgeModel(
+        kv,
+        'qwen3-embedding-0.6b-int8',
+        keys: const [
+          'embeddingModelId',
+          'embeddingDim',
+          'embeddingIndexStale',
+          'modelDownloadEndpoint',
+        ],
+      );
+      if (kv.get<String>(MoodiaryKVs.embeddingIndexIdentity.name) == null) {
+        await database?.clearEmbeddingIndex();
+      }
     }
   }
 }
 
-Future<void> _purgeMoodLlmModel(IKVStorage? storage) async {
-  for (final name in const [
-    'qwen3-0.6b-int8.onnx',
-    'qwen3-0.6b-int8.tokenizer.json',
-    'qwen3-0.6b-int8.onnx.part',
-    'qwen3-0.6b-int8.tokenizer.json.part',
-  ]) {
-    try {
-      await AppFiles.deleteFile(AppFiles.getRealPath('model', name));
-    } catch (e, s) {
-      logger.e('purge mood model failed: $name', error: e, stackTrace: s);
+Future<void> _purgeModel(
+  IKVStorage storage,
+  String stem, {
+  required List<String> keys,
+}) async {
+  for (final name in ['$stem.onnx', '$stem.tokenizer.json']) {
+    for (final file in [name, '$name.part']) {
+      try {
+        await AppFiles.deleteFile(AppFiles.getRealPath('model', file));
+      } catch (e, s) {
+        logger.e('purge model failed: $file', error: e, stackTrace: s);
+      }
     }
   }
   try {
-    (storage ?? KVStore.instance).remove('moodLlmModelId');
+    keys.forEach(storage.remove);
   } catch (e, s) {
-    logger.e('remove mood model key failed', error: e, stackTrace: s);
+    logger.e('remove model keys failed', error: e, stackTrace: s);
   }
 }
 

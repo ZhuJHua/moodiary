@@ -126,6 +126,8 @@ final class IoTestHttpClient extends IHttpClient {
   Future<void> downloadFile(
     String url,
     String destPath, {
+    required int size,
+    required String sha256,
     Map<String, dynamic>? headers,
     void Function(int received, int total)? onProgress,
     Duration? timeout,

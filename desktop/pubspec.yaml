@@ -18,6 +18,7 @@ dependencies:
   flutter_svg: 2.5.1 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   gap: 3.1.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   license_hook: 0.0.1
+  moodiary_agent: 0.0.1
   moodiary_assistant: 0.0.1
   moodiary_components: 0.0.1
   moodiary_data: 0.0.1
@@ -27,6 +28,7 @@ dependencies:
   moodiary_files: 0.0.1
   moodiary_http: 0.0.1
   moodiary_i18n: 0.0.1
+  moodiary_local_ai: 0.0.1
   moodiary_lock: 0.0.1
   moodiary_logging: 0.0.1
   moodiary_mcp: 0.0.1
@@ -55,8 +57,10 @@ dev_dependencies:
   moodiary_content: 0.0.1
   moodiary_lint: 0.0.1
   moodiary_native: 0.0.1
+  path_provider_platform_interface: 2.1.3
   pigeon: 30.0.4
   riverpod_generator: 4.0.10 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
+  shared_preferences_platform_interface: 2.4.2
 
 flutter:
   assets:

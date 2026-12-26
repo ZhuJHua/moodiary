@@ -42,7 +42,7 @@ final class DiarySearchControllerProvider
 }
 
 String _$diarySearchControllerHash() =>
-    r'9f8742560f8df8c0f17f476aff57b6e82ed2febe';
+    r'1dc907db8e05bbd6baadf53147bdd709c2659681';
 
 abstract class _$DiarySearchController extends $Notifier<DiarySearchState> {
   DiarySearchState build();

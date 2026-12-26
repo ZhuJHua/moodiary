@@ -101,4 +101,4 @@ final class McpServiceProvider
   }
 }
 
-String _$mcpServiceHash() => r'e17ca7e54bfa355fdb706edf59633ca610806b0f';
+String _$mcpServiceHash() => r'cdfc5f51602ba16bb898a19ca16e5a6bc6d14f7d';

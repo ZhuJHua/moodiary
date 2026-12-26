@@ -36,13 +36,13 @@ final List<ToolDef> mediaTools = [
   ToolDef(
     name: 'list_diary_media',
     title: 'List the media of a diary',
-    description: (_) =>
+    description:
         'Lists every media file one diary references: images, audio, videos '
         'and file attachments. Each entry carries name, mimeType, bytes and '
         'exists; bytes is -1 when the file is missing from this device, and '
         'exists says whether the app media directory has it. Image names can '
         'be passed to read_diary_media.',
-    input: (_) => S.object(properties: {'id': diaryIdSchema}, required: ['id']),
+    input: S.object(properties: {'id': diaryIdSchema}, required: ['id']),
     surfaces: const {ToolSurface.mcp},
     effect: ToolEffect.read,
     idempotent: true,
@@ -53,14 +53,14 @@ final List<ToolDef> mediaTools = [
   ToolDef(
     name: 'read_diary_media',
     title: 'Read one media file of a diary',
-    description: (_) =>
+    description:
         'Returns one image of one diary as an MCP '
         'image content item (base64) plus a JSON metadata text item; images '
         'larger than 8 MB are refused instead of truncated. Audio, video and '
         'file attachments return a tool error: only images can be read. '
         'kind is inferred from the diary references when omitted. The name '
         'must be one of the images that diary references.',
-    input: (_) => S.object(
+    input: S.object(
       properties: {
         'id': diaryIdSchema,
         'name': mediaNameSchema,
@@ -86,7 +86,7 @@ final List<ToolDef> mediaTools = [
   ToolDef(
     name: 'add_diary_image',
     title: 'Attach an image to a diary',
-    description: (_) =>
+    description:
         'Attaches one image to an existing diary: the bytes are written into '
         'the app image directory with the app naming scheme and an image '
         'node is inserted at the end (position=end, default) or the start of '
@@ -101,7 +101,7 @@ final List<ToolDef> mediaTools = [
         'error. The response reports the '
         'stored file name and the updated media lists instead of the whole '
         'body.',
-    input: (_) => S.object(
+    input: S.object(
       properties: {
         'id': diaryIdSchema,
         'data': S.string(
@@ -161,7 +161,7 @@ final List<ToolDef> mediaTools = [
   ToolDef(
     name: 'add_diary_attachment',
     title: 'Attach a file to a diary',
-    description: (_) =>
+    description:
         'Attaches one file to an existing diary: the bytes are written into '
         'the app file directory with the app naming scheme and an attachment '
         'node (src, name, mime, size) is inserted at the end of the document '
@@ -171,7 +171,7 @@ final List<ToolDef> mediaTools = [
         'extension becomes .bin. mimeType is sniffed from the bytes and the '
         'name when omitted. The response reports the stored file name and '
         'the updated media lists instead of the whole body.',
-    input: (_) => S.object(
+    input: S.object(
       properties: {
         'id': diaryIdSchema,
         'data': S.string(

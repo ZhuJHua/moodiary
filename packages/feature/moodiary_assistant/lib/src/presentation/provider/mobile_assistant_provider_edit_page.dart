@@ -4,9 +4,11 @@ import 'package:moodiary_assistant/src/application/provider_edit_controller.dart
 import 'package:moodiary_assistant/src/assistant_providers.dart';
 import 'package:moodiary_assistant/src/presentation/model/mobile_model_picker.dart';
 import 'package:moodiary_assistant/src/presentation/provider/catalog_error.dart';
+import 'package:moodiary_assistant/src/presentation/provider/custom_model_edit_sheet.dart';
 import 'package:moodiary_assistant/src/presentation/provider/provider_protocol_selector.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:mui/mui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -82,7 +84,7 @@ class _MobileAssistantProviderEditPageState
       modelId: _editor.defaultModel,
     );
     if (choice != null && mounted) {
-      setState(() => _editor.defaultModel = choice);
+      _editor.setDefaultModel(choice);
     }
   }
 
@@ -126,14 +128,21 @@ class _MobileAssistantProviderEditPageState
     }
   }
 
-  Future<void> _addModelManually() async {
-    final l10n = context.l10n;
-    final id = await MAlert.prompt(
+  Future<void> _addCustomModel() async {
+    final created = await showCustomModelEditSheet(
       context,
-      title: l10n.assistant.modelListAdd,
-      hintText: l10n.assistant.modelProviderModel,
+      lookupPreset: _editor.lookupCatalogModel,
     );
-    if (mounted && id != null) _editor.addModel(id);
+    if (mounted && created != null) {
+      _editor.saveCustomModel(created);
+    }
+  }
+
+  Future<void> _editCustomModel(CustomLlmModel model) async {
+    final edited = await showCustomModelEditSheet(context, initial: model);
+    if (mounted && edited != null) {
+      _editor.saveCustomModel(edited, previousId: model.id);
+    }
   }
 
   Future<void> _save() async {
@@ -164,11 +173,9 @@ class _MobileAssistantProviderEditPageState
     if (uri != null) await launchUrl(uri, mode: .externalApplication);
   }
 
-  Widget _buildModelSection(Translations l10n) {
+  Widget _buildPresetModelSection(Translations l10n) {
     final scheme = context.theme.colors;
-    final count = _editor.isPreset
-        ? _editor.options.length
-        : _editor.models.length;
+    final count = _editor.options.length;
     return Column(
       crossAxisAlignment: .start,
       children: [
@@ -208,67 +215,130 @@ class _MobileAssistantProviderEditPageState
                 style: context.theme.typography.bodySmall.textMuted,
               ),
             ),
-            if (_editor.isPreset)
-              MButton(
-                variant: .plain,
-                label: l10n.assistant.modelListUpdate,
-                busy: _editor.refreshingCatalog,
-                onPressed: _refreshCatalog,
-                icon: const Icon(LucideIcons.rotateCw, size: 18),
-              )
-            else ...[
-              MButton(
-                variant: .plain,
-                label: l10n.assistant.modelListAdd,
-                onPressed: _addModelManually,
-                icon: const Icon(LucideIcons.plus, size: 18),
-              ),
-              MButton(
-                variant: .plain,
-                label: l10n.assistant.modelListFetch,
-                busy: _editor.fetchingModels,
-                onPressed: _fetchModels,
-                icon: const Icon(LucideIcons.rotateCw, size: 18),
-              ),
-            ],
+            MButton(
+              variant: .plain,
+              label: l10n.assistant.modelListUpdate,
+              busy: _editor.refreshingCatalog,
+              onPressed: _refreshCatalog,
+              icon: const Icon(LucideIcons.rotateCw, size: 18),
+            ),
           ],
         ),
       ],
     );
   }
 
-  Widget _buildCapabilities(Translations l10n) {
+  Widget _buildCustomModelsSection(Translations l10n) {
+    final a = l10n.assistant;
+    final scheme = context.theme.colors;
+    final count = _editor.customModels.length;
     return Column(
-      crossAxisAlignment: .start,
+      crossAxisAlignment: .stretch,
       children: [
-        const SizedBox(height: 18),
-        MFormSection(l10n.assistant.modelProviderCapabilities, padding: .zero),
-        Padding(
-          padding: const .symmetric(vertical: 2),
-          child: Text(
-            l10n.assistant.modelProviderCapabilitiesHint,
-            style: context.theme.typography.bodySmall.textMuted,
+        Row(
+          children: [
+            Expanded(
+              child: MFormSection(
+                a.modelListCount(count: count),
+                padding: .zero,
+              ),
+            ),
+            Wrap(
+              spacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                MButton(
+                  variant: .plain,
+                  label: a.customModelAdd,
+                  onPressed: _addCustomModel,
+                  icon: const Icon(LucideIcons.plus, size: 18),
+                ),
+                MButton(
+                  variant: .plain,
+                  label: a.modelListFetch,
+                  busy: _editor.fetchingModels,
+                  onPressed: _fetchModels,
+                  icon: const Icon(LucideIcons.rotateCw, size: 18),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (_editor.customModels.isEmpty)
+          MSurface(
+            padding: const .symmetric(horizontal: 12, vertical: 14),
+            child: Text(
+              a.modelListEmpty,
+              style: context.theme.typography.bodyMedium.textMuted,
+            ),
+          )
+        else
+          MListGroup(
+            children: [
+              for (final m in _editor.customModels)
+                _buildCustomModelTile(l10n, scheme, m),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _buildCustomModelTile(
+    Translations l10n,
+    MuiColors scheme,
+    CustomLlmModel model,
+  ) {
+    final a = l10n.assistant;
+    final isDefault = model.id == _editor.defaultModel;
+    final menuEntries = [
+      if (!isDefault)
+        MMenuEntry<String>(
+          value: 'default',
+          label: a.makeDefault,
+          icon: LucideIcons.check,
+          onSelected: () => _editor.setDefaultModel(model.id),
+        ),
+      MMenuEntry<String>(
+        value: 'edit',
+        label: a.diaryEdit,
+        icon: LucideIcons.squarePen,
+        onSelected: () => _editCustomModel(model),
+      ),
+      MMenuEntry<String>(
+        value: 'delete',
+        label: l10n.common.delete,
+        icon: LucideIcons.trash2,
+        isDestructive: true,
+        onSelected: () => _editor.removeCustomModel(model.id),
+      ),
+    ];
+    return MListTile(
+      titleWidget: Row(
+        spacing: 8,
+        children: [
+          Flexible(
+            child: Text(model.displayName, maxLines: 1, overflow: .ellipsis),
+          ),
+          if (isDefault) MTag(label: a.modelProviderDefault, tone: .selected),
+        ],
+      ),
+      subtitle: customModelSubtitle(l10n, model),
+      onTap: () => _editCustomModel(model),
+      contextMenu: menuEntries,
+      trailing: MMenuButton<String>(
+        tooltip: l10n.common.more,
+        entries: menuEntries,
+        onSelected: (_) {},
+        child: Padding(
+          padding: const .all(8),
+          child: Icon(
+            LucideIcons.ellipsisVertical,
+            size: 18,
+            color: scheme.textMuted,
           ),
         ),
-        MListTile.switchTile(
-          leading: const Icon(LucideIcons.wrench),
-          title: l10n.assistant.tool,
-          value: _editor.toolCall,
-          onChanged: (v) => setState(() => _editor.toolCall = v),
-        ),
-        MListTile.switchTile(
-          leading: const Icon(LucideIcons.brain),
-          title: l10n.assistant.modelProviderBadgeReasoning,
-          value: _editor.reasoning,
-          onChanged: (v) => setState(() => _editor.reasoning = v),
-        ),
-        MListTile.switchTile(
-          leading: const Icon(LucideIcons.image),
-          title: l10n.assistant.modelProviderBadgeVision,
-          value: _editor.attachment,
-          onChanged: (v) => setState(() => _editor.attachment = v),
-        ),
-      ],
+      ),
     );
   }
 
@@ -357,8 +427,10 @@ class _MobileAssistantProviderEditPageState
                       ),
                     ),
                   const SizedBox(height: 18),
-                  _buildModelSection(l10n),
-                  if (!_editor.isPreset) _buildCapabilities(l10n),
+                  if (_editor.isPreset)
+                    _buildPresetModelSection(l10n)
+                  else
+                    _buildCustomModelsSection(l10n),
                   const SizedBox(height: 16),
                 ],
               ),

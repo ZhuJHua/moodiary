@@ -6,12 +6,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/moodiary_assistant.dart';
 import 'package:moodiary_assistant/src/application/chat_controller.dart';
 import 'package:moodiary_assistant/src/application/chat_items.dart';
+import 'package:moodiary_assistant/src/data/assistant.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
 import 'package:moodiary_assistant/src/data/chat_repository.dart';
-import 'package:moodiary_assistant/src/data/llm_preset_repository.dart';
 import 'package:moodiary_assistant/src/data/llm_provider_repository.dart';
 import 'package:moodiary_assistant/src/presentation/chat/conversation_messages.dart';
 import 'package:moodiary_assistant/src/presentation/chat/mobile_assistant_page.dart';
@@ -21,20 +22,75 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_native/moodiary_native.dart';
 import 'package:moodiary_router/moodiary_router.dart';
-import 'package:moodiary_semantic/moodiary_semantic.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
-class _Presets extends Fake implements LlmPresetRepository {
-  @override
-  int get cachedAt => 0;
-}
+import '../support.dart';
 
-class _Index extends Fake implements EmbedIndexService {
+const _models = ['small', 'large'];
+
+/// Saves one fact per call in [calls] on its first turn, then answers.
+class _Device extends FakeLocalBackend {
+  _Device({Future<void> Function()? write, this.calls = 1})
+    : write = write ?? (() async {}),
+      super(
+        models: _models,
+        reasoning: true,
+        levelsOf: (m) => m == 'large' ? const [reasoningOnValue] : const [],
+        sizeOf: (id) => '$id GB',
+        onComplete: (_) =>
+            Stream.value(const AssistantStreamEvent.text('Title')),
+      );
+
+  final Future<void> Function() write;
+  final int calls;
+  final open = Completer<void>();
+
   @override
-  bool get enabled => false;
+  Stream<AssistantStreamEvent> reply(AssistantTurnRequest request) {
+    requests.add(request);
+    final first = requests.length == 1;
+    final output = StreamController<AssistantStreamEvent>();
+    var stopped = false;
+    void stop() => stopped = true;
+    request.control.cancel = stop;
+    output
+      ..onCancel = stop
+      ..onListen = () async {
+        if (first) {
+          output.add(const AssistantPreparing(.62));
+          await open.future;
+        }
+        for (var i = 0; first && !stopped && i < calls; i++) {
+          const args = '{"items":[{"text":"I like hiking."}]}';
+          output.add(
+            AssistantStreamEvent.toolStarted(
+              callId: '$i',
+              name: 'remember_fact',
+              argsJson: args,
+            ),
+          );
+          final allowed = await request.toolGate('$i', 'remember_fact', args);
+          if (allowed) {
+            request.control.writing = true;
+            await write();
+          }
+          output.add(
+            AssistantStreamEvent.toolFinished(
+              callId: '$i',
+              result: allowed ? '{"results":[{"ok":true}]}' : 'Skipped:',
+            ),
+          );
+          await Future<void>.value();
+          request.control.writing = false;
+        }
+        if (!stopped) output.add(const AssistantStreamEvent.text('Finished'));
+        await output.close();
+      };
+    return output.stream;
+  }
 }
 
 class _Chats extends ChatRepository {
@@ -90,7 +146,20 @@ void main() {
     type: .openaiCompletions,
     baseUrl: 'https://example.com',
     defaultModel: 'model-one',
-    models: ['model-two'],
+    customModels: const [
+      CustomLlmModel(
+        id: 'model-one',
+        toolCall: true,
+        reasoning: true,
+        attachment: true,
+      ),
+      CustomLlmModel(
+        id: 'model-two',
+        toolCall: true,
+        reasoning: true,
+        attachment: true,
+      ),
+    ],
     sortOrder: 0,
     reasoning: true,
     toolCall: true,
@@ -118,6 +187,7 @@ void main() {
   Future<void> mount(
     WidgetTester tester, {
     Widget? mobileHome,
+    _Device? device,
     bool settle = true,
     bool configured = true,
     bool windows = false,
@@ -132,6 +202,7 @@ void main() {
       await providers.upsertProvider(provider);
       await providers.setKey(provider.id, 'key');
       MoodiaryKVs.assistantDisclaimerAccepted.set(true);
+      MoodiaryKVs.assistantLocalDisclaimerAccepted.set(true);
     }
     Widget app(bool isActive) => ValueListenableBuilder(
       valueListenable: target,
@@ -154,9 +225,9 @@ void main() {
           moodiaryDatabaseProvider.overrideWithValue(db),
           chatRepositoryProvider.overrideWithValue(chats),
           llmProviderRepositoryProvider.overrideWithValue(providers),
-          llmPresetRepositoryProvider.overrideWithValue(_Presets()),
+          llmPresetRepositoryProvider.overrideWithValue(FakePresets()),
           assistantServiceProvider.overrideWithValue(service),
-          embedIndexServiceProvider.overrideWithValue(_Index()),
+          localAssistantProvider.overrideWithValue(device),
         ],
         child: TranslationProvider(
           child: mobileHome != null
@@ -328,10 +399,10 @@ void main() {
     await mount(tester);
     await tap(tester, 'model-one');
     expect(
-      tester.getTopLeft(find.byType(EditableText).first).dy,
-      lessThan(tester.getTopLeft(find.byType(EditableText).last).dy),
+      tester.getTopLeft(find.byType(EditableText).last).dy,
+      lessThan(tester.getTopLeft(find.byType(EditableText).first).dy),
     );
-    await tester.enterText(find.byType(EditableText).first, 'two');
+    await tester.enterText(find.byType(EditableText).last, 'two');
     await tester.pumpAndSettle();
     await tap(tester, 'model-two');
     await tap(tester, l10n.assistant.reasoningLevelHigh);
@@ -381,6 +452,441 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await frames(tester);
   }
+
+  testWidgets(
+    'synced local session on mobile reports missing provider with cloud configured',
+    (tester) async {
+      final session = ChatSession.create(
+        providerId: localProviderId,
+        model: _models.first,
+      );
+      await chats.upsertSession(session);
+      await mount(
+        tester,
+        mobileHome: MobileAssistantPage(initialSessionId: session.id),
+      );
+      expect(find.text(l10n.assistant.localUnavailable), findsOneWidget);
+      expect(service.requests, 0);
+    },
+  );
+
+  testWidgets(
+    'local picker uses sizes, context/capability tags, and thinking permissions',
+    (tester) async {
+      await mount(tester, device: _Device());
+      await tap(tester, 'small');
+      expect(find.text('small GB'), findsOneWidget);
+      expect(find.text('large GB'), findsOneWidget);
+      expect(find.text('16K'), findsNWidgets(2));
+      expect(find.text(l10n.assistant.reasoningOff), findsNothing);
+      await tap(tester, 'large');
+      expect(MoodiaryKVs.assistantLastModelId.get(), 'large');
+      await tap(tester, l10n.assistant.reasoningOff);
+      expect(MoodiaryKVs.assistantReasoningEffort.get(), reasoningOffValue);
+    },
+  );
+
+  testWidgets(
+    'explicit local switch persists before send and blocks cloud return',
+    (tester) async {
+      final session = await seed('Existing', 0);
+      target.value = (id: session.id, sequence: 1);
+      await mount(tester, device: _Device());
+      final c = tester
+          .widget<ConversationMessages>(find.byType(ConversationMessages))
+          .conversation;
+      expect(
+        await c.applyModel((
+          providerId: localProviderId,
+          modelId: 'small',
+          level: null,
+        )),
+        isTrue,
+      );
+      expect((await chats.getSession(session.id))!.providerId, localProviderId);
+      expect(
+        await c.applyModel((
+          providerId: provider.id,
+          modelId: 'model-one',
+          level: null,
+        )),
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets(
+    'stop during a committing write persists its tool result exactly once',
+    (tester) async {
+      var writes = 0;
+      final committing = Completer<void>();
+      final local = _Device(
+        write: () {
+          writes++;
+          return committing.future;
+        },
+        calls: 2,
+      );
+      MoodiaryKVs.assistantPermissionMode.set('full');
+      await mount(tester, device: local);
+      await send(tester, 'remember');
+      local.open.complete();
+      await frames(tester);
+      expect(writes, 1);
+      final c = tester
+          .widget<ConversationMessages>(find.byType(ConversationMessages))
+          .conversation;
+      c.stop();
+      committing.complete();
+      await tester.pumpAndSettle();
+      expect(writes, 1);
+      expect(c.sending, isFalse);
+      final records = await chats.getMessages(c.session!.id);
+      expect(records.last.toolCalls.single.result, '{"results":[{"ok":true}]}');
+      await c.regenerate();
+      await tester.pumpAndSettle();
+      expect(local.requests[1].tools, isFalse);
+      expect(
+        (await chats.getMessages(c.session!.id)).expand((m) => m.toolCalls),
+        hasLength(1),
+      );
+      expect(writes, 1);
+    },
+  );
+
+  for (final mode in AssistantPermissionMode.values) {
+    testWidgets(
+      'desktop local provider, progress and memory approval in ${mode.name}',
+      (tester) async {
+        var writes = 0;
+        final local = _Device(write: () async => writes++);
+        MoodiaryKVs.assistantPermissionMode.set(mode.id);
+        await mount(tester, device: local);
+        expect(find.text('small'), findsWidgets);
+        await send(tester, 'Please remember');
+        expect(
+          find.text(l10n.assistant.localPreparing(percent: 62)),
+          findsOneWidget,
+        );
+        local.open.complete();
+        await frames(tester);
+        if (mode != .full) {
+          expect(writes, 0);
+          expect(find.byType(ToolApprovalCard), findsOneWidget);
+          tester
+              .widget<ToolApprovalCard>(find.byType(ToolApprovalCard))
+              .onSkip();
+        }
+        await tester.pumpAndSettle();
+        expect(writes, mode == .full ? 1 : 0);
+        expect(service.requests, 0);
+        expect(local.requests, hasLength(1));
+        expect(local.tasks, hasLength(1));
+        expect(local.tasks.single.chat, isNotNull);
+        expect(local.tasks.single.chat!.history.map((h) => h.text), [
+          'Please remember',
+          'Finished',
+        ]);
+      },
+    );
+  }
+
+  testWidgets(
+    'uninstalled local model shows distinct notice, blocks mutations, and unblocks on switch',
+    (tester) async {
+      final userMsg = AssistantTurn.user('Earlier question');
+      final replyMsg = AssistantTurn.assistant(
+        'Earlier answer',
+        createdAt: userMsg.createdAt.add(const Duration(seconds: 1)),
+      );
+      final session =
+          ChatSession.create(
+            providerId: localProviderId,
+            model: 'uninstalled-model',
+          ).copyWith(
+            compactedSummary: 'Compacted summary',
+            compactedUpToMessageId: userMsg.id,
+            compactedAt: DateTime.utc(2026),
+          );
+      await chats.upsertSession(session);
+      await chats.addMessage(userMsg.toRecord(session.id));
+      await chats.addMessage(replyMsg.toRecord(session.id));
+      await mount(tester, device: _Device());
+      final c = tester
+          .widget<ConversationMessages>(find.byType(ConversationMessages))
+          .conversation;
+      expect(c.isOffline, isTrue);
+      expect(c.sessionBlocked, isTrue);
+      expect(c.canMutate, isFalse);
+      expect(c.pinnedNotice, l10n.assistant.localModelMissing);
+      expect(find.text(l10n.assistant.localModelMissing), findsOneWidget);
+
+      // Blocked while model is missing: submit, regenerate, and restoreFullHistory preserve history.
+      expect(c.submit('Should not send'), isFalse);
+      await c.regenerate();
+      await c.restoreFullHistory();
+      await tester.pump();
+      expect(find.text('Should not send'), findsNothing);
+      expect(find.text('Earlier answer'), findsOneWidget);
+      expect(
+        (await chats.getSession(session.id))!.compactedSummary,
+        'Compacted summary',
+      );
+
+      // Tapping the banner opens the local model picker and switching unblocks the session.
+      await tap(tester, l10n.assistant.localModelMissing);
+      await tap(tester, 'small');
+      expect(c.sessionBlocked, isFalse);
+      expect(c.canMutate, isTrue);
+      expect(c.pinnedNotice, isNull);
+      await c.restoreFullHistory();
+      expect((await chats.getSession(session.id))!.compactedSummary, isNull);
+    },
+  );
+
+  testWidgets(
+    'offline disclaimer gates separately from cloud third-party disclosure',
+    (tester) async {
+      await providers.upsertProvider(provider);
+      await providers.setKey(provider.id, 'key');
+      setAssistantDefault(localProviderId);
+      await mount(tester, configured: false, device: _Device());
+      await tap(tester, l10n.assistant.disclaimerGateAction);
+      expect(find.text(l10n.assistant.disclaimerLocalContent), findsOneWidget);
+      expect(find.text(l10n.assistant.disclaimerContent), findsNothing);
+      await tap(tester, l10n.assistant.disclaimerAgree);
+      expect(MoodiaryKVs.assistantLocalDisclaimerAccepted.get(), isTrue);
+      expect(MoodiaryKVs.assistantDisclaimerAccepted.get(), isFalse);
+      expect(find.text('small'), findsOneWidget);
+
+      await tap(tester, 'small');
+      await tap(tester, 'model-one');
+      expect(find.text(l10n.assistant.disclaimerGateTitle), findsOneWidget);
+      await tap(tester, l10n.assistant.disclaimerGateAction);
+      expect(find.text(l10n.assistant.disclaimerContent), findsOneWidget);
+      expect(find.text(l10n.assistant.disclaimerLocalContent), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'compaction is blocked while active backend disclaimer is unaccepted',
+    (tester) async {
+      final session = await seed('Long chat', 0);
+      for (var i = 0; i < 12; i++) {
+        await chats.addMessage(
+          AssistantTurn.user('User message $i ' * 40).toRecord(session.id),
+        );
+        await chats.addMessage(
+          AssistantTurn.assistant('Reply $i ' * 40).toRecord(session.id),
+        );
+      }
+      final local = _Device();
+      target.value = (id: session.id, sequence: 1);
+      await mount(tester, device: local);
+      MoodiaryKVs.assistantLocalDisclaimerAccepted.set(false);
+      final c = tester
+          .widget<ConversationMessages>(find.byType(ConversationMessages))
+          .conversation;
+      expect(
+        await c.applyModel((
+          providerId: localProviderId,
+          modelId: 'small',
+          level: null,
+        )),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(await c.compact(), isNull);
+      expect(local.tasks, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'declining offline disclaimer when switching an existing cloud chat leaves it unpinned on cloud',
+    (tester) async {
+      final session = await seed('Cloud chat', 0);
+      await chats.addMessage(
+        AssistantTurn.user('Keep my cloud chat').toRecord(session.id),
+      );
+      target.value = (id: session.id, sequence: 1);
+      await mount(tester, device: _Device());
+      MoodiaryKVs.assistantLocalDisclaimerAccepted.set(false);
+
+      await tap(tester, 'model-one');
+      await tap(tester, 'small');
+      expect(find.text(l10n.assistant.disclaimerLocalContent), findsOneWidget);
+      await tap(tester, l10n.assistant.disclaimerDecline);
+
+      final c = tester
+          .widget<ConversationMessages>(find.byType(ConversationMessages))
+          .conversation;
+      expect(c.pinned, isFalse);
+      expect((await chats.getSession(session.id))!.providerId, provider.id);
+      expect(find.text('Keep my cloud chat'), findsOneWidget);
+      expect(find.text('model-one'), findsOneWidget);
+      expect(find.text(l10n.assistant.disclaimerGateTitle), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'unavailable local session never demands cloud disclaimer, stays read-only, and recovers when available',
+    (tester) async {
+      final userMsg = AssistantTurn.user('Synced local note');
+      final replyMsg = AssistantTurn.assistant(
+        'Synced local reply',
+        createdAt: userMsg.createdAt.add(const Duration(seconds: 1)),
+      );
+      final session =
+          ChatSession.create(
+            providerId: localProviderId,
+            model: _models.first,
+          ).copyWith(
+            compactedSummary: 'Earlier summary',
+            compactedUpToMessageId: userMsg.id,
+            compactedAt: DateTime.utc(2026),
+          );
+      await chats.upsertSession(session);
+      await chats.addMessage(userMsg.toRecord(session.id));
+      await chats.addMessage(replyMsg.toRecord(session.id));
+      await providers.upsertProvider(provider);
+      await providers.setKey(provider.id, 'key');
+      MoodiaryKVs.assistantDisclaimerAccepted.set(false);
+
+      final localBackend = ValueNotifier<_Device?>(null);
+      addTearDown(localBackend.dispose);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1200, 860);
+      addTearDown(tester.view.reset);
+      target.value = (id: session.id, sequence: 1);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [
+            moodiaryDatabaseProvider.overrideWithValue(db),
+            chatRepositoryProvider.overrideWithValue(chats),
+            llmProviderRepositoryProvider.overrideWithValue(providers),
+            llmPresetRepositoryProvider.overrideWithValue(FakePresets()),
+            assistantServiceProvider.overrideWithValue(service),
+            localAssistantProvider.overrideWith(
+              (ref) => watchListenable(ref, localBackend),
+            ),
+          ],
+          child: TranslationProvider(
+            child: ValueListenableBuilder(
+              valueListenable: target,
+              builder: (_, activeSession, _) => MuiTestApp(
+                density: const MuiDensity.pointer(),
+                platform: .macOS,
+                home: DesktopAssistantPage(
+                  session: activeSession,
+                  openSettings: (path, {providerId}) => settings = path,
+                  openDiary: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final c = tester
+          .widget<ConversationMessages>(find.byType(ConversationMessages))
+          .conversation;
+      for (final accepted in [false, true]) {
+        MoodiaryKVs.assistantLocalDisclaimerAccepted.set(accepted);
+        await tester.pump();
+        expect(c.isOffline, isTrue);
+        expect(c.backendUnavailable, isTrue);
+        expect(find.text(l10n.assistant.disclaimerGateTitle), findsNothing);
+        expect(find.text(l10n.assistant.localUnavailable), findsOneWidget);
+        expect(find.text('Synced local note'), findsOneWidget);
+        expect(find.text('Synced local reply'), findsOneWidget);
+
+        // Read-only while backend is unavailable: submit, regenerate, and restoreFullHistory are all blocked.
+        expect(c.submit('Should not append'), isFalse);
+        await c.regenerate();
+        await c.restoreFullHistory();
+        await tester.pump();
+        expect(find.text('Should not append'), findsNothing);
+        expect(find.text('Synced local reply'), findsOneWidget);
+        expect(
+          (await chats.getSession(session.id))!.compactedSummary,
+          'Earlier summary',
+        );
+      }
+
+      // Once local backend resolves and disclaimer is accepted, mutations work again.
+      localBackend.value = _Device();
+      await tester.pumpAndSettle();
+      expect(c.backendUnavailable, isFalse);
+      await c.restoreFullHistory();
+      expect((await chats.getSession(session.id))!.compactedSummary, isNull);
+    },
+  );
+
+  testWidgets(
+    'loading local backend never falls back to cloud and recovers once resolved',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1200, 860);
+      addTearDown(tester.view.reset);
+      await providers.upsertProvider(provider);
+      await providers.setKey(provider.id, 'key');
+      MoodiaryKVs.assistantDisclaimerAccepted.set(true);
+      MoodiaryKVs.assistantLocalDisclaimerAccepted.set(true);
+      setAssistantDefault(localProviderId);
+      final localBackend = ValueNotifier<_Device?>(null);
+      addTearDown(localBackend.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [
+            moodiaryDatabaseProvider.overrideWithValue(db),
+            chatRepositoryProvider.overrideWithValue(chats),
+            llmProviderRepositoryProvider.overrideWithValue(providers),
+            llmPresetRepositoryProvider.overrideWithValue(FakePresets()),
+            assistantServiceProvider.overrideWithValue(service),
+            localAssistantProvider.overrideWith(
+              (ref) => watchListenable(ref, localBackend),
+            ),
+          ],
+          child: TranslationProvider(
+            child: MuiTestApp(
+              density: const MuiDensity.pointer(),
+              platform: .macOS,
+              home: DesktopAssistantPage(
+                openSettings: (path, {providerId}) => settings = path,
+                openDiary: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // While physicalMemory / local backend is unresolved, local draft never
+      // silently falls back to the configured cloud provider, while keeping the
+      // canvas & banner mounted so the user could explicitly pick cloud if desired.
+      expect(find.text('model-one'), findsNothing);
+      expect(find.text(l10n.assistant.notConfiguredBanner), findsOneWidget);
+      await tester.enterText(find.byType(EditableText), 'Draft while loading');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        'Draft while loading',
+      );
+      expect(await chats.getAllSessions(), isEmpty);
+
+      // Once local backend resolves, DesktopAssistantPage updates backends.
+      localBackend.value = _Device();
+      await tester.pumpAndSettle();
+      expect(find.text('small'), findsOneWidget);
+      expect(find.text(l10n.assistant.notConfiguredBanner), findsNothing);
+    },
+  );
 
   Future<ChatSession> start(WidgetTester tester) async {
     final current = await seed('Current', 0);
@@ -600,15 +1106,12 @@ void main() {
     final session = await start(tester);
     service.streams.single
       ..add(const AssistantStreamEvent.text('Rejected'))
-      ..add(const AssistantStreamEvent.turnDiscarded(1))
+      ..add(const AssistantStreamEvent.turnDiscarded())
       ..add(const AssistantStreamEvent.text('Accepted'))
       ..add(
         const AssistantStreamEvent.turn(
-          turn: 2,
           finishReason: 'length',
           inputTokens: 12,
-          outputTokens: 4,
-          cachedInputTokens: 0,
         ),
       );
     unawaited(service.streams.single.close());

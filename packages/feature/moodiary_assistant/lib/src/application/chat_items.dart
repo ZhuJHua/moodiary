@@ -38,6 +38,7 @@ final class AssistantTurn extends AssistantChatItem {
 
   final bool streaming;
 
+  final ({bool loading, int percent})? preparing;
   final bool thinkingActive;
 
   final bool truncated;
@@ -57,6 +58,7 @@ final class AssistantTurn extends AssistantChatItem {
     this.model = '',
     this.providerId = '',
     this.streaming = false,
+    this.preparing,
     this.thinkingActive = false,
     this.truncated = false,
   });
@@ -123,8 +125,14 @@ final class AssistantTurn extends AssistantChatItem {
 
   bool get isEmpty => text.isEmpty && imageName.isEmpty && toolCalls.isEmpty;
 
-  AssistantTurn get settled =>
-      copyWith(streaming: false, thinkingActive: false);
+  AssistantTurn get settled => copyWith(
+    streaming: false,
+    thinkingActive: false,
+    toolCalls: [
+      for (final c in toolCalls)
+        if (c.done) c,
+    ],
+  );
 
   AssistantTurn copyWith({
     String? text,
@@ -134,6 +142,7 @@ final class AssistantTurn extends AssistantChatItem {
     int? outputTokens,
     List<AssistantToolCall>? toolCalls,
     bool? streaming,
+    ({bool loading, int percent})? preparing,
     bool? thinkingActive,
     bool? truncated,
   }) => AssistantTurn(
@@ -153,6 +162,7 @@ final class AssistantTurn extends AssistantChatItem {
         ? diaryCitations
         : diaryCitationsOf(toolCalls),
     streaming: streaming ?? this.streaming,
+    preparing: preparing,
     thinkingActive: thinkingActive ?? this.thinkingActive,
     truncated: truncated ?? this.truncated,
   );

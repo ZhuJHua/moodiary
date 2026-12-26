@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/application/assistant_settings.dart';
+import 'package:moodiary_assistant/src/data/assistant_backends.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
 import 'package:moodiary_assistant/src/presentation/widget/assistant_tool_ui.dart';
 import 'package:moodiary_assistant/src/presentation/widget/permission_mode_sheet.dart';
@@ -82,8 +84,7 @@ class _ProviderEntryTile extends ConsumerWidget {
     final id = ref.watch(
       kvValueProvider(MoodiaryKVs.assistantActiveProviderId),
     );
-    final active =
-        list?.where((p) => p.id == id).firstOrNull ?? list?.firstOrNull;
+    final active = defaultProviderOf(list ?? const [], id);
     final subtitle = list == null
         ? l10n.assistant.providerEntryLoading
         : active == null

@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/application/session_title_controller.dart';
-import 'package:moodiary_assistant/src/assistant_providers.dart';
 import 'package:moodiary_assistant/src/data/assistant.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
-import 'package:moodiary_assistant/src/data/llm_preset_repository.dart';
-import 'package:moodiary_assistant/src/data/model_resolver.dart';
+import 'package:moodiary_assistant/src/data/impl/cloud_assistant.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+
+import '../support.dart';
 
 class _FakeAssistant implements AssistantService {
   final List<String> chunks;
@@ -42,8 +42,6 @@ class _FakeAssistant implements AssistantService {
   }
 }
 
-class _Presets extends Fake implements LlmPresetRepository {}
-
 void main() {
   LlmProvider provider() => LlmProvider.create(
     name: 'custom',
@@ -66,27 +64,22 @@ void main() {
     String seed = '这周搬家好累，帮我看看日记',
     Duration timeout = const Duration(seconds: 5),
   }) {
-    final container = ProviderContainer.test(
-      retry: (_, _) => null,
-      overrides: [
-        assistantServiceProvider.overrideWithValue(fake),
-        llmPresetRepositoryProvider.overrideWithValue(_Presets()),
-      ],
-    );
-    return SessionTitleController(
-      container.read(assistantServiceProvider),
-      ModelResolver(container.read(llmPresetRepositoryProvider)),
-    ).maybeTitle(
+    return SessionTitleController().maybeTitle(
       session: from ?? session(),
       firstUserText: seed,
+      backend: CloudAssistant(fake, FakeProviders(), FakePresets()),
       provider: provider(),
       model: 'm1',
-      apiKey: 'k',
       timeout: timeout,
     );
   }
 
   group('生成', () {
+    test('cancelled title generation does not retry', () async {
+      final fake = _FakeAssistant(error: const AssistantCancelledException());
+      expect(await run(fake), isNull);
+      expect(fake.seen, hasLength(1));
+    });
     test('生成之前标题是空的，拿到才填上', () async {
       final updated = await run(_FakeAssistant(chunks: ['搬家', '后的疲惫']));
       expect(updated?.title, '搬家后的疲惫');

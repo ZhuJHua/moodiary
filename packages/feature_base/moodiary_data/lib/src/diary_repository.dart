@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
 import 'package:drift/extensions/fts5.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:meta/meta.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_files/moodiary_files.dart';
@@ -14,6 +15,7 @@ import 'db/database.dart';
 import 'db/db_codec.dart';
 import 'diary_content.dart';
 import 'diary_derive.dart';
+import 'diary_search_filter.dart';
 import 'media_item.dart';
 
 enum IndexMode { inline, skip }
@@ -287,6 +289,7 @@ class DiaryRepository {
     await _db.transaction(() async {
       for (final (diary, derived) in diaries) {
         await _upsertRow(diary);
+        if (!diary.show) await _purgeChunks(diary.id);
         await _syncChildren(diary, derived);
         if (index == .inline) {
           await _applyLinks(diary.id, derived.links);
@@ -299,9 +302,12 @@ class DiaryRepository {
             ]),
           ))
           .go();
-      if (index == .inline) {
-        await _enqueueEmbed([for (final (diary, _) in diaries) diary.id]);
-      }
+      await _db.enqueueEmbed(
+        diaryIds: [
+          for (final (diary, _) in diaries)
+            if (index == .inline || diary.show) diary.id,
+        ],
+      );
     });
     for (final (diary, _) in diaries) {
       _events.add(DiaryCreated(diary, fromSync: fromSync));
@@ -324,14 +330,53 @@ class DiaryRepository {
     }(), '媒体列与正文引用不一致：写入方漏了 withDerivedMedia（见 diary_derive.dart）');
     (newDiary, derived) = _canonical(newDiary, derived);
     await _db.transaction(() async {
+      var shouldEnqueue = index == .inline;
+      if (!shouldEnqueue && _db.hasEmbeddingIndex) {
+        final diaries = _db.diaries;
+        final old =
+            await (_db.selectOnly(diaries)
+                  ..addColumns([
+                    diaries.show,
+                    diaries.time,
+                    diaries.categoryId,
+                    diaries.contentText,
+                  ])
+                  ..where(diaries.id.equals(newDiary.id)))
+                .getSingleOrNull();
+        if (old == null) {
+          shouldEnqueue = newDiary.show;
+        } else if ((old.read(diaries.show) != 0) != newDiary.show) {
+          shouldEnqueue = true;
+        } else if (newDiary.show) {
+          if (old.read(diaries.time) != dbTime(newDiary.time) ||
+              old.read(diaries.categoryId) != newDiary.categoryId ||
+              old.read(diaries.contentText) != newDiary.contentText) {
+            shouldEnqueue = true;
+          } else {
+            final dt = _db.diaryTags;
+            final oldTags =
+                await (_db.selectOnly(dt)
+                      ..addColumns([dt.tagId])
+                      ..where(dt.diaryId.equals(newDiary.id))
+                      ..orderBy([OrderingTerm.asc(dt.seq)]))
+                    .get();
+            shouldEnqueue = !listEquals([
+              for (final r in oldTags) r.read(dt.tagId)!,
+            ], newDiary.tagIds);
+          }
+        }
+      }
       await _upsertRow(newDiary);
+      if (!newDiary.show) await _purgeChunks(newDiary.id);
       await (_db.delete(
         _db.tombstones,
       )..where((t) => t.key.equals(SyncTombstone.diaryKey(newDiary.id)))).go();
       await _syncChildren(newDiary, derived);
       if (index == .inline) {
         await _applyLinks(newDiary.id, derived.links);
-        await _enqueueEmbed([newDiary.id]);
+      }
+      if (shouldEnqueue) {
+        await _db.enqueueEmbed(diaryIds: [newDiary.id]);
       }
     });
     _events.add(DiaryUpdated(newDiary, fromSync: fromSync));
@@ -373,7 +418,7 @@ class DiaryRepository {
         await _syncChildren(next, derived);
         out.add(next);
       }
-      await _enqueueEmbed(out.map((diary) => diary.id));
+      await _db.enqueueEmbed(diaryIds: out.map((diary) => diary.id));
       return out;
     });
     for (final diary in written) {
@@ -428,17 +473,27 @@ class DiaryRepository {
       _db.diaries,
     )..where((d) => d.id.equals(id))).go();
     if (deleted == 0) return;
-    await _enqueueEmbed([id]);
+    await _purgeChunks(id);
+    await _db.enqueueEmbed(diaryIds: [id]);
   }
 
-  Future<void> _enqueueEmbed(Iterable<String> ids) async {
-    final at = dbTime(.timestamp());
-    await _db.batch((b) {
-      b.insertAllOnConflictUpdate(_db.embedQueue, [
-        for (final id in ids)
-          EmbedQueueCompanion.insert(diaryId: id, enqueuedAt: at),
-      ]);
-    });
+  Future<void> _purgeChunks(String id) async {
+    final chunks = _db.diaryChunks;
+    if (await (_db.select(chunks)
+              ..where((c) => c.diaryId.equals(id))
+              ..limit(1))
+            .getSingleOrNull() ==
+        null) {
+      return;
+    }
+    if (await _db.hasVectorTable()) {
+      await _db.customStatement(
+        'DELETE FROM vec_diary_chunks WHERE rowid IN '
+        '(SELECT rid FROM diary_chunks WHERE diary_id = ?)',
+        [id],
+      );
+    }
+    await (_db.delete(chunks)..where((c) => c.diaryId.equals(id))).go();
   }
 
   Future<void> deleteDiariesByIds(List<String> ids) async {
@@ -525,19 +580,7 @@ class DiaryRepository {
     assert(tagName == null || (!uncategorized && categoryId == null));
     if (uncategorized) return _uncategorized;
     if (categoryId != null) return _db.diaries.categoryId.equals(categoryId);
-    return tagName == null ? null : _hasLiveTag(tagName);
-  }
-
-  Expression<bool> _hasLiveTag(String tagName) {
-    final links = _db.diaryTags;
-    final tags = _db.tags;
-    final matchingDiaries = _db.selectOnly(links)
-      ..addColumns([links.diaryId])
-      ..join([
-        innerJoin(tags, tags.id.equalsExp(links.tagId), useColumns: false),
-      ])
-      ..where(tags.name.equals(tagName) & tags.deleted.equals(0));
-    return _db.diaries.id.isInQuery(matchingDiaries);
+    return tagName == null ? null : _db._hasLiveTag(tagName);
   }
 
   Future<List<Diary>> getDiaryByCategory({
@@ -636,6 +679,27 @@ class DiaryRepository {
         fileCount: media?['file']?.length ?? 0,
       );
     }).toList();
+  }
+
+  Future<List<({DateTime time, String? categoryId, DiaryMood? mood})>>
+  visibleStatsEntries(DateTime start, DateTime endExclusive) async {
+    final d = _db.diaries;
+    final query = _db.selectOnly(d)
+      ..addColumns([d.time, d.categoryId, d.moodLevel])
+      ..where(
+        d.show.equals(1) &
+            d.time.isBiggerOrEqualValue(dbTime(start)) &
+            d.time.isSmallerThanValue(dbTime(endExclusive)),
+      )
+      ..orderBy([OrderingTerm.asc(d.time)]);
+    return [
+      for (final row in await query.get())
+        (
+          time: dbToTime(row.read(d.time)!),
+          categoryId: row.read(d.categoryId),
+          mood: DiaryMood.fromScore(row.read(d.moodLevel)),
+        ),
+    ];
   }
 
   Future<Map<DateTime, int>> diaryCountByMonth({
@@ -829,6 +893,51 @@ class DiaryRepository {
     return _assemble(rows);
   }
 
+  Future<List<Diary>> searchCandidates(
+    Iterable<String> ids,
+    DiarySearchFilter filter,
+  ) async {
+    if (ids.isEmpty) return const [];
+    final predicate = _db._searchPredicate(filter);
+    return _assemble(
+      await (_db.select(
+        _db.diaries,
+      )..where((d) => d.id.isIn(ids) & predicate)).get(),
+    );
+  }
+
+  Future<({Map<String, String> categories, Map<String, String> tags})>
+  metadataNames(Iterable<Diary> items) async {
+    final categoryIds = {
+      for (final d in items)
+        if (d.categoryId case final id? when id.isNotEmpty) id,
+    };
+    final tagIds = {for (final d in items) ...d.tagIds};
+    final categories = <String, String>{};
+    if (categoryIds.isNotEmpty) {
+      final rows = await (_db.select(
+        _db.categories,
+      )..where((c) => c.deleted.equals(0) & c.id.isIn(categoryIds))).get();
+      for (final r in rows) {
+        categories[r.id] = r.name;
+      }
+    }
+    final tags = <String, String>{};
+    if (tagIds.isNotEmpty) {
+      final ids = tagIds.toList();
+      for (var start = 0; start < ids.length; start += _inChunk) {
+        final chunk = ids.sublist(start, min(start + _inChunk, ids.length));
+        final rows = await (_db.select(
+          _db.tags,
+        )..where((t) => t.deleted.equals(0) & t.id.isIn(chunk))).get();
+        for (final r in rows) {
+          tags[r.id] = r.name;
+        }
+      }
+    }
+    return (categories: categories, tags: tags);
+  }
+
   Future<List<Diary>> getDiariesByIds(List<String> ids) async {
     if (ids.isEmpty) return const [];
     final rows = await (_db.select(
@@ -1020,67 +1129,49 @@ class DiaryRepository {
   Future<void> warmUpSearch() =>
       _db.customSelect("SELECT jieba_query('预热')").getSingle();
 
-  Expression<bool> _searchPredicate(
-    Diaries d,
-    String? categoryId,
-    String? tagName,
-    String? placeId,
-    DateTime? start,
-    DateTime? end,
-  ) {
-    var where = d.show.equals(1);
-    if (placeId != null) where = where & d.placeId.equals(placeId);
-    if (tagName != null) where = where & _hasLiveTag(tagName);
-    if (categoryId != null) where = where & d.categoryId.equals(categoryId);
-    if (start != null) {
-      where = where & d.time.isBiggerOrEqualValue(dbTime(start));
-    }
-    if (end != null) where = where & d.time.isSmallerThanValue(dbTime(end));
-    return where;
-  }
+  static bool _rejectEmptySearch(String query, DiarySearchFilter filter) =>
+      filter.tagName == null &&
+      filter.placeId == null &&
+      filter.mood == null &&
+      (query.isNotEmpty || (filter.start == null && filter.categoryId == null));
 
-  static bool _rejectEmptySearch({
-    required String query,
-    required String? categoryId,
-    required String? tagName,
-    required String? placeId,
-    required DateTime? start,
-  }) =>
-      tagName == null &&
-      placeId == null &&
-      (query.isNotEmpty || (start == null && categoryId == null));
+  Future<({List<Diary> page, int total})> browseDiaries(
+    DiarySearchFilter filter, {
+    required DiarySort sort,
+    required int limit,
+    int offset = 0,
+  }) async {
+    final d = _db.diaries;
+    final predicate = _db._searchPredicate(filter);
+    final count = countAll();
+    final total =
+        await (_db.selectOnly(d)
+              ..addColumns([count])
+              ..where(predicate))
+            .getSingle();
+    final select = _db.select(d)
+      ..where((_) => predicate)
+      ..limit(limit, offset: offset);
+    _orderBy(select, sort);
+    return (
+      page: await _assemble(await select.get()),
+      total: total.read(count) ?? 0,
+    );
+  }
 
   /// Without highlight or snippet, this can run over the full result set.
   Future<int> countSearchDiaries({
     required String query,
-    String? categoryId,
-    String? tagName,
-    String? placeId,
-    DateTime? start,
-    DateTime? end,
+    DiarySearchFilter filter = const DiarySearchFilter(),
   }) async {
     final match = await _matchExpression(query);
-    if (match.isEmpty &&
-        _rejectEmptySearch(
-          query: query,
-          categoryId: categoryId,
-          tagName: tagName,
-          placeId: placeId,
-          start: start,
-        )) {
+    if (match.isEmpty && _rejectEmptySearch(query, filter)) {
       return 0;
     }
     final fts = _db.diaryFts;
     final d = _db.diaries;
     final count = countAll();
-    final predicate = _searchPredicate(
-      d,
-      categoryId,
-      tagName,
-      placeId,
-      start,
-      end,
-    );
+    final predicate = _db._searchPredicate(filter);
     final select = _db.selectOnly(d)
       ..addColumns([count])
       ..where(predicate);
@@ -1095,34 +1186,19 @@ class DiaryRepository {
   /// highlight and snippet tokenize again per row: current page only.
   Future<List<DiarySearchHit>> searchDiaries({
     required String query,
-    String? categoryId,
-    String? tagName,
-    String? placeId,
-    DateTime? start,
-    DateTime? end,
+    DiarySearchFilter filter = const DiarySearchFilter(),
     SearchSort sort = .relevance,
+    Iterable<String>? onlyIds,
     int limit = -1,
     int offset = 0,
   }) async {
     final match = await _matchExpression(query);
     final fts = _db.diaryFts;
     final d = _db.diaries;
-    final predicate = _searchPredicate(
-      d,
-      categoryId,
-      tagName,
-      placeId,
-      start,
-      end,
-    );
+    var predicate = _db._searchPredicate(filter);
+    if (onlyIds != null) predicate = predicate & d.id.isIn(onlyIds);
     if (match.isEmpty) {
-      if (_rejectEmptySearch(
-        query: query,
-        categoryId: categoryId,
-        tagName: tagName,
-        placeId: placeId,
-        start: start,
-      )) {
+      if (_rejectEmptySearch(query, filter)) {
         return const [];
       }
       const excerptLength = 120;
@@ -1466,7 +1542,9 @@ class DiaryRepository {
             await _syncChildren(diary);
             written.add(diary);
           }
-          await _enqueueEmbed([for (final diary in written) diary.id]);
+          await _db.enqueueEmbed(
+            diaryIds: [for (final diary in written) diary.id],
+          );
         });
         for (final diary in written) {
           _events.add(DiaryUpdated(diary, fromSync: true));
@@ -1508,4 +1586,58 @@ class DiaryRepairReport {
   });
 
   bool get hasFix => changed > 0;
+}
+
+extension DiarySearchFilters on MoodiaryDatabase {
+  Expression<bool> _hasLiveTag(String tagName) {
+    final links = diaryTags;
+    final matchingDiaries = selectOnly(links)
+      ..addColumns([links.diaryId])
+      ..join([
+        innerJoin(tags, tags.id.equalsExp(links.tagId), useColumns: false),
+      ])
+      ..where(tags.name.equals(tagName) & tags.deleted.equals(0));
+    return diaries.id.isInQuery(matchingDiaries);
+  }
+
+  /// Keep even large allowlists in SQLite, independent of the bind limit.
+  GenerationContext searchChunkIds({
+    DiarySearchFilter filter = const DiarySearchFilter(),
+    Iterable<String> excludeIds = const [],
+  }) {
+    final pending = selectOnly(embedQueue)..addColumns([embedQueue.diaryId]);
+    final c = diaryChunks;
+    final allowed = selectOnly(c)
+      ..addColumns([c.rid])
+      ..join([
+        innerJoin(diaries, diaries.id.equalsExp(c.diaryId), useColumns: false),
+      ])
+      ..where(_searchPredicate(filter) & c.diaryId.isNotInQuery(pending));
+    if (excludeIds.isNotEmpty) allowed.where(c.diaryId.isNotIn(excludeIds));
+    final ids = GenerationContext.fromDb(this);
+    allowed.writeInto(ids);
+    return ids;
+  }
+
+  Expression<bool> _searchPredicate(DiarySearchFilter filter) {
+    final DiarySearchFilter(
+      :categoryId,
+      :tagName,
+      :placeId,
+      :mood,
+      :start,
+      endExclusive: end,
+    ) = filter;
+    final d = diaries;
+    var where = d.show.equals(1);
+    if (placeId != null) where = where & d.placeId.equals(placeId);
+    if (mood != null) where = where & d.moodLevel.equals(mood.score);
+    if (tagName != null) where = where & _hasLiveTag(tagName);
+    if (categoryId != null) where = where & d.categoryId.equals(categoryId);
+    if (start != null) {
+      where = where & d.time.isBiggerOrEqualValue(dbTime(start));
+    }
+    if (end != null) where = where & d.time.isSmallerThanValue(dbTime(end));
+    return where;
+  }
 }

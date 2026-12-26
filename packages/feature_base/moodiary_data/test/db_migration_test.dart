@@ -10,7 +10,6 @@ import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_lint/testing.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:sqlite3_simple/sqlite3_simple.dart';
-import 'package:sqlite3_vec/sqlite3_vec.dart';
 
 import 'drift/moodiary/generated/schema.dart';
 import 'drift/moodiary/generated/schema_v1.dart' as v1;
@@ -24,7 +23,6 @@ void main() {
   late SchemaVerifier verifier;
 
   setUpAll(() {
-    loadSqliteVec();
     loadSimpleExtension();
     installJiebaDict();
     verifier = SchemaVerifier(GeneratedHelper());
@@ -500,9 +498,6 @@ void main() {
       await old.customStatement(
         "INSERT INTO diary_chunks (diary_id,seq,start_off,len,text_hash) VALUES ('md',0,-1,7,'old')",
       );
-      await old.customStatement(
-        'CREATE VIRTUAL TABLE vec_diary_chunks USING vec0(embedding float[2])',
-      );
       await old.close();
       final db = MoodiaryDatabase.forTesting(schema.newConnection());
       addTearDown(db.close);
@@ -534,14 +529,6 @@ void main() {
       final link = await db.select(db.diaryLinks).getSingle();
       expect((link.srcId, link.dstId), ('md', 'target'));
       expect(await db.select(db.diaryChunks).get(), isEmpty);
-      expect(
-        await db
-            .customSelect(
-              "SELECT 1 FROM sqlite_master WHERE name='vec_diary_chunks'",
-            )
-            .get(),
-        isEmpty,
-      );
       expect(
         (await db.select(db.embedQueue).get()).map((row) => row.diaryId),
         unorderedEquals(migrated.keys),

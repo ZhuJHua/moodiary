@@ -332,4 +332,4 @@ final class AppLockEnabledProvider extends $FunctionalProvider<bool, bool, bool>
   }
 }
 
-String _$appLockEnabledHash() => r'24658be5c92cd6183c6dcbbb55dc9db5a5c6882f';
+String _$appLockEnabledHash() => r'ef4d35e599ee1e20397dba8db449e48704137d5c';

@@ -4,6 +4,22 @@ import AppKit
 #endif
 
 final class FileStaging: FileStagingApi {
+  func prepareDownloadDirectory(path: String) throws -> Int64 {
+    #if os(macOS)
+    var url = URL(fileURLWithPath: path, isDirectory: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try url.setResourceValues(values)
+    let attributes = try FileManager.default.attributesOfFileSystem(forPath: path)
+    guard let free = attributes[.systemFreeSize] as? NSNumber else {
+      throw CocoaError(.fileReadUnknown)
+    }
+    return free.int64Value
+    #else
+    throw CocoaError(.featureUnsupported)
+    #endif
+  }
+
   func replacementDirectory(destination: String) throws -> String {
     #if os(macOS)
     return try FileManager.default.url(

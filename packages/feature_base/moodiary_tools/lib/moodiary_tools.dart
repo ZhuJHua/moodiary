@@ -11,6 +11,7 @@ export 'src/tools/diary_payloads.dart' hide readBody;
 export 'src/tools/diary_queries.dart';
 export 'src/tools/diary_references.dart';
 export 'src/tools/diary_time.dart';
+export 'src/tools/diary_tools.dart' hide diaryTools;
 export 'src/tools/moodiary_tools.dart';
 export 'src/tools/output_schemas.dart';
 export 'src/tools/stats_payloads.dart';

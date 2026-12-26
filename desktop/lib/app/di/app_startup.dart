@@ -1,6 +1,7 @@
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_desktop/app/router/router.dart';
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
+import 'package:moodiary_local_ai/moodiary_local_ai.dart';
 import 'package:moodiary_startup/moodiary_startup.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -12,6 +13,11 @@ Future<void> appStartup(Ref ref) => runAppStartup(ref);
 
 final desktopStartupContribution = StartupContribution(
   onBoot: (ref) {
+    desktopWindow.onShutdown = () async {
+      if (ref.mounted && ref.read(modelStoreProvider.exists)) {
+        await ref.read(modelStoreProvider).close();
+      }
+    };
     desktopWindow.onFlush = ref
         .read(openDiaryRegistryProvider)
         .flushPendingEdits;

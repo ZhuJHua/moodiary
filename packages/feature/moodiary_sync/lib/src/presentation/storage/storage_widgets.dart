@@ -8,29 +8,34 @@ import 'storage_controller.dart';
 import 'storage_size.dart';
 
 const storageAreas = <List<StorageArea>>[
-  [.model],
+  [.image, .audio, .video],
+  [.cache],
+  [.database],
+  [.model, .other, .logs, .legacyBackups],
+  [.font],
+  [.file],
+];
+const desktopStorageAreas = <List<StorageArea>>[
   [.image, .audio, .video],
   [.cache],
   [.database],
   [.other, .logs, .legacyBackups],
   [.font],
   [.file],
+  [.model],
 ];
 String storageAreaName(BuildContext context, int index) => switch (index) {
-  0 => context.l10n.storage.model,
-  1 => context.l10n.storage.media,
-  2 => context.l10n.storage.cache,
-  3 => context.l10n.storage.database,
-  4 => context.l10n.storage.other,
-  5 => context.l10n.storage.font,
-  _ => context.l10n.storage.file,
+  0 => context.l10n.storage.media,
+  1 => context.l10n.storage.cache,
+  2 => context.l10n.storage.database,
+  3 => context.l10n.storage.other,
+  4 => context.l10n.storage.font,
+  5 => context.l10n.storage.file,
+  _ => context.l10n.storage.model,
 };
 
 String _storageItemName(BuildContext context, Reclaimable item) =>
     switch (item.kind) {
-      .retiredModel => context.l10n.storage.retiredMood,
-      .unusedModel => context.l10n.storage.unusedModel,
-      .partialDownload => context.l10n.storage.partial,
       .cache => context.l10n.storage.cache,
       .unusedMedia => context.l10n.storage.unusedMedia,
       .legacyBackup => context.l10n.storage.legacy,
@@ -148,7 +153,6 @@ class StorageReclaimTile extends ConsumerWidget {
     final enabled = item.available && !state.cleaning;
     final parts = [
       storageSize(item.bytes),
-      if (item.kind == .retiredModel) context.l10n.storage.noLongerUsed,
       ..._counts(context, item),
       if (item.kind == .unusedMedia) context.l10n.storage.irreversible,
     ];
@@ -186,6 +190,20 @@ class _SheetLine extends StatelessWidget {
           style: context.theme.typography.bodyMedium.text.tabular,
         ),
       ],
+    ),
+  );
+}
+
+class StorageSwatch extends StatelessWidget {
+  final Color color;
+  const StorageSwatch({super.key, required this.color});
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 10,
+    height: 10,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(MuiRadius.forHeight(10)),
     ),
   );
 }

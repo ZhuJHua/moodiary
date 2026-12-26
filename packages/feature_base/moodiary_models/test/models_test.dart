@@ -98,4 +98,31 @@ void main() {
       expect(AssistantProviderType.openaiResponses.isAnthropic, isFalse);
     });
   });
+
+  group('CustomLlmModel & LlmProvider', () {
+    test(
+      'LlmProvider.create syncs models with customModels and looks up by id',
+      () {
+        const m1 = CustomLlmModel(id: 'a', name: 'Model A');
+        const m2 = CustomLlmModel(
+          id: 'b',
+          contextLimit: 256000,
+          outputLimit: 16384,
+          reasoning: true,
+        );
+        final provider = LlmProvider.create(
+          name: 'Custom',
+          type: .openaiCompletions,
+          baseUrl: 'https://example.com/v1',
+          defaultModel: 'a',
+          sortOrder: 0,
+          customModels: const [m1, m2],
+        );
+        expect(provider.models, ['a', 'b']);
+        expect(provider.customModel('a'), m1);
+        expect(provider.customModel('b'), m2);
+        expect(provider.customModel('missing'), isNull);
+      },
+    );
+  });
 }

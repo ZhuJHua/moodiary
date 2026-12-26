@@ -16,6 +16,8 @@ abstract class IFilePicker {
   Future<XFile?> pickAudio();
 
   Future<XFile?> pickFile({List<String>? allowedExtensions});
+
+  Future<List<XFile>> pickFiles({List<String>? allowedExtensions});
 }
 
 abstract class NativeFileDialogs implements IFilePicker {
@@ -33,6 +35,15 @@ abstract class NativeFileDialogs implements IFilePicker {
     );
     return res?.xFile;
   }
+
+  @override
+  Future<List<XFile>> pickFiles({List<String>? allowedExtensions}) async => [
+    for (final file in await fp.FilePicker.pickFiles(
+      type: allowedExtensions == null ? .any : .custom,
+      allowedExtensions: allowedExtensions,
+    ))
+      file.xFile,
+  ];
 }
 
 class NativeFilePicker extends NativeFileDialogs {
@@ -44,13 +55,8 @@ class NativeFilePicker extends NativeFileDialogs {
   bool get canTakePhoto => false;
 
   @protected
-  Future<List<XFile>> selectImages() async => [
-    for (final image in await fp.FilePicker.pickFiles(
-      type: .custom,
-      allowedExtensions: FileExtensions.images,
-    ))
-      image.xFile,
-  ];
+  Future<List<XFile>> selectImages() =>
+      pickFiles(allowedExtensions: FileExtensions.images);
 
   @override
   Future<List<XFile>> pickImages(

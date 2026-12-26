@@ -9,7 +9,6 @@ import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_migration/moodiary_migration.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
-import 'package:moodiary_semantic/moodiary_semantic.dart';
 import 'package:moodiary_startup/moodiary_startup.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
@@ -48,25 +47,6 @@ class _Diaries extends Fake implements DiaryRepository {
 }
 
 class _Fonts extends Fake implements FontRepository {}
-
-class _Index extends Fake implements EmbedIndexService {
-  _Index(this.events);
-  final List<String> events;
-
-  @override
-  Future<int> drain({int? maxDiaries}) async {
-    events.add('drain');
-    return 0;
-  }
-}
-
-class _Queue extends Fake implements EmbedQueueWatcher {
-  _Queue(this.events);
-  final List<String> events;
-
-  @override
-  void start() => events.add('queue');
-}
 
 void _flushPostFrame() {
   final binding = TestWidgetsFlutterBinding.instance;
@@ -137,11 +117,11 @@ void main() {
               ),
               StartupContribution(
                 onDataStart: (_) async => events.add('second'),
+                onStartWatchers: (_) => events.add('second watcher'),
+                onMaintenance: (_) => events.add('second maintenance'),
                 onRestore: (_) async => events.add('restore'),
               ),
             ]),
-            embedIndexServiceProvider.overrideWithValue(_Index(events)),
-            embedQueueWatcherProvider.overrideWithValue(_Queue(events)),
           ],
         );
         final coordinator = container.read(startupMigrationCoordinatorProvider);
@@ -179,11 +159,21 @@ void main() {
         expect(activations, 1);
         expect(database.sceneMigrations, 1);
         expect(container.read(migrationGateProvider).canEnterHome, isTrue);
-        const startupEvents = ['initialize', 'second', 'watcher', 'queue'];
+        const startupEvents = [
+          'initialize',
+          'second',
+          'watcher',
+          'second watcher',
+        ];
         expect(events, startupEvents);
 
         _flushPostFrame();
-        expect(events, [...startupEvents, 'maintenance', 'drain', 'restore']);
+        expect(events, [
+          ...startupEvents,
+          'maintenance',
+          'second maintenance',
+          'restore',
+        ]);
       },
     );
   }
@@ -203,8 +193,6 @@ void main() {
         startupContributionsProvider.overrideWithValue([
           StartupContribution(onStartWatchers: (_) => events.add('watcher')),
         ]),
-        embedIndexServiceProvider.overrideWithValue(_Index(events)),
-        embedQueueWatcherProvider.overrideWithValue(_Queue(events)),
       ],
     );
     final coordinator = container.read(startupMigrationCoordinatorProvider);
@@ -226,7 +214,7 @@ void main() {
     await coordinator.startData(activate);
     expect(activations, 2);
     expect(database.sceneMigrations, 1);
-    expect(events, ['watcher', 'queue']);
+    expect(events, ['watcher']);
     expect(container.read(migrationGateProvider).canEnterHome, isTrue);
   });
 }

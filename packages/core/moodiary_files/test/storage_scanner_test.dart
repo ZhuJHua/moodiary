@@ -28,7 +28,7 @@ void main() {
       .legacyBackups: 31,
       .other: 37,
     };
-    write('support/model/live.onnx', 10);
+    write('support/model/live.bin', 10);
     write('support/database/diary.sqlite', 8);
     write('support/database/jieba/dict', 7);
     write('support/font/a.ttf', 3);
@@ -99,20 +99,10 @@ void main() {
           videos: {'video-live.mp4'},
           files: {'live.txt'},
         ),
-        liveModelFiles: {'live.onnx', 'live.tokenizer.json'},
-        retiredModelStems: {'old'},
         includeLegacyBackups: true,
       );
       final sizes = {
-        'model/live.onnx': 1,
-        'model/live.tokenizer.json': 2,
-        'model/old': 3,
-        'model/old.onnx': 4,
-        'model/old.tokenizer.json': 5,
-        'model/older.onnx': 6,
-        'model/unknown.bin': 7,
-        'model/old.onnx.part': 8,
-        'model/live.onnx.part': 9,
+        'model/live.bin': 1,
         'image/live.jpg': 10,
         'image/orphan.jpg': 11,
         'image/thumb/live_512.jpg': 12,
@@ -137,11 +127,6 @@ void main() {
       };
       for (final entry in sizes.entries) {
         write('support/${entry.key}', entry.value);
-      }
-      for (final name in ['old.onnx.part', 'live.onnx.part']) {
-        File('${root.path}/support/model/$name').setLastModifiedSync(
-          DateTime.now().subtract(const Duration(hours: 2)),
-        );
       }
       File(
         '${root.path}/support/image/thumb/old.part',
@@ -176,22 +161,6 @@ void main() {
           .files
           .map((f) => f.path.substring('${root.path}/support/'.length))
           .toList();
-      expect(
-        names(.retiredModel),
-        unorderedEquals([
-          'model/old',
-          'model/old.onnx',
-          'model/old.tokenizer.json',
-        ]),
-      );
-      expect(
-        names(.unusedModel),
-        unorderedEquals(['model/older.onnx', 'model/unknown.bin']),
-      );
-      expect(
-        names(.partialDownload),
-        unorderedEquals(['model/old.onnx.part', 'model/live.onnx.part']),
-      );
       expect(
         names(.unusedMedia),
         unorderedEquals([
@@ -350,24 +319,8 @@ void main() {
     },
   );
 
-  test('only model partials older than one hour are candidates', () async {
-    write('support/model/fresh.part', 3);
-    write('support/model/old.part', 5);
-    File('${root.path}/support/model/old.part')
-        .setLastModifiedSync(DateTime.now().subtract(const Duration(hours: 2)));
-    final report = await StorageScanner(
-      supportPath: '${root.path}/support',
-      cachePath: '${root.path}/cache',
-    ).scan(StorageScanInput()).last;
-    final files = report.candidates[StorageCleanupKind.partialDownload]!.files;
-    expect(files.single.path, endsWith('/old.part'));
-    expect(files.single.modified, isNotNull);
-    expect(report.candidates[StorageCleanupKind.unusedModel]!.files, isEmpty);
-    expect(report.bytes[StorageArea.model], 8);
-  });
-
   test('each candidate list crosses the isolate once', () async {
-    write('support/model/old.bin', 5);
+    write('cache/old.bin', 5);
     for (var i = 0; i < 450; i++) {
       write('support/image/$i.jpg', 1);
     }
@@ -393,9 +346,9 @@ void main() {
     expect(sent, StorageCleanupKind.values.toSet());
     expect(payloads.where((p) => p.candidates.isEmpty).length, greaterThan(2));
     for (final report in reports.where(
-      (r) => r.done.contains(StorageArea.model),
+      (r) => r.done.contains(StorageArea.cache),
     )) {
-      expect(report.candidates[StorageCleanupKind.unusedModel]!.bytes, 5);
+      expect(report.candidates[StorageCleanupKind.cache]!.bytes, 5);
     }
     expect(
       reports.last.candidates[StorageCleanupKind.unusedMedia]!.files,
@@ -405,21 +358,21 @@ void main() {
 
   test('cleaned kinds are removed from candidates and area totals', () {
     final report = StorageReport(
-      bytes: const {StorageArea.model: 100, StorageArea.cache: 50},
+      bytes: const {StorageArea.file: 100, StorageArea.cache: 50},
       done: StorageArea.values.toSet(),
       area: .other,
       files: 3,
       candidates: {
-        StorageCleanupKind.partialDownload: StorageCandidates(const [
-          StorageCandidate(path: '/m.part', bytes: 40, area: .model),
+        StorageCleanupKind.unusedMedia: StorageCandidates(const [
+          StorageCandidate(path: '/a.txt', bytes: 40, area: .file),
         ]),
         StorageCleanupKind.cache: StorageCandidates(const [
           StorageCandidate(path: '/c', bytes: 50, area: .cache),
         ]),
       },
     );
-    final left = report.without({StorageCleanupKind.partialDownload});
-    expect(left.bytes[StorageArea.model], 60);
+    final left = report.without({StorageCleanupKind.unusedMedia});
+    expect(left.bytes[StorageArea.file], 60);
     expect(left.bytes[StorageArea.cache], 50);
     expect(left.candidates.keys, [StorageCleanupKind.cache]);
     expect(left.complete, isTrue);

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
@@ -62,20 +63,15 @@ class DesktopStoragePage extends ConsumerWidget {
                     : context.l10n.storage.careful,
                 children: [
                   if (state.scanning)
-                    for (final name
-                        in safety == .safe
-                            ? [
-                                context.l10n.storage.cache,
-                                context.l10n.storage.partial,
-                              ]
-                            : [context.l10n.storage.unusedMedia])
-                      MListTile(
-                        title: name,
-                        subtitle: safety == .safe
-                            ? '${context.l10n.storage.counting}…'
-                            : context.l10n.storage.checkMedia,
-                        trailing: const MSelectMark(selected: false),
-                      )
+                    MListTile(
+                      title: safety == .safe
+                          ? context.l10n.storage.cache
+                          : context.l10n.storage.unusedMedia,
+                      subtitle: safety == .safe
+                          ? '${context.l10n.storage.counting}…'
+                          : context.l10n.storage.checkMedia,
+                      trailing: const MSelectMark(selected: false),
+                    )
                   else
                     for (final item in items.where(
                       (item) => item.safety == safety,
@@ -136,16 +132,20 @@ class _DesktopOverview extends ConsumerWidget {
     final theme = context.theme;
     final progress = state.progress;
     final values = [
-      for (final areas in storageAreas)
+      for (final areas in desktopStorageAreas)
         areas.fold(0, (sum, a) => sum + (progress?.bytes[a] ?? 0)).toDouble(),
     ];
     final current = progress == null
         ? 0
-        : storageAreas.indexWhere((areas) => areas.contains(progress.area));
+        : desktopStorageAreas.indexWhere(
+            (areas) => areas.contains(progress.area),
+          );
 
     final colors = StoragePalette.of(context);
+    final modelsSupported = ref.watch(localAssistantProvider) != null;
     final type = theme.typography;
     final muted = type.bodySmall.textMuted;
+    final cellRadius = BorderRadius.circular(MuiRadius.forHeight(24));
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Column(
@@ -184,7 +184,7 @@ class _DesktopOverview extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     context.l10n.storage.scanning(
-                      area: storageAreaName(context, current < 0 ? 4 : current),
+                      area: storageAreaName(context, current < 0 ? 3 : current),
                     ),
                     style: muted,
                   ),
@@ -200,52 +200,58 @@ class _DesktopOverview extends ConsumerWidget {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             crossAxisCount: 2,
-            mainAxisExtent: 18,
-            mainAxisSpacing: 6,
-            crossAxisSpacing: 32,
+            mainAxisExtent: 24,
+            mainAxisSpacing: 4,
+            crossAxisSpacing: 20,
             children: [
-              for (final i in [0, 1, 2, 3, 5, 4, 6])
+              for (final i in [0, 1, 2, 6, 4, 5, 3])
                 Builder(
                   builder: (context) {
                     final done =
                         progress != null &&
-                        storageAreas[i].every(progress.done.contains);
+                        desktopStorageAreas[i].every(progress.done.contains);
                     final value = values[i];
                     final route = switch (i) {
-                      0 => const ServicesRoute(),
-                      5 => const FontRoute(),
+                      4 => const FontRoute(),
+                      6 when modelsSupported => const LocalModelsRoute(),
                       _ => null,
                     };
-                    final cell = Row(
-                      spacing: 5,
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: colors[i],
-                            borderRadius: BorderRadius.circular(2),
+                    final cell = Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Row(
+                        spacing: 6,
+                        children: [
+                          StorageSwatch(color: colors[i]),
+                          Expanded(
+                            child: Text(
+                              storageAreaName(context, i),
+                              maxLines: 1,
+                              overflow: .ellipsis,
+                              style: muted,
+                            ),
                           ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            storageAreaName(context, i),
-                            maxLines: 1,
-                            overflow: .ellipsis,
-                            style: muted,
+                          Text(
+                            !done && value == 0
+                                ? '…'
+                                : '${storageSize(value)}${done ? '' : '…'}',
+                            style: type.bodySmall.text.tabular,
                           ),
-                        ),
-                        Text(
-                          !done && value == 0
-                              ? '…'
-                              : '${storageSize(value)}${done ? '' : '…'}',
-                          style: type.bodySmall.text.tabular,
-                        ),
-                      ],
+                          if (route != null)
+                            Icon(
+                              LucideIcons.chevronRight,
+                              size: 14,
+                              color: theme.colors.textMuted,
+                            ),
+                        ],
+                      ),
                     );
                     return route == null
                         ? cell
                         : MInkWell(
+                            borderRadius: cellRadius,
+                            backgroundColor: MColors.transparent,
+                            hoverColor: theme.colors.fill,
+                            pressedColor: theme.colors.fillHover,
                             onTap: () async {
                               await route.push(context);
                               if (context.mounted) {

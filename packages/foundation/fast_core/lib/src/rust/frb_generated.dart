@@ -149,6 +149,8 @@ abstract class FastCoreLibApi extends BaseApi {
     required HttpClient that,
     required RequestOptions options,
     required String destPath,
+    required PlatformInt64 size,
+    required String sha256,
     required CancelToken cancel,
   });
 
@@ -745,6 +747,8 @@ class FastCoreLibApiImpl extends FastCoreLibApiImplPlatform
     required HttpClient that,
     required RequestOptions options,
     required String destPath,
+    required PlatformInt64 size,
+    required String sha256,
     required CancelToken cancel,
   }) {
     final sink = RustStreamSink<DownloadEvent>();
@@ -759,7 +763,9 @@ class FastCoreLibApiImpl extends FastCoreLibApiImplPlatform
             var arg1 = cst_encode_StreamSink_download_event_Dco(sink);
             var arg2 = cst_encode_box_autoadd_request_options(options);
             var arg3 = cst_encode_String(destPath);
-            var arg4 =
+            var arg4 = cst_encode_i_64(size);
+            var arg5 = cst_encode_String(sha256);
+            var arg6 =
                 cst_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCancelToken(
                   cancel,
                 );
@@ -770,6 +776,8 @@ class FastCoreLibApiImpl extends FastCoreLibApiImplPlatform
               arg2,
               arg3,
               arg4,
+              arg5,
+              arg6,
             );
           },
           codec: DcoCodec(
@@ -777,7 +785,7 @@ class FastCoreLibApiImpl extends FastCoreLibApiImplPlatform
             decodeErrorData: dco_decode_http_error,
           ),
           constMeta: kCrateApiHttpHttpClientDownloadFileConstMeta,
-          argValues: [that, sink, options, destPath, cancel],
+          argValues: [that, sink, options, destPath, size, sha256, cancel],
           apiImpl: this,
         ),
       ),
@@ -788,7 +796,15 @@ class FastCoreLibApiImpl extends FastCoreLibApiImplPlatform
   TaskConstMeta get kCrateApiHttpHttpClientDownloadFileConstMeta =>
       const TaskConstMeta(
         debugName: "HttpClient_download_file",
-        argNames: ["that", "sink", "options", "destPath", "cancel"],
+        argNames: [
+          "that",
+          "sink",
+          "options",
+          "destPath",
+          "size",
+          "sha256",
+          "cancel",
+        ],
       );
 
   @override
@@ -1915,6 +1931,12 @@ class FastCoreLibApiImpl extends FastCoreLibApiImplPlatform
   }
 
   @protected
+  HttpError dco_decode_box_autoadd_http_error(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_http_error(raw);
+  }
+
+  @protected
   HttpResponse dco_decode_box_autoadd_http_response(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_http_response(raw);
@@ -1964,12 +1986,13 @@ class FastCoreLibApiImpl extends FastCoreLibApiImplPlatform
   DownloadEvent dco_decode_download_event(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return DownloadEvent(
       received: dco_decode_i_64(arr[0]),
       total: dco_decode_i_64(arr[1]),
       done: dco_decode_bool(arr[2]),
+      error: dco_decode_opt_box_autoadd_http_error(arr[3]),
     );
   }
 
@@ -2175,6 +2198,12 @@ class FastCoreLibApiImpl extends FastCoreLibApiImplPlatform
   bool? dco_decode_opt_box_autoadd_bool(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_bool(raw);
+  }
+
+  @protected
+  HttpError? dco_decode_opt_box_autoadd_http_error(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_http_error(raw);
   }
 
   @protected
@@ -2639,6 +2668,12 @@ class FastCoreLibApiImpl extends FastCoreLibApiImplPlatform
   }
 
   @protected
+  HttpError sse_decode_box_autoadd_http_error(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_http_error(deserializer));
+  }
+
+  @protected
   HttpResponse sse_decode_box_autoadd_http_response(
     SseDeserializer deserializer,
   ) {
@@ -2699,10 +2734,12 @@ class FastCoreLibApiImpl extends FastCoreLibApiImplPlatform
     var var_received = sse_decode_i_64(deserializer);
     var var_total = sse_decode_i_64(deserializer);
     var var_done = sse_decode_bool(deserializer);
+    var var_error = sse_decode_opt_box_autoadd_http_error(deserializer);
     return DownloadEvent(
       received: var_received,
       total: var_total,
       done: var_done,
+      error: var_error,
     );
   }
 
@@ -2961,6 +2998,19 @@ class FastCoreLibApiImpl extends FastCoreLibApiImplPlatform
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_bool(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  HttpError? sse_decode_opt_box_autoadd_http_error(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_http_error(deserializer));
     } else {
       return null;
     }
@@ -3879,6 +3929,15 @@ class FastCoreLibApiImpl extends FastCoreLibApiImplPlatform
   }
 
   @protected
+  void sse_encode_box_autoadd_http_error(
+    HttpError self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_http_error(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_http_response(
     HttpResponse self,
     SseSerializer serializer,
@@ -3937,6 +3996,7 @@ class FastCoreLibApiImpl extends FastCoreLibApiImplPlatform
     sse_encode_i_64(self.received, serializer);
     sse_encode_i_64(self.total, serializer);
     sse_encode_bool(self.done, serializer);
+    sse_encode_opt_box_autoadd_http_error(self.error, serializer);
   }
 
   @protected
@@ -4184,6 +4244,19 @@ class FastCoreLibApiImpl extends FastCoreLibApiImplPlatform
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_bool(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_http_error(
+    HttpError? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_http_error(self, serializer);
     }
   }
 
@@ -4516,11 +4589,15 @@ class HttpClientImpl extends RustOpaque implements HttpClient {
   Stream<DownloadEvent> downloadFile({
     required RequestOptions options,
     required String destPath,
+    required PlatformInt64 size,
+    required String sha256,
     required CancelToken cancel,
   }) => FastCoreLib.instance.api.crateApiHttpHttpClientDownloadFile(
     that: this,
     options: options,
     destPath: destPath,
+    size: size,
+    sha256: sha256,
     cancel: cancel,
   );
 

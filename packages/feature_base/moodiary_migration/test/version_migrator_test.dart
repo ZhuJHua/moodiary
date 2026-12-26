@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_migration/moodiary_migration.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
@@ -40,11 +42,10 @@ void main() {
     });
   });
 
-  group('merge 在 2.9.1 及以上是纯 no-op', () {
+  group('merge 在 2.11.0 及以上是纯 no-op', () {
     test('正式版与 beta 版都直接返回', () async {
-      await VersionMigrator.merge(lastAppVersion: '2.9.1+120');
-      await VersionMigrator.merge(lastAppVersion: '2.9.1-beta+120');
-      await VersionMigrator.merge(lastAppVersion: '2.10.0+130');
+      await VersionMigrator.merge(lastAppVersion: '2.11.0-beta+110');
+      await VersionMigrator.merge(lastAppVersion: '2.11.0+110');
     });
   });
 
@@ -80,14 +81,21 @@ void main() {
     });
   });
 
-  group('2.9.1：清理已下线的心情推荐模型', () {
-    const moodFiles = [
-      'qwen3-0.6b-int8.onnx',
-      'qwen3-0.6b-int8.tokenizer.json',
-      'qwen3-0.6b-int8.onnx.part',
-      'qwen3-0.6b-int8.tokenizer.json.part',
+  group('清理已下线的模型', () {
+    List<String> filesOf(String stem) => [
+      for (final name in ['$stem.onnx', '$stem.tokenizer.json']) ...[
+        name,
+        '$name.part',
+      ],
     ];
-    const embeddingFile = 'qwen3-embedding-0.6b-int8.onnx';
+    final moodFiles = filesOf('qwen3-0.6b-int8');
+    final embeddingFiles = filesOf('qwen3-embedding-0.6b-int8');
+    const embeddingKeys = [
+      'embeddingModelId',
+      'embeddingDim',
+      'embeddingIndexStale',
+      'modelDownloadEndpoint',
+    ];
     late MemoryKVStorage kv;
     late Directory modelDir;
 
@@ -98,24 +106,72 @@ void main() {
       KVStore.installForTesting(kv);
       addTearDown(KVStore.resetForTesting);
       modelDir = Directory(AppFiles.getRealPath('model', ''))..createSync();
-      for (final name in [...moodFiles, embeddingFile]) {
+      for (final name in [...moodFiles, ...embeddingFiles, 'other.part']) {
         modelFile(name).writeAsStringSync(name);
       }
-      kv.set<String>('moodLlmModelId', 'qwen3-0.6b-int8');
+      kv.set<String>('moodLlmModelId', 'old');
+      kv.set<String>('embeddingModelId', 'old');
+      kv.set<int>('embeddingDim', 1024);
+      kv.set<bool>('embeddingIndexStale', false);
+      kv.set<String>('modelDownloadEndpoint', 'old');
     });
 
-    tearDown(() async {
+    tearDown(() {
       if (modelDir.existsSync()) modelDir.deleteSync(recursive: true);
     });
 
-    test('2.9.0 升级删除模型、分片和旧键，保留 embedding 模型', () async {
-      await VersionMigrator.merge(lastAppVersion: '2.9.0+119');
+    for (final (version, mood, embedding) in [
+      ('2.9.0+119', false, false),
+      ('2.10.1+100', true, false),
+      ('2.11.0+110', true, true),
+    ]) {
+      test('$version 保留心情模型: $mood，保留向量模型: $embedding', () async {
+        await VersionMigrator.merge(lastAppVersion: version);
 
-      for (final name in moodFiles) {
-        expect(modelFile(name).existsSync(), isFalse, reason: name);
+        for (final name in moodFiles) {
+          expect(modelFile(name).existsSync(), mood, reason: name);
+        }
+        expect(kv.data.containsKey('moodLlmModelId'), mood);
+        for (final name in embeddingFiles) {
+          expect(modelFile(name).existsSync(), embedding, reason: name);
+        }
+        for (final key in embeddingKeys) {
+          expect(kv.data.containsKey(key), embedding, reason: key);
+        }
+        expect(modelFile('other.part').existsSync(), isTrue);
+      });
+    }
+
+    test('2.11.0 以下仅在缺少新索引标识时清空旧向量索引', () async {
+      final db = MoodiaryDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      Future<void> seed() async {
+        await db.customStatement(
+          "INSERT INTO diary_chunks VALUES (1, 'a', 0, 0, 1, 'hash')",
+        );
+        await db.customStatement("INSERT INTO embed_queue VALUES ('a', 1)");
       }
-      expect(kv.data.containsKey('moodLlmModelId'), isFalse);
-      expect(modelFile(embeddingFile).readAsStringSync(), embeddingFile);
+
+      Future<int> rows() async =>
+          (await db
+                  .customSelect(
+                    'SELECT (SELECT COUNT(*) FROM diary_chunks) + '
+                    '(SELECT COUNT(*) FROM embed_queue) AS n',
+                  )
+                  .getSingle())
+              .read<int>('n');
+
+      await seed();
+      await VersionMigrator.merge(lastAppVersion: '2.11.0+110', database: db);
+      expect(await rows(), 2);
+
+      await VersionMigrator.merge(lastAppVersion: '2.10.1+100', database: db);
+      expect(await rows(), 0);
+
+      await seed();
+      kv.set<String>(MoodiaryKVs.embeddingIndexIdentity.name, 'sha');
+      await VersionMigrator.merge(lastAppVersion: '2.10.1+100', database: db);
+      expect(await rows(), 2);
     });
 
     test('模型目录不存在也能清理旧键，重复执行不报错', () async {
@@ -123,20 +179,9 @@ void main() {
       await VersionMigrator.merge(lastAppVersion: '2.9.0+119');
       await VersionMigrator.merge(lastAppVersion: '2.9.0+119');
 
-      expect(kv.data.containsKey('moodLlmModelId'), isFalse);
+      expect(kv.data, isEmpty);
       expect(modelDir.existsSync(), isFalse);
     });
-
-    for (final version in ['2.9.1+120', '2.10.0+130']) {
-      test('$version 保留模型文件和旧键', () async {
-        await VersionMigrator.merge(lastAppVersion: version);
-
-        for (final name in [...moodFiles, embeddingFile]) {
-          expect(modelFile(name).readAsStringSync(), name);
-        }
-        expect(kv.get<String>('moodLlmModelId'), 'qwen3-0.6b-int8');
-      });
-    }
   });
 
   group('强调色预设迁移', () {

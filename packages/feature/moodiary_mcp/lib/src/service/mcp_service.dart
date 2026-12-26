@@ -7,7 +7,6 @@ import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
-import 'package:moodiary_semantic/moodiary_semantic.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:synchronized/synchronized.dart';
@@ -50,7 +49,7 @@ McpService mcpService(Ref ref) {
     ref.watch(tagRepositoryProvider),
     ref.watch(moodInsightsRepositoryProvider),
     ref.watch(mcpServerStateProvider.notifier),
-    ref.watch(embedIndexServiceProvider),
+    () => ref.read(semanticSearchProvider),
     ref.watch(heifDecoderProvider),
   );
   ref.onDispose(() => unawaited(service.dispose()));
@@ -118,7 +117,7 @@ class McpService {
   final CategoryRepository _categories;
   final TagRepository _tags;
   final MoodInsightsRepository _insights;
-  final EmbedIndexService? _semantic;
+  final SemanticSearch? Function()? _semantic;
   final IHeifDecoder? _heifDecoder;
   final McpHttpEndpoint Function()? _endpointFactory;
   final Stream<Object?>? _networkChanges;
@@ -202,7 +201,7 @@ class McpService {
               categories: _categories,
               tags: _tags,
               insights: _insights,
-              semantic: _semantic,
+              currentIndex: _semantic,
               heifDecoder: _heifDecoder,
               appVersion: version,
               iconUri: iconUri,

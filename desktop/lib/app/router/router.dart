@@ -59,6 +59,7 @@ GoRouter appRouter(Ref ref) => createAppRouter(ref, [
     AssistantMemoriesRoute.path,
     AssistantNotesRoute.path,
     AssistantToolsRoute.path,
+    LocalModelsRoute.path,
     AssistantProvidersRoute.path,
     AssistantProviderPickerRoute.path,
     AssistantProviderEditRoute.path,

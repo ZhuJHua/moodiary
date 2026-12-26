@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_export/moodiary_export.dart';
 import 'package:moodiary_files/moodiary_files.dart';
-import 'package:moodiary_ml/moodiary_ml.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -136,7 +135,11 @@ StorageReport _report({
   ),
 );
 
-const _partial = StorageCandidate(path: '/x.part', bytes: 40, area: .model);
+const _backup = StorageCandidate(
+  path: '/x.bak',
+  bytes: 40,
+  area: .legacyBackups,
+);
 const _cache = StorageCandidate(path: '/cache', bytes: 123, area: .cache);
 
 void _listen(ProviderContainer container) {
@@ -247,7 +250,6 @@ void main() {
   );
 
   test('sync starting after the snapshot makes clean skip cache', () async {
-    final model = write('support/model/stale.part', 4);
     final cache = write('cache/in-use', 5);
     final media = write('support/file/incoming.txt', 6);
     final container = ProviderContainer.test(
@@ -257,9 +259,6 @@ void main() {
           (ref) => Stream.value(
             _report(
               candidates: {
-                .partialDownload: [
-                  StorageCandidate(path: model.path, bytes: 4, area: .model),
-                ],
                 .cache: [
                   StorageCandidate(path: cache.path, bytes: 5, area: .cache),
                 ],
@@ -274,13 +273,13 @@ void main() {
     );
     _listen(container);
     await _complete(container);
-    final clean = container
-        .read(storageSelectionProvider.notifier)
-        .clean(_items(container));
+    final items = _items(container);
     final operation = container.read(syncOperationGuardProvider).tryAcquire()!;
     addTearDown(operation.release);
-    expect(await clean, 4);
-    expect(model.existsSync(), isFalse);
+    expect(
+      await container.read(storageSelectionProvider.notifier).clean(items),
+      0,
+    );
     expect(cache.existsSync(), isTrue);
     expect(media.existsSync(), isTrue);
     await _complete(container);
@@ -293,7 +292,7 @@ void main() {
       var stream = Stream.value(
         _report(
           candidates: {
-            .partialDownload: [_partial],
+            .cache: [_cache],
           },
         ),
       );
@@ -308,9 +307,7 @@ void main() {
       );
       _listen(container);
       await _complete(container);
-      container
-          .read(storageSelectionProvider.notifier)
-          .toggle(.partialDownload);
+      container.read(storageSelectionProvider.notifier).toggle(.cache);
       final next = StreamController<StorageReport>();
       addTearDown(next.close);
       stream = next.stream;
@@ -319,7 +316,7 @@ void main() {
       next.add(
         _report(
           candidates: {
-            .partialDownload: [_partial],
+            .cache: [_cache],
           },
         ),
       );
@@ -328,7 +325,7 @@ void main() {
       expect(_items(container).single.available, isTrue);
       expect(
         container.read(storageSelectionProvider).checked,
-        isNot(contains(StorageCleanupKind.partialDownload)),
+        isNot(contains(StorageCleanupKind.cache)),
       );
     },
   );
@@ -350,7 +347,7 @@ void main() {
     next.add(
       _report(
         candidates: {
-          .partialDownload: [_partial],
+          .legacyBackup: [_backup],
         },
       ),
     );
@@ -363,11 +360,11 @@ void main() {
       ),
     );
     await pumpEventQueue();
-    expect(_items(container).single.kind, StorageCleanupKind.partialDownload);
+    expect(_items(container).single.kind, StorageCleanupKind.legacyBackup);
   });
 
   test('safe clean uses the snapshot, returns actual bytes, and rows disappear on rescan', () async {
-    final file = write('support/model/model.part', 40);
+    final file = write('cache/stale.bin', 40);
     var scans = 0;
     final container = ProviderContainer.test(
       retry: (_, _) => null,
@@ -378,8 +375,8 @@ void main() {
             _report(
               candidates: {
                 if (file.existsSync())
-                  .partialDownload: [
-                    StorageCandidate(path: file.path, bytes: 50, area: .model),
+                  .cache: [
+                    StorageCandidate(path: file.path, bytes: 50, area: .cache),
                   ],
               },
             ),
@@ -736,7 +733,7 @@ void main() {
   );
 
   test('unfinished kinds and double clicks cannot start deletion', () async {
-    final file = write('support/model/incomplete.part', 4);
+    final file = write('cache/incomplete.bin', 4);
     final container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
@@ -772,7 +769,7 @@ void main() {
               : Stream.value(
                   _report(
                     candidates: {
-                      .partialDownload: [_partial],
+                      .cache: [_cache],
                     },
                   ),
                 ),
@@ -944,9 +941,9 @@ void main() {
   test(
     'clean deletes only the confirmed snapshot regardless of later selection',
     () async {
-      final confirmedFile = write('support/model/confirmed.bin', 5);
-      final otherFile = write('support/model/other.bin', 7);
-      final laterFile = write('support/model/later.bin', 11);
+      final confirmedFile = write('cache/confirmed.bin', 5);
+      final otherFile = write('support/file/other.txt', 7);
+      final laterFile = write('cache/later.bin', 11);
       var includeLater = false;
       final container = ProviderContainer.test(
         retry: (_, _) => null,
@@ -955,24 +952,24 @@ void main() {
             (ref) => Stream.value(
               _report(
                 candidates: {
-                  .unusedModel: [
+                  .cache: [
                     StorageCandidate(
                       path: confirmedFile.path,
                       bytes: 5,
-                      area: .model,
+                      area: .cache,
                     ),
                     if (includeLater)
                       StorageCandidate(
                         path: laterFile.path,
                         bytes: 11,
-                        area: .model,
+                        area: .cache,
                       ),
                   ],
-                  .retiredModel: [
+                  .unusedMedia: [
                     StorageCandidate(
                       path: otherFile.path,
                       bytes: 7,
-                      area: .model,
+                      area: .file,
                     ),
                   ],
                 },
@@ -984,12 +981,12 @@ void main() {
       _listen(container);
       await _complete(container);
       final confirmed = List<Reclaimable>.unmodifiable(
-        _items(container).where((item) => item.kind == .unusedModel),
+        _items(container).where((item) => item.kind == .cache),
       );
       includeLater = true;
       container.invalidate(storageReportProvider);
       await _complete(container);
-      container.read(storageSelectionProvider.notifier).toggle(.unusedModel);
+      container.read(storageSelectionProvider.notifier).toggle(.cache);
       expect(
         await container
             .read(storageSelectionProvider.notifier)
@@ -1003,140 +1000,11 @@ void main() {
     },
   );
 
-  test(
-    'partials touched after scanning are skipped even if still old',
-    () async {
-      final touched = write('support/model/touched.part', 5);
-      final fresh = write('support/model/fresh.part', 7);
-      final old = write('support/model/old.part', 11);
-      final snapshot = [
-        for (final file in [touched, fresh, old])
-          StorageCandidate(
-            path: file.path,
-            bytes: file.lengthSync(),
-            area: .model,
-            modified: file.lastModifiedSync(),
-          ),
-      ];
-      final container = ProviderContainer.test(
-        retry: (_, _) => null,
-        overrides: [
-          storageReportProvider.overrideWith(
-            (ref) =>
-                Stream.value(_report(candidates: {.partialDownload: snapshot})),
-          ),
-        ],
-      );
-      _listen(container);
-      await _complete(container);
-      touched.setLastModifiedSync(
-        DateTime.now().subtract(const Duration(minutes: 90)),
-      );
-      fresh.setLastModifiedSync(DateTime.now());
-      expect(
-        await container
-            .read(storageSelectionProvider.notifier)
-            .clean(_items(container)),
-        11,
-      );
-      expect(touched.existsSync(), isTrue);
-      expect(fresh.existsSync(), isTrue);
-      expect(old.existsSync(), isFalse);
-      await _complete(container);
-    },
-  );
-
-  test('a partial claimed after scanning is skipped', () async {
-    // A stalled download can leave its .part untouched past the grace period.
-    final held = write('support/model/held.part', 13);
-    addTearDown(
-      () => EmbeddingModelManager.debugHoldPartialDownload(
-        held.path,
-        held: false,
-      ),
-    );
-    final container = ProviderContainer.test(
-      retry: (_, _) => null,
-      overrides: [
-        storageReportProvider.overrideWith(
-          (ref) => Stream.value(
-            _report(
-              candidates: {
-                .partialDownload: [
-                  StorageCandidate(
-                    path: held.path,
-                    bytes: 13,
-                    area: .model,
-                    modified: held.lastModifiedSync(),
-                  ),
-                ],
-              },
-            ),
-          ),
-        ),
-      ],
-    );
-    _listen(container);
-    await _complete(container);
-    EmbeddingModelManager.debugHoldPartialDownload(held.path);
-    expect(
-      await container
-          .read(storageSelectionProvider.notifier)
-          .clean(_items(container)),
-      0,
-    );
-    expect(held.existsSync(), isTrue);
-    await _complete(container);
-  });
-
-  test('partial deletion finishes before a later download can claim its path', () async {
-    final file = write('support/model/claim-after-delete.part', 13);
-    final container = ProviderContainer.test(
-      retry: (_, _) => null,
-      overrides: [
-        storageReportProvider.overrideWith(
-          (ref) => Stream.value(
-            _report(
-              candidates: {
-                .partialDownload: [
-                  StorageCandidate(
-                    path: file.path,
-                    bytes: 13,
-                    area: .model,
-                    modified: file.lastModifiedSync(),
-                  ),
-                ],
-              },
-            ),
-          ),
-        ),
-      ],
-    );
-    _listen(container);
-    await _complete(container);
-    final clean = container
-        .read(storageSelectionProvider.notifier)
-        .clean(_items(container));
-    // No await: the old file must already be deleted before a new claim/write.
-    expect(file.existsSync(), isFalse);
-    EmbeddingModelManager.debugHoldPartialDownload(file.path);
-    addTearDown(
-      () => EmbeddingModelManager.debugHoldPartialDownload(
-        file.path,
-        held: false,
-      ),
-    );
-    file.writeAsBytesSync([1, 2, 3]);
-    expect(await clean, 13);
-    expect(file.readAsBytesSync(), [1, 2, 3]);
-    await _complete(container);
-  });
-
   for (final fail in [false, true]) {
     test(
       'previous report cannot be cleaned during ${fail ? 'error' : 'rescan'}',
       () async {
-        final file = write('support/model/keep.bin', 5);
+        final file = write('cache/keep.bin', 5);
         final next = StreamController<StorageReport>();
         addTearDown(next.close);
         var round = 0;
@@ -1148,11 +1016,11 @@ void main() {
                   ? Stream.value(
                       _report(
                         candidates: {
-                          .unusedModel: [
+                          .cache: [
                             StorageCandidate(
                               path: file.path,
                               bytes: 5,
-                              area: .model,
+                              area: .cache,
                             ),
                           ],
                         },
@@ -1195,7 +1063,7 @@ void main() {
             _report(
               candidates: {
                 .cache: [_cache],
-                .partialDownload: [_partial],
+                .legacyBackup: [_backup],
               },
             ),
           ),
@@ -1207,7 +1075,7 @@ void main() {
     container.read(storageDisplayControllerProvider.notifier).dropCleaned({
       StorageCleanupKind.cache,
     });
-    expect(_items(container).single.kind, StorageCleanupKind.partialDownload);
+    expect(_items(container).single.kind, StorageCleanupKind.legacyBackup);
   });
 
   test('duplicate rescan ticks with the same shown report do not re-notify listeners while scanning transitions do', () async {

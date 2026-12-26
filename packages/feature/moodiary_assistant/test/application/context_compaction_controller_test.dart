@@ -1,12 +1,12 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/application/context_compaction_controller.dart';
-import 'package:moodiary_assistant/src/assistant_providers.dart';
 import 'package:moodiary_assistant/src/data/assistant.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
-import 'package:moodiary_assistant/src/data/llm_preset_repository.dart';
-import 'package:moodiary_assistant/src/data/model_resolver.dart';
+import 'package:moodiary_assistant/src/data/impl/cloud_assistant.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+
+import '../support.dart';
 
 class _FakeAssistant implements AssistantService {
   final String summary;
@@ -20,8 +20,6 @@ class _FakeAssistant implements AssistantService {
     return Stream.value(AssistantStreamEvent.text(summary));
   }
 }
-
-class _Presets extends Fake implements LlmPresetRepository {}
 
 void main() {
   final provider = LlmProvider.create(
@@ -43,17 +41,7 @@ void main() {
 
   setUp(() {
     fake = _FakeAssistant('summary');
-    final container = ProviderContainer.test(
-      retry: (_, _) => null,
-      overrides: [
-        assistantServiceProvider.overrideWithValue(fake),
-        llmPresetRepositoryProvider.overrideWithValue(_Presets()),
-      ],
-    );
-    controller = ContextCompactionController(
-      container.read(assistantServiceProvider),
-      ModelResolver(container.read(llmPresetRepositoryProvider)),
-    );
+    controller = ContextCompactionController();
   });
 
   Future<ChatSession?> run({
@@ -66,23 +54,20 @@ void main() {
     orderedMessages: messages(count),
     lastInputTokens: inputTokens,
     contextLimit: 1000,
+    backend: CloudAssistant(fake, FakeProviders(), FakePresets()),
     provider: provider,
     model: 'm1',
-    apiKey: 'k',
     force: force,
   );
 
-  test('自动触发要过条数和 token 比例两道门', () async {
-    const few = assistantCompactionMinMessages - 1;
-    expect(await run(count: few, inputTokens: 999), isNull);
-    expect(
-      await run(count: assistantCompactionMinMessages, inputTokens: 100),
-      isNull,
-    );
+  test('自动触发要过 token 比例，且尾部不超过半个上下文', () async {
+    expect(await run(count: 6, inputTokens: 700), isNull);
     expect(fake.calls, 0);
+    final updated = await run(count: 6, inputTokens: 900);
+    expect(updated?.compactedUpToMessageId, 'm2');
   });
 
-  test('手动压缩跳过两道门，但尾部之外没东西时仍不动', () async {
+  test('手动压缩跳过比例，但尾部之外没东西时仍不动', () async {
     const tail = assistantCompactionTailMessages;
     expect(await run(count: tail, force: true), isNull);
     expect(fake.calls, 0);
@@ -100,6 +85,8 @@ void main() {
       controller.hasPending(
         session: compacted,
         orderedMessages: messages(tail + 2),
+        lastInputTokens: 0,
+        contextLimit: 1000,
       ),
       isFalse,
     );
@@ -107,6 +94,8 @@ void main() {
       controller.hasPending(
         session: compacted,
         orderedMessages: messages(tail + 3),
+        lastInputTokens: 0,
+        contextLimit: 1000,
       ),
       isTrue,
     );

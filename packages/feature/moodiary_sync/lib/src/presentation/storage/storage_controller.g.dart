@@ -46,7 +46,7 @@ final class StorageReportProvider
   }
 }
 
-String _$storageReportHash() => r'd5ad012df6bef318416a0b47dbdcc03c1bb9bc9b';
+String _$storageReportHash() => r'b2a6a075b9e04a84e9d717c659ebda2eefbe632f';
 
 /// Rescans keep the last finished report on screen until the new scan completes.
 
@@ -139,7 +139,7 @@ final class StorageSelectionProvider
   }
 }
 
-String _$storageSelectionHash() => r'3559d00a24468d99ef25546bd4bf1ba9339b8625';
+String _$storageSelectionHash() => r'e2f238a548d5bb5747000bac157292a64d807fae';
 
 abstract class _$StorageSelection extends $Notifier<StorageSelectionState> {
   StorageSelectionState build();

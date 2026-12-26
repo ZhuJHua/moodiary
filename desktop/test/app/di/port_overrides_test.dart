@@ -8,6 +8,7 @@ import 'package:moodiary_desktop/app/di/app_startup.dart';
 import 'package:moodiary_desktop/app/di/overrides.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_http/moodiary_http.dart';
+import 'package:moodiary_local_ai/moodiary_local_ai.dart';
 import 'package:moodiary_mcp/moodiary_mcp.dart';
 import 'package:moodiary_migration/moodiary_migration.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
@@ -35,11 +36,14 @@ void main() {
       ],
     );
 
+    expect(container.read(mlPortProvider), same(MlPort.unavailable));
+    expect(container.read(semanticSearchProvider), isNull);
     expect(container.read(startupContributionsProvider), [
       desktopStartupContribution,
       syncStartupContribution,
       reminderStartupContribution,
       mcpStartupContribution,
+      localAiStartupContribution,
     ]);
     expect(
       container.read(themeBuilderProvider).density,

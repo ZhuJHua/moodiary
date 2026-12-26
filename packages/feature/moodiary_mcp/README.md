@@ -28,8 +28,9 @@ The catalog includes:
 Categories are a flat list. Each category reports its own visible diary count.
 
 `search_diaries` supports `mode=auto` (keywords plus meaning), `keyword` and
-`meaning`. Meaning search depends on the on-device semantic index; when it is
-unavailable, search falls back to keywords and returns `semanticAvailable: false`.
+`meaning`. Meaning search depends on the on-device semantic index, which only
+the desktop app has. When it is unavailable, search falls back to keywords and
+returns `semanticAvailable: false`.
 Each hit includes `via` and `similarity`. Pages default to 10 rows, capped at 50.
 When meaning search runs, each path retrieves a fixed 50 candidates, applies
 filters, fuses the results and optionally sorts them before paging. Offsets past
