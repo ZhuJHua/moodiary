@@ -67,25 +67,6 @@ melos:
         intl: 0.20.3
         json_serializable: 6.15.2
         riverpod_generator: 4.0.10
-  scripts:
-    analyze:
-      run: fvm dart tool/task.dart analyze
-      description: 分层检查 + flutter analyze
-    test:
-      run: fvm dart tool/task.dart test
-      description: 测试受影响的包（--diff=<ref> 选基准，--all 全仓）
-    test-mobile:
-      run: fvm dart tool/task.dart test-mobile
-      description: 只跑 mobile/ 的测试
-    test-desktop:
-      run: fvm dart tool/task.dart test-desktop
-      description: 只跑 desktop/ 的测试
-    gen:
-      run: fvm dart tool/task.dart gen
-      description: 重新生成 Rust 绑定 + slang 文案
-    gen-rust:
-      run: fvm dart tool/task.dart gen-rust
-      description: 重新生成 Rust FFI 绑定
 
 hooks:
   user_defines:

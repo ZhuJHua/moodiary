@@ -71,6 +71,7 @@ impl RawDecoder for JpegRegion {
             None => turbo::decode_region(&self.bytes, denom, rect),
         }?;
         // Drops the pages from the RSS; they stay in the page cache.
+        #[cfg(unix)]
         let _ = unsafe {
             self.bytes
                 .unchecked_advise(memmap2::UncheckedAdvice::DontNeed)

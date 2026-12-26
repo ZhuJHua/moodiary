@@ -141,27 +141,36 @@ Future<List<_Entry>> _rust(Uri rustDir, String packageName) async {
       '`cargo install cargo-about --version 0.9.2 --locked --features cli`. '
       'For app-local tests only, set '
       '`hooks.user_defines.$packageName.licenses: false` in the workspace root pubspec.yaml.';
-  final ProcessResult proc;
+  final tempDir = await Directory.systemTemp.createTemp('cargo_about_');
+  final String jsonOutput;
   try {
-    proc = await Process.run('cargo', [
-      'about',
-      'generate',
-      '--format',
-      'json',
-    ], workingDirectory: rustDir.toFilePath());
-  } on ProcessException {
-    throw StateError('cargo not found on PATH. Install rustup. $setup');
-  }
-  if (proc.exitCode != 0) {
-    stderr.write(proc.stderr);
-    throw StateError(
-      '`cargo about generate` failed in ${rustDir.toFilePath()}. $setup',
-    );
+    final outFile = File.fromUri(tempDir.uri.resolve('about.json'));
+    final ProcessResult proc;
+    try {
+      proc = await Process.run('cargo', [
+        'about',
+        'generate',
+        '--format',
+        'json',
+        '-o',
+        outFile.path,
+      ], workingDirectory: rustDir.toFilePath());
+    } on ProcessException {
+      throw StateError('cargo not found on PATH. Install rustup. $setup');
+    }
+    if (proc.exitCode != 0) {
+      stderr.write(proc.stderr);
+      throw StateError(
+        '`cargo about generate` failed in ${rustDir.toFilePath()}. $setup',
+      );
+    }
+    jsonOutput = await outFile.readAsString();
+  } finally {
+    await tempDir.delete(recursive: true);
   }
 
   final licenses =
-      (jsonDecode(proc.stdout as String) as Map<String, dynamic>)['licenses']
-          as List;
+      (jsonDecode(jsonOutput) as Map<String, dynamic>)['licenses'] as List;
   return [
     for (final l in licenses.cast<Map<String, dynamic>>())
       (
