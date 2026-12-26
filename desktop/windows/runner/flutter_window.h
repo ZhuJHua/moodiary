@@ -10,23 +10,21 @@
 #include "win32_window.h"
 #include "window_bridge.h"
 
-inline constexpr const wchar_t kMoodiaryRevealWindowMessage[] =
+inline constexpr wchar_t kMoodiaryRevealWindowMessage[] =
     L"cn.yooss.moodiary.revealWindow";
 
-// A window that hosts the Moodiary Flutter view and native desktop bridge.
 class FlutterWindow : public Win32Window {
  public:
   explicit FlutterWindow(const flutter::DartProject& project);
-  virtual ~FlutterWindow();
+  ~FlutterWindow() override = default;
 
  protected:
-  // Win32Window:
   bool OnCreate() override;
   void OnDestroy() override;
   LRESULT MessageHandler(HWND window,
-                         UINT const message,
-                         WPARAM const wparam,
-                         LPARAM const lparam) noexcept override;
+                         UINT message,
+                         WPARAM wparam,
+                         LPARAM lparam) noexcept override;
 
  private:
   void RevealPresentedWindow(HWND hwnd);

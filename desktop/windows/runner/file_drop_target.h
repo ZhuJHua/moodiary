@@ -7,33 +7,29 @@
 
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 struct FileDropCallbacks {
   std::function<void(double, double, const std::vector<std::string>&)> on_enter;
-  std::function<void(double, double, const std::vector<std::string>&)>
-      on_update;
+  std::function<void(double, double, const std::vector<std::string>&)> on_update;
   std::function<void()> on_exit;
   std::function<void(double, double, const std::vector<std::string>&)> on_drop;
 };
 
-// COM IDropTarget bridging OS CF_HDROP file drags to Flutter in logical DIPs.
+// COM IDropTarget bridging CF_HDROP file drags to Flutter in logical DIPs.
 class FileDropTarget final : public IDropTarget {
  public:
   FileDropTarget(HWND window_hwnd,
                  HWND content_hwnd,
                  FileDropCallbacks callbacks);
 
-  // Stops delivering callbacks before RevokeDragDrop and Release.
   void Detach();
 
-  // IUnknown
-  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid,
-                                           void** object) override;
+  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override;
   ULONG STDMETHODCALLTYPE AddRef() override;
   ULONG STDMETHODCALLTYPE Release() override;
 
-  // IDropTarget
   HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* data_object,
                                       DWORD key_state,
                                       POINTL pt,
@@ -52,7 +48,7 @@ class FileDropTarget final : public IDropTarget {
 
   static std::vector<std::string> ExtractFilePaths(IDataObject* data_object);
   static DWORD ChooseEffect(DWORD allowed_effects);
-  void ToLogicalPoint(POINTL screen_pt, double* x, double* y) const;
+  std::pair<double, double> ToLogicalPoint(POINTL screen_pt) const;
 
   LONG ref_count_ = 1;
   HWND window_hwnd_ = nullptr;

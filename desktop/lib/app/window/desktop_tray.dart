@@ -10,12 +10,15 @@ import 'package:nativeapi/nativeapi.dart' as na;
 import 'package:path/path.dart' as p;
 
 enum DesktopTrayAction {
-  showWindow,
-  newDiary,
-  syncNow,
-  lockApp,
-  settings,
-  quit,
+  showWindow('show'),
+  newDiary('newDiary'),
+  syncNow('sync'),
+  lockApp('lock'),
+  settings('settings'),
+  quit('quit');
+
+  const DesktopTrayAction(this.icon);
+  final String icon;
 }
 
 sealed class DesktopTrayEntry {
@@ -66,7 +69,6 @@ typedef DesktopTrayState = ({
 
 List<DesktopTrayEntry> buildDesktopTrayMenu(DesktopTrayState state) {
   final interactive = !state.locked && !state.gate;
-  final hasMiddleSection = state.syncReady || state.appLockEnabled;
   return [
     DesktopTrayItem(action: .showWindow, label: state.showWindowLabel),
     DesktopTrayItem(
@@ -75,7 +77,7 @@ List<DesktopTrayEntry> buildDesktopTrayMenu(DesktopTrayState state) {
       enabled: interactive,
     ),
     const DesktopTraySeparator(),
-    if (hasMiddleSection) ...[
+    if (state.syncReady || state.appLockEnabled) ...[
       if (state.syncReady)
         DesktopTrayItem(
           action: .syncNow,
@@ -100,77 +102,6 @@ List<DesktopTrayEntry> buildDesktopTrayMenu(DesktopTrayState state) {
   ];
 }
 
-String trayMenuIconName(DesktopTrayAction action) => switch (action) {
-  .showWindow => 'show',
-  .newDiary => 'newDiary',
-  .syncNow => 'sync',
-  .lockApp => 'lock',
-  .settings => 'settings',
-  .quit => 'quit',
-};
-
-List<TrayMenuItemData> buildTrayMenuItems(List<DesktopTrayEntry> entries) => [
-  for (final entry in entries)
-    switch (entry) {
-      DesktopTraySeparator() => TrayMenuItemData(
-        id: -1,
-        isSeparator: true,
-        label: '',
-        icon: '',
-        enabled: false,
-        hoverDestructive: false,
-      ),
-      DesktopTrayItem(:final action, :final label, :final enabled) =>
-        TrayMenuItemData(
-          id: action.index,
-          isSeparator: false,
-          label: label,
-          icon: trayMenuIconName(action),
-          enabled: enabled,
-          hoverDestructive: action == .quit,
-        ),
-    },
-];
-
-TrayMenuPalette defaultTrayMenuPalette() =>
-    desktopWindow.trayPalette.value ??
-    trayMenuPaletteFromTheme(
-      buildMuiTheme(brightness: PlatformDispatcher.instance.platformBrightness),
-    );
-
-class DesktopTrayMenuPresenter {
-  DesktopTrayMenuPresenter({
-    TrayMenuHost? host,
-    TrayMenuPalette Function()? resolvePalette,
-  }) : _host = host ?? TrayMenuHost(),
-       _resolvePalette = resolvePalette ?? defaultTrayMenuPalette;
-
-  final TrayMenuHost _host;
-  final TrayMenuPalette Function() _resolvePalette;
-  int _generation = 0;
-
-  Future<DesktopTrayAction?> show(List<DesktopTrayEntry> entries) async {
-    final items = buildTrayMenuItems(entries);
-    if (items.isEmpty) return null;
-    final generation = ++_generation;
-    final selectedId = await _host.show(items, _resolvePalette());
-    if (generation != _generation || selectedId == null) return null;
-    if (selectedId < 0 || selectedId >= DesktopTrayAction.values.length) {
-      return null;
-    }
-    final action = DesktopTrayAction.values[selectedId];
-    final enabled = entries.whereType<DesktopTrayItem>().any(
-      (item) => item.action == action && item.enabled,
-    );
-    return enabled ? action : null;
-  }
-
-  Future<void> hide() async {
-    _generation++;
-    await _host.hide();
-  }
-}
-
 abstract interface class DesktopTrayBackend {
   bool mount({
     required String tooltip,
@@ -178,12 +109,10 @@ abstract interface class DesktopTrayBackend {
     required VoidCallback onActivate,
     required ValueChanged<DesktopTrayAction> onAction,
   });
-
   void update({
     required String tooltip,
     required List<DesktopTrayEntry> entries,
   });
-
   void dispose();
 }
 
@@ -225,7 +154,6 @@ class DesktopTrayController {
       }
       return;
     }
-
     final entries = buildDesktopTrayMenu(state);
     if (!_active) {
       _active = _backend.mount(
@@ -274,31 +202,29 @@ class DesktopTrayController {
 }
 
 class NativeDesktopTrayBackend implements DesktopTrayBackend {
-  NativeDesktopTrayBackend({DesktopTrayMenuPresenter? presenter})
-    : _presenter = presenter ?? DesktopTrayMenuPresenter();
+  NativeDesktopTrayBackend({
+    TrayMenuHost? host,
+    TrayMenuPalette Function()? resolvePalette,
+  }) : _host = host ?? TrayMenuHost(),
+       _resolvePalette = resolvePalette ?? _defaultPalette;
 
-  final DesktopTrayMenuPresenter _presenter;
+  static TrayMenuPalette _defaultPalette() =>
+      desktopWindow.trayPalette ??
+      trayMenuPaletteFromTheme(
+        buildMuiTheme(
+          brightness: PlatformDispatcher.instance.platformBrightness,
+        ),
+      );
+
+  final TrayMenuHost _host;
+  final TrayMenuPalette Function() _resolvePalette;
   na.TrayIcon? _tray;
   na.Image? _icon;
   na.ListenerId? _trayListener;
   List<DesktopTrayEntry> _entries = const [];
   ValueChanged<DesktopTrayAction>? _onAction;
   bool _mounted = false;
-
-  na.Image? _loadIcon() {
-    final exeDir = p.dirname(Platform.resolvedExecutable);
-    final iconPath = p.join(
-      exeDir,
-      'data',
-      'flutter_assets',
-      'windows',
-      'runner',
-      'resources',
-      'app_icon.ico',
-    );
-    if (!File(iconPath).existsSync()) return null;
-    return na.Image.fromFile(iconPath);
-  }
+  int _menuGeneration = 0;
 
   @override
   bool mount({
@@ -313,10 +239,13 @@ class NativeDesktopTrayBackend implements DesktopTrayBackend {
       _mounted = true;
       _onAction = onAction;
       _entries = List.unmodifiable(entries);
-      final icon = _loadIcon();
-      if (icon != null) {
-        _icon = icon;
-        tray.icon = icon;
+      final iconPath = p.join(
+        p.dirname(Platform.resolvedExecutable),
+        r'data\flutter_assets\windows\runner\resources\app_icon.ico',
+      );
+      if (File(iconPath).existsSync()) {
+        _icon = na.Image.fromFile(iconPath);
+        if (_icon case final icon?) tray.icon = icon;
       }
       tray
         ..setTooltip(tooltip)
@@ -324,7 +253,7 @@ class NativeDesktopTrayBackend implements DesktopTrayBackend {
       _trayListener = tray.addListener((event) {
         if (event is na.TrayIconClickedEvent ||
             event is na.TrayIconDoubleClickedEvent) {
-          unawaited(_hideMenu());
+          unawaited(hideMenu());
           onActivate();
         } else if (event is na.TrayIconRightClickedEvent) {
           unawaited(_presentMenu());
@@ -355,44 +284,79 @@ class NativeDesktopTrayBackend implements DesktopTrayBackend {
     }
   }
 
-  Future<void> _presentMenu() async {
+  @visibleForTesting
+  Future<DesktopTrayAction?> showMenu(List<DesktopTrayEntry> entries) async {
+    if (entries.isEmpty) return null;
+    final items = [
+      for (final entry in entries)
+        switch (entry) {
+          DesktopTraySeparator() => TrayMenuItemData(
+            id: -1,
+            isSeparator: true,
+            label: '',
+            icon: '',
+            enabled: false,
+            hoverDestructive: false,
+          ),
+          DesktopTrayItem(:final action, :final label, :final enabled) =>
+            TrayMenuItemData(
+              id: action.index,
+              isSeparator: false,
+              label: label,
+              icon: action.icon,
+              enabled: enabled,
+              hoverDestructive: action == .quit,
+            ),
+        },
+    ];
+    final generation = ++_menuGeneration;
+    final selectedId = await _host.show(items, _resolvePalette());
+    if (generation != _menuGeneration ||
+        selectedId == null ||
+        selectedId < 0 ||
+        selectedId >= DesktopTrayAction.values.length) {
+      return null;
+    }
+    final action = DesktopTrayAction.values[selectedId];
+    return entries.whereType<DesktopTrayItem>().any(
+          (item) => item.action == action && item.enabled,
+        )
+        ? action
+        : null;
+  }
+
+  @visibleForTesting
+  Future<void> hideMenu() async {
+    _menuGeneration++;
     try {
-      final action = await _presenter.show(_entries);
-      if (!_mounted || action == null) return;
-      _onAction?.call(action);
+      await _host.hide();
     } catch (error, stack) {
-      logger.e(
-        'System tray context menu failed',
-        error: error,
-        stackTrace: stack,
-      );
+      logger.e('System tray menu hide failed', error: error, stackTrace: stack);
     }
   }
 
-  Future<void> _hideMenu() async {
+  Future<void> _presentMenu() async {
     try {
-      await _presenter.hide();
+      if (await showMenu(_entries) case final action? when _mounted) {
+        _onAction?.call(action);
+      }
     } catch (error, stack) {
-      logger.e(
-        'System tray context menu hide failed',
-        error: error,
-        stackTrace: stack,
-      );
+      logger.e('System tray menu failed', error: error, stackTrace: stack);
     }
   }
 
   @override
   void dispose() {
     _mounted = false;
-    unawaited(_hideMenu());
+    unawaited(hideMenu());
     final tray = _tray;
+    final listener = _trayListener;
     _tray = null;
+    _trayListener = null;
     if (tray != null) {
       try {
         tray.setVisible(false);
-        if (_trayListener case final id?) {
-          tray.removeListener(id);
-        }
+        if (listener != null) tray.removeListener(listener);
       } catch (error, stack) {
         logger.e(
           'System tray teardown failed',
@@ -400,11 +364,8 @@ class NativeDesktopTrayBackend implements DesktopTrayBackend {
           stackTrace: stack,
         );
       } finally {
-        _trayListener = null;
         tray.dispose();
       }
-    } else {
-      _trayListener = null;
     }
     _icon?.dispose();
     _icon = null;

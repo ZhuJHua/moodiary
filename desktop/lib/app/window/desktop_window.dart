@@ -116,7 +116,10 @@ class DesktopWindow implements WindowEvents {
   void toggleFullScreen() => setFullScreen(!fullScreen);
   final maximized = ValueNotifier(false);
   final locked = ValueNotifier(false);
-  final trayPalette = ValueNotifier<TrayMenuPalette?>(null);
+  TrayMenuPalette? _trayPalette;
+  TrayMenuPalette? get trayPalette => _trayPalette;
+  bool? _lastDark;
+  Color? _lastBackground;
   bool canDeliver() => !locked.value;
   final lockFromSleep = ValueNotifier(false);
   Future<bool> Function()? onFlush;
@@ -279,13 +282,18 @@ class DesktopWindow implements WindowEvents {
   });
 
   void syncWindowAppearance(MuiThemeData theme) {
-    final nextPalette = trayMenuPaletteFromTheme(theme);
-    if (trayPalette.value != nextPalette) {
-      trayPalette.value = nextPalette;
+    _trayPalette = trayMenuPaletteFromTheme(theme);
+    final window = _window;
+    if (window == null) return;
+    if (_lastDark != theme.isDark) {
+      _lastDark = theme.isDark;
+      unawaited(WindowHost().setAppearance(theme.isDark));
     }
-    if (_window == null) return;
-    unawaited(WindowHost().setAppearance(theme.isDark));
-    _window!.backgroundColor = theme.colors.background.toNative();
+    final background = theme.colors.background;
+    if (_lastBackground != background) {
+      _lastBackground = background;
+      window.backgroundColor = background.toNative();
+    }
   }
 
   void setLocked(bool value, {bool fromSleep = false}) {

@@ -14,11 +14,10 @@
 #include "file_drop_target.h"
 #include "window_events.g.h"
 
-// Bridges desktop/pigeons/window_events.dart between Win32 and Flutter.
 class WindowBridge final : public moodiary_desktop::WindowHost {
  public:
-  WindowBridge();
-  ~WindowBridge() override;
+  WindowBridge() = default;
+  ~WindowBridge() override { Detach(); }
 
   WindowBridge(const WindowBridge&) = delete;
   WindowBridge& operator=(const WindowBridge&) = delete;
@@ -29,13 +28,11 @@ class WindowBridge final : public moodiary_desktop::WindowHost {
               std::function<void(bool)> on_set_appearance);
   void Detach();
 
-  // Handles OS power, lock, session-end, and destroy notifications.
   std::optional<LRESULT> HandleMessage(HWND hwnd,
                                        UINT message,
                                        WPARAM wparam,
                                        LPARAM lparam);
 
-  // moodiary_desktop::WindowHost:
   moodiary_desktop::ErrorOr<int64_t> Handle() override;
   moodiary_desktop::ErrorOr<flutter::EncodableList> WorkAreas() override;
   std::optional<moodiary_desktop::FlutterError> SetAppearance(
@@ -43,10 +40,6 @@ class WindowBridge final : public moodiary_desktop::WindowHost {
   std::optional<moodiary_desktop::FlutterError> ExitAnswered() override;
 
  private:
-  struct LifetimeState {
-    bool alive = true;
-  };
-
   void NotifySleep();
   void FlushForSessionEnd(HWND hwnd);
   static flutter::EncodableList ToEncodablePaths(
@@ -62,11 +55,9 @@ class WindowBridge final : public moodiary_desktop::WindowHost {
   bool drop_registered_ = false;
   FileDropTarget* drop_target_ = nullptr;
   bool dart_events_ready_ = false;
-  bool exit_pending_ = false;
   bool session_flush_in_progress_ = false;
   bool session_flush_done_ = false;
-  std::shared_ptr<LifetimeState> lifetime_ =
-      std::make_shared<LifetimeState>();
+  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 
 #endif  // RUNNER_WINDOW_BRIDGE_H_

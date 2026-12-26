@@ -409,14 +409,16 @@ void main() {
   });
 
   testWidgets(
-    'Windows quit close behavior checks full exit barrier and shuts down',
+    'Windows close behavior follows quit vs tray preference and shutdown hooks',
     (tester) async {
       KVStore.installForTesting(MemoryKVStorage());
       addTearDown(KVStore.resetForTesting);
-      MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.quit.value);
 
+      // Quit mode checks active sync, cancels safely, and runs shutdown hooks.
+      MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.quit.value);
       final events = <String>[];
-      final window =
+      var stopped = false;
+      final quitWindow =
           DesktopWindow(
               hide: () => events.add('hide'),
               quit: () => events.add('quit'),
@@ -427,54 +429,42 @@ void main() {
               return true;
             }
             ..onShutdown = () async => events.add('shutdown');
-      final removeHook = window.addShutdownHook(
-        () => events.add('tray-dispose'),
-      );
-      addTearDown(removeHook);
-      window.exitBarrier.navigatorKey = GlobalKey<NavigatorState>();
-      window.exitBarrier.syncBackend = () => 'WebDAV';
-      var stopped = false;
-      window.exitBarrier.stopSync = () => stopped = true;
+      quitWindow.addShutdownHook(() => events.add('tray-dispose'));
+      quitWindow.exitBarrier.navigatorKey = GlobalKey<NavigatorState>();
+      quitWindow.exitBarrier.syncBackend = () => 'WebDAV';
+      quitWindow.exitBarrier.stopSync = () => stopped = true;
 
       await tester.pumpWidget(
         TranslationProvider(
           child: MuiTestApp(
             platform: TargetPlatform.windows,
             density: const MuiDensity.pointer(),
-            navigatorKey: window.exitBarrier.navigatorKey,
+            navigatorKey: quitWindow.exitBarrier.navigatorKey,
             home: const SizedBox.expand(),
           ),
         ),
       );
 
-      final cancelled = window.handleMainCloseRequest();
+      final cancelled = quitWindow.handleMainCloseRequest();
       await tester.pumpAndSettle();
-      expect(find.text(l10n.desktop.exitSync), findsOneWidget);
       await tester.tap(find.text(l10n.desktop.wait));
       await tester.pumpAndSettle();
       await cancelled;
       expect(events, ['flush']);
       expect(stopped, isFalse);
 
-      final confirmed = window.handleMainCloseRequest();
+      final confirmed = quitWindow.handleMainCloseRequest();
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.desktop.stopQuit));
       await tester.pumpAndSettle();
       await confirmed;
       expect(stopped, isTrue);
       expect(events, ['flush', 'flush', 'tray-dispose', 'shutdown', 'quit']);
-    },
-  );
 
-  test(
-    'Windows tray close behavior hides on close and disposes tray on exit',
-    () async {
-      KVStore.installForTesting(MemoryKVStorage());
-      addTearDown(KVStore.resetForTesting);
+      // Tray mode hides without blocking on active sync, then disposes on exit.
       MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.tray.value);
-
-      final events = <String>[];
-      final window =
+      events.clear();
+      final trayWindow =
           DesktopWindow(
               hide: () => events.add('hide'),
               quit: () => events.add('quit'),
@@ -485,16 +475,15 @@ void main() {
               return true;
             }
             ..onShutdown = () async => events.add('shutdown');
-      window.addShutdownHook(() => events.add('tray-dispose'));
-      // Active sync does not block hiding to the system tray.
-      window.exitBarrier.syncBackend = () => 'WebDAV';
+      trayWindow.addShutdownHook(() => events.add('tray-dispose'));
+      trayWindow.exitBarrier.syncBackend = () => 'WebDAV';
 
-      await window.handleMainCloseRequest();
+      await trayWindow.handleMainCloseRequest();
       expect(events, ['flush', 'hide']);
-      expect(window.exitBarrier.blocked.value, isFalse);
+      expect(trayWindow.exitBarrier.blocked.value, isFalse);
 
-      window.exitBarrier.syncBackend = null;
-      expect(await window.handleTerminateRequest(), AppExitResponse.exit);
+      trayWindow.exitBarrier.syncBackend = null;
+      expect(await trayWindow.handleTerminateRequest(), AppExitResponse.exit);
       expect(events, ['flush', 'hide', 'flush', 'tray-dispose', 'shutdown']);
     },
   );

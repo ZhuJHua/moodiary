@@ -146,35 +146,16 @@ class _WindowFrameState extends State<WindowFrame>
                       expandedToggleStart,
                       expansion,
                     )!;
-                    final mainStart = isMac
-                        ? (!hasSidebar
-                              ? 80.0
-                              : widget.leadingAction != null
-                              ? lerpDouble(
-                                  collapsedToggleStart + toggleWidth + 8.0,
-                                  fullRegion,
-                                  expansion,
-                                )!
-                              : regionWidth)
-                        : (!hasSidebar
-                              ? (hasMenu && widget.leadingAction != null
-                                    ? collapsedToggleStart + toggleWidth + 8.0
-                                    : hasMenu || widget.leadingAction != null
-                                    ? windowsLeadingStart + toggleWidth + 8.0
-                                    : 0.0)
-                              : widget.leadingAction != null
-                              ? lerpDouble(
-                                  collapsedToggleStart + toggleWidth + 8.0,
-                                  fullRegion,
-                                  expansion,
-                                )!
-                              : hasMenu
-                              ? lerpDouble(
-                                  windowsLeadingStart + toggleWidth + 8.0,
-                                  fullRegion,
-                                  expansion,
-                                )!
-                              : regionWidth);
+                    final collapsedEnd = widget.leadingAction != null
+                        ? collapsedToggleStart + toggleWidth + 8.0
+                        : hasMenu
+                        ? windowsLeadingStart + toggleWidth + 8.0
+                        : null;
+                    final mainStart = !hasSidebar
+                        ? (isMac ? 80.0 : collapsedEnd ?? 0.0)
+                        : collapsedEnd != null
+                        ? lerpDouble(collapsedEnd, fullRegion, expansion)!
+                        : regionWidth;
                     final effectiveRegion = region == null
                         ? null
                         : MWindowBarLeadingRegion(
