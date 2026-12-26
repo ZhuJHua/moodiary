@@ -93,18 +93,19 @@ class MCircleButton extends StatelessWidget {
     }
 
     final message = tooltip;
-    if (message != null) {
-      button = MTooltip(
-        message: message,
-        excludeFromSemantics: true,
-        child: button,
-      );
-    }
-    return Semantics(
+    final hasTooltip = message != null && message.isNotEmpty;
+    final result = Semantics(
+      container: !hasTooltip,
       button: true,
       enabled: enabled,
-      label: tooltip,
+      label: message,
       child: button,
+    );
+    if (!hasTooltip) return result;
+    return MTooltip(
+      message: message,
+      excludeFromSemantics: true,
+      child: result,
     );
   }
 }

@@ -278,22 +278,21 @@ void main() {
     );
 
     testWidgets(
-      'MSnackbarHost showing toast and snackbar with focused actions leaves zero orphans',
+      'MCircleButton with tooltip exposes one button node with tap action and zero orphans',
       (tester) async {
         final semantics = tester.ensureSemantics();
         try {
+          var presses = 0;
           await tester.pumpWidget(
             MuiTestApp(
               density: const MuiDensity.pointer(),
               platform: TargetPlatform.windows,
-              home: MSnackbarHost(
-                child: MScaffold(
-                  body: Center(
-                    child: MIconButton(
-                      tooltip: 'Delete',
-                      icon: const Icon(LucideIcons.trash2),
-                      onPressed: () {},
-                    ),
+              home: MScaffold(
+                body: Center(
+                  child: MCircleButton(
+                    tooltip: 'Send',
+                    icon: const Icon(LucideIcons.send),
+                    onPressed: () => presses++,
                   ),
                 ),
               ),
@@ -301,20 +300,31 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          final context = tester.element(find.byType(MScaffold));
-          MSnackbar.show(
-            context,
-            message: 'Deleted',
-            duration: null,
-            action: MSnackbarAction(label: 'Undo', onPressed: () {}),
+          final sendNode = find.semantics.byLabel('Send');
+          expect(
+            sendNode.evaluate().single,
+            isSemantics(
+              label: 'Send',
+              isButton: true,
+              isEnabled: true,
+              hasEnabledState: true,
+              hasTapAction: true,
+            ),
           );
-          await tester.pumpAndSettle();
-          expect(find.text('Deleted'), findsOneWidget);
+          tester.semantics.tap(sendNode);
+          expect(presses, 1);
 
-          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-          await tester.pumpAndSettle();
+          final mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          addTearDown(mouse.removePointer);
+          await mouse.addPointer(location: Offset.zero);
+          await mouse.moveTo(tester.getCenter(find.byType(MCircleButton)));
+          await tester.pump(const Duration(milliseconds: 600));
+          expect(find.text('Send', findRichText: true), findsOneWidget);
 
-          MSnackbar.dismiss(context);
+          await mouse.moveTo(Offset.zero);
+          await tester.pump(const Duration(seconds: 1));
           await tester.pumpAndSettle();
 
           expect(binding.axTree.batchCount, greaterThan(0));
@@ -327,16 +337,71 @@ void main() {
     );
 
     testWidgets(
-      'focusing MInkWell inside ExcludeSemantics and unmounting before post-frame is safe',
+      'MToastHost showing toast and snackbar with focused actions leaves zero orphans',
       (tester) async {
         final semantics = tester.ensureSemantics();
         try {
+          final navigatorKey = GlobalKey<NavigatorState>();
           await tester.pumpWidget(
             MuiTestApp(
               density: const MuiDensity.pointer(),
               platform: TargetPlatform.windows,
+              navigatorKey: navigatorKey,
+              builder: (_, child) =>
+                  MToastHost(navigatorKey: navigatorKey, child: child!),
               home: MScaffold(
-                body: Semantics(
+                body: Center(
+                  child: MIconButton(
+                    tooltip: 'Delete',
+                    icon: const Icon(LucideIcons.trash2),
+                    onPressed: () {},
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final context = tester.element(find.byType(MScaffold));
+          toast.info(message: 'Saved');
+          MSnackbar.show(
+            context,
+            message: 'Deleted',
+            duration: null,
+            action: MSnackbarAction(label: 'Undo', onPressed: () {}),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(find.text('Saved'), findsOneWidget);
+          expect(find.text('Deleted'), findsOneWidget);
+
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+
+          MSnackbar.dismiss(context);
+          await tester.pump(const Duration(seconds: 4));
+          await tester.pumpAndSettle();
+
+          expect(binding.axTree.batchCount, greaterThan(0));
+          expect(binding.axTree.violations, isEmpty);
+        } finally {
+          semantics.dispose();
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
+    testWidgets(
+      'focusing MInkWell inside ExcludeSemantics and unmounting after one pump or while mounted is safe',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        try {
+          Widget buildTarget() => MuiTestApp(
+            density: const MuiDensity.pointer(),
+            platform: TargetPlatform.windows,
+            home: MScaffold(
+              body: SingleChildScrollView(
+                child: Semantics(
                   button: true,
                   label: 'Close',
                   excludeSemantics: true,
@@ -350,13 +415,24 @@ void main() {
               ),
             ),
           );
+
+          // Unmount after a single pump (right after OverlayEntry insertion,
+          // before the overlay builds its follower) to verify teardown safety.
+          await tester.pumpWidget(buildTarget());
+          await tester.pumpAndSettle();
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          await tester.pumpWidget(const SizedBox.shrink());
           await tester.pumpAndSettle();
 
+          // Also unmount while the focus ring is settled and clipped in a
+          // scrollable viewport (guards _ViewportClipper against inactive
+          // elements during same-frame paint).
+          await tester.pumpWidget(buildTarget());
+          await tester.pumpAndSettle();
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await tester.pumpAndSettle();
           expect(find.byType(CompositedTransformFollower), findsOneWidget);
-
-          // Unmount immediately while a focus ring is mounted.
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pumpAndSettle();
 
