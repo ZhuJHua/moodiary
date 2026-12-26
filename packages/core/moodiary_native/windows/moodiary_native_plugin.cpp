@@ -23,8 +23,7 @@ void MoodiaryNativePlugin::RegisterWithRegistrar(
 
 MoodiaryNativePlugin::MoodiaryNativePlugin(
     flutter::PluginRegistrarWindows* registrar)
-    : messenger_(registrar->messenger()),
-      dispatcher_(UiThreadDispatcher::Create()),
+    : dispatcher_(UiThreadDispatcher::Create()),
       file_staging_(std::make_unique<FileStagingWin>(registrar, dispatcher_)),
       html_clipboard_(std::make_unique<HtmlClipboardWin>(registrar)),
       image_transfer_(
@@ -34,27 +33,20 @@ MoodiaryNativePlugin::MoodiaryNativePlugin(
           std::make_unique<NotificationPermissionWin>(dispatcher_)),
       reminder_notifications_(
           std::make_unique<ReminderNotificationsWin>(registrar, dispatcher_)) {
-  file_staging::FileStagingApi::SetUp(messenger_, file_staging_.get());
-  html_clipboard::HtmlClipboardApi::SetUp(messenger_, html_clipboard_.get());
-  image_transfer::ImageTransferApi::SetUp(messenger_, image_transfer_.get());
-  location::LocationApi::SetUp(messenger_, location_.get());
+  auto* messenger = registrar->messenger();
+  file_staging::FileStagingApi::SetUp(messenger, file_staging_.get());
+  html_clipboard::HtmlClipboardApi::SetUp(messenger, html_clipboard_.get());
+  image_transfer::ImageTransferApi::SetUp(messenger, image_transfer_.get());
+  location::LocationApi::SetUp(messenger, location_.get());
   notification_permission::NotificationPermissionApi::SetUp(
-      messenger_, notification_permission_.get());
+      messenger, notification_permission_.get());
   reminder_notifications::ReminderNotificationsApi::SetUp(
-      messenger_, reminder_notifications_.get());
+      messenger, reminder_notifications_.get());
 }
 
 MoodiaryNativePlugin::~MoodiaryNativePlugin() {
-  if (messenger_ != nullptr) {
-    file_staging::FileStagingApi::SetUp(messenger_, nullptr);
-    html_clipboard::HtmlClipboardApi::SetUp(messenger_, nullptr);
-    image_transfer::ImageTransferApi::SetUp(messenger_, nullptr);
-    location::LocationApi::SetUp(messenger_, nullptr);
-    notification_permission::NotificationPermissionApi::SetUp(messenger_,
-                                                              nullptr);
-    reminder_notifications::ReminderNotificationsApi::SetUp(messenger_,
-                                                            nullptr);
-  }
+  // Flutter detaches the messenger before destroying plugins; do not unregister
+  // channels here or FlutterDesktopMessengerSetCallback will dereference null.
   reminder_notifications_.reset();
   notification_permission_.reset();
   location_.reset();

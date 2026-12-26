@@ -193,6 +193,11 @@ void WindowBridge::Attach(HWND window_hwnd,
 
 void WindowBridge::Detach() {
   if (alive_) *alive_ = false;
+  if (messenger_) {
+    moodiary_desktop::WindowHost::SetUp(messenger_, nullptr);
+    messenger_ = nullptr;
+  }
+  events_.reset();
   if (drop_target_) drop_target_->Detach();
   if (drop_registered_ && window_hwnd_ && ::IsWindow(window_hwnd_)) {
     ::RevokeDragDrop(window_hwnd_);
@@ -210,11 +215,6 @@ void WindowBridge::Detach() {
     ::WTSUnRegisterSessionNotification(window_hwnd_);
   }
   wts_registered_ = false;
-  if (messenger_) {
-    moodiary_desktop::WindowHost::SetUp(messenger_, nullptr);
-    messenger_ = nullptr;
-  }
-  events_.reset();
   on_set_appearance_ = nullptr;
   window_hwnd_ = nullptr;
   content_hwnd_ = nullptr;

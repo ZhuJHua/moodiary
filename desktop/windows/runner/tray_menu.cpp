@@ -209,6 +209,10 @@ void TrayMenu::Attach(flutter::BinaryMessenger* messenger) {
 }
 
 void TrayMenu::Detach() {
+  if (messenger_) {
+    moodiary_desktop::tray_menu::TrayMenuHost::SetUp(messenger_, nullptr);
+    messenger_ = nullptr;
+  }
   dismiss_on_deactivate_ = false;
   if (hwnd_ && ::GetCapture() == hwnd_) ::ReleaseCapture();
   if (hwnd_ && ::IsWindow(hwnd_)) {
@@ -229,10 +233,6 @@ void TrayMenu::Detach() {
   d2d_factory_.Reset();
 
   ResolvePending(std::nullopt);
-  if (messenger_) {
-    moodiary_desktop::tray_menu::TrayMenuHost::SetUp(messenger_, nullptr);
-    messenger_ = nullptr;
-  }
 }
 
 void TrayMenu::Show(

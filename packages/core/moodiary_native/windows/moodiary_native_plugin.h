@@ -26,7 +26,6 @@ class MoodiaryNativePlugin : public flutter::Plugin {
   MoodiaryNativePlugin& operator=(const MoodiaryNativePlugin&) = delete;
 
  private:
-  flutter::BinaryMessenger* messenger_ = nullptr;
   std::shared_ptr<UiThreadDispatcher> dispatcher_;
   std::unique_ptr<FileStagingWin> file_staging_;
   std::unique_ptr<HtmlClipboardWin> html_clipboard_;

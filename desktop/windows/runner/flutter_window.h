@@ -30,6 +30,7 @@ class FlutterWindow : public Win32Window {
   void RevealPresentedWindow(HWND hwnd);
 
   flutter::DartProject project_;
+  // Keep declared before host bridges so they detach before engine teardown.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   WindowBridge window_bridge_;
   TrayMenu tray_menu_;

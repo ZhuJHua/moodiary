@@ -29,6 +29,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  // Detach host bridges while the engine and messenger are still attached.
   tray_menu_.Detach();
   window_bridge_.Detach();
   flutter_controller_.reset();
