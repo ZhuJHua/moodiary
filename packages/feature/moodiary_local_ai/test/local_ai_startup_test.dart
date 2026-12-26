@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_local_ai/src/local_ai_startup.dart';
 import 'package:moodiary_local_ai/src/models/inference.dart';
+import 'package:moodiary_local_ai/src/models/inference_request.dart';
 import 'package:moodiary_local_ai/src/models/model_store.dart';
 import 'package:moodiary_local_ai/src/search/semantic_providers.dart';
 import 'package:moodiary_models/moodiary_models.dart';
@@ -25,14 +26,15 @@ class _Embedder extends Fake implements SemanticEmbedder {
   int get dim => 2;
 
   @override
-  Future<List<Float32List>> embedPassages(List<String> texts) async {
+  Future<List<Float32List>> embedPassages(
+    List<String> texts, {
+    InferenceRequest? request,
+  }) async {
+    request!.bind(stopped.complete);
     started.complete();
     await stopped.future;
     throw InferenceCancelled();
   }
-
-  @override
-  Future<void> cancel() async => stopped.complete();
 }
 
 final _port = StateProvider((_) => MlPort.unavailable);
@@ -57,7 +59,6 @@ void main() {
     await repo.insertADiary(
       Diary.empty(type: .markdown).copyWith(content: 'fiction'),
     );
-    localAiStartupContribution.onStartWatchers!(ref);
     localAiStartupContribution.onMaintenance!(ref);
     expect(ref.read(embedIndexServiceProvider), isNull);
     final embedder = _Embedder();

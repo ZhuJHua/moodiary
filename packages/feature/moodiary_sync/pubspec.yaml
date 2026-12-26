@@ -23,6 +23,7 @@ dependencies:
   freezed_annotation: 3.1.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   gap: 3.1.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   meta: 1.19.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
+  moodiary_agent: 0.0.1
   moodiary_components: 0.0.1
   moodiary_content: 0.0.1
   moodiary_data: 0.0.1

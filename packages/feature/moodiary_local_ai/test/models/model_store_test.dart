@@ -26,6 +26,9 @@ class _Token extends Fake implements CancelToken {
   }
 }
 
+Future<String> hashFile(File file) async =>
+    '${await sha256.bind(file.openRead()).first}';
+
 class _Http extends Fake implements IHttpClient {
   final urls = <String>[];
   final started = Completer<void>();
@@ -48,8 +51,18 @@ class _Http extends Fake implements IHttpClient {
   }) async {
     dest = destPath;
     urls.add(url);
-    expect((size, sha256), (10, 'a' * 64));
     final part = File('$dest.part');
+    // A complete partial file is only verified, as the real downloader does.
+    if (part.existsSync() && part.lengthSync() == size) {
+      urls.removeLast();
+      if (await hashFile(part) != sha256) {
+        part.deleteSync();
+        throw const HttpException(.hashMismatch, 'test');
+      }
+      part.renameSync(dest);
+      return;
+    }
+    expect((size, sha256), (10, 'a' * 64));
     if (part.existsSync()) previous = part.lengthSync();
     part.writeAsStringSync('123');
     if (!started.isCompleted) started.complete();
@@ -362,7 +375,7 @@ void main() {
     },
   );
 
-  test('ModelRole scales contextTokens and peakGBAt by physical memory', () {
+  test('ModelRole scales contextTokens by physical memory', () {
     expect(ModelRole.retrieval.contextTokens(null), 4096);
     expect(ModelRole.retrieval.contextTokens(64 << 30), 4096);
     expect(ModelRole.chat9.contextTokens(null), 16384);
@@ -399,13 +412,6 @@ void main() {
     for (final role in ModelRole.chats) {
       expect(role.contextTokens(64 << 30), 131072);
     }
-
-    expect(ModelRole.retrieval.peakGBAt(4096), 0);
-    expect(ModelRole.chat4.peakGBAt(16384), closeTo(2.95, 1e-9));
-    expect(ModelRole.chat4.peakGBAt(32768), closeTo(2.95 + 0.27, 1e-9));
-    expect(ModelRole.chat27.peakGBAt(65536), closeTo(18.5 + 3 * 0.55, 1e-9));
-    expect(ModelRole.chat35.peakGBAt(65536), closeTo(27.32 + 3 * 0.28, 1e-9));
-    expect(ModelRole.chat35q6.peakGBAt(131072), closeTo(29.9 + 7 * 0.28, 1e-9));
   });
 
   test(
@@ -522,20 +528,14 @@ void main() {
     expect(events, ['embed', 'rerank', 'chat', 'dispose', 'chat']);
   });
 
-  test('startup cleans stale hash dirs and stranded .importing files', () {
+  test('startup cleans stale hash dirs', () {
     final stale = Directory(p.join(temp.path, ModelRole.chat9.name, 'old-hash'))
       ..createSync(recursive: true);
     File(p.join(stale.path, 'stale.gguf')).writeAsStringSync('stale');
-    final current9 = Directory(
-      p.join(temp.path, ModelRole.chat9.name, 'a' * 64),
-    )..createSync(recursive: true);
-    final stranded = File(p.join(current9.path, 'weights.gguf.importing'))
-      ..writeAsStringSync('crashed');
 
     final models = create(gb: 36);
 
     expect(stale.existsSync(), isFalse);
-    expect(stranded.existsSync(), isFalse);
     expect(models.status(.chat9).value.phase, ModelPhase.absent);
     expect(models.status(.chat9).value.received, 0);
   });
@@ -699,7 +699,7 @@ void main() {
     ));
     expect(store16.status(.chat27).value.phase, ModelPhase.absent);
 
-    // 2. Source mutation after stat() is caught by single-pass staging hash.
+    // 2. Source mutation after stat() is caught by the hash check.
     onPrepare = (_) async {
       file4.writeAsBytesSync(List.filled(payload4b.length, 0x7f));
       return 1000;
@@ -737,7 +737,7 @@ void main() {
       isFalse,
     );
 
-    // 4. Pausing mid-chunk during a multi-MiB copy aborts isolate cooperatively and cleans temp file.
+    // 4. Pausing mid-chunk during a multi-MiB copy stops and removes the partial file.
     final bigBytes = Uint8List(16 << 20);
     for (var i = 0; i < bigBytes.length; i += 4096) {
       bigBytes[i] = i & 0xff;
@@ -773,7 +773,7 @@ void main() {
         .whenComplete(() => finished = true);
     while (!finished &&
         (!hashDir.existsSync() ||
-            !hashDir.listSync().any((e) => e.path.endsWith('.importing')))) {
+            !hashDir.listSync().any((e) => e.path.endsWith('.part')))) {
       await Future<void>.delayed(const Duration(milliseconds: 1));
     }
     await storeMidCancel.pause(.chat4);
@@ -784,12 +784,7 @@ void main() {
       cancelled: true,
     ));
     expect(storeMidCancel.status(.chat4).value.phase, ModelPhase.absent);
-    expect(
-      hashDir.listSync().where(
-        (e) => e.path.endsWith('.importing') || e.path.endsWith('.gguf'),
-      ),
-      isEmpty,
-    );
+    expect(hashDir.listSync(), isEmpty);
 
     // 5. First-time import creates non-existent model/catalog root before prepare(root) runs.
     final freshRoot = p.join(temp.path, 'fresh', 'catalog');

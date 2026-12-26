@@ -19,7 +19,26 @@ import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 import 'package:path/path.dart' as p;
 
-class _Http extends Fake implements IHttpClient {}
+class _Token extends Fake implements CancelToken {
+  @override
+  void cancel() {}
+}
+
+/// Publishes an already complete partial file, as an import leaves it.
+class _Http extends Fake implements IHttpClient {
+  @override
+  Future<void> downloadFile(
+    String url,
+    String destPath, {
+    required int size,
+    required String sha256,
+    Map<String, dynamic>? headers,
+    void Function(int, int)? onProgress,
+    Duration? timeout,
+    bool silent = false,
+    CancelToken? cancel,
+  }) => File('$destPath.part').rename(destPath);
+}
 
 class _Picker extends Fake implements IFilePicker {
   _Picker(this.files);
@@ -52,6 +71,7 @@ void main() {
     final store = ModelStore(
       root: temp.path,
       http: _Http(),
+      tokenFactory: () async => _Token(),
       prepare: prepare ?? (_) async => 1 << 40,
       memory: gb << 30,
       catalog: catalog,

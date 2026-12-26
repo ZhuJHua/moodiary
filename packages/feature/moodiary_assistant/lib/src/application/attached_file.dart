@@ -2,13 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/application/diary_citation.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 
 import 'html_attachment_text.dart';
-
-typedef AttachedTextFile = ({String name, String content});
 
 typedef UnpackedUserTurn = ({
   String? diaryId,
@@ -25,16 +25,6 @@ String _basename(String path) {
   final sep = math.max(path.lastIndexOf('/'), path.lastIndexOf(r'\'));
   return sep < 0 ? path : path.substring(sep + 1);
 }
-
-String attachedFileExtension(String name) {
-  final base = _basename(name);
-  final dot = base.lastIndexOf('.');
-  return dot > 0 && dot < base.length - 1
-      ? base.substring(dot + 1).toLowerCase()
-      : '';
-}
-
-bool _isHtmlExtension(String ext) => ext == 'html' || ext == 'htm';
 
 String encodeAttachedFiles(List<AttachedTextFile> files, String text) {
   if (files.isEmpty) return text;
@@ -106,24 +96,6 @@ String formatUserTurnForModel({
       : withFiles;
 }
 
-String attachedFilesForModel(List<AttachedTextFile> files, String text) {
-  if (files.isEmpty) return text;
-  return [
-    for (final file in files) _formatFileForModel(file),
-    if (text.isNotEmpty) text,
-  ].join('\n\n');
-}
-
-String _formatFileForModel(AttachedTextFile file) {
-  var fence = '````';
-  while (file.content.contains(fence)) {
-    fence = '$fence`';
-  }
-  final ext = attachedFileExtension(file.name);
-  final lang = _isHtmlExtension(ext) ? 'md' : ext;
-  return 'Attached file "${file.name}":\n$fence$lang\n${file.content}\n$fence';
-}
-
 enum TextFileReadFailure { tooLarge, unsupportedText }
 
 typedef ReadAttachedTextResult = ({
@@ -155,8 +127,8 @@ Future<ReadAttachedTextResult> readAttachedTextFiles(
         failure ??= .unsupportedText;
         continue;
       }
-      if (_isHtmlExtension(attachedFileExtension(name))) {
-        content = extractHtmlAttachmentText(content);
+      if (isHtmlAttachment(name)) {
+        content = await compute(extractHtmlAttachmentText, content);
       }
       files.add((name: name, content: content));
     } on FormatException {

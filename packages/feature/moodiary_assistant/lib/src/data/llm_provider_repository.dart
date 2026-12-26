@@ -21,9 +21,12 @@ class LlmProviderRepository {
   Stream<void> get providerEvents => _events.stream;
 
   static List<CustomLlmModel> _parseCustomModels(LlmProviderRow r) {
-    final fallbackToolCall = r.toolCall != 0;
-    final fallbackReasoning = r.reasoning != 0;
-    final fallbackAttachment = r.attachment != 0;
+    CustomLlmModel fallback(String id) => CustomLlmModel(
+      id: id,
+      toolCall: r.toolCall != 0,
+      reasoning: r.reasoning != 0,
+      attachment: r.attachment != 0,
+    );
     final list = <CustomLlmModel>[];
     final seen = <String>{};
     Object? raw;
@@ -37,16 +40,7 @@ class LlmProviderRepository {
         if (item is String) {
           final id = item.trim();
           if (id.isNotEmpty && seen.add(id)) {
-            list.add(
-              CustomLlmModel(
-                id: id,
-                contextLimit: CustomLlmModel.defaultContextLimit,
-                outputLimit: CustomLlmModel.defaultOutputLimit,
-                toolCall: fallbackToolCall,
-                reasoning: fallbackReasoning,
-                attachment: fallbackAttachment,
-              ),
-            );
+            list.add(fallback(id));
           }
         } else if (item is Map) {
           final model = CustomLlmModel.fromJson(item.cast<String, dynamic>());
@@ -59,16 +53,7 @@ class LlmProviderRepository {
     }
     final defaultId = r.defaultModel.trim();
     if (defaultId.isNotEmpty && seen.add(defaultId)) {
-      list.add(
-        CustomLlmModel(
-          id: defaultId,
-          contextLimit: CustomLlmModel.defaultContextLimit,
-          outputLimit: CustomLlmModel.defaultOutputLimit,
-          toolCall: fallbackToolCall,
-          reasoning: fallbackReasoning,
-          attachment: fallbackAttachment,
-        ),
-      );
+      list.add(fallback(defaultId));
     }
     return list;
   }

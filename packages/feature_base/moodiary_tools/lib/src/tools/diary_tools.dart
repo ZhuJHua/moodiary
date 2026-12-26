@@ -230,7 +230,64 @@ final List<ToolDef> diaryTools = [
       ),
     ),
   ),
-  _searchTool,
+  ToolDef<_SearchDiariesInput>(
+    name: 'search_diaries',
+    title: 'Search diaries',
+    description:
+        'Search or browse visible diaries. Omit query to browse by date, category, '
+        'mood or exact tag. Keyword terms combine with AND; prefer one or two specific '
+        'words. Chinese text, pinyin and Latin text match. Results contain ids, '
+        'times, moods, categories, tags and excerpts; use get_diary for '
+        'the full Markdown body before editing. Page with limit and offset. '
+        'timeLocal gives the local date and time including hours and minutes. '
+        'If total exceeds returned rows or totalIsLowerBound is true, say so '
+        'instead of presenting the rows as the complete set. '
+        'mode=auto fuses keyword and meaning search; keyword selects keywords, '
+        'and meaning selects meaning search. Meaning search depends on the '
+        'on-device semantic index; semanticAvailable: false means only keywords '
+        'ran. For meaning, ask a short natural question rather than listing synonyms. '
+        'Each hit reports via and similarity. via=nearest rows top up a short '
+        'result with the closest diaries: they may be unrelated and total leaves '
+        'them out. When meaning search runs, '
+        'each path uses a fixed window of 50 candidates; filters and sorting '
+        'apply within that window before paging. Offsets beyond the combined '
+        'results return no rows. '
+        'Mood is ${toolMoodNames.join(', ')}; null means not recorded.',
+    input: S.object(
+      properties: {
+        'query': nullableSchema(
+          S.string(description: 'Keywords or a sentence; omit to browse.'),
+          JsonType.string,
+        ),
+        'mode': nullableSchema(
+          S.string(enumValues: diarySearchModeValues),
+          JsonType.string,
+        ),
+        'tag': nullableSchema(S.string(), JsonType.string),
+        'categoryId': categoryIdSchema,
+        'mood': nullableSchema(
+          S.string(
+            description: 'Only diaries with this mood.',
+            enumValues: toolMoodNames,
+          ),
+          JsonType.string,
+        ),
+        'startDate': startDateSchema,
+        'endDate': endDateSchema,
+        'sort': diarySearchSortSchema,
+        'limit': limitSchema,
+        'offset': offsetSchema,
+        'excerpt': excerptSchema,
+      },
+      additionalProperties: false,
+    ),
+    surfaces: const {ToolSurface.assistant, ToolSurface.mcp},
+    effect: ToolEffect.read,
+    idempotent: true,
+    output: _searchDiariesOutput,
+    parse: _parseSearchDiaries,
+    run: _searchDiaries,
+  ),
   ToolDef<String>(
     name: 'get_diary_links',
     title: 'Read diary links',
@@ -264,69 +321,6 @@ final List<ToolDef> diaryTools = [
     run: _listTags,
   ),
 ];
-
-final _searchTool = ToolDef<_SearchDiariesInput>(
-  name: 'search_diaries',
-  title: 'Search diaries',
-  description:
-      'Search or browse visible diaries. Omit query to browse by date, category '
-      'or exact tag. Keyword terms combine with AND; prefer one or two specific '
-      'words. Chinese text, pinyin and Latin text match. Results contain ids, '
-      'times, moods, categories, tags and excerpts; use get_diary for '
-      'the full Markdown body before editing. Page with limit and offset. '
-      'timeLocal gives the local date and time including hours and minutes. '
-      'If total exceeds returned rows or totalIsLowerBound is true, say so '
-      'instead of presenting the rows as the complete set. '
-      'mode=auto fuses keyword and meaning search; keyword selects keywords, '
-      'and meaning selects meaning search. Meaning search depends on the '
-      'on-device semantic index; semanticAvailable: false means only keywords '
-      'ran. For meaning, ask a short natural question rather than listing synonyms. '
-      'Each hit reports via and similarity. via=nearest rows top up a short '
-      'result with the closest diaries: they may be unrelated and total leaves '
-      'them out. When meaning search runs, '
-      'each path uses a fixed window of 50 candidates; filters and sorting '
-      'apply within that window before paging. Offsets beyond the combined '
-      'results return no rows. '
-      'Mood is ${toolMoodNames.join(', ')}; null means not recorded.',
-  input: S.object(
-    properties: {
-      'query': nullableSchema(
-        S.string(description: 'Keywords or a sentence; omit to browse.'),
-        JsonType.string,
-      ),
-      'mode': nullableSchema(
-        S.string(enumValues: diarySearchModeValues),
-        JsonType.string,
-      ),
-      'tag': nullableSchema(S.string(), JsonType.string),
-      'categoryId': categoryIdSchema,
-      'startDate': startDateSchema,
-      'endDate': endDateSchema,
-      'sort': diarySearchSortSchema,
-      'limit': limitSchema,
-      'offset': offsetSchema,
-      'excerpt': excerptSchema,
-    },
-    additionalProperties: false,
-  ),
-  surfaces: const {ToolSurface.assistant, ToolSurface.mcp},
-  effect: ToolEffect.read,
-  idempotent: true,
-  output: _searchDiariesOutput,
-  parse: _parseSearchDiaries,
-  run: _searchDiaries,
-);
-
-/// The published schema has no mood, so only the on-device assistant filters
-/// by it.
-Future<ToolResult> searchDiariesByMood(
-  Map<String, Object?> args,
-  ToolContext ctx,
-) async {
-  final rest = {...args};
-  final mood = toolMood(rest.remove('mood'));
-  return _searchDiaries(await _searchTool.read(rest), ctx, mood: mood);
-}
 
 ToolEffect _updateDiaryTier(Map<String, Object?> args) {
   final items = args['items'];
@@ -581,10 +575,9 @@ Future<ToolResult> _deleteDiary(String id, ToolContext ctx) async {
 
 Future<ToolResult> _searchDiaries(
   _SearchDiariesInput input,
-  ToolContext ctx, {
-  DiaryMood? mood,
-}) async {
-  final (:query, :mode, :tag, :paging, :sort, :excerpt) = input;
+  ToolContext ctx,
+) async {
+  final (:query, :mode, :tag, :mood, :paging, :sort, :excerpt) = input;
   await _categoryFilter(paging.categoryId, 'search_diaries', ctx.categories);
   final result =
       await DiaryQueries(diaries: ctx.diaries, semantic: ctx.semantic).search(
@@ -774,6 +767,7 @@ typedef _SearchDiariesInput = ({
   String query,
   String mode,
   String? tag,
+  DiaryMood? mood,
   _PageArgs paging,
   String? sort,
   String excerpt,
@@ -785,6 +779,7 @@ _SearchDiariesInput _parseSearchDiaries(Map<String, Object?> raw) {
     query: args.optionalText('query') ?? '',
     mode: args.optionalText('mode') ?? 'auto',
     tag: args.optionalText('tag'),
+    mood: args.optionalMood('mood'),
     paging: _pageArgs(args),
     sort: args.optionalText('sort'),
     excerpt: args.optionalText('excerpt') ?? 'plain',

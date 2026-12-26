@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_tools/moodiary_tools.dart';
+import 'package:moodiary_utils/moodiary_utils.dart';
 
 import '../models/chat.dart';
 import 'local_chat.dart';
@@ -82,7 +83,6 @@ class LocalTools {
           'stats' when args['months'] is int => await _period(
             args['months']! as int,
           ),
-          'search_diaries' => (await searchDiariesByMood(args, context)).data,
           _ =>
             (await assistantToolDefinitions
                     .firstWhere((d) => d.name == localToolIds[name])
@@ -210,7 +210,6 @@ class LocalTools {
     final end = DateTime(now.year, now.month + 1);
     final names = await categoryNames(context.categories);
     final rows = await context.diaries.visibleStatsEntries(start, end);
-    String date(DateTime t) => t.toLocal().toIso8601String().substring(0, 10);
     final counts = {
       for (var i = 0; i < months; i++)
         monthKey(DateTime(now.year, now.month - i)): 0,
@@ -228,8 +227,8 @@ class LocalTools {
       moods.update(row.mood?.name ?? 'unset', (n) => n + 1, ifAbsent: () => 1);
     }
     return {
-      'start': date(start),
-      'end': date(end.subtract(const Duration(microseconds: 1))),
+      'start': TimeFormat.isoDate(start),
+      'end': TimeFormat.isoDate(end.subtract(const Duration(microseconds: 1))),
       'visibleDiaries': rows.length,
       'months': counts,
       'categories': categories,

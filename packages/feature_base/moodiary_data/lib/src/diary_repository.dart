@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
 import 'package:drift/extensions/fts5.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:meta/meta.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_files/moodiary_files.dart';
@@ -18,14 +19,6 @@ import 'diary_search_filter.dart';
 import 'media_item.dart';
 
 enum IndexMode { inline, skip }
-
-bool _sameIds(List<String> a, List<String> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
-}
 
 typedef PlaceFootprint = ({int count, DateTime first, DateTime last});
 
@@ -367,7 +360,7 @@ class DiaryRepository {
                       ..where(dt.diaryId.equals(newDiary.id))
                       ..orderBy([OrderingTerm.asc(dt.seq)]))
                     .get();
-            shouldEnqueue = !_sameIds([
+            shouldEnqueue = !listEquals([
               for (final r in oldTags) r.read(dt.tagId)!,
             ], newDiary.tagIds);
           }

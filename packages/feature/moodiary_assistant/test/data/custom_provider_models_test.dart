@@ -19,19 +19,7 @@ import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 
-class _Presets extends Fake implements LlmPresetRepository {
-  _Presets([this._presets = const []]);
-  final List<LlmProviderPreset> _presets;
-
-  @override
-  int get cachedAt => _presets.isEmpty ? 0 : 1;
-
-  @override
-  List<LlmProviderPreset> cachedPresets() => _presets;
-
-  @override
-  Future<List<LlmProviderPreset>> load() async => _presets;
-}
+import '../support.dart';
 
 class _CapturingService extends Fake implements AssistantService {
   final requests = <AssistantChatRequest>[];
@@ -265,7 +253,7 @@ void main() {
         await repo.upsertProvider(provider);
         await repo.setKey(provider.id, 'sk-test');
 
-        final presets = _Presets();
+        final presets = FakePresets();
         final resolver = ModelResolver(presets);
         final options = resolver.optionsFor(provider);
         expect(options.map((o) => o.id), ['fast', 'deep']);
@@ -350,7 +338,7 @@ void main() {
 
   group('ProviderEditController prefill and custom model CRUD', () {
     test('prefills from cached models.dev by exact or suffix match and falls back to defaults', () async {
-      final presets = _Presets(const [
+      final presets = FakePresets(const [
         LlmProviderPreset(
           id: 'openai',
           name: 'OpenAI',

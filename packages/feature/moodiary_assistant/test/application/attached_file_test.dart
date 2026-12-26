@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/application/attached_file.dart';
 import 'package:moodiary_assistant/src/application/diary_citation.dart';
 import 'package:moodiary_files/moodiary_files.dart';

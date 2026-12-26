@@ -1,28 +1,15 @@
-import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:freezed_annotation/freezed_annotation.dart' hide checked;
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_migration/moodiary_migration.dart';
-import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../data/sync_data_providers.dart';
 
 part 'storage_controller.freezed.dart';
 part 'storage_controller.g.dart';
-
-@Riverpod(keepAlive: true)
-Future<bool> storageLocalModelsSupported(Ref ref) async {
-  if (Abi.current() != Abi.macosArm64) return false;
-  try {
-    final info = await AppInfo.getInfo();
-    return info is MacOsDeviceInfo && info.memorySize >= 16 << 30;
-  } catch (_) {
-    return false;
-  }
-}
 
 @riverpod
 Stream<StorageReport> storageReport(Ref ref) async* {

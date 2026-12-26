@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_agent/moodiary_agent.dart';
-import 'package:moodiary_assistant/src/application/attached_file.dart';
 import 'package:moodiary_assistant/src/application/chat_items.dart';
 import 'package:moodiary_assistant/src/application/context_window_usage.dart';
 import 'package:moodiary_assistant/src/application/conversation_controller.dart';
@@ -91,9 +90,8 @@ void main() {
       () {
         final localWithTools = computeContextWindowUsage(
           contextLimit: 32768,
-          isOffline: true,
+          systemTokens: 1350,
           toolsEnabled: true,
-          memoryEnabled: true,
           canSendImage: false,
           notes: '',
           items: const [],
@@ -104,9 +102,8 @@ void main() {
 
         final cloudWithNotes = computeContextWindowUsage(
           contextLimit: 128000,
-          isOffline: false,
+          systemTokens: 2100,
           toolsEnabled: true,
-          memoryEnabled: true,
           canSendImage: true,
           notes: 'Always answer concisely.', // 24 ASCII bytes = 6 tokens
           items: const [],
@@ -116,9 +113,8 @@ void main() {
 
         final toolsOff = computeContextWindowUsage(
           contextLimit: 64000,
-          isOffline: false,
+          systemTokens: 250,
           toolsEnabled: false,
-          memoryEnabled: false,
           canSendImage: false,
           notes: '12345678', // 2 tokens
           items: const [],
@@ -130,18 +126,16 @@ void main() {
     test('includes live draftText, citedDiaryId, and pendingImageName', () {
       final base = computeContextWindowUsage(
         contextLimit: 32000,
-        isOffline: false,
+        systemTokens: 2100,
         toolsEnabled: true,
-        memoryEnabled: true,
         canSendImage: true,
         notes: '',
         items: const [],
       );
       final withDraft = computeContextWindowUsage(
         contextLimit: 32000,
-        isOffline: false,
+        systemTokens: 2100,
         toolsEnabled: true,
-        memoryEnabled: true,
         canSendImage: true,
         notes: '',
         items: const [],
@@ -151,9 +145,8 @@ void main() {
 
       final withCitation = computeContextWindowUsage(
         contextLimit: 32000,
-        isOffline: false,
+        systemTokens: 2100,
         toolsEnabled: true,
-        memoryEnabled: true,
         canSendImage: true,
         notes: '',
         items: const [],
@@ -167,9 +160,8 @@ void main() {
 
       final withImage = computeContextWindowUsage(
         contextLimit: 32000,
-        isOffline: false,
+        systemTokens: 2100,
         toolsEnabled: true,
-        memoryEnabled: true,
         canSendImage: true,
         notes: '',
         items: const [],
@@ -180,9 +172,8 @@ void main() {
       final pending = [(name: 'notes.md', content: '# Hello\n${'a' * 400}')];
       final withFiles = computeContextWindowUsage(
         contextLimit: 32000,
-        isOffline: true,
+        systemTokens: 1350,
         toolsEnabled: true,
-        memoryEnabled: true,
         canSendImage: false,
         notes: '',
         items: const [],
@@ -202,9 +193,8 @@ void main() {
 
       final anchored = computeContextWindowUsage(
         contextLimit: 16384,
-        isOffline: true,
+        systemTokens: 1350,
         toolsEnabled: true,
-        memoryEnabled: true,
         canSendImage: false,
         notes: '',
         items: [u1, a1],
@@ -219,9 +209,8 @@ void main() {
       // Overflow clamps available to 0 and ratio to 1.0 while keeping used truthful.
       final overflow = computeContextWindowUsage(
         contextLimit: 8000,
-        isOffline: true,
+        systemTokens: 1350,
         toolsEnabled: true,
-        memoryEnabled: true,
         canSendImage: false,
         notes: '',
         items: [u1, a1],
@@ -451,6 +440,53 @@ void main() {
       expect(controller.sending, isFalse);
       expect(controller.contextWindowUsage().used, 14500);
     });
+
+    test(
+      'a new message on a serial backend cancels a running compaction',
+      () async {
+        var cancelled = false;
+        final summary = StreamController<AssistantStreamEvent>(
+          onCancel: () => cancelled = true,
+        );
+        localBackend = FakeLocalBackend(
+          models: const ['qwen-local'],
+          contextLimit: 65536,
+          onComplete: (_) => summary.stream,
+        );
+        final session = ChatSession.create(
+          providerId: localProviderId,
+          model: 'qwen-local',
+        ).copyWith(title: 'Titled');
+        await chats.upsertSession(session);
+        final base = DateTime.utc(2026, 5, 2, 12);
+        for (var i = 0; i < 6; i++) {
+          final at = base.add(Duration(minutes: i));
+          await chats.addMessage(
+            (i.isEven
+                    ? AssistantTurn.user('Question $i ' * 30, createdAt: at)
+                    : AssistantTurn.assistant(
+                        'Reply $i ' * 30,
+                        createdAt: at,
+                      ).copyWith(inputTokens: 60000))
+                .toRecord(session.id),
+          );
+        }
+        final controller = createController();
+        await controller.loadSessionById(session.id);
+
+        final compacting = controller.compact();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(localBackend.tasks, hasLength(1));
+        expect(cancelled, isFalse);
+
+        expect(controller.submit('Next'), isTrue);
+        expect(await compacting, isNull);
+        expect(cancelled, isTrue);
+        expect(controller.isCompacted, isFalse);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(localBackend.requests, hasLength(1));
+      },
+    );
 
     test('warmUp fires on refreshReady, applyModel, and addPendingFiles when ready', () async {
       final controller = createController();

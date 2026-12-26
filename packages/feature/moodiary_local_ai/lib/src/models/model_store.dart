@@ -1,10 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io' hide HttpException;
-import 'dart:isolate';
-import 'dart:math' as math;
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_http/moodiary_http.dart';
@@ -106,34 +102,17 @@ class ModelStore {
   bool _closed = false;
   Future<void>? _closing;
 
-  Future<void> _admit(ModelRole role, InferenceRequest pending) async {
-    Future<T> interruptible<T>(Future<T> work) async {
-      final cancelled = Completer<Never>();
-      pending.bind(() => cancelled.completeError(InferenceCancelled()));
-      try {
-        return await Future.any([work, cancelled.future]);
-      } finally {
-        pending.bind(null);
+  /// Two chat models do not fit in memory together.
+  Future<void> _awaitRetired(InferenceRequest pending) async {
+    if (_retiring.isEmpty) return;
+    final cancelled = Completer<Never>();
+    pending.bind(() => cancelled.completeError(InferenceCancelled()));
+    try {
+      while (_retiring.isNotEmpty) {
+        await Future.any([Future.wait(_retiring.toList()), cancelled.future]);
       }
-    }
-
-    while (_retiring.isNotEmpty) {
-      await interruptible(Future.wait(_retiring.toList()));
-    }
-    final bytes = _memory ?? ModelRole.chat9.minimumGB << 30;
-    final budget = math.max(bytes * .6, bytes - (10 << 30).toDouble());
-    final retrievalGB =
-        _sessions.entries
-            .where((e) => !e.key.$1.chat && e.value.loaded)
-            .length *
-        0.7;
-    if ((role.peakGBAt(contextTokens(role)) + 1 + retrievalGB) * 1e9 > budget) {
-      await interruptible(
-        Future.wait([
-          for (final e in _sessions.entries)
-            if (!e.key.$1.chat) e.value.unloadIfIdle(),
-        ]),
-      );
+    } finally {
+      pending.bind(null);
     }
   }
 
@@ -187,7 +166,7 @@ class ModelStore {
           contextLength: () => contextTokens(role),
           template: download.model.template,
           idle: role.chat ? chatIdle : const Duration(minutes: 5),
-          admit: role.chat ? (pending) => _admit(role, pending) : null,
+          admit: role.chat ? _awaitRetired : null,
           releaseIdle: () =>
               Future.wait([for (final s in _sessions.values) s.unloadIfIdle()]),
         );
@@ -303,11 +282,7 @@ class ModelStore {
             break;
           }
           try {
-            final outcome = await download.importFile(
-              sourcePath,
-              file,
-              isCancelled: () => _closed || _importCancelled,
-            );
+            final outcome = await download.importFile(sourcePath, file);
             if (outcome == false) continue;
             if (outcome == true) {
               imported++;
@@ -370,18 +345,7 @@ class ModelStore {
 class _Download {
   _Download(this.model, this.root, this.http, this.prepare, this.tokenFactory) {
     _cleanStale();
-    final installed = model.files.every(_complete);
-    final received = _received();
-    state = ValueNotifier((
-      phase: installed
-          ? ModelPhase.installed
-          : received > 0
-          ? ModelPhase.paused
-          : ModelPhase.absent,
-      received: received,
-      speed: 0,
-      missing: 0,
-    ));
+    _syncStatus();
   }
 
   final CatalogModel model;
@@ -389,16 +353,19 @@ class _Download {
   final IHttpClient http;
   final Future<int> Function(String path) prepare;
   final Future<CancelToken> Function() tokenFactory;
-  late final ValueNotifier<ModelStatus> state;
+  final state = ValueNotifier<ModelStatus>((
+    phase: .absent,
+    received: 0,
+    speed: 0,
+    missing: 0,
+  ));
   CancelToken? _token;
   Future<void>? _active;
-  Future<void>? _importing;
-  VoidCallback? _cancelImport;
   bool _paused = false;
   bool deleting = false;
-  bool get importing => _importing != null;
+  bool importing = false;
 
-  bool get locked => deleting || importing || _active != null;
+  bool get locked => deleting || _active != null;
 
   String get directory => p.join(root, model.role.name);
   String get _hashDir => model.files.map((f) => f.sha256).join('-');
@@ -418,15 +385,8 @@ class _Download {
     if (!dir.existsSync()) return;
     try {
       for (final entry in dir.listSync(followLinks: false)) {
-        if (entry is! Directory) continue;
-        if (p.basename(entry.path) != _hashDir) {
+        if (entry is Directory && p.basename(entry.path) != _hashDir) {
           entry.deleteSync(recursive: true);
-        } else {
-          for (final item in entry.listSync(followLinks: false)) {
-            if (item is File && item.path.endsWith('.importing')) {
-              item.deleteSync();
-            }
-          }
         }
       }
     } catch (e, s) {
@@ -452,57 +412,63 @@ class _Download {
   }
 
   /// Returns true if imported, false if mismatched, or null if cancelled.
-  Future<bool?> importFile(
-    String sourcePath,
-    ModelFile file, {
-    required bool Function() isCancelled,
-  }) async {
-    if (locked) return null;
-    final done = Completer<void>();
-    _importing = done.future;
+  Future<bool?> importFile(String sourcePath, ModelFile file) {
     _paused = false;
-    bool stopped() => deleting || _paused || isCancelled();
-    if (!model.files.every(_complete)) update(.verifying);
-    String? tmpPath;
+    importing = true;
+    final work = _import(sourcePath, file).whenComplete(() {
+      _token = null;
+      _active = null;
+      importing = false;
+      if (state.value.phase != .diskFull) _syncStatus();
+    });
+    _active = work.then((_) {}, onError: (_) {});
+    return work;
+  }
+
+  /// Copies into the partial file, which the downloader verifies and publishes
+  /// without a request once it is complete.
+  Future<bool?> _import(String sourcePath, ModelFile file) async {
+    update(.verifying);
+    final part = File('${path(file)}.part');
+    await part.parent.create(recursive: true);
+    final missing = file.bytes - _partial(file) - await prepare(root);
+    if (_paused) return null;
+    if (missing > 0) {
+      update(.diskFull, missing: missing);
+      throw const FileSystemException('Not enough disk space');
+    }
     try {
-      final dest = path(file);
-      await Directory(p.dirname(dest)).create(recursive: true);
-      if (stopped()) return null;
-      final free = await prepare(root);
-      if (stopped()) return null;
-      if (file.bytes > free) {
-        update(.diskFull, missing: file.bytes - free);
-        throw const FileSystemException('Not enough disk space');
-      }
-      tmpPath = '$dest.${identityHashCode(done)}.importing';
-      final staged = await _stageFile(
-        sourcePath,
-        tmpPath,
-        bindCancel: (stop) {
-          _cancelImport = stop;
-          if (stop != null && stopped()) stop();
-        },
-      );
-      if (staged == null || stopped()) return null;
-      if (staged.bytes != file.bytes || staged.sha256 != file.sha256) {
-        return false;
-      }
-      await File(tmpPath).rename(dest);
-      tmpPath = null;
-      final part = File('$dest.part');
-      if (part.existsSync()) part.deleteSync();
+      if (!await _copy(sourcePath, part)) return null;
+      final token = _token = await tokenFactory();
+      if (_paused) return null;
+      await _fetch(file, token);
       return true;
+    } on HttpException catch (e) {
+      if (_paused) return null;
+      if (e.type == .hashMismatch) return false;
+      rethrow;
     } finally {
-      _cancelImport = null;
-      if (tmpPath != null) {
-        final tmp = File(tmpPath);
-        if (tmp.existsSync()) tmp.deleteSync();
+      if (part.existsSync()) part.deleteSync();
+    }
+  }
+
+  Future<bool> _copy(String sourcePath, File part) async {
+    final input = await File(sourcePath).open();
+    try {
+      final output = await part.open(mode: .writeOnly);
+      try {
+        final buffer = Uint8List(4 << 20);
+        while (!_paused) {
+          final n = await input.readInto(buffer);
+          if (n == 0) return true;
+          await output.writeFrom(buffer, 0, n);
+        }
+        return false;
+      } finally {
+        await output.close();
       }
-      _importing = null;
-      done.complete();
-      if (!deleting && state.value.phase != .diskFull) {
-        _syncStatus();
-      }
+    } finally {
+      await input.close();
     }
   }
 
@@ -521,7 +487,7 @@ class _Download {
   }
 
   Future<void> start() {
-    if (deleting || importing) return Future.value();
+    if (deleting) return Future.value();
     if (_active != null) return _active!;
     if (model.files.every(_complete)) {
       update(.installed);
@@ -537,8 +503,7 @@ class _Download {
   Future<void> pause() async {
     _paused = true;
     _token?.cancel();
-    _cancelImport?.call();
-    await Future.wait([?_active, ?_importing]);
+    await _active;
   }
 
   Future<void> _run() async {
@@ -617,78 +582,5 @@ class _Download {
         );
       },
     );
-  }
-}
-
-Future<({int bytes, String sha256})?> _stageFile(
-  String sourcePath,
-  String destPath, {
-  required void Function(VoidCallback?) bindCancel,
-}) async {
-  final port = ReceivePort();
-  final exitPort = ReceivePort();
-  final done = Completer<({int bytes, String sha256})?>();
-  final isolate = await Isolate.spawn(_stageWorker, (
-    port.sendPort,
-    sourcePath,
-    destPath,
-  ), onExit: exitPort.sendPort);
-  void stop() {
-    isolate.kill(priority: Isolate.immediate);
-    port.close();
-    if (!done.isCompleted) done.complete(null);
-  }
-
-  port.listen((msg) {
-    port.close();
-    if (done.isCompleted) return;
-    if (msg is (int, String)) {
-      done.complete((bytes: msg.$1, sha256: msg.$2));
-    } else {
-      done.completeError(msg!);
-    }
-  });
-  bindCancel(stop);
-  try {
-    return await done.future;
-  } finally {
-    bindCancel(null);
-    port.close();
-    isolate.kill(priority: Isolate.immediate);
-    await exitPort.first;
-    exitPort.close();
-  }
-}
-
-void _stageWorker((SendPort, String, String) args) {
-  final (reply, sourcePath, destPath) = args;
-  RandomAccessFile? input;
-  RandomAccessFile? output;
-  try {
-    input = File(sourcePath).openSync();
-    output = File(destPath).openSync(mode: FileMode.writeOnly);
-    late Digest value;
-    final hasher = sha256.startChunkedConversion(
-      ChunkedConversionSink<Digest>.withCallback((chunks) {
-        value = chunks.single;
-      }),
-    );
-    final buf = Uint8List(1 << 20);
-    var bytes = 0;
-    while (true) {
-      final n = input.readIntoSync(buf);
-      if (n == 0) break;
-      bytes += n;
-      hasher.addSlice(buf, 0, n, false);
-      output.writeFromSync(buf, 0, n);
-    }
-    hasher.close();
-    output.flushSync();
-    reply.send((bytes, value.toString()));
-  } catch (e) {
-    reply.send(e);
-  } finally {
-    output?.closeSync();
-    input?.closeSync();
   }
 }

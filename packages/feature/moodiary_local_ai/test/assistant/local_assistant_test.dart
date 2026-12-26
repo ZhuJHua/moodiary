@@ -264,14 +264,18 @@ void main() {
           history: [
             (
               fromUser: true,
+              sentAt: null,
               text: 'Why?',
+              files: const [],
               citedDiaryId: 'a',
               imagePath: null,
               tools: [],
             ),
             (
               fromUser: false,
+              sentAt: null,
               text: 'Because.',
+              files: const [],
               citedDiaryId: null,
               imagePath: null,
               tools: [
@@ -663,7 +667,9 @@ void main() {
             history: [
               (
                 fromUser: true,
+                sentAt: DateTime(2026, 5, 1, 9, 30),
                 text: 'How was my hike?',
+                files: const [],
                 citedDiaryId: null,
                 imagePath: null,
                 tools: const [],
@@ -686,21 +692,26 @@ void main() {
     expect(turn1System, contains('Categories: ["Outdoors","Work"].'));
     expect(turn1System, contains('"tag20"'));
     expect(turn1System, isNot(contains('"tag21"')));
-    expect(turn1User, 'How was my hike?');
+    expect(turn1System, contains('Today: 2026-05-01 (Friday).'));
+    expect(turn1User, '[2026-05-01 09:30 (Friday)]\n\nHow was my hike?');
     expect(priorLoads, 1);
 
     // Title generation after Turn 1 (appends after Turn 1 user + assistant)
     final turn1History = <AssistantHistoryTurn>[
       (
         fromUser: true,
+        sentAt: DateTime(2026, 5, 1, 9, 30),
         text: 'How was my hike?',
+        files: const [],
         citedDiaryId: null,
         imagePath: null,
         tools: const [],
       ),
       (
         fromUser: false,
+        sentAt: null,
         text: 'Turn 1 reply',
+        files: const [],
         citedDiaryId: null,
         imagePath: null,
         tools: const [],
@@ -733,7 +744,9 @@ void main() {
               ...turn1History,
               (
                 fromUser: true,
+                sentAt: DateTime(2026, 5, 1, 14, 5),
                 text: 'And the week before?',
+                files: const [],
                 citedDiaryId: null,
                 imagePath: null,
                 tools: const [],
@@ -773,7 +786,10 @@ void main() {
       titlePrompt.messages[3]['content'],
       'Write a short title.\n\n["How was my hike?"]',
     );
-    expect(turn2Prompt.messages[3]['content'], 'And the week before?');
+    expect(
+      turn2Prompt.messages[3]['content'],
+      '[2026-05-01 14:05 (Friday)]\n\nAnd the week before?',
+    );
 
     // Verify byte-for-byte rendered prefix across every QwenTemplate variant.
     List<(String, bool)> renderParts(
@@ -816,21 +832,27 @@ void main() {
               ...turn1History,
               (
                 fromUser: true,
+                sentAt: DateTime(2026, 5, 1, 14, 5),
                 text: 'And the week before?',
+                files: const [],
                 citedDiaryId: null,
                 imagePath: null,
                 tools: const [],
               ),
               (
                 fromUser: false,
+                sentAt: null,
                 text: 'Turn 2 reply',
+                files: const [],
                 citedDiaryId: null,
                 imagePath: null,
                 tools: const [],
               ),
               (
                 fromUser: true,
+                sentAt: null,
                 text: 'Good morning, any updates?',
+                files: const [],
                 citedDiaryId: null,
                 imagePath: null,
                 tools: const [],
@@ -849,7 +871,7 @@ void main() {
         .drain<void>();
     expect(priorLoads, 2);
     final nextDaySystem = port.prompts[3].messages.first['content'] as String;
-    expect(nextDaySystem, contains('2026-05-02 08:15'));
+    expect(nextDaySystem, contains('Today: 2026-05-02 (Saturday).'));
     expect(nextDaySystem, contains('Categories: ["NextDay"].'));
     expect(nextDaySystem, contains('Saved facts: 5'));
 
@@ -863,7 +885,9 @@ void main() {
             history: [
               (
                 fromUser: true,
+                sentAt: null,
                 text: 'How was my hike?',
+                files: const [],
                 citedDiaryId: null,
                 imagePath: null,
                 tools: const [],
@@ -985,7 +1009,9 @@ void main() {
             history: [
               (
                 fromUser: true,
+                sentAt: null,
                 text: 'Read my long note',
+                files: const [],
                 citedDiaryId: 'diary-1',
                 imagePath: null,
                 tools: const [],
@@ -1096,7 +1122,9 @@ void main() {
               history: const [
                 (
                   fromUser: true,
+                  sentAt: null,
                   text: 'Summarize',
+                  files: [],
                   citedDiaryId: null,
                   imagePath: null,
                   tools: [],
@@ -1176,10 +1204,16 @@ void main() {
       [answer],
     ]);
     const question = 'What is the exact deadline mentioned in this doc?';
-    final userMessage =
-        'Attached file "notes.md":\n````md\n${'x' * 20000}\n````\n\n$question';
+    AssistantMessage message(AttachedTextFile file, String text) =>
+        .user(attachedFilesForModel([file], text), files: [file]);
     final events = await service(port)
-        .chat(_request(history: [AssistantMessage.user(userMessage)]))
+        .chat(
+          _request(
+            history: [
+              message((name: 'notes.md', content: 'x' * 20000), question),
+            ],
+          ),
+        )
         .toList();
     expect(events.whereType<AssistantTextDelta>().single.text, 'done');
     final content = port.prompts.single.messages[1]['content'] as String;
@@ -1196,11 +1230,15 @@ void main() {
     final fullPort = _Port([
       [answer],
     ]);
-    final oversizedQuestion =
-        'Attached file "small.md":\n````md\nshort body\n````\n\n${'q' * 20000}';
     await expectLater(
       service(fullPort)
-          .chat(_request(history: [AssistantMessage.user(oversizedQuestion)]))
+          .chat(
+            _request(
+              history: [
+                message((name: 'small.md', content: 'short body'), 'q' * 20000),
+              ],
+            ),
+          )
           .drain<void>(),
       throwsA(
         predicate((e) => e.toString() == l10n.assistant.localContextFull),

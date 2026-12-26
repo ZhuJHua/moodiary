@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:moodiary_data/moodiary_data.dart';
-import 'package:moodiary_models/moodiary_models.dart';
 
 import 'embed_index_service.dart';
 
@@ -10,32 +9,32 @@ class EmbedQueueWatcher {
     this._diaries,
     this._index,
     this._openDiaries, {
-    this.categories,
-    this.tags,
+    required this._categories,
+    required this._tags,
   });
 
   final DiaryRepository _diaries;
   final EmbedIndexService _index;
   final OpenDiaryRegistry _openDiaries;
-  final CategoryRepository? categories;
-  final TagRepository? tags;
+  final CategoryRepository _categories;
+  final TagRepository _tags;
 
   static const Duration _debounce = Duration(seconds: 10);
 
-  StreamSubscription<DiaryEvent>? _sub;
-  StreamSubscription<String>? _editingEndedSub;
-  StreamSubscription<CategoryEvent>? _categorySub;
-  StreamSubscription<TagEvent>? _tagSub;
+  List<StreamSubscription<Object>> _subs = const [];
   Timer? _timer;
 
   void start() {
-    if (!_index.enabled) return;
-    _sub ??= _diaries.diaryEvents.listen((_) => _scheduleDrain());
-    _editingEndedSub ??= _openDiaries.editingEnded.listen(
-      (_) => _scheduleDrain(),
-    );
-    _categorySub ??= categories?.categoryEvents.listen((_) => _scheduleDrain());
-    _tagSub ??= tags?.tagEvents.listen((_) => _scheduleDrain());
+    if (!_index.enabled || _subs.isNotEmpty) return;
+    _subs = [
+      for (final Stream<Object> changes in [
+        _diaries.diaryEvents,
+        _openDiaries.editingEnded,
+        _categories.categoryEvents,
+        _tags.tagEvents,
+      ])
+        changes.listen((_) => _scheduleDrain()),
+    ];
   }
 
   void _scheduleDrain() {
@@ -46,17 +45,8 @@ class EmbedQueueWatcher {
   Future<void> dispose() async {
     _timer?.cancel();
     _timer = null;
-    final subCancelled = _sub?.cancel();
-    _sub = null;
-    final editingEndedSubCancelled = _editingEndedSub?.cancel();
-    _editingEndedSub = null;
-    final categorySubCancelled = _categorySub?.cancel();
-    _categorySub = null;
-    final tagSubCancelled = _tagSub?.cancel();
-    _tagSub = null;
-    await subCancelled;
-    await editingEndedSubCancelled;
-    await categorySubCancelled;
-    await tagSubCancelled;
+    final subs = _subs;
+    _subs = const [];
+    await Future.wait([for (final sub in subs) sub.cancel()]);
   }
 }

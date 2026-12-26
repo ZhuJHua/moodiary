@@ -863,9 +863,6 @@ class Translations$assistant$zh {
 	/// zh: '待确认'
 	String get pendingApproval => '待确认';
 
-	/// zh: 'Enter 发送 · ⇧Enter 换行'
-	String get sendHint => 'Enter 发送 · ⇧Enter 换行';
-
 	/// zh: '连接后，助手可以检索、整理和回顾日记。'
 	String get connectHint => '连接后，助手可以检索、整理和回顾日记。';
 
@@ -919,6 +916,9 @@ class Translations$assistant$zh {
 
 	/// zh: '尚未添加供应商，点击去添加'
 	String get providerEntryEmpty => '尚未添加供应商，点击去添加';
+
+	/// zh: '默认供应商已不可用，点击重新选择'
+	String get providerEntryDefaultGone => '默认供应商已不可用，点击重新选择';
 
 	/// zh: '已复制'
 	String get copied => '已复制';
@@ -1289,9 +1289,6 @@ class Translations$assistant$zh {
 	/// zh: '查看免责声明'
 	String get disclaimerGateAction => '查看免责声明';
 
-	/// zh: '发送图片'
-	String get toolSendImage => '发送图片';
-
 	/// zh: '[图片]'
 	String get imageMessageLabel => '[图片]';
 
@@ -1478,9 +1475,6 @@ class Translations$assistant$zh {
 	/// zh: '粘贴 API Key'
 	String get modelProviderApiKeyHintUnset => '粘贴 API Key';
 
-	/// zh: '模型'
-	String get modelProviderModel => '模型';
-
 	/// zh: '请填写名称'
 	String get modelProviderNeedName => '请填写名称';
 
@@ -1531,12 +1525,6 @@ class Translations$assistant$zh {
 
 	/// zh: '视觉'
 	String get modelProviderBadgeVision => '视觉';
-
-	/// zh: '模型能力'
-	String get modelProviderCapabilities => '模型能力';
-
-	/// zh: '按模型实际能力开启，决定是否启用工具、思考模式、发送图片。'
-	String get modelProviderCapabilitiesHint => '按模型实际能力开启，决定是否启用工具、思考模式、发送图片。';
 
 	/// zh: '搜索模型'
 	String get modelProviderSearchModelHint => '搜索模型';
@@ -1594,9 +1582,6 @@ class Translations$assistant$zh {
 
 	/// zh: '更新列表'
 	String get modelListUpdate => '更新列表';
-
-	/// zh: '手动添加'
-	String get modelListAdd => '手动添加';
 
 	/// zh: '还没有可选模型'
 	String get modelListEmpty => '还没有可选模型';

@@ -226,8 +226,8 @@ void main() {
 
       expect(local.requests, hasLength(1));
       final sentTurn = local.requests.single.history.first;
-      expect(sentTurn.text, contains('Attached file "plan.md":\n````md\n'));
-      expect(sentTurn.text, contains('# Project Plan'));
+      expect(sentTurn.files.single.name, 'plan.md');
+      expect(sentTurn.files.single.content, contains('# Project Plan'));
       expect(local.tasks, isNotEmpty);
       expect(local.tasks.first.history.single.content, contains('plan.md'));
     },

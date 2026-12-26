@@ -51,25 +51,17 @@ class AssistantConversationController extends ChangeNotifier {
     if (sessionProvider.isNotEmpty) return sessionProvider;
     final selected = selection.provider?.id ?? '';
     if (selected.isNotEmpty) return selected;
-    final last = MoodiaryKVs.assistantLastProviderId.get() ?? '';
-    if (last.isNotEmpty) return last;
-    return MoodiaryKVs.assistantActiveProviderId.get() ?? '';
+    return chosenProviderId;
   }
 
-  bool isOfflineProvider(String providerId) =>
-      selection.backends.isOffline(providerId);
-
-  bool get isOffline => isOfflineProvider(_effectiveProviderId);
+  bool get isOffline => selection.backends.isOffline(_effectiveProviderId);
 
   MoodiaryKVs<bool> disclaimerKeyFor(String providerId) =>
-      isOfflineProvider(providerId)
+      selection.backends.isOffline(providerId)
       ? MoodiaryKVs.assistantLocalDisclaimerAccepted
       : MoodiaryKVs.assistantDisclaimerAccepted;
 
   MoodiaryKVs<bool> get disclaimerKey => disclaimerKeyFor(_effectiveProviderId);
-
-  bool disclaimerAcceptedFor(String providerId) =>
-      disclaimerKeyFor(providerId).get() ?? false;
 
   bool get _disclaimerAccepted => disclaimerKey.get() ?? false;
   StreamSubscription<AssistantStreamEvent>? _streamSub;
@@ -152,24 +144,26 @@ class AssistantConversationController extends ChangeNotifier {
 
   bool get canCompact {
     final current = session;
-    if (sending || current == null || !canMutate) return false;
-    return _compaction.hasPending(
-      session: current,
-      orderedMessages: _compactionMessages(),
-      lastInputTokens: contextWindowUsage().used,
-      contextLimit: selection.contextLimit,
-    );
+    return !sending && current != null && canMutate && _hasPending(current);
   }
+
+  bool _hasPending(ChatSession session) => _compaction.hasPending(
+    session: session,
+    orderedMessages: _compactionMessages(),
+    lastInputTokens: contextWindowUsage().used,
+    contextLimit: selection.contextLimit,
+  );
 
   ContextWindowUsage contextWindowUsage({String draftText = ''}) {
     final tools = selection.canUseTools;
     final memory = tools && (MoodiaryKVs.assistantMemoryEnabled.get() ?? true);
     final notes = MoodiaryKVs.assistantUserNotes.get() ?? '';
+    final AssistantModelSelection(:backends) = selection;
+    final backend = backends.of(_effectiveProviderId) ?? backends.cloud;
     return computeContextWindowUsage(
       contextLimit: selection.contextLimit,
-      isOffline: isOffline,
+      systemTokens: backend.systemTokens(tools: tools, memory: memory),
       toolsEnabled: tools,
-      memoryEnabled: memory,
       canSendImage: selection.canSendImage,
       notes: notes,
       items: chat.items,
@@ -201,6 +195,9 @@ class AssistantConversationController extends ChangeNotifier {
   bool get sessionBlocked => backendUnavailable || (pinned && !selection.ready);
 
   bool get canMutate => !sessionBlocked && _disclaimerAccepted;
+
+  bool get _canRun =>
+      !_disposed && !_switching && !sending && _matchesSession && canMutate;
 
   bool pinsOnSwitchTo(String providerId) =>
       session != null && !pinned && selection.backends.keepsChats(providerId);
@@ -369,15 +366,10 @@ class AssistantConversationController extends ChangeNotifier {
   Future<CompactionResult?> compact() async {
     final session = this.session;
     if (sending || session == null || !_disclaimerAccepted) return null;
-    final pending = _compaction.hasPending(
-      session: session,
-      orderedMessages: _compactionMessages(),
-      lastInputTokens: contextWindowUsage().used,
-      contextLimit: selection.contextLimit,
-    );
-
-    if (!pending) return .nothing;
-    return await _maybeCompact(force: true) == null ? .failed : .compacted;
+    if (!_hasPending(session)) return .nothing;
+    final revision = _backgroundRevision;
+    if (await _maybeCompact(force: true) != null) return .compacted;
+    return _superseded(revision, session) ? null : .failed;
   }
 
   Future<void> rename(String id, String title) async {
@@ -446,7 +438,7 @@ class AssistantConversationController extends ChangeNotifier {
     chat.sessionId = session.id;
     _session = session;
     notifyListeners();
-    if (selection.backend?.traits.titlesAfterReply == false) {
+    if (selection.backend?.traits.serial == false) {
       unawaited(_generateTitle(session, firstUserText));
     }
     return session;
@@ -549,14 +541,7 @@ class AssistantConversationController extends ChangeNotifier {
   }
 
   Future<void> regenerate() async {
-    if (_disposed ||
-        _switching ||
-        sending ||
-        !_matchesSession ||
-        sessionBlocked ||
-        !_disclaimerAccepted) {
-      return;
-    }
+    if (!_canRun) return;
     final gen = ++_generation;
     unawaited(_streamSub?.cancel());
     _streamSub = null;
@@ -620,15 +605,7 @@ class AssistantConversationController extends ChangeNotifier {
   Future<void> continueTurn() => _continueTurn(answerOnly: false);
 
   Future<void> _continueTurn({required bool answerOnly}) async {
-    if (_disposed ||
-        _switching ||
-        sending ||
-        !_matchesSession ||
-        sessionBlocked ||
-        !_disclaimerAccepted ||
-        session == null) {
-      return;
-    }
+    if (!_canRun || session == null) return;
     final gen = ++_generation;
     _staleReplyIds = [];
     final base = DateTime.timestamp();
@@ -670,6 +647,7 @@ class AssistantConversationController extends ChangeNotifier {
     bool answerOnly = false,
   }) async {
     onTurnStarted?.call();
+    if (selection.backend?.traits.serial == true) _cancelBackground();
     final l10n = translations;
     final AssistantModelSelection(
       :provider,
@@ -770,7 +748,8 @@ class AssistantConversationController extends ChangeNotifier {
             onDone: () {
               if (gen != _generation) return;
               _finishReply(measuredInput: measuredInput);
-              if (traits.titlesAfterReply &&
+              if (traits.serial &&
+                  !sending &&
                   !control.stopped &&
                   session != null &&
                   session.title.isEmpty &&
@@ -805,17 +784,7 @@ class AssistantConversationController extends ChangeNotifier {
   }
 
   ({String summary, List<AssistantHistoryTurn> history}) _history() {
-    var turns = chat.items.whereType<AssistantTurn>().toList();
-    var summary = session?.compactedSummary ?? '';
-    final watermark = session?.compactedUpToMessageId;
-    final at = summary.isEmpty
-        ? -1
-        : turns.indexWhere((turn) => turn.id == watermark);
-    if (at < 0) {
-      summary = '';
-    } else {
-      turns = turns.sublist(at + 1);
-    }
+    final (:summary, :turns) = activeTurnsOf(chat.items, session);
     return (
       summary: summary,
       history: [for (final t in turns) _historyTurn(t)],
@@ -826,7 +795,9 @@ class AssistantConversationController extends ChangeNotifier {
     if (!turn.fromUser) {
       return (
         fromUser: false,
+        sentAt: null,
         text: turn.text,
+        files: const [],
         citedDiaryId: null,
         imagePath: null,
         tools: [
@@ -845,7 +816,9 @@ class AssistantConversationController extends ChangeNotifier {
     final (:diaryId, :files, :text) = unpackUserTurn(turn.text);
     return (
       fromUser: true,
-      text: formatUserTurnForModel(text: text, files: files),
+      sentAt: turn.createdAt,
+      text: text == continueTurnMarker ? continueTurnForModel : text,
+      files: files,
       citedDiaryId: diaryId,
       imagePath: turn.imageName.isEmpty
           ? null

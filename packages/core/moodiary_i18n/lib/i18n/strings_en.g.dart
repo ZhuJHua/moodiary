@@ -332,7 +332,6 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get renameChat => 'Rename chat';
 	@override String get deleteChat => 'Delete chat';
 	@override String get pendingApproval => 'Pending';
-	@override String get sendHint => 'Enter to send · ⇧Enter for a new line';
 	@override String get connectHint => 'Connect a model to search, organize and review your diary.';
 	@override String get keyPrivacy => 'Your API key stays in secure storage on this device and is never uploaded to Moodiary servers.';
 	@override String get stopAndSwitch => 'Stop generating and switch chats?';
@@ -351,6 +350,7 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String modelSwitched({required Object model}) => 'Switched to ${model}';
 	@override String get providerEntryLoading => 'Loading…';
 	@override String get providerEntryEmpty => 'No provider yet, tap to add one';
+	@override String get providerEntryDefaultGone => 'The default provider is gone, tap to choose another';
 	@override String get copied => 'Copied';
 	@override String get copyTooltip => 'Copy';
 	@override String get newChat => 'New chat';
@@ -474,7 +474,6 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get disclaimerDecline => 'Not now';
 	@override String get disclaimerGateTitle => 'Accept the disclaimer to use the assistant';
 	@override String get disclaimerGateAction => 'View disclaimer';
-	@override String get toolSendImage => 'Send an image';
 	@override String get imageMessageLabel => '[Image]';
 	@override String get citationRead => 'View diaries';
 	@override String get citationCreated => 'Create diary';
@@ -537,7 +536,6 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get modelProviderApiKey => 'API Key';
 	@override String get modelProviderApiKeyHintSet => 'Configured, leave empty to keep unchanged';
 	@override String get modelProviderApiKeyHintUnset => 'Paste API Key';
-	@override String get modelProviderModel => 'Model';
 	@override String get modelProviderNeedName => 'Please enter a name';
 	@override String get modelProviderNeedModel => 'Please enter a model';
 	@override String get modelProviderSaved => 'Saved';
@@ -555,8 +553,6 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get modelProviderPickModel => 'Choose a model';
 	@override String get modelProviderBadgeReasoning => 'Reasoning';
 	@override String get modelProviderBadgeVision => 'Vision';
-	@override String get modelProviderCapabilities => 'Model capabilities';
-	@override String get modelProviderCapabilitiesHint => 'Enable what this model supports — controls tools, thinking, and image sending.';
 	@override String get modelProviderSearchModelHint => 'Search models';
 	@override String get modelProviderNoModelMatch => 'No matching models';
 	@override String get modelProviderFillKey => 'Add key';
@@ -576,7 +572,6 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get modelProviderDefaultModel => 'Default model';
 	@override String modelListCount({required Object count}) => '${count} models';
 	@override String get modelListUpdate => 'Update list';
-	@override String get modelListAdd => 'Add manually';
 	@override String get modelListEmpty => 'No models available yet';
 	@override String get modelDeprecated => 'Retired';
 	@override String get composerFullscreen => 'Full-screen editor';

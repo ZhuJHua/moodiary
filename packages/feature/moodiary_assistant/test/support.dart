@@ -87,7 +87,7 @@ class FakeLocalBackend extends Fake implements AssistantBackend {
     keepsChats: true,
     confirmsMemory: true,
     keepsToolResults: true,
-    titlesAfterReply: true,
+    serial: true,
     images: false,
     offline: true,
   );
@@ -129,6 +129,9 @@ class FakeLocalBackend extends Fake implements AssistantBackend {
         size: sizeOf?.call(id),
       ),
   ];
+
+  @override
+  int systemTokens({required bool tools, required bool memory}) => 1350;
 
   @override
   AssistantModel describe(LlmProvider provider, String model) => (

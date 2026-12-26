@@ -1,6 +1,7 @@
 import 'package:moodiary_models/moodiary_models.dart';
 
 import 'assistant.dart';
+import 'attached_text_file.dart';
 
 const String reasoningOffValue = 'none';
 
@@ -47,7 +48,7 @@ class AssistantTraits {
     this.keepsChats = false,
     this.confirmsMemory = false,
     this.keepsToolResults = false,
-    this.titlesAfterReply = false,
+    this.serial = false,
     this.images = true,
     this.offline = false,
   });
@@ -62,7 +63,9 @@ class AssistantTraits {
   /// answer without repeating a saved change.
   final bool keepsToolResults;
 
-  final bool titlesAfterReply;
+  /// Runs one request at a time: titles wait for the reply, and a new turn
+  /// cancels background work.
+  final bool serial;
 
   /// Accepts images and loads the ones its replies link to.
   final bool images;
@@ -80,7 +83,9 @@ typedef AssistantToolRecord = ({
 /// One message, before the backend words it for its model.
 typedef AssistantHistoryTurn = ({
   bool fromUser,
+  DateTime? sentAt,
   String text,
+  List<AttachedTextFile> files,
   String? citedDiaryId,
   String? imagePath,
   List<AssistantToolRecord> tools,
@@ -184,6 +189,9 @@ abstract interface class AssistantBackend {
 
   AssistantModel describe(LlmProvider provider, String model);
 
+  /// Estimated size of the system prompt and tool schemas, without user notes.
+  int systemTokens({required bool tools, required bool memory});
+
   Stream<AssistantStreamEvent> reply(AssistantTurnRequest request);
 
   Stream<AssistantStreamEvent> complete(AssistantTask task);
@@ -211,6 +219,7 @@ List<AssistantMessage> joinHistory(
       result.last = AssistantMessage(
         last.role,
         '${last.content}\n\n${message.content}',
+        files: [...last.files, ...message.files],
       );
     } else {
       result.add(message);
@@ -219,11 +228,15 @@ List<AssistantMessage> joinHistory(
   return result;
 }
 
-String localTimeForModel(DateTime time) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${time.year}-${two(time.month)}-${two(time.day)} '
-      '${two(time.hour)}:${two(time.minute)} (${_weekdays[time.weekday - 1]})';
-}
+String _two(int n) => n.toString().padLeft(2, '0');
+
+String localDateForModel(DateTime time) =>
+    '${time.year}-${_two(time.month)}-${_two(time.day)} '
+    '(${_weekdays[time.weekday - 1]})';
+
+String localTimeForModel(DateTime time) =>
+    '${time.year}-${_two(time.month)}-${_two(time.day)} '
+    '${_two(time.hour)}:${_two(time.minute)} (${_weekdays[time.weekday - 1]})';
 
 const _weekdays = [
   'Monday',

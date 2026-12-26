@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
@@ -141,8 +142,7 @@ class _DesktopOverview extends ConsumerWidget {
           );
 
     final colors = StoragePalette.of(context);
-    final modelsSupported =
-        ref.watch(storageLocalModelsSupportedProvider).value ?? false;
+    final modelsSupported = ref.watch(localAssistantProvider) != null;
     final type = theme.typography;
     final muted = type.bodySmall.textMuted;
     final cellRadius = BorderRadius.circular(MuiRadius.forHeight(24));

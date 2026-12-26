@@ -13,7 +13,7 @@ class ProviderLogo extends StatelessWidget {
 
   ProviderLogo.of(LlmProvider provider, {super.key, this.size = 40})
     : logoUrl = urlOf(provider.presetId),
-      icon = provider.id == localProviderId ? LucideIcons.laptop : null;
+      icon = provider.isLocal ? LucideIcons.laptop : null;
 
   static String? urlOf(String presetId) =>
       presetId.isEmpty ? null : 'https://models.dev/logos/$presetId.svg';

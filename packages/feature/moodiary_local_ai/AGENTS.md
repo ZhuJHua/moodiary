@@ -13,12 +13,12 @@ Other packages test against the `SemanticSearch` port. Tests of the index and ra
 ## Models and chats
 
 - `moodiary.local` is synthesized from installed chat models supported on this Mac. Keep it out of the provider table. A chat that moved here stays local.
-- Replies default to thinking on all chat roles, and every chat role can toggle thinking off. Titles and compaction run after replies with the same model, without thinking or tool calls. A title keeps the chat's system prompt, session context, and schemas, so the next message reuses its cache. Compaction uses its own prompt: under the chat's, summaries lose the user's preferences.
+- Replies default to thinking on all chat roles, and every chat role can toggle thinking off. Titles and compaction run after replies with the same model, without thinking or tool calls, and a new message cancels them. A title keeps the chat's system prompt, session context, and schemas, so the next message reuses its cache. Compaction uses its own prompt: under the chat's, summaries lose the user's preferences.
 - Use the current semantic index for both tools and turn context.
 
 ## Prompt and context
 
-- Keep the system prompt and eight schemas within 1,500 tokens. Pin session turn context (date, memory/search status, and category/tag priors) in the system prompt per conversation and local day to preserve the KV prefix cache.
+- Keep the system prompt and eight schemas within 1,500 tokens. Pin session turn context (date, memory/search status, and category/tag priors) in the system prompt per conversation and local day to preserve the KV prefix cache. The clock time goes with each user message as its own send time, never in the system prompt, where it would go stale.
 - Context window (16K–128K), reply budget (3,072–8,192 tokens, including reasoning), and per-entry read cap scale with physical memory and model role. Skip pre-flight token counting when character length is well inside the window (using generation's prompt token count); near the limit, count rendered tokens through the chat port, drop only complete earlier turns, then clip large tool results before shortening the current question. Report the length before trimming, or a trimmed chat never compacts. Never dispatch or retry a truncated tool call.
 
 ## Tools

@@ -80,6 +80,13 @@ class CloudAssistant implements AssistantBackend {
   }
 
   @override
+  int systemTokens({required bool tools, required bool memory}) => !tools
+      ? 250
+      : memory
+      ? 2100
+      : 1750;
+
+  @override
   Stream<AssistantStreamEvent> reply(AssistantTurnRequest request) {
     final AssistantTurnRequest(:provider, :mode, :tools, :memory) = request;
     final route = _resolver.resolve(provider, request.model);
@@ -173,18 +180,18 @@ class CloudAssistant implements AssistantBackend {
     required bool allowsImages,
     required bool tools,
   }) {
-    final text = turn.text;
     if (!turn.fromUser) {
       final record = tools
           ? AssistantToolRegistry.recordOf([for (final t in turn.tools) t.call])
           : '';
       return .assistant(
         [
-          for (final part in [record, text])
+          for (final part in [record, turn.text])
             if (part.isNotEmpty) part,
         ].join('\n\n'),
       );
     }
+    final text = attachedFilesForModel(turn.files, turn.text);
     final content = switch (turn.citedDiaryId) {
       final id? => diaryCitationForModel(id, text),
       null => text,

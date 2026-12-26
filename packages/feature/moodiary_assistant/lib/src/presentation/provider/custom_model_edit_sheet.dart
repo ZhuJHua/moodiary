@@ -53,37 +53,34 @@ class CustomModelEditSheet extends StatefulWidget {
 class _CustomModelEditSheetState extends State<CustomModelEditSheet> {
   late final _id = TextEditingController(text: widget.initial?.id ?? '');
   late final _name = TextEditingController(text: widget.initial?.name ?? '');
-  late final _contextInput = TextEditingController(
-    text:
-        '${widget.initial?.contextLimit ?? CustomLlmModel.defaultContextLimit}',
-  );
-  late final _outputInput = TextEditingController(
-    text: '${widget.initial?.outputLimit ?? CustomLlmModel.defaultOutputLimit}',
-  );
+  final _contextInput = TextEditingController();
+  final _outputInput = TextEditingController();
 
   late int _contextSelect;
   late int _outputSelect;
   late bool _toolCall;
   late bool _reasoning;
   late bool _attachment;
-  late bool _userTouchedConfig;
+  late bool _userTouchedConfig = widget.initial != null;
 
   @override
   void initState() {
     super.initState();
-    final init = widget.initial;
-    final ctx = init?.contextLimit ?? CustomLlmModel.defaultContextLimit;
-    final out = init?.outputLimit ?? CustomLlmModel.defaultOutputLimit;
-    _contextSelect = customModelContextPresets.contains(ctx)
-        ? ctx
+    _apply(widget.initial ?? const CustomLlmModel(id: ''));
+  }
+
+  void _apply(CustomLlmModel model) {
+    _contextInput.text = '${model.contextLimit}';
+    _contextSelect = customModelContextPresets.contains(model.contextLimit)
+        ? model.contextLimit
         : _kCustomLimitValue;
-    _outputSelect = customModelOutputPresets.contains(out)
-        ? out
+    _outputInput.text = '${model.outputLimit}';
+    _outputSelect = customModelOutputPresets.contains(model.outputLimit)
+        ? model.outputLimit
         : _kCustomLimitValue;
-    _toolCall = init?.toolCall ?? true;
-    _reasoning = init?.reasoning ?? false;
-    _attachment = init?.attachment ?? false;
-    _userTouchedConfig = init != null;
+    _toolCall = model.toolCall;
+    _reasoning = model.reasoning;
+    _attachment = model.attachment;
   }
 
   @override
@@ -116,19 +113,7 @@ class _CustomModelEditSheetState extends State<CustomModelEditSheet> {
 
   void _onIdChanged(String value) {
     if (!_userTouchedConfig && widget.lookupPreset != null) {
-      final model =
-          widget.lookupPreset!(value) ?? CustomLlmModel(id: value.trim());
-      _contextSelect = customModelContextPresets.contains(model.contextLimit)
-          ? model.contextLimit
-          : _kCustomLimitValue;
-      _contextInput.text = '${model.contextLimit}';
-      _outputSelect = customModelOutputPresets.contains(model.outputLimit)
-          ? model.outputLimit
-          : _kCustomLimitValue;
-      _outputInput.text = '${model.outputLimit}';
-      _toolCall = model.toolCall;
-      _reasoning = model.reasoning;
-      _attachment = model.attachment;
+      _apply(widget.lookupPreset!(value) ?? CustomLlmModel(id: value.trim()));
     }
     setState(() {});
   }

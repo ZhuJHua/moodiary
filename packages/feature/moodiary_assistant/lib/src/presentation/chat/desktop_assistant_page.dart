@@ -244,12 +244,10 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
     if (!mounted || !await confirmModelSwitch(context, impact) || !mounted) {
       return false;
     }
+    final disclaimer = _conversation.disclaimerKeyFor(choice.providerId);
     if (_conversation.pinsOnSwitchTo(choice.providerId) &&
-        !_conversation.disclaimerAcceptedFor(choice.providerId)) {
-      final accepted = await reviewDisclaimer(
-        context,
-        offline: _conversation.isOfflineProvider(choice.providerId),
-      );
+        disclaimer.get() != true) {
+      final accepted = await reviewDisclaimer(context, disclaimer);
       if (!mounted || !accepted) return false;
     }
     return _conversation.applyModel(choice);
@@ -262,7 +260,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
   );
 
   Future<void> _showDisclaimer() async {
-    if (await reviewDisclaimer(context, offline: _conversation.isOffline) &&
+    if (await reviewDisclaimer(context, _conversation.disclaimerKey) &&
         mounted) {
       await _conversation.refreshReady();
     }
@@ -275,7 +273,10 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
         ? [...FileExtensions.textDocuments, ...FileExtensions.images]
         : FileExtensions.textDocuments;
     final files = await picker.pickFiles(allowedExtensions: extensions);
-    if (files.isEmpty || !mounted) return;
+    if (files.isNotEmpty && mounted) await _attach(files);
+  }
+
+  Future<void> _attach(List<XFile> files) async {
     final attached = await attachPickedAssistantFiles(
       files: files,
       conversation: _conversation,
@@ -390,15 +391,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
       for (final path in paths)
         if (_acceptsDroppedPath(path)) XFile(path),
     ];
-    if (supported.isEmpty) return;
-    final attached = await attachPickedAssistantFiles(
-      files: supported,
-      conversation: _conversation,
-      heifDecoder: ref.read(heifDecoderProvider),
-      l10n: context.l10n,
-      isMounted: () => mounted && widget.host.active,
-    );
-    if (attached && mounted) _inputFocusNode.requestFocus();
+    if (supported.isNotEmpty) await _attach(supported);
   }
 
   Future<void> _attachImage(String path) async {
@@ -892,11 +885,11 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
       width: 404,
       builder: (context) {
         final localOnly =
-            _conversation.pinned ||
-            _groups.every((g) => g.provider.id == localProviderId);
+            _conversation.pinned || _groups.every((g) => g.provider.isLocal);
         return DesktopChatModelPicker(
           groups: _groups,
           pinned: _conversation.pinned,
+          localOnly: localOnly,
           providerId: _conversation.selection.provider?.id ?? '',
           modelId: _conversation.selection.modelId,
           level: _conversation.selection.reasoningLevel,

@@ -284,11 +284,11 @@ Future<bool> confirmModelSwitch(
 }
 
 Future<bool> reviewDisclaimer(
-  BuildContext context, {
-  bool offline = false,
-}) async {
+  BuildContext context,
+  MoodiaryKVs<bool> key,
+) async {
   final l10n = context.l10n;
-  final message = offline
+  final message = key == MoodiaryKVs.assistantLocalDisclaimerAccepted
       ? l10n.assistant.disclaimerLocalContent
       : l10n.assistant.disclaimerContent;
   final agreed = await MAlert.confirm(
@@ -301,12 +301,7 @@ Future<bool> reviewDisclaimer(
     barrierDismissible: false,
   );
 
-  if (agreed) {
-    final key = offline
-        ? MoodiaryKVs.assistantLocalDisclaimerAccepted
-        : MoodiaryKVs.assistantDisclaimerAccepted;
-    key.set(true);
-  }
+  if (agreed) key.set(true);
   return agreed;
 }
 

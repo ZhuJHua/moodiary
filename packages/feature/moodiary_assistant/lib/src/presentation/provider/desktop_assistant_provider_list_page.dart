@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/application/assistant_settings.dart';
-import 'package:moodiary_assistant/src/assistant_providers.dart';
 import 'package:moodiary_assistant/src/data/assistant_backends.dart';
 import 'package:moodiary_assistant/src/presentation/widget/provider_logo.dart';
 import 'package:moodiary_components/moodiary_components.dart';
@@ -52,9 +51,7 @@ class _DesktopProviderListState
     final actions = ref.read(providerListProvider.notifier);
     final hasLocal = ref.watch(localAssistantProvider) != null;
     final configured = ref.watch(configuredProvidersProvider).value ?? const [];
-    final installed = configured
-        .where((p) => p.id == localProviderId)
-        .firstOrNull;
+    final installed = configured.where((p) => p.isLocal).firstOrNull;
     final providers = [
       if (entries != null)
         for (final e in entries) e.provider,
@@ -70,13 +67,7 @@ class _DesktopProviderListState
 
     final theme = context.theme;
     final a = context.l10n.assistant;
-    final stalePinnedDefault =
-        activeId.isNotEmpty &&
-        ref.watch(assistantBackendsProvider).keepsChats(activeId) &&
-        !configured.any((p) => p.id == activeId);
-    final active = stalePinnedDefault
-        ? null
-        : defaultProviderOf(configured, activeId);
+    final active = defaultProviderOf(configured, activeId);
     final dividerIndent = MListTile.leadingTextInsetOf(context);
     return DesktopSettingsPage(
       title: a.modelProviderTitle,
@@ -88,8 +79,7 @@ class _DesktopProviderListState
         onPressed: () => const AssistantProviderPickerRoute().push(context),
       ),
       slivers: [
-        if (configured.length > 1 ||
-            (configured.length == 1 && stalePinnedDefault))
+        if (configured.length > 1 || (configured.isNotEmpty && active == null))
           SliverToBoxAdapter(
             child: MListGroup(
               children: [

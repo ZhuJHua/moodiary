@@ -13,12 +13,9 @@ class AssistantBackends {
       providerId == localProviderId ? local : cloud;
 
   bool keepsChats(String providerId) =>
-      providerId == localProviderId ||
-      (of(providerId)?.traits.keepsChats ?? false);
+      of(providerId)?.traits.keepsChats ?? true;
 
-  bool isOffline(String providerId) =>
-      providerId == localProviderId ||
-      (of(providerId)?.traits.offline ?? false);
+  bool isOffline(String providerId) => of(providerId)?.traits.offline ?? true;
 
   Iterable<AssistantBackend> get all => [?local, cloud];
 
@@ -34,5 +31,8 @@ class AssistantBackends {
   );
 }
 
+/// Null when the default is the on-device model and it is gone: chats never move
+/// to a cloud provider by themselves.
 LlmProvider? defaultProviderOf(List<LlmProvider> providers, String? id) =>
-    providers.where((p) => p.id == id).firstOrNull ?? providers.firstOrNull;
+    providers.where((p) => p.id == id).firstOrNull ??
+    (id == localProviderId ? null : providers.firstOrNull);

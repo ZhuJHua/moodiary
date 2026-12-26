@@ -40,10 +40,6 @@ class ProviderEditController extends ChangeNotifier {
   bool fetchingModels = false;
   bool refreshingCatalog = false;
 
-  bool toolCall = false;
-  bool reasoning = false;
-  bool attachment = false;
-
   bool get isNew => id == null;
 
   bool get isPreset => presetId.isNotEmpty;
@@ -65,9 +61,6 @@ class ProviderEditController extends ChangeNotifier {
       defaultModel = provider.defaultModel;
       docUrl = preset?.docUrl;
       keyConfigured = key != null && key.isNotEmpty;
-      toolCall = provider.toolCall;
-      reasoning = provider.reasoning;
-      attachment = provider.attachment;
       customModels = provider.isPreset ? const [] : provider.customModels;
       loaded = true;
       return (name: provider.name, baseUrl: provider.baseUrl);
@@ -155,9 +148,6 @@ class ProviderEditController extends ChangeNotifier {
     sortOrder: 0,
     presetId: presetId,
     customModels: customModels,
-    toolCall: toolCall,
-    reasoning: reasoning,
-    attachment: attachment,
   );
 
   List<ModelOption> get options => ModelResolver(_presets).optionsFor(_draft);
@@ -181,30 +171,13 @@ class ProviderEditController extends ChangeNotifier {
     final id = model.id.trim();
     if (id.isEmpty) return;
     final normalized = model.copyWith(id: id, name: model.name.trim());
-    final next = <CustomLlmModel>[...customModels];
-    if (previousId != null) {
-      final index = next.indexWhere((m) => m.id == previousId);
-      if (id != previousId) {
-        next.removeWhere((m) => m.id == id);
-      }
-      final updatedIndex = next.indexWhere((m) => m.id == previousId);
-      if (updatedIndex >= 0) {
-        next[updatedIndex] = normalized;
-      } else if (index >= 0 && index <= next.length) {
-        next.insert(index, normalized);
-      } else {
-        next.add(normalized);
-      }
-      if (defaultModel == previousId) defaultModel = id;
-    } else {
-      final existing = next.indexWhere((m) => m.id == id);
-      if (existing >= 0) {
-        next[existing] = normalized;
-      } else {
-        next.add(normalized);
-      }
-    }
-    if (defaultModel.isEmpty) defaultModel = id;
+    final key = previousId ?? id;
+    final next = [
+      for (final m in customModels)
+        if (m.id == key) normalized else if (m.id != id) m,
+    ];
+    if (!next.contains(normalized)) next.add(normalized);
+    if (defaultModel.isEmpty || defaultModel == previousId) defaultModel = id;
     customModels = next;
     notifyListeners();
   }
@@ -315,9 +288,6 @@ class ProviderEditController extends ChangeNotifier {
         sortOrder: await _repo.nextSortOrder(),
         presetId: presetId,
         customModels: savedCustomModels,
-        toolCall: toolCall,
-        reasoning: reasoning,
-        attachment: attachment,
       );
       id = toSave.id;
     } else {

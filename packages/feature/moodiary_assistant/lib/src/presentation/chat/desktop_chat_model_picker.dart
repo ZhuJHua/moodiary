@@ -13,6 +13,7 @@ import 'package:moodiary_models/moodiary_models.dart';
 class DesktopChatModelPicker extends StatefulWidget {
   final List<ProviderModels> groups;
   final bool pinned;
+  final bool localOnly;
   final String providerId;
   final String modelId;
   final String? level;
@@ -23,7 +24,8 @@ class DesktopChatModelPicker extends StatefulWidget {
   final int? Function(LlmProvider provider, String modelId)? contextLimitOf;
   const DesktopChatModelPicker({
     required this.groups,
-    this.pinned = false,
+    required this.pinned,
+    required this.localOnly,
     required this.providerId,
     required this.modelId,
     required this.level,
@@ -309,9 +311,7 @@ class _DesktopPickerState extends State<DesktopChatModelPicker> {
                 child: Text(
                   widget.pinned
                       ? a.localOnly
-                      : picker.groups.every(
-                          (g) => g.provider.id == localProviderId,
-                        )
+                      : widget.localOnly
                       ? a.localModels
                       : picker.catalogUpdatedAt > 0
                       ? a.modelCatalogUpdatedAt(
@@ -330,7 +330,7 @@ class _DesktopPickerState extends State<DesktopChatModelPicker> {
               ),
               MButton(
                 label:
-                    '${widget.pinned || picker.groups.every((g) => g.provider.id == localProviderId) ? a.localModels : a.modelProviderManage} →',
+                    '${widget.localOnly ? a.localModels : a.modelProviderManage} →',
                 variant: .link,
                 size: .sm,
                 onPressed: widget.onManageProviders,

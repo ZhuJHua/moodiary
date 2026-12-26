@@ -15,10 +15,10 @@ abstract interface class SemanticEmbedder {
   Future<Float32List> embedQuery(String text, {InferenceRequest? request});
 
   /// One vector per document, in input order.
-  Future<List<Float32List>> embedPassages(List<String> texts);
-
-  /// Interrupt pending work and wait for it to stop.
-  Future<void> cancel();
+  Future<List<Float32List>> embedPassages(
+    List<String> texts, {
+    InferenceRequest? request,
+  });
 }
 
 abstract interface class Reranker {

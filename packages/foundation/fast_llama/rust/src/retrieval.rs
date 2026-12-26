@@ -1,7 +1,6 @@
 use llama_cpp_2::token::LlamaToken;
 
 use crate::api::llama::LlamaErrorKind;
-use crate::log;
 use crate::session::{Kind, Output, POOLED_SEQUENCES, Session};
 use crate::worker::{Cancel, Result, error};
 
@@ -91,15 +90,13 @@ impl Session<'_> {
                 self.reset();
             }
             self.decode(&group, 0, Output::Embeddings)?;
+            self.context.synchronize();
+            self.check_oom()?;
             for sequence in 0..group.len() {
                 let output = self
                     .context
                     .embeddings_seq_ith(sequence as i32)
                     .map_err(|e| error(LlamaErrorKind::Native, e.to_string()))?;
-                if sequence == 0 && log::out_of_memory() {
-                    self.reset();
-                    return Err(log::failure("Decode", LlamaErrorKind::Native));
-                }
                 results.push(read(output)?);
             }
         }

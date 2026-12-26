@@ -110,7 +110,7 @@ void main() {
       ),
       'test',
     );
-    addTearDown(embedder.cancel);
+    addTearDown(embedder.session.close);
   });
 
   test('published chat output is never replayed after OOM', () async {
@@ -204,7 +204,7 @@ void main() {
     await embedder.embedQuery('🐈' * 10000);
     expect(engine.inputs.last.split('Query:').last.runes.length, 480);
     expect(engine.loads, 2);
-    await embedder.cancel();
+    await embedder.session.close();
   });
 
   test(
@@ -259,7 +259,7 @@ void main() {
       embedder.embedQuery('query'),
       throwsA(isA<InferenceCancelled>()),
     );
-    await embedder.cancel();
+    await embedder.session.close();
     await load;
     await expectLater(
       embedder.embedQuery('query'),

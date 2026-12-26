@@ -331,6 +331,7 @@ void main() {
           'query',
           'mode',
           'categoryId',
+          'mood',
           'tag',
           'startDate',
           'endDate',

@@ -19,18 +19,14 @@ void _watchModels(Ref ref) {
     if (index == null) return;
     ref.read(embedQueueWatcherProvider)?.start();
     unawaited(index.drain());
-  });
+  }, fireImmediately: true);
   ref.onDispose(subscription.close);
 }
 
 final localAiStartupContribution = StartupContribution(
   // Applies only to connections opened afterwards.
   onBoot: (_) => loadSqliteVec(),
-  onStartWatchers: (ref) => ref.read(embedQueueWatcherProvider)?.start(),
-  onMaintenance: (ref) {
-    ref.read(_watchModelsProvider);
-    unawaited(ref.read(embedIndexServiceProvider)?.drain());
-  },
+  onMaintenance: (ref) => ref.read(_watchModelsProvider),
   onReset: (
     name: 'semantic.dispose',
     run: (ref) async {

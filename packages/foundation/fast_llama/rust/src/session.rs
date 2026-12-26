@@ -22,9 +22,9 @@ use crate::worker::{Cancel, Result, error};
 static BACKEND: LazyLock<LlamaBackend> =
     LazyLock::new(|| LlamaBackend::init().expect("the backend is initialized once"));
 
-/// Prompt tokens evaluated between two cancellation checks.
-pub const PROMPT_BATCH: usize = 1024;
-const PROMPT_UBATCH: u32 = 512;
+/// Prompt tokens evaluated between two cancellation checks. 256 already runs at
+/// full speed and keeps a check within about two seconds on the 27B model.
+pub const PROMPT_BATCH: usize = 256;
 pub const POOLED_SEQUENCES: usize = 8;
 
 const USER_TURN: &str = "<|im_start|>user\n";
@@ -253,7 +253,7 @@ impl<'model> Session<'model> {
                 LlamaPoolingType::None,
                 1,
                 PROMPT_BATCH as u32,
-                PROMPT_UBATCH,
+                PROMPT_BATCH as u32,
             ),
             // A pooled sequence must fit in one ubatch.
             Kind::Embedding => (
@@ -495,6 +495,13 @@ impl<'model> Session<'model> {
     }
 }
 
+/// A file in the directory that `QWEN_MODELS` names.
+#[cfg(test)]
+pub fn model_path(name: &str) -> String {
+    let dir = std::env::var("QWEN_MODELS").expect("QWEN_MODELS is not set");
+    format!("{dir}/{name}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -503,7 +510,6 @@ mod tests {
     fn thread_budget_stays_within_bounds() {
         let count = threads();
         assert!((4..=10).contains(&count), "threads() returned {count}");
-        assert_eq!(PROMPT_BATCH, 1024);
     }
 
     #[test]
@@ -541,29 +547,19 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "verifies 64K/128K context allocation on local Metal GPU"]
+    #[ignore = "needs QWEN_MODELS and Metal"]
     fn large_context_allocation_succeeds_on_local_models() {
         let cancel = Cancel::for_test(tokio_util::sync::CancellationToken::new());
 
-        let m4 = load(
-            "/Volumes/zhujinghua/qwen-models/Qwen3.5-4B-Q4_K_M.gguf",
-            &cancel,
-            |_| true,
-        )
-        .unwrap();
+        let m4 = load(&model_path("Qwen3.5-4B-Q4_K_M.gguf"), &cancel, |_| true).unwrap();
         let s4 = Session::new(&m4, None, 131_072, &cancel).unwrap();
         assert_eq!(s4.context_length, 131_072);
         drop(s4);
         drop(m4);
 
-        let m27 = load(
-            "/Volumes/zhujinghua/qwen-models/Qwen3.8-27B-UD-Q4_K_M.gguf",
-            &cancel,
-            |_| true,
-        )
-        .unwrap();
+        let m27 = load(&model_path("Qwen3.8-27B-UD-Q4_K_M.gguf"), &cancel, |_| true).unwrap();
         let d27 = load(
-            "/Volumes/zhujinghua/qwen-models/Qwen3.8-27B-DFlash2-Q4_K_M.gguf",
+            &model_path("Qwen3.8-27B-DFlash2-Q4_K_M.gguf"),
             &cancel,
             |_| true,
         )

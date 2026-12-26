@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -24,6 +25,8 @@ class _Log extends Fake implements SyncLogger {
     cleared = true;
   }
 }
+
+class _LocalAssistant extends Fake implements AssistantBackend {}
 
 void main() {
   setUpAll(setupPluralResolvers);
@@ -223,8 +226,8 @@ void main() {
           overrides: [
             syncOperationBusyProvider.overrideWith((_) => false),
             storageReportProvider.overrideWith((_) => Stream.value(report)),
-            storageLocalModelsSupportedProvider.overrideWith(
-              (_) async => supported,
+            localAssistantProvider.overrideWithValue(
+              supported ? _LocalAssistant() : null,
             ),
           ],
           child: TranslationProvider(

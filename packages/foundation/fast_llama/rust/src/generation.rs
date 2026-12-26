@@ -324,10 +324,7 @@ impl Session<'_> {
                 break;
             }
             generated += 1;
-            let text = decoder.push(&self.vocab.token_to_piece(token, true, None));
-            if !text.is_empty() {
-                publish(GenerationEvent::Text { text })?;
-            }
+            self.emit(token, decoder, publish)?;
             if generated < max_tokens {
                 self.decode(&[&[token]], self.history.len(), Output::LastLogits)?;
                 self.history.push(token);
@@ -347,9 +344,6 @@ impl Session<'_> {
         cancel: &Cancel,
         publish: &dyn Fn(GenerationEvent) -> Result<()>,
     ) -> Result<(usize, bool)> {
-        if max_tokens == 0 {
-            return Ok((0, true));
-        }
         cancel.check()?;
         let first = sampler.sample(&self.context, -1);
         self.check_oom()?;
@@ -357,10 +351,7 @@ impl Session<'_> {
             return Ok((0, false));
         }
         let mut generated = 1;
-        let text = decoder.push(&self.vocab.token_to_piece(first, true, None));
-        if !text.is_empty() {
-            publish(GenerationEvent::Text { text })?;
-        }
+        self.emit(first, decoder, publish)?;
 
         let mut pending = first;
         let mut truncated = true;
@@ -468,10 +459,7 @@ impl Session<'_> {
 
             for &token in &draft_tokens[..accepted] {
                 generated += 1;
-                let text = decoder.push(&self.vocab.token_to_piece(token, true, None));
-                if !text.is_empty() {
-                    publish(GenerationEvent::Text { text })?;
-                }
+                self.emit(token, decoder, publish)?;
             }
 
             if self.vocab.is_eog(next_token) {
@@ -479,13 +467,23 @@ impl Session<'_> {
                 break;
             }
             generated += 1;
-            let text = decoder.push(&self.vocab.token_to_piece(next_token, true, None));
-            if !text.is_empty() {
-                publish(GenerationEvent::Text { text })?;
-            }
+            self.emit(next_token, decoder, publish)?;
             pending = next_token;
         }
         Ok((generated, truncated))
+    }
+
+    fn emit(
+        &self,
+        token: LlamaToken,
+        decoder: &mut TextDecoder,
+        publish: &dyn Fn(GenerationEvent) -> Result<()>,
+    ) -> Result<()> {
+        let text = decoder.push(&self.vocab.token_to_piece(token, true, None));
+        if text.is_empty() {
+            return Ok(());
+        }
+        publish(GenerationEvent::Text { text })
     }
 
     fn batch_end(&self, start: usize, total: usize, boundaries: &[usize]) -> usize {
@@ -562,8 +560,11 @@ impl Session<'_> {
         let Ok(state) = self.context.state_seq_get(0, flags) else {
             return;
         };
-        if self.checkpoints.len() == MAX_CHECKPOINTS {
-            self.checkpoints.pop_first();
+        // The first one ends the prefix that new chats share, so keep it.
+        if self.checkpoints.len() == MAX_CHECKPOINTS
+            && let Some(oldest) = self.checkpoints.keys().nth(1).copied()
+        {
+            self.checkpoints.remove(&oldest);
         }
         self.checkpoints.insert(at, state);
     }
@@ -582,6 +583,7 @@ fn shared_prefix(previous: &[LlamaToken], prompt: &[LlamaToken]) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::session::model_path;
 
     #[test]
     fn shared_prefix_leaves_a_token_to_evaluate() {
@@ -666,13 +668,11 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "needs QWEN_MODELS and Metal"]
     fn qwen35_live_turn_two_hits_turn_one_post_user_checkpoint() {
-        const MODEL: &str = "/Volumes/zhujinghua/qwen-models/Qwen3.5-4B-Q4_K_M.gguf";
-        if !std::path::Path::new(MODEL).is_file() {
-            return;
-        }
         let cancel = open_cancel();
-        let model = crate::session::load(MODEL, &cancel, |_| true).unwrap();
+        let model =
+            crate::session::load(&model_path("Qwen3.5-4B-Q4_K_M.gguf"), &cancel, |_| true).unwrap();
         assert!(model.is_hybrid());
         let mut session = Session::new(&model, None, 2048, &cancel).unwrap();
 
@@ -731,18 +731,20 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "benchmarks 15GB Qwen3.8-27B + DFlash2 on local Metal GPU"]
+    #[ignore = "needs QWEN_MODELS and Metal"]
     fn qwen38_dflash2_speculative_verification_and_benchmark() {
         use std::time::Instant;
 
-        const TARGET: &str = "/Volumes/zhujinghua/qwen-models/Qwen3.8-27B-UD-Q4_K_M.gguf";
-        const DRAFT: &str = "/Volumes/zhujinghua/qwen-models/Qwen3.8-27B-DFlash2-Q4_K_M.gguf";
-        assert!(std::path::Path::new(TARGET).is_file(), "missing {TARGET}");
-        assert!(std::path::Path::new(DRAFT).is_file(), "missing {DRAFT}");
-
         let cancel = open_cancel();
-        let target = crate::session::load(TARGET, &cancel, |_| true).unwrap();
-        let draft = crate::session::load(DRAFT, &cancel, |_| true).unwrap();
+        let target =
+            crate::session::load(&model_path("Qwen3.8-27B-UD-Q4_K_M.gguf"), &cancel, |_| true)
+                .unwrap();
+        let draft = crate::session::load(
+            &model_path("Qwen3.8-27B-DFlash2-Q4_K_M.gguf"),
+            &cancel,
+            |_| true,
+        )
+        .unwrap();
 
         let make_prompt = || {
             vec![
@@ -829,7 +831,7 @@ mod tests {
             "Rewind must restore system checkpoint instead of recomputing from 0"
         );
 
-        // Long (>2560 tok) prompt exercises n_batch=1024 / ubatch=512 draft injection
+        // Long (>2560 tok) prompt exercises batched draft injection
         // and draft SWA window eviction; rewinding past pos_min clears only draft KV.
         let long_user =
             "Rust ownership and borrowing enforce memory safety at compile time. ".repeat(280);

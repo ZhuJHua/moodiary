@@ -7,6 +7,7 @@ import 'package:moodiary_logging/moodiary_logging.dart';
 import 'chat.dart';
 import 'inference.dart';
 import 'inference_request.dart';
+import 'local_models.dart';
 
 class LlamaEngine {
   LlamaModel? _model;
@@ -19,7 +20,7 @@ class LlamaEngine {
     String path, {
     String? draftPath,
     bool chat = false,
-    int? contextLength,
+    required int contextLength,
     QwenTemplate? template,
     void Function(double)? onProgress,
   }) => _loaded = () async {
@@ -36,7 +37,7 @@ class LlamaEngine {
       final loading = LlamaModel.load(
         path: path,
         draftPath: draftPath,
-        contextLength: contextLength ?? (chat ? localContextTokens : 4096),
+        contextLength: contextLength,
         cancel: cancel,
         progress: progress,
       );
@@ -176,7 +177,8 @@ class LlamaSession {
         draftPath: draftPath,
         chat: chat,
         contextLength:
-            contextLength?.call() ?? (chat ? localContextTokens : 4096),
+            contextLength?.call() ??
+            (chat ? localContextTokens : ModelRole.retrievalContextTokens),
         template: template,
         onProgress: (fraction) {
           if (!active || _engine != engine) return;
@@ -323,8 +325,6 @@ class QwenEmbedder implements SemanticEmbedder {
   final String modelId;
   @override
   int get dim => 1024;
-  @override
-  Future<void> cancel() => session.close();
 
   static const _instruction =
       'Instruct: Given a search query, retrieve relevant personal diary and note passages that answer or relate to the query\nQuery:';
@@ -339,9 +339,13 @@ class QwenEmbedder implements SemanticEmbedder {
       }, request: request);
 
   @override
-  Future<List<Float32List>> embedPassages(List<String> texts) => session.run(
+  Future<List<Float32List>> embedPassages(
+    List<String> texts, {
+    InferenceRequest? request,
+  }) => session.run(
     (engine, token) =>
         engine.embed([for (final t in texts) _bounded(t, 960)], token),
+    request: request,
     background: true,
   );
 }

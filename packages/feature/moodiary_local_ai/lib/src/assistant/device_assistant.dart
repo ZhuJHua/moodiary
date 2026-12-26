@@ -84,7 +84,7 @@ class DeviceAssistant implements AssistantBackend {
     keepsChats: true,
     confirmsMemory: true,
     keepsToolResults: true,
-    titlesAfterReply: true,
+    serial: true,
     images: false,
     offline: true,
   );
@@ -162,12 +162,12 @@ class DeviceAssistant implements AssistantBackend {
     catalogMissing: false,
   );
 
-  static String _localDate(DateTime time) {
-    final local = time.toLocal();
-    final month = local.month.toString().padLeft(2, '0');
-    final day = local.day.toString().padLeft(2, '0');
-    return '${local.year}-$month-$day';
-  }
+  @override
+  int systemTokens({required bool tools, required bool memory}) => !tools
+      ? 250
+      : memory
+      ? 1350
+      : 1150;
 
   FutureOr<String> _sessionContextFor(
     List<AssistantMessage> history, {
@@ -178,7 +178,7 @@ class DeviceAssistant implements AssistantBackend {
     final current = now();
     final key = history.isEmpty
         ? ''
-        : '${_localDate(current)}|$tools|$memory|${history.first.content}';
+        : '${localDateForModel(current)}|$tools|$memory|${history.first.content}';
     final cached = _sessionContext;
     final hit =
         key.isNotEmpty &&

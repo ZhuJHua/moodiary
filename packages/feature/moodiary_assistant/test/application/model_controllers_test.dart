@@ -44,7 +44,7 @@ class _LocalBackend extends Fake implements AssistantBackend {
     keepsChats: true,
     confirmsMemory: true,
     keepsToolResults: true,
-    titlesAfterReply: true,
+    serial: true,
     images: false,
     offline: true,
   );
@@ -63,6 +63,9 @@ class _LocalBackend extends Fake implements AssistantBackend {
   @override
   Future<bool> ready(LlmProvider provider, String model) async =>
       installed && offers(provider, model);
+
+  @override
+  int systemTokens({required bool tools, required bool memory}) => 1350;
 
   @override
   AssistantModel describe(LlmProvider provider, String model) => (

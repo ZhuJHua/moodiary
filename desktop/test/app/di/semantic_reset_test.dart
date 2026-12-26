@@ -34,15 +34,15 @@ class _Embedder implements SemanticEmbedder {
   @override
   int get dim => 2;
   @override
-  Future<void> cancel() async {}
-  @override
   Future<Float32List> embedQuery(
     String text, {
     InferenceRequest? request,
   }) async => Float32List.fromList(text.contains('edited') ? [1, 0] : [0, 1]);
   @override
-  Future<List<Float32List>> embedPassages(List<String> texts) =>
-      Future.wait(texts.map(embedQuery));
+  Future<List<Float32List>> embedPassages(
+    List<String> texts, {
+    InferenceRequest? request,
+  }) => Future.wait(texts.map(embedQuery));
 }
 
 void main() {

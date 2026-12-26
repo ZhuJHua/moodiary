@@ -47,4 +47,4 @@ final class _WatchModelsProvider extends $FunctionalProvider<void, void, void>
   }
 }
 
-String _$_watchModelsHash() => r'1911e64beab2720f1951347d802336ba6ecc9c5e';
+String _$_watchModelsHash() => r'66207cc4f4a756479d69a26d2e61d3bace9b471b';

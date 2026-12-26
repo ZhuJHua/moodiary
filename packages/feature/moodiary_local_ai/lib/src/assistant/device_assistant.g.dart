@@ -53,4 +53,4 @@ final class DeviceAssistantProvider
   }
 }
 
-String _$deviceAssistantHash() => r'2c71699562345b11cff2addfafe96add341f95b8';
+String _$deviceAssistantHash() => r'd749f37f086501a0997d926987c23d32db78bd5c';

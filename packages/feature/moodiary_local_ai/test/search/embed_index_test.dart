@@ -18,11 +18,6 @@ import 'package:moodiary_storage/testing.dart';
 import 'package:sqlite3_vec/sqlite3_vec.dart';
 
 final class FakeEmbedder implements SemanticEmbedder {
-  @override
-  Future<void> cancel() async {
-    pause?.complete();
-  }
-
   final started = Completer<void>();
   Completer<void>? pause;
   Object? error;
@@ -51,7 +46,11 @@ final class FakeEmbedder implements SemanticEmbedder {
   }
 
   @override
-  Future<List<Float32List>> embedPassages(List<String> texts) async {
+  Future<List<Float32List>> embedPassages(
+    List<String> texts, {
+    InferenceRequest? request,
+  }) async {
+    request?.bind(() => pause?.complete());
     batches.add(List.of(texts));
     embeddedPassages += texts.length;
     if (error case final err?) throw err;

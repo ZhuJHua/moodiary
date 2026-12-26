@@ -1,3 +1,5 @@
+import 'attached_text_file.dart';
+
 enum AssistantRole { user, assistant }
 
 enum AssistantPermissionMode {
@@ -127,13 +129,27 @@ class AssistantMessage {
 
   final String? imagePath;
 
-  const AssistantMessage(this.role, this.content, {this.imagePath});
+  /// The files that [content] quotes with [attachedFileForModel], so that a
+  /// backend can shorten them.
+  final List<AttachedTextFile> files;
 
-  const AssistantMessage.user(this.content, {this.imagePath}) : role = .user;
+  const AssistantMessage(
+    this.role,
+    this.content, {
+    this.imagePath,
+    this.files = const [],
+  });
+
+  const AssistantMessage.user(
+    this.content, {
+    this.imagePath,
+    this.files = const [],
+  }) : role = .user;
 
   const AssistantMessage.assistant(this.content)
     : role = .assistant,
-      imagePath = null;
+      imagePath = null,
+      files = const [];
 }
 
 class AssistantNotConfiguredException implements Exception {

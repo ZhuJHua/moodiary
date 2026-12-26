@@ -71,8 +71,10 @@ class DesktopAssistantSettingPage extends ConsumerWidget {
               ? context.l10n.common.loadFailed
               : list == null
               ? context.l10n.assistant.providerEntryLoading
-              : active == null
+              : list.isEmpty
               ? context.l10n.assistant.providerEntryEmpty
+              : active == null
+              ? context.l10n.assistant.providerEntryDefaultGone
               : '${active.name} · ${active.defaultModel}',
           secondaryTrailing: list == null
               ? null

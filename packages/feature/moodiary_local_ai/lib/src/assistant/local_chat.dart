@@ -33,9 +33,6 @@ const _writes = {'create', 'edit', 'save_memory'};
 const _answerNow =
     'Answer now using only what you have. Do not search again. Say what is missing.';
 const _truncatedMarker = '[truncated to fit context]';
-final _attachedFileBlock = RegExp(
-  r'(Attached file "[^\n]+":\n(`{4,})[^\n]*\n)',
-);
 
 typedef LocalResult = ({String record, String content, List<String> diaries});
 typedef LocalAction = ({ChatRow arguments, Future<LocalResult> Function() run});
@@ -186,6 +183,12 @@ class _LocalRun {
   final void Function(AssistantStreamEvent) emit;
   final rows = <ChatRow>[];
   late int questionIndex;
+
+  /// What is left of the files in the question, and how it quotes them.
+  late final _files = [
+    for (final file in request.history.last.files)
+      (file: file, shown: attachedFileForModel(file)),
+  ];
   final seen = <String>{};
   final calls = <String>{};
   late final ids = [...request.diaryIds];
@@ -563,12 +566,9 @@ class _LocalRun {
       final (index, field) =
           largest('tool') ?? largest('assistant') ?? (1, 'content');
       final text = rows[index][field] as String;
-      if (index == 1 && field == 'content') {
-        final trimmed = _trimAttachedFiles(text);
-        if (trimmed != null) {
-          rows[index] = {...rows[index], field: trimmed};
-          continue;
-        }
+      if (index == 1 && _files.isNotEmpty) {
+        if (!_shortenFile()) throw _ContextFull();
+        continue;
       }
       if (text.length <= 256) throw _ContextFull();
       final clipped = String.fromCharCodes(
@@ -585,72 +585,25 @@ class _LocalRun {
     }
   }
 
-  /// Trims only fenced attached-file bodies so the trailing user question stays
-  /// intact. Throws [_ContextFull] once no file body remains to trim.
-  String? _trimAttachedFiles(String text) {
-    final first = _attachedFileBlock
-        .allMatches(text)
-        .where(
-          (m) =>
-              m.start == 0 ||
-              (m.start >= 2 && text.startsWith('\n\n', m.start - 2)),
-        )
-        .firstOrNull;
-    if (first == null) return null;
-    final files = <({String open, String body, String close})>[];
-    var pos = first.start;
-    while (true) {
-      final match = _attachedFileBlock.matchAsPrefix(text, pos);
-      if (match == null) break;
-      final open = match.group(1)!;
-      final close = '\n${match.group(2)!}';
-      final closeStart = text.indexOf(close, match.end);
-      if (closeStart < 0) return files.isEmpty ? null : throw _ContextFull();
-      final closeEnd = closeStart + close.length;
-      if (closeEnd != text.length && !text.startsWith('\n\n', closeEnd)) {
-        return files.isEmpty ? null : throw _ContextFull();
-      }
-      files.add((
-        open: open,
-        body: text.substring(match.end, closeStart),
-        close: close,
-      ));
-      pos = closeEnd;
-      if (!text.startsWith('\n\nAttached file "', pos)) break;
-      pos += 2;
-    }
-    if (files.isEmpty) return null;
-
-    String untrimmed(String body) {
-      if (body == _truncatedMarker) return '';
-      const suffix = '\n$_truncatedMarker';
-      return body.endsWith(suffix)
-          ? body.substring(0, body.length - suffix.length)
-          : body;
-    }
-
-    var pick = -1;
-    var best = 0;
-    for (var i = 0; i < files.length; i++) {
-      final len = untrimmed(files[i].body).length;
-      if (len > best) {
-        best = len;
-        pick = i;
-      }
-    }
-    if (pick < 0) throw _ContextFull();
-    final raw = untrimmed(files[pick].body);
-    final keep = raw.runes.length ~/ 3;
-    final nextBody = keep == 0
-        ? _truncatedMarker
-        : '${String.fromCharCodes(raw.runes.take(keep))}\n$_truncatedMarker';
-    files[pick] = (
-      open: files[pick].open,
-      body: nextBody,
-      close: files[pick].close,
+  /// Shortens the longest file that the question quotes, leaving the user's own
+  /// words whole. False once nothing is left of any file.
+  bool _shortenFile() {
+    final question = rows[1]['content']! as String;
+    final (:file, :shown) = _files.reduce(
+      (a, b) => b.file.content.length > a.file.content.length ? b : a,
     );
-    final rebuilt = [for (final f in files) '${f.open}${f.body}${f.close}']
-        .join('\n\n');
-    return '${text.substring(0, first.start)}$rebuilt${text.substring(pos)}';
+    if (file.content.isEmpty) return false;
+    final runes = file.content.runes;
+    final kept = String.fromCharCodes(runes.take(runes.length ~/ 3));
+    final shorter = attachedFileForModel((
+      name: file.name,
+      content: [if (kept.isNotEmpty) kept, _truncatedMarker].join('\n'),
+    ));
+    rows[1] = {...rows[1], 'content': question.replaceFirst(shown, shorter)};
+    _files[_files.indexOf((file: file, shown: shown))] = (
+      file: (name: file.name, content: kept),
+      shown: shorter,
+    );
+    return true;
   }
 }

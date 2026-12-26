@@ -94,7 +94,7 @@ final class SyncDirtyTrackerProvider
   }
 }
 
-String _$syncDirtyTrackerHash() => r'840496a8a468b5c18efba449a2e230497e4d2c62';
+String _$syncDirtyTrackerHash() => r'4ecdd752590506917a0aaa667c4d02e85d7b2143';
 
 abstract class _$SyncDirtyTracker extends $Notifier<Set<String>> {
   Set<String> build();

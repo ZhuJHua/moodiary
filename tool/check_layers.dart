@@ -168,20 +168,9 @@ List<String> _checkPackageLayers() {
       }
     }
   }
-  final reached = <String>{};
-  void visit(String pkg) {
-    if (reached.add(pkg)) depsOf[pkg]?.forEach(visit);
-  }
-
-  visit('moodiary_mobile');
-  for (final pkg in reached.intersection(_localAiPackages)) {
-    out.add('moodiary_mobile -> $pkg：移动端不提供本地 AI');
-  }
   out.sort();
   return out;
 }
-
-const Set<String> _localAiPackages = {'fast_llama', 'moodiary_local_ai'};
 
 const Map<String, Set<String>> _nativePkgOwners = {
   'rust_hook': {

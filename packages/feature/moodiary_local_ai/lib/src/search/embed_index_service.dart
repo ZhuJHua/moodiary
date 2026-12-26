@@ -10,6 +10,7 @@ import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
+import 'package:moodiary_utils/moodiary_utils.dart';
 
 import '../models/inference.dart';
 import '../models/inference_request.dart';
@@ -57,9 +58,9 @@ class EmbedIndexService {
 
   Future<int>? _drain;
   bool _drainAgain = false;
-  bool _disposed = false;
+  final _indexing = InferenceRequest();
 
-  bool get enabled => !_disposed;
+  bool get enabled => !_indexing.cancelled;
 
   final progress = ValueNotifier<int?>(null);
 
@@ -89,9 +90,7 @@ class EmbedIndexService {
       await _db.hasVectorTable();
 
   Future<void> dispose() async {
-    if (_disposed) return;
-    _disposed = true;
-    await _engine.cancel();
+    _indexing.cancel();
     await _drain;
   }
 
@@ -293,13 +292,9 @@ class EmbedIndexService {
   static const int _maxHeaderChars = 150;
 
   static String formatHeader(int time, String? category, List<String> tags) {
-    final local = dbToTime(time).toLocal();
-    String two(int n) => n.toString().padLeft(2, '0');
-    final date =
-        '${local.year.toString().padLeft(4, '0')}-${two(local.month)}-${two(local.day)}';
     final categoryName = category?.trim() ?? '';
     final raw = [
-      date,
+      TimeFormat.isoDate(dbToTime(time)),
       if (categoryName.isNotEmpty) categoryName,
       if (tags.isNotEmpty) [for (final tag in tags) '#$tag'].join(' '),
     ].join(' · ');
@@ -355,7 +350,7 @@ class EmbedIndexService {
       final slice = targets.sublist(i, min(i + _embedBatch, targets.length));
       final values = await _engine.embedPassages([
         for (final chunk in slice) chunk.passage!,
-      ]);
+      ], request: _indexing);
       if (values.length != slice.length) {
         throw StateError('Invalid embedding count');
       }

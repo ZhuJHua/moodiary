@@ -3,6 +3,7 @@ use std::rc::Rc;
 use std::sync::{Mutex, PoisonError, mpsc};
 use std::thread;
 
+use llama_cpp_2::model::LlamaModel;
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
@@ -159,6 +160,27 @@ fn disposed() -> LlamaError {
     error(LlamaErrorKind::Disposed, "Model closed")
 }
 
+fn load_models(
+    path: &str,
+    draft_path: Option<&str>,
+    cancel: &Cancel,
+    progress: impl FnMut(f32) -> bool + 'static,
+) -> Result<(LlamaModel, Option<LlamaModel>)> {
+    let Some(draft_path) = draft_path else {
+        return Ok((session::load(path, cancel, progress)?, None));
+    };
+    session::check_files(draft_path)?;
+    let progress = Rc::new(RefCell::new(progress));
+    let target_progress = Rc::clone(&progress);
+    let model = session::load(path, cancel, move |v| {
+        (target_progress.borrow_mut())(v * 0.9)
+    })?;
+    let draft = session::load(draft_path, cancel, move |v| {
+        (progress.borrow_mut())(0.9 + v * 0.1)
+    })?;
+    Ok((model, Some(draft)))
+}
+
 fn serve(
     path: &str,
     draft_path: Option<&str>,
@@ -168,38 +190,12 @@ fn serve(
     ready: oneshot::Sender<Result<()>>,
     queue: &mpsc::Receiver<Job>,
 ) {
-    if let Some(dpath) = draft_path
-        && let Err(e) = session::check_files(dpath)
-    {
-        let _ = ready.send(Err(e));
-        return;
-    }
-    let progress = Rc::new(RefCell::new(progress));
-    let scale = if draft_path.is_some() { 0.9 } else { 1.0 };
-    let target_progress = Rc::clone(&progress);
-    let model = match session::load(path, cancel, move |v| {
-        (target_progress.borrow_mut())(v * scale)
-    }) {
-        Ok(model) => model,
+    let (model, draft) = match load_models(path, draft_path, cancel, progress) {
+        Ok(models) => models,
         Err(e) => {
             let _ = ready.send(Err(e));
             return;
         }
-    };
-    let draft = match draft_path {
-        Some(dpath) => {
-            match session::load(dpath, cancel, move |v| {
-                (progress.borrow_mut())(0.9 + v * 0.1)
-            }) {
-                Ok(draft) => Some(draft),
-                Err(e) => {
-                    drop(model);
-                    let _ = ready.send(Err(e));
-                    return;
-                }
-            }
-        }
-        None => None,
     };
     let failure = match Session::new(&model, draft.as_ref(), context_length, cancel) {
         Ok(mut session) => {

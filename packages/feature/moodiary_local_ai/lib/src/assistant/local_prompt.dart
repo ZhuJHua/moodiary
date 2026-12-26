@@ -221,7 +221,8 @@ String buildLocalTurnContext({
   final tagJson = _boundedJsonList(tags, maxItems: localTurnContextTagLimit);
   return [
     "(Context for this turn — not part of the user's message.)",
-    'Current local time: ${localTimeForModel(now)}.',
+    'Today: ${localDateForModel(now)}. Each user message starts with the local '
+        'time it was sent, added by the app.',
     '${factCount == null ? 'Semantic' : 'Saved facts: $factCount · semantic'} '
         'diary search: $search.',
     if (categoryJson != null) 'Categories: $categoryJson.',
@@ -256,11 +257,15 @@ String buildLocalTurnContext({
     if (turn.fromUser) {
       return .user(
         [
+          if (turn.sentAt case final time?)
+            '[${localTimeForModel(time.toLocal())}]',
           if (turn.imagePath != null) assistantImagePlaceholder,
           if (turn.citedDiaryId case final id?)
             'Read ${alias(id)} before answering.',
+          for (final file in turn.files) attachedFileForModel(file),
           if (turn.text.isNotEmpty) turn.text,
         ].join('\n\n'),
+        files: turn.files,
       );
     }
     final records = [

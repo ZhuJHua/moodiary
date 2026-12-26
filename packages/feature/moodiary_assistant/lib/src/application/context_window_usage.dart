@@ -7,11 +7,6 @@ import 'package:moodiary_assistant/src/data/assistant_defs.dart';
 import 'package:moodiary_assistant/src/data/assistant_tools.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
-const int kLocalToolsSystemTokens = 1350;
-const int kLocalNoMemoryToolsSystemTokens = 1150;
-const int kCloudToolsSystemTokens = 2100;
-const int kCloudNoMemoryToolsSystemTokens = 1750;
-const int kToolsOffSystemTokens = 250;
 const int kEstimatedImageTokens = 280;
 const int kCompactedSummaryWrapperTokens = 16;
 const int kTurnFramingTokens = 4;
@@ -42,26 +37,6 @@ int estimateTokens(String text) {
     }
   }
   return math.max(1, (asciiBytes / 4.0 + nonAsciiRunes / 1.6).ceil());
-}
-
-int estimateSystemAndToolsTokens({
-  required bool isOffline,
-  required bool toolsEnabled,
-  required bool memoryEnabled,
-  required String notes,
-}) {
-  final trimmed = notes.trim();
-  final notesTokens = trimmed.isEmpty ? 0 : estimateTokens(trimmed);
-  final base = !toolsEnabled
-      ? kToolsOffSystemTokens
-      : isOffline
-      ? (memoryEnabled
-            ? kLocalToolsSystemTokens
-            : kLocalNoMemoryToolsSystemTokens)
-      : (memoryEnabled
-            ? kCloudToolsSystemTokens
-            : kCloudNoMemoryToolsSystemTokens);
-  return base + notesTokens;
 }
 
 int estimateDraftTokens({
@@ -119,22 +94,25 @@ int estimateTurnTokens(
   return tokens > 0 ? tokens + kTurnFramingTokens : 0;
 }
 
+/// The turns the model still sees, and the summary that stands in for the rest.
+({String summary, List<AssistantTurn> turns}) activeTurnsOf(
+  Iterable<AssistantChatItem> items,
+  ChatSession? session,
+) {
+  final turns = items.whereType<AssistantTurn>().toList();
+  final summary = session?.compactedSummary ?? '';
+  final watermark = session?.compactedUpToMessageId;
+  final at = summary.isEmpty || watermark == null
+      ? -1
+      : turns.indexWhere((t) => t.id == watermark);
+  return at < 0
+      ? (summary: '', turns: turns)
+      : (summary: summary, turns: turns.sublist(at + 1));
+}
+
 ({String summary, List<AssistantTurn> activeTurns, int anchorIdx})
 _resolveActiveAnchor(Iterable<AssistantChatItem> items, ChatSession? session) {
-  final allTurns = items.whereType<AssistantTurn>().toList();
-  var summary = session?.compactedSummary ?? '';
-  final watermark = session?.compactedUpToMessageId;
-  final watermarkIdx = summary.isEmpty || watermark == null
-      ? -1
-      : allTurns.indexWhere((t) => t.id == watermark);
-  final List<AssistantTurn> activeTurns;
-  if (watermarkIdx < 0) {
-    summary = '';
-    activeTurns = allTurns;
-  } else {
-    activeTurns = allTurns.sublist(watermarkIdx + 1);
-  }
-
+  final (:summary, turns: activeTurns) = activeTurnsOf(items, session);
   final compactedAt = summary.isNotEmpty ? session?.compactedAt : null;
   var anchorIdx = -1;
   for (var i = activeTurns.length - 1; i >= 0; i--) {
@@ -162,9 +140,8 @@ int anchoredInputTokensOf(
 
 ContextWindowUsage computeContextWindowUsage({
   required int contextLimit,
-  required bool isOffline,
+  required int systemTokens,
   required bool toolsEnabled,
-  required bool memoryEnabled,
   required bool canSendImage,
   required String notes,
   required Iterable<AssistantChatItem> items,
@@ -175,12 +152,7 @@ ContextWindowUsage computeContextWindowUsage({
   String? pendingImageName,
 }) {
   final limit = contextLimit > 0 ? contextLimit : assistantDefaultContextBudget;
-  final estimatedSys = estimateSystemAndToolsTokens(
-    isOffline: isOffline,
-    toolsEnabled: toolsEnabled,
-    memoryEnabled: memoryEnabled,
-    notes: notes,
-  );
+  final estimatedSys = systemTokens + estimateTokens(notes.trim());
   final draftDeltaTokens = estimateDraftTokens(
     draftText: draftText,
     pendingFiles: pendingFiles,

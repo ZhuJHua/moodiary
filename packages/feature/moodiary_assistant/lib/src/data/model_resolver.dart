@@ -20,8 +20,6 @@ class ModelResolver {
     return provider.customModel(id) ??
         CustomLlmModel(
           id: id,
-          contextLimit: CustomLlmModel.defaultContextLimit,
-          outputLimit: CustomLlmModel.defaultOutputLimit,
           toolCall: provider.toolCall,
           reasoning: provider.reasoning,
           attachment: provider.attachment,

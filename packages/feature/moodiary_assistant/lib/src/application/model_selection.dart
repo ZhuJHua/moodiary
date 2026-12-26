@@ -70,10 +70,7 @@ class AssistantModelSelection {
     final pinned = session == null || session.providerId.isEmpty
         ? null
         : await backends.provider(session.providerId);
-    final lastId = MoodiaryKVs.assistantLastProviderId.get() ?? '';
-    final chosenId = lastId.isNotEmpty
-        ? lastId
-        : MoodiaryKVs.assistantActiveProviderId.get() ?? '';
+    final chosenId = chosenProviderId;
     final chosen = pinned != null || chosenId.isEmpty
         ? null
         : await backends.provider(chosenId);

@@ -9,41 +9,6 @@ part of 'storage_controller.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 
-@ProviderFor(storageLocalModelsSupported)
-final storageLocalModelsSupportedProvider =
-    StorageLocalModelsSupportedProvider._();
-
-final class StorageLocalModelsSupportedProvider
-    extends $FunctionalProvider<AsyncValue<bool>, bool, FutureOr<bool>>
-    with $FutureModifier<bool>, $FutureProvider<bool> {
-  StorageLocalModelsSupportedProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'storageLocalModelsSupportedProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$storageLocalModelsSupportedHash();
-
-  @$internal
-  @override
-  $FutureProviderElement<bool> $createElement($ProviderPointer pointer) =>
-      $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<bool> create(Ref ref) {
-    return storageLocalModelsSupported(ref);
-  }
-}
-
-String _$storageLocalModelsSupportedHash() =>
-    r'0413ff9e94bb4f492ce7605988ff135defb3ac6c';
-
 @ProviderFor(storageReport)
 final storageReportProvider = StorageReportProvider._();
 

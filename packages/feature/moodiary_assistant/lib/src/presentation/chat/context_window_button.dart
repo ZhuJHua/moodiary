@@ -149,7 +149,6 @@ class _ContextWindowButtonState extends State<ContextWindowButton> {
             ? colors.status(.warning).border
             : colors.accentBorderHover;
         final availableColor = colors.border;
-        final remaining = math.max(0, usage.limit - usage.used);
 
         return Column(
           mainAxisSize: .min,
@@ -228,7 +227,7 @@ class _ContextWindowButtonState extends State<ContextWindowButton> {
                           flex: usage.conversation,
                           child: ColoredBox(color: conversationColor),
                         ),
-                      if (remaining > 0) Spacer(flex: remaining),
+                      if (usage.available > 0) Spacer(flex: usage.available),
                     ],
                   ),
                 ),
