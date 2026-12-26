@@ -99,6 +99,35 @@ void main() {
       expect(turn.inputTokens, 12);
       expect(turn.outputTokens, 34);
     });
+
+    test('settled 丢弃未完成的工具草稿并保留已完成的工具调用', () {
+      const completed = AssistantToolCall(
+        callId: 'c1',
+        name: 'search_diaries',
+        argsJson: '{"query":"hike"}',
+        result: '{"entries":[]}',
+        done: true,
+      );
+      const draft = AssistantToolCall(
+        callId: 'c2',
+        name: 'create_diary',
+        argsJson: '',
+      );
+      final turn = AssistantTurn(
+        id: 'm2',
+        fromUser: false,
+        text: '先查一下',
+        createdAt: DateTime.utc(2026, 8, 17),
+        toolCalls: [completed, draft],
+        streaming: true,
+        thinkingActive: true,
+      ).settled;
+
+      expect(turn.streaming, isFalse);
+      expect(turn.thinkingActive, isFalse);
+      expect(turn.toolCalls, [completed]);
+      expect(turn.toRecord('s1').toolCalls, [completed]);
+    });
   });
 
   test('压缩提示卡的 id 由水位派生，重复合成幂等', () {

@@ -14,7 +14,8 @@ IKVStorage kvStorage(Ref ref) => KVStore.instance;
 @Riverpod(keepAlive: true)
 ISecureKVStorage secureKvStorage(Ref ref) => SecureKVStore.instance;
 
-T _listen<T>(Ref ref, ValueListenable<T> source) {
+/// Reads [source] and rebuilds the provider when it changes.
+T watchListenable<T>(Ref ref, ValueListenable<T> source) {
   void changed() => ref.invalidateSelf();
   source.addListener(changed);
   ref.onDispose(() => source.removeListener(changed));
@@ -35,9 +36,9 @@ T kvValueOr<T extends Object>(Ref ref, MoodiaryKVs<T> key, T fallback) =>
 T _watchKey<T extends Object>(Ref ref, MoodiaryKVs<T> key, T fallback) {
   final storage = ref.watch(kvStorageProvider);
   final notifier = storage.getNotifier<T>(key.name, fallback);
-  _listen(ref, notifier);
+  watchListenable(ref, notifier);
   return storage.get<T>(key.name) ?? fallback;
 }
 
 @Riverpod(keepAlive: true)
-bool appLockEnabled(Ref ref) => _listen(ref, AppLockPin.enabled);
+bool appLockEnabled(Ref ref) => watchListenable(ref, AppLockPin.enabled);

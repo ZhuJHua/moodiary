@@ -11,11 +11,12 @@ crate-type = ["cdylib", "staticlib"]
 flutter_rust_bridge = "=2.13.0"
 anyhow = "=1.0.104"
 bytes = "=1.12.1"
+sha2 = "=0.10.9"
 futures = { version = "=0.3.34", default-features = false, features = ["std", "async-await"] }
 serde_json = "=1.0.151"
 url = "=2.5.8"
 percent-encoding = "=2.3.2"
-tokio = { version = "=1.53.1", default-features = false, features = ["net", "fs", "io-util", "sync", "rt", "macros"] }
+tokio = { version = "=1.53.1", default-features = false, features = ["net", "fs", "io-util", "sync", "rt", "macros", "time"] }
 tokio-util = { version = "=0.7.19", default-features = false, features = ["io"] }
 hyper = { version = "=1.11.0", default-features = false, features = ["server", "http1"] }
 hyper-util = { version = "=0.1.20", default-features = false, features = ["tokio"] }

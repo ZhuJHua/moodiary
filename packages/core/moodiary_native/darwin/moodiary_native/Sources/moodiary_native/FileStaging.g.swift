@@ -80,6 +80,7 @@ class FileStagingPigeonCodec: FlutterStandardMessageCodec, @unchecked Sendable {
 
 /// Generated protocol from Pigeon that represents a handler of messages from Flutter.
 protocol FileStagingApi {
+  func prepareDownloadDirectory(path: String) throws -> Int64
   func replacementDirectory(destination: String) throws -> String
   /// Returns 'exists' on a name collision and null on success.
   func publishExport(staged: String, destination: String) throws -> String?
@@ -92,6 +93,21 @@ class FileStagingApiSetup {
   /// Sets up an instance of `FileStagingApi` to handle messages through the `binaryMessenger`.
   static func setUp(binaryMessenger: FlutterBinaryMessenger, api: FileStagingApi?, messageChannelSuffix: String = "") {
     let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let prepareDownloadDirectoryChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.FileStagingApi.prepareDownloadDirectory\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      prepareDownloadDirectoryChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let pathArg = args[0] as! String
+        do {
+          let result = try api.prepareDownloadDirectory(path: pathArg)
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      prepareDownloadDirectoryChannel.setMessageHandler(nil)
+    }
     let replacementDirectoryChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.FileStagingApi.replacementDirectory\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       replacementDirectoryChannel.setMessageHandler { message, reply in

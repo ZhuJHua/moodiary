@@ -113,6 +113,7 @@ WHERE t.deleted = 0 GROUP BY t.name ORDER BY uses DESC, last_used DESC, t.name
             ? tag.copyWith(lastModified: DateTime.timestamp())
             : tag;
         await _write(updated);
+        if (row != null) await _db.enqueueEmbed(tagIds: [updated.id]);
         changed = true;
         result.add(updated.id);
       }
@@ -143,11 +144,18 @@ WHERE t.deleted = 0 GROUP BY t.name ORDER BY uses DESC, last_used DESC, t.name
   );
 
   Future<int> _updateGroup(String name, TagsCompanion changes) async {
-    final count = await (_db.update(
-      _db.tags,
-    )..where((t) => t.name.equals(name) & t.deleted.equals(0))).write(changes);
-    if (count > 0) _events.add(const TagEvent());
-    return count;
+    final rows = await _db.transaction(() async {
+      final updated =
+          await (_db.update(_db.tags)
+                ..where((t) => t.name.equals(name) & t.deleted.equals(0)))
+              .writeReturning(changes);
+      if (updated.isNotEmpty) {
+        await _db.enqueueEmbed(tagIds: [for (final r in updated) r.id]);
+      }
+      return updated;
+    });
+    if (rows.isNotEmpty) _events.add(const TagEvent());
+    return rows.length;
   }
 
   Future<void> _write(Tag tag) => _db
@@ -162,7 +170,10 @@ WHERE t.deleted = 0 GROUP BY t.name ORDER BY uses DESC, last_used DESC, t.name
       );
 
   Future<void> insertATag(Tag tag, {bool fromSync = false}) async {
-    await _write(tag);
+    await _db.transaction(() async {
+      await _write(tag);
+      await _db.enqueueEmbed(tagIds: [tag.id]);
+    });
     _events.add(TagEvent(fromSync: fromSync));
   }
 }

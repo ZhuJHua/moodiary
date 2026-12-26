@@ -4,7 +4,6 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide checked;
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_migration/moodiary_migration.dart';
-import 'package:moodiary_ml/moodiary_ml.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../data/sync_data_providers.dart';
@@ -22,8 +21,6 @@ Stream<StorageReport> storageReport(Ref ref) async* {
     StorageScanInput(
       referencedMedia: used,
       heldMedia: MediaHolds.snapshot(),
-      liveModelFiles: liveModelFileNames(),
-      retiredModelStems: retiredModelStems,
       includeLegacyBackups: LegacyBackups().dbEngineMigrated,
     ),
   );
@@ -124,13 +121,7 @@ abstract class StorageSelectionState with _$StorageSelectionState {
   const StorageSelectionState._();
 
   const factory StorageSelectionState({
-    @Default({
-      StorageCleanupKind.retiredModel,
-      StorageCleanupKind.unusedModel,
-      StorageCleanupKind.partialDownload,
-      StorageCleanupKind.cache,
-    })
-    Set<StorageCleanupKind> checked,
+    @Default({StorageCleanupKind.cache}) Set<StorageCleanupKind> checked,
     @Default(false) bool cleaning,
   }) = _StorageSelectionState;
 
@@ -174,12 +165,6 @@ class StorageSelection extends _$StorageSelection {
           if (!allowed()) return 0;
           cleaned.add(item.kind);
           return switch (item.kind) {
-            .retiredModel ||
-            .unusedModel ||
-            .partialDownload => await _deleteFiles(
-              item.candidates!.files,
-              partialDownload: item.kind == .partialDownload,
-            ),
             .cache => await AppFiles.clearCache(
               filePaths: item.candidates!.files.map((f) => f.path).toSet(),
             ),
@@ -212,40 +197,6 @@ class StorageSelection extends _$StorageSelection {
   }
 }
 
-Future<int> _deleteFiles(
-  Iterable<StorageCandidate> files, {
-  bool partialDownload = false,
-  bool Function(StorageCandidate)? keep,
-}) async {
-  var freed = 0;
-  for (final file in files) {
-    try {
-      final target = File(file.path);
-      final stat = partialDownload ? target.statSync() : await target.stat();
-      if (stat.type != FileSystemEntityType.file) continue;
-      if (partialDownload &&
-          (EmbeddingModelManager.ownsPartialDownload(file.path) ||
-              (file.modified != null && stat.modified != file.modified) ||
-              DateTime.now().difference(stat.modified) <=
-                  AppFiles.partialDownloadGrace)) {
-        continue;
-      }
-      if (keep?.call(file) ?? false) continue;
-      // Check ownership and delete in one main-isolate turn, so no download or
-      // media hold can claim the file in between.
-      if (partialDownload || keep != null) {
-        target.deleteSync();
-        freed += stat.size;
-      } else if (await AppFiles.deleteFile(file.path)) {
-        freed += stat.size;
-      }
-    } on PathNotFoundException {
-      // A download or another cleaner already removed it.
-    }
-  }
-  return freed;
-}
-
 Future<int> _deleteUnusedMedia(
   DiaryRepository repository,
   List<StorageCandidate> files,
@@ -254,13 +205,26 @@ Future<int> _deleteUnusedMedia(
   final fresh = StorageScanInput(
     referencedMedia: await repository.collectReferencedMedia(),
   );
-  return _deleteFiles(
-    files,
-    keep: (file) =>
-        fresh.references(file) ||
-        MediaHolds.contains(
-          file.area.mediaType!,
-          File(file.path).uri.pathSegments.last,
-        ),
-  );
+  var freed = 0;
+  for (final file in files) {
+    try {
+      final target = File(file.path);
+      final stat = await target.stat();
+      if (stat.type != FileSystemEntityType.file) continue;
+      // Check ownership and delete in one main-isolate turn, so no media hold
+      // can claim the file in between.
+      if (fresh.references(file) ||
+          MediaHolds.contains(
+            file.area.mediaType!,
+            target.uri.pathSegments.last,
+          )) {
+        continue;
+      }
+      target.deleteSync();
+      freed += stat.size;
+    } on PathNotFoundException {
+      // Another cleaner already removed it.
+    }
+  }
+  return freed;
 }

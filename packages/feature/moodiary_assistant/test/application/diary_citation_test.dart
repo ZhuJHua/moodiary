@@ -2,14 +2,15 @@ import 'dart:convert';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/application/chat_items.dart';
 import 'package:moodiary_assistant/src/application/diary_citation.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
-import 'package:moodiary_assistant/src/data/assistant_tool_definitions.dart';
 import 'package:moodiary_assistant/src/data/assistant_tools.dart';
-import 'package:moodiary_assistant/src/data/memory_repository.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+
+import '../support.dart';
 
 AssistantToolCall _call(String name, String result, {bool done = true}) =>
     AssistantToolCall(
@@ -98,15 +99,7 @@ void main() {
       db = MoodiaryDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
       repo = DiaryRepository(db);
-      context = AssistantToolContext(
-        diaries: repo,
-        tags: TagRepository(db),
-        categories: CategoryRepository(db),
-        insights: MoodInsightsRepository(db),
-        memory: MemoryRepository(db),
-        semantic: null,
-        heifDecoder: null,
-      );
+      context = testToolContext(db);
       a = diary('搬家');
       b = diary('加班');
       hidden = diary('回收站里的', show: false);
@@ -231,11 +224,10 @@ void main() {
     });
 
     test('给模型的版本把标记换成读日记的指令', () {
-      final forModel = diaryCitationForModel(citeDiary('怎么样', 'd-1'));
+      final forModel = diaryCitationForModel('d-1', '怎么样');
       expect(forModel, contains('id=d-1'));
       expect(forModel, contains('get_diary'));
       expect(forModel, endsWith('怎么样'));
-      expect(diaryCitationForModel('普通消息'), '普通消息');
     });
   });
 }

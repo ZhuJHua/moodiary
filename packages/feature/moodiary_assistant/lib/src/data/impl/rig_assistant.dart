@@ -3,9 +3,11 @@ import 'dart:io';
 
 import 'package:fast_core/llm.dart' as rust;
 import 'package:meta/meta.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/data/assistant.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
 import 'package:moodiary_assistant/src/data/assistant_tools.dart';
+import 'package:moodiary_assistant/src/data/impl/cloud_prompt.dart';
 import 'package:moodiary_assistant/src/data/tool_call_data.dart';
 import 'package:moodiary_tools/moodiary_tools.dart';
 
@@ -14,7 +16,7 @@ const String _gateSkip = 'skip:';
 
 class RigAssistantService implements AssistantService {
   RigAssistantService(this._context);
-  final ToolContext _context;
+  final ToolContext Function() _context;
   @override
   Stream<AssistantStreamEvent> chat(AssistantChatRequest request) async* {
     if (request.apiKey.isEmpty) {
@@ -24,11 +26,12 @@ class RigAssistantService implements AssistantService {
     final tools = <rust.RigToolDef>[
       if (request.tools)
         for (final spec in AssistantToolRegistry.specsFor(request.allowedTools))
-          rust.RigToolDef(
-            name: spec.id,
-            description: spec.description,
-            parametersJson: jsonEncode(spec.jsonSchema),
-          ),
+          if (cloudTool(spec.definition) case final tool)
+            rust.RigToolDef(
+              name: spec.id,
+              description: tool.description,
+              parametersJson: jsonEncode(tool.schema),
+            ),
     ];
     final history = <rust.RigChatMessage>[];
     for (final m in request.history) {
@@ -106,8 +109,7 @@ class RigAssistantService implements AssistantService {
           AssistantStreamEvent.text(field0),
         rust.RigStreamEvent_ReasoningDelta(:final field0) =>
           AssistantStreamEvent.reasoning(field0),
-        rust.RigStreamEvent_ToolCall(:final field0) =>
-          AssistantStreamEvent.tool(field0),
+        rust.RigStreamEvent_ToolCall() => const AssistantStreamEvent.tool(),
         rust.RigStreamEvent_ToolStarted(
           :final callId,
           :final name,
@@ -120,34 +122,15 @@ class RigAssistantService implements AssistantService {
           ),
         rust.RigStreamEvent_ToolFinished(:final callId, :final result) =>
           AssistantStreamEvent.toolFinished(callId: callId, result: result),
-        rust.RigStreamEvent_Usage(
-          :final inputTokens,
-          :final outputTokens,
-          :final cachedInputTokens,
-          :final cacheWriteTokens,
-        ) =>
-          AssistantStreamEvent.usage(
-            inputTokens,
-            outputTokens,
-            cachedInputTokens: cachedInputTokens,
-            cacheWriteTokens: cacheWriteTokens,
-          ),
-        rust.RigStreamEvent_Turn(
-          :final turn,
-          :final finishReason,
-          :final inputTokens,
-          :final outputTokens,
-          :final cachedInputTokens,
-        ) =>
+        rust.RigStreamEvent_Usage(:final inputTokens, :final outputTokens) =>
+          AssistantStreamEvent.usage(inputTokens, outputTokens),
+        rust.RigStreamEvent_Turn(:final finishReason, :final inputTokens) =>
           AssistantStreamEvent.turn(
-            turn: turn,
             finishReason: finishReason,
             inputTokens: inputTokens,
-            outputTokens: outputTokens,
-            cachedInputTokens: cachedInputTokens,
           ),
-        rust.RigStreamEvent_TurnDiscarded(:final turn) =>
-          AssistantStreamEvent.turnDiscarded(turn),
+        rust.RigStreamEvent_TurnDiscarded() =>
+          const AssistantStreamEvent.turnDiscarded(),
       };
     }
   }
@@ -205,7 +188,7 @@ class RigAssistantService implements AssistantService {
         ? null
         : AssistantToolRegistry.byId(name);
     return dispatchAssistantTool(
-      context: _context,
+      context: _context(),
       spec: spec,
       toolName: name,
       argsJson: argsJson,

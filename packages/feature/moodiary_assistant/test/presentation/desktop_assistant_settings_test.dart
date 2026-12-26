@@ -1,16 +1,15 @@
 import 'package:drift/native.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/moodiary_assistant.dart';
+import 'package:moodiary_assistant/src/data/assistant_backends.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
 import 'package:moodiary_assistant/src/data/llm_preset_repository.dart';
 import 'package:moodiary_assistant/src/data/llm_provider_repository.dart';
-import 'package:moodiary_assistant/src/data/memory_repository.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
-import 'package:moodiary_ml/moodiary_ml.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -23,11 +22,6 @@ class _Presets extends Fake implements LlmPresetRepository {
   int get cachedAt => 0;
   @override
   Future<List<LlmProviderPreset>> load() async => const [];
-}
-
-class _Models extends Fake implements EmbeddingModelManager {
-  @override
-  EmbeddingModelSpec? get active => null;
 }
 
 void main() {
@@ -64,7 +58,6 @@ void main() {
           llmProviderRepositoryProvider.overrideWithValue(providers),
           llmPresetRepositoryProvider.overrideWithValue(_Presets()),
           memoryRepositoryProvider.overrideWithValue(memories),
-          embeddingModelManagerProvider.overrideWithValue(_Models()),
         ],
         child: TranslationProvider(
           child: MuiTestApp(
@@ -135,7 +128,7 @@ void main() {
     expect(find.text('Hello'), findsOneWidget);
   });
   testWidgets(
-    'provider hover sets default and row opens editable model choices',
+    'the select sets the default and a row opens editable model choices',
     (tester) async {
       await tester.runAsync(() => LocaleSettings.setLocale(AppLocale.en));
       addTearDown(() => LocaleSettings.setLocale(AppLocale.zh));
@@ -146,7 +139,10 @@ void main() {
             type: .openaiCompletions,
             baseUrl: '',
             defaultModel: 'first',
-            models: ['first', 'second'],
+            customModels: const [
+              CustomLlmModel(id: 'first'),
+              CustomLlmModel(id: 'second'),
+            ],
             sortOrder: i,
           ),
         );
@@ -154,21 +150,125 @@ void main() {
       await mount(tester);
       expect(find.text(l10n.assistant.providerCount(count: 2)), findsOneWidget);
       await tap(tester, l10n.assistant.modelProviderTitle);
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer();
-      addTearDown(mouse.removePointer);
-      await mouse.moveTo(tester.getCenter(find.text('Beta')));
+      await tap(tester, 'Alpha');
+      await tester.tap(find.text('Beta').last);
+      await tester.pumpAndSettle();
+      Future<LlmProvider?> active() async => defaultProviderOf(
+        await providers.getAllProviders(),
+        MoodiaryKVs.assistantActiveProviderId.get(),
+      );
+      expect((await active())?.name, 'Beta');
+      await tester.tap(find.text('Beta').last);
+      await tester.pumpAndSettle();
+      expect(find.text('first'), findsOneWidget);
+      expect(find.text('second'), findsOneWidget);
+      // Set 'second' as default via its row menu
+      final secondMenu = find.descendant(
+        of: find.ancestor(
+          of: find.text('second'),
+          matching: find.byType(MListTile),
+        ),
+        matching: find.byIcon(LucideIcons.ellipsisVertical),
+      );
+      await tester.ensureVisible(secondMenu);
+      await tester.pumpAndSettle();
+      await tester.tap(secondMenu);
       await tester.pumpAndSettle();
       await tap(tester, l10n.assistant.makeDefault);
-      expect((await providers.getActiveProvider())?.name, 'Beta');
-      await tap(tester, 'Beta');
-      await tap(tester, 'first');
-      await tap(tester, 'second');
       await tap(tester, l10n.common.save);
-      expect((await providers.getActiveProvider())?.defaultModel, 'second');
+      expect((await active())?.defaultModel, 'second');
       await tap(tester, l10n.assistant.modelProviderAdd);
       await tap(tester, l10n.common.custom);
       expect(find.text(l10n.assistant.modelProviderBaseUrl), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'desktop custom provider edit supports adding, editing, and deleting custom models',
+    (tester) async {
+      await tester.runAsync(() => LocaleSettings.setLocale(AppLocale.en));
+      addTearDown(() => LocaleSettings.setLocale(AppLocale.zh));
+      await mount(tester, path: AssistantProvidersRoute.path);
+      await tap(tester, l10n.assistant.modelProviderAdd);
+      await tap(tester, l10n.common.custom);
+
+      // Enter provider name
+      await tester.enterText(find.byType(EditableText).first, 'My Proxy');
+      await tester.pump();
+
+      // Add a custom model via CustomModelEditSheet
+      await tap(tester, l10n.assistant.customModelAdd);
+      final sheetFields = find.descendant(
+        of: find.byType(MSheetScaffold<CustomLlmModel>),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(sheetFields.first, 'deepseek-r1');
+      await tester.enterText(sheetFields.at(1), 'DeepSeek R1');
+      await tester.pump();
+
+      // Change Context Window to 200K and Max Output to 16K
+      await tap(tester, '128K');
+      await tap(tester, '200K');
+      await tap(tester, '8K');
+      await tap(tester, '16K');
+
+      // Enable Reasoning and Vision
+      await tap(tester, l10n.assistant.modelProviderBadgeReasoning);
+      await tap(tester, l10n.assistant.modelProviderBadgeVision);
+
+      // Save model sheet
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MSheetScaffold<CustomLlmModel>),
+          matching: find.text(l10n.common.save),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('DeepSeek R1'), findsOneWidget);
+      expect(find.text(l10n.assistant.modelProviderDefault), findsOneWidget);
+      expect(
+        find.text(
+          '200K / 16K · ${l10n.assistant.tool} · '
+          '${l10n.assistant.modelProviderBadgeReasoning} · '
+          '${l10n.assistant.modelProviderBadgeVision}',
+        ),
+        findsOneWidget,
+      );
+
+      // Tap row to edit and switch to a custom numeric context limit
+      await tap(tester, 'DeepSeek R1');
+      await tap(tester, '200K');
+      await tap(tester, l10n.common.custom);
+      final editFields = find.descendant(
+        of: find.byType(MSheetScaffold<CustomLlmModel>),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(editFields.at(2), '96000');
+      await tester.pump();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MSheetScaffold<CustomLlmModel>),
+          matching: find.text(l10n.common.save),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Save provider
+      await tap(tester, l10n.common.save);
+      final saved = (await providers.getAllProviders()).single;
+      expect(saved.name, 'My Proxy');
+      expect(saved.defaultModel, 'deepseek-r1');
+      expect(saved.customModels, [
+        const CustomLlmModel(
+          id: 'deepseek-r1',
+          name: 'DeepSeek R1',
+          contextLimit: 96000,
+          outputLimit: 16384,
+          toolCall: true,
+          reasoning: true,
+          attachment: true,
+        ),
+      ]);
     },
   );
   testWidgets('weather key stays masked and can be cleared', (tester) async {
@@ -185,4 +285,28 @@ void main() {
     await tap(tester, l10n.common.save);
     expect(await MoodiarySecureKVs.qweatherKey.get(), isNull);
   });
+  testWidgets(
+    'sole cloud provider can be selected as default when activeId points to absent local provider',
+    (tester) async {
+      final sole = LlmProvider.create(
+        name: 'SoleCloud',
+        type: .openaiCompletions,
+        baseUrl: '',
+        defaultModel: 'first',
+        customModels: const [CustomLlmModel(id: 'first')],
+        sortOrder: 0,
+      );
+      await providers.upsertProvider(sole);
+      await providers.setKey(sole.id, 'key');
+      setAssistantDefault(localProviderId);
+      await mount(tester, path: AssistantProvidersRoute.path);
+
+      expect(find.text(l10n.assistant.defaultProvider), findsOneWidget);
+      await tester.tap(find.byType(MSelect<LlmProvider>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SoleCloud').last);
+      await tester.pumpAndSettle();
+      expect(MoodiaryKVs.assistantActiveProviderId.get(), sole.id);
+    },
+  );
 }

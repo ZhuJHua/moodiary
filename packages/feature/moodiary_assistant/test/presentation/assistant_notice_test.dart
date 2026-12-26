@@ -2,11 +2,14 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_assistant/src/presentation/chat/assistant_notice.dart';
+import 'package:moodiary_assistant/src/presentation/chat/conversation_messages.dart';
 import 'package:moodiary_assistant/src/presentation/chat/diary_citations.dart';
 import 'package:moodiary_assistant/src/presentation/widget/assistant_tool_ui.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_models/moodiary_models.dart';
+import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
 int _detailInits = 0;
@@ -187,6 +190,128 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(SingleChildScrollView), findsNothing);
     });
+  });
+
+  group('AssistantBubble streaming spinner', () {
+    Widget streamingBubble({
+      String text = '',
+      String reasoning = '',
+      bool thinkingActive = false,
+      ({bool loading, int percent})? preparing,
+      required List<AssistantToolCall> toolCalls,
+      String? awaitingCallId,
+    }) => host(
+      AssistantBubble(
+        text: text,
+        reasoning: reasoning,
+        thinkingMillis: reasoning.isEmpty ? 0 : 1200,
+        thinkingActive: thinkingActive,
+        preparing: preparing,
+        inputTokens: 0,
+        outputTokens: 0,
+        toolCalls: toolCalls,
+        diaryCitations: const [],
+        streaming: true,
+        showUsage: false,
+        awaitingCallId: awaitingCallId,
+      ),
+    );
+
+    testWidgets(
+      'renders a single spinner from the tool notice while a tool call is active',
+      (tester) async {
+        await tester.pumpWidget(
+          streamingBubble(
+            toolCalls: const [
+              AssistantToolCall(
+                callId: 'c1',
+                name: 'search_diaries',
+                done: false,
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(MSpinner), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AssistantNotice),
+            matching: find.byType(MSpinner),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'renders no spinner when the unfinished tool call is awaiting confirmation',
+      (tester) async {
+        await tester.pumpWidget(
+          streamingBubble(
+            toolCalls: const [
+              AssistantToolCall(
+                callId: 'c1',
+                name: 'create_diary',
+                done: false,
+              ),
+            ],
+            awaitingCallId: 'c1',
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(MSpinner), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'renders one fallback spinner after thinking or tool calls finish before reply text arrives',
+      (tester) async {
+        await tester.pumpWidget(
+          streamingBubble(
+            reasoning: 'Done thinking',
+            thinkingActive: false,
+            toolCalls: const [
+              AssistantToolCall(
+                callId: 'c1',
+                name: 'search_diaries',
+                result: '0 matches',
+                done: true,
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(MSpinner), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AssistantNotice),
+            matching: find.byType(MSpinner),
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'renders preparing indicator during later tool rounds even when preamble text exists',
+      (tester) async {
+        await tester.pumpWidget(
+          streamingBubble(
+            text: 'Checking your entries…',
+            preparing: (loading: false, percent: 45),
+            toolCalls: const [],
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('Checking your entries…'), findsOneWidget);
+        expect(find.text('正在准备 45%'), findsOneWidget);
+        expect(find.byType(MSpinner), findsOneWidget);
+      },
+    );
   });
 }
 

@@ -2,6 +2,9 @@ use std::sync::OnceLock;
 
 use anyhow::Result;
 
+// Some servers, such as ModelScope's CDN, answer 403 without a user agent.
+const USER_AGENT: &str = "Moodiary";
+
 fn ensure_provider() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
@@ -24,7 +27,7 @@ pub fn shared() -> Result<reqwest::Client> {
 
 pub fn builder() -> Result<reqwest::ClientBuilder> {
     ensure_provider();
-    let builder = reqwest::Client::builder();
+    let builder = reqwest::Client::builder().user_agent(USER_AGENT);
     if cfg!(target_os = "android") {
         Ok(builder.use_preconfigured_tls(android_tls_config()?.clone()))
     } else {

@@ -2,9 +2,9 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 
 import 'assistant_provider_type.dart';
+import 'custom_llm_model.dart';
 
 part 'llm_provider.freezed.dart';
-part 'llm_provider.g.dart';
 
 @freezed
 abstract class LlmProvider with _$LlmProvider {
@@ -27,6 +27,8 @@ abstract class LlmProvider with _$LlmProvider {
 
     @Default(<String>[]) List<String> models,
 
+    @Default(<CustomLlmModel>[]) List<CustomLlmModel> customModels,
+
     @Default(false) bool toolCall,
 
     @Default(false) bool reasoning,
@@ -44,10 +46,14 @@ abstract class LlmProvider with _$LlmProvider {
     required int sortOrder,
     String presetId = '',
     List<String> models = const [],
+    List<CustomLlmModel> customModels = const [],
     bool toolCall = false,
     bool reasoning = false,
     bool attachment = false,
   }) {
+    final effectiveModels = presetId.isEmpty && customModels.isNotEmpty
+        ? [for (final m in customModels) m.id]
+        : models;
     return LlmProvider(
       id: uuidV7(),
       name: name,
@@ -57,17 +63,22 @@ abstract class LlmProvider with _$LlmProvider {
       createdAt: .timestamp(),
       sortOrder: sortOrder,
       presetId: presetId,
-      models: models,
+      models: effectiveModels,
+      customModels: customModels,
       toolCall: toolCall,
       reasoning: reasoning,
       attachment: attachment,
     );
   }
 
-  factory LlmProvider.fromJson(Map<String, dynamic> json) =>
-      _$LlmProviderFromJson(json);
-
   bool get isPreset => presetId.isNotEmpty;
 
   AssistantProviderType get protocol => .fromId(type);
+
+  CustomLlmModel? customModel(String id) {
+    for (final m in customModels) {
+      if (m.id == id) return m;
+    }
+    return null;
+  }
 }

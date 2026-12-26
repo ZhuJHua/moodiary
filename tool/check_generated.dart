@@ -4,9 +4,9 @@ const _frbPkgDirs = [
   'packages/foundation/fast_crypto',
   'packages/foundation/fast_image',
   'packages/foundation/fast_press',
-  'packages/foundation/fast_tokenizer',
   'packages/foundation/fast_zip',
   'packages/foundation/fast_core',
+  'packages/foundation/fast_llama',
 ];
 
 void main() {

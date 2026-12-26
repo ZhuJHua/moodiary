@@ -3,7 +3,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter/services.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
+import 'package:moodiary_assistant/src/application/attached_file.dart';
 import 'package:moodiary_assistant/src/application/chat_items.dart';
+import 'package:moodiary_assistant/src/application/context_window_usage.dart';
 import 'package:moodiary_assistant/src/application/conversation_controller.dart';
 import 'package:moodiary_assistant/src/application/diary_citation.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
@@ -25,9 +28,10 @@ const double composerPadding = 8;
 const double _kTurnGap = 20;
 
 class _SelectableReply extends StatefulWidget {
-  const _SelectableReply(this.text);
+  const _SelectableReply(this.text, this.images);
 
   final String text;
+  final bool images;
 
   @override
   State<_SelectableReply> createState() => _SelectableReplyState();
@@ -48,6 +52,7 @@ class _SelectableReplyState extends State<_SelectableReply> {
       delegate: _delegate,
       child: AssistantMarkdown(
         widget.text,
+        images: widget.images,
         style: context.theme.typography.bodyMedium.text,
       ),
     ),
@@ -163,13 +168,15 @@ class _ConversationMessagesState extends State<ConversationMessages> {
       AssistantTurn() => _buildTurn(item),
       AssistantCompactionNotice() => _CompactionNoticeChip(
         summary: _conversation.session?.compactedSummary ?? '',
-        onRestore: _conversation.restoreFullHistory,
+        onRestore: _conversation.canMutate
+            ? _conversation.restoreFullHistory
+            : null,
       ),
       AssistantModelSwitchNotice(:final model, :final providerId) =>
         _ModelSwitchChip(
           model: switch (_conversation.selection.providers[providerId]) {
             final p? =>
-              '${p.name} · ${_conversation.selection.resolver.resolve(p, model).preset?.name ?? model}',
+              '${p.name} · ${_conversation.selection.modelName(p, model)}',
             null => model,
           },
         ),
@@ -187,7 +194,7 @@ class _ConversationMessagesState extends State<ConversationMessages> {
     }
     return _composeTurn(
       turn,
-      live: !_conversation.sending && isLast,
+      live: !_conversation.sending && !_conversation.sessionBlocked && isLast,
       last: isLast,
     );
   }
@@ -198,17 +205,22 @@ class _ConversationMessagesState extends State<ConversationMessages> {
     required bool last,
   }) {
     if (turn.fromUser) {
-      final (:diaryId, :text) = splitDiaryCitation(turn.text);
+      final (:diaryId, :files, :text) = unpackUserTurn(turn.text);
       return _UserBubble(
         text: text == continueTurnMarker
             ? context.l10n.assistant.continueTurn
             : text,
+        files: files,
         imageName: turn.imageName,
         citedDiaryId: diaryId,
         onRetry: live ? _conversation.regenerate : null,
       );
     }
     return AssistantBubble(
+      images:
+          _conversation.selection.backends.of(turn.providerId)?.traits.images ??
+          false,
+      preparing: turn.preparing,
       text: turn.text,
       reasoning: turn.reasoning,
       thinkingMillis: turn.thinkingMillis,
@@ -272,7 +284,7 @@ class _ModelSwitchChip extends StatelessWidget {
 
 class _CompactionNoticeChip extends StatelessWidget {
   final String summary;
-  final VoidCallback onRestore;
+  final VoidCallback? onRestore;
 
   const _CompactionNoticeChip({required this.summary, required this.onRestore});
 
@@ -295,15 +307,16 @@ class _CompactionNoticeChip extends StatelessWidget {
           icon: LucideIcons.chevronsUpDown,
           actions: [
             MAction(label: l10n.common.cancel, role: .cancel),
-            MAction(
-              label: l10n.assistant.compactionRestore,
-              role: .confirm,
-              isPrimary: true,
-              onPressed: () {
-                Navigator.of(sheetContext).pop();
-                onRestore();
-              },
-            ),
+            if (onRestore case final restore?)
+              MAction(
+                label: l10n.assistant.compactionRestore,
+                role: .confirm,
+                isPrimary: true,
+                onPressed: () {
+                  Navigator.of(sheetContext).pop();
+                  restore();
+                },
+              ),
           ],
           child: Column(
             mainAxisSize: .min,
@@ -326,6 +339,15 @@ class _CompactionNoticeChip extends StatelessWidget {
   }
 }
 
+String assistantGreeting(Translations l10n, [DateTime? now]) {
+  final hour = (now ?? DateTime.now()).hour;
+  return hour < 5 || hour >= 18
+      ? l10n.assistant.emptyGreetingEvening
+      : hour < 11
+      ? l10n.assistant.emptyGreetingMorning
+      : l10n.assistant.emptyGreetingAfternoon;
+}
+
 class _EmptyConversation extends StatelessWidget {
   final double bottomInset;
 
@@ -334,12 +356,6 @@ class _EmptyConversation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final hour = DateTime.now().hour;
-    final greeting = hour < 5 || hour >= 18
-        ? l10n.assistant.emptyGreetingEvening
-        : hour < 11
-        ? l10n.assistant.emptyGreetingMorning
-        : l10n.assistant.emptyGreetingAfternoon;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset),
       child: Center(
@@ -347,7 +363,7 @@ class _EmptyConversation extends StatelessWidget {
           mainAxisSize: .min,
           children: [
             Text(
-              greeting,
+              assistantGreeting(l10n),
               style: context.theme.typography.titleLarge.emphasized.text,
             ),
             const SizedBox(height: 6),
@@ -381,6 +397,117 @@ class _ScrollToBottomButton extends StatelessWidget {
   }
 }
 
+class _FileAttachmentChip extends StatelessWidget {
+  const _FileAttachmentChip({
+    super.key,
+    required this.name,
+    required this.maxWidth,
+    this.borderRadius,
+    this.onRemove,
+  });
+
+  final String name;
+  final double maxWidth;
+  final BorderRadius? borderRadius;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final colors = theme.colors;
+    final pointer = theme.density.mode == .pointer;
+    final height = pointer || onRemove == null ? 32.0 : 36.0;
+    final removeSize = pointer ? 24.0 : 30.0;
+    return Container(
+      constraints: BoxConstraints(maxWidth: maxWidth, minHeight: height),
+      padding: onRemove == null
+          ? const .symmetric(horizontal: 10, vertical: 6)
+          : const .fromLTRB(10, 3, 4, 3),
+      decoration: MuiShape.decoration(
+        color: colors.fill,
+        borderRadius:
+            borderRadius ?? BorderRadius.circular(MuiRadius.forHeight(height)),
+      ),
+      child: Row(
+        mainAxisSize: .min,
+        spacing: 6,
+        children: [
+          FileTypeIcon(
+            attachedFileExtension(name),
+            size: 18,
+            color: colors.textMuted,
+          ),
+          Flexible(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: .ellipsis,
+              style: theme.typography.labelMedium.text,
+            ),
+          ),
+          if (onRemove case final remove?)
+            MTooltip(
+              message: context.l10n.common.delete,
+              child: MInkWell(
+                borderRadius: BorderRadius.circular(
+                  MuiRadius.forHeight(removeSize),
+                ),
+                backgroundColor: MColors.transparent,
+                hoverColor: colors.fillHover,
+                pressedColor: colors.fillPressed,
+                onTap: remove,
+                child: SizedBox.square(
+                  dimension: removeSize,
+                  child: Icon(LucideIcons.x, size: 14, color: colors.textMuted),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class ComposerFileAttachments extends StatelessWidget {
+  final List<AttachedTextFile> files;
+  final ValueChanged<int> onRemoveAt;
+
+  const ComposerFileAttachments({
+    super.key,
+    required this.files,
+    required this.onRemoveAt,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (files.isEmpty) return const SizedBox.shrink();
+    final theme = context.theme;
+    final pointer = theme.density.mode == .pointer;
+    final outer = MuiRadius.of(context) ?? theme.containerBorderRadius(.modal);
+    final concentric = MuiRadius.inside(outer, composerPadding);
+    final chipRadius = BorderRadius.circular(
+      math.min(MuiRadius.forHeight(pointer ? 32 : 36), concentric.topLeft.x),
+    );
+    final chips = [
+      for (final (index, file) in files.indexed)
+        _FileAttachmentChip(
+          key: ValueKey('composer-file-$index-${file.name}'),
+          name: file.name,
+          maxWidth: 220,
+          borderRadius: chipRadius,
+          onRemove: () => onRemoveAt(index),
+        ),
+    ];
+    if (!pointer) {
+      return SingleChildScrollView(
+        scrollDirection: .horizontal,
+        child: Row(spacing: 6, children: chips),
+      );
+    }
+    return Wrap(spacing: 6, runSpacing: 6, children: chips);
+  }
+}
+
 class ComposerImagePreview extends StatelessWidget {
   final String imageName;
   final VoidCallback onRemove;
@@ -395,9 +522,11 @@ class ComposerImagePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final scheme = theme.colors;
+    final pointer = theme.density.mode == .pointer;
     final outer = MuiRadius.of(context) ?? theme.containerBorderRadius(.modal);
     final concentric = MuiRadius.inside(outer, composerPadding);
-    final size = theme.density.mode == .pointer ? 56.0 : 72.0;
+    final size = pointer ? 56.0 : 72.0;
+    final removeSize = pointer ? 22.0 : 28.0;
     final previewRadius = BorderRadius.circular(
       math.min(theme.radii.sm, concentric.topLeft.x),
     );
@@ -419,27 +548,28 @@ class ComposerImagePreview extends StatelessWidget {
               ),
             ),
             Positioned(
-              top: -6,
-              right: -6,
+              top: pointer ? -6 : -8,
+              right: pointer ? -6 : -8,
               child: MTooltip(
                 message: context.l10n.common.delete,
                 child: MInkWell(
                   shape: const CircleBorder(),
+                  backgroundColor: scheme.fillSubtle,
+                  hoverColor: scheme.fillHover,
+                  pressedColor: scheme.fillPressed,
                   onTap: onRemove,
-                  child: Container(
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: scheme.fillSubtle,
                       shape: .circle,
-                      border: .all(
-                        color: context.theme.colors.raised,
-                        width: 2,
-                      ),
+                      border: .all(color: scheme.raised, width: 2),
                     ),
-                    padding: const .all(2),
-                    child: Icon(
-                      LucideIcons.x,
-                      size: 15,
-                      color: scheme.textMuted,
+                    child: SizedBox.square(
+                      dimension: removeSize,
+                      child: Icon(
+                        LucideIcons.x,
+                        size: 14,
+                        color: scheme.textMuted,
+                      ),
                     ),
                   ),
                 ),
@@ -473,12 +603,14 @@ Widget _brokenImage(MuiColors scheme, double size) => Container(
 
 class _UserBubble extends StatelessWidget {
   final String text;
+  final List<AttachedTextFile> files;
   final String imageName;
   final String? citedDiaryId;
   final VoidCallback? onRetry;
 
   const _UserBubble({
     required this.text,
+    this.files = const [],
     this.imageName = '',
     this.citedDiaryId,
     this.onRetry,
@@ -489,6 +621,7 @@ class _UserBubble extends StatelessWidget {
     final scheme = context.theme.colors;
     final desktop = context.theme.density.mode == .pointer;
     final maxWidth = desktop ? 600.0 : MediaQuery.sizeOf(context).width * 0.82;
+    final hasFiles = files.isNotEmpty;
     final hasImage = imageName.isNotEmpty;
     final hasText = text.isNotEmpty;
 
@@ -501,6 +634,26 @@ class _UserBubble extends StatelessWidget {
             minWidth: 180,
           ),
           child: DiaryCitations(ids: [cited]),
+        ),
+      );
+      if (hasFiles || hasImage || hasText) parts.add(const SizedBox(height: 6));
+    }
+    if (hasFiles) {
+      parts.add(
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: Wrap(
+            alignment: .end,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final file in files)
+                _FileAttachmentChip(
+                  name: file.name,
+                  maxWidth: math.min(240, maxWidth),
+                ),
+            ],
+          ),
         ),
       );
       if (hasImage || hasText) parts.add(const SizedBox(height: 6));
@@ -600,12 +753,6 @@ class _UserBubble extends StatelessWidget {
   }
 }
 
-String _compactTokens(int n) {
-  if (n < 1000) return '$n';
-  if (n < 1000000) return '${(n / 1000).toStringAsFixed(1)}K';
-  return '${(n / 1000000).toStringAsFixed(1)}M';
-}
-
 String _durationText(int millis) {
   final secs = millis / 1000;
   if (secs >= 10) return secs.toStringAsFixed(0);
@@ -623,6 +770,8 @@ String _reasoningPeek(String reasoning, {required bool tail}) {
 }
 
 class AssistantBubble extends StatelessWidget {
+  final bool images;
+  final ({bool loading, int percent})? preparing;
   final String text;
   final String reasoning;
   final int thinkingMillis;
@@ -640,6 +789,8 @@ class AssistantBubble extends StatelessWidget {
   final VoidCallback? onContinue;
 
   const AssistantBubble({
+    this.images = true,
+    this.preparing,
     super.key,
     required this.text,
     required this.reasoning,
@@ -713,18 +864,16 @@ class AssistantBubble extends StatelessWidget {
     final scheme = context.theme.colors;
     final l10n = context.l10n;
 
-    final hasText = text.isNotEmpty;
+    final hasText = text.trim().isNotEmpty;
     final showThinking = thinkingActive || reasoning.isNotEmpty;
-
-    Widget? bubble;
-    if (hasText) {
-      bubble = _SelectableReply(text);
-    } else if (!showThinking) {
-      bubble = const Padding(
-        padding: .symmetric(vertical: 4),
-        child: MSpinner(size: MSpinner.sm),
-      );
-    }
+    final hasActiveTool = toolCalls.any((c) => !c.done);
+    final showPreparing = preparing != null && streaming;
+    final showSpinner =
+        streaming &&
+        !thinkingActive &&
+        !hasActiveTool &&
+        !showPreparing &&
+        !hasText;
 
     final stacked = <Widget>[
       if (showThinking)
@@ -743,11 +892,35 @@ class AssistantBubble extends StatelessWidget {
               ? null
               : (context) => AssistantMarkdown(
                   reasoning,
+                  images: images,
                   style: context.theme.typography.bodySmall.textMuted,
                 ),
         ),
       ..._toolRows(context, l10n),
-      ?bubble,
+      if (hasText) _SelectableReply(text, images),
+      if (showPreparing)
+        Padding(
+          padding: EdgeInsets.only(top: hasText ? 6 : 0),
+          child: Row(
+            spacing: 8,
+            children: [
+              const MSpinner(size: MSpinner.sm),
+              Text(
+                preparing!.loading
+                    ? l10n.assistant.localLoading(percent: preparing!.percent)
+                    : l10n.assistant.localPreparing(
+                        percent: preparing!.percent,
+                      ),
+                style: context.theme.typography.bodySmall.textMuted,
+              ),
+            ],
+          ),
+        ),
+      if (showSpinner)
+        const Padding(
+          padding: .symmetric(vertical: 4),
+          child: MSpinner(size: MSpinner.sm),
+        ),
     ];
 
     if (!hasText || streaming) {
@@ -812,7 +985,7 @@ class AssistantBubble extends StatelessWidget {
                           color: scheme.textMuted,
                         ),
                         const SizedBox(width: 2),
-                        Text(_compactTokens(inputTokens)),
+                        Text(formatContextTokens(inputTokens)),
                         const SizedBox(width: 8),
                         Icon(
                           LucideIcons.arrowDown,
@@ -820,7 +993,7 @@ class AssistantBubble extends StatelessWidget {
                           color: scheme.textMuted,
                         ),
                         const SizedBox(width: 2),
-                        Text(_compactTokens(outputTokens)),
+                        Text(formatContextTokens(outputTokens)),
                       ],
                     ),
                   ),

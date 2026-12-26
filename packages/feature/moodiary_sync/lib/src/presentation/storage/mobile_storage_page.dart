@@ -144,7 +144,7 @@ class _Overview extends StatelessWidget {
                       ? context.l10n.storage.scanning(
                           area: storageAreaName(
                             context,
-                            current < 0 ? 4 : current,
+                            current < 0 ? 3 : current,
                           ),
                         )
                       : state.hasError
@@ -211,10 +211,9 @@ class _Category extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final route = switch (index) {
-      0 => const ServicesRoute(),
-      1 => const MediaRoute(),
-      5 => const FontRoute(),
-      6 => const MediaRoute(type: 'file'),
+      0 => const MediaRoute(),
+      4 => const FontRoute(),
+      5 => const MediaRoute(type: 'file'),
       _ => null,
     };
     final size = Column(
@@ -241,14 +240,7 @@ class _Category extends ConsumerWidget {
               if (!context.mounted) return;
               ref.invalidate(storageReportProvider);
             },
-      leading: Container(
-        width: 10,
-        height: 10,
-        decoration: MuiShape.decoration(
-          color: StoragePalette.of(context)[index],
-          borderRadius: .circular(context.theme.radii.sm),
-        ),
-      ),
+      leading: StorageSwatch(color: StoragePalette.of(context)[index]),
       title: storageAreaName(context, index),
       trailing: route == null
           ? size

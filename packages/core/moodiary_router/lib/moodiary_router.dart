@@ -374,6 +374,12 @@ class AssistantConversationRoute extends MoodiaryRouteBase {
   };
 }
 
+class LocalModelsRoute extends MoodiaryRouteBase {
+  static const String path = '/setting/assistant/local_models';
+
+  const LocalModelsRoute() : super(path);
+}
+
 class AssistantProvidersRoute extends MoodiaryRouteBase {
   static const String path = '/setting/assistant/providers';
 

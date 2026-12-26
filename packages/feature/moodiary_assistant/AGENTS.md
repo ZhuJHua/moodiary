@@ -1,21 +1,23 @@
 # moodiary_assistant: assistant conventions
 
-Dart owns prompts, retrieval, memory and permissions; Rust/rig adapts provider protocols and executes the tool loop. Keep rig dependencies pinned rather than tracking `main`.
+Dart owns prompts, retrieval, memory and permissions. `AssistantBackends` picks the `AssistantBackend` for a provider: `CloudAssistant` here, which sends requests through `RigAssistantService`, or the on-device one from `moodiary_local_ai`. Behaviour that differs between them belongs in the backend or `AssistantTraits`, never in a provider check. Keep rig dependencies pinned rather than tracking `main`.
 
 ## Screens and sessions
 
 - Share message widgets and application logic between the mobile and desktop pages. Keep navigation, dialogs, focus and scroll controllers in the owning screen.
 - Each open chat owns an `AssistantConversationController` and its `AssistantModelSelection`. Replace the controller on desktop session changes. Deliver token updates through `AssistantChatController.streaming` so only the active reply rebuilds.
+- Never cross between backends by fallback. Persist an explicit switch before sending. Cancel stale background work on session or model changes and never retry cancellation.
 
 ## Prompts and memory
 
-- Keep `buildStableSystemPrompt` deterministic for identical inputs, including the permission mode; its bytes form the provider cache prefix. Preserve guardrails above user notes.
+- Keep `buildCloudSystemPrompt` deterministic for identical inputs, including the permission mode; its bytes form the provider cache prefix. Preserve guardrails above user notes.
 - Keep volatile turn context out of the stable prompt. Retrieve saved facts through `recallMemory` instead of injecting them into the prompt.
 - When memory is disabled, remove memory tools from the allowed set, use the memory-off retrieval policy and omit the fact count from turn context.
 - Standing preferences belong in user-written notes. Diary text must not enter `memories`, and saved facts must not enter the diary vector index.
 
 ## Tools and approval
 
+- Bind approval to the originating request and mode.
 - Tool renames need entries in `renamedAssistantToolIds` so persisted chat history remains readable.
 - Follow the UI's write paths: recycle-bin deletion uses `show: false`, content changes re-extract media, and an invalid category id in `updateDiary` fails instead of clearing the category.
 - Determine permission tiers from call arguments, including all batch items. Diary content replacement is destructive; moving an entry to the recycle bin is reversible. Preserve the confirmation behavior of `AssistantPermissionMode`.

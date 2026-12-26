@@ -24,7 +24,6 @@ dependencies:
   moodiary_native: 0.0.1
   moodiary_platform: 0.0.1
   moodiary_router: 0.0.1
-  moodiary_semantic: 0.0.1
   moodiary_startup: 0.0.1
   moodiary_storage: 0.0.1
   moodiary_tools: 0.0.1

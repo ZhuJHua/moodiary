@@ -114,7 +114,6 @@ void main() {
   for (final (kind, loading, busy, subtitle)
       in <(StorageCleanupKind, bool, bool, String)>[
         (.unusedMedia, false, false, '1.00 KB · 1 张照片 · 删除后无法恢复'),
-        (.retiredModel, false, false, '1.00 KB · 已不再使用'),
         (.cache, false, true, '同步中'),
         (.unusedMedia, false, true, '同步中'),
       ]) {
@@ -123,13 +122,7 @@ void main() {
       final tile = tester
           .widgetList<MListTile>(_checkboxTiles())
           .singleWhere(
-            (tile) =>
-                tile.title ==
-                (kind == .cache
-                    ? '缓存'
-                    : kind == .retiredModel
-                    ? '旧版心情建议模型'
-                    : '未使用的媒体'),
+            (tile) => tile.title == (kind == .cache ? '缓存' : '未使用的媒体'),
           );
       expect(tile.subtitle, subtitle);
       expect(tile.onChanged == null, loading || busy);
@@ -150,18 +143,17 @@ void main() {
             find.descendant(of: group, matching: find.byType(MListTile)),
           )
           .toList();
-      expect(tiles, hasLength(7));
+      expect(tiles, hasLength(6));
       expect(tiles.where((tile) => tile.onTap != null).map((t) => t.title), [
-        'AI 模型',
         '媒体',
         '字体',
         '文件',
       ]);
       // The reclaimable size sits under the total, not in the subtitle.
-      expect(tiles[2].title, '缓存');
+      expect(tiles[1].title, '缓存');
       expect(
         find.descendant(
-          of: find.byWidget(tiles[2]),
+          of: find.byWidget(tiles[1]),
           matching: find.text('可清理 1.00 KB'),
         ),
         findsOneWidget,
@@ -172,12 +164,11 @@ void main() {
           of: group,
           matching: find.byIcon(LucideIcons.chevronRight),
         ),
-        findsNWidgets(4),
+        findsNWidgets(3),
       );
-      // 7 kinds + overview = 8 rows, 7 dividers.
       expect(
         find.descendant(of: group, matching: find.byType(MListDivider)),
-        findsNWidgets(7),
+        findsNWidgets(6),
       );
       for (final tile in tiles.where((tile) => tile.onTap == null)) {
         expect(tile.trailing, isNot(isA<Row>()));
@@ -288,10 +279,8 @@ void main() {
       var fail = true;
       await show(
         tester,
-        kind: .partialDownload,
-        reports: () => fail
-            ? Stream.error(StateError('failed'))
-            : Stream.value(report(kind: .partialDownload)),
+        reports: () =>
+            fail ? Stream.error(StateError('failed')) : Stream.value(report()),
       );
       expect(find.widgetWithText(MButton, '重试'), findsOneWidget);
       expect(

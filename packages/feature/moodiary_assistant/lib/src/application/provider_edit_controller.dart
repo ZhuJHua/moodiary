@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/data/llm_preset_repository.dart';
 import 'package:moodiary_assistant/src/data/llm_provider_repository.dart';
 import 'package:moodiary_assistant/src/data/model_catalog_repository.dart';
@@ -29,7 +30,7 @@ class ProviderEditController extends ChangeNotifier {
   String presetId = '';
   String defaultModel = '';
 
-  List<String> models = const [];
+  List<CustomLlmModel> customModels = const [];
 
   String? docUrl;
   bool keyConfigured = false;
@@ -38,10 +39,6 @@ class ProviderEditController extends ChangeNotifier {
   bool saving = false;
   bool fetchingModels = false;
   bool refreshingCatalog = false;
-
-  bool toolCall = false;
-  bool reasoning = false;
-  bool attachment = false;
 
   bool get isNew => id == null;
 
@@ -62,12 +59,9 @@ class ProviderEditController extends ChangeNotifier {
       type = provider.protocol;
       presetId = provider.presetId;
       defaultModel = provider.defaultModel;
-      models = provider.models;
       docUrl = preset?.docUrl;
       keyConfigured = key != null && key.isNotEmpty;
-      toolCall = provider.toolCall;
-      reasoning = provider.reasoning;
-      attachment = provider.attachment;
+      customModels = provider.isPreset ? const [] : provider.customModels;
       loaded = true;
       return (name: provider.name, baseUrl: provider.baseUrl);
     }
@@ -93,6 +87,57 @@ class ProviderEditController extends ChangeNotifier {
     return null;
   }
 
+  LlmModelPreset? _matchCatalogPreset(String id) {
+    final query = id.trim().toLowerCase();
+    if (query.isEmpty) return null;
+    final querySuffix = query.contains('/')
+        ? query.substring(query.lastIndexOf('/') + 1)
+        : query;
+    List<LlmProviderPreset> presets;
+    try {
+      presets = _presets.cachedPresets();
+    } catch (_) {
+      return null;
+    }
+    LlmModelPreset? suffixMatch;
+    for (final provider in presets) {
+      for (final model in provider.models) {
+        final mid = model.id.trim().toLowerCase();
+        if (mid == query) return model;
+        if (suffixMatch == null) {
+          final modelSuffix = mid.contains('/')
+              ? mid.substring(mid.lastIndexOf('/') + 1)
+              : mid;
+          if (modelSuffix == querySuffix) suffixMatch = model;
+        }
+      }
+    }
+    return suffixMatch;
+  }
+
+  CustomLlmModel? lookupCatalogModel(String id) {
+    final trimmed = id.trim();
+    final preset = _matchCatalogPreset(trimmed);
+    if (preset == null) return null;
+    final ctx = preset.contextLimit;
+    final out = preset.outputLimit;
+    return CustomLlmModel(
+      id: trimmed,
+      contextLimit: (ctx != null && ctx > 0)
+          ? ctx
+          : CustomLlmModel.defaultContextLimit,
+      outputLimit: (out != null && out > 0)
+          ? out
+          : CustomLlmModel.defaultOutputLimit,
+      toolCall: preset.toolCall,
+      reasoning: preset.reasoning,
+      attachment: preset.acceptsImage,
+    );
+  }
+
+  CustomLlmModel prefillModel(String id) =>
+      lookupCatalogModel(id) ?? CustomLlmModel(id: id.trim());
+
   LlmProvider get _draft => LlmProvider(
     id: id ?? '',
     name: '',
@@ -102,26 +147,57 @@ class ProviderEditController extends ChangeNotifier {
     createdAt: .timestamp(),
     sortOrder: 0,
     presetId: presetId,
-    models: models,
-    toolCall: toolCall,
-    reasoning: reasoning,
-    attachment: attachment,
+    customModels: customModels,
   );
 
   List<ModelOption> get options => ModelResolver(_presets).optionsFor(_draft);
+
   void changeProtocol(AssistantProviderType protocol) {
     if (type == protocol) return;
     type = protocol;
-    models = const [];
+    customModels = const [];
+    defaultModel = '';
     notifyListeners();
   }
 
   void addModel(String value) {
     final trimmed = value.trim();
     if (trimmed.isEmpty) return;
-    models = {...models, trimmed}.toList()..sort();
-    if (defaultModel.isEmpty) defaultModel = trimmed;
+    if (customModels.any((m) => m.id == trimmed)) return;
+    saveCustomModel(prefillModel(trimmed));
+  }
 
+  void saveCustomModel(CustomLlmModel model, {String? previousId}) {
+    final id = model.id.trim();
+    if (id.isEmpty) return;
+    final normalized = model.copyWith(id: id, name: model.name.trim());
+    final key = previousId ?? id;
+    final next = [
+      for (final m in customModels)
+        if (m.id == key) normalized else if (m.id != id) m,
+    ];
+    if (!next.contains(normalized)) next.add(normalized);
+    if (defaultModel.isEmpty || defaultModel == previousId) defaultModel = id;
+    customModels = next;
+    notifyListeners();
+  }
+
+  void removeCustomModel(String modelId) {
+    final next = [
+      for (final m in customModels)
+        if (m.id != modelId) m,
+    ];
+    if (next.length == customModels.length) return;
+    customModels = next;
+    if (defaultModel == modelId) {
+      defaultModel = next.isEmpty ? '' : next.first.id;
+    }
+    notifyListeners();
+  }
+
+  void setDefaultModel(String modelId) {
+    if (defaultModel == modelId) return;
+    defaultModel = modelId;
     notifyListeners();
   }
 
@@ -160,8 +236,19 @@ class ProviderEditController extends ChangeNotifier {
         apiKey: key,
       );
       if (_disposed) return null;
-      models = {...models, ...ids}.toList()..sort();
-      if (defaultModel.isEmpty && ids.isNotEmpty) defaultModel = ids.first;
+      final next = <CustomLlmModel>[...customModels];
+      final seen = {for (final m in next) m.id};
+      final incoming = [
+        for (final raw in ids)
+          if (raw.trim().isNotEmpty) raw.trim(),
+      ]..sort();
+      for (final modelId in incoming) {
+        if (seen.add(modelId)) {
+          next.add(prefillModel(modelId));
+        }
+      }
+      customModels = next;
+      if (defaultModel.isEmpty && next.isNotEmpty) defaultModel = next.first.id;
 
       return ids.length;
     } finally {
@@ -186,6 +273,10 @@ class ProviderEditController extends ChangeNotifier {
     notifyListeners();
     baseUrl = baseUrl.trim();
     final key = apiKey.trim();
+    final savedCustomModels = isPreset
+        ? const <CustomLlmModel>[]
+        : customModels;
+
     final String id;
     final LlmProvider toSave;
     if (isNew) {
@@ -196,10 +287,7 @@ class ProviderEditController extends ChangeNotifier {
         defaultModel: defaultModel,
         sortOrder: await _repo.nextSortOrder(),
         presetId: presetId,
-        models: models,
-        toolCall: toolCall,
-        reasoning: reasoning,
-        attachment: attachment,
+        customModels: savedCustomModels,
       );
       id = toSave.id;
     } else {
@@ -213,15 +301,22 @@ class ProviderEditController extends ChangeNotifier {
         type: type.id,
         baseUrl: baseUrl,
         defaultModel: defaultModel,
-        models: models,
-        toolCall: toolCall,
-        reasoning: reasoning,
-        attachment: attachment,
+        models: isPreset
+            ? existing.models
+            : [for (final m in savedCustomModels) m.id],
+        customModels: savedCustomModels,
       );
     }
 
     if (key.isNotEmpty) await _repo.setKey(id, key);
     await _repo.upsertProvider(toSave);
+    if (!isPreset &&
+        MoodiaryKVs.assistantLastProviderId.get() == id &&
+        !savedCustomModels.any(
+          (m) => m.id == MoodiaryKVs.assistantLastModelId.get(),
+        )) {
+      MoodiaryKVs.assistantLastModelId.set(defaultModel);
+    }
     if (isNew && (MoodiaryKVs.assistantActiveProviderId.get() ?? '').isEmpty) {
       MoodiaryKVs.assistantActiveProviderId.set(id);
     }

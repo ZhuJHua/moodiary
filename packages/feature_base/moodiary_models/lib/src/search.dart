@@ -17,6 +17,8 @@ abstract class DiarySearchHit with _$DiarySearchHit {
   const factory DiarySearchHit({
     required Diary diary,
     required String excerpt,
+    @Default(true) bool keyword,
+    double? similarity,
   }) = _DiarySearchHit;
 }
 

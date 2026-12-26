@@ -9,26 +9,34 @@ import 'package:meta/meta.dart';
 const _rustflagsSep = '\x1f';
 const _android16kPageSizeLinkArg = 'link-arg=-Wl,-z,max-page-size=16384';
 
-Future<void> buildRustCrate(List<String> args, {bool androidCmake = false}) =>
-    build(args, (input, output) async {
-      if (!input.config.buildCodeAssets) return;
-      // https://github.com/dart-lang/native/issues/2480
-      if (input.userDefines['build_assets'] == false) return;
-      final code = input.config.code;
-      final env = rustCargoEnvironment(
-        code,
-        androidNdkRoot: androidCmake && code.targetOS == OS.android
-            ? _androidNdkRoot(code)
-            : null,
-        processEnvironment: Platform.environment,
-        workspaceRoot: input.packageRoot.resolve('../../../'),
-      );
-      await FlutterRustBridgeNativeAssetsBuilder(
-        cratePath: 'rust',
-        extraCargoBuildArgs: const ['--locked'],
-        extraCargoEnvironmentVariables: env,
-      ).run(input: input, output: output);
-    });
+Future<void> buildRustCrate(
+  List<String> args, {
+  bool androidCmake = false,
+  bool appleSiliconOnly = false,
+}) => build(args, (input, output) async {
+  if (!input.config.buildCodeAssets) return;
+  // https://github.com/dart-lang/native/issues/2480
+  if (input.userDefines['build_assets'] == false) return;
+  final code = input.config.code;
+  if (appleSiliconOnly &&
+      (code.targetOS != OS.macOS ||
+          code.targetArchitecture != Architecture.arm64)) {
+    return;
+  }
+  final env = rustCargoEnvironment(
+    code,
+    androidNdkRoot: androidCmake && code.targetOS == OS.android
+        ? _androidNdkRoot(code)
+        : null,
+    processEnvironment: Platform.environment,
+    workspaceRoot: input.packageRoot.resolve('../../../'),
+  );
+  await FlutterRustBridgeNativeAssetsBuilder(
+    cratePath: 'rust',
+    extraCargoBuildArgs: const ['--locked'],
+    extraCargoEnvironmentVariables: env,
+  ).run(input: input, output: output);
+});
 
 @visibleForTesting
 Map<String, String> rustCargoEnvironment(

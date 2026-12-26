@@ -126,6 +126,8 @@ class RustHttpClient extends IHttpClient {
   Future<void> downloadFile(
     String url,
     String destPath, {
+    required int size,
+    required String sha256,
     Map<String, dynamic>? headers,
     void Function(int received, int total)? onProgress,
     Duration? timeout,
@@ -147,8 +149,11 @@ class RustHttpClient extends IHttpClient {
           throwOnStatus: true,
         ),
         destPath: destPath,
+        size: size,
+        sha256: sha256,
         cancel: cancel ?? rust.CancelToken(),
       )) {
+        if (event.error case final error?) throw error;
         onProgress?.call(event.received, event.total);
       }
     } on rust.HttpError catch (error) {
@@ -273,6 +278,8 @@ class RustHttpClient extends IHttpClient {
       .decode => HttpErrorType.decode,
       .status => HttpErrorType.statusCode,
       .unknown => HttpErrorType.unknown,
+      .diskFull => HttpErrorType.diskFull,
+      .hashMismatch => HttpErrorType.hashMismatch,
     };
     return HttpException(type, error.message, statusCode: error.status);
   }

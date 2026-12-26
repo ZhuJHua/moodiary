@@ -28,6 +28,47 @@ abstract final class FileExtensions {
     'amr',
   ];
   static const markdown = ['md', 'markdown'];
+  static const textDocuments = [
+    'md',
+    'markdown',
+    'txt',
+    'csv',
+    'tsv',
+    'json',
+    'jsonl',
+    'yaml',
+    'yml',
+    'toml',
+    'xml',
+    'html',
+    'htm',
+    'css',
+    'log',
+    'ini',
+    'conf',
+    'cfg',
+    'sql',
+    'sh',
+    'dart',
+    'rs',
+    'py',
+    'js',
+    'ts',
+    'tsx',
+    'jsx',
+    'swift',
+    'kt',
+    'java',
+    'c',
+    'cc',
+    'cpp',
+    'h',
+    'hpp',
+    'go',
+    'tex',
+    'rst',
+    'org',
+  ];
   static const zip = ['zip'];
 
   static bool _matches(String path, List<String> extensions) {
@@ -40,5 +81,6 @@ abstract final class FileExtensions {
   static bool isVideo(String path) => _matches(path, videos);
   static bool isAudio(String path) => _matches(path, audio);
   static bool isMarkdown(String path) => _matches(path, markdown);
+  static bool isTextDocument(String path) => _matches(path, textDocuments);
   static bool isZip(String path) => _matches(path, zip);
 }

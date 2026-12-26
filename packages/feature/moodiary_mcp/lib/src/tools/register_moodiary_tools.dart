@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:mcp_dart/mcp_dart.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_files/moodiary_files.dart';
-import 'package:moodiary_semantic/moodiary_semantic.dart';
 import 'package:moodiary_tools/moodiary_tools.dart';
 
 import '../prompts/diary_prompts.dart';
@@ -18,7 +17,7 @@ McpServer buildMoodiaryServer({
   required String appVersion,
   required Uri iconUri,
   DiaryMediaStore? mediaStore,
-  EmbedIndexService? semantic,
+  SemanticSearch? Function()? currentIndex,
   IHeifDecoder? heifDecoder,
 }) {
   final server = McpServer(
@@ -47,7 +46,7 @@ McpServer buildMoodiaryServer({
     tags: tags,
     insights: insights,
     mediaStore: mediaStore,
-    semantic: semantic,
+    currentIndex: currentIndex,
     heifDecoder: heifDecoder,
   );
   registerDiaryPrompts(server, diaries: diaries, insights: insights);
@@ -61,15 +60,15 @@ void registerMoodiaryTools(
   required TagRepository tags,
   required MoodInsightsRepository insights,
   DiaryMediaStore? mediaStore,
-  EmbedIndexService? semantic,
+  SemanticSearch? Function()? currentIndex,
   IHeifDecoder? heifDecoder,
 }) {
   for (final def in toolsFor(ToolSurface.mcp)) {
     server.registerTool(
       def.name,
       title: def.title,
-      description: def.description(ToolSurface.mcp),
-      inputSchema: _ToolInputSchema(def.input(ToolSurface.mcp).value),
+      description: def.description,
+      inputSchema: _ToolInputSchema(def.input.value),
       outputSchema: ToolOutputSchema.fromJson(def.output.value),
       annotations: ToolAnnotations(
         readOnlyHint: def.effect == ToolEffect.read,
@@ -88,7 +87,7 @@ void registerMoodiaryTools(
               insights: insights,
               surface: ToolSurface.mcp,
               mediaStore: mediaStore,
-              semantic: semantic,
+              semantic: currentIndex?.call(),
               heifDecoder: heifDecoder,
             ),
           );

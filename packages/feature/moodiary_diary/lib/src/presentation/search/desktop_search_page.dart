@@ -38,7 +38,7 @@ class DesktopSearchField extends ConsumerStatefulWidget {
 class _FieldState extends ConsumerState<DesktopSearchField> {
   final portal = OverlayPortalController();
   Timer? debounce;
-  int index = 0;
+  String? selected;
   String get query => widget.controller.text.trim();
   bool get composing =>
       widget.controller.value.isComposingRangeValid &&
@@ -62,7 +62,7 @@ class _FieldState extends ConsumerState<DesktopSearchField> {
 
   void _focus() {
     if (widget.focus.hasFocus) {
-      index = 0;
+      selected = null;
       portal.show();
       if (!DesktopDiaryHostScope.of(context).results) {
         controller.clear();
@@ -85,7 +85,7 @@ class _FieldState extends ConsumerState<DesktopSearchField> {
 
   void _changed(String value) {
     debounce?.cancel();
-    setState(() => index = 0);
+    setState(() => selected = null);
     if (composing) return;
     if (query.isEmpty) {
       controller.clear();
@@ -106,14 +106,23 @@ class _FieldState extends ConsumerState<DesktopSearchField> {
     DesktopDiaryHostScope.of(context).showResults();
   }
 
+  static const _previewed = 3;
+  List<DiarySearchHit> _words(DiarySearchState state) =>
+      state.results.take(_previewed).toList();
+  List<DiarySearchHit> _related(DiarySearchState state) =>
+      state.relatedHits.take(_previewed).toList();
+
   void _submit({bool all = false}) {
     if (composing || query.isEmpty) return;
     final state = ref.read(diarySearchControllerProvider);
     if (state.query != query) {
       unawaited(controller.search(query));
-    } else if (!all && !state.isSearching && index < state.results.length) {
-      _open(state.results[index]);
-      return;
+    } else if (!all && !state.isSearching) {
+      final hits = [..._words(state), ..._related(state)];
+      if (_activeOf(hits, selected) case final hit?) {
+        _open(hit);
+        return;
+      }
     }
     controller.recordHistory();
     _show();
@@ -145,18 +154,12 @@ class _FieldState extends ConsumerState<DesktopSearchField> {
         _submit(all: HardwareKeyboard.instance.isShiftPressed);
       case LogicalKeyboardKey.arrowDown:
       case LogicalKeyboardKey.arrowUp:
-        final n = ref
-            .read(diarySearchControllerProvider)
-            .results
-            .length
-            .clamp(0, 4);
-        if (n > 0) {
-          setState(
-            () => index =
-                (index +
-                    (event.logicalKey == LogicalKeyboardKey.arrowUp ? -1 : 1)) %
-                n,
-          );
+        final state = ref.read(diarySearchControllerProvider);
+        final hits = [..._words(state), ..._related(state)];
+        if (_activeOf(hits, selected) case final hit?) {
+          final step = event.logicalKey == LogicalKeyboardKey.arrowUp ? -1 : 1;
+          final next = hits[(hits.indexOf(hit) + step) % hits.length];
+          setState(() => selected = next.diary.id);
         }
       default:
         return .ignored;
@@ -190,20 +193,17 @@ class _FieldState extends ConsumerState<DesktopSearchField> {
           bottom: 12,
           child: Align(
             alignment: .topCenter,
-            child: SizedBox(
-              width: 560,
-              child: TextFieldTapRegion(
-                groupId: portal,
-                child: MPopover(
-                  child: SingleChildScrollView(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 12,
-                      ),
-                      child: MListGroup(
-                        children: [_panel(context, state, history)],
-                      ),
+            child: TextFieldTapRegion(
+              groupId: portal,
+              child: MPopover(
+                child: SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 12,
+                    ),
+                    child: MListGroup(
+                      children: [_panel(context, state, history)],
                     ),
                   ),
                 ),
@@ -247,7 +247,6 @@ class _FieldState extends ConsumerState<DesktopSearchField> {
     DiarySearchState state,
     List<String> history,
   ) {
-    final typo = context.theme.typography;
     final pending = composing || state.isSearching || state.query != query;
     return Column(
       mainAxisSize: .min,
@@ -313,74 +312,96 @@ class _FieldState extends ConsumerState<DesktopSearchField> {
             onTag: (tag) => _browse(tag: tag),
             onPlace: (id) => _browse(place: id),
           ),
-        ] else ...[
-          _Related(
-            query: query,
-            onTag: (tag) => _browse(tag: tag),
-            onPlace: (id) => _browse(place: id),
-          ),
-          const SizedBox(height: 12),
+        ] else if (pending)
           MListHeader(
             first: true,
-            title: context.l10n.diary.diaries,
-            trailing: pending
-                ? const MSpinner(size: MSpinner.xs)
-                : Text(
-                    context.l10n.diary.resultCount(count: state.totalCount),
-                    style: typo.bodySmall.textMuted,
-                  ),
-          ),
-          if (!pending && state.results.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-              child: Text(
-                context.l10n.diary.searchNoResult,
-                style: typo.bodyMedium.textMuted,
-              ),
-            ),
-          if (!pending)
-            for (final (i, hit) in state.results.take(4).indexed)
-              _HitTile(
-                hit: hit,
-                query: query,
-                active: index == i,
-                onTap: () => _open(hit),
-                compact: true,
-              ),
-        ],
-        if (query.isNotEmpty && !pending && state.totalCount > 0) ...[
-          const SizedBox(height: 12),
-          const MDivider(),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: MButton(
-                label:
-                    '${context.l10n.diary.viewAllResults(count: state.totalCount)}  ⇧↵',
-                variant: .tonal,
-                size: .sm,
-                onPressed: () => _submit(all: true),
-              ),
-            ),
-          ),
-        ],
+            title: context.l10n.diary.keywordMatches,
+            trailing: const MSpinner(size: MSpinner.xs),
+          )
+        else
+          ..._preview(context, state),
       ],
     );
   }
+
+  List<Widget> _preview(BuildContext context, DiarySearchState state) {
+    final words = _words(state);
+    final related = _related(state);
+    final active = _activeOf([...words, ...related], selected);
+    final finding = state.findingRelated;
+    final viewAll = MButton(
+      label: '${context.l10n.diary.viewAllResults}  ⇧↵',
+      variant: .link,
+      size: .sm,
+      onPressed: () => _submit(all: true),
+    );
+    Widget tile(DiarySearchHit hit) => _HitTile(
+      hit: hit,
+      query: query,
+      active: hit == active,
+      onTap: () => _open(hit),
+      compact: true,
+    );
+    return [
+      if (words.isNotEmpty) ...[
+        MListHeader(
+          first: true,
+          title: context.l10n.diary.keywordMatches,
+          trailing: Row(
+            mainAxisSize: .min,
+            spacing: 12,
+            children: [
+              Text(
+                context.l10n.diary.timelineMonthCount(count: state.totalCount),
+                style: context.theme.typography.bodySmall.textMuted,
+              ),
+              viewAll,
+            ],
+          ),
+        ),
+        for (final hit in words) tile(hit),
+      ] else if (related.isEmpty && !finding)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          child: Text(
+            context.l10n.diary.searchNoResult,
+            style: context.theme.typography.bodyMedium.textMuted,
+          ),
+        ),
+      _Related(
+        query: query,
+        onTag: (tag) => _browse(tag: tag),
+        onPlace: (id) => _browse(place: id),
+      ),
+      if (finding || related.isNotEmpty) ...[
+        if (words.isNotEmpty) const SizedBox(height: 12),
+        MListHeader(
+          first: true,
+          title: context.l10n.diary.semanticMatches,
+          trailing: finding
+              ? const MSpinner(size: MSpinner.xs)
+              : words.isEmpty
+              ? viewAll
+              : null,
+        ),
+        for (final hit in related) tile(hit),
+      ],
+    ];
+  }
 }
+
+DiarySearchHit? _activeOf(List<DiarySearchHit> hits, String? selected) =>
+    hits.where((hit) => hit.diary.id == selected).firstOrNull ??
+    hits.firstOrNull;
 
 class _Related extends ConsumerWidget {
   const _Related({
     required this.query,
     required this.onTag,
     required this.onPlace,
-    this.inline = false,
   });
   final String query;
   final ValueChanged<String> onTag, onPlace;
-  final bool inline;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final typo = context.theme.typography;
@@ -414,10 +435,7 @@ class _Related extends ConsumerWidget {
         pressedColor: colors.fillPressed,
         onTap: tap,
         child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: inline ? 4 : 6,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Row(
             mainAxisSize: .min,
             spacing: 5,
@@ -432,9 +450,7 @@ class _Related extends ConsumerWidget {
                 ),
               ),
               Text(
-                inline
-                    ? '$count'
-                    : context.l10n.diary.timelineMonthCount(count: count),
+                context.l10n.diary.timelineMonthCount(count: count),
                 style: typo.bodySmall.textMuted,
               ),
             ],
@@ -461,38 +477,21 @@ class _Related extends ConsumerWidget {
           place: true,
         ),
     ];
-    if (chips.isEmpty || inline && query.isEmpty) {
-      return const SizedBox.shrink();
-    }
+    if (chips.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        if (!inline)
-          MListHeader(
-            first: query.isNotEmpty,
-            title: query.isEmpty
-                ? context.l10n.diary.frequentTagsPlaces
-                : context.l10n.diary.tagsAndPlaces,
-          ),
-        Padding(
-          padding: inline
-              ? EdgeInsets.zero
-              : const EdgeInsets.symmetric(horizontal: 8),
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: .center,
-            children: [
-              if (inline)
-                Text(
-                  context.l10n.diary.relatedSearch,
-                  style: typo.bodySmall.textMuted,
-                ),
-              ...chips,
-            ],
-          ),
+        if (query.isNotEmpty) const SizedBox(height: 12),
+        MListHeader(
+          first: query.isNotEmpty,
+          title: query.isEmpty
+              ? context.l10n.diary.frequentTagsPlaces
+              : context.l10n.diary.tagsAndPlaces,
         ),
-        if (inline) const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Wrap(spacing: 6, runSpacing: 6, children: chips),
+        ),
       ],
     );
   }
@@ -526,7 +525,7 @@ class _HitTile extends ConsumerWidget {
       row: row,
       thumbnail: compact ? 42 : 52,
       spacing: 4,
-      query: query,
+      query: hit.keyword ? query : '',
       selected: active,
       onTap: onTap,
       lines: compact ? 1 : 2,
@@ -543,12 +542,21 @@ class _HitTile extends ConsumerWidget {
 
 class DesktopSearchPage extends ConsumerStatefulWidget {
   const DesktopSearchPage({super.key});
+
   @override
   ConsumerState<DesktopSearchPage> createState() => _SearchState();
 }
 
 class _SearchState extends ConsumerState<DesktopSearchPage> {
   String? selected;
+  final _scroll = ScrollController(keepScrollOffset: false);
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   DiarySearchController get controller =>
       ref.read(diarySearchControllerProvider.notifier);
   void _back() {
@@ -559,11 +567,16 @@ class _SearchState extends ConsumerState<DesktopSearchPage> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(diarySearchControllerProvider);
+    ref.listen(
+      diarySearchControllerProvider.select((state) => state.query),
+      (_, _) => setState(() => selected = null),
+    );
     final typo = context.theme.typography;
-    final hits = s.results;
-    final active =
-        hits.where((h) => h.diary.id == selected).firstOrNull ??
-        hits.firstOrNull;
+    // Rows never shift: related diaries follow the last keyword page.
+    final showRelated =
+        !s.hasMore && (s.findingRelated || s.related.isNotEmpty);
+    final related = showRelated ? s.relatedHits : const <DiarySearchHit>[];
+    final active = _activeOf([...s.results, ...related], selected);
     final filtered =
         s.categoryId != null ||
         s.placeId != null ||
@@ -613,10 +626,19 @@ class _SearchState extends ConsumerState<DesktopSearchPage> {
                 variant: .neutral,
                 onPressed: _back,
               ),
-              Text(
-                context.l10n.diary.resultCount(count: s.totalCount),
-                style: typo.bodySmall.textMuted,
-              ),
+              if (!s.isSearching)
+                Visibility(
+                  visible: !s.findingRelated,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: Text(
+                    context.l10n.diary.resultCount(
+                      count: s.totalCount + s.related.length,
+                    ),
+                    style: typo.bodySmall.textMuted.tabular,
+                  ),
+                ),
               Builder(
                 builder: (anchor) => MSelect<DateRangePreset>(
                   value: s.datePreset,
@@ -696,7 +718,7 @@ class _SearchState extends ConsumerState<DesktopSearchPage> {
         ),
         if (s.isSearching)
           const Expanded(child: Center(child: MSpinner()))
-        else if (active == null)
+        else if (active == null && !showRelated)
           Expanded(
             child: Center(
               child: ConstrainedBox(
@@ -704,14 +726,6 @@ class _SearchState extends ConsumerState<DesktopSearchPage> {
                 child: MEmptyState(
                   icon: LucideIcons.search,
                   title: context.l10n.diary.searchNoResult,
-                  description: s.query.isEmpty
-                      ? null
-                      : s.datePreset == .all
-                      ? context.l10n.diary.searchNoMatch(query: s.query)
-                      : context.l10n.diary.searchNoMatchDate(
-                          range: _range(context, s.datePreset),
-                          query: s.query,
-                        ),
                   action: !filtered
                       ? null
                       : s.datePreset != .all && s.query.isNotEmpty
@@ -736,54 +750,72 @@ class _SearchState extends ConsumerState<DesktopSearchPage> {
                 children: [
                   SizedBox(
                     width: (box.maxWidth * 0.44).clamp(280, 420),
-                    child: Column(
-                      crossAxisAlignment: .stretch,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: _Related(
-                            query: s.query,
-                            inline: true,
-                            onTag: controller.setTag,
-                            onPlace: controller.setPlace,
-                          ),
+                    child: CustomScrollView(
+                      controller: _scroll,
+                      slivers: [
+                        const SliverPadding(padding: EdgeInsets.only(top: 8)),
+                        _hits(
+                          s.results,
+                          query: s.query,
+                          active: active,
+                          more: s.hasMore,
                         ),
-                        Expanded(
-                          child: ListView.builder(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            itemCount: hits.length + (s.hasMore ? 1 : 0),
-                            itemBuilder: (_, i) {
-                              if (i == hits.length) {
-                                WidgetsBinding.instance.addPostFrameCallback((
-                                  _,
-                                ) {
-                                  if (mounted) unawaited(controller.loadMore());
-                                });
-                                return const Center(child: MSpinner());
-                              }
-                              final hit = hits[i];
-                              return _HitTile(
-                                hit: hit,
-                                query: s.query,
-                                active: hit == active,
-                                onTap: () =>
-                                    setState(() => selected = hit.diary.id),
-                              );
-                            },
+                        if (showRelated)
+                          SliverMainAxisGroup(
+                            slivers: [
+                              PinnedHeaderSliver(
+                                child: ColoredBox(
+                                  color: context.theme.colors.background,
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      8,
+                                      s.results.isEmpty ? 0 : 16,
+                                      8,
+                                      0,
+                                    ),
+                                    child: MListGroup(
+                                      children: [
+                                        MListHeader(
+                                          first: true,
+                                          title: context
+                                              .l10n
+                                              .diary
+                                              .semanticMatches,
+                                          trailing: s.findingRelated
+                                              ? const MSpinner(
+                                                  size: MSpinner.xs,
+                                                )
+                                              : null,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              _hits(related, query: s.query, active: active),
+                            ],
                           ),
+                        const SliverPadding(
+                          padding: EdgeInsets.only(bottom: 8),
                         ),
                       ],
                     ),
                   ),
                   const MDivider.vertical(),
                   Expanded(
-                    child: DesktopDiaryPreview(
-                      onOpenDiary: (id) =>
-                          DesktopDiaryHostScope.of(context).open(id),
-                      key: ValueKey((active.diary.id, s.query)),
-                      diary: active.diary,
-                      query: s.query,
-                    ),
+                    child: active == null
+                        ? const SizedBox.shrink()
+                        : DesktopDiaryPreview(
+                            onOpenDiary: (id) =>
+                                DesktopDiaryHostScope.of(context).open(id),
+                            key: ValueKey((
+                              active.diary.id,
+                              s.query,
+                              active.keyword,
+                            )),
+                            diary: active.diary,
+                            query: active.keyword ? s.query : '',
+                          ),
                   ),
                 ],
               ),
@@ -792,4 +824,31 @@ class _SearchState extends ConsumerState<DesktopSearchPage> {
       ],
     );
   }
+
+  Widget _hits(
+    List<DiarySearchHit> hits, {
+    required String query,
+    required DiarySearchHit? active,
+    bool more = false,
+  }) => SliverPadding(
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    sliver: SliverList.builder(
+      itemCount: hits.length + (more ? 1 : 0),
+      itemBuilder: (_, i) {
+        if (i == hits.length) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) unawaited(controller.loadMore());
+          });
+          return const Center(child: MSpinner());
+        }
+        final hit = hits[i];
+        return _HitTile(
+          hit: hit,
+          query: query,
+          active: hit == active,
+          onTap: () => setState(() => selected = hit.diary.id),
+        );
+      },
+    ),
+  );
 }

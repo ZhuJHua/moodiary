@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:fast_image/fast_image.dart';
 import 'package:flutter/widgets.dart';
 import 'package:moodiary_components/moodiary_components.dart'
@@ -13,9 +11,7 @@ import 'package:moodiary_migration/moodiary_migration.dart'
         EditorMigrationService,
         StartupMigrationCoordinator,
         startupMigrationCoordinatorProvider;
-import 'package:moodiary_ml/moodiary_ml.dart' show EmbeddingModelManager;
 import 'package:moodiary_platform/moodiary_platform.dart';
-import 'package:moodiary_semantic/moodiary_semantic.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -42,6 +38,7 @@ Future<void> resumeDataStartup(Ref ref) async {
   try {
     await StartupMigrationCoordinator.migrateVersion(
       ref.read(kvStorageProvider),
+      ref.read(moodiaryDatabaseProvider),
     );
   } catch (error, stack) {
     logger.e('version migration failed', error: error, stackTrace: stack);
@@ -67,7 +64,6 @@ Future<void> resumeDataStartup(Ref ref) async {
   for (final contribution in contributions) {
     contribution.onStartWatchers?.call(ref);
   }
-  ref.read(embedQueueWatcherProvider).start();
   runStartupMaintenance(ref);
 }
 
@@ -78,7 +74,6 @@ void runStartupMaintenance(Ref ref) {
     for (final contribution in contributions) {
       contribution.onMaintenance?.call(ref);
     }
-    unawaited(ref.read(embedIndexServiceProvider).drain());
     for (final contribution in contributions) {
       if (contribution.onRestore case final restore?) await restore(ref);
     }
@@ -145,15 +140,10 @@ Future<void> resetAllData(Ref ref) async {
           await step(closing.name, () => closing.run(ref));
         }
       }
-      if (ref.read(embedQueueWatcherProvider.exists)) {
-        await step(
-          'embedQueueWatcher.dispose',
-          () => ref.read(embedQueueWatcherProvider).dispose(),
-        );
-      }
       try {
         await database.close();
         await deleteDbFiles();
+        ref.invalidate(moodiaryDatabaseAsyncProvider);
         databaseCleared = true;
       } catch (fallbackError, fallbackStack) {
         logger.e(
@@ -167,6 +157,7 @@ Future<void> resetAllData(Ref ref) async {
   } else {
     try {
       await deleteDbFiles();
+      ref.invalidate(moodiaryDatabaseAsyncProvider);
       databaseCleared = true;
     } catch (error, stack) {
       logger.e(
@@ -180,6 +171,8 @@ Future<void> resetAllData(Ref ref) async {
   if (!databaseCleared) {
     throw StateError('resetAllData: ${failed.join(', ')} failed');
   }
+  // A completed startData future would skip all startup hooks on retry.
+  ref.invalidate(startupMigrationCoordinatorProvider);
   if (KVStore.isInstalled) {
     await step('kv.clear', () async => KVStore.instance.clear());
   } else {
@@ -205,7 +198,7 @@ Future<void> resetAllData(Ref ref) async {
     ),
     step(
       'models.delete',
-      () => AppFiles.deleteDir(EmbeddingModelManager.modelsDirPath),
+      () => AppFiles.deleteDir(AppFiles.getRealPath('model', '')),
     ),
     for (final name in {
       'default.isar',

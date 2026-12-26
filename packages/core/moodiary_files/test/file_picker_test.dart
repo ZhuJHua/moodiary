@@ -29,6 +29,12 @@ void main() {
     expect(FileExtensions.isAudio('e.Opus'), isTrue);
     expect(FileExtensions.isImage('f.HEIF'), isTrue);
     expect(FileExtensions.isImage('jpg'), isFalse);
+    expect(FileExtensions.isTextDocument('notes.MD'), isTrue);
+    expect(FileExtensions.isTextDocument('data.JSON'), isTrue);
+    expect(FileExtensions.isTextDocument('main.dart'), isTrue);
+    expect(FileExtensions.isTextDocument('photo.png'), isFalse);
+    expect(FileExtensions.isTextDocument('archive.zip'), isFalse);
+    expect(FileExtensions.isTextDocument('txt'), isFalse);
   });
 
   testWidgets(

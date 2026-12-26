@@ -169,6 +169,8 @@ void main() {
   }
 
   test('reset before opening removes SQLite and sidecars without opening the database', () async {
+    final model = File('${root.path}/support/model/download.part')
+      ..createSync(recursive: true);
     final mmkvDir = Directory('${root.path}/support/mmkv')
       ..createSync(recursive: true);
     final mmkvFile = File('${mmkvDir.path}/mmkv.default')
@@ -184,6 +186,7 @@ void main() {
       expect(file.existsSync(), isFalse, reason: file.path);
     }
     expect(mmkvFile.existsSync(), isFalse);
+    expect(model.parent.existsSync(), isFalse);
     expect(secureDeleteAllCalls, 1);
     expect(unrelated.readAsStringSync(), 'keep');
   });

@@ -294,13 +294,22 @@ void build(dynamic theme) {
   });
 
   test(
-    'mhaptics ownership excludes apps while other native pkgs allow apps',
+    'mhaptics and fast_llama have strict ownership while fast_zip allows apps',
     () {
       const pubspecWithMhaptics =
           'name: moodiary_mobile\ndependencies:\n  mhaptics: any\n';
       const pubspecWithFastZip =
           'name: moodiary_mobile\ndependencies:\n  fast_zip: any\n';
       const muiPubspec = 'name: mui\ndependencies:\n  mhaptics: any\n';
+      expect(
+        layers.findNativePkgOwnerViolations(
+          pkgName: 'moodiary_desktop',
+          pubspecContent:
+              'name: moodiary_desktop\ndependencies:\n  fast_llama: any\n',
+          appPubNames: {'moodiary_desktop'},
+        ),
+        hasLength(1),
+      );
       expect(
         layers.findNativePkgOwnerViolations(
           pkgName: 'moodiary_mobile',

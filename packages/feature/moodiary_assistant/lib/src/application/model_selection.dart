@@ -1,8 +1,8 @@
+import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_assistant/src/application/chat_items.dart';
+import 'package:moodiary_assistant/src/data/assistant_backends.dart';
 import 'package:moodiary_assistant/src/data/assistant_defs.dart';
 import 'package:moodiary_assistant/src/data/llm_preset_repository.dart';
-import 'package:moodiary_assistant/src/data/llm_provider_repository.dart';
-import 'package:moodiary_assistant/src/data/model_resolver.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
@@ -25,13 +25,12 @@ typedef ModelSwitchImpact = ({
 });
 
 class AssistantModelSelection {
-  AssistantModelSelection(this.repo, this.presets)
-    : resolver = ModelResolver(presets);
-  final LlmProviderRepository repo;
+  AssistantModelSelection(this.backends, this.presets);
+  AssistantBackends backends;
   final LlmPresetRepository presets;
-  final ModelResolver resolver;
   int _revision = 0;
   bool _disposed = false;
+  String? _draftKeptProviderId;
 
   void dispose() {
     _disposed = true;
@@ -39,7 +38,7 @@ class AssistantModelSelection {
   }
 
   bool ready = true;
-  String? reasoningLevel = MoodiaryKVs.assistantReasoningEffort.get();
+  String? reasoningLevel;
 
   final Map<String, LlmProvider> providers = {};
 
@@ -49,6 +48,10 @@ class AssistantModelSelection {
   bool modelMissing = false;
 
   LlmProvider? provider;
+  AssistantBackend? get backend => switch (provider) {
+    final provider? => backends.of(provider.id),
+    null => null,
+  };
   String modelId = '';
 
   bool canSendImage = false;
@@ -57,11 +60,8 @@ class AssistantModelSelection {
 
   LlmModelPreset? activeModel;
 
-  int maxTokens = assistantFallbackMaxTokens;
-
   bool canUseTools = true;
   int contextLimit = assistantDefaultContextBudget;
-  String _stagedProviderId = '';
   String get effectiveLevel =>
       effectiveReasoningLevel(stored: reasoningLevel, levels: reasoningLevels);
 
@@ -69,83 +69,86 @@ class AssistantModelSelection {
     final revision = ++_revision;
     final pinned = session == null || session.providerId.isEmpty
         ? null
-        : await repo.getProvider(session.providerId);
-    final staged = pinned != null || _stagedProviderId.isEmpty
+        : await backends.provider(session.providerId);
+    final chosenId = chosenProviderId;
+    final chosen = pinned != null || chosenId.isEmpty
         ? null
-        : await repo.getProvider(_stagedProviderId);
-    final lastId = MoodiaryKVs.assistantLastProviderId.get() ?? '';
-    final last = pinned != null || staged != null || lastId.isEmpty
+        : await backends.provider(chosenId);
+    final keptDraftId = session == null && chosen == null
+        ? _draftKeptProviderId
+        : null;
+    final keptDraft = pinned != null || keptDraftId == null
         ? null
-        : await repo.getProvider(lastId);
-    final provider = pinned ?? staged ?? last ?? await repo.getActiveProvider();
+        : await backends.provider(keptDraftId);
+    // A draft for the on-device model never moves to a cloud one by itself.
+    final fallback =
+        pinned ??
+        chosen ??
+        keptDraft ??
+        (backends.keepsChats(chosenId) || keptDraftId != null
+            ? null
+            : await backends.active());
+    final provider =
+        session != null &&
+            fallback != null &&
+            backends.of(session.providerId) != backends.of(fallback.id)
+        ? null
+        : fallback;
     final providerMissing =
         session != null && session.providerId.isNotEmpty && pinned == null;
-    final all = await repo.getAllProviders();
-    final key = provider == null ? null : await repo.getKey(provider.id);
+    final backend = provider == null ? null : backends.of(provider.id);
+    final all = await backends.providers();
     final lastModel = MoodiaryKVs.assistantLastModelId.get() ?? '';
-    final wanted = pinned != null && (session?.model.isNotEmpty ?? false)
+    var wanted = pinned != null && (session?.model.isNotEmpty ?? false)
         ? session!.model
-        : providerMissing
-        ? (provider?.defaultModel ?? '')
-        : modelId.isNotEmpty
-        ? modelId
-        : last != null && lastModel.isNotEmpty
+        : !providerMissing && chosen != null && lastModel.isNotEmpty
         ? lastModel
-        : (provider?.defaultModel ?? '');
+        : provider?.defaultModel ?? '';
+    if (session == null &&
+        provider != null &&
+        backend?.offers(provider, wanted) == false) {
+      wanted = provider.defaultModel;
+    }
+    final ready =
+        provider != null && await backend?.ready(provider, wanted) == true;
     if (revision != _revision) return;
     providers
       ..clear()
       ..addEntries([for (final p in all) MapEntry(p.id, p)]);
-    final resolved = provider == null
-        ? null
-        : resolver.resolve(provider, wanted);
-    final model = resolved?.preset;
-    final catalogMissing =
-        provider != null && provider.isPreset && presets.cachedAt == 0;
-    final modelMissing =
-        provider != null &&
-        provider.isPreset &&
-        !catalogMissing &&
-        model == null &&
-        (resolved?.modelId.isNotEmpty ?? false);
-    final caps = _capabilities(provider, model);
-    final levels = provider == null
-        ? const <String>[]
-        : resolver.levelsFor(provider, wanted);
-    this.resolved = true;
-    ready = provider != null && key != null && key.isNotEmpty;
+    final model = provider == null ? null : backend?.describe(provider, wanted);
+    resolved = true;
+    this.ready = ready;
+    reasoningLevel = session == null
+        ? MoodiaryKVs.assistantReasoningEffort.get()
+        : storedReasoningLevel(session.reasoningEffort);
     this.provider = provider;
-    this.providerMissing = providerMissing;
-    this.catalogMissing = catalogMissing;
-    this.modelMissing = modelMissing;
-    modelId = resolved?.modelId ?? '';
-    activeModel = model;
-    reasoningLevels = levels;
-    canSendImage = caps.attachment;
-    canUseTools = caps.tools;
-    contextLimit = model?.contextLimit ?? assistantDefaultContextBudget;
-    maxTokens = maxTokensFor(model?.outputLimit);
-  }
-
-  bool get historyAllowsImages {
-    final model = activeModel;
-    if (model != null) return model.acceptsImage;
-    final provider = this.provider;
-    if (provider == null || provider.isPreset) return true;
-    return provider.attachment;
-  }
-
-  ({bool tools, bool attachment}) _capabilities(
-    LlmProvider? provider,
-    LlmModelPreset? model,
-  ) {
-    if (provider == null) return const (tools: true, attachment: false);
-    if (model != null) {
-      return (tools: model.toolCall, attachment: model.acceptsImage);
+    if (session != null) {
+      _draftKeptProviderId = null;
+    } else if (provider != null) {
+      _draftKeptProviderId = backends.keepsChats(provider.id)
+          ? provider.id
+          : null;
     }
-    if (provider.isPreset) return const (tools: true, attachment: false);
-    return (tools: provider.toolCall, attachment: provider.attachment);
+    this.providerMissing = providerMissing;
+    catalogMissing = model?.catalogMissing ?? false;
+    modelMissing = model?.missing ?? false;
+    modelId = model?.id ?? '';
+    activeModel = model?.preset;
+    reasoningLevels = model?.levels ?? const [];
+    canSendImage = model?.images ?? false;
+    canUseTools = model?.tools ?? true;
+    contextLimit = model?.contextLimit ?? assistantDefaultContextBudget;
   }
+
+  String get modelLabel => switch (provider) {
+    final p? => modelName(p, modelId),
+    null => activeModel?.name ?? modelId,
+  };
+
+  String modelName(LlmProvider provider, String model) =>
+      backends.of(provider.id)?.describe(provider, model).preset?.name ??
+      provider.customModel(model)?.displayName ??
+      model;
 
   int get catalogUpdatedAt => presets.cachedAt;
 
@@ -156,15 +159,14 @@ class AssistantModelSelection {
   }
 
   Future<List<ProviderModels>> providerGroups() async {
-    final providers = await repo.getAllProviders();
-    final keys = await Future.wait(providers.map((p) => repo.getKey(p.id)));
     return [
-      for (final (i, p) in providers.indexed)
-        (
-          provider: p,
-          options: resolver.optionsFor(p),
-          hasKey: keys[i]?.isNotEmpty ?? false,
-        ),
+      for (final backend in backends.all)
+        for (final p in await backend.providers())
+          (
+            provider: p,
+            options: backend.options(p),
+            hasKey: await backend.ready(p, p.defaultModel),
+          ),
     ];
   }
 
@@ -178,31 +180,29 @@ class AssistantModelSelection {
     if (choice.providerId == this.provider?.id && choice.modelId == modelId) {
       return none;
     }
-    final provider = await repo.getProvider(choice.providerId);
-    if (provider == null) return none;
-    final resolved = resolver.resolve(provider, choice.modelId);
-    final caps = _capabilities(provider, resolved.preset);
-    final limit =
-        resolved.preset?.contextLimit ?? assistantDefaultContextBudget;
+    final provider = await backends.provider(choice.providerId);
+    final model = provider == null
+        ? null
+        : backends.of(provider.id)?.describe(provider, choice.modelId);
+    if (model == null) return none;
 
     return (
-      images: caps.attachment
+      images: model.images
           ? 0
           : history
                 .whereType<AssistantTurn>()
                 .where((t) => t.imageName.isNotEmpty)
                 .length,
-      dropPending: !caps.attachment && pending,
-      smallerContext: inputTokens > limit * assistantCompactionTriggerRatio,
+      dropPending: !model.images && pending,
+      smallerContext:
+          model.contextLimit < contextLimit &&
+          inputTokens > model.contextLimit * assistantCompactionTriggerRatio,
     );
   }
 
   void remember(GlobalModelChoice choice) {
     final level = choice.level;
     final levelChanged = level != reasoningLevel;
-    _stagedProviderId = choice.providerId;
-    modelId = choice.modelId;
-    reasoningLevel = level;
     MoodiaryKVs.assistantLastProviderId.set(choice.providerId);
     MoodiaryKVs.assistantLastModelId.set(choice.modelId);
     if (levelChanged) {

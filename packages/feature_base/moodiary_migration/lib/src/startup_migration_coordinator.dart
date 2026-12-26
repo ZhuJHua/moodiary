@@ -34,8 +34,10 @@ class StartupMigrationCoordinator {
       canStartData &&
       !EditorMigrationService.requiresMigration;
 
-  static Future<void> migrateVersion(IKVStorage storage) =>
-      VersionMigrator.run(storage: storage);
+  static Future<void> migrateVersion(
+    IKVStorage storage,
+    MoodiaryDatabase database,
+  ) => VersionMigrator.run(database: database, storage: storage);
 
   Future<LegacyDatabaseState> probeLegacy() async {
     final state = await LegacyDatabaseGuard.probe();

@@ -225,7 +225,7 @@ as bool,
 
 
 class _StorageSelectionState extends StorageSelectionState {
-  const _StorageSelectionState({ Set<StorageCleanupKind> checked = const {StorageCleanupKind.retiredModel, StorageCleanupKind.unusedModel, StorageCleanupKind.partialDownload, StorageCleanupKind.cache}, this.cleaning = false}): _checked = checked,super._();
+  const _StorageSelectionState({ Set<StorageCleanupKind> checked = const {StorageCleanupKind.cache}, this.cleaning = false}): _checked = checked,super._();
   
 
  final  Set<StorageCleanupKind> _checked;

@@ -4,9 +4,11 @@ import 'package:moodiary_assistant/src/application/provider_edit_controller.dart
 import 'package:moodiary_assistant/src/assistant_providers.dart';
 import 'package:moodiary_assistant/src/presentation/model/desktop_model_picker.dart';
 import 'package:moodiary_assistant/src/presentation/provider/catalog_error.dart';
+import 'package:moodiary_assistant/src/presentation/provider/custom_model_edit_sheet.dart';
 import 'package:moodiary_assistant/src/presentation/provider/provider_protocol_selector.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:mui/mui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -80,7 +82,7 @@ class _DesktopProviderEditState
       modelId: _editor.defaultModel,
     );
     if (choice != null && mounted) {
-      setState(() => _editor.defaultModel = choice);
+      _editor.setDefaultModel(choice);
     }
   }
 
@@ -124,14 +126,21 @@ class _DesktopProviderEditState
     }
   }
 
-  Future<void> _addModelManually() async {
-    final l10n = context.l10n;
-    final id = await MAlert.prompt(
+  Future<void> _addCustomModel() async {
+    final created = await showCustomModelEditSheet(
       context,
-      title: l10n.assistant.modelListAdd,
-      hintText: l10n.assistant.modelProviderModel,
+      lookupPreset: _editor.lookupCatalogModel,
     );
-    if (mounted && id != null) _editor.addModel(id);
+    if (mounted && created != null) {
+      _editor.saveCustomModel(created);
+    }
+  }
+
+  Future<void> _editCustomModel(CustomLlmModel model) async {
+    final edited = await showCustomModelEditSheet(context, initial: model);
+    if (mounted && edited != null) {
+      _editor.saveCustomModel(edited, previousId: model.id);
+    }
   }
 
   Future<void> _save() async {
@@ -162,13 +171,88 @@ class _DesktopProviderEditState
     if (uri != null) await launchUrl(uri, mode: .externalApplication);
   }
 
+  Widget _buildCustomModelTile(BuildContext context, CustomLlmModel model) {
+    final t = context.l10n;
+    final a = t.assistant;
+    final theme = context.theme;
+    final isDefault = model.id == _editor.defaultModel;
+    final menuEntries = [
+      if (!isDefault)
+        MMenuEntry<String>(
+          value: 'default',
+          label: a.makeDefault,
+          icon: LucideIcons.check,
+          onSelected: () => _editor.setDefaultModel(model.id),
+        ),
+      MMenuEntry<String>(
+        value: 'edit',
+        label: a.diaryEdit,
+        icon: LucideIcons.squarePen,
+        onSelected: () => _editCustomModel(model),
+      ),
+      MMenuEntry<String>(
+        value: 'delete',
+        label: t.common.delete,
+        icon: LucideIcons.trash2,
+        isDestructive: true,
+        onSelected: () => _editor.removeCustomModel(model.id),
+      ),
+    ];
+    return MListTile(
+      titleWidget: Row(
+        spacing: 8,
+        children: [
+          Flexible(
+            child: Text(model.displayName, maxLines: 1, overflow: .ellipsis),
+          ),
+          if (isDefault) MTag(label: a.modelProviderDefault, tone: .selected),
+        ],
+      ),
+      subtitle: customModelSubtitle(t, model),
+      onTap: () => _editCustomModel(model),
+      contextMenu: menuEntries,
+      hoverActions: [
+        if (!isDefault)
+          MIconButton(
+            tooltip: a.makeDefault,
+            icon: const Icon(LucideIcons.check, size: 16),
+            onPressed: () => _editor.setDefaultModel(model.id),
+          ),
+        MIconButton(
+          tooltip: t.common.delete,
+          icon: Icon(
+            LucideIcons.trash2,
+            size: 16,
+            color: theme.colors.danger.text,
+          ),
+          onPressed: () => _editor.removeCustomModel(model.id),
+        ),
+      ],
+      trailing: MMenuButton<String>(
+        tooltip: t.common.more,
+        entries: menuEntries,
+        onSelected: (_) {},
+        child: Padding(
+          padding: const .all(4),
+          child: Icon(
+            LucideIcons.ellipsisVertical,
+            size: 16,
+            color: theme.colors.textMuted,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.l10n;
     final a = t.assistant;
     final theme = context.theme;
     final muted = theme.typography.bodySmall.textMuted;
-    final count = _editor.options.length;
+    final count = _editor.isPreset
+        ? _editor.options.length
+        : _editor.customModels.length;
     return DesktopAssistantForm(
       save: _editor.loaded ? _save : null,
       busy: _editor.saving,
@@ -231,6 +315,7 @@ class _DesktopProviderEditState
                       hintText: _editor.keyConfigured
                           ? a.modelProviderApiKeyHintSet
                           : a.modelProviderApiKeyHintUnset,
+                      helperText: a.providerKeysHint,
                     ),
                     if (_editor.docUrl != null)
                       Align(
@@ -242,38 +327,98 @@ class _DesktopProviderEditState
                           onPressed: _openDocUrl,
                         ),
                       ),
-                    Column(
-                      crossAxisAlignment: .stretch,
-                      spacing: 4,
-                      children: [
-                        Row(
-                          spacing: 6,
-                          children: [
-                            Text(a.modelProviderDefaultModel, style: muted),
-                            Expanded(
-                              child: Wrap(
-                                spacing: 16,
-                                alignment: WrapAlignment.end,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Text(
-                                    a.modelListCount(count: count),
-                                    style: muted,
-                                  ),
-                                  if (_editor.isPreset)
+                    if (_editor.isPreset)
+                      Column(
+                        crossAxisAlignment: .stretch,
+                        spacing: 4,
+                        children: [
+                          Row(
+                            spacing: 6,
+                            children: [
+                              Text(a.modelProviderDefaultModel, style: muted),
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 16,
+                                  alignment: WrapAlignment.end,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      a.modelListCount(count: count),
+                                      style: muted,
+                                    ),
                                     MButton(
                                       variant: .link,
                                       size: .small,
                                       label: a.modelListUpdate,
                                       busy: _editor.refreshingCatalog,
                                       onPressed: _refreshCatalog,
-                                    )
-                                  else ...[
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          MInkWell(
+                            onTap: _pickDefaultModel,
+                            backgroundColor: theme.colors.fill,
+                            hoverColor: theme.colors.fillHover,
+                            pressedColor: theme.colors.fillPressed,
+                            borderRadius: .circular(MuiRadius.forHeight(36)),
+                            child: Padding(
+                              padding: const .symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _editor.defaultModel.isEmpty
+                                          ? a.modelProviderNeedModel
+                                          : _editor.defaultModel,
+                                      maxLines: 1,
+                                      overflow: .ellipsis,
+                                      style: theme.typography.bodyMedium.text,
+                                    ),
+                                  ),
+                                  Icon(
+                                    LucideIcons.chevronsUpDown,
+                                    size: 14,
+                                    color: theme.colors.textMuted,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      Column(
+                        crossAxisAlignment: .stretch,
+                        spacing: 8,
+                        children: [
+                          Row(
+                            spacing: 6,
+                            children: [
+                              Text(
+                                a.modelListCount(count: count),
+                                style: muted,
+                              ),
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 16,
+                                  alignment: WrapAlignment.end,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
                                     MButton(
                                       variant: .link,
                                       size: .small,
-                                      label: a.modelListAdd,
-                                      onPressed: _addModelManually,
+                                      icon: const Icon(
+                                        LucideIcons.plus,
+                                        size: 14,
+                                      ),
+                                      label: a.customModelAdd,
+                                      onPressed: _addCustomModel,
                                     ),
                                     MButton(
                                       variant: .link,
@@ -283,80 +428,27 @@ class _DesktopProviderEditState
                                       onPressed: _fetchModels,
                                     ),
                                   ],
-                                ],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        MInkWell(
-                          onTap: _pickDefaultModel,
-                          backgroundColor: theme.colors.fill,
-                          borderRadius: .circular(MuiRadius.forHeight(36)),
-                          child: Padding(
-                            padding: const .symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            child: Row(
+                            ],
+                          ),
+                          if (_editor.customModels.isEmpty)
+                            Padding(
+                              padding: const .symmetric(vertical: 12),
+                              child: Text(a.modelListEmpty, style: muted),
+                            )
+                          else
+                            MListGroup(
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    _editor.defaultModel.isEmpty
-                                        ? a.modelProviderNeedModel
-                                        : _editor.defaultModel,
-                                    maxLines: 1,
-                                    overflow: .ellipsis,
-                                    style: theme.typography.bodyMedium.text,
-                                  ),
-                                ),
-                                Icon(
-                                  LucideIcons.chevronsUpDown,
-                                  size: 14,
-                                  color: theme.colors.textMuted,
-                                ),
+                                for (final m in _editor.customModels)
+                                  _buildCustomModelTile(context, m),
                               ],
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (!_editor.isPreset)
-                      Row(
-                        spacing: 8,
-                        children: [
-                          Text(a.modelProviderCapabilities, style: muted),
-                          Expanded(
-                            child: Text(
-                              a.modelProviderCapabilitiesHint,
-                              textAlign: .end,
-                              style: muted,
-                            ),
-                          ),
                         ],
                       ),
                   ],
                 ),
               ),
-            ),
-          if (_editor.loaded && !_editor.isPreset)
-            MSliverSettingGroup(
-              children: [
-                MListTile.switchTile(
-                  title: a.tool,
-                  value: _editor.toolCall,
-                  onChanged: (v) => setState(() => _editor.toolCall = v),
-                ),
-                MListTile.switchTile(
-                  title: a.modelProviderBadgeReasoning,
-                  value: _editor.reasoning,
-                  onChanged: (v) => setState(() => _editor.reasoning = v),
-                ),
-                MListTile.switchTile(
-                  title: a.modelProviderBadgeVision,
-                  value: _editor.attachment,
-                  onChanged: (v) => setState(() => _editor.attachment = v),
-                ),
-              ],
             ),
         ],
       ),

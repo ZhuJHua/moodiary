@@ -6,32 +6,40 @@ import 'package:mcp_dart/mcp_dart.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_mcp/src/tools/register_moodiary_tools.dart';
 import 'package:moodiary_models/moodiary_models.dart';
-import 'package:moodiary_semantic/moodiary_semantic.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
 import 'package:moodiary_tools/moodiary_tools.dart';
 
 import 'support.dart';
 
-class _SemanticIndex extends Fake implements EmbedIndexService {
-  _SemanticIndex({this.enabled = true});
+class _Semantic extends Fake implements SemanticSearch {
+  _Semantic({this.usable = true});
 
-  @override
-  final bool enabled;
+  final bool usable;
   final queries = <String>[];
-  final limits = <int>[];
 
   @override
-  Future<List<SemanticHit>> search(
-    String query, {
-    int limit = 5,
-    String? categoryId,
-    DateTime? start,
-    DateTime? endExclusive,
+  Future<({bool usable, bool complete})> coverage() async =>
+      (usable: usable, complete: true);
+
+  @override
+  Future<RankedDiaries?> rank(
+    DiarySearchQuery query, {
+    bool meaningOnly = false,
+    int fillTo = 0,
   }) async {
-    queries.add(query);
-    limits.add(limit);
-    return [(diaryId: 'meaning', distance: 0.25, startOff: 0, len: 1)];
+    queries.add(query.text);
+    final head = [
+      if (!meaningOnly) ...await query.keywords(limit: 10),
+      for (final diary in await query.diaries.getDiariesByIds(['meaning']))
+        DiarySearchHit(
+          diary: diary,
+          excerpt: diary.contentText,
+          keyword: false,
+          similarity: 0.75,
+        ),
+    ];
+    return RankedDiaries(head, head.length, false);
   }
 }
 
@@ -40,6 +48,7 @@ void main() {
   late DiaryRepository diaries;
   late CategoryRepository categories;
   late MoodInsightsRepository insights;
+  SemanticSearch? current;
   late McpServer server;
   late TestMcpClient client;
   late Directory mediaRoot;
@@ -56,7 +65,9 @@ void main() {
     diaries = DiaryRepository(db);
     categories = CategoryRepository(db);
     insights = MoodInsightsRepository(db);
+    current = null;
     server = buildMoodiaryServer(
+      currentIndex: () => current,
       iconUri: Uri.parse('http://127.0.0.1/icon.png'),
       diaries: diaries,
       categories: categories,
@@ -75,7 +86,7 @@ void main() {
     });
   });
 
-  TestMcpClient withSemantic(EmbedIndexService index) {
+  TestMcpClient withSemantic(SemanticSearch semantic) {
     final semanticClient = TestMcpClient(
       server: buildMoodiaryServer(
         diaries: diaries,
@@ -84,12 +95,28 @@ void main() {
         insights: insights,
         appVersion: 'test',
         iconUri: Uri.parse('http://127.0.0.1/icon.png'),
-        semantic: index,
+        currentIndex: () => semantic,
       ),
     );
     addTearDown(semanticClient.close);
     return semanticClient;
   }
+
+  test('one MCP connection resolves the current index for each call', () async {
+    await diaries.insertADiary(makeDiary('meaning', 'trees'));
+    for (final semantic in [null, _Semantic(), null]) {
+      current = semantic;
+      final data = structuredOf(
+        await client.toolCall('search_diaries', {
+          'query': 'orchard',
+          'mode': 'meaning',
+        }),
+      );
+      expect(data['semanticAvailable'], semantic != null);
+      expect(data['meaningRan'], semantic != null);
+      expect(data['total'], semantic == null ? 0 : 1);
+    }
+  });
 
   test(
     'MCP auto and meaning modes use the semantic index and report provenance',
@@ -98,8 +125,8 @@ void main() {
         makeDiary('keyword', 'orchard'),
         makeDiary('meaning', 'trees'),
       ]);
-      final index = _SemanticIndex();
-      final semanticClient = withSemantic(index);
+      final semantic = _Semantic();
+      final semanticClient = withSemantic(semantic);
       for (final mode in ['meaning', 'auto']) {
         final data = structuredOf(
           await semanticClient.toolCall('search_diaries', {
@@ -123,14 +150,13 @@ void main() {
           expect(keyword['similarity'], isNull);
         }
       }
-      expect(index.queries, ['orchard', 'orchard']);
-      expect(index.limits, [50, 50]);
+      expect(semantic.queries, ['orchard', 'orchard']);
     },
   );
 
   test('MCP auto and meaning modes fall back to keywords when semantic search is unavailable', () async {
     await diaries.insertADiary(makeDiary('keyword', 'orchard'));
-    final disabled = _SemanticIndex(enabled: false);
+    final disabled = _Semantic(usable: false);
     for (final fallbackClient in [client, withSemantic(disabled)]) {
       for (final mode in ['auto', 'meaning']) {
         final data = structuredOf(
@@ -305,6 +331,7 @@ void main() {
           'query',
           'mode',
           'categoryId',
+          'mood',
           'tag',
           'startDate',
           'endDate',

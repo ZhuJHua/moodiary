@@ -18,7 +18,6 @@ dependencies:
   moodiary_files: 0.0.1
   moodiary_logging: 0.0.1
   moodiary_models: 0.0.1
-  moodiary_semantic: 0.0.1
   moodiary_utils: 0.0.1
   synchronized: 3.6.1+1 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
 

@@ -1,10 +1,13 @@
-import 'package:moodiary_assistant/src/data/model_resolver.dart';
+import 'package:moodiary_agent/moodiary_agent.dart';
+import 'package:moodiary_assistant/src/application/context_window_usage.dart';
 import 'package:moodiary_assistant/src/presentation/model/model_picker_widgets.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_models/moodiary_models.dart';
 import 'package:mui/mui.dart';
 
 class MobileModelTile extends StatelessWidget {
   final ModelOption option;
+  final CustomLlmModel? custom;
   final bool selected;
   final bool missing;
   final VoidCallback? onTap;
@@ -13,6 +16,7 @@ class MobileModelTile extends StatelessWidget {
   const MobileModelTile({
     super.key,
     required this.option,
+    this.custom,
     required this.selected,
     required this.missing,
     required this.onTap,
@@ -40,10 +44,25 @@ class MobileModelTile extends StatelessWidget {
             icon: LucideIcons.image,
             label: l10n.assistant.modelProviderBadgeVision,
           ),
-        if (formatContext(preset.contextLimit) case final ctx?)
+        if (formatOptionalContextTokens(preset.contextLimit) case final ctx?)
           MTag(icon: LucideIcons.chevronsUpDown, label: ctx),
         if (formatPrice(preset.inputCost, preset.outputCost) case final price?)
           MTag(icon: LucideIcons.banknote, label: price),
+      ] else if (custom case final c?) ...[
+        if (c.toolCall)
+          MTag(icon: LucideIcons.wrench, label: l10n.assistant.tool),
+        if (c.reasoning)
+          MTag(
+            icon: LucideIcons.brain,
+            label: l10n.assistant.modelProviderBadgeReasoning,
+          ),
+        if (c.attachment)
+          MTag(
+            icon: LucideIcons.image,
+            label: l10n.assistant.modelProviderBadgeVision,
+          ),
+        if (formatOptionalContextTokens(c.contextLimit) case final ctx?)
+          MTag(icon: LucideIcons.chevronsUpDown, label: ctx),
       ],
     ];
 

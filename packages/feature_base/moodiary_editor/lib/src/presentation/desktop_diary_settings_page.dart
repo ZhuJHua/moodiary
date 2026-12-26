@@ -7,7 +7,10 @@ import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 
 class DesktopDiarySettingsPage extends ConsumerWidget {
-  const DesktopDiarySettingsPage({super.key});
+  const DesktopDiarySettingsPage({super.key, this.search});
+
+  /// A sliver with the search settings.
+  final Widget? search;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,6 +43,7 @@ class DesktopDiarySettingsPage extends ConsumerWidget {
             ),
           ],
         ),
+        ?search,
         MSliverSettingGroup(
           title: context.l10n.app.diaryPrefsWeather,
           children: [

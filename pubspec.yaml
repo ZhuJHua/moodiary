@@ -40,6 +40,7 @@ melos:
         freezed_annotation: 3.1.0
         gap: 3.1.0
         hooks: 2.2.0
+        html: 0.15.7
         intl: 0.20.3
         json_annotation: 4.12.0
         json_schema_builder: 0.1.7
@@ -66,7 +67,6 @@ melos:
         intl: 0.20.3
         json_serializable: 6.15.2
         riverpod_generator: 4.0.10
-        sqlite3_vec: 0.1.3
   scripts:
     analyze:
       run: fvm dart tool/task.dart analyze
@@ -92,8 +92,8 @@ hooks:
     fast_core: {build_assets: true}
     fast_crypto: {build_assets: true}
     fast_image: {build_assets: true}
+    fast_llama: {build_assets: true}
     fast_press: {build_assets: true}
-    fast_tokenizer: {build_assets: true}
     fast_zip: {build_assets: true}
     sqlite3:
       source: source
@@ -106,5 +106,6 @@ dev_dependencies:
   melos: 8.10.1
   moodiary_data: 0.0.1
   mui: 0.0.1
+  sqlite3_vec: 0.1.3
 
 

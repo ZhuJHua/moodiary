@@ -7,6 +7,7 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_local_ai/moodiary_local_ai.dart';
 import 'package:moodiary_media/moodiary_media.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -132,6 +133,7 @@ class DesktopShell extends ConsumerWidget {
           settingsRevision: nav.settingsRevision,
           citation: nav.assistantCitation,
           openDiary: nav.open,
+          localStarter: const LocalModelStarter(),
         ),
         .categories => DesktopCategoryPage(
           host: organizer,
