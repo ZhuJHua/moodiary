@@ -11,6 +11,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -48,14 +49,15 @@ class TrayMenu final : public moodiary_desktop::tray_menu::TrayMenuHost {
     int icon = -1;  // Index into icons_, or -1 for none.
     bool enabled = false;
     bool hover_destructive = false;
-    D2D1_RECT_F bounds = {};
-    D2D1_RECT_F hit_bounds = {};
+    float top_pad_dip = 0.0f;
+    float bottom_pad_dip = 0.0f;
+    float height_dip = 0.0f;
     ComPtr<IDWriteTextLayout> text_layout;
   };
 
   struct Palette {
     D2D1_COLOR_F raised = {};
-    D2D1_COLOR_F border = {};
+    COLORREF raised_colorref = RGB(255, 255, 255);
     COLORREF border_colorref = RGB(0, 0, 0);
     D2D1_COLOR_F divider = {};
     D2D1_COLOR_F fill_hover = {};
@@ -72,47 +74,57 @@ class TrayMenu final : public moodiary_desktop::tray_menu::TrayMenuHost {
   using ReplyCallback = std::function<void(
       moodiary_desktop::tray_menu::ErrorOr<std::optional<int64_t>> reply)>;
 
-  static LRESULT CALLBACK WndProc(HWND hwnd,
-                                  UINT message,
-                                  WPARAM wparam,
-                                  LPARAM lparam) noexcept;
-  LRESULT HandleMessage(HWND hwnd,
-                        UINT message,
-                        WPARAM wparam,
-                        LPARAM lparam) noexcept;
+  static LRESULT CALLBACK OwnerWndProc(HWND hwnd,
+                                       UINT message,
+                                       WPARAM wparam,
+                                       LPARAM lparam) noexcept;
+  static LRESULT CALLBACK CallWndHookProc(int code,
+                                          WPARAM wparam,
+                                          LPARAM lparam) noexcept;
+  static LRESULT CALLBACK MenuWndProc(HWND hwnd,
+                                      UINT message,
+                                      WPARAM wparam,
+                                      LPARAM lparam) noexcept;
+
+  LRESULT HandleOwnerMessage(HWND hwnd,
+                             UINT message,
+                             WPARAM wparam,
+                             LPARAM lparam) noexcept;
 
   bool EnsureFactories();
-  bool EnsureWindow();
+  bool EnsureOwnerWindow();
   bool EnsureRenderTarget();
   void DiscardDeviceResources();
-  void ApplyWindowChrome();
+  void DestroyBrushes();
   void LayoutRows();
-  void PositionAndShow(POINT cursor);
-  void Render();
-
-  int HitTestPx(int px_x, int px_y) const;
-  bool IsSelectable(int index) const;
-  void MoveSelection(int delta, bool from_boundary = false);
-  void ResetInteraction();
-  void Dismiss(std::optional<int64_t> selected_id);
+  void RunMenuLoop(uint64_t generation);
+  void HandleMeasureItem(MEASUREITEMSTRUCT& mis) const;
+  void HandleDrawItem(const DRAWITEMSTRUCT& dis);
+  void HookMenuWindow(HWND menu_hwnd);
+  void UnhookMenuWindow();
+  void PaintMenuNonClient(HWND menu_hwnd, HDC target_dc) const;
   void ResolvePending(std::optional<int64_t> selected_id);
 
+  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
   flutter::BinaryMessenger* messenger_ = nullptr;
   HWND hwnd_ = nullptr;
   UINT dpi_ = 96;
+  bool in_menu_loop_ = false;
+  bool destroy_after_loop_ = false;
   bool draw_fallback_border_ = true;
-  bool dismiss_on_deactivate_ = false;
-  bool tracking_mouse_ = false;
-  bool has_last_mouse_ = false;
-  POINT last_mouse_ = {};
+  uint64_t generation_ = 0;
+  POINT pending_cursor_ = {};
+
+  HBRUSH bg_brush_ = nullptr;
+  HBRUSH border_brush_ = nullptr;
+  HWND hooked_menu_hwnd_ = nullptr;
+  WNDPROC orig_menu_proc_ = nullptr;
 
   Palette palette_;
   std::vector<Row> rows_;
   bool has_any_icon_ = false;
   float panel_width_dip_ = 184.0f;
   float panel_height_dip_ = 0.0f;
-  int active_index_ = -1;
-  int pressed_index_ = -1;
   ReplyCallback pending_reply_;
 
   ComPtr<ID2D1Factory> d2d_factory_;
@@ -122,7 +134,7 @@ class TrayMenu final : public moodiary_desktop::tray_menu::TrayMenuHost {
   ComPtr<ID2D1StrokeStyle> icon_stroke_style_;
   std::array<ComPtr<ID2D1PathGeometry>, kIconCount> icons_;
 
-  ComPtr<ID2D1HwndRenderTarget> render_target_;
+  ComPtr<ID2D1DCRenderTarget> render_target_;
   ComPtr<ID2D1SolidColorBrush> brush_;
 };
 
