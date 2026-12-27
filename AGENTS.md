@@ -69,7 +69,7 @@ Keep dependency versions pinned; match shared native pins across packages.
 - **iOS** releases independently: test TestFlight, then `ios-submit <build_number>`. The two fastlane `release_notes.txt` hold a generic bug-fix line; list significant changes there before submitting (App Review 2.3.12) and restore it afterwards. Submit the first version by hand with `skip_metadata`.
 - **iOS fix** after a rejection: branch `ios-fix/X.Y.Z` from `vX.Y.Z`, push the fix, run `ios-beta` and `ios-submit <N>` with `--ref ios-fix/X.Y.Z`, then cherry-pick it to `develop`.
 - **macOS**: `desktop/fastlane` exports one universal archive twice: a notarized Developer ID DMG (window layout in `desktop/macos/dmg`) and a signed Mac App Store package kept as a workflow artifact. Local builds keep the development signing in `AppInfo.xcconfig`.
-- **Windows**: `desktop/windows/installer/moodiary.iss` packages an unsigned per-user x64 Inno Setup installer.
+- **Windows**: `desktop/windows/installer/moodiary.iss` packages an unsigned per-user x64 installer with Inno Setup 7.1.1, pinned in `windows-release.yml`. `ui.iss` draws the setup window over the native wizard and the uninstall window with its opt-in to delete user data. Silent runs skip both and keep the data.
 - **Secrets**: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `IOS_DIST_CERT_P12`, `DEVELOPER_ID_CERT_P12`, `MAC_INSTALLER_CERT_P12` and the three `_PASSWORD`s; keys and certificates are base64.
 - **Changelog**: `Changelog: skip` in the squashed commit body, or the scopes `chore(deps|readme|pr|pull)`, keep a PR out of it.
 

@@ -72,21 +72,28 @@ jobs:
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
           }
-          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and
-              -not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) {
-            choco install innosetup --no-progress -y
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
           foreach ($dir in
             'C:\Program Files\NASM',
             'C:\Program Files (x86)\NASM',
-            'C:\Program Files (x86)\Inno Setup 6',
             'C:\ProgramData\chocolatey\bin') {
             if ((Test-Path $dir) -and ($env:PATH -split ';' -notcontains $dir)) {
               $env:PATH = "$dir;$env:PATH"
               Add-Content -Path $env:GITHUB_PATH -Value $dir
             }
           }
+
+      - name: Install Inno Setup
+        run: |
+          $setup = "$env:RUNNER_TEMP\innosetup.exe"
+          Invoke-WebRequest -OutFile $setup `
+            'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe'
+          if ((Get-FileHash $setup).Hash -ne '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0') {
+            throw 'Inno Setup checksum mismatch'
+          }
+          $dir = "$env:RUNNER_TEMP\innosetup"
+          $process = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /DIR=`"$dir`"" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+          Add-Content -Path $env:GITHUB_PATH -Value $dir
 
       - name: Install Dependencies
         working-directory: desktop

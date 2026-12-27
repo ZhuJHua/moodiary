@@ -13,7 +13,7 @@
 ## Windows
 
 - Prerequisites: Visual Studio C++ Build Tools (with ATL), Windows SDK (C++/WinRT), CMake, Ninja (`rust_hook` sets `CMAKE_GENERATOR=Ninja`), and NASM (`turbojpeg-sys` SIMD).
-- The AUMID `cn.yooss.moodiary` must match in `windows/runner/main.cpp`, `windows/installer/moodiary.iss` and `moodiary_native`'s `win_utils.h`, and the single-instance mutex in the first two.
+- The AUMID `cn.yooss.moodiary` must match in `windows/runner/main.cpp`, `windows/installer/moodiary.iss` and `moodiary_native`'s `win_utils.h`, and the single-instance mutex in `main.cpp` and `windows/installer/ui.iss`.
 - Reminders fire in-process, so only while the app runs.
 
 ## Local inference
