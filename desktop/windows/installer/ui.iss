@@ -332,8 +332,13 @@ begin
 end;
 
 procedure ShowHero(const Folder, Name: String; Size: Integer);
+var
+  Path: String;
 begin
-  UiHero.PngImage.LoadFromFile(Folder + '\' + Name);
+  Path := Folder + '\' + Name;
+  if not FileExists(Path) then
+    Exit;
+  UiHero.PngImage.LoadFromFile(Path);
   UiHero.SetBounds((UiForm.ClientWidth - Px(Size)) div 2, Px(80) - Px(Size) div 2, Px(Size), Px(Size));
 end;
 
@@ -364,6 +369,7 @@ begin
 
   UiShape := TBitmap.Create;
   UiHero := CreateImage(192, 32, 96, 96);
+  UiHero.BackColor := BackColor;
   UiHero.Stretch := True;
   UiTitle := CreateLabel(148, 32, 24, TextColor);
   UiTitle.Font.Style := [fsBold];
@@ -491,6 +497,7 @@ begin
   UiFolderLabel := CreateLabel(104, 20, 13, MutedColor);
   UiFolderLabel.Alignment := taLeftJustify;
   UiFolderLabel.Left := Px(ColumnLeft);
+  UiFolderLabel.Width := Px(ColumnWidth);
   UiFolderLabel.Caption := CustomMessage('InstallLocation');
   UiFolder := CreateButton(ColumnLeft, 130, ColumnWidth, 40);
   UiFolder.Enabled := WizardForm.PrevAppDir = '';
