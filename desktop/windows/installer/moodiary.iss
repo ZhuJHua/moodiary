@@ -27,12 +27,7 @@ VersionInfoDescription=Moodiary Setup
 VersionInfoCopyright=Copyright (C) 2026 ZhuJHua
 DefaultDirName={autopf}\Moodiary
 DefaultGroupName=Moodiary
-DisableStartupPrompt=yes
-DisableWelcomePage=yes
-DisableDirPage=yes
 DisableProgramGroupPage=yes
-DisableReadyPage=yes
-DisableFinishedPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -44,9 +39,7 @@ OutputDir={#OutputDir}
 OutputBaseFilename=moodiary-{#AppVersion}-windows-x64-setup
 Compression=lzma2/max
 SolidCompression=yes
-WizardStyle=modern dynamic windows11
-WizardSmallImageFile=wizard_small_light.png
-WizardSmallImageFileDynamicDark=wizard_small_dark.png
+WizardStyle=modern
 ShowLanguageDialog=auto
 AppMutex=Local\cn.yooss.moodiary.desktop
 CloseApplications=yes
@@ -57,6 +50,9 @@ RestartApplications=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
 
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
 [InstallDelete]
 ; Clear previous Flutter assets/AOT data on upgrades without touching %APPDATA%\Moodiary.
 Type: filesandordirs; Name: "{app}\data"
@@ -66,11 +62,11 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 
 [Icons]
 Name: "{autoprograms}\Moodiary"; Filename: "{app}\Moodiary.exe"; AppUserModelID: "cn.yooss.moodiary"
-Name: "{autodesktop}\Moodiary"; Filename: "{app}\Moodiary.exe"; AppUserModelID: "cn.yooss.moodiary"
+Name: "{autodesktop}\Moodiary"; Filename: "{app}\Moodiary.exe"; AppUserModelID: "cn.yooss.moodiary"; Tasks: desktopicon
 
 [Registry]
 ; Pre-register AUMID for Windows toasts and remove it cleanly on uninstall.
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\cn.yooss.moodiary"; ValueType: string; ValueName: "DisplayName"; ValueData: "Moodiary"; Flags: uninsdeletekey
 
 [Run]
-Filename: "{app}\Moodiary.exe"; Flags: nowait skipifsilent
+Filename: "{app}\Moodiary.exe"; Description: "{cm:LaunchProgram,Moodiary}"; Flags: nowait postinstall skipifsilent
