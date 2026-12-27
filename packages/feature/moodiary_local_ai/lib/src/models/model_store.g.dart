@@ -48,7 +48,7 @@ final class ModelStoreProvider
   }
 }
 
-String _$modelStoreHash() => r'8dd0296b7b0088cf4920c5e5f72e127ddff6a07a';
+String _$modelStoreHash() => r'69e0078406618c028072800aacffb2e65af88b0f';
 
 @ProviderFor(localModels)
 final localModelsProvider = LocalModelsProvider._();

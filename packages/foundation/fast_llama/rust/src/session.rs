@@ -22,6 +22,11 @@ use crate::worker::{Cancel, Result, error};
 static BACKEND: LazyLock<LlamaBackend> =
     LazyLock::new(|| LlamaBackend::init().expect("the backend is initialized once"));
 
+#[cfg(target_os = "windows")]
+pub fn backend() -> &'static LlamaBackend {
+    &BACKEND
+}
+
 /// Prompt tokens evaluated between two cancellation checks. 256 already runs at
 /// full speed and keeps a check within about two seconds on the 27B model.
 pub const PROMPT_BATCH: usize = 256;
@@ -102,9 +107,14 @@ fn threads() -> i32 {
             return count.clamp(4, 10);
         }
     }
+    #[cfg(target_os = "windows")]
+    if let Some(count) = crate::hardware::physical_core_count() {
+        return count.clamp(4, 12);
+    }
+    let max = if cfg!(target_os = "windows") { 12 } else { 10 };
     std::thread::available_parallelism()
         .map_or(4, |n| n.get() as i32)
-        .clamp(4, 10)
+        .clamp(4, max)
 }
 
 fn classify_model(architecture: &str, pooling: Option<&str>) -> Option<Kind> {
@@ -117,16 +127,179 @@ fn classify_model(architecture: &str, pooling: Option<&str>) -> Option<Kind> {
     }
 }
 
+fn model_kind(model: &LlamaModel) -> Result<Kind> {
+    let architecture = model
+        .meta_val_str("general.architecture")
+        .unwrap_or_default();
+    let pooling = model.meta_val_str(&format!("{architecture}.pooling_type"));
+    classify_model(&architecture, pooling.ok().as_deref()).ok_or_else(|| {
+        error(
+            LlamaErrorKind::UnsupportedModel,
+            format!("Unsupported architecture {architecture}"),
+        )
+    })
+}
+
+pub struct PreparedLoad {
+    pub main: LlamaModelParams,
+    pub draft: Option<LlamaModelParams>,
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn prepare_load(
+    _path: &str,
+    draft_path: Option<&str>,
+    _context_length: u32,
+    _cancel: &Cancel,
+) -> Result<PreparedLoad> {
+    Ok(PreparedLoad {
+        main: LlamaModelParams::default(),
+        draft: draft_path.map(|_| LlamaModelParams::default()),
+    })
+}
+
+#[cfg(target_os = "windows")]
+pub fn prepare_load(
+    path: &str,
+    draft_path: Option<&str>,
+    context_length: u32,
+    cancel: &Cancel,
+) -> Result<PreparedLoad> {
+    use std::ffi::CString;
+    use std::pin::Pin;
+    use std::sync::{Mutex, PoisonError};
+
+    use llama_cpp_2::model::params::{FitError, LlamaSplitMode};
+
+    // 12 GiB minus driver reservation slack; below this, discrete GPUs run
+    // retrieval on CPU and use a tighter fit margin.
+    const LOW_VRAM_LIMIT: u64 = (12 << 30) - (576 << 20);
+    // Reserve VRAM for Windows DWM, Flutter UI, and Vulkan scratch buffers.
+    const LOW_VRAM_MARGIN: usize = 768 << 20;
+    const DEFAULT_VRAM_MARGIN: usize = 1024 << 20;
+    const DRAFT_BASE_OVERHEAD: usize = 256 << 20;
+    const DRAFT_PER_32K_OVERHEAD: usize = 256 << 20;
+    const GGML_LOG_LEVEL_ERROR: i32 = 4;
+
+    static FIT_LOCK: Mutex<()> = Mutex::new(());
+
+    let Some(gpu) = crate::hardware::selected_gpu() else {
+        return Err(error(
+            LlamaErrorKind::Native,
+            "No supported Vulkan GPU available",
+        ));
+    };
+
+    // Read GGUF metadata without allocating weights so fit_params uses the clamped context.
+    let meta_params = LlamaModelParams::default().with_no_alloc(true);
+    let meta_model = LlamaModel::load_from_file(&BACKEND, path, &meta_params)
+        .map_err(|_| log::failure("Inspect model", LlamaErrorKind::BadFile))?;
+    cancel.check()?;
+    let kind = model_kind(&meta_model)?;
+    let meta_draft = draft_path
+        .map(|draft| {
+            LlamaModel::load_from_file(&BACKEND, draft, &meta_params)
+                .map_err(|_| log::failure("Inspect draft model", LlamaErrorKind::BadFile))
+        })
+        .transpose()?;
+    cancel.check()?;
+    let draft_block = meta_draft
+        .as_ref()
+        .map(|draft| validate_draft(kind, draft).map(|spec| spec.block_size))
+        .transpose()?;
+    let context_length = clamp_context_length(
+        context_length,
+        meta_model.n_ctx_train(),
+        meta_draft.as_ref().map(|d| d.n_ctx_train()),
+    );
+    drop(meta_draft);
+    drop(meta_model);
+
+    let low_vram_discrete = !gpu.unified && gpu.vram_bytes < LOW_VRAM_LIMIT;
+    if kind != Kind::Generation && low_vram_discrete {
+        return Ok(PreparedLoad {
+            main: LlamaModelParams::default().with_n_gpu_layers(0),
+            draft: None,
+        });
+    }
+
+    let gpu_params = || -> Result<LlamaModelParams> {
+        LlamaModelParams::default()
+            .with_devices(&BACKEND, &[gpu.index])
+            .map_err(|e| error(LlamaErrorKind::Native, e.to_string()))
+            .map(|p| p.with_split_mode(LlamaSplitMode::None))
+    };
+
+    let mut main_params = gpu_params()?;
+    if kind != Kind::Generation {
+        return Ok(PreparedLoad {
+            main: main_params,
+            draft: None,
+        });
+    }
+
+    let (mut cparams, _) = build_context_params(kind, context_length, draft_block);
+    let path_cstr =
+        CString::new(path).map_err(|e| error(LlamaErrorKind::InvalidRequest, e.to_string()))?;
+    // DFlash2 draft contexts require ctx_other so FitExtraModel cannot measure them;
+    // reserve the draft weights and KV/scratch budget inside the fit margin instead.
+    let draft_reserve = draft_path.map_or(0, |draft| {
+        let weights = std::fs::metadata(draft)
+            .ok()
+            .and_then(|m| usize::try_from(m.len()).ok())
+            .unwrap_or(0);
+        let ctx_chunks = (context_length as usize).div_ceil(32_768).max(1);
+        weights
+            .saturating_add(DRAFT_BASE_OVERHEAD)
+            .saturating_add(ctx_chunks.saturating_mul(DRAFT_PER_32K_OVERHEAD))
+    });
+    let base_margin = if low_vram_discrete {
+        LOW_VRAM_MARGIN
+    } else {
+        DEFAULT_VRAM_MARGIN
+    };
+    let mut margins =
+        vec![base_margin.saturating_add(draft_reserve); llama_cpp_2::max_devices().max(1)];
+
+    {
+        // common_fit_params temporarily swaps the global llama logger.
+        let _guard = FIT_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+        let fitted = Pin::new(&mut main_params).fit_params(
+            path_cstr.as_c_str(),
+            &mut cparams,
+            &mut margins,
+            context_length,
+            None,
+            GGML_LOG_LEVEL_ERROR,
+        );
+        if let Err(err) = fitted {
+            return Err(match err {
+                FitError::Failure => error(
+                    LlamaErrorKind::OutOfMemory,
+                    "Model does not fit available device memory",
+                ),
+                FitError::Error => log::failure("Fit model parameters", LlamaErrorKind::BadFile),
+            });
+        }
+        log::clear();
+    }
+    cancel.check()?;
+    Ok(PreparedLoad {
+        main: main_params,
+        draft: draft_path.map(|_| gpu_params()).transpose()?,
+    })
+}
+
 pub fn load(
     path: &str,
+    params: LlamaModelParams,
     cancel: &Cancel,
     mut progress: impl FnMut(f32) -> bool + 'static,
 ) -> Result<LlamaModel> {
     cancel.check()?;
-    check_files(path)?;
     let loading = cancel.clone();
     let mut reported = -1;
-    let params = LlamaModelParams::default().with_progress_callback(move |value| {
+    let params = params.with_progress_callback(move |value| {
         if loading.is_cancelled() {
             return false;
         }
@@ -223,6 +396,54 @@ fn clamp_context_length(requested: u32, target_train: u32, draft_train: Option<u
     ctx
 }
 
+fn build_context_params(
+    kind: Kind,
+    context_length: u32,
+    draft_block_size: Option<usize>,
+) -> (LlamaContextParams, u32) {
+    let (pooling, sequences, batch, ubatch) = match kind {
+        Kind::Generation => (
+            LlamaPoolingType::None,
+            1,
+            PROMPT_BATCH as u32,
+            PROMPT_BATCH as u32,
+        ),
+        // A pooled sequence must fit in one ubatch.
+        Kind::Embedding => (
+            LlamaPoolingType::Last,
+            POOLED_SEQUENCES,
+            context_length,
+            context_length,
+        ),
+        Kind::Reranking => (
+            LlamaPoolingType::Rank,
+            POOLED_SEQUENCES,
+            context_length,
+            context_length,
+        ),
+    };
+    let batch = batch.min(context_length);
+    let ubatch = ubatch.min(batch);
+    let threads = threads();
+    let n_rs_seq =
+        draft_block_size.map_or(0, |size| (size as u32).max(8).min(batch.saturating_sub(1)));
+    let kv_type = kv_cache_type(kind);
+    let params = LlamaContextParams::default()
+        .with_n_ctx(NonZeroU32::new(context_length))
+        .with_n_batch(batch)
+        .with_n_ubatch(ubatch)
+        .with_n_seq_max(sequences as u32)
+        .with_n_rs_seq(n_rs_seq)
+        .with_kv_unified(kind != Kind::Generation)
+        .with_type_k(kv_type)
+        .with_type_v(kv_type)
+        .with_n_threads(threads)
+        .with_n_threads_batch(threads)
+        .with_embeddings(kind != Kind::Generation)
+        .with_pooling_type(pooling);
+    (params, ubatch)
+}
+
 impl<'model> Session<'model> {
     pub fn new(
         model: &'model LlamaModel,
@@ -230,16 +451,7 @@ impl<'model> Session<'model> {
         context_length: u32,
         cancel: &Cancel,
     ) -> Result<Self> {
-        let architecture = model
-            .meta_val_str("general.architecture")
-            .unwrap_or_default();
-        let pooling = model.meta_val_str(&format!("{architecture}.pooling_type"));
-        let Some(kind) = classify_model(&architecture, pooling.ok().as_deref()) else {
-            return Err(error(
-                LlamaErrorKind::UnsupportedModel,
-                format!("Unsupported architecture {architecture}"),
-            ));
-        };
+        let kind = model_kind(model)?;
         let draft_spec = draft_model
             .map(|draft| validate_draft(kind, draft))
             .transpose()?;
@@ -248,47 +460,11 @@ impl<'model> Session<'model> {
             model.n_ctx_train(),
             draft_spec.as_ref().map(|spec| spec.model.n_ctx_train()),
         );
-        let (pooling, sequences, batch, ubatch) = match kind {
-            Kind::Generation => (
-                LlamaPoolingType::None,
-                1,
-                PROMPT_BATCH as u32,
-                PROMPT_BATCH as u32,
-            ),
-            // A pooled sequence must fit in one ubatch.
-            Kind::Embedding => (
-                LlamaPoolingType::Last,
-                POOLED_SEQUENCES,
-                context_length,
-                context_length,
-            ),
-            Kind::Reranking => (
-                LlamaPoolingType::Rank,
-                POOLED_SEQUENCES,
-                context_length,
-                context_length,
-            ),
-        };
-        let batch = batch.min(context_length);
-        let ubatch = ubatch.min(batch);
-        let threads = threads();
-        let n_rs_seq = draft_spec.as_ref().map_or(0, |spec| {
-            (spec.block_size as u32).max(8).min(batch.saturating_sub(1))
-        });
-        let kv_type = kv_cache_type(kind);
-        let params = LlamaContextParams::default()
-            .with_n_ctx(NonZeroU32::new(context_length))
-            .with_n_batch(batch)
-            .with_n_ubatch(ubatch)
-            .with_n_seq_max(sequences as u32)
-            .with_n_rs_seq(n_rs_seq)
-            .with_kv_unified(kind != Kind::Generation)
-            .with_type_k(kv_type)
-            .with_type_v(kv_type)
-            .with_n_threads(threads)
-            .with_n_threads_batch(threads)
-            .with_embeddings(kind != Kind::Generation)
-            .with_pooling_type(pooling);
+        let (params, ubatch) = build_context_params(
+            kind,
+            context_length,
+            draft_spec.as_ref().map(|spec| spec.block_size),
+        );
         let mut context = model
             .new_context(&BACKEND, params)
             .map_err(|_| log::failure("Create context", LlamaErrorKind::Native))?;
@@ -299,6 +475,8 @@ impl<'model> Session<'model> {
                     context.set_embeddings_layer_inp(layer as u32, true);
                 }
                 context.set_embeddings_layer_inp_dev(true);
+                let threads = threads();
+                let kv_type = kv_cache_type(kind);
                 let draft_params = LlamaContextParams::default()
                     .with_n_ctx(NonZeroU32::new(context_length))
                     .with_n_batch(ubatch)
@@ -343,7 +521,7 @@ impl<'model> Session<'model> {
             checkpoints: BTreeMap::new(),
         };
         if kind == Kind::Generation {
-            // Fault mmap weight pages and compile Metal pipelines before the first prompt.
+            // Fault mmap weight pages and compile GPU pipelines before the first prompt.
             let token = [session.vocab.bos(), session.vocab.eos()]
                 .into_iter()
                 .find(|t| t.0 >= 0)
@@ -441,7 +619,7 @@ impl<'model> Session<'model> {
         Ok(())
     }
 
-    /// Metal reports command-buffer OOM via the log once the GPU synchronizes.
+    /// GPU backends (Metal / Vulkan) report async OOM via the log once synchronized.
     pub fn check_oom(&mut self) -> Result<()> {
         if log::out_of_memory() {
             self.reset();

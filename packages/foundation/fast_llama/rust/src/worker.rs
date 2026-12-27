@@ -155,19 +155,26 @@ fn disposed() -> LlamaError {
 fn load_models(
     path: &str,
     draft_path: Option<&str>,
+    context_length: u32,
     cancel: &Cancel,
     progress: impl FnMut(f32) -> bool + 'static,
 ) -> Result<(LlamaModel, Option<LlamaModel>)> {
+    cancel.check()?;
+    session::check_files(path)?;
+    if let Some(draft_path) = draft_path {
+        session::check_files(draft_path)?;
+    }
+    let prepared = session::prepare_load(path, draft_path, context_length, cancel)?;
     let Some(draft_path) = draft_path else {
-        return Ok((session::load(path, cancel, progress)?, None));
+        return Ok((session::load(path, prepared.main, cancel, progress)?, None));
     };
-    session::check_files(draft_path)?;
+    let draft_params = prepared.draft.unwrap_or_default();
     let progress = Rc::new(RefCell::new(progress));
     let target_progress = Rc::clone(&progress);
-    let model = session::load(path, cancel, move |v| {
+    let model = session::load(path, prepared.main, cancel, move |v| {
         (target_progress.borrow_mut())(v * 0.9)
     })?;
-    let draft = session::load(draft_path, cancel, move |v| {
+    let draft = session::load(draft_path, draft_params, cancel, move |v| {
         (progress.borrow_mut())(0.9 + v * 0.1)
     })?;
     Ok((model, Some(draft)))
@@ -182,7 +189,7 @@ fn serve(
     ready: oneshot::Sender<Result<()>>,
     queue: &mpsc::Receiver<Job>,
 ) {
-    let (model, draft) = match load_models(path, draft_path, cancel, progress) {
+    let (model, draft) = match load_models(path, draft_path, context_length, cancel, progress) {
         Ok(models) => models,
         Err(e) => {
             let _ = ready.send(Err(e));

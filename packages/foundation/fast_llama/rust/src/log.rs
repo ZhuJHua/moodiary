@@ -46,6 +46,10 @@ fn classify(logged: &str) -> Option<LlamaErrorKind> {
         "failed to allocate",
         "allocation failed",
         "insufficient memory",
+        "outofdevicememory",
+        "outofhostmemory",
+        "out_of_device_memory",
+        "out_of_host_memory",
     ]) {
         Some(LlamaErrorKind::OutOfMemory)
     } else if has(&["unknown model arch"]) {
@@ -109,6 +113,12 @@ mod tests {
             let error = failure("Decode", LlamaErrorKind::Native);
             assert_eq!(error.kind, LlamaErrorKind::OutOfMemory);
             assert_eq!(error.message, "Decode: error: Insufficient Memory");
+            clear();
+            tracing::error!(
+                target: "ggml",
+                "ggml_vulkan: error ErrorOutOfDeviceMemory at ggml-vulkan.cpp:374"
+            );
+            assert!(out_of_memory());
             clear();
             tracing::error!("unknown model architecture: 'other'");
             assert_eq!(

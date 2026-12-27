@@ -255,7 +255,7 @@ class LlamaSession {
           return result;
         } on LlamaError catch (e) {
           check();
-          // Metal marks its backend permanently failed on command-buffer OOM.
+          // GPU backends can leave their context poisoned after an OOM.
           if ((e.kind == .disposed || e.kind == .outOfMemory) &&
               running != null &&
               running == _engine) {

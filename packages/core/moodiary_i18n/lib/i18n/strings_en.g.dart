@@ -470,7 +470,7 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get compactionRestore => 'Send full history again';
 	@override String get disclaimerTitle => 'Before you start';
 	@override String get disclaimerContent => 'The Moodiary assistant is powered by third-party large language models. Please be aware:\n\n• AI-generated content may be inaccurate, incomplete, or even misleading. Do not rely on it as professional (medical, psychological, legal, or financial) advice, or as the basis for any important decision.\n\n• When you send a message, your input is sent to the model provider you configured. When the assistant uses the diary tools, relevant local diary excerpts are sent as well in order to generate a reply. It is up to you to decide whether to trust that provider.\n\n• Your API key is stored only in local secure storage and is never uploaded to Moodiary\'s servers.\n\nBy continuing, you acknowledge and accept the risks above.';
-	@override String get disclaimerLocalContent => 'The Moodiary local assistant runs offline on this Mac. Please be aware:\n\n• AI-generated content may be inaccurate, incomplete, or even misleading. Do not rely on it as professional (medical, psychological, legal, or financial) advice, or as the basis for any important decision.\n\n• All inference runs locally on this Mac. Your messages and diary entries are never uploaded to third-party providers or Moodiary\'s servers.\n\nBy continuing, you acknowledge and accept the above.';
+	@override String get disclaimerLocalContent => 'The Moodiary local assistant runs offline on this device. Please be aware:\n\n• AI-generated content may be inaccurate, incomplete, or even misleading. Do not rely on it as professional (medical, psychological, legal, or financial) advice, or as the basis for any important decision.\n\n• All inference runs locally on this device. Your messages and diary entries are never uploaded to third-party providers or Moodiary\'s servers.\n\nBy continuing, you acknowledge and accept the above.';
 	@override String get disclaimerAgree => 'Agree & continue';
 	@override String get disclaimerDecline => 'Not now';
 	@override String get disclaimerGateTitle => 'Accept the disclaimer to use the assistant';
@@ -493,6 +493,8 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get localConnect => 'Connect';
 	@override String get localOthers => 'Other local models';
 	@override String localRequired({required Object gb}) => 'Requires ${gb} GB RAM or more';
+	@override String localRequiredDiscrete({required Object vram, required Object ram}) => 'Requires ${vram} GB VRAM and ${ram} GB RAM';
+	@override String localRequiredDiscreteTotal({required Object vram, required Object ram, required Object total}) => 'Requires ${vram} GB VRAM and ${ram} GB RAM (${total} GB combined)';
 	@override String localContext({required Object k}) => '${k}K context';
 	@override String get localChat => 'Chat models';
 	@override String get localRecommended => 'Recommended';
@@ -501,7 +503,7 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String localLoading({required Object percent}) => 'Loading model ${percent}%';
 	@override String get localUnavailable => 'The original provider is unavailable on this device.';
 	@override String get localHardwareUnsupported => 'Requires an Apple Silicon Mac with at least 16 GB of memory.';
-	@override String get localHardwareUnsupportedWindows => 'Local models are not yet available on Windows.';
+	@override String get localHardwareUnsupportedWindows => 'Requires a Vulkan 1.2 GPU with at least 6 GB VRAM and 16 GB RAM.';
 	@override String get localModelMissing => 'The previous local model was removed. Tap to switch to another downloaded local model.';
 	@override String get localSkipped => 'I skipped that action. What would you like to do instead?';
 	@override String get localContextFull => 'This conversation is too long. Shorten your question or start a new chat.';
@@ -510,6 +512,7 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get localOOM => 'Not enough memory. Close other apps or try a smaller model.';
 	@override String get localOnly => 'This chat uses local models only. Start a new chat to use a cloud model.';
 	@override String localMemory({required Object gb}) => 'Installed memory ${gb} GB';
+	@override String localMemoryDiscrete({required Object vram, required Object ram}) => 'VRAM ${vram} GB · RAM ${ram} GB';
 	@override String get localSearch => 'Search models';
 	@override String get localSearchPurpose => 'For search and the assistant';
 	@override String get localOther => 'Other';

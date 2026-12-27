@@ -18,8 +18,8 @@ class DesktopLocalModelsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final models = ref.watch(localModelsProvider);
-    final memoryAsync = ref.watch(physicalMemoryProvider);
-    final memory = memoryAsync.value;
+    final hardwareAsync = ref.watch(localHardwareProvider);
+    final hardware = hardwareAsync.value;
     final source = ref.watch(kvValueProvider(MoodiaryKVs.modelSource));
     final type = context.theme.typography;
     final selected = ref.watch(kvValueProvider(MoodiaryKVs.localChatModel));
@@ -31,7 +31,7 @@ class DesktopLocalModelsPage extends ConsumerWidget {
           context.l10n.assistant.modelProviderTitle,
         ],
         child: Center(
-          child: memoryAsync.isLoading
+          child: hardwareAsync.isLoading
               ? const MSpinner()
               : Text(
                   context.theme.platform == TargetPlatform.windows
@@ -42,6 +42,15 @@ class DesktopLocalModelsPage extends ConsumerWidget {
         ),
       );
     }
+    int gb(int bytes) => (bytes / (1 << 30)).round();
+    final hardwareLabel = hardware == null
+        ? null
+        : hardware.unified
+        ? context.l10n.assistant.localMemory(gb: gb(hardware.ramBytes))
+        : context.l10n.assistant.localMemoryDiscrete(
+            vram: gb(hardware.vramBytes),
+            ram: gb(hardware.ramBytes),
+          );
     return DesktopSettingsPage(
       title: context.l10n.assistant.localModels,
       parents: [
@@ -56,7 +65,7 @@ class DesktopLocalModelsPage extends ConsumerWidget {
               for (final r in ModelRole.chats) models.status(r),
             ]),
             builder: (context, _) {
-              final available = ModelRole.available(memory);
+              final available = ModelRole.available(hardware);
               final installed = available
                   .where((r) => models.status(r).value.phase == .installed)
                   .toList();
@@ -68,27 +77,30 @@ class DesktopLocalModelsPage extends ConsumerWidget {
                   MListHeader(
                     first: true,
                     title: context.l10n.assistant.localChat,
-                    trailing: memory == null
+                    trailing: hardwareLabel == null
                         ? null
-                        : Text(
-                            context.l10n.assistant.localMemory(
-                              gb: (memory / (1 << 30)).round(),
-                            ),
-                            style: type.bodySmall.textMuted,
-                          ),
+                        : Text(hardwareLabel, style: type.bodySmall.textMuted),
                   ),
                   for (final r in available)
                     DesktopChatModelRow(
                       models,
                       r,
                       selected: r == current,
-                      recommended: r == ModelRole.recommendedFor(memory),
+                      recommended: r == ModelRole.recommendedFor(hardware),
                     ),
-                  // Files brought over from a larger Mac can only be deleted.
+                  // Files brought over from a larger machine can only be deleted.
                   for (final r in ModelRole.chats)
                     if (!available.contains(r) &&
                         models.status(r).value.phase != .absent)
-                      DesktopChatModelRow(models, r, removeOnly: true),
+                      DesktopChatModelRow(
+                        models,
+                        r,
+                        removeOnlyReason: _requiredLabel(
+                          context.l10n,
+                          r,
+                          hardware,
+                        ),
+                      ),
                 ],
               );
             },
@@ -304,6 +316,23 @@ class _DeleteButton extends StatelessWidget {
   }
 }
 
+String _requiredLabel(
+  Translations l10n,
+  ModelRole role,
+  LocalHardware? hardware,
+) {
+  final t = l10n.assistant;
+  if (hardware?.unified != false) return t.localRequired(gb: role.minimumGB);
+  if (role.minTotalGB > 0) {
+    return t.localRequiredDiscreteTotal(
+      vram: role.minVramGB,
+      ram: role.minRamGB,
+      total: role.minTotalGB,
+    );
+  }
+  return t.localRequiredDiscrete(vram: role.minVramGB, ram: role.minRamGB);
+}
+
 class DesktopChatModelRow extends StatelessWidget {
   const DesktopChatModelRow(
     this.models,
@@ -312,11 +341,12 @@ class DesktopChatModelRow extends StatelessWidget {
     this.selected = false,
     this.recommended = false,
     this.start = false,
-    this.removeOnly = false,
+    this.removeOnlyReason,
   });
   final ModelStore models;
   final ModelRole role;
-  final bool selected, recommended, start, removeOnly;
+  final bool selected, recommended, start;
+  final String? removeOnlyReason;
 
   void _select() {
     MoodiaryKVs.localChatModel.set(role.model);
@@ -330,6 +360,7 @@ class DesktopChatModelRow extends StatelessWidget {
       final total = models.size(role);
       final phase = status.phase;
       final t = context.l10n.assistant;
+      final removeOnly = removeOnlyReason != null;
       final contextLabel = t.localContext(
         k: models.contextTokens(role) ~/ 1024,
       );
@@ -337,7 +368,7 @@ class DesktopChatModelRow extends StatelessWidget {
           ? start
                 ? '${role.model} · ${modelSize(total)} · $contextLabel'
                 : removeOnly
-                ? '${modelSize(total)} · ${t.localRequired(gb: role.minimumGB)}'
+                ? '${modelSize(total)} · $removeOnlyReason'
                 : '${modelSize(total)} · $contextLabel'
           : status.label(context.l10n, total);
       final delete = _DeleteButton(models, role);

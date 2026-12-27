@@ -2,7 +2,20 @@ use flutter_rust_bridge::frb;
 
 use crate::api::cancel::CancelToken;
 use crate::frb_generated::StreamSink;
+use crate::hardware;
 use crate::worker::Worker;
+
+#[derive(Clone, Debug)]
+pub struct HardwareInfo {
+    pub ram_bytes: u64,
+    pub vram_bytes: u64,
+    pub unified: bool,
+}
+
+/// Returns Windows RAM and Vulkan GPU memory, or `None` elsewhere or if unsupported.
+pub fn probe_hardware() -> Option<HardwareInfo> {
+    hardware::probe()
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LlamaErrorKind {

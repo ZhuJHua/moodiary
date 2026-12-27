@@ -1,0 +1,13 @@
+# Keep ExternalProject_Add (ggml-vulkan's vulkan-shaders-gen) under Windows MAX_PATH (260).
+if (WIN32)
+    string(MD5 _fl_ep_hash "${CMAKE_BINARY_DIR}")
+    string(SUBSTRING "${_fl_ep_hash}" 0 8 _fl_ep_hash)
+    if (DEFINED ENV{RUNNER_TEMP} AND NOT "$ENV{RUNNER_TEMP}" STREQUAL "")
+        file(TO_CMAKE_PATH "$ENV{RUNNER_TEMP}/fl-${_fl_ep_hash}" _fl_ep_base)
+    elseif (DEFINED ENV{TEMP} AND NOT "$ENV{TEMP}" STREQUAL "")
+        file(TO_CMAKE_PATH "$ENV{TEMP}/fl-${_fl_ep_hash}" _fl_ep_base)
+    else()
+        set(_fl_ep_base "${CMAKE_BINARY_DIR}/ep")
+    endif()
+    set_property(DIRECTORY PROPERTY EP_BASE "${_fl_ep_base}")
+endif()

@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueNom,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1211583454;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1704268301;
 
 // Section: executor
 
@@ -496,6 +496,25 @@ fn wire__crate__api__llama__LlamaModel_rerank_impl(
         },
     )
 }
+fn wire__crate__api__llama__probe_hardware_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "probe_hardware",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            move |context| {
+                transform_result_dco::<_, _, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::llama::probe_hardware())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 
 // Section: dart2rust
 
@@ -537,6 +556,12 @@ impl CstDecode<crate::api::llama::LlamaErrorKind> for i32 {
 impl CstDecode<u32> for u32 {
     // Codec=Cst (C-struct based), see doc to use other codecs
     fn cst_decode(self) -> u32 {
+        self
+    }
+}
+impl CstDecode<u64> for u64 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> u64 {
         self
     }
 }
@@ -678,6 +703,20 @@ impl SseDecode for crate::api::llama::GenerationEvent {
     }
 }
 
+impl SseDecode for crate::api::llama::HardwareInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_ramBytes = <u64>::sse_decode(deserializer);
+        let mut var_vramBytes = <u64>::sse_decode(deserializer);
+        let mut var_unified = <bool>::sse_decode(deserializer);
+        return crate::api::llama::HardwareInfo {
+            ram_bytes: var_ramBytes,
+            vram_bytes: var_vramBytes,
+            unified: var_unified,
+        };
+    }
+}
+
 impl SseDecode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -801,6 +840,17 @@ impl SseDecode for Option<String> {
     }
 }
 
+impl SseDecode for Option<crate::api::llama::HardwareInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::llama::HardwareInfo>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for crate::api::llama::PromptPart {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -817,6 +867,13 @@ impl SseDecode for u32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_u32::<NativeEndian>().unwrap()
+    }
+}
+
+impl SseDecode for u64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_u64::<NativeEndian>().unwrap()
     }
 }
 
@@ -937,6 +994,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::llama::GenerationEvent>
     for crate::api::llama::GenerationEvent
 {
     fn into_into_dart(self) -> crate::api::llama::GenerationEvent {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::llama::HardwareInfo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.ram_bytes.into_into_dart().into_dart(),
+            self.vram_bytes.into_into_dart().into_dart(),
+            self.unified.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::llama::HardwareInfo
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::llama::HardwareInfo>
+    for crate::api::llama::HardwareInfo
+{
+    fn into_into_dart(self) -> crate::api::llama::HardwareInfo {
         self
     }
 }
@@ -1119,6 +1198,15 @@ impl SseEncode for crate::api::llama::GenerationEvent {
     }
 }
 
+impl SseEncode for crate::api::llama::HardwareInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.ram_bytes, serializer);
+        <u64>::sse_encode(self.vram_bytes, serializer);
+        <bool>::sse_encode(self.unified, serializer);
+    }
+}
+
 impl SseEncode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1229,6 +1317,16 @@ impl SseEncode for Option<String> {
     }
 }
 
+impl SseEncode for Option<crate::api::llama::HardwareInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::llama::HardwareInfo>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for crate::api::llama::PromptPart {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1241,6 +1339,13 @@ impl SseEncode for u32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_u32::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for u64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_u64::<NativeEndian>(self).unwrap();
     }
 }
 
@@ -1377,6 +1482,13 @@ mod io {
             String::from_utf8(vec).unwrap()
         }
     }
+    impl CstDecode<crate::api::llama::HardwareInfo> for *mut wire_cst_hardware_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::llama::HardwareInfo {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::llama::HardwareInfo>::cst_decode(*wrap).into()
+        }
+    }
     impl CstDecode<crate::api::llama::LlamaError> for *mut wire_cst_llama_error {
         // Codec=Cst (C-struct based), see doc to use other codecs
         fn cst_decode(self) -> crate::api::llama::LlamaError {
@@ -1416,6 +1528,16 @@ mod io {
                     }
                 }
                 _ => unreachable!(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::llama::HardwareInfo> for wire_cst_hardware_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::llama::HardwareInfo {
+            crate::api::llama::HardwareInfo {
+                ram_bytes: self.ram_bytes.cst_decode(),
+                vram_bytes: self.vram_bytes.cst_decode(),
+                unified: self.unified.cst_decode(),
             }
         }
     }
@@ -1494,6 +1616,20 @@ mod io {
         }
     }
     impl Default for wire_cst_generation_event {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_hardware_info {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                ram_bytes: Default::default(),
+                vram_bytes: Default::default(),
+                unified: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_hardware_info {
         fn default() -> Self {
             Self::new_with_null_ptr()
         }
@@ -1615,6 +1751,11 @@ mod io {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_fast_llama_wire__crate__api__llama__probe_hardware(port_: i64) {
+        wire__crate__api__llama__probe_hardware_impl(port_)
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_fast_llama_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCancelToken(
         ptr: *const std::ffi::c_void,
     ) {
@@ -1648,6 +1789,14 @@ mod io {
         unsafe {
             StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LlamaModel>>::decrement_strong_count(ptr as _);
         }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_fast_llama_cst_new_box_autoadd_hardware_info()
+    -> *mut wire_cst_hardware_info {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(
+            wire_cst_hardware_info::new_with_null_ptr(),
+        )
     }
 
     #[unsafe(no_mangle)]
@@ -1757,6 +1906,13 @@ mod io {
     #[derive(Clone, Copy)]
     pub struct wire_cst_GenerationEvent_Failed {
         error: *mut wire_cst_llama_error,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_hardware_info {
+        ram_bytes: u64,
+        vram_bytes: u64,
+        unified: bool,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]

@@ -1280,21 +1280,24 @@ void main() {
 }
 
 class _FakeModelStore extends Fake implements ModelStore {
-  _FakeModelStore(List<String> initial, {this.memory})
-    : installedChats = ValueNotifier(initial);
+  _FakeModelStore(List<String> initial, {int? memory})
+    : installedChats = ValueNotifier(initial),
+      _hardware = memory == null
+          ? null
+          : (ramBytes: memory, vramBytes: memory, unified: true);
 
-  final int? memory;
+  final LocalHardware? _hardware;
   final warmedModels = <String>[];
 
   @override
   final ValueNotifier<List<String>> installedChats;
 
   @override
-  int contextTokens(ModelRole role) => role.contextTokens(memory);
+  int contextTokens(ModelRole role) => role.contextTokens(_hardware);
 
   @override
   int contextTokensFor(String model) =>
-      ModelRole.forModel(model)?.contextTokens(memory) ?? localContextTokens;
+      ModelRole.forModel(model)?.contextTokens(_hardware) ?? localContextTokens;
 
   @override
   int size(ModelRole role) => 1000000000;

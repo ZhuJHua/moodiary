@@ -6,7 +6,7 @@ import 'package:mui/mui.dart';
 import '../models/model_store.dart';
 import 'model_status_labels.dart';
 
-/// Whether search lists semantic results. Empty on Macs without local AI.
+/// Whether search lists semantic results. Empty on devices without local AI.
 class DesktopSearchSettings extends ConsumerWidget {
   const DesktopSearchSettings({super.key, required this.onOpenModels});
 

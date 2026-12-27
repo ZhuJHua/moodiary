@@ -12,15 +12,15 @@ const _android16kPageSizeLinkArg = 'link-arg=-Wl,-z,max-page-size=16384';
 Future<void> buildRustCrate(
   List<String> args, {
   bool androidCmake = false,
-  bool appleSiliconOnly = false,
+  Set<(OS, Architecture)>? targets,
+  Map<String, String> Function(BuildInput input)? extraEnv,
 }) => build(args, (input, output) async {
   if (!input.config.buildCodeAssets) return;
   // https://github.com/dart-lang/native/issues/2480
   if (input.userDefines['build_assets'] == false) return;
   final code = input.config.code;
-  if (appleSiliconOnly &&
-      (code.targetOS != OS.macOS ||
-          code.targetArchitecture != Architecture.arm64)) {
+  if (targets != null &&
+      !targets.contains((code.targetOS, code.targetArchitecture))) {
     return;
   }
   final env = rustCargoEnvironment(
@@ -30,6 +30,7 @@ Future<void> buildRustCrate(
         : null,
     processEnvironment: Platform.environment,
     workspaceRoot: input.packageRoot.resolve('../../../'),
+    extraEnv: extraEnv?.call(input),
   );
   await FlutterRustBridgeNativeAssetsBuilder(
     cratePath: 'rust',
@@ -44,6 +45,7 @@ Map<String, String> rustCargoEnvironment(
   Uri? androidNdkRoot,
   Map<String, String>? processEnvironment,
   Uri? workspaceRoot,
+  Map<String, String>? extraEnv,
 }) {
   final rustflags = _buildEncodedRustflags(
     code,
@@ -73,6 +75,7 @@ Map<String, String> rustCargoEnvironment(
       ),
       _ => const <String, String>{},
     },
+    ...?extraEnv,
     'CARGO_ENCODED_RUSTFLAGS': ?rustflags,
   };
 }

@@ -70,6 +70,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Add-Content -Path $env:GITHUB_PATH -Value 'C:\Program Files\NASM'
 
+      - name: Install Vulkan SDK
+        run: |
+          $version = '1.4.370.0'
+          $installer = "$env:RUNNER_TEMP\vulkansdk-windows-X64-$version.exe"
+          Invoke-WebRequest -OutFile $installer `
+            "https://sdk.lunarg.com/sdk/download/$version/windows/vulkansdk-windows-X64-$version.exe"
+          if ((Get-FileHash $installer).Hash -ne '05b984f7279c82b5e4cee9db326ade1f759230fa07a37f5f1f486f158f3a4102') {
+            throw 'Vulkan SDK checksum mismatch'
+          }
+          $dir = "$env:RUNNER_TEMP\vulkan-sdk"
+          $process = Start-Process $installer `
+            "--root `"$dir`" --accept-licenses --accept-messages --confirm-command install copy_only=1" `
+            -Wait -PassThru
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+          Add-Content -Path $env:GITHUB_ENV -Value "VULKAN_SDK=$dir"
+          Add-Content -Path $env:GITHUB_PATH -Value "$dir\Bin"
+
       - name: Install Inno Setup
         run: |
           $setup = "$env:RUNNER_TEMP\innosetup.exe"

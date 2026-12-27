@@ -1,0 +1,2 @@
+[env]
+CMAKE_PROJECT_INCLUDE = { value = "cmake/ep_base.cmake", relative = true }

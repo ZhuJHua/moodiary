@@ -10,7 +10,11 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'llama.freezed.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`
+
+/// Returns Windows RAM and Vulkan GPU memory, or `None` elsewhere or if unsupported.
+Future<HardwareInfo?> probeHardware() =>
+    FastLlamaLib.instance.api.crateApiLlamaProbeHardware();
 
 // Rust type: RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LlamaModel>>
 abstract class LlamaModel implements RustOpaqueInterface {
@@ -77,6 +81,30 @@ sealed class GenerationEvent with _$GenerationEvent {
   }) = GenerationEvent_Finished;
   const factory GenerationEvent.failed({required LlamaError error}) =
       GenerationEvent_Failed;
+}
+
+class HardwareInfo {
+  final BigInt ramBytes;
+  final BigInt vramBytes;
+  final bool unified;
+
+  const HardwareInfo({
+    required this.ramBytes,
+    required this.vramBytes,
+    required this.unified,
+  });
+
+  @override
+  int get hashCode => ramBytes.hashCode ^ vramBytes.hashCode ^ unified.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HardwareInfo &&
+          runtimeType == other.runtimeType &&
+          ramBytes == other.ramBytes &&
+          vramBytes == other.vramBytes &&
+          unified == other.unified;
 }
 
 class LlamaError implements FrbException {

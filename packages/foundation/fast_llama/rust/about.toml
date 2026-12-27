@@ -18,7 +18,10 @@ accepted = [
     "CDLA-Permissive-2.0",
 ]
 
-targets = ["aarch64-apple-darwin"]
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+]
 
 ignore-build-dependencies = true
 ignore-dev-dependencies = true
