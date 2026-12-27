@@ -403,6 +403,8 @@ begin
     UiProgressFill := -1;
     DrawProgress(0, 1);
   end;
+  // Moving transparent TLabel controls across pages does not erase their old area on UiPanel.
+  UiPanel.Invalidate;
 end;
 
 { Setup: UiPanel covers the native wizard, which still runs the installation }
