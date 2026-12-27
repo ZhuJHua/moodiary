@@ -179,7 +179,14 @@ procedure DrawProgress(Position, Max: Integer);
 var
   Fill: Integer;
 begin
-  Fill := Round(1.0 * UiProgress.Width * Position / Max);
+  if Max <= 0 then
+    Fill := 0
+  else
+    Fill := Round(1.0 * UiProgress.Width * Position / Max);
+  if Fill < 0 then
+    Fill := 0
+  else if Fill > UiProgress.Width then
+    Fill := UiProgress.Width;
   if Fill = UiProgressFill then
     Exit;
   UiProgressFill := Fill;
@@ -457,8 +464,29 @@ begin
   CanClose := not UninstallRunning;
 end;
 
-function InitializeUninstall: Boolean;
+function HasSwitch(const Switch: String): Boolean;
+var
+  I: Integer;
 begin
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), Switch) = 0 then begin
+      Result := True;
+      Exit;
+    end;
+  Result := False;
+end;
+
+function InitializeUninstall: Boolean;
+var
+  ErrorCode: Integer;
+begin
+  // Direct launches of unins000.exe lack /VERYSILENT /UI; re-exec into the custom UI.
+  if (not UninstallSilent) and
+     Exec(ExpandConstant('{uninstallexe}'), '/VERYSILENT /NORESTART /UI', '', SW_SHOWNORMAL, ewNoWait, ErrorCode) then begin
+    Result := False;
+    Exit;
+  end;
+
   Result := True;
   // AppMutex would also abort silent upgrades before CloseApplications can close the app.
   while Result and CheckForMutexes('Local\cn.yooss.moodiary.desktop') do
@@ -466,7 +494,7 @@ begin
       FmtMessage(SetupMessage(msgUninstallAppRunningError), ['Moodiary']),
       mbError, MB_OKCANCEL, IDCANCEL) = IDOK;
 
-  if Result and (Pos('/UI', GetCmdTail) > 0) then begin
+  if Result and HasSwitch('/UI') then begin
     BuildUi(CreateCustomForm(480, 368, True, True), ExpandConstant('{app}\app_icon.ico'), CustomMessage('DeleteData'));
     UiForm.Caption := FmtMessage(SetupMessage(msgUninstallAppFullTitle), ['Moodiary']);
     UiForm.OnCloseQuery := @UninstallCloseQuery;
@@ -496,13 +524,23 @@ end;
 
 function DeleteUserData: String;
 var
-  DataDir: String;
+  DataDir, LocalDir, SecureDir, SecureParent: String;
 begin
   DataDir := ExpandConstant('{userappdata}\Moodiary');
+  LocalDir := ExpandConstant('{localappdata}\Moodiary');
+  // flutter_secure_storage_windows falls back to placeholder_company when CompanyName is omitted.
+  SecureParent := ExpandConstant('{userappdata}\placeholder_company');
+  SecureDir := SecureParent + '\Moodiary';
   DelTree(DataDir, True, True, True);
-  DelTree(ExpandConstant('{localappdata}\Moodiary'), True, True, True);
+  DelTree(LocalDir, True, True, True);
+  DelTree(SecureDir, True, True, True);
+  RemoveDir(SecureParent);
   if DirExists(DataDir) then
     Result := FmtMessage(CustomMessage('DataLeft'), [DataDir])
+  else if DirExists(LocalDir) then
+    Result := FmtMessage(CustomMessage('DataLeft'), [LocalDir])
+  else if DirExists(SecureDir) then
+    Result := FmtMessage(CustomMessage('DataLeft'), [SecureDir])
   else
     Result := CustomMessage('DataDeleted');
 end;
