@@ -74,9 +74,13 @@ jobs:
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
           }
-          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and
-              -not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) {
-            choco install innosetup --no-progress -y
+          $isccPath = (Get-Command iscc -ErrorAction SilentlyContinue)?.Source
+          if (-not $isccPath -and (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) {
+            $isccPath = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          }
+          $isccVer = if ($isccPath) { [version](Get-Item $isccPath).VersionInfo.FileVersionRaw } else { [version]'0.0.0.0' }
+          if ($isccVer -lt [version]'6.6.0.0') {
+            choco upgrade innosetup --no-progress -y
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           foreach ($dir in
