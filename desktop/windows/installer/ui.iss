@@ -8,6 +8,7 @@ AppTitle=Moodiary
 english.Version=Version %1
 english.Install=Install
 english.InstallOptions=Install options
+english.InstallLocation=Install location
 english.Back=Back
 english.ChangeFolder=Change
 english.DesktopShortcut=Create a desktop shortcut
@@ -33,6 +34,7 @@ english.Done=Done
 chinesesimplified.Version=版本 %1
 chinesesimplified.Install=安装
 chinesesimplified.InstallOptions=安装选项
+chinesesimplified.InstallLocation=安装位置
 chinesesimplified.Back=返回
 chinesesimplified.ChangeFolder=更改
 chinesesimplified.DesktopShortcut=创建桌面快捷方式
@@ -57,24 +59,42 @@ chinesesimplified.Done=完成
 
 [Code]
 const
-  // Artwork is drawn enlarged; TBitmapImage and TBitmapButton smooth it when scaling down.
+  // Shapes are drawn enlarged and scaled down to smooth their edges.
   Zoom = 4;
   // TBitmapButton keeps this margin around its image for the focus rectangle.
   FocusMargin = 2;
+  // Everything except the centered titles shares one column.
+  ColumnLeft = 90;
+  ColumnWidth = 300;
+
+type
+  TCaptionOptions = record
+    Flags, Mask: DWORD;
+  end;
 
 var
   UiForm: TSetupForm;
   UiPanel: TPanel;
-  UiTitle, UiNote: TLabel;
-  UiButton, UiLink, UiFolderButton: TBitmapButton;
-  UiCheck: TNewCheckBox;
-  UiFolder, UiProgress: TBitmapImage;
+  UiTitle, UiNote, UiFolderLabel: TLabel;
+  UiButton, UiLink, UiCheck, UiFolder: TBitmapButton;
+  UiHero, UiProgress: TBitmapImage;
+  UiShape: TBitmap;
   UiProgressFill: Integer;
+  UiChecked: Boolean;
   UninstallConfirmed, UninstallRunning: Boolean;
   UninstallTimer: UINT_PTR;
 
 function GetDpiForSystem: Integer;
   external 'GetDpiForSystem@user32.dll stdcall';
+function SetStretchBltMode(DC: HDC; Mode: Integer): Integer;
+  external 'SetStretchBltMode@gdi32.dll stdcall';
+function StretchBlt(Target: HDC; X, Y, Width, Height: Integer;
+  Source: HDC; SourceX, SourceY, SourceWidth, SourceHeight: Integer; Operation: DWORD): BOOL;
+  external 'StretchBlt@gdi32.dll stdcall';
+function DwmSetWindowAttribute(Wnd: HWND; Attribute: DWORD; var Value: Integer; Size: DWORD): Integer;
+  external 'DwmSetWindowAttribute@dwmapi.dll stdcall';
+function SetWindowThemeAttribute(Wnd: HWND; Kind: Integer; var Options: TCaptionOptions; Size: DWORD): Integer;
+  external 'SetWindowThemeAttribute@uxtheme.dll stdcall';
 function GetSystemMenu(Wnd: HWND; Revert: BOOL): NativeUInt;
   external 'GetSystemMenu@user32.dll stdcall';
 function EnableMenuItem(Menu: NativeUInt; Item, Flags: UINT): Integer;
@@ -119,25 +139,37 @@ begin
   Result := ThemeColor('#d9d9d9', '#3a3a3a');
 end;
 
-procedure FillRound(Bitmap: TBitmap; Inset, Right, Bottom, Radius: Integer; Color: TColor);
+procedure FillRound(Left, Top, Width, Height, Radius: Integer; Color: TColor);
 begin
-  Bitmap.Canvas.Pen.Color := Color;
-  Bitmap.Canvas.Brush.Color := Color;
-  Bitmap.Canvas.RoundRect(Zoom * Inset, Zoom * Inset, Zoom * Right, Zoom * Bottom,
+  UiShape.Canvas.Pen.Color := Color;
+  UiShape.Canvas.Pen.Width := 1;
+  UiShape.Canvas.Brush.Color := Color;
+  UiShape.Canvas.RoundRect(Zoom * Left, Zoom * Top, Zoom * (Left + Width), Zoom * (Top + Height),
     Zoom * 2 * Radius, Zoom * 2 * Radius);
 end;
 
-procedure StartBitmap(Bitmap: TBitmap; Width, Height: Integer);
+procedure StartShape(Width, Height: Integer);
 begin
-  Bitmap.Width := Zoom * Width;
-  Bitmap.Height := Zoom * Height;
-  FillRound(Bitmap, 0, Width, Height, 0, BackColor);
+  UiShape.Width := Zoom * Width;
+  UiShape.Height := Zoom * Height;
+  FillRound(0, 0, Width, Height, 0, BackColor);
 end;
 
-procedure SetTextStyle(Bitmap: TBitmap; Size: Integer; Bold: Boolean; Color: TColor);
+procedure FinishShape(Bitmap: TBitmap);
 begin
+  Bitmap.Width := UiShape.Width div Zoom;
+  Bitmap.Height := UiShape.Height div Zoom;
+  // HALFTONE, SRCCOPY.
+  SetStretchBltMode(Bitmap.Canvas.Handle, 4);
+  StretchBlt(Bitmap.Canvas.Handle, 0, 0, Bitmap.Width, Bitmap.Height,
+    UiShape.Canvas.Handle, 0, 0, UiShape.Width, UiShape.Height, $00CC0020);
+end;
+
+procedure SetTextStyle(Bitmap: TBitmap; Size: Integer; Bold: Boolean; Fill, Color: TColor);
+begin
+  Bitmap.Canvas.Brush.Color := Fill;
   Bitmap.Canvas.Font.Name := UiPanel.Font.Name;
-  Bitmap.Canvas.Font.Height := -Zoom * Px(Size);
+  Bitmap.Canvas.Font.Height := -Px(Size);
   Bitmap.Canvas.Font.Color := Color;
   if Bold then
     Bitmap.Canvas.Font.Style := [fsBold]
@@ -145,34 +177,78 @@ begin
     Bitmap.Canvas.Font.Style := [];
 end;
 
+procedure DrawLine(Bitmap: TBitmap; Left: Integer; const Text: String);
+begin
+  Bitmap.Canvas.TextOut(Left, (Bitmap.Height - Bitmap.Canvas.TextHeight(Text)) div 2, Text);
+end;
+
 procedure DrawButton(Button: TBitmapButton; const Text: String; Size: Integer; Bold: Boolean; Fill, Color: TColor);
 var
   Bitmap: TBitmap;
-  Width, Height: Integer;
 begin
   Button.Caption := Text;
-  Width := Button.Width - 2 * FocusMargin;
-  Height := Button.Height - 2 * FocusMargin;
   Bitmap := Button.Bitmap;
-  StartBitmap(Bitmap, Width, Height);
-  FillRound(Bitmap, 0, Width, Height, Px(8), Fill);
-  SetTextStyle(Bitmap, Size, Bold, Color);
-  Bitmap.Canvas.TextOut((Bitmap.Width - Bitmap.Canvas.TextWidth(Text)) div 2,
-    (Bitmap.Height - Bitmap.Canvas.TextHeight(Text)) div 2, Text);
+  StartShape(Button.Width - 2 * FocusMargin, Button.Height - 2 * FocusMargin);
+  FillRound(0, 0, Button.Width - 2 * FocusMargin, Button.Height - 2 * FocusMargin, Px(8), Fill);
+  FinishShape(Bitmap);
+  SetTextStyle(Bitmap, Size, Bold, Fill, Color);
+  DrawLine(Bitmap, (Bitmap.Width - Bitmap.Canvas.TextWidth(Text)) div 2, Text);
+  Button.Invalidate;
 end;
 
 procedure DrawFolder;
 var
   Bitmap: TBitmap;
-  Text: String;
+  Text, Change: String;
+  Width, Height, Free: Integer;
 begin
+  Width := UiFolder.Width - 2 * FocusMargin;
+  Height := UiFolder.Height - 2 * FocusMargin;
   Bitmap := UiFolder.Bitmap;
-  StartBitmap(Bitmap, UiFolder.Width, UiFolder.Height);
-  FillRound(Bitmap, 0, UiFolder.Width, UiFolder.Height, Px(8), LineColor);
-  FillRound(Bitmap, Px(1), UiFolder.Width - Px(1), UiFolder.Height - Px(1), Px(7), BackColor);
-  SetTextStyle(Bitmap, 13, False, TextColor);
-  Text := MinimizePathName(WizardForm.DirEdit.Text, Bitmap.Canvas.Font, Bitmap.Width - Zoom * Px(24));
-  Bitmap.Canvas.TextOut(Zoom * Px(12), (Bitmap.Height - Bitmap.Canvas.TextHeight(Text)) div 2, Text);
+  StartShape(Width, Height);
+  FillRound(0, 0, Width, Height, Px(8), LineColor);
+  FillRound(Px(1), Px(1), Width - 2 * Px(1), Height - 2 * Px(1), Px(7), BackColor);
+  FinishShape(Bitmap);
+  Free := Width - 2 * Px(12);
+  // Upgrades stay in the folder of the existing installation.
+  if WizardForm.PrevAppDir = '' then begin
+    Change := CustomMessage('ChangeFolder');
+    SetTextStyle(Bitmap, 13, True, BackColor, TextColor);
+    Free := Free - Bitmap.Canvas.TextWidth(Change);
+    DrawLine(Bitmap, Px(12) + Free, Change);
+    Free := Free - Px(12);
+  end;
+  SetTextStyle(Bitmap, 13, False, BackColor, MutedColor);
+  Text := MinimizePathName(WizardForm.DirEdit.Text, Bitmap.Canvas.Font, Free);
+  DrawLine(Bitmap, Px(12), Text);
+  UiFolder.Caption := CustomMessage('InstallLocation') + ' ' + WizardForm.DirEdit.Text;
+  UiFolder.Invalidate;
+end;
+
+procedure DrawCheck;
+var
+  Bitmap: TBitmap;
+  Height, Top: Integer;
+begin
+  Height := UiCheck.Height - 2 * FocusMargin;
+  Top := (Height - Px(16)) div 2;
+  Bitmap := UiCheck.Bitmap;
+  StartShape(UiCheck.Width - 2 * FocusMargin, Height);
+  if UiChecked then begin
+    FillRound(0, Top, Px(16), Px(16), Px(4), TextColor);
+    UiShape.Canvas.Pen.Color := BackColor;
+    UiShape.Canvas.Pen.Width := Zoom * Px(2);
+    UiShape.Canvas.MoveTo(Zoom * Px(4), Zoom * (Top + Px(8)));
+    UiShape.Canvas.LineTo(Zoom * Px(7), Zoom * (Top + Px(11)));
+    UiShape.Canvas.LineTo(Zoom * Px(12), Zoom * (Top + Px(5)));
+  end else begin
+    FillRound(0, Top, Px(16), Px(16), Px(4), ThemeColor('#bbbbbb', '#606060'));
+    FillRound(Px(1), Top + Px(1), Px(16) - 2 * Px(1), Px(16) - 2 * Px(1), Px(3), BackColor);
+  end;
+  FinishShape(Bitmap);
+  SetTextStyle(Bitmap, 14, False, BackColor, TextColor);
+  DrawLine(Bitmap, Px(24), UiCheck.Caption);
+  UiCheck.Invalidate;
 end;
 
 procedure DrawProgress(Position, Max: Integer);
@@ -190,13 +266,15 @@ begin
   if Fill = UiProgressFill then
     Exit;
   UiProgressFill := Fill;
-  StartBitmap(UiProgress.Bitmap, UiProgress.Width, UiProgress.Height);
-  FillRound(UiProgress.Bitmap, 0, UiProgress.Width, UiProgress.Height, Px(2), LineColor);
+  StartShape(UiProgress.Width, UiProgress.Height);
+  FillRound(0, 0, UiProgress.Width, UiProgress.Height, Px(2), LineColor);
   if Fill > 0 then
-    FillRound(UiProgress.Bitmap, 0, Fill, UiProgress.Height, Px(2), TextColor);
+    FillRound(0, 0, Fill, UiProgress.Height, Px(2), TextColor);
+  FinishShape(UiProgress.Bitmap);
+  UiProgress.Invalidate;
 end;
 
-{ Layout: every page shares one frame, so nothing moves between pages }
+{ Layout: every page shares one frame, so the buttons never move }
 
 function CreateLabel(Top, Height, Size: Integer; Color: TColor): TLabel;
 begin
@@ -216,7 +294,6 @@ function CreateButton(Left, Top, Width, Height: Integer): TBitmapButton;
 begin
   Result := TBitmapButton.Create(UiForm);
   Result.Parent := UiPanel;
-  Result.Stretch := True;
   Result.SetBounds(Px(Left) - FocusMargin, Px(Top) - FocusMargin,
     Px(Width) + 2 * FocusMargin, Px(Height) + 2 * FocusMargin);
 end;
@@ -225,7 +302,6 @@ function CreateImage(Left, Top, Width, Height: Integer): TBitmapImage;
 begin
   Result := TBitmapImage.Create(UiForm);
   Result.Parent := UiPanel;
-  Result.Stretch := True;
   Result.SetBounds(Px(Left), Px(Top), Px(Width), Px(Height));
 end;
 
@@ -240,16 +316,43 @@ begin
   end;
 end;
 
-procedure BuildUi(Form: TSetupForm; const IconFile, CheckCaption: String);
+// Leaves only the native window buttons, on the color of the page. Windows 10 keeps its own title bar color.
+procedure BlendTitleBar;
 var
-  Logo: TBitmapImage;
-  CheckWidth: Integer;
+  Color: Integer;
+  Options: TCaptionOptions;
+begin
+  // DWMWA_CAPTION_COLOR.
+  Color := BackColor;
+  DwmSetWindowAttribute(UiForm.Handle, 35, Color, 4);
+  // WTA_NONCLIENT, WTNCA_NODRAWCAPTION or WTNCA_NODRAWICON; the taskbar still shows both.
+  Options.Flags := 3;
+  Options.Mask := 3;
+  SetWindowThemeAttribute(UiForm.Handle, 1, Options, 8);
+end;
+
+procedure ShowHero(const Folder, Name: String; Size: Integer);
+begin
+  UiHero.PngImage.LoadFromFile(Folder + '\' + Name);
+  UiHero.SetBounds((UiForm.ClientWidth - Px(Size)) div 2, Px(80) - Px(Size) div 2, Px(Size), Px(Size));
+end;
+
+function ArtName(const Name: String): String;
+begin
+  if IsDarkInstallMode then
+    Result := Name + '_dark.png'
+  else
+    Result := Name + '_light.png';
+end;
+
+procedure BuildUi(Form: TSetupForm; const CheckCaption: String);
 begin
   UiForm := Form;
   UiForm.ClientWidth := Px(480);
-  UiForm.ClientHeight := Px(368);
+  UiForm.ClientHeight := Px(376);
   UiForm.KeyPreview := True;
   UiForm.OnKeyDown := @UiKeyDown;
+  BlendTitleBar;
 
   UiPanel := TPanel.Create(UiForm);
   UiPanel.Parent := UiForm;
@@ -259,29 +362,20 @@ begin
   UiPanel.Color := BackColor;
   UiPanel.Align := alClient;
 
-  Logo := CreateImage(204, 40, 72, 72);
-  InitializeBitmapImageFromIcon(Logo, IconFile, clNone, [256]);
-  // The call above resizes the control to the size it loaded.
-  Logo.SetBounds(Px(204), Px(40), Px(72), Px(72));
-
-  UiTitle := CreateLabel(128, 32, 24, TextColor);
+  UiShape := TBitmap.Create;
+  UiHero := CreateImage(192, 32, 96, 96);
+  UiHero.Stretch := True;
+  UiTitle := CreateLabel(148, 32, 24, TextColor);
   UiTitle.Font.Style := [fsBold];
-  UiNote := CreateLabel(164, 20, 14, MutedColor);
-  UiProgress := CreateImage(110, 210, 260, 4);
-  UiButton := CreateButton(110, 264, 260, 44);
-  UiLink := CreateButton(160, 316, 160, 32);
+  UiNote := CreateLabel(184, 20, 14, MutedColor);
+  UiProgress := CreateImage(ColumnLeft, 236, ColumnWidth, 4);
+  UiButton := CreateButton(ColumnLeft, 272, ColumnWidth, 44);
+  UiLink := CreateButton(160, 324, 160, 32);
 
-  UiNote.AutoSize := True;
-  UiNote.Caption := CheckCaption;
-  CheckWidth := UiNote.Width + Px(24);
-  UiNote.AutoSize := False;
-  UiNote.SetBounds(0, Px(164), UiForm.ClientWidth, Px(20));
-
-  UiCheck := TNewCheckBox.Create(UiForm);
-  UiCheck.Parent := UiPanel;
-  UiCheck.Font.Height := -Px(14);
+  UiCheck := CreateButton(ColumnLeft, 220, ColumnWidth, 32);
   UiCheck.Caption := CheckCaption;
-  UiCheck.SetBounds((UiForm.ClientWidth - CheckWidth) div 2, Px(216), CheckWidth, Px(32));
+  SetTextStyle(UiCheck.Bitmap, 14, False, BackColor, TextColor);
+  UiCheck.Width := UiCheck.Bitmap.Canvas.TextWidth(CheckCaption) + Px(24) + 2 * FocusMargin;
 end;
 
 procedure ShowPage(const Title, Note, Action, Link: String; Options: Boolean);
@@ -290,6 +384,8 @@ begin
   UiNote.Caption := Note;
   UiNote.Font.Color := MutedColor;
   UiCheck.Visible := Options;
+  if Options then
+    DrawCheck;
   UiButton.Visible := Action <> '';
   if Action <> '' then
     DrawButton(UiButton, CustomMessage(Action), 15, True, TextColor, ThemeColor('#fcfcfc', '#111111'));
@@ -320,8 +416,14 @@ end;
 procedure ShowInstallPage(const Title, Note, Action, Link: String; Options: Boolean);
 begin
   ShowNativeWizard(False);
+  // The options take the place of the artwork.
+  UiHero.Visible := not Options;
+  UiFolderLabel.Visible := Options;
   UiFolder.Visible := Options;
-  UiFolderButton.Visible := Options and (WizardForm.PrevAppDir = '');
+  if Options then
+    UiTitle.Top := Px(40)
+  else
+    UiTitle.Top := Px(148);
   ShowPage(Title, Note, Action, Link, Options);
 end;
 
@@ -336,6 +438,12 @@ begin
     ShowStartPage
   else
     ShowInstallPage('InstallOptions', '', 'Install', 'Back', True);
+end;
+
+procedure CheckClick(Sender: TObject);
+begin
+  UiChecked := not UiChecked;
+  DrawCheck;
 end;
 
 procedure FolderClick(Sender: TObject);
@@ -362,27 +470,32 @@ begin
   WizardForm.NextButton.OnClick(WizardForm.NextButton);
 end;
 
+procedure ShowSetupHero(const Name: String; Size: Integer);
+begin
+  ExtractTemporaryFile(ArtName(Name));
+  ShowHero(ExpandConstant('{tmp}'), ArtName(Name), Size);
+end;
+
 procedure InitializeWizard;
-var
-  FolderWidth: Integer;
 begin
   if WizardSilent then
     Exit;
-  ExtractTemporaryFile('app_icon.ico');
-  BuildUi(WizardForm, ExpandConstant('{tmp}\app_icon.ico'), CustomMessage('DesktopShortcut'));
-  UiCheck.Checked := FileExists(ExpandConstant('{autodesktop}\Moodiary.lnk'));
+  BuildUi(WizardForm, CustomMessage('DesktopShortcut'));
+  ShowSetupHero('logo', 96);
   UiButton.OnClick := @ContinueClick;
   UiLink.OnClick := @LinkClick;
+  UiCheck.Top := Px(182) - FocusMargin;
+  UiCheck.OnClick := @CheckClick;
+  UiChecked := FileExists(ExpandConstant('{autodesktop}\Moodiary.lnk'));
 
-  // Upgrades stay in the folder of the existing installation.
-  FolderWidth := 400;
-  if WizardForm.PrevAppDir = '' then
-    FolderWidth := 312;
-  UiFolder := CreateImage(40, 172, FolderWidth, 36);
+  UiFolderLabel := CreateLabel(104, 20, 13, MutedColor);
+  UiFolderLabel.Alignment := taLeftJustify;
+  UiFolderLabel.Left := Px(ColumnLeft);
+  UiFolderLabel.Caption := CustomMessage('InstallLocation');
+  UiFolder := CreateButton(ColumnLeft, 130, ColumnWidth, 40);
+  UiFolder.Enabled := WizardForm.PrevAppDir = '';
+  UiFolder.OnClick := @FolderClick;
   DrawFolder;
-  UiFolderButton := CreateButton(360, 172, 80, 36);
-  DrawButton(UiFolderButton, CustomMessage('ChangeFolder'), 14, True, ThemeColor('#f0f0f0', '#222222'), TextColor);
-  UiFolderButton.OnClick := @FolderClick;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
@@ -393,7 +506,7 @@ begin
     wpWelcome:
       ShowStartPage;
     wpSelectTasks:
-      if UiCheck.Checked then
+      if UiChecked then
         WizardSelectTasks('desktopicon')
       else
         WizardSelectTasks('!desktopicon');
@@ -411,6 +524,7 @@ begin
       if WizardForm.YesRadio.Visible then
         ShowNativeWizard(True)
       else begin
+        ShowSetupHero('smile', 72);
         ShowInstallPage('Installed', '', 'OpenApp', '', False);
         // Setup disables the close button here: SC_CLOSE, MF_ENABLED.
         EnableMenuItem(GetSystemMenu(WizardForm.Handle, False), $F060, 0);
@@ -442,15 +556,21 @@ end;
 
 { Uninstall: keeps the data unless the user opts in to deleting it }
 
-procedure ShowUninstallPage(Sender: TObject);
+procedure ShowUninstallPage;
 begin
-  if not UiCheck.Checked then
+  if not UiChecked then
     ShowPage('UninstallApp', CustomMessage('KeepDataNote'), 'Uninstall', '', True)
   else begin
     ShowPage('UninstallApp', CustomMessage('DeleteDataNote'), 'UninstallAndDelete', '', True);
     UiNote.Font.Color := ThemeColor('#ce2c31', '#ff9592');
     DrawButton(UiButton, CustomMessage('UninstallAndDelete'), 15, True, StrToColor('#ce2c31'), clWhite);
   end;
+end;
+
+procedure DeleteDataClick(Sender: TObject);
+begin
+  UiChecked := not UiChecked;
+  ShowUninstallPage;
 end;
 
 procedure UninstallButtonClick(Sender: TObject);
@@ -495,12 +615,14 @@ begin
       mbError, MB_OKCANCEL, IDCANCEL) = IDOK;
 
   if Result and HasSwitch('/UI') then begin
-    BuildUi(CreateCustomForm(480, 368, True, True), ExpandConstant('{app}\app_icon.ico'), CustomMessage('DeleteData'));
+    BuildUi(CreateCustomForm(480, 376, True, True), CustomMessage('DeleteData'));
+    ShowHero(ExpandConstant('{app}\installer'), ArtName('frown'), 72);
     UiForm.Caption := FmtMessage(SetupMessage(msgUninstallAppFullTitle), ['Moodiary']);
+    UiCheck.Left := (UiForm.ClientWidth - UiCheck.Width) div 2;
     UiForm.OnCloseQuery := @UninstallCloseQuery;
     UiButton.OnClick := @UninstallButtonClick;
-    UiCheck.OnClick := @ShowUninstallPage;
-    ShowUninstallPage(nil);
+    UiCheck.OnClick := @DeleteDataClick;
+    ShowUninstallPage;
     UiForm.ActiveControl := UiButton;
     UiForm.ShowModal;
     Result := UninstallConfirmed;
@@ -553,7 +675,7 @@ begin
     Exit;
   KillTimer(0, UninstallTimer);
   Note := CustomMessage('DataKept');
-  if UiCheck.Checked then
+  if UiChecked then
     Note := DeleteUserData;
   UninstallRunning := False;
   UiForm.Hide;

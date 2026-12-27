@@ -49,8 +49,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Type: filesandordirs; Name: "{app}\data"
 
 [Files]
-; First so that Setup can extract it for its window without unpacking the rest; Uninstall reads the installed copy.
-Source: "..\runner\resources\app_icon.ico"; DestDir: "{app}"; Flags: ignoreversion
+; Artwork rendered from moodiary_components/assets/brand; first so that Setup can extract it without unpacking the rest.
+Source: "art\logo_*.png"; Flags: dontcopy
+Source: "art\smile_*.png"; Flags: dontcopy
+Source: "art\frown_*.png"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "..\..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
