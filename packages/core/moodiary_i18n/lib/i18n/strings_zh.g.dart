@@ -2201,15 +2201,6 @@ class Translations$desktop$zh {
 	/// zh: '显示主窗口'
 	String get trayShowWindow => '显示主窗口';
 
-	/// zh: '新建日记'
-	String get trayNewDiary => '新建日记';
-
-	/// zh: '立即同步'
-	String get traySyncNow => '立即同步';
-
-	/// zh: '锁定应用'
-	String get trayLockApp => '锁定应用';
-
 	/// zh: '退出 Moodiary'
 	String get trayQuit => '退出 Moodiary';
 

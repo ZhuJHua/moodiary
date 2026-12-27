@@ -8,7 +8,7 @@ import 'package:path/path.dart' as path;
 
 abstract final class FileDelivery {
   static final _illegalFileNameChars = RegExp(r'[/\\:*?"<>|\x00-\x1f\x7f]');
-  static final trailingDotsOrSpaces = RegExp(r'[. ]+$');
+  static final _trailingDotsOrSpaces = RegExp(r'[. ]+$');
   static final _windowsReservedName = RegExp(
     r'^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$',
     caseSensitive: false,
@@ -22,7 +22,7 @@ abstract final class FileDelivery {
 
   static bool isValidFileName(String value) =>
       value.trim().isNotEmpty &&
-      !trailingDotsOrSpaces.hasMatch(value) &&
+      !_trailingDotsOrSpaces.hasMatch(value) &&
       !_illegalFileNameChars.hasMatch(value) &&
       !_isWindowsReservedName(value);
 
@@ -54,27 +54,17 @@ abstract final class FileDelivery {
     final raw = path.posix.basename(name.replaceAll('\\', '/'));
     final cleaned = raw
         .replaceAll(_illegalFileNameChars, '_')
-        .replaceFirst(trailingDotsOrSpaces, '');
+        .replaceFirst(_trailingDotsOrSpaces, '');
     final suffix = number == 1 ? '' : ' ($number)';
     final extension = _truncate(
       path.extension(cleaned),
       255 - suffix.length - 4,
-    ).replaceFirst(trailingDotsOrSpaces, '');
+    );
     final budget = 255 - utf8.encode(extension).length - suffix.length;
-    var stem = _truncate(
-      path
-          .basenameWithoutExtension(cleaned)
-          .replaceFirst(trailingDotsOrSpaces, ''),
-      budget,
-    ).replaceFirst(trailingDotsOrSpaces, '');
-    if (stem.isEmpty) {
-      stem = 'file';
-    } else if (_isWindowsReservedName(stem)) {
-      stem = '_${_truncate(stem, budget - 1)}'.replaceFirst(
-        trailingDotsOrSpaces,
-        '',
-      );
-    }
+    var stem = path.basenameWithoutExtension(cleaned);
+    if (_isWindowsReservedName(stem)) stem = '_$stem';
+    stem = _truncate(stem, budget).replaceFirst(_trailingDotsOrSpaces, '');
+    if (stem.isEmpty) stem = 'file';
     return '$stem$suffix$extension';
   }
 

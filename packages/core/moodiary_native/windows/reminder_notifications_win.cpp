@@ -101,14 +101,10 @@ ReminderNotificationsWin::~ReminderNotificationsWin() {
 }
 
 void ReminderNotificationsWin::SetSchedule(
-    const ReminderSchedule& schedule,
+    const ReminderSchedule&,
     std::function<void(std::optional<FlutterError> reply)> result) {
-  // Dart schedules in-process on Windows; clearing slots drops any stale toast.
-  if (schedule.slots().empty()) {
-    Clear(std::move(result));
-    return;
-  }
-  result(std::nullopt);
+  // Dart schedules in-process on Windows and forwards only empty schedules.
+  Clear(std::move(result));
 }
 
 void ReminderNotificationsWin::Clear(

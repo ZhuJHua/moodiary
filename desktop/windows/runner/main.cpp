@@ -1,5 +1,3 @@
-#include <flutter/dart_project.h>
-#include <flutter/flutter_view_controller.h>
 #include <windows.h>
 #include <ole2.h>
 #include <shobjidl.h>
@@ -55,7 +53,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance,
   }
 
   flutter::DartProject project(L"data");
-  project.set_dart_entrypoint_arguments(GetCommandLineArguments());
 
   FlutterWindow window(project);
   if (!window.Create(L"Moodiary", Win32Window::Point(10, 10),

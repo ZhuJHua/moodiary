@@ -7,8 +7,7 @@ import 'package:path/path.dart' as p;
 
 typedef DesktopTrayState = ({
   bool enabled,
-  bool locked,
-  bool gate,
+  bool interactive,
   bool appLockEnabled,
   bool syncReady,
   bool syncRunning,
@@ -23,7 +22,6 @@ typedef DesktopTrayState = ({
 
 class DesktopTrayController {
   DesktopTrayController({
-    required this._isWindowHidden,
     required this._showWindow,
     required this._newDiary,
     required this._syncNow,
@@ -32,7 +30,6 @@ class DesktopTrayController {
     required this._requestExit,
   });
 
-  final bool Function() _isWindowHidden;
   final VoidCallback _showWindow;
   final VoidCallback _newDiary;
   final VoidCallback _syncNow;
@@ -51,7 +48,6 @@ class DesktopTrayController {
     if (!state.enabled) {
       if (_mounted != null) {
         _mounted = null;
-        if (_isWindowHidden()) _showWindow();
         _disposeNative();
       }
       return;
@@ -91,9 +87,7 @@ class DesktopTrayController {
   }
 
   void _updateMenu(DesktopTrayState state) {
-    final tray = _tray;
-    if (tray == null) return;
-    final interactive = !state.locked && !state.gate;
+    final interactive = state.interactive;
     final menu = na.Menu.create()!;
     void addItem(String label, VoidCallback onTap, {bool enabled = true}) {
       final item = na.MenuItem.createWithLabelAndType(label, .normal)!
@@ -131,7 +125,7 @@ class DesktopTrayController {
     addItem(state.quitLabel, _requestExit);
 
     // An open menu must close before its native handle goes away.
-    tray
+    _tray!
       ..closeContextMenu()
       ..setTooltip(state.tooltip)
       ..setContextMenu(menu);
@@ -150,9 +144,8 @@ class DesktopTrayController {
   }
 
   void dispose() {
-    if (_disposed) return;
     _disposed = true;
-    if (_mounted != null) _disposeNative();
     _mounted = null;
+    _disposeNative();
   }
 }

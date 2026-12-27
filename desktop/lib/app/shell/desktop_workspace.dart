@@ -64,8 +64,6 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
   ReminderService? _reminderService;
   StreamSubscription<void>? _reminderTapSub;
   DesktopTrayController? _tray;
-  DesktopTrayState? _pendingTrayState;
-  bool _traySyncScheduled = false;
 
   @override
   void initState() {
@@ -83,7 +81,6 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
   void _initTray() {
     if (!Platform.isWindows || desktopWindow.nativeWindow == null) return;
     final tray = DesktopTrayController(
-      isWindowHidden: () => !desktopWindow.isVisible,
       showWindow: () => unawaited(desktopWindow.show()),
       newDiary: () {
         if (_interactive) _new();
@@ -108,19 +105,6 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
   void _onLockedChanged() {
     _drainReminderTaps();
     if (_tray != null && mounted) setState(() {});
-  }
-
-  void _scheduleTraySync(DesktopTrayState state) {
-    _pendingTrayState = state;
-    if (_tray == null || _traySyncScheduled) return;
-    _traySyncScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _traySyncScheduled = false;
-      final pending = _pendingTrayState;
-      if (mounted && pending != null) {
-        _tray?.sync(pending);
-      }
-    });
   }
 
   void _bindReminderTaps() {
@@ -398,21 +382,23 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                 syncBackendReadyProvider.select((v) => v.asData?.value == true),
               ));
       final t = context.l10n;
-      _scheduleTraySync((
+      final DesktopTrayState state = (
         enabled: trayEnabled,
-        locked: desktopWindow.locked.value,
-        gate: gate,
+        interactive: _interactive,
         appLockEnabled: enabled,
         syncReady: syncReady,
         syncRunning: syncRunning,
         tooltip: t.common.appName,
         showWindowLabel: t.desktop.trayShowWindow,
-        newDiaryLabel: t.desktop.trayNewDiary,
-        syncNowLabel: t.desktop.traySyncNow,
-        lockAppLabel: t.desktop.trayLockApp,
+        newDiaryLabel: t.app.homePageAddDiaryButton,
+        syncNowLabel: t.sync.syncNow,
+        lockAppLabel: t.desktop.lockNow,
         settingsLabel: t.desktop.settingsMenu,
         quitLabel: t.desktop.trayQuit,
-      ));
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tray?.sync(state);
+      });
     }
     final searchShortcut = MKeys.label(
       MKeys.primary(LogicalKeyboardKey.keyK, platform: platform),

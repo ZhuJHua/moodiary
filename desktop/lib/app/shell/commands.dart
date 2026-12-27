@@ -74,7 +74,7 @@ class DesktopCommands extends StatefulWidget {
 
 class DesktopCommandsState extends State<DesktopCommands> {
   late SingleActivator _lockShortcut;
-  bool _hasPlatformMenu = false;
+  bool get _hasPlatformMenu => PlatformProvidedMenuItem.hasMenu(.quit);
   Map<SingleActivator, VoidCallback> _bindings = {};
   List<PlatformMenuItem> _appMenu = const [];
   BuildContext? _help;
@@ -210,17 +210,6 @@ class DesktopCommandsState extends State<DesktopCommands> {
       },
   ];
 
-  Future<void> _openLanSend() async {
-    final anchor =
-        widget.modalNavigator?.currentState?.overlay?.context ?? context;
-    if (await AppAuth.verify(anchor, .lanSend) &&
-        mounted &&
-        widget.enabled &&
-        anchor.mounted) {
-      widget.settings(LanSendRoute.path);
-    }
-  }
-
   Future<void> _toggleHelp(List<_ShortcutGroup> groups) async {
     if (_help != null) return _closeHelp();
     final anchor =
@@ -248,10 +237,6 @@ class DesktopCommandsState extends State<DesktopCommands> {
   Widget build(BuildContext context) {
     final platform = context.theme.platform;
     final isWindows = platform == TargetPlatform.windows;
-    final hasPlatformMenu =
-        platform == TargetPlatform.macOS &&
-        PlatformProvidedMenuItem.hasMenu(.quit);
-    _hasPlatformMenu = hasPlatformMenu;
     SingleActivator key(
       LogicalKeyboardKey k, {
       bool shift = false,
@@ -337,7 +322,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
         Actions.maybeInvoke(focus, command ?? fallback);
       }
 
-      if (!hasPlatformMenu && earlyWithoutMenu && widget.enabled) {
+      if (!_hasPlatformMenu && earlyWithoutMenu && widget.enabled) {
         _bindings[chord] = invoke;
       }
       return PlatformMenuItem(
@@ -432,7 +417,17 @@ class DesktopCommandsState extends State<DesktopCommands> {
         PlatformMenu(
           label: context.l10n.sync.lanSection,
           menus: [
-            item(context.l10n.sync.lanSendTitle, _openLanSend),
+            item(context.l10n.sync.lanSendTitle, () async {
+              final anchor =
+                  widget.modalNavigator?.currentState?.overlay?.context ??
+                  context;
+              if (await AppAuth.verify(anchor, .lanSend) &&
+                  mounted &&
+                  widget.enabled &&
+                  anchor.mounted) {
+                widget.settings(LanSendRoute.path);
+              }
+            }),
             item(
               context.l10n.sync.lanReceiveTitle,
               () => widget.settings(LanReceiveRoute.path),
@@ -707,7 +702,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
       item(context.l10n.desktop.trayQuit, widget.quit),
     ];
     final menus = [app, file, editMenu, view, entries, window, support];
-    if (hasPlatformMenu) {
+    if (_hasPlatformMenu) {
       return PlatformMenuBar(menus: menus, child: widget.child);
     }
     return widget.child;

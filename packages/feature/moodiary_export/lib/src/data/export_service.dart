@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:fast_image/fast_image.dart';
 import 'package:fast_press/fast_press.dart' as press;
 import 'package:fast_zip/fast_zip.dart' as archive;
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:moodiary_components/moodiary_components.dart' show MoodPalette;
 import 'package:moodiary_content/moodiary_content.dart';
@@ -601,20 +600,15 @@ class ExportService {
     return buf.toString().trimRight();
   }
 
-  @visibleForTesting
-  static String sanitizeFileNameBase(String raw) {
-    final base = _clipFileNameBase(raw.replaceAll(RegExp(r'[/\\]'), '_').trim())
-        .replaceFirst(FileDelivery.trailingDotsOrSpaces, '');
-    return base.isEmpty ? 'diary' : FileDelivery.sanitizeFileName(base);
-  }
-
   static String _reserveName(
     Directory outDir,
     String raw,
     String extension,
     Set<String> used,
   ) {
-    final base = sanitizeFileNameBase(raw);
+    final base = FileDelivery.sanitizeFileName(
+      _clipFileNameBase(raw.replaceAll(RegExp(r'[/\\]'), '_').trim()),
+    );
 
     // Case-insensitive volumes would merge names that differ only in case.
     for (var n = 1; ; n++) {

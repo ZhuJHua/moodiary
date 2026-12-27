@@ -323,7 +323,6 @@ void main() {
       );
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       final macMono = typo().bodySmall.mono.text;
-      expect(typo().monospaceFamily, '.AppleSystemUIFontMonospaced');
       expect(macMono.fontFamily, '.AppleSystemUIFontMonospaced');
       expect(macMono.fontFamilyFallback, [
         'Menlo',

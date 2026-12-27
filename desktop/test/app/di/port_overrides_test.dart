@@ -57,7 +57,7 @@ void main() {
     );
     expect(
       container.read(reminderNotificationsProvider),
-      isA<ReminderNotifications>(),
+      isA<NativeReminderNotifications>(),
     );
     expect(container.read(filePickerProvider), isA<NativeFilePicker>());
     expect(container.read(filePickerProvider).canTakePhoto, false);

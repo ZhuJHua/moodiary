@@ -20,7 +20,6 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
-  // Stay hidden during startup until Dart restores bounds and rasterizes frame 1.
   window_bridge_.Attach(GetHandle(), GetChildContent(),
                         flutter_controller_->engine()->messenger());
   return true;

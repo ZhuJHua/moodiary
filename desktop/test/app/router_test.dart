@@ -82,12 +82,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(nav.section, DesktopSection.calendar);
       expect(find.byType(DesktopCalendarPage), findsOneWidget);
-      router.go(GeneralRoute.path);
-      await tester.pumpAndSettle();
-      expect(settings.single.$1, GeneralRoute.path);
       router.go(PrivacyRoute.path);
       await tester.pumpAndSettle();
-      expect(settings.last.$1, PrivacyRoute.path);
+      expect(settings.single.$1, PrivacyRoute.path);
       const upload = ImportMarkdownRoute(filePaths: ['notes.md']);
       router.go(upload.location, extra: upload.params);
       await tester.pumpAndSettle();

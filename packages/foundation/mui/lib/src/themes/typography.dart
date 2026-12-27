@@ -319,8 +319,6 @@ class MuiTypography with MuiValue {
   late final MuiTextRole labelMedium = _role('labelMedium');
   late final MuiTextRole labelSmall = _role('labelSmall');
 
-  String get monospaceFamily => _monospaceFamily(platform);
-  List<String>? get monospaceFallback => _monospaceFallback(platform);
   TextStyle mono(TextStyle style) => _applyMonospace(style, platform);
 
   MuiTextRole _role(String name) {

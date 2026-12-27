@@ -21,19 +21,6 @@ void CreateAndAttachConsole() {
   }
 }
 
-std::vector<std::string> GetCommandLineArguments() {
-  int argc;
-  wchar_t** argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
-  if (!argv) return {};
-
-  std::vector<std::string> args;
-  for (int i = 1; i < argc; ++i) {
-    args.push_back(Utf8FromUtf16(argv[i]));
-  }
-  ::LocalFree(argv);
-  return args;
-}
-
 std::string Utf8FromUtf16(const wchar_t* utf16_string) {
   if (!utf16_string) return {};
   const int input_len =

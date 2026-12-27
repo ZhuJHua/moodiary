@@ -1,16 +1,10 @@
 #include "moodiary_native_plugin.h"
 
-#include "file_staging.g.h"
 #include "file_staging_win.h"
-#include "html_clipboard.g.h"
 #include "html_clipboard_win.h"
-#include "image_transfer.g.h"
 #include "image_transfer_win.h"
-#include "location.g.h"
 #include "location_win.h"
-#include "notification_permission.g.h"
 #include "notification_permission_win.h"
-#include "reminder_notifications.g.h"
 #include "reminder_notifications_win.h"
 #include "win_utils.h"
 

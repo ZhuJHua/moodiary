@@ -134,10 +134,6 @@ ErrorOr<std::optional<std::string>> FileStagingWin::PublishExport(
     const std::string& staged, const std::string& destination) {
   std::wstring staged_w = Utf8ToWide(staged);
   std::wstring dest_w = Utf8ToWide(destination);
-  if (staged_w.empty() || dest_w.empty()) {
-    return FlutterError("invalid_argument",
-                        "Staged or destination path is empty.");
-  }
   if (MoveFileExW(staged_w.c_str(), dest_w.c_str(), 0)) {
     return std::optional<std::string>(std::nullopt);
   }
@@ -154,7 +150,6 @@ void FileStagingWin::ShowSavePanel(
   // Defer past Pigeon dispatch before entering a modal Win32 message loop.
   dispatcher_->Post([reg = registrar_, suggested_name,
                      result = std::move(result)] {
-    if (!*reg) return;
     auto reply = RunFileSaveDialog(GetRootWindow(*reg), suggested_name);
     if (*reg) result(std::move(reply));
   });

@@ -81,7 +81,7 @@ std::string FormatHResult(HRESULT hr) {
 }
 
 HWND GetRootWindow(flutter::PluginRegistrarWindows* registrar) {
-  auto* view = registrar ? registrar->GetView() : nullptr;
+  auto* view = registrar->GetView();
   HWND hwnd = view ? view->GetNativeWindow() : nullptr;
   if (!hwnd) return nullptr;
   HWND root = GetAncestor(hwnd, GA_ROOT);
@@ -190,8 +190,7 @@ void UiThreadDispatcher::Drain() {
 LRESULT CALLBACK UiThreadDispatcher::WindowProc(HWND hwnd, UINT message,
                                                 WPARAM wparam, LPARAM lparam) {
   if (message == kDispatchMessage) {
-    // Owning the dispatcher keeps it alive when a task's modal loop tears the
-    // plugin down.
+    // A task's modal loop can tear the plugin down, so keep the dispatcher alive.
     const auto self = reinterpret_cast<UiThreadDispatcher*>(
                           GetWindowLongPtrW(hwnd, GWLP_USERDATA))
                           ->shared_from_this();

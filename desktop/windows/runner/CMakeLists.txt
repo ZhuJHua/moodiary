@@ -28,7 +28,6 @@ target_compile_definitions(${BINARY_NAME} PRIVATE
 target_link_libraries(${BINARY_NAME} PRIVATE
   flutter
   flutter_wrapper_app
-  "dwmapi.lib"
   "wtsapi32.lib"
   "ole32.lib"
   "shell32.lib"

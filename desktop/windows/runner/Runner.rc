@@ -11,22 +11,10 @@ IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
 #define MOODIARY_STRINGIFY_IMPL(x) #x
 #define MOODIARY_STRINGIFY(x) MOODIARY_STRINGIFY_IMPL(x)
 
-#if defined(FLUTTER_VERSION_MAJOR) && defined(FLUTTER_VERSION_MINOR) && defined(FLUTTER_VERSION_PATCH) && defined(FLUTTER_VERSION_BUILD)
 #define VERSION_AS_NUMBER FLUTTER_VERSION_MAJOR,FLUTTER_VERSION_MINOR,FLUTTER_VERSION_PATCH,FLUTTER_VERSION_BUILD
 #define FILE_VERSION_STRING MOODIARY_STRINGIFY(FLUTTER_VERSION_MAJOR) "." MOODIARY_STRINGIFY(FLUTTER_VERSION_MINOR) "." MOODIARY_STRINGIFY(FLUTTER_VERSION_PATCH) "." MOODIARY_STRINGIFY(FLUTTER_VERSION_BUILD)
-#else
-#define VERSION_AS_NUMBER 2,10,1,100
-#define FILE_VERSION_STRING "2.10.1.100"
-#endif
 
-#if defined(FLUTTER_VERSION)
-#define VERSION_AS_STRING FLUTTER_VERSION
-#else
-#define VERSION_AS_STRING "2.10.1+100"
-#endif
-
-// CompanyName is intentionally omitted so path_provider_windows resolves
-// Application Support to %APPDATA%\Moodiary and Cache to %LOCALAPPDATA%\Moodiary.
+// No CompanyName: path_provider_windows would add it to the data path.
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION VERSION_AS_NUMBER
  PRODUCTVERSION VERSION_AS_NUMBER
@@ -50,7 +38,7 @@ BEGIN
             VALUE "LegalCopyright", "Copyright (C) 2026 ZhuJHua. All rights reserved." "\0"
             VALUE "OriginalFilename", "Moodiary.exe" "\0"
             VALUE "ProductName", "Moodiary" "\0"
-            VALUE "ProductVersion", VERSION_AS_STRING "\0"
+            VALUE "ProductVersion", FLUTTER_VERSION "\0"
         END
     END
     BLOCK "VarFileInfo"

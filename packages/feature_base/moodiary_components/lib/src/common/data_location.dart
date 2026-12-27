@@ -12,10 +12,7 @@ String _compactPath(String text) {
     return text.replaceFirst(macHome, '~/');
   }
   final winHome = RegExp(r'[A-Za-z]:\\Users\\[^\\]+\\', caseSensitive: false);
-  if (winHome.hasMatch(text)) {
-    return text.replaceFirst(winHome, r'~\');
-  }
-  return text;
+  return text.replaceFirst(winHome, r'~\');
 }
 
 class DataLocation extends StatelessWidget {

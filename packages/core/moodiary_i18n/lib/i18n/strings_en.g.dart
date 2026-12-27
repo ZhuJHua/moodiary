@@ -790,9 +790,6 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String get closeBehaviorQuit => 'Quit application';
 	@override String get closeBehaviorTray => 'Minimize to system tray';
 	@override String get trayShowWindow => 'Show Moodiary';
-	@override String get trayNewDiary => 'New Diary';
-	@override String get traySyncNow => 'Sync Now';
-	@override String get trayLockApp => 'Lock App';
 	@override String get trayQuit => 'Quit Moodiary';
 	@override String get appMenuTooltip => 'Menu';
 	@override String get toggleFullScreen => 'Toggle Full Screen';

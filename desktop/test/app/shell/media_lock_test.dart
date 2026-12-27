@@ -276,154 +276,145 @@ void main() {
       },
     );
   }
-  for (final platform in [TargetPlatform.macOS, TargetPlatform.windows]) {
-    for (final kind in [MediaType.video, MediaType.audio]) {
-      for (final pending in [false, true]) {
-        for (final manual in [
-          false,
-          if (kind == MediaType.video && !pending) true,
-        ]) {
-          if (platform == TargetPlatform.windows && !manual) continue;
-          final modifier = platform == TargetPlatform.windows
-              ? LogicalKeyboardKey.controlLeft
-              : LogicalKeyboardKey.metaLeft;
-          testWidgets(
-            '${platform.name} ${manual ? "manual" : "idle"} lock stops ${pending ? "pending" : "active"} ${kind.value} through unlock',
-            (tester) async {
-              await tester.binding.setSurfaceSize(const Size(1200, 800));
-              addTearDown(() => tester.binding.setSurfaceSize(null));
-              final navigator = GlobalKey<NavigatorState>();
-              var creations = 0;
-              final locked = ValueNotifier(false);
-              addTearDown(locked.dispose);
-              final gate = pending ? Completer<void>() : null;
-              _Audio? audio;
-              _Video? video;
-              var opening = false;
-              await tester.pumpWidget(
-                ProviderScope(
-                  retry: (_, _) => null,
-                  overrides: [
-                    diaryRepositoryProvider.overrideWithValue(_Repository()),
-                    audioDurationProvider('audio-test.bin')
-                        .overrideWith((_) async => const Duration(seconds: 42)),
-                    videoPlayerPortFactoryProvider.overrideWithValue(
-                      (_) => opening ? video = _Video(gate) : _Video(null),
-                    ),
-                    videoSurfaceBuilderProvider.overrideWithValue(
-                      (_) => const Text('video surface'),
-                    ),
-                  ],
-                  child: TranslationProvider(
-                    child: MuiTestApp(
-                      navigatorKey: navigator,
-                      platform: platform,
-                      density: const MuiDensity.pointer(),
-                      builder: (_, child) => DesktopIdleLock(
-                        timeout: const Duration(minutes: 1),
-                        lockedNotifier: locked,
-                        onLockedChanged: (value) => locked.value = value,
-                        lockFrameBuilder: (_, _) => const Text('locked'),
-                        child: DesktopCommands(
-                          enabled: true,
-                          modalNavigator: navigator,
-                          navigate: (_) {},
-                          search: () {},
-                          create: () => creations++,
-                          settings: (_) {},
-                          toggleSidebar: () {},
-                          toggleMetadata: () {},
-                          theme: (_) {},
-                          lock: () => locked.value = true,
-                          child: child!,
-                        ),
+  for (final kind in [MediaType.video, MediaType.audio]) {
+    for (final pending in [false, true]) {
+      for (final manual in [
+        false,
+        if (kind == MediaType.video && !pending) true,
+      ]) {
+        const modifier = LogicalKeyboardKey.metaLeft;
+        testWidgets(
+          '${manual ? "manual" : "idle"} lock stops ${pending ? "pending" : "active"} ${kind.value} through unlock',
+          (tester) async {
+            await tester.binding.setSurfaceSize(const Size(1200, 800));
+            addTearDown(() => tester.binding.setSurfaceSize(null));
+            final navigator = GlobalKey<NavigatorState>();
+            var creations = 0;
+            final locked = ValueNotifier(false);
+            addTearDown(locked.dispose);
+            final gate = pending ? Completer<void>() : null;
+            _Audio? audio;
+            _Video? video;
+            var opening = false;
+            await tester.pumpWidget(
+              ProviderScope(
+                retry: (_, _) => null,
+                overrides: [
+                  diaryRepositoryProvider.overrideWithValue(_Repository()),
+                  audioDurationProvider('audio-test.bin')
+                      .overrideWith((_) async => const Duration(seconds: 42)),
+                  videoPlayerPortFactoryProvider.overrideWithValue(
+                    (_) => opening ? video = _Video(gate) : _Video(null),
+                  ),
+                  videoSurfaceBuilderProvider.overrideWithValue(
+                    (_) => const Text('video surface'),
+                  ),
+                ],
+                child: TranslationProvider(
+                  child: MuiTestApp(
+                    navigatorKey: navigator,
+                    platform: TargetPlatform.macOS,
+                    density: const MuiDensity.pointer(),
+                    builder: (_, child) => DesktopIdleLock(
+                      timeout: const Duration(minutes: 1),
+                      lockedNotifier: locked,
+                      onLockedChanged: (value) => locked.value = value,
+                      lockFrameBuilder: (_, _) => const Text('locked'),
+                      child: DesktopCommands(
+                        enabled: true,
+                        modalNavigator: navigator,
+                        navigate: (_) {},
+                        search: () {},
+                        create: () => creations++,
+                        settings: (_) {},
+                        toggleSidebar: () {},
+                        toggleMetadata: () {},
+                        theme: (_) {},
+                        lock: () => locked.value = true,
+                        child: child!,
                       ),
-                      home: DesktopMediaPage(
-                        initialType: kind,
-                        details: true,
-                        gridSize: 1,
-                        onGridSize: (_) {},
-                        openDiary: (_) {},
-                        pickFolder: () async => null,
-                        saveFile: (_, _, {folder, required canDeliver}) async =>
-                            false,
-                        fullScreen: () => false,
-                        setFullScreen: (_) {},
-                        locked: locked,
-                        audioFactory: (path) => audio = _Audio(path, gate),
-                      ),
+                    ),
+                    home: DesktopMediaPage(
+                      initialType: kind,
+                      details: true,
+                      gridSize: 1,
+                      onGridSize: (_) {},
+                      openDiary: (_) {},
+                      pickFolder: () async => null,
+                      saveFile: (_, _, {folder, required canDeliver}) async =>
+                          false,
+                      fullScreen: () => false,
+                      setFullScreen: (_) {},
+                      locked: locked,
+                      audioFactory: (path) => audio = _Audio(path, gate),
                     ),
                   ),
                 ),
-              );
-              await waitFor(
-                tester,
-                () => find.text(l10n.media.download).evaluate().isNotEmpty,
-              );
+              ),
+            );
+            await waitFor(
+              tester,
+              () => find.text(l10n.media.download).evaluate().isNotEmpty,
+            );
+            await tester.pumpAndSettle();
+            opening = true;
+            await tester.sendKeyEvent(LogicalKeyboardKey.space);
+            await waitFor(tester, () => audio != null || video != null);
+            await tester.pump(const Duration(seconds: 1));
+            bool playing() => audio?.playing ?? video!.playing;
+            expect(playing(), !pending);
+            if (manual) {
+              expect(navigator.currentState!.canPop(), isTrue);
+              await tester.sendKeyDownEvent(modifier);
+              await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+              expect(creations, 0);
+              await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+              await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+              await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+              await tester.sendKeyUpEvent(modifier);
               await tester.pumpAndSettle();
-              opening = true;
-              await tester.sendKeyEvent(LogicalKeyboardKey.space);
-              await waitFor(tester, () => audio != null || video != null);
-              await tester.pump(const Duration(seconds: 1));
-              bool playing() => audio?.playing ?? video!.playing;
-              expect(playing(), !pending);
-              if (manual) {
-                expect(navigator.currentState!.canPop(), isTrue);
-                await tester.sendKeyDownEvent(modifier);
-                await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
-                expect(creations, 0);
-                await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-                await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
-                await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-                await tester.sendKeyUpEvent(modifier);
-                await tester.pumpAndSettle();
-              } else {
-                await tester.pump(const Duration(minutes: 1));
-              }
+            } else {
+              await tester.pump(const Duration(minutes: 1));
+            }
+            expect(find.text('locked'), findsOneWidget);
+            expect(playing(), isFalse);
+            locked.value = false;
+            gate?.complete();
+            await tester.pumpAndSettle();
+            expect(find.text('locked'), findsNothing);
+            expect(playing(), isFalse);
+            if (manual) {
+              // The double-tap recognizer delays a surface click until after lock.
+              final surface = find.text('video surface');
+              await tester.tap(surface);
+              await tester.sendKeyDownEvent(modifier);
+              await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+              await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+              await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+              await tester.sendKeyUpEvent(modifier);
+              await tester.pump();
               expect(find.text('locked'), findsOneWidget);
+              await tester.pump(const Duration(milliseconds: 400));
               expect(playing(), isFalse);
               locked.value = false;
-              gate?.complete();
               await tester.pumpAndSettle();
-              expect(find.text('locked'), findsNothing);
               expect(playing(), isFalse);
-              if (manual) {
-                // The double-tap recognizer delays a surface click until after lock.
-                final surface = find.text('video surface');
-                await tester.tap(surface);
-                await tester.sendKeyDownEvent(modifier);
-                await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-                await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
-                await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-                await tester.sendKeyUpEvent(modifier);
-                await tester.pump();
-                expect(find.text('locked'), findsOneWidget);
-                await tester.pump(const Duration(milliseconds: 400));
-                expect(playing(), isFalse);
-                locked.value = false;
-                await tester.pumpAndSettle();
-                expect(playing(), isFalse);
-                await tester.tap(surface);
-                await tester.pump(const Duration(milliseconds: 400));
-                expect(playing(), isTrue);
-                if (platform == TargetPlatform.macOS) {
-                  final menus = tester
-                      .widget<PlatformMenuBar>(find.byType(PlatformMenuBar))
-                      .menus;
-                  final app = menus.first as PlatformMenu;
-                  app.menus
-                      .firstWhere((i) => i.label == l10n.desktop.lockNow)
-                      .onSelected!();
-                  await tester.pumpAndSettle();
-                  expect(find.text('locked'), findsOneWidget);
-                } else {
-                  expect(find.byType(PlatformMenuBar), findsNothing);
-                }
-              }
-            },
-            variant: TargetPlatformVariant.only(platform),
-          );
-        }
+              await tester.tap(surface);
+              await tester.pump(const Duration(milliseconds: 400));
+              expect(playing(), isTrue);
+              final menus = tester
+                  .widget<PlatformMenuBar>(find.byType(PlatformMenuBar))
+                  .menus;
+              final app = menus.first as PlatformMenu;
+              app.menus
+                  .firstWhere((i) => i.label == l10n.desktop.lockNow)
+                  .onSelected!();
+              await tester.pumpAndSettle();
+              expect(find.text('locked'), findsOneWidget);
+            }
+          },
+          variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+        );
       }
     }
   }

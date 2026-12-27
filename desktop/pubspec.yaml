@@ -70,4 +70,5 @@ flutter:
   assets:
     # ignore: asset_directory_does_not_exist
     - assets/licenses/
-    - windows/runner/resources/app_icon.ico
+    - path: windows/runner/resources/app_icon.ico
+      platforms: [windows]

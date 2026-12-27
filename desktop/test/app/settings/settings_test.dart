@@ -9,13 +9,13 @@ import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_desktop/app/settings/about_settings.dart';
 import 'package:moodiary_desktop/app/settings/appearance_settings.dart';
 import 'package:moodiary_desktop/app/settings/desktop_settings_view.dart';
-import 'package:moodiary_desktop/app/settings/general_settings.dart';
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_local_ai/moodiary_local_ai.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+import 'package:moodiary_native/moodiary_native.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
@@ -73,12 +73,12 @@ class _Permission extends Fake implements NotificationPermission {
 }
 
 class _Notifications extends Fake implements ReminderNotifications {
-  final schedules = <Object>[];
+  final schedules = <ReminderSchedule>[];
 
   @override
   Future<bool> isChannelEnabled() async => true;
   @override
-  Future<void> setSchedule(Object schedule) async {
+  Future<void> setSchedule(ReminderSchedule schedule) async {
     schedules.add(schedule);
   }
 }
@@ -155,35 +155,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets(
-    'general defaults first on macOS; appearance covers display, preview, font and back shortcuts',
-    (tester) async {
-      await mount(tester, brightness: Brightness.dark);
-      expect(find.byType(DesktopGeneralSettingsPage), findsOneWidget);
-      expect(find.text(l10n.app.appLanguage), findsOneWidget);
-      expect(find.text(l10n.desktop.window), findsNothing);
-      expect(find.text(l10n.reminder.sectionTitle), findsOneWidget);
-
-      await tap(tester, l10n.app.settingsAppearance);
-      expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
-      expect(find.text(l10n.app.moodColors), findsOneWidget);
-      expect(find.text(l10n.app.appLanguage), findsNothing);
-
-      await tap(tester, l10n.app.accentTitle);
-      expect(find.byType(MSwatchGrid), findsOneWidget);
-      await tap(tester, l10n.app.accentPreviewLight);
-      expect(find.text(l10n.app.accentPreviewDark), findsOneWidget);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.bracketLeft);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-      await tester.pumpAndSettle();
-      expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
-      await tap(tester, l10n.app.fontStyle);
-      expect(find.text(l10n.app.fontAdd), findsOneWidget);
-      expect(find.text(l10n.app.fontSample), findsOneWidget);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
+  testWidgets('appearance, preview, font and back shortcuts on macOS', (
+    tester,
+  ) async {
+    await mount(tester, brightness: Brightness.dark);
+    expect(find.text(l10n.app.appLanguage), findsOneWidget);
+    expect(find.text(l10n.reminder.sectionTitle), findsOneWidget);
+    await tap(tester, l10n.app.settingsAppearance);
+    expect(find.text(l10n.app.moodColors), findsOneWidget);
+    await tap(tester, l10n.app.accentTitle);
+    expect(find.byType(MSwatchGrid), findsOneWidget);
+    await tap(tester, l10n.app.accentPreviewLight);
+    expect(find.text(l10n.app.accentPreviewDark), findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.bracketLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
+    await tap(tester, l10n.app.fontStyle);
+    expect(find.text(l10n.app.fontAdd), findsOneWidget);
+    expect(find.text(l10n.app.fontSample), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('diary switches and toolbar additions persist and reset', (
     tester,
@@ -317,7 +309,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l10n.reminder.notificationsOff), findsNothing);
       expect(notifications.schedules.length, beforeGrant + 1);
-      expect(unpackReminderSlots(notifications.schedules.last), hasLength(1));
+      expect(notifications.schedules.last.slots, hasLength(1));
 
       await tap(tester, service.reminders.single.time);
       expect(find.byType(DesktopReminderEditSheet), findsOneWidget);

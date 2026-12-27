@@ -27,9 +27,7 @@ typedef ReminderState = ({
 @Riverpod(keepAlive: true)
 ReminderNotifications reminderNotifications(Ref ref) {
   if (defaultTargetPlatform == TargetPlatform.windows) {
-    final notifications = InProcessReminderNotifications(
-      NativeReminderNotifications(),
-    );
+    final notifications = InProcessReminderNotifications();
     ref.onDispose(notifications.dispose);
     return notifications;
   }
@@ -130,26 +128,15 @@ class ReminderService {
     if (!enabled) return null;
     final reference = now;
     DateTime? earliest;
-    for (var offset = -1; offset <= 7; offset++) {
-      final date = DateTime.utc(
-        reference.year,
-        reference.month,
-        reference.day + offset,
+    for (final reminder in reminders) {
+      if (!reminder.enabled) continue;
+      final at = nextReminderOccurrence(
+        reference,
+        reminder.hour,
+        reminder.minute,
+        reminder.weekdays,
       );
-      for (final reminder in reminders) {
-        if (!reminder.enabled || !reminder.weekdays.contains(date.weekday)) {
-          continue;
-        }
-        final at = localReminderOccurrence(
-          date,
-          reminder.hour,
-          reminder.minute,
-        );
-        if (at.isAfter(reference) &&
-            (earliest == null || at.isBefore(earliest))) {
-          earliest = at;
-        }
-      }
+      if (earliest == null || at.isBefore(earliest)) earliest = at;
     }
     return earliest;
   }

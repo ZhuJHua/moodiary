@@ -94,11 +94,7 @@ Iterable<List<String>> _commandLineBatches(List<String> args) sync* {
 }
 
 Future<List<String>> _capture(String cmd, List<String> args) async {
-  final r = await Process.run(
-    cmd,
-    args,
-    runInShell: Platform.isWindows && cmd != 'git',
-  );
+  final r = await Process.run(cmd, args, runInShell: Platform.isWindows);
   if (r.exitCode != 0) {
     stderr.write(r.stderr);
     exit(r.exitCode);
@@ -107,11 +103,7 @@ Future<List<String>> _capture(String cmd, List<String> args) async {
 }
 
 Future<List<String>> _captureNul(String cmd, List<String> args) async {
-  final r = await Process.run(
-    cmd,
-    args,
-    runInShell: Platform.isWindows && cmd != 'git',
-  );
+  final r = await Process.run(cmd, args);
   if (r.exitCode != 0) {
     stderr.write(r.stderr);
     exit(r.exitCode);

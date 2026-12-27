@@ -1,19 +1,12 @@
 #include "win32_window.h"
 
-#include <dwmapi.h>
 #include <flutter_windows.h>
 
 #include "resource.h"
 
 namespace {
 
-constexpr DWORD kDwmwaUseImmersiveDarkMode = 20;
-constexpr DWORD kDwmwaUseImmersiveDarkModeBefore20H1 = 19;
 constexpr wchar_t kWindowClassName[] = L"CN_YOOSS_MOODIARY_DESKTOP_WINDOW";
-constexpr wchar_t kThemeRegKey[] =
-    L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
-constexpr COLORREF kDarkCanvasColor = RGB(17, 17, 17);
-constexpr COLORREF kLightCanvasColor = RGB(255, 255, 255);
 
 int g_active_window_count = 0;
 bool g_class_registered = false;
@@ -27,24 +20,6 @@ HICON LoadAppIcon(HINSTANCE instance, int cx_metric, int cy_metric) {
       instance, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
       ::GetSystemMetrics(cx_metric), ::GetSystemMetrics(cy_metric),
       LR_DEFAULTCOLOR));
-}
-
-bool IsSystemDarkMode() {
-  DWORD light_mode = 1;
-  DWORD size = sizeof(light_mode);
-  return ::RegGetValueW(HKEY_CURRENT_USER, kThemeRegKey, L"AppsUseLightTheme",
-                        RRF_RT_REG_DWORD, nullptr, &light_mode, &size) ==
-             ERROR_SUCCESS &&
-         light_mode == 0;
-}
-
-void ApplyDarkMode(HWND window, bool dark) {
-  const BOOL enable = dark ? TRUE : FALSE;
-  if (FAILED(::DwmSetWindowAttribute(window, kDwmwaUseImmersiveDarkMode,
-                                     &enable, sizeof(enable)))) {
-    ::DwmSetWindowAttribute(window, kDwmwaUseImmersiveDarkModeBefore20H1,
-                            &enable, sizeof(enable));
-  }
 }
 
 }  // namespace
@@ -83,9 +58,6 @@ bool Win32Window::Create(const std::wstring& title,
     wc.hIcon = large_icon;
     wc.hIconSm = small_icon ? small_icon : large_icon;
     wc.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
-    // Match system theme before first paint; window_manager replaces it later.
-    wc.hbrBackground = ::CreateSolidBrush(
-        IsSystemDarkMode() ? kDarkCanvasColor : kLightCanvasColor);
     wc.lpszClassName = kWindowClassName;
     ::RegisterClassExW(&wc);
     g_class_registered = true;
@@ -98,7 +70,7 @@ bool Win32Window::Create(const std::wstring& title,
           ::MonitorFromPoint(target, MONITOR_DEFAULTTONEAREST)) /
       96.0;
 
-  // Created hidden (no WS_VISIBLE); Dart reveals after restoring bounds and first frame.
+  // Created hidden; Dart themes it, restores its bounds and shows it after the first frame.
   HWND window = ::CreateWindowW(
       kWindowClassName, title.c_str(), WS_OVERLAPPEDWINDOW,
       Scale(static_cast<int>(origin.x), scale),
@@ -106,11 +78,7 @@ bool Win32Window::Create(const std::wstring& title,
       Scale(static_cast<int>(size.width), scale),
       Scale(static_cast<int>(size.height), scale), nullptr, nullptr, instance,
       this);
-  if (!window) return false;
-
-  // nativeapi owns the frame theme once Dart is running.
-  ApplyDarkMode(window, IsSystemDarkMode());
-  return OnCreate();
+  return window && OnCreate();
 }
 
 LRESULT CALLBACK Win32Window::WndProc(HWND window,

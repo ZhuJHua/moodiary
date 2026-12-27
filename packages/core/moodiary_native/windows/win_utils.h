@@ -50,7 +50,7 @@ class ScopedClipboard {
   ScopedClipboard(const ScopedClipboard&) = delete;
   ScopedClipboard& operator=(const ScopedClipboard&) = delete;
 
-  bool Open(HWND owner = nullptr);
+  bool Open(HWND owner);
   void Close();
 
  private:
@@ -76,9 +76,7 @@ class ScopedGlobalLock {
   void* ptr_ = nullptr;
 };
 
-// Marshals callbacks from background / WinRT threads back to the UI thread
-// via a hidden message-only HWND. Shutdown() drops pending and later tasks, so
-// a task may use its plugin object.
+// Runs tasks on the UI thread. Shutdown() drops pending and later ones, so a task may use its plugin object.
 class UiThreadDispatcher
     : public std::enable_shared_from_this<UiThreadDispatcher> {
  public:

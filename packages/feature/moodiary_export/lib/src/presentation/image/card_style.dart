@@ -119,12 +119,7 @@ class ImageCardStyle {
         height: 1.4,
         color: scheme.textMuted,
       ),
-      mono: body.copyWith(
-        fontSize: 14.08,
-        height: 1.6,
-        fontFamily: typography.monospaceFamily,
-        fontFamilyFallback: typography.monospaceFallback,
-      ),
+      mono: typography.mono(body.copyWith(fontSize: 14.08, height: 1.6)),
       codeTheme: theme.brightness == Brightness.dark
           ? darkCodeTheme
           : lightCodeTheme,

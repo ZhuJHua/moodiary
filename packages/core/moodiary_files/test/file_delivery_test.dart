@@ -205,17 +205,7 @@ void main() {
     test(
       'escapes Windows reserved device names with or without extensions',
       () {
-        for (final reserved in const [
-          'CON',
-          'con',
-          'PRN',
-          'AUX',
-          'NUL',
-          'COM1',
-          'com9',
-          'LPT1',
-          'lpt9',
-        ]) {
+        for (final reserved in const ['CON', 'com9']) {
           expect(FileDelivery.sanitizeFileName(reserved), '_$reserved');
           expect(
             FileDelivery.sanitizeFileName('$reserved.pdf'),

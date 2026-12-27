@@ -367,17 +367,16 @@ void main() {
       final stopped = Completer<void>();
       final started = Completer<void>();
       final events = <String>[];
-      final window =
-          DesktopWindow(hide: () => events.add('hide'), hideOnClose: () => true)
-            ..onFlush = () async {
-              events.add('flush');
-              return true;
-            }
-            ..onShutdown = () {
-              events.add('shutdown');
-              started.complete();
-              return stopped.future;
-            };
+      final window = DesktopWindow(hide: () => events.add('hide'))
+        ..onFlush = () async {
+          events.add('flush');
+          return true;
+        }
+        ..onShutdown = () {
+          events.add('shutdown');
+          started.complete();
+          return stopped.future;
+        };
       await window.handleMainCloseRequest();
       expect(events, ['flush', 'hide']);
       final first = window.handleTerminateRequest();
@@ -393,11 +392,8 @@ void main() {
   test('main close hides after flush while terminate exits', () async {
     var hides = 0;
     var quits = 0;
-    final macWindow = DesktopWindow(
-      hide: () => hides++,
-      quit: () => quits++,
-      hideOnClose: () => true,
-    )..onFlush = () async => true;
+    final macWindow = DesktopWindow(hide: () => hides++, quit: () => quits++)
+      ..onFlush = () async => true;
     await macWindow.handleMainCloseRequest();
     expect(hides, 1);
     expect(quits, 0);

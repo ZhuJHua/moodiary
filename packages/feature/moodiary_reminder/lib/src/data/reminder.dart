@@ -6,8 +6,23 @@ import 'package:flutter/foundation.dart';
 String formatReminderTime(int hour, int minute) =>
     '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
+/// The first occurrence after [after]. [weekdays] must not be empty.
 @internal
-DateTime localReminderOccurrence(DateTime date, int hour, int minute) {
+DateTime nextReminderOccurrence(
+  DateTime after,
+  int hour,
+  int minute,
+  Iterable<int> weekdays,
+) {
+  for (var offset = -1; ; offset++) {
+    final date = DateTime.utc(after.year, after.month, after.day + offset);
+    if (!weekdays.contains(date.weekday)) continue;
+    final at = _localOccurrence(date, hour, minute);
+    if (at.isAfter(after)) return at;
+  }
+}
+
+DateTime _localOccurrence(DateTime date, int hour, int minute) {
   final wallTime = DateTime.utc(date.year, date.month, date.day, hour, minute);
   final precedingOffset = wallTime
       .subtract(const Duration(days: 1))

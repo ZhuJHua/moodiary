@@ -18,7 +18,6 @@ using FileDropHandler =
                        double y,
                        const std::vector<std::string>& paths)>;
 
-// COM IDropTarget bridging CF_HDROP file drags to Flutter in logical DIPs.
 class FileDropTarget final : public IDropTarget {
  public:
   FileDropTarget(HWND window_hwnd,

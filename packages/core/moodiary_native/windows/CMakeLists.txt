@@ -8,36 +8,21 @@ cmake_policy(VERSION 3.14...3.25)
 set(PLUGIN_NAME "moodiary_native_plugin")
 
 add_library(${PLUGIN_NAME} SHARED
-  "include/moodiary_native/moodiary_native_plugin_c_api.h"
   "moodiary_native_plugin_c_api.cpp"
   "moodiary_native_plugin.cpp"
-  "moodiary_native_plugin.h"
   "win_utils.cpp"
-  "win_utils.h"
   "file_staging.g.cpp"
-  "file_staging.g.h"
   "file_staging_win.cpp"
-  "file_staging_win.h"
   "html_clipboard.g.cpp"
-  "html_clipboard.g.h"
   "html_clipboard_win.cpp"
-  "html_clipboard_win.h"
   "image_transfer.g.cpp"
-  "image_transfer.g.h"
   "image_transfer_win.cpp"
-  "image_transfer_win.h"
   "location.g.cpp"
-  "location.g.h"
   "location_win.cpp"
-  "location_win.h"
   "notification_permission.g.cpp"
-  "notification_permission.g.h"
   "notification_permission_win.cpp"
-  "notification_permission_win.h"
   "reminder_notifications.g.cpp"
-  "reminder_notifications.g.h"
   "reminder_notifications_win.cpp"
-  "reminder_notifications_win.h"
 )
 
 apply_standard_settings(${PLUGIN_NAME})
@@ -71,5 +56,3 @@ target_link_libraries(${PLUGIN_NAME} PRIVATE
   ole32
   shell32
 )
-
-set(moodiary_native_bundled_libraries "" PARENT_SCOPE)

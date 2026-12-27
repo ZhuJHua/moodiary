@@ -31,8 +31,6 @@ class MWindowBar extends StatelessWidget implements PreferredSizeWidget {
     this.leading,
     this.title,
     this.actions = const [],
-    this.leftInset,
-    this.rightInset,
     this.onDragStart,
     this.onDoubleTap,
   }) : assert(height > 0 && height < double.infinity);
@@ -43,8 +41,6 @@ class MWindowBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? leading;
   final Widget? title;
   final List<Widget> actions;
-  final double? leftInset;
-  final double? rightInset;
   final GestureDragStartCallback? onDragStart;
   final VoidCallback? onDoubleTap;
 
@@ -78,11 +74,12 @@ class MWindowBar extends StatelessWidget implements PreferredSizeWidget {
                 ? math.min(rawRegionWidth, constraints.maxWidth)
                 : rawRegionWidth;
             final hasRegion = region != null && regionWidth > 0;
-            final windowLeftInset =
-                leftInset ?? (platform == TargetPlatform.macOS ? 80.0 : 0.0);
-            final windowRightInset =
-                rightInset ??
-                (platform == TargetPlatform.windows ? 138.0 : 0.0);
+            final windowLeftInset = platform == TargetPlatform.macOS
+                ? 80.0
+                : 0.0;
+            final windowRightInset = platform == TargetPlatform.windows
+                ? 138.0
+                : 0.0;
             final mainLeftInset = rtl
                 ? windowLeftInset
                 : math.max(0.0, windowLeftInset - regionWidth);

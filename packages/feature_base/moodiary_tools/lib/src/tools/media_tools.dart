@@ -11,7 +11,6 @@ import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_models/moodiary_models.dart';
-import 'package:path/path.dart' as p;
 
 import '../media/diary_media.dart';
 import '../ops/diary_writes.dart';
@@ -413,13 +412,13 @@ Future<SavedDiaryMedia> _saveMedia(
   String? mimeType,
   IHeifDecoder? heifDecoder,
 }) async {
-  final cache = Directory(AppFiles.getCachePath(p.join('import', 'mcp')));
+  final cache = Directory(AppFiles.getCachePath('import/mcp'));
   Directory? scratch;
   try {
     await cache.create(recursive: true);
     scratch = await cache.createTemp('media-');
     final file = File(
-      p.join(scratch.path, kind == MediaType.image ? fileName : 'upload'),
+      '${scratch.path}/${kind == MediaType.image ? fileName : 'upload'}',
     );
     await file.writeAsBytes(bytes, flush: true);
     final input = XFile(file.path, name: fileName, mimeType: mimeType);

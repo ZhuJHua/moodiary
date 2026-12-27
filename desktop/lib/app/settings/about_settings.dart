@@ -6,18 +6,6 @@ import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-String _formatAboutVersion(PackageInfo package, BaseDeviceInfo deviceInfo) {
-  final system = switch (deviceInfo) {
-    MacOsDeviceInfo(:final majorVersion, :final minorVersion) =>
-      'macOS $majorVersion.$minorVersion',
-    WindowsDeviceInfo(:final buildNumber) =>
-      'Windows ${buildNumber >= 22000 ? 11 : 10} ($buildNumber)',
-    _ => '',
-  };
-  final version = '${package.version} (${package.buildNumber})';
-  return system.isEmpty ? version : '$version · $system';
-}
-
 class DesktopAboutSettingsPage extends ConsumerStatefulWidget {
   const DesktopAboutSettingsPage({super.key});
 
@@ -31,7 +19,14 @@ class _DesktopAboutSettingsPageState
   late final _info = _load();
   Future<String> _load() async {
     final package = await AppInfo.getPackageInfo();
-    return _formatAboutVersion(package, await AppInfo.getInfo());
+    final system = switch (await AppInfo.getInfo()) {
+      MacOsDeviceInfo(:final majorVersion, :final minorVersion) =>
+        ' · macOS $majorVersion.$minorVersion',
+      WindowsDeviceInfo(:final buildNumber) =>
+        ' · Windows ${buildNumber >= 22000 ? 11 : 10} ($buildNumber)',
+      _ => '',
+    };
+    return '${package.version} (${package.buildNumber})$system';
   }
 
   @override
