@@ -54,17 +54,13 @@ final class DraftReleaseInfo {
     required this.id,
     required this.tagName,
     required this.targetCommitish,
-    required this.apkSize,
-    required this.dmgSize,
-    required this.checksumSize,
+    required this.assetSizes,
   });
 
   final int id;
   final String tagName;
   final String targetCommitish;
-  final int apkSize;
-  final int dmgSize;
-  final int checksumSize;
+  final Map<String, int> assetSizes;
 }
 
 String normalizeVersion(String raw) {
@@ -268,9 +264,6 @@ DraftReleaseInfo validateDraftRelease({
   required String version,
 }) {
   final expectedTag = 'v$version';
-  final expectedApk = 'moodiary-$version-android-arm64.apk';
-  final expectedDmg = 'moodiary-$version-macos-universal.dmg';
-  const expectedChecksums = 'SHA256SUMS.txt';
 
   final matching = releases
       .where((r) => r['draft'] == true && r['tag_name'] == expectedTag)
@@ -313,16 +306,19 @@ DraftReleaseInfo validateDraftRelease({
     return size;
   }
 
-  final apkSize = requireUploadedAsset(expectedApk);
-  final dmgSize = requireUploadedAsset(expectedDmg);
-  final checksumSize = requireUploadedAsset(expectedChecksums);
   return DraftReleaseInfo(
     id: id,
     tagName: expectedTag,
     targetCommitish: target,
-    apkSize: apkSize,
-    dmgSize: dmgSize,
-    checksumSize: checksumSize,
+    assetSizes: {
+      for (final name in [
+        'moodiary-$version-android-arm64.apk',
+        'moodiary-$version-macos-universal.dmg',
+        'moodiary-$version-windows-x64-setup.exe',
+        'SHA256SUMS.txt',
+      ])
+        name: requireUploadedAsset(name),
+    },
   );
 }
 
@@ -330,10 +326,10 @@ void _printUsage() {
   stdout.writeln('''
 用法：
   dart tool/release.dart [prepare] (<X.Y.Z> | --bump patch|minor|major) [--yes]
-      准备发版 PR（更新 pubspec 与 CHANGELOG，合并后自动生成 Android 草稿与 iOS TestFlight）
+      准备发版 PR（更新 pubspec 与 CHANGELOG，合并后自动生成 Android / macOS / Windows 草稿与 iOS TestFlight）
 
   dart tool/release.dart publish [X.Y.Z] [--yes]
-      校验并发布 Android GitHub 草稿 Release（原子创建 tag vX.Y.Z，触发 Telegram 与 F-Droid）
+      校验并发布 GitHub 草稿 Release（原子创建 tag vX.Y.Z，触发 Telegram 与 F-Droid）
 
   dart tool/release.dart ios-beta [--ref <branch|tag|sha>]
       单独触发 iOS TestFlight 构建（例如拒审后的 ios-fix/X.Y.Z 分支，不影响 Android / F-Droid）
@@ -548,9 +544,9 @@ Future<void> _runPrepare(PrepareCommand cmd) async {
     body.path,
   ]);
   stdout.writeln(
-    '\n已创建发版 PR。合并进 $_base 后会自动从 merge commit 构建 Android / macOS 草稿 Release 与 iOS TestFlight。'
+    '\n已创建发版 PR。合并进 $_base 后会自动从 merge commit 构建 Android / macOS / Windows 草稿 Release 与 iOS TestFlight。'
     '\n后续操作：'
-    '\n  1. 核对草稿里的 APK 和 DMG 后发布：fvm dart tool/release.dart publish $next'
+    '\n  1. 核对草稿里的 APK、DMG 和 EXE 后发布：fvm dart tool/release.dart publish $next'
     '\n  2. 核对 TestFlight 后提审 iOS：fvm dart tool/release.dart ios-submit <build_number>',
   );
 }
@@ -582,9 +578,8 @@ Future<void> _runPublish(PublishCommand cmd) async {
   Tag:    ${draft.tagName}
   ID:     ${draft.id}
   Commit: ${draft.targetCommitish}
-  APK:    moodiary-$version-android-arm64.apk (${(draft.apkSize / (1024 * 1024)).toStringAsFixed(1)} MB)
-  DMG:    moodiary-$version-macos-universal.dmg (${(draft.dmgSize / (1024 * 1024)).toStringAsFixed(1)} MB)
-  SHA256: SHA256SUMS.txt (${draft.checksumSize} B)
+  附件:
+${[for (final MapEntry(:key, :value) in draft.assetSizes.entries) '    $key (${(value / 1024).ceil()} KB)'].join('\n')}
 ''');
 
   if (!cmd.yes) {

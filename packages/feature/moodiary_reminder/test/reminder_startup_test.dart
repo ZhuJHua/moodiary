@@ -18,20 +18,11 @@ class _Reminders extends Fake implements ReminderService {
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('unsupported platforms skip native reminders', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final container = ProviderContainer.test(retry: (_, _) => null);
-    final ref = container.read(Provider<Ref>((ref) => ref));
-    await reminderStartupContribution.onDataStart!(ref);
-    await reminderStartupContribution.onReset!.run(ref);
-    expect(ref.read(reminderServiceProvider.exists), isFalse);
-  });
-
   for (final platform in [
     TargetPlatform.android,
     TargetPlatform.iOS,
     TargetPlatform.macOS,
+    TargetPlatform.windows,
   ]) {
     group(platform.name, () {
       setUp(() {

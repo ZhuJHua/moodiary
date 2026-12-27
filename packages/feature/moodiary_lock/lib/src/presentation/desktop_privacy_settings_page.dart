@@ -124,7 +124,7 @@ class _DesktopPrivacySettingsPageState
                   ),
                   if (_biometricsSupported)
                     MListTile.switchTile(
-                      title: context.l10n.lock.touchIdTitle,
+                      title: biometricUnlockLabel(context),
                       value: bioEnabled,
                       onChanged: _toggleBiometric,
                     ),

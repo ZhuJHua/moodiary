@@ -174,16 +174,19 @@ Future<StorageReport> _complete(ProviderContainer container) async {
   }
 }
 
+String _join(String base, String relative) =>
+    [base, ...relative.split('/')].join(Platform.pathSeparator);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory root;
   setUpAll(() {
     root = Directory.systemTemp.createTempSync('storage-controller-');
-    PlatformService.get().applicationSupportPath = '${root.path}/support';
-    PlatformService.get().applicationCachePath = '${root.path}/cache';
+    PlatformService.get().applicationSupportPath = _join(root.path, 'support');
+    PlatformService.get().applicationCachePath = _join(root.path, 'cache');
     FastImageRuntime.configure(
-      imageDir: '${root.path}/support/image',
-      thumbDir: '${root.path}/support/image/thumb',
+      imageDir: _join(root.path, 'support/image'),
+      thumbDir: _join(root.path, 'support/image/thumb'),
     );
   });
   tearDownAll(() => root.deleteSync(recursive: true));
@@ -198,7 +201,7 @@ void main() {
   });
 
   File write(String path, int bytes) {
-    final file = File('${root.path}/$path');
+    final file = File(_join(root.path, path));
     file.parent.createSync(recursive: true);
     file.writeAsBytesSync(List.filled(bytes, 0));
     file.setLastModifiedSync(DateTime.now().subtract(const Duration(hours: 2)));
@@ -595,11 +598,11 @@ void main() {
       final logger = SyncLogger.memory();
       addTearDown(logger.dispose);
       final category = Category.create(categoryName: 'restored');
-      final archiveDir = Directory('${root.path}/archive');
-      Directory('${archiveDir.path}/category').createSync(recursive: true);
-      File('${archiveDir.path}/category/${category.id}.json')
+      final archiveDir = Directory(_join(root.path, 'archive'));
+      Directory(_join(archiveDir.path, 'category')).createSync(recursive: true);
+      File(_join(archiveDir.path, 'category/${category.id}.json'))
           .writeAsStringSync(jsonEncode(category.toJson()));
-      File('${archiveDir.path}/manifest.json').writeAsStringSync(
+      File(_join(archiveDir.path, 'manifest.json')).writeAsStringSync(
         jsonEncode({
           'version': 4,
           'entries': {
@@ -679,12 +682,12 @@ void main() {
     'cleanup waits for all Markdown import batches before revalidating media',
     () async {
       await AppFiles.initCreateDir();
-      final source = Directory('${root.path}/source')..createSync();
-      File('${source.path}/photo.jpg').writeAsBytesSync([1, 2, 3]);
+      final source = Directory(_join(root.path, 'source'))..createSync();
+      File(_join(source.path, 'photo.jpg')).writeAsBytesSync([1, 2, 3]);
       for (var i = 0; i < 101; i++) {
         // Unique source paths prevent the import stage's deduplication.
-        File('${source.path}/photo-$i.jpg').writeAsBytesSync([1, 2, 3]);
-        File('${source.path}/$i.md')
+        File(_join(source.path, 'photo-$i.jpg')).writeAsBytesSync([1, 2, 3]);
+        File(_join(source.path, '$i.md'))
             .writeAsStringSync('![photo](photo-$i.jpg)');
       }
       final repository = _DiaryRepository();

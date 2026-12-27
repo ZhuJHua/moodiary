@@ -38,6 +38,7 @@
   "changePasscodeShort": "修改密码",
   "pinSubtitle": "4 位数字密码",
   "touchIdTitle": "使用 Touch ID 解锁",
+  "windowsHelloTitle": "使用 Windows Hello 解锁",
   "onSleepTitle": "系统睡眠或锁屏时锁定",
   "lockedTitle": "Moodiary 已锁定",
   "reasonIdle": "闲置 {minutes} 分钟后自动锁定，输入密码继续",

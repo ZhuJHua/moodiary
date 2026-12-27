@@ -111,6 +111,8 @@ void main() {
         LockRoute.path,
         EditorMigrationRoute.path,
         EditorToolbarSettingRoute.path,
+        GeneralRoute.path,
+        AppearanceRoute.path,
         MediaRoute.path,
         BackupSyncRoute.path,
         ExportRoute.path,

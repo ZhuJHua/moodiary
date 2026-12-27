@@ -21,10 +21,12 @@ class _DesktopAboutSettingsPageState
     final package = await AppInfo.getPackageInfo();
     final system = switch (await AppInfo.getInfo()) {
       MacOsDeviceInfo(:final majorVersion, :final minorVersion) =>
-        'macOS $majorVersion.$minorVersion',
+        ' · macOS $majorVersion.$minorVersion',
+      WindowsDeviceInfo(:final buildNumber) =>
+        ' · Windows ${buildNumber >= 22000 ? 11 : 10} ($buildNumber)',
       _ => '',
     };
-    return '${package.version} (${package.buildNumber}) · $system';
+    return '${package.version} (${package.buildNumber})$system';
   }
 
   @override

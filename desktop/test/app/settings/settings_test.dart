@@ -15,6 +15,7 @@ import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_local_ai/moodiary_local_ai.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+import 'package:moodiary_native/moodiary_native.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
@@ -72,12 +73,12 @@ class _Permission extends Fake implements NotificationPermission {
 }
 
 class _Notifications extends Fake implements ReminderNotifications {
-  final schedules = <Object>[];
+  final schedules = <ReminderSchedule>[];
 
   @override
   Future<bool> isChannelEnabled() async => true;
   @override
-  Future<void> setSchedule(Object schedule) async {
+  Future<void> setSchedule(ReminderSchedule schedule) async {
     schedules.add(schedule);
   }
 }
@@ -159,8 +160,9 @@ void main() {
   ) async {
     await mount(tester, brightness: Brightness.dark);
     expect(find.text(l10n.app.appLanguage), findsOneWidget);
-    expect(find.text(l10n.app.moodColors), findsOneWidget);
     expect(find.text(l10n.reminder.sectionTitle), findsOneWidget);
+    await tap(tester, l10n.app.settingsAppearance);
+    expect(find.text(l10n.app.moodColors), findsOneWidget);
     await tap(tester, l10n.app.accentTitle);
     expect(find.byType(MSwatchGrid), findsOneWidget);
     await tap(tester, l10n.app.accentPreviewLight);
@@ -174,6 +176,7 @@ void main() {
     expect(find.text(l10n.app.fontAdd), findsOneWidget);
     expect(find.text(l10n.app.fontSample), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('diary switches and toolbar additions persist and reset', (
     tester,
   ) async {
@@ -306,7 +309,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l10n.reminder.notificationsOff), findsNothing);
       expect(notifications.schedules.length, beforeGrant + 1);
-      expect(unpackReminderSlots(notifications.schedules.last), hasLength(1));
+      expect(notifications.schedules.last.slots, hasLength(1));
 
       await tap(tester, service.reminders.single.time);
       expect(find.byType(DesktopReminderEditSheet), findsOneWidget);

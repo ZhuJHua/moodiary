@@ -68,20 +68,6 @@ class AppDelegate: FlutterAppDelegate, WindowHost {
     contentView.addSubview(dropView, positioned: .above, relativeTo: nil)
   }
 
-  func workAreas() throws -> [WindowWorkArea] {
-    guard let primary = NSScreen.screens.first?.frame else { return [] }
-    return NSScreen.screens.map { screen in
-      let frame = screen.visibleFrame
-      return WindowWorkArea(
-        left: frame.minX - primary.minX, top: primary.maxY - frame.maxY,
-        width: frame.width, height: frame.height)
-    }
-  }
-
-  func setAppearance(dark: Bool) throws {
-    NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-  }
-
   func handle() throws -> Int64 {
     guard let window = hostWindow else { throw CocoaError(.coderValueNotFound) }
     installTrafficLightCentering(for: window)

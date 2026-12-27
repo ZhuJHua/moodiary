@@ -315,10 +315,9 @@ class _RecycleState extends ConsumerState<DesktopRecyclePage> {
     final platform = theme.platform;
     final all = MKeys.primary(LogicalKeyboardKey.keyA, platform: platform);
     final restore = MKeys.primary(LogicalKeyboardKey.keyR, platform: platform);
-    final delete = MKeys.primary(
-      LogicalKeyboardKey.backspace,
-      platform: platform,
-    );
+    final delete = platform == TargetPlatform.windows
+        ? const SingleActivator(LogicalKeyboardKey.delete, shift: true)
+        : MKeys.primary(LogicalKeyboardKey.backspace, platform: platform);
     final places = ref.watch(placeMapProvider);
     ref.listen(recycleBinDiariesProvider, (_, next) {
       if (next.value case final list?) {

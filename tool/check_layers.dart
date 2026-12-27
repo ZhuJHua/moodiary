@@ -663,7 +663,12 @@ const Set<String> _mobileOnlyPlugins = {
   'flutter_displaymode',
 };
 
-const _desktopOnlyPlugins = {'window_manager'};
+const _desktopOnlyPlugins = {
+  'window_manager',
+  'nativeapi',
+  'video_player_win',
+  'just_audio_windows',
+};
 
 List<String> findPlatformPluginViolations(String dir, String pubspec) => [
   for (final plugin in {

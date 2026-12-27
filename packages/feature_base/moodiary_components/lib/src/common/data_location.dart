@@ -2,8 +2,7 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-@visibleForTesting
-String compactDesktopPathLabel(String text) {
+String _compactPath(String text) {
   final container = RegExp(r'/Users/[^/]+/Library/Containers/[^/]+/Data/');
   if (container.hasMatch(text)) {
     return text.replaceFirst(container, '~/Library/Containers/…/');
@@ -12,8 +11,14 @@ String compactDesktopPathLabel(String text) {
   if (macHome.hasMatch(text)) {
     return text.replaceFirst(macHome, '~/');
   }
-  return text;
+  final winHome = RegExp(r'[A-Za-z]:\\Users\\[^\\]+\\', caseSensitive: false);
+  return text.replaceFirst(winHome, r'~\');
 }
+
+String showInFileManagerLabel(BuildContext context) =>
+    context.theme.platform == TargetPlatform.windows
+    ? context.l10n.storage.showInExplorer
+    : context.l10n.storage.showInFinder;
 
 class DataLocation extends StatelessWidget {
   const DataLocation({super.key, required this.directory});
@@ -23,7 +28,7 @@ class DataLocation extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final label = context.l10n.storage.dataDirectory(path: directory);
-    final display = compactDesktopPathLabel(label);
+    final display = _compactPath(label);
     final text = Text(
       display,
       maxLines: 1,
@@ -42,7 +47,7 @@ class DataLocation extends StatelessWidget {
         MButton(
           size: .sm,
           variant: .neutral,
-          label: context.l10n.storage.showInFinder,
+          label: showInFileManagerLabel(context),
           onPressed: () async {
             try {
               if (await launchUrl(Uri.directory(directory))) return;

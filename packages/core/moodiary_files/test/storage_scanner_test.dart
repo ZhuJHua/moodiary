@@ -2,14 +2,20 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_files/moodiary_files.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   late Directory root;
   setUp(() => root = Directory.systemTemp.createTempSync('storage-scanner-'));
   tearDown(() => root.deleteSync(recursive: true));
 
+  String pathOf(String relative) =>
+      p.joinAll([root.path, ...relative.split('/')]);
+  String supportPath() => p.join(root.path, 'support');
+  String cachePath() => p.join(root.path, 'cache');
+
   void write(String path, int bytes) {
-    final file = File('${root.path}/$path');
+    final file = File(pathOf(path));
     file.parent.createSync(recursive: true);
     file.writeAsBytesSync(List.filled(bytes, 0));
   }
@@ -55,8 +61,8 @@ void main() {
     }
     expected[StorageArea.image] = expected[StorageArea.image]! + 450;
     final events = await StorageScanner(
-      supportPath: '${root.path}/support',
-      cachePath: '${root.path}/cache',
+      supportPath: supportPath(),
+      cachePath: cachePath(),
     ).scan(StorageScanInput()).toList();
     expect(events.length, greaterThan(StorageArea.values.length + 1));
     var previousTotal = 0;
@@ -129,20 +135,27 @@ void main() {
         write('support/${entry.key}', entry.value);
       }
       File(
-        '${root.path}/support/image/thumb/old.part',
+        pathOf('support/image/thumb/old.part'),
       ).setLastModifiedSync(DateTime.now().subtract(const Duration(hours: 2)));
       for (final name in const ['sync-media', 'export', 'import']) {
         write('cache/$name/in-use', 30);
       }
       write('cache/tmp/a', 31);
       // Neither storage usage nor cleanup follows symlinks.
-      Link('${root.path}/support/image/link.jpg')
-          .createSync('${root.path}/support/image/orphan.jpg');
-      Link('${root.path}/support/model/cycle')
-          .createSync('${root.path}/support/model');
+      try {
+        Link(pathOf('support/image/link.jpg'))
+            .createSync(pathOf('support/image/orphan.jpg'));
+      } on FileSystemException catch (e) {
+        if (!Platform.isWindows || e.osError?.errorCode != 1314) rethrow;
+      }
+      try {
+        Link(pathOf('support/model/cycle')).createSync(pathOf('support/model'));
+      } on FileSystemException catch (e) {
+        if (!Platform.isWindows || e.osError?.errorCode != 1314) rethrow;
+      }
       final events = await StorageScanner(
-        supportPath: '${root.path}/support',
-        cachePath: '${root.path}/cache',
+        supportPath: supportPath(),
+        cachePath: cachePath(),
       ).scan(input).toList();
       for (final report in events) {
         for (final kind in StorageCleanupKind.values) {
@@ -159,7 +172,11 @@ void main() {
       List<String> names(StorageCleanupKind kind) => report
           .candidates[kind]!
           .files
-          .map((f) => f.path.substring('${root.path}/support/'.length))
+          .map(
+            (f) => p.posix.joinAll(
+              p.split(p.relative(f.path, from: supportPath())),
+            ),
+          )
           .toList();
       expect(
         names(.unusedMedia),
@@ -194,8 +211,8 @@ void main() {
       expect(report.bytes[StorageArea.legacyBackups], 114);
       expect(report.total, sizes.values.fold(121, (sum, size) => sum + size));
       final disabled = await StorageScanner(
-        supportPath: '${root.path}/support',
-        cachePath: '${root.path}/cache',
+        supportPath: supportPath(),
+        cachePath: cachePath(),
       ).scan(StorageScanInput()).last;
       expect(
         disabled.candidates[StorageCleanupKind.legacyBackup]!.files,
@@ -211,20 +228,14 @@ void main() {
       write('cache/idle/scanned', 3);
       write('cache/idle/new', 5);
       write('cache/export/keep', 7);
-      final paths = {
-        '${root.path}/cache/idle/scanned',
-        '${root.path}/cache/export/keep',
-      };
+      final paths = {pathOf('cache/idle/scanned'), pathOf('cache/export/keep')};
       expect(
-        await AppFiles.clearCache(
-          cachePath: '${root.path}/cache',
-          filePaths: paths,
-        ),
+        await AppFiles.clearCache(cachePath: cachePath(), filePaths: paths),
         3,
       );
-      expect(File('${root.path}/cache/idle/scanned').existsSync(), isFalse);
-      expect(File('${root.path}/cache/idle/new').existsSync(), isTrue);
-      expect(File('${root.path}/cache/export/keep').existsSync(), isTrue);
+      expect(File(pathOf('cache/idle/scanned')).existsSync(), isFalse);
+      expect(File(pathOf('cache/idle/new')).existsSync(), isTrue);
+      expect(File(pathOf('cache/export/keep')).existsSync(), isTrue);
     },
   );
 
@@ -233,17 +244,17 @@ void main() {
     write('support/image/a.jpg', 3);
     expect(
       await AppFiles.clearCache(
-        cachePath: '${root.path}/cache',
-        supportPath: '${root.path}/support',
+        cachePath: cachePath(),
+        supportPath: supportPath(),
         filePaths: {
-          '${root.path}/support/editor/index.html',
-          '${root.path}/support/image/a.jpg',
+          pathOf('support/editor/index.html'),
+          pathOf('support/image/a.jpg'),
         },
       ),
       5,
     );
-    expect(Directory('${root.path}/support/editor').existsSync(), isFalse);
-    expect(File('${root.path}/support/image/a.jpg').existsSync(), isTrue);
+    expect(Directory(pathOf('support/editor')).existsSync(), isFalse);
+    expect(File(pathOf('support/image/a.jpg')).existsSync(), isTrue);
   });
 
   test(
@@ -254,19 +265,19 @@ void main() {
       write('cache/import/a', 1);
       write('cache/idle/a', 1);
       write('cache/temporary', 1);
-      expect(await AppFiles.clearCache(cachePath: '${root.path}/cache'), 2);
-      expect(Directory('${root.path}/cache').existsSync(), isTrue);
+      expect(await AppFiles.clearCache(cachePath: cachePath()), 2);
+      expect(Directory(cachePath()).existsSync(), isTrue);
       for (final name in const ['sync-media', 'export', 'import']) {
-        expect(File('${root.path}/cache/$name/a').existsSync(), isTrue);
+        expect(File(pathOf('cache/$name/a')).existsSync(), isTrue);
       }
-      expect(Directory('${root.path}/cache/idle').existsSync(), isFalse);
-      expect(File('${root.path}/cache/temporary').existsSync(), isFalse);
+      expect(Directory(pathOf('cache/idle')).existsSync(), isFalse);
+      expect(File(pathOf('cache/temporary')).existsSync(), isFalse);
       await AppFiles.clearCache(
-        cachePath: '${root.path}/cache',
+        cachePath: cachePath(),
         protectWorkspaces: false,
       );
-      expect(File('${root.path}/cache/sync-media/a').existsSync(), isFalse);
-      expect(Directory('${root.path}/cache/export').existsSync(), isFalse);
+      expect(File(pathOf('cache/sync-media/a')).existsSync(), isFalse);
+      expect(Directory(pathOf('cache/export')).existsSync(), isFalse);
     },
   );
 
@@ -287,31 +298,28 @@ void main() {
       }
       write('cache/idle.zip', 3);
       final report = await StorageScanner(
-        supportPath: '${root.path}/support',
-        cachePath: '${root.path}/cache',
+        supportPath: supportPath(),
+        cachePath: cachePath(),
       ).scan(StorageScanInput()).last;
       expect(
         report.candidates[StorageCleanupKind.cache]!.files.single.path,
-        '${root.path}/cache/idle.zip',
+        pathOf('cache/idle.zip'),
       );
       final allPaths = {
-        for (final name in protected) '${root.path}/cache/$name',
-        '${root.path}/cache/idle.zip',
+        for (final name in protected) pathOf('cache/$name'),
+        pathOf('cache/idle.zip'),
       };
       expect(
-        await AppFiles.clearCache(
-          cachePath: '${root.path}/cache',
-          filePaths: allPaths,
-        ),
+        await AppFiles.clearCache(cachePath: cachePath(), filePaths: allPaths),
         3,
       );
-      expect(await AppFiles.clearCache(cachePath: '${root.path}/cache'), 0);
+      expect(await AppFiles.clearCache(cachePath: cachePath()), 0);
       for (final name in protected) {
-        expect(File('${root.path}/cache/$name').existsSync(), isTrue);
+        expect(File(pathOf('cache/$name')).existsSync(), isTrue);
       }
       expect(
         await AppFiles.clearCache(
-          cachePath: '${root.path}/cache',
+          cachePath: cachePath(),
           protectWorkspaces: false,
         ),
         42,
@@ -326,8 +334,8 @@ void main() {
     }
     final payloads = <StorageReport>[];
     final reports = await StorageScanner(
-      supportPath: '${root.path}/support',
-      cachePath: '${root.path}/cache',
+      supportPath: supportPath(),
+      cachePath: cachePath(),
       onWorkerReport: payloads.add,
     ).scan(StorageScanInput()).toList();
     final sent = <StorageCleanupKind>{};

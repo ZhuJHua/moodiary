@@ -209,10 +209,13 @@ impl HttpClient {
             }
         }
         if part.digest(&cancelled).await? != sha256 {
+            drop(part);
             fs::remove_file(&path).await?;
             return Err(err(Kind::HashMismatch, "SHA-256 mismatch"));
         }
+        part.writer.flush().await?;
         part.writer.get_ref().sync_all().await?;
+        drop(part);
         fs::rename(&path, &dest_path).await?;
         Ok(())
     }

@@ -330,7 +330,7 @@ abstract class DesktopOrganizerState<T extends DesktopOrganizerPage>
           isDestructive: true,
           icon: LucideIcons.trash2,
           enabled: remove != null,
-          shortcut: const SingleActivator(LogicalKeyboardKey.backspace),
+          shortcut: MKeys.delete(platform: theme.platform),
           onSelected: remove,
         ),
       ],

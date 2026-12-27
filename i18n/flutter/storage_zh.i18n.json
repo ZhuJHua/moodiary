@@ -34,6 +34,7 @@
   "cleanFailed": "清理失败，请重试",
   "listSeparator": "、",
   "showInFinder": "在访达中显示",
+  "showInExplorer": "在文件资源管理器中显示",
   "dataDirectory": "数据目录：{path}",
   "scanFiles": "已扫描 {count} 个文件",
   "scanPending": "正在扫描本机数据目录，完成后可选择清理项",

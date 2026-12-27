@@ -22,7 +22,7 @@ class _LocalArchive extends Fake implements LocalArchive {}
 void main() {
   test('desktop composition root binds all required ports', () async {
     final root = Directory.systemTemp.createTempSync('desktop-ports-');
-    addTearDown(() => root.delete(recursive: true));
+    addTearDown(() => root.deleteSync(recursive: true));
     PlatformService.resetForTesting();
     addTearDown(PlatformService.resetForTesting);
     PlatformService.get()
@@ -55,8 +55,10 @@ void main() {
       container.read(notificationPermissionProvider),
       isA<DeviceNotificationPermission>(),
     );
-    final notifications = container.read(reminderNotificationsProvider);
-    expect(notifications, isA<NativeReminderNotifications>());
+    expect(
+      container.read(reminderNotificationsProvider),
+      isA<NativeReminderNotifications>(),
+    );
     expect(container.read(filePickerProvider), isA<NativeFilePicker>());
     expect(container.read(filePickerProvider).canTakePhoto, false);
     expect(container.read(heifDecoderProvider), isA<PlatformHeifDecoder>());

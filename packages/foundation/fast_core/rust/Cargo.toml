@@ -27,6 +27,7 @@ reqwest = { version = "=0.13.4", default-features = false, features = [
     "brotli",
     "deflate",
     "stream",
+    "system-proxy",
 ] }
 rustls = { version = "=0.23.45", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "=1.0.9"

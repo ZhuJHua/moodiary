@@ -11,6 +11,11 @@ import 'package:pigeon/pigeon.dart';
     ),
     swiftOut: 'darwin/moodiary_native/Sources/moodiary_native/ReminderNotifications.g.swift',
     swiftOptions: SwiftOptions(includeErrorClass: false),
+    cppHeaderOut: 'windows/reminder_notifications.g.h',
+    cppSourceOut: 'windows/reminder_notifications.g.cpp',
+    cppOptions: CppOptions(
+      namespace: 'moodiary_native::reminder_notifications',
+    ),
   ),
 )
 class ReminderSlot {

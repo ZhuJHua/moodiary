@@ -1361,6 +1361,8 @@ void main() {
       installTestPinCrypto();
       await AppLockPin.set('1234');
       await mount(tester, const DesktopSettingsView());
+      await tester.tap(find.text(l10n.app.settingsAppearance));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.app.accentTitle));
       await tester.pumpAndSettle();
       expect(find.byType(DesktopAccentSettingsPage), findsOneWidget);

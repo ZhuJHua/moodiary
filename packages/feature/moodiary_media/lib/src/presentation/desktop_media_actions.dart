@@ -66,9 +66,8 @@ extension _MediaActions on _MediaState {
         extentOffset: dot > 0 ? dot : item.label.length,
       ),
       hintText: l10n.common.name,
-      validator: (value) => value.isEmpty || RegExp(r'[/\\:]').hasMatch(value)
-          ? l10n.media.invalidName
-          : null,
+      validator: (value) =>
+          FileDelivery.isValidFileName(value) ? null : l10n.media.invalidName,
       onSubmit: (value) async {
         if (value == item.label) return null;
         final ok = await ref

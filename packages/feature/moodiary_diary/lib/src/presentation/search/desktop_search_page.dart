@@ -329,8 +329,12 @@ class _FieldState extends ConsumerState<DesktopSearchField> {
     final related = _related(state);
     final active = _activeOf([...words, ...related], selected);
     final finding = state.findingRelated;
+    final viewAllShortcut = MKeys.label(
+      const SingleActivator(LogicalKeyboardKey.enter, shift: true),
+      platform: context.theme.platform,
+    );
     final viewAll = MButton(
-      label: '${context.l10n.diary.viewAllResults}  ⇧↵',
+      label: '${context.l10n.diary.viewAllResults}  $viewAllShortcut',
       variant: .link,
       size: .sm,
       onPressed: () => _submit(all: true),

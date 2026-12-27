@@ -13,6 +13,9 @@ import 'package:pigeon/pigeon.dart';
     swiftOut:
         'darwin/moodiary_native/Sources/moodiary_native/ImageTransfer.g.swift',
     swiftOptions: SwiftOptions(includeErrorClass: false),
+    cppHeaderOut: 'windows/image_transfer.g.h',
+    cppSourceOut: 'windows/image_transfer.g.cpp',
+    cppOptions: CppOptions(namespace: 'moodiary_native::image_transfer'),
   ),
 )
 class TransferredImage {

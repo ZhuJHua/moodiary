@@ -55,7 +55,7 @@ final class ReminderNotificationsProvider
 }
 
 String _$reminderNotificationsHash() =>
-    r'97e53e8b89aa564470871bf8f8c02421f388129f';
+    r'ed692ad7d0ee0ab69f59232f1410a3175e494c1d';
 
 @ProviderFor(reminderService)
 final reminderServiceProvider = ReminderServiceProvider._();

@@ -231,6 +231,11 @@ class DiaryGraphRoute extends MoodiaryRouteBase {
   Map<String, dynamic> get params => {'diary_id': diaryId};
 }
 
+class GeneralRoute extends MoodiaryRouteBase {
+  static const path = '/setting/general';
+  const GeneralRoute() : super(path);
+}
+
 class AppearanceRoute extends MoodiaryRouteBase {
   static const path = '/setting/appearance';
   const AppearanceRoute() : super(path);

@@ -27,6 +27,13 @@ abstract final class MKeys {
     return SingleActivator(key);
   }
 
+  /// The key labelled Delete on [platform]'s keyboards.
+  static SingleActivator delete({TargetPlatform? platform}) => SingleActivator(
+    _isApple(platform ?? defaultTargetPlatform)
+        ? LogicalKeyboardKey.backspace
+        : LogicalKeyboardKey.delete,
+  );
+
   static String label(ShortcutActivator activator, {TargetPlatform? platform}) {
     final apple = _isApple(platform ?? defaultTargetPlatform);
     final chord = _chord(activator);

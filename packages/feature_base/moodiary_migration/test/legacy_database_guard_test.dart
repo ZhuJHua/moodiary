@@ -42,8 +42,9 @@ void main() {
   late _Diaries diaries;
   late _Fonts fonts;
   late MemoryKVStorage kv;
-  File file(String path) => File('${support.path}/$path');
-  Directory directory(String path) => Directory('${support.path}/$path');
+  File file(String path) => File(p.joinAll([support.path, ...path.split('/')]));
+  Directory directory(String path) =>
+      Directory(p.joinAll([support.path, ...path.split('/')]));
   const database = 'database/default.isar';
   const media = ['image', 'audio', 'video'];
   void seed() {
@@ -54,8 +55,17 @@ void main() {
     ]) {
       file(path).writeAsStringSync(path);
     }
-    File('$repoRoot/packages/foundation/mui/assets/fonts/qweather-icons.ttf')
-        .copySync(file('font/old.ttf').path);
+    File(
+      p.join(
+        repoRoot,
+        'packages',
+        'foundation',
+        'mui',
+        'assets',
+        'fonts',
+        'qweather-icons.ttf',
+      ),
+    ).copySync(file('font/old.ttf').path);
   }
 
   setUpAll(() {
@@ -142,18 +152,18 @@ void main() {
         expect(LegacyDatabaseGuard.state, LegacyDatabaseState.none);
         for (final name in media) {
           expect(
-            File('${target.path}/$name/旧文件').readAsStringSync(),
+            File(p.join(target.path, name, '旧文件')).readAsStringSync(),
             '$name/旧文件',
           );
           expect(file('$name/旧文件').existsSync(), isFalse);
         }
         expect(directory('image/thumb').existsSync(), isTrue);
         expect(
-          File('${target.path}/default.isar').readAsStringSync(),
+          File(p.join(target.path, 'default.isar')).readAsStringSync(),
           database,
         );
         expect(
-          File('${target.path}/default.isar.lock').readAsStringSync(),
+          File(p.join(target.path, 'default.isar.lock')).readAsStringSync(),
           '$database.lock',
         );
         expect(file('font/old.ttf').existsSync(), isTrue);
@@ -243,8 +253,15 @@ void main() {
         final db = MoodiaryDatabase.forTesting(NativeDatabase.memory());
         addTearDown(db.close);
         final repository = FontRepository(db);
-        final assets = '$repoRoot/packages/foundation/mui/assets/fonts';
-        final bytes = await File('$assets/Dosis.ttf').readAsBytes();
+        final assets = p.join(
+          repoRoot,
+          'packages',
+          'foundation',
+          'mui',
+          'assets',
+          'fonts',
+        );
+        final bytes = await File(p.join(assets, 'Dosis.ttf')).readAsBytes();
         final truncated = bytes.sublist(0, 6);
         await file('font/old.ttf').writeAsBytes(truncated);
         final tables = ByteData.sublistView(bytes);
@@ -257,13 +274,13 @@ void main() {
         );
         tables.setUint32(axis + 8, bytes.length - 1);
         await file('font/broken-axis.ttf').writeAsBytes(bytes);
-        await File('$assets/qweather-icons.ttf')
+        await File(p.join(assets, 'qweather-icons.ttf'))
             .copy(file('font/valid.ttf').path);
         if (resume) {
           final target = directory('$legacyAbandonedDirName/20261124-120000')
             ..createSync(recursive: true);
           MoodiaryKVs.legacyAbandonJournal.set(target.path);
-          file(database).renameSync('${target.path}/default.isar');
+          file(database).renameSync(p.join(target.path, 'default.isar'));
         }
 
         await LegacyDatabaseGuard.abandon(diaries: diaries, fonts: repository);
@@ -292,7 +309,7 @@ void main() {
       );
       expect(LegacyDatabaseGuard.state, LegacyDatabaseState.abandoning);
       final journal = MoodiaryKVs.legacyAbandonJournal.get()!;
-      expect(File('$journal/default.isar').existsSync(), isTrue);
+      expect(File(p.join(journal, 'default.isar')).existsSync(), isTrue);
       expect(await LegacyDatabaseGuard.probe(), LegacyDatabaseState.abandoning);
       fonts.fail = false;
       await Future.wait([

@@ -65,6 +65,7 @@
   "testSent": "Test notification sent",
   "notificationSettings": "Notification settings",
   "autostartHint": "On some Android phones, allow auto-start in system settings to get reminders on time.",
+  "windowsRunningHint": "On Windows, reminders only arrive while Moodiary is running or in the system tray.",
   "create": "New reminder",
   "edit": "Edit reminder",
   "delete": "Delete reminder",

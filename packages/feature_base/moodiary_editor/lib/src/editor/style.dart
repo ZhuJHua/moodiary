@@ -16,10 +16,11 @@ TextStyle _textStyle({
   final apple =
       defaultTargetPlatform == TargetPlatform.iOS ||
       defaultTargetPlatform == TargetPlatform.macOS;
+  final windows = defaultTargetPlatform == TargetPlatform.windows;
   final system = apple
       ? '.AppleSystemUIFont'
-      : defaultTargetPlatform == TargetPlatform.windows
-      ? 'Segoe UI'
+      : windows
+      ? 'Segoe UI Variable'
       : 'sans-serif';
   return TextStyle(
     inherit: false,
@@ -29,8 +30,8 @@ TextStyle _textStyle({
       if (family != null) system,
       if (apple)
         'Apple Color Emoji'
-      else if (defaultTargetPlatform == TargetPlatform.windows)
-        'Segoe UI Emoji'
+      else if (windows)
+        ...windowsFontFallback
       else
         'Noto Color Emoji',
     ],
@@ -54,14 +55,7 @@ ft.TiptapEditorStyle buildEditorStyle({
 }) {
   final dark = brightness == Brightness.dark,
       body = (desktop ? 16 : 17) * fontScale;
-  // The hidden .SF UI Mono name falls back to a proportional font.
-  final apple =
-      defaultTargetPlatform == TargetPlatform.iOS ||
-      defaultTargetPlatform == TargetPlatform.macOS;
-  final mono = apple ? '.AppleSystemUIFontMonospaced' : 'monospace';
-  final monoFallback = apple
-      ? const ['Menlo', 'PingFang SC', 'Apple Color Emoji']
-      : null;
+  final mono = const TextStyle().mono;
   final palette = colors ?? resolveColorScheme(brightness, MuiAccent.gray);
   final textColor = palette.text,
       variant = palette.textMuted,
@@ -159,8 +153,8 @@ ft.TiptapEditorStyle buildEditorStyle({
       letterSpacing: 0,
       wordSpacing: 0,
       fontWeight: FontWeight.w400,
-      fontFamily: mono,
-      fontFamilyFallback: monoFallback,
+      fontFamily: mono.fontFamily,
+      fontFamilyFallback: mono.fontFamilyFallback,
       fontSize: 14 * fontScale,
       height: 1.6,
       color: textColor,
@@ -174,8 +168,8 @@ ft.TiptapEditorStyle buildEditorStyle({
         fontVariations: const [],
         letterSpacing: 0,
         wordSpacing: 0,
-        fontFamily: mono,
-        fontFamilyFallback: monoFallback,
+        fontFamily: mono.fontFamily,
+        fontFamilyFallback: mono.fontFamilyFallback,
         backgroundColor: container,
       ),
       'highlight': TextStyle(

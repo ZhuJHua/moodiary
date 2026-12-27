@@ -1,0 +1,120 @@
+name: Windows Release
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit SHA or tag to build'
+        required: false
+        type: string
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Source branch, tag, or commit SHA (defaults to develop)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Read Build Versions
+        run: |
+          $flutter = (Get-Content -Raw .fvmrc | ConvertFrom-Json).flutter
+          if (-not $flutter) { throw 'Could not read flutter version from .fvmrc' }
+          $pubspec = Get-Content -Raw desktop/pubspec.yaml
+          if ($pubspec -notmatch '(?m)^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$') {
+            throw 'Could not read version: X.Y.Z+B from desktop/pubspec.yaml'
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "FLUTTER_VERSION=$flutter"
+          Add-Content -Path $env:GITHUB_ENV -Value "APP_VERSION=$($Matches[1])"
+          Add-Content -Path $env:GITHUB_ENV -Value "APP_BUILD=$($Matches[2])"
+
+      - name: Set Up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      - name: Set Up Rust
+        run: |
+          $toml = Get-Content -Raw packages/foundation/fast_image/rust/rust-toolchain.toml
+          if ($toml -notmatch '(?m)^channel\s*=\s*"([^"]+)"') {
+            throw 'Could not read Rust toolchain channel'
+          }
+          $channel = $Matches[1]
+          rustup toolchain install $channel --profile minimal --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Overrides rust-toolchain.toml so rustup skips mobile/Apple/Linux targets.
+          Add-Content -Path $env:GITHUB_ENV -Value "RUSTUP_TOOLCHAIN=$channel"
+
+      - name: Install cargo-about
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.2
+
+      - name: Set Up Build Tools
+        run: |
+          choco install ninja nasm --no-progress -y
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content -Path $env:GITHUB_PATH -Value 'C:\Program Files\NASM'
+
+      - name: Install Inno Setup
+        run: |
+          $setup = "$env:RUNNER_TEMP\innosetup.exe"
+          Invoke-WebRequest -OutFile $setup `
+            'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe'
+          if ((Get-FileHash $setup).Hash -ne '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0') {
+            throw 'Inno Setup checksum mismatch'
+          }
+          $dir = "$env:RUNNER_TEMP\innosetup"
+          $process = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /DIR=`"$dir`"" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+          Add-Content -Path $env:GITHUB_PATH -Value $dir
+
+      - name: Install Dependencies
+        working-directory: desktop
+        run: |
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Windows Release
+        working-directory: desktop
+        run: |
+          flutter build windows --release `
+            --obfuscate `
+            --split-debug-info=build/windows/split-debug-info
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Inno Setup Installer
+        run: |
+          iscc `
+            "/DAppVersion=$env:APP_VERSION" `
+            "/DAppBuild=$env:APP_BUILD" `
+            desktop/windows/installer/moodiary.iss
+
+      - name: Upload Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-setup
+          path: desktop/build/windows/release/moodiary-*-windows-x64-setup.exe
+          if-no-files-found: error
+
+      - name: Upload Debug Symbols
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-debug-symbols
+          path: desktop/build/windows/split-debug-info/
+          if-no-files-found: warn

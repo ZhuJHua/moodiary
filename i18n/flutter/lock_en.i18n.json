@@ -38,6 +38,7 @@
   "changePasscodeShort": "Change passcode",
   "pinSubtitle": "4-digit numeric passcode",
   "touchIdTitle": "Unlock with Touch ID",
+  "windowsHelloTitle": "Unlock with Windows Hello",
   "onSleepTitle": "Lock on system sleep or screen lock",
   "lockedTitle": "Moodiary is locked",
   "reasonIdle": "Locked after {minutes} min of inactivity. Enter passcode to continue.",

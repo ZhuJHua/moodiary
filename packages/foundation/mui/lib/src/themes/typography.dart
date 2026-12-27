@@ -195,6 +195,12 @@ String _platformFamily(double baseSize, TargetPlatform platform) =>
       TargetPlatform.windows => 'Segoe UI Variable',
     };
 
+const windowsFontFallback = [
+  'Segoe UI',
+  'Microsoft YaHei UI',
+  'Segoe UI Emoji',
+];
+
 TextStyle _styleOf(
   String name,
   _MuiWeight weight,
@@ -206,11 +212,7 @@ TextStyle _styleOf(
     inherit: false,
     fontFamily: font.family ?? _platformFamily(baseSize, platform),
     fontFamilyFallback: platform == TargetPlatform.windows
-        ? [
-            if (font.family != null) 'Segoe UI Variable',
-            'Segoe UI',
-            'Microsoft YaHei UI',
-          ]
+        ? [if (font.family != null) 'Segoe UI Variable', ...windowsFontFallback]
         : null,
     fontSize: baseSize,
     height: height,
@@ -318,8 +320,6 @@ class MuiTypography with MuiValue {
   late final MuiTextRole labelMedium = _role('labelMedium');
   late final MuiTextRole labelSmall = _role('labelSmall');
 
-  String get monospaceFamily => _monospaceFamily(platform);
-  List<String>? get monospaceFallback => _monospaceFallback(platform);
   TextStyle mono(TextStyle style) => _applyMonospace(style, platform);
 
   MuiTextRole _role(String name) {

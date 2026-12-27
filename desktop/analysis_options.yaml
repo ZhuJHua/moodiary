@@ -11,5 +11,6 @@ analyzer:
     - "ios/**"
     - "android/**"
     - "macos/**"
+    - "windows/**"
     - web/**
     - linux/**

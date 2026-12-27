@@ -65,6 +65,7 @@
   "testSent": "测试通知已发送",
   "notificationSettings": "通知设置",
   "autostartHint": "部分安卓手机需在系统设置中允许自启动，才能按时收到提醒。",
+  "windowsRunningHint": "在 Windows 上，提醒仅在应用运行或最小化到系统托盘时触发。",
   "create": "新建提醒",
   "edit": "编辑提醒",
   "delete": "删除提醒",

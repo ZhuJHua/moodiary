@@ -1,15 +1,19 @@
 import 'dart:async';
 import 'dart:ffi' show Pointer, Void;
+import 'dart:io' show Platform;
 import 'dart:ui' show AppExitResponse;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart' show ServicesBinding;
+import 'package:moodiary_desktop/app/window/desktop_tray.dart';
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
 import 'package:moodiary_desktop/app/window/window_bounds.dart';
 import 'package:moodiary_desktop/app/window/window_events.g.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
+import 'package:nativeapi/nativeapi.dart' as na;
 import 'package:window_manager/window_manager.dart';
 
 final desktopWindow = DesktopWindow();
@@ -43,10 +47,17 @@ Future<void> presentDesktopWindow({
 class DesktopWindow implements WindowEvents {
   DesktopWindow({this._hide, this._quit});
 
+  bool get _hideOnClose =>
+      defaultTargetPlatform != TargetPlatform.windows ||
+      (tray?.isMounted ?? false);
+
   final VoidCallback? _hide;
   final VoidCallback? _quit;
   Window? _window;
 
+  Window? get nativeWindow => _window;
+
+  final isFullScreen = ValueNotifier(false);
   bool get fullScreen => _window?.isFullScreen ?? false;
 
   void _runInIdlePhase(VoidCallback action) {
@@ -57,18 +68,26 @@ class DesktopWindow implements WindowEvents {
     }
   }
 
-  void setFullScreen(bool value) =>
-      _runInIdlePhase(() => _window?.isFullScreen = value);
+  void setFullScreen(bool value) => _runInIdlePhase(() {
+    final main = _window;
+    if (main == null) return;
+    main.isFullScreen = value;
+    isFullScreen.value = main.isFullScreen;
+  });
+
+  void toggleFullScreen() => setFullScreen(!fullScreen);
   final maximized = ValueNotifier(false);
   final locked = ValueNotifier(false);
   bool canDeliver() => !locked.value;
   final lockFromSleep = ValueNotifier(false);
   Future<bool> Function()? onFlush;
   Future<void> Function()? onShutdown;
+  DesktopTrayController? tray;
   Future<void>? _shutdown;
   Future<void> _runShutdown() => _shutdown ??= _shutdownOnce();
 
   Future<void> _shutdownOnce() async {
+    tray?.dispose();
     try {
       await onShutdown?.call().timeout(const Duration(seconds: 6));
     } catch (e, s) {
@@ -101,9 +120,13 @@ class DesktopWindow implements WindowEvents {
     _window = window;
     window
       ..title = 'Moodiary'
-      ..titleBarStyle = TitleBarStyle.hidden
-      ..isWindowControlButtonsVisible = true
-      ..addListener(_onWindowEvent);
+      ..titleBarStyle = TitleBarStyle.hidden;
+    if (Platform.isMacOS) {
+      window.isWindowControlButtonsVisible = true;
+    }
+    window.addListener(_onWindowEvent);
+    maximized.value = window.isMaximized;
+    isFullScreen.value = window.isFullScreen;
     syncWindowAppearance(
       brightness: theme.brightness,
       backgroundColor: theme.colors.background,
@@ -127,25 +150,29 @@ class DesktopWindow implements WindowEvents {
           request.cancel();
           unawaited(handleMainCloseRequest());
         }
+      case WindowEnteredFullScreenEvent():
+        isFullScreen.value = true;
+      case WindowExitedFullScreenEvent():
+        isFullScreen.value = false;
+        _scheduleSaveBounds();
       case WindowMovedEvent() ||
           WindowResizedEvent() ||
           WindowMaximizedEvent() ||
-          WindowRestoredEvent() ||
-          WindowExitedFullScreenEvent():
+          WindowRestoredEvent():
         _scheduleSaveBounds();
       default:
         break;
     }
   }
 
-  Future<void> restoreBounds() async {
+  void restoreBounds() {
     final main = _window!;
-    final areas = (await WindowHost().workAreas())
-        .map(
-          (area) => Rect.fromLTWH(area.left, area.top, area.width, area.height),
-        )
-        .where((area) => !area.isEmpty && area.isFinite)
-        .toList();
+    final areas = <Rect>[];
+    for (final display in na.DisplayManager.instance.getAll()) {
+      final area = display.workArea.toRect();
+      if (area.isEmpty || !area.isFinite) continue;
+      areas.insert(display.isPrimary ? 0 : areas.length, area);
+    }
     Rect? saved;
     if (KVStore.isInstalled) {
       saved = switch ((
@@ -205,7 +232,9 @@ class DesktopWindow implements WindowEvents {
     required Color backgroundColor,
   }) {
     if (_window == null) return;
-    unawaited(WindowHost().setAppearance(brightness == Brightness.dark));
+    na.Application.instance.setBrightness(
+      brightness == Brightness.dark ? .dark : .light,
+    );
     _window!.backgroundColor = backgroundColor.toNative();
   }
 
@@ -214,12 +243,11 @@ class DesktopWindow implements WindowEvents {
     if (value) endFileDrag();
     locked.value = value;
     final main = _window;
-    if (value &&
-        _presented &&
-        main != null &&
-        (!main.isVisible || main.isMinimized)) {
-      unawaited(show());
-    }
+    if (!value || !_presented || main == null) return;
+    // On Windows a hidden window is in the tray and still renders the lock page.
+    final hidden =
+        !main.isVisible && defaultTargetPlatform != TargetPlatform.windows;
+    if (hidden || main.isMinimized) unawaited(show());
   }
 
   Future<AppExitResponse> handleTerminateRequest() async {
@@ -233,12 +261,19 @@ class DesktopWindow implements WindowEvents {
     return .exit;
   }
 
+  void _hideWindow() {
+    // A minimized window stops rendering, so lock and tray updates would stall.
+    if (_window!.isMinimized) _window!.restore();
+    _window!.hide();
+  }
+
   Future<void> handleMainCloseRequest() async {
     if (_quitting) return;
-    final decision = await exitBarrier.request(hideOnly: true);
+    final hideOnly = _hideOnClose;
+    final decision = await exitBarrier.request(hideOnly: hideOnly);
     if (decision == ExitDecision.cancel || _quitting) return;
-    if (decision == ExitDecision.saved) {
-      (_hide ?? _window!.hide)();
+    if (hideOnly && decision == ExitDecision.saved) {
+      (_hide ?? _hideWindow)();
       exitBarrier.blocked.value = false;
       return;
     }

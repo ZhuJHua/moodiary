@@ -606,9 +606,9 @@ class ExportService {
     String extension,
     Set<String> used,
   ) {
-    var base = raw.replaceAll(RegExp(r'[/\\:*?"<>|\x00-\x1f]'), '_').trim();
-    base = _clipFileNameBase(base);
-    if (base.isEmpty) base = 'diary';
+    final base = FileDelivery.sanitizeFileName(
+      _clipFileNameBase(raw.replaceAll(RegExp(r'[/\\]'), '_').trim()),
+    );
 
     // Case-insensitive volumes would merge names that differ only in case.
     for (var n = 1; ; n++) {
@@ -643,7 +643,9 @@ class ExportService {
         _throwIfCancelled(token);
         await zip.addFile(
           filePath: entity.path,
-          zipPath: p.relative(entity.path, from: dir.path),
+          zipPath: p.posix.joinAll(
+            p.split(p.relative(entity.path, from: dir.path)),
+          ),
           stored: true,
         );
       }

@@ -1,5 +1,5 @@
 name: moodiary_native
-description: "App-level Pigeon APIs for Android, iOS and macOS. Window bridges tied to NSWindow, AppDelegate or the app lifecycle live in desktop/."
+description: "App-level Pigeon APIs for Android, iOS, macOS and Windows. Window bridges tied to NSWindow, HWND, AppDelegate or the app lifecycle live in desktop/."
 version: 0.0.1
 publish_to: none
 
@@ -30,3 +30,5 @@ flutter:
       macos:
         pluginClass: MoodiaryNativePlugin
         sharedDarwinSource: true
+      windows:
+        pluginClass: MoodiaryNativePluginCApi

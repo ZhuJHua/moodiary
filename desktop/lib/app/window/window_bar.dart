@@ -4,12 +4,15 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
 import 'package:mui/mui.dart';
+import 'package:window_manager/window_manager.dart'
+    show MaximizeButtonArea, WindowCaptionButton;
 
 class WindowFrame extends StatefulWidget {
   const WindowFrame({
     super.key,
     required this.child,
-    this.leadingRegion,
+    this.leadingWidth = 0,
+    this.leadingMenu,
     this.leadingAction,
     this.center,
     this.actions = const [],
@@ -18,7 +21,8 @@ class WindowFrame extends StatefulWidget {
 
   static const barHeight = 40.0;
 
-  final MWindowBarLeadingRegion? leadingRegion;
+  final double leadingWidth;
+  final Widget? leadingMenu;
   final Widget? leadingAction;
   final Widget? center;
   final List<Widget> actions;
@@ -31,13 +35,18 @@ class WindowFrame extends StatefulWidget {
 
 class _WindowFrameState extends State<WindowFrame>
     with SingleTickerProviderStateMixin {
-  late double _fromWidth = widget.leadingRegion?.width ?? 0.0;
+  late double _fromWidth = widget.leadingWidth;
   late double _targetWidth = _fromWidth;
   bool _reduced = false;
   late final AnimationController _controller = AnimationController(
     vsync: this,
     value: 1.0,
   );
+
+  late final Listenable _barChanges = Listenable.merge([
+    _controller,
+    desktopWindow.isFullScreen,
+  ]);
 
   double get _currentRegionWidth =>
       lerpDouble(_fromWidth, _targetWidth, _controller.value)!;
@@ -55,7 +64,7 @@ class _WindowFrameState extends State<WindowFrame>
   @override
   void didUpdateWidget(WindowFrame oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final nextWidth = widget.leadingRegion?.width ?? 0.0;
+    final nextWidth = widget.leadingWidth;
     if (nextWidth == _targetWidth) return;
     final reduced =
         _reduced ||
@@ -90,6 +99,9 @@ class _WindowFrameState extends State<WindowFrame>
 
   @override
   Widget build(BuildContext context) {
+    final platform = context.theme.platform;
+    final isMac = platform == TargetPlatform.macOS;
+    final isWindows = platform == TargetPlatform.windows;
     final stroke = MDivider.strokeOf(context);
     final railRegion = MNavRail.width + stroke;
     final fullRegion = MSidebar.width + stroke;
@@ -101,11 +113,15 @@ class _WindowFrameState extends State<WindowFrame>
           SizedBox(
             height: WindowFrame.barHeight,
             child: AnimatedBuilder(
-              animation: _controller,
+              animation: _barChanges,
               builder: (context, _) {
-                final region = widget.leadingRegion;
-                final regionWidth = region == null ? 0.0 : _currentRegionWidth;
-                final hasSidebar = region != null && regionWidth > 0;
+                final showCaptionButtons =
+                    isWindows && !desktopWindow.isFullScreen.value;
+                final rightInset = showCaptionButtons
+                    ? _WindowsCaptionButtons.width
+                    : 0.0;
+                final regionWidth = _currentRegionWidth;
+                final hasSidebar = regionWidth > 0;
                 final expansion = !hasSidebar
                     ? 0.0
                     : ((regionWidth - railRegion) / (fullRegion - railRegion))
@@ -114,45 +130,44 @@ class _WindowFrameState extends State<WindowFrame>
                     ? 0.0
                     : ((expansion - 0.22) / 0.78).clamp(0.0, 1.0);
                 const toggleWidth = 28.0;
-                const collapsedToggleStart = 76.0;
+                const menuStart = 12.0;
+                // Clears the traffic lights on macOS, the menu on Windows.
+                final collapsedToggleStart = isMac
+                    ? 76.0
+                    : menuStart + toggleWidth + 4.0;
                 const expandedToggleStart = MSidebar.width - 8.0 - toggleWidth;
                 final toggleStart = lerpDouble(
                   collapsedToggleStart,
                   expandedToggleStart,
                   expansion,
                 )!;
-                final mainStart = !hasSidebar
-                    ? 80.0
-                    : widget.leadingAction != null
+                final mainStart = hasSidebar
                     ? lerpDouble(
                         collapsedToggleStart + toggleWidth + 8.0,
                         fullRegion,
                         expansion,
                       )!
-                    : regionWidth;
-                final effectiveRegion = region == null
-                    ? null
-                    : MWindowBarLeadingRegion(
-                        width: regionWidth,
-                        color: region.color,
-                        showDivider: region.showDivider,
-                        opacity: regionOpacity,
-                        child: region.child,
-                      );
+                    : collapsedToggleStart + 4.0;
                 return Stack(
                   fit: StackFit.expand,
                   children: [
                     MWindowBar(
                       height: WindowFrame.barHeight,
-                      leftInset: 80,
-                      rightInset: 0,
-                      leadingRegion: effectiveRegion,
+                      leadingWidth: regionWidth,
+                      leadingOpacity: regionOpacity,
                       onDragStart: (_) => desktopWindow.startDragging(),
                       onDoubleTap: desktopWindow.toggleZoom,
                     ),
+                    if (widget.leadingMenu != null)
+                      PositionedDirectional(
+                        start: menuStart,
+                        top: 0,
+                        bottom: 0,
+                        child: Center(child: widget.leadingMenu),
+                      ),
                     if (widget.leadingAction != null)
                       PositionedDirectional(
-                        start: hasSidebar ? toggleStart : mainStart + 8,
+                        start: toggleStart,
                         top: 0,
                         bottom: 0,
                         child: Center(child: widget.leadingAction),
@@ -160,7 +175,7 @@ class _WindowFrameState extends State<WindowFrame>
                     if (widget.center != null || widget.actions.isNotEmpty)
                       PositionedDirectional(
                         start: mainStart,
-                        end: 0,
+                        end: rightInset,
                         top: 0,
                         bottom: 0,
                         child: CustomMultiChildLayout(
@@ -196,6 +211,13 @@ class _WindowFrameState extends State<WindowFrame>
                           ],
                         ),
                       ),
+                    if (showCaptionButtons)
+                      const PositionedDirectional(
+                        end: 0,
+                        top: 0,
+                        bottom: 0,
+                        child: _WindowsCaptionButtons(),
+                      ),
                     if (widget.showDivider) ...[
                       if (hasSidebar && regionOpacity < 1.0)
                         PositionedDirectional(
@@ -222,10 +244,15 @@ class _WindowFrameState extends State<WindowFrame>
             ),
           ),
           Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: widget.child,
+            // Isolate route ModalBarrier BlockSemantics from the window bar above.
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: widget.child,
+              ),
             ),
           ),
         ],
@@ -234,8 +261,8 @@ class _WindowFrameState extends State<WindowFrame>
   }
 }
 
-/// Keeps full-window routes clear of the traffic lights; [WindowFrame] consumes
-/// the inset for its own content.
+/// Keeps full-window routes clear of the window controls; [WindowFrame]
+/// consumes the inset for its own content.
 class WindowSafeArea extends StatelessWidget {
   const WindowSafeArea({super.key, required this.child});
   final Widget child;
@@ -259,23 +286,89 @@ class ViewerWindowBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final platform = context.theme.platform;
+    final isMac = platform == TargetPlatform.macOS;
+    final isWindows = platform == TargetPlatform.windows;
     return SizedBox(
       height: 56,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          MWindowBar(
-            height: 56,
-            leftInset: 80,
-            rightInset: 0,
-            onDragStart: (_) => desktopWindow.startDragging(),
-            onDoubleTap: desktopWindow.toggleZoom,
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 80, right: 12),
-            child: child,
-          ),
-        ],
+      child: ValueListenableBuilder<bool>(
+        valueListenable: desktopWindow.isFullScreen,
+        builder: (context, fullScreen, _) {
+          final showCaptionButtons = isWindows && !fullScreen;
+          final rightInset = showCaptionButtons
+              ? _WindowsCaptionButtons.width
+              : 0.0;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              MWindowBar(
+                height: 56,
+                onDragStart: (_) => desktopWindow.startDragging(),
+                onDoubleTap: desktopWindow.toggleZoom,
+              ),
+              Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: isMac ? 80.0 : 12.0,
+                  end: rightInset + 12.0,
+                ),
+                child: child,
+              ),
+              if (showCaptionButtons)
+                const PositionedDirectional(
+                  end: 0,
+                  top: 0,
+                  height: WindowFrame.barHeight,
+                  child: _WindowsCaptionButtons(),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _WindowsCaptionButtons extends StatelessWidget {
+  const _WindowsCaptionButtons();
+
+  static const width = 138.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = context.theme.brightness;
+    final nativeWindow = desktopWindow.nativeWindow;
+    return SizedBox(
+      width: width,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: desktopWindow.maximized,
+        builder: (context, maximized, _) {
+          final maximizeButton = maximized
+              ? WindowCaptionButton.unmaximize(
+                  brightness: brightness,
+                  onPressed: desktopWindow.toggleZoom,
+                )
+              : WindowCaptionButton.maximize(
+                  brightness: brightness,
+                  onPressed: desktopWindow.toggleZoom,
+                );
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              WindowCaptionButton.minimize(
+                brightness: brightness,
+                onPressed: desktopWindow.minimize,
+              ),
+              if (nativeWindow != null)
+                MaximizeButtonArea(window: nativeWindow, child: maximizeButton)
+              else
+                maximizeButton,
+              WindowCaptionButton.close(
+                brightness: brightness,
+                onPressed: desktopWindow.requestClose,
+              ),
+            ],
+          );
+        },
       ),
     );
   }

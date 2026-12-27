@@ -34,6 +34,7 @@
   "cleanFailed": "Could not clean. Try again.",
   "listSeparator": ", ",
   "showInFinder": "Show in Finder",
+  "showInExplorer": "Show in File Explorer",
   "dataDirectory": "Data folder: {path}",
   "scanFiles": "Files scanned · {count}",
   "scanPending": "Scanning local data. Choose items to clean when the scan finishes.",

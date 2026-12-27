@@ -177,6 +177,13 @@ class _DesktopReminderSettingsPageState
               ),
           ],
         ),
+        if (theme.platform == TargetPlatform.windows)
+          SliverPadding(
+            padding: const .only(top: 12),
+            sliver: SliverToBoxAdapter(
+              child: MCallout(message: l10n.reminder.windowsRunningHint),
+            ),
+          ),
         MSliverSettingGroup(
           title: l10n.reminder.notifications,
           children: [

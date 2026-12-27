@@ -1,30 +1,10 @@
+import 'dart:async';
 import 'dart:ui' show VoidCallback;
 
+import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_native/moodiary_native.dart';
 
-typedef ReminderSlotEntry = ({
-  int id,
-  int hour,
-  int minute,
-  List<int> weekdays,
-  String title,
-  String body,
-});
-
-List<ReminderSlotEntry> unpackReminderSlots(Object schedule) {
-  if (schedule is! ReminderSchedule) return const [];
-  return [
-    for (final slot in schedule.slots)
-      (
-        id: slot.id,
-        hour: slot.hour,
-        minute: slot.minute,
-        weekdays: slot.weekdays.cast<int>(),
-        title: slot.title,
-        body: slot.body,
-      ),
-  ];
-}
+import 'reminder.dart';
 
 abstract interface class ReminderNotifications {
   void setTapHandler(VoidCallback? handler);
@@ -61,4 +41,60 @@ class NativeReminderNotifications
 
   @override
   Future<bool> isChannelEnabled() => _api.isChannelEnabled();
+}
+
+/// Fires reminders in-process while the app is running (Windows).
+class InProcessReminderNotifications extends NativeReminderNotifications {
+  // Timers drift across sleep and clock changes, so re-check every minute.
+  static const _maxTick = Duration(minutes: 1);
+  static const _wakeGrace = Duration(minutes: 5);
+
+  Timer? _timer;
+
+  @override
+  Future<void> setSchedule(ReminderSchedule schedule) async {
+    final armed = _timer != null;
+    dispose();
+    if (schedule.slots.isEmpty) {
+      if (armed) await super.setSchedule(schedule);
+      return;
+    }
+    _arm(schedule, DateTime.now());
+  }
+
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void _arm(ReminderSchedule schedule, DateTime after) {
+    final (at, slot) = [
+      for (final slot in schedule.slots)
+        (
+          nextReminderOccurrence(after, slot.hour, slot.minute, slot.weekdays),
+          slot,
+        ),
+    ].reduce((a, b) => b.$1.isBefore(a.$1) ? b : a);
+    _wait(schedule, slot, at);
+  }
+
+  void _wait(ReminderSchedule schedule, ReminderSlot slot, DateTime at) {
+    final remaining = at.difference(DateTime.now());
+    _timer = Timer(remaining > _maxTick ? _maxTick : remaining, () {
+      final now = DateTime.now();
+      if (now.isBefore(at)) return _wait(schedule, slot, at);
+      _arm(schedule, now);
+      if (now.difference(at) <= _wakeGrace) {
+        unawaited(_show(slot, schedule.channelName));
+      }
+    });
+  }
+
+  Future<void> _show(ReminderSlot slot, String channelName) async {
+    try {
+      await showTest(slot.title, slot.body, channelName);
+    } catch (error, stack) {
+      logger.e('Reminder toast failed', error: error, stackTrace: stack);
+    }
+  }
 }

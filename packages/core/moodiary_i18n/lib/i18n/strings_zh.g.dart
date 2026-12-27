@@ -746,6 +746,9 @@ class Translations$app$zh {
 	/// zh: '智能与服务'
 	String get sectionSmartServices => '智能与服务';
 
+	/// zh: '通用'
+	String get settingsGeneral => '通用';
+
 	/// zh: '外观'
 	String get settingsAppearance => '外观';
 
@@ -1366,6 +1369,9 @@ class Translations$assistant$zh {
 
 	/// zh: '需要配备 Apple 芯片且内存不低于 16 GB 的 Mac。'
 	String get localHardwareUnsupported => '需要配备 Apple 芯片且内存不低于 16 GB 的 Mac。';
+
+	/// zh: 'Windows 端暂不支持本地模型。'
+	String get localHardwareUnsupportedWindows => 'Windows 端暂不支持本地模型。';
 
 	/// zh: '原本地模型已删除，点此切换到其他已下载的本地模型'
 	String get localModelMissing => '原本地模型已删除，点此切换到其他已下载的本地模型';
@@ -2153,6 +2159,9 @@ class Translations$desktop$zh {
 	/// zh: '在访达中显示数据目录'
 	String get showDataFinder => '在访达中显示数据目录';
 
+	/// zh: '在文件资源管理器中显示数据目录'
+	String get showDataExplorer => '在文件资源管理器中显示数据目录';
+
 	/// zh: '源码仓库'
 	String get repository => '源码仓库';
 
@@ -2179,6 +2188,27 @@ class Translations$desktop$zh {
 
 	/// zh: '窗口'
 	String get window => '窗口';
+
+	/// zh: '关闭主窗口时'
+	String get closeBehaviorTitle => '关闭主窗口时';
+
+	/// zh: '退出应用'
+	String get closeBehaviorQuit => '退出应用';
+
+	/// zh: '最小化到系统托盘'
+	String get closeBehaviorTray => '最小化到系统托盘';
+
+	/// zh: '显示主窗口'
+	String get trayShowWindow => '显示主窗口';
+
+	/// zh: '退出 Moodiary'
+	String get trayQuit => '退出 Moodiary';
+
+	/// zh: '菜单'
+	String get appMenuTooltip => '菜单';
+
+	/// zh: '切换全屏'
+	String get toggleFullScreen => '切换全屏';
 
 	/// zh: '帮助'
 	String get help => '帮助';
@@ -4388,6 +4418,9 @@ class Translations$lock$zh {
 	/// zh: '使用 Touch ID 解锁'
 	String get touchIdTitle => '使用 Touch ID 解锁';
 
+	/// zh: '使用 Windows Hello 解锁'
+	String get windowsHelloTitle => '使用 Windows Hello 解锁';
+
 	/// zh: '系统睡眠或锁屏时锁定'
 	String get onSleepTitle => '系统睡眠或锁屏时锁定';
 
@@ -4564,8 +4597,8 @@ class Translations$media$zh {
 	/// zh: '所有引用此文件的日记都会显示新名称。'
 	String get renameHint => '所有引用此文件的日记都会显示新名称。';
 
-	/// zh: '请输入名称，不能包含斜杠、反斜杠或冒号。'
-	String get invalidName => '请输入名称，不能包含斜杠、反斜杠或冒号。';
+	/// zh: '请输入有效名称，不能包含 \\ / : * ? " < > |。'
+	String get invalidName => '请输入有效名称，不能包含 \\ / : * ? " < > |。';
 
 	/// zh: '无法重命名此附件'
 	String get renameFailed => '无法重命名此附件';
@@ -4788,6 +4821,9 @@ class Translations$reminder$zh {
 
 	/// zh: '部分安卓手机需在系统设置中允许自启动，才能按时收到提醒。'
 	String get autostartHint => '部分安卓手机需在系统设置中允许自启动，才能按时收到提醒。';
+
+	/// zh: '在 Windows 上，提醒仅在应用运行或最小化到系统托盘时触发。'
+	String get windowsRunningHint => '在 Windows 上，提醒仅在应用运行或最小化到系统托盘时触发。';
 
 	/// zh: '新建提醒'
 	String get create => '新建提醒';
@@ -5019,6 +5055,9 @@ class Translations$storage$zh {
 
 	/// zh: '在访达中显示'
 	String get showInFinder => '在访达中显示';
+
+	/// zh: '在文件资源管理器中显示'
+	String get showInExplorer => '在文件资源管理器中显示';
 
 	/// zh: '数据目录：{path}'
 	String dataDirectory({required Object path}) => '数据目录：${path}';

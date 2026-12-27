@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:moodiary_files/moodiary_files.dart';
@@ -31,33 +30,12 @@ String attachmentDetailMeta({
 ].join(' · ');
 
 String attachmentShareName(String displayName, String storedName) {
-  final basename = path.posix.basename(displayName.replaceAll('\\', '/'));
-  final sanitized = basename
-      .replaceAll(RegExp(r'[\x00-\x1f\x7f<>:"|?*]'), '_')
-      .trim()
-      .replaceFirst(RegExp(r'[. ]+$'), '');
-  final name = sanitized.isEmpty ? path.basename(storedName) : sanitized;
-  final storedExtension = path.extension(storedName);
-  final displayExtension = path.extension(name);
-  final desiredExtension =
-      storedExtension.toLowerCase() == '.bin' && displayExtension.isNotEmpty
-      ? displayExtension
-      : storedExtension;
-  const maxBytes = 255;
-  final suffix = utf8.encode(desiredExtension).length < maxBytes
-      ? desiredExtension
-      : '';
-  final hasExtension = name.toLowerCase().endsWith(suffix.toLowerCase());
-  final stemEnd = hasExtension ? name.length - suffix.length : name.length;
-  final extension = hasExtension ? name.substring(stemEnd) : suffix;
-  final stem = name.substring(0, stemEnd);
-  final labelBytes = utf8.encode(stem);
-  var end = maxBytes - utf8.encode(extension).length;
-  if (labelBytes.length <= end) return '$stem$extension';
-  while ((labelBytes[end] & 0xc0) == 0x80) {
-    end--;
-  }
-  return '${utf8.decode(labelBytes.sublist(0, end))}$extension';
+  final name = FileDelivery.sanitizeFileName(displayName);
+  final extension = path.extension(storedName);
+  final keep =
+      name.toLowerCase().endsWith(extension.toLowerCase()) ||
+      extension.toLowerCase() == '.bin' && path.extension(name).isNotEmpty;
+  return keep ? name : FileDelivery.sanitizeFileName('$name$extension');
 }
 
 Future<File> stageAttachmentCopy(

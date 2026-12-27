@@ -188,4 +188,59 @@ void main() {
     expect(target.readAsStringSync(), 'original');
     expect(dir.listSync(), hasLength(1));
   });
+
+  group('FileDelivery.sanitizeFileName', () {
+    test('strips Windows illegal characters, control chars, and trailing dots or spaces', () {
+      expect(
+        FileDelivery.sanitizeFileName('a<b>c:d"e|f?g*h\x01\x1f.txt'),
+        'a_b_c_d_e_f_g_h__.txt',
+      );
+      expect(FileDelivery.sanitizeFileName('report.txt...'), 'report.txt');
+      expect(FileDelivery.sanitizeFileName('report   '), 'report');
+      expect(FileDelivery.sanitizeFileName('notes .pdf '), 'notes.pdf');
+      expect(FileDelivery.sanitizeFileName('...'), 'file');
+      expect(FileDelivery.sanitizeFileName('   '), 'file');
+    });
+
+    test(
+      'escapes Windows reserved device names with or without extensions',
+      () {
+        for (final reserved in const ['CON', 'com9']) {
+          expect(FileDelivery.sanitizeFileName(reserved), '_$reserved');
+          expect(
+            FileDelivery.sanitizeFileName('$reserved.pdf'),
+            '_$reserved.pdf',
+          );
+          expect(
+            FileDelivery.sanitizeFileName('$reserved.tar.gz'),
+            '_$reserved.tar.gz',
+          );
+          expect(
+            FileDelivery.sanitizeFileName('$reserved.pdf', number: 2),
+            '_$reserved (2).pdf',
+          );
+        }
+        expect(FileDelivery.sanitizeFileName('COM0.txt'), 'COM0.txt');
+        expect(FileDelivery.sanitizeFileName('console.txt'), 'console.txt');
+      },
+    );
+
+    test('isValidFileName enforces cross-platform and Windows rules', () {
+      expect(FileDelivery.isValidFileName('notes.txt'), isTrue);
+      expect(FileDelivery.isValidFileName('COM0.txt'), isTrue);
+      for (final bad in const [
+        '',
+        '  ',
+        '.',
+        '..',
+        'a.',
+        'a ',
+        'a:b',
+        'CON',
+        'nul.txt',
+      ]) {
+        expect(FileDelivery.isValidFileName(bad), isFalse, reason: bad);
+      }
+    });
+  });
 }

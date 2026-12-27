@@ -132,9 +132,8 @@ class _BootFailurePageState extends ConsumerState<BootFailurePage> {
                             padding: const EdgeInsets.all(12),
                             child: Text(
                               _details,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontFamily: 'monospace',
+                              style: theme.typography.mono(
+                                const TextStyle(fontSize: 12),
                               ),
                             ),
                           ),

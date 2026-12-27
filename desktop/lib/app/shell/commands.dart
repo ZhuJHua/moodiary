@@ -26,11 +26,13 @@ class DesktopCommands extends StatefulWidget {
     required this.toggleSidebar,
     this.toggleList,
     required this.toggleMetadata,
+    this.toggleFullScreen,
     required this.theme,
     this.modalNavigator,
     this.settingsSheet,
     this.lock,
     this.close,
+    this.quit,
     this.sync,
     this.restore,
     this.graph,
@@ -45,12 +47,14 @@ class DesktopCommands extends StatefulWidget {
       find,
       lock,
       close,
+      quit,
       sync,
       restore,
       graph,
       recycle,
       calendarToday,
-      toggleList;
+      toggleList,
+      toggleFullScreen;
   final bool Function()? selectEntries;
   final ValueChanged<DiaryCommand>? editor;
   final GlobalKey<NavigatorState>? modalNavigator;
@@ -64,12 +68,14 @@ class DesktopCommands extends StatefulWidget {
   final Widget child;
 
   @override
-  State<DesktopCommands> createState() => _DesktopCommandsState();
+  State<DesktopCommands> createState() => DesktopCommandsState();
 }
 
-class _DesktopCommandsState extends State<DesktopCommands> {
+class DesktopCommandsState extends State<DesktopCommands> {
   late SingleActivator _lockShortcut;
+  bool get _hasPlatformMenu => PlatformProvidedMenuItem.hasMenu(.quit);
   Map<SingleActivator, VoidCallback> _bindings = {};
+  List<PlatformMenuItem> _appMenu = const [];
   BuildContext? _help;
 
   @override
@@ -92,6 +98,9 @@ class _DesktopCommandsState extends State<DesktopCommands> {
     return widget.modalNavigator?.currentState?.canPop() ?? false;
   }
 
+  bool _selectEntries() =>
+      !widget.settingsOpen && !_covered && widget.selectEntries?.call() == true;
+
   KeyEventResult _dispatch(KeyEvent event) {
     if (!widget.enabled || event is! KeyDownEvent) return .ignored;
     if (widget.lock != null &&
@@ -110,6 +119,14 @@ class _DesktopCommandsState extends State<DesktopCommands> {
       return .ignored;
     }
     if (_covered) return .ignored;
+    if (!_hasPlatformMenu &&
+        MKeys.primary(
+          LogicalKeyboardKey.keyA,
+          platform: context.theme.platform,
+        ).accepts(event, HardwareKeyboard.instance) &&
+        _selectEntries()) {
+      return .handled;
+    }
     // Keep text editing and find-next local to the focused field.
     if (const [
           LogicalKeyboardKey.keyT,
@@ -138,6 +155,51 @@ class _DesktopCommandsState extends State<DesktopCommands> {
     }
   }
 
+  /// Shows the menu bar's commands as one menu on platforms without a menu bar.
+  Future<void> showAppMenu(BuildContext anchor) async {
+    final command = await MMenu.show<VoidCallback?>(
+      anchor,
+      entries: _menuEntries(_appMenu),
+    );
+    command?.call();
+  }
+
+  // MMenu nests one level, so deeper submenus become titled groups.
+  static List<MMenuEntry<VoidCallback?>> _menuEntries(
+    List<PlatformMenuItem> items, {
+    bool nested = false,
+  }) => [
+    for (final item in items)
+      ...switch (item) {
+        PlatformMenuItemGroup(:final members) => [
+          const MMenuDivider(),
+          ..._menuEntries(members, nested: nested),
+          const MMenuDivider(),
+        ],
+        PlatformMenu(:final label, :final menus) when nested => [
+          const MMenuDivider(),
+          MMenuHeader(label),
+          ..._menuEntries(menus, nested: true),
+          const MMenuDivider(),
+        ],
+        PlatformMenu(:final label, :final menus) => [
+          MMenuEntry(
+            value: null,
+            label: label,
+            submenu: _menuEntries(menus, nested: true),
+          ),
+        ],
+        PlatformMenuItem(:final label, :final onSelected, :final shortcut) => [
+          MMenuEntry(
+            value: onSelected,
+            label: label,
+            shortcut: shortcut as SingleActivator?,
+            enabled: onSelected != null,
+          ),
+        ],
+      },
+  ];
+
   Future<void> _toggleHelp(List<_ShortcutGroup> groups) async {
     if (_help != null) return _closeHelp();
     final anchor =
@@ -164,6 +226,7 @@ class _DesktopCommandsState extends State<DesktopCommands> {
   @override
   Widget build(BuildContext context) {
     final platform = context.theme.platform;
+    final isWindows = platform == TargetPlatform.windows;
     SingleActivator key(
       LogicalKeyboardKey k, {
       bool shift = false,
@@ -217,41 +280,40 @@ class _DesktopCommandsState extends State<DesktopCommands> {
       LogicalKeyboardKey k,
       Intent fallback, {
       bool shift = false,
+      bool earlyWithoutMenu = false,
       _ShortcutGroup? group,
     }) {
       final chord = key(k, shift: shift);
       group?.add(label, chord);
+      void invoke() {
+        final focus = FocusManager.instance.primaryFocus?.context;
+        if (k == LogicalKeyboardKey.keyA && _selectEntries()) return;
+        if (focus == null || !focus.mounted) return;
+        final bindings = focus
+            .findAncestorWidgetOfExactType<Shortcuts>()
+            ?.shortcuts;
+        final command = bindings?.entries
+            .where((e) {
+              final s = e.key;
+              return s is SingleActivator &&
+                  s.trigger == k &&
+                  s.shift == shift &&
+                  s.meta == chord.meta &&
+                  s.control == chord.control &&
+                  !s.alt;
+            })
+            .firstOrNull
+            ?.value;
+        Actions.maybeInvoke(focus, command ?? fallback);
+      }
+
+      if (!_hasPlatformMenu && earlyWithoutMenu && widget.enabled) {
+        _bindings[chord] = invoke;
+      }
       return PlatformMenuItem(
         label: label,
         shortcut: chord,
-        onSelected: !widget.enabled
-            ? null
-            : () {
-                final focus = FocusManager.instance.primaryFocus?.context;
-                if (k == LogicalKeyboardKey.keyA &&
-                    !widget.settingsOpen &&
-                    !_covered &&
-                    widget.selectEntries?.call() == true) {
-                  return;
-                }
-                if (focus == null || !focus.mounted) return;
-                final bindings = focus
-                    .findAncestorWidgetOfExactType<Shortcuts>()
-                    ?.shortcuts;
-                final command = bindings?.entries
-                    .where((e) {
-                      final s = e.key;
-                      return s is SingleActivator &&
-                          s.trigger == k &&
-                          s.shift == shift &&
-                          s.meta == chord.meta &&
-                          s.control == chord.control &&
-                          !s.alt;
-                    })
-                    .firstOrNull
-                    ?.value;
-                Actions.maybeInvoke(focus, command ?? fallback);
-              },
+        onSelected: !widget.enabled ? null : invoke,
       );
     }
 
@@ -406,6 +468,7 @@ class _DesktopCommandsState extends State<DesktopCommands> {
               LogicalKeyboardKey.keyV,
               const PasteTextIntent(keyboard),
               shift: true,
+              earlyWithoutMenu: true,
               group: editing,
             ),
             edit(
@@ -425,11 +488,25 @@ class _DesktopCommandsState extends State<DesktopCommands> {
           context.l10n.desktop.findReplace,
           editor(.replace),
           shortcut: key(LogicalKeyboardKey.keyF, alt: true),
-          group: editing,
+          group: isWindows ? null : editing,
         ),
         search,
       ],
     );
+    if (isWindows) {
+      final ctrlH = key(LogicalKeyboardKey.keyH);
+      item(context.l10n.desktop.findReplace, editor(.replace), shortcut: ctrlH);
+      editing.add(
+        context.l10n.desktop.findReplace,
+        ctrlH,
+        key(LogicalKeyboardKey.keyF, alt: true),
+      );
+      editing.add(
+        context.l10n.editor.toolbar.redo,
+        key(LogicalKeyboardKey.keyY),
+        key(LogicalKeyboardKey.keyZ, shift: true),
+      );
+    }
     final view = PlatformMenu(
       label: context.l10n.desktop.viewMenu,
       menus: [
@@ -475,6 +552,13 @@ class _DesktopCommandsState extends State<DesktopCommands> {
               ),
           ],
         ),
+        if (isWindows)
+          item(
+            context.l10n.desktop.toggleFullScreen,
+            widget.toggleFullScreen,
+            shortcut: const SingleActivator(LogicalKeyboardKey.f11),
+            group: general,
+          ),
       ],
     );
     for (final (start, end) in const [(0, 2), (3, 4), (5, 7)]) {
@@ -538,7 +622,7 @@ class _DesktopCommandsState extends State<DesktopCommands> {
     );
     diary.add(
       context.l10n.diary.recycleDiary,
-      const SingleActivator(LogicalKeyboardKey.backspace),
+      MKeys.delete(platform: platform),
     );
     diary.add(context.l10n.desktop.undoRecycle, key(LogicalKeyboardKey.keyZ));
     editing.rows.add((context.l10n.desktop.recordAudio, null, const []));
@@ -577,7 +661,9 @@ class _DesktopCommandsState extends State<DesktopCommands> {
           shortcut: const SingleActivator(LogicalKeyboardKey.f1),
         ),
         item(
-          context.l10n.desktop.showDataFinder,
+          isWindows
+              ? context.l10n.desktop.showDataExplorer
+              : context.l10n.desktop.showDataFinder,
           () => _launch(
             Uri.directory(PlatformService.get().applicationSupportPath),
           ),
@@ -593,8 +679,15 @@ class _DesktopCommandsState extends State<DesktopCommands> {
         ),
       ],
     );
+    _appMenu = [
+      file,
+      view,
+      support,
+      PlatformMenuItemGroup(members: [settings, if (widget.lock != null) lock]),
+      item(context.l10n.desktop.trayQuit, widget.quit),
+    ];
     final menus = [app, file, editMenu, view, entries, window, support];
-    if (PlatformProvidedMenuItem.hasMenu(.quit)) {
+    if (_hasPlatformMenu) {
       return PlatformMenuBar(menus: menus, child: widget.child);
     }
     return widget.child;

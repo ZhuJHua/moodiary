@@ -4,7 +4,6 @@ import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_router/moodiary_router.dart';
-import 'package:mui/mui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'data_repair.dart';
@@ -28,7 +27,7 @@ class DesktopStoragePage extends ConsumerWidget {
     return DesktopSettingsPage(
       title: context.l10n.storage.title,
       action: MButton(
-        label: context.l10n.storage.showInFinder,
+        label: showInFileManagerLabel(context),
         variant: .neutral,
         icon: const Icon(LucideIcons.folderOpen, size: 16),
         onPressed: () async {

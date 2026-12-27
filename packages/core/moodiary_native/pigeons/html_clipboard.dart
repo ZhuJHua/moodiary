@@ -10,6 +10,9 @@ import 'package:pigeon/pigeon.dart';
     swiftOut:
         'darwin/moodiary_native/Sources/moodiary_native/HtmlClipboard.g.swift',
     swiftOptions: SwiftOptions(),
+    cppHeaderOut: 'windows/html_clipboard.g.h',
+    cppSourceOut: 'windows/html_clipboard.g.cpp',
+    cppOptions: CppOptions(namespace: 'moodiary_native::html_clipboard'),
   ),
 )
 class HtmlClipboardContent {

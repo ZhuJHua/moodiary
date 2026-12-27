@@ -43,6 +43,7 @@ GoRouter appRouter(Ref ref) => createAppRouter(ref, [
     DiaryGraphRoute.path,
     AssistantConversationRoute.path,
     SettingRoute.path,
+    GeneralRoute.path,
     AppearanceRoute.path,
     PrivacyRoute.path,
     LicensesRoute.path,

@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_desktop/app/settings/desktop_settings_view.dart';
+import 'package:moodiary_desktop/app/window/desktop_tray.dart';
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
 import 'package:moodiary_desktop/app/window/window_bar.dart';
@@ -45,6 +47,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     },
   );
   late final host = DesktopDiaryHost(nav, onOpenSettings: _openSettings);
+  final _commandsKey = GlobalKey<DesktopCommandsState>();
   final _frameKey = GlobalKey();
   final _settingsSheet = GlobalKey();
   final _modals = GlobalKey<NavigatorState>();
@@ -60,6 +63,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
   bool _lockGateActive = false;
   ReminderService? _reminderService;
   StreamSubscription<void>? _reminderTapSub;
+  DesktopTrayController? _tray;
 
   @override
   void initState() {
@@ -67,10 +71,28 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     nav.collapsed = ref.read(
       kvValueProvider(MoodiaryKVs.desktopSidebarCollapsed),
     );
+    _initTray();
     widget.router.routerDelegate.addListener(_changed);
-    desktopWindow.locked.addListener(_drainReminderTaps);
+    desktopWindow.locked.addListener(_onLockedChanged);
     _bindReminderTaps();
     _changed();
+  }
+
+  void _initTray() {
+    if (!Platform.isWindows || desktopWindow.nativeWindow == null) return;
+    _tray = desktopWindow.tray = DesktopTrayController(
+      showWindow: () => unawaited(desktopWindow.show()),
+      newDiary: _new,
+      syncNow: _syncNow,
+      lockApp: () => desktopWindow.setLocked(true),
+      openSettings: () => unawaited(_openSettings(null)),
+      requestExit: () => unawaited(desktopWindow.requestExit()),
+    );
+  }
+
+  void _onLockedChanged() {
+    _drainReminderTaps();
+    if (_tray != null) setState(() {});
   }
 
   void _bindReminderTaps() {
@@ -116,7 +138,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     if (_settingsOpen && path == null) return;
     _settingsParams = params;
     _settings.value = (
-      path: path ?? AppearanceRoute.path,
+      path: path ?? GeneralRoute.path,
       sequence: (_settings.value?.sequence ?? 0) + 1,
     );
     if (_settingsOpen) return;
@@ -178,7 +200,11 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
 
   @override
   void dispose() {
-    desktopWindow.locked.removeListener(_drainReminderTaps);
+    if (_tray case final tray?) {
+      desktopWindow.tray = null;
+      tray.dispose();
+    }
+    desktopWindow.locked.removeListener(_onLockedChanged);
     unawaited(_reminderTapSub?.cancel());
     widget.router.routerDelegate.removeListener(_changed);
     _settings.dispose();
@@ -268,23 +294,42 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     );
   }
 
-  MWindowBarLeadingRegion? _leadingRegion(
-    BuildContext context, {
-    required bool showSidebar,
-  }) {
-    if (!showSidebar) return null;
-    final theme = context.theme;
-    final colors = theme.colors;
-    final width = MediaQuery.sizeOf(context).width;
-    final rail = isDesktopSidebarRail(width, collapsed: nav.collapsed);
-    // Covers the sidebar and its divider so both lines share a pixel column.
-    final regionWidth =
-        (rail ? MNavRail.width : MSidebar.width) + MDivider.strokeOf(context);
-    return MWindowBarLeadingRegion(
-      width: regionWidth,
-      color: colors.fillSubtle,
-      showDivider: true,
+  void _syncNow() {
+    final anchor = _frameKey.currentContext;
+    if (anchor == null ||
+        ref.read(syncControllerProvider).isRunning ||
+        ref.read(syncOperationGuardProvider).isBusy) {
+      return;
+    }
+    switch (ref.read(syncBackendReadyProvider).asData?.value) {
+      case null:
+        return;
+      case false:
+        _openSettings(BackupSyncRoute.path);
+      case true:
+        syncDesktopNow(anchor, ref, desktopWindow.canDeliver);
+    }
+  }
+
+  Widget _appMenuButton(BuildContext context) => Builder(
+    builder: (anchor) => MIconButton(
+      size: .sm,
+      icon: const Icon(LucideIcons.menu, size: 16),
+      foregroundColor: context.theme.colors.textMuted,
+      tooltip: context.l10n.desktop.appMenuTooltip,
+      onPressed: () =>
+          unawaited(_commandsKey.currentState?.showAppMenu(anchor)),
+    ),
+  );
+
+  // Covers the sidebar and its divider so both lines share a pixel column.
+  double _sidebarWidth(BuildContext context) {
+    final rail = isDesktopSidebarRail(
+      MediaQuery.sizeOf(context).width,
+      collapsed: nav.collapsed,
     );
+    return (rail ? MNavRail.width : MSidebar.width) +
+        MDivider.strokeOf(context);
   }
 
   @override
@@ -300,6 +345,22 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     final metadataVisible = ref.watch(
       kvValueProvider(MoodiaryKVs.desktopMetadataVisible),
     );
+    if (_tray case final tray?) {
+      final state = ref.watch(kvValueProvider(MoodiaryKVs.desktopCloseToTray))
+          ? (
+              interactive: !desktopWindow.locked.value && !gate,
+              appLockEnabled: enabled,
+              syncReady: ref.watch(
+                syncBackendReadyProvider.select((v) => v.asData?.value == true),
+              ),
+              syncRunning: ref.watch(
+                syncControllerProvider.select((s) => s.isRunning),
+              ),
+              l10n: context.l10n,
+            )
+          : null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => tray.sync(state));
+    }
     final searchShortcut = MKeys.label(
       MKeys.primary(LogicalKeyboardKey.keyK, platform: platform),
       platform: platform,
@@ -359,10 +420,10 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                     : null;
                 final frame = WindowFrame(
                   showDivider: active,
-                  leadingRegion: _leadingRegion(
-                    context,
-                    showSidebar: active && home,
-                  ),
+                  leadingWidth: active && home ? _sidebarWidth(context) : 0,
+                  leadingMenu: active && platform == TargetPlatform.windows
+                      ? _appMenuButton(context)
+                      : null,
                   leadingAction: active && home
                       ? _sidebarButton(context, narrow: narrow)
                       : null,
@@ -430,41 +491,27 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                     child: widget.child,
                   ),
                 );
-                void syncNow() {
-                  final anchor = _frameKey.currentContext;
-                  if (anchor == null ||
-                      ref.read(syncControllerProvider).isRunning ||
-                      ref.read(syncOperationGuardProvider).isBusy) {
-                    return;
-                  }
-                  switch (ref.read(syncBackendReadyProvider).asData?.value) {
-                    case null:
-                      return;
-                    case false:
-                      _openSettings(BackupSyncRoute.path);
-                    case true:
-                      syncDesktopNow(anchor, ref, desktopWindow.canDeliver);
-                  }
-                }
 
                 final window = CallbackShortcuts(
                   key: _frameKey,
                   bindings: {
                     if (active && !_settingsOpen)
-                      desktopSyncShortcut(platform): syncNow,
+                      desktopSyncShortcut(platform): _syncNow,
                   },
                   child: frame,
                 );
                 final diaries = _diaries;
                 final editor = diaries && nav.hasSelectedDiary;
                 return DesktopCommands(
+                  key: _commandsKey,
                   enabled: active,
                   settingsOpen: _settingsOpen,
                   modalNavigator: _modals,
                   settingsSheet: _settingsSheet,
                   close: desktopWindow.requestClose,
+                  quit: () => unawaited(desktopWindow.requestExit()),
                   lock: enabled ? () => desktopWindow.setLocked(true) : null,
-                  sync: syncNow,
+                  sync: _syncNow,
                   restore: () => restoreBackup(
                     _frameKey.currentContext!,
                     ref,
@@ -526,6 +573,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                   toggleSidebar: _sidebar,
                   toggleList: toggleList,
                   toggleMetadata: _metadata,
+                  toggleFullScreen: desktopWindow.toggleFullScreen,
                   child: DesktopScope(
                     host: host,
                     child: MToastHost(
