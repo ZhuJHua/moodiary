@@ -40,23 +40,6 @@ add_subdirectory("runner")
 set(CMAKE_DISABLE_FIND_PACKAGE_JNI TRUE CACHE BOOL "Disable unused JNI on Windows desktop" FORCE)
 include(flutter/generated_plugins.cmake)
 
-# Resolve plugin symlinks so deep workspace paths stay under MSVC's 260-char header limit.
-if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.19")
-  foreach(plugin ${FLUTTER_PLUGIN_LIST})
-    if(TARGET ${plugin}_plugin)
-      file(REAL_PATH
-        "${CMAKE_CURRENT_SOURCE_DIR}/flutter/ephemeral/.plugin_symlinks/${plugin}/windows"
-        _plugin_real_dir)
-      if(EXISTS "${_plugin_real_dir}")
-        target_include_directories(${plugin}_plugin PRIVATE "${_plugin_real_dir}")
-        if(EXISTS "${_plugin_real_dir}/include")
-          target_include_directories(${plugin}_plugin INTERFACE "${_plugin_real_dir}/include")
-        endif()
-      endif()
-    endif()
-  endforeach()
-endif()
-
 # local_auth_windows passes /await which triggers STL1011 on MSVC 14.52+.
 if(TARGET local_auth_windows_plugin)
   target_compile_definitions(local_auth_windows_plugin PRIVATE

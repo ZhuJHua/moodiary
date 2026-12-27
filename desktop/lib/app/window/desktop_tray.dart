@@ -277,11 +277,7 @@ class NativeDesktopTrayBackend implements DesktopTrayBackend {
     final tray = _tray;
     if (tray == null) return;
     _entries = List.unmodifiable(entries);
-    try {
-      tray.setTooltip(tooltip);
-    } catch (error, stack) {
-      logger.e('System tray update failed', error: error, stackTrace: stack);
-    }
+    tray.setTooltip(tooltip);
   }
 
   @visibleForTesting
@@ -326,22 +322,14 @@ class NativeDesktopTrayBackend implements DesktopTrayBackend {
   }
 
   @visibleForTesting
-  Future<void> hideMenu() async {
+  Future<void> hideMenu() {
     _menuGeneration++;
-    try {
-      await _host.hide();
-    } catch (error, stack) {
-      logger.e('System tray menu hide failed', error: error, stackTrace: stack);
-    }
+    return _host.hide();
   }
 
   Future<void> _presentMenu() async {
-    try {
-      if (await showMenu(_entries) case final action? when _mounted) {
-        _onAction?.call(action);
-      }
-    } catch (error, stack) {
-      logger.e('System tray menu failed', error: error, stackTrace: stack);
+    if (await showMenu(_entries) case final action? when _mounted) {
+      _onAction?.call(action);
     }
   }
 

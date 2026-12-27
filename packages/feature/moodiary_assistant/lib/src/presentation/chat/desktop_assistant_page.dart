@@ -438,8 +438,6 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
       }
     } on PlatformException {
       // Let the input handle plain text.
-    } on MissingPluginException {
-      // Ignore when native clipboard API is unavailable.
     } on FileSystemException {
       if (mounted) {
         toast.error(message: context.l10n.editor.toolbar.insertFailed);

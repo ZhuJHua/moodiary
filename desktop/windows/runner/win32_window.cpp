@@ -22,18 +22,6 @@ int Scale(int source, double scale_factor) {
   return static_cast<int>(source * scale_factor);
 }
 
-// PerMonitor V1 fallback for non-client DPI scaling on older Windows 10 builds.
-void EnableFullDpiSupportIfAvailable(HWND hwnd) {
-  HMODULE user32 = ::LoadLibraryW(L"User32.dll");
-  if (!user32) return;
-  using Fn = BOOL(__stdcall*)(HWND);
-  if (auto fn = reinterpret_cast<Fn>(
-          ::GetProcAddress(user32, "EnableNonClientDpiScaling"))) {
-    fn(hwnd);
-  }
-  ::FreeLibrary(user32);
-}
-
 HICON LoadAppIcon(HINSTANCE instance, int cx_metric, int cy_metric) {
   return static_cast<HICON>(::LoadImageW(
       instance, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
@@ -134,7 +122,6 @@ LRESULT CALLBACK Win32Window::WndProc(HWND window,
     ::SetWindowLongPtrW(window, GWLP_USERDATA,
                         reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
     auto* that = static_cast<Win32Window*>(cs->lpCreateParams);
-    EnableFullDpiSupportIfAvailable(window);
     that->window_handle_ = window;
   } else if (auto* that = reinterpret_cast<Win32Window*>(
                  ::GetWindowLongPtrW(window, GWLP_USERDATA))) {

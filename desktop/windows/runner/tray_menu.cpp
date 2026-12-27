@@ -121,16 +121,6 @@ void ApplyUxThemeMenuMode(bool dark) {
   if (flush) flush();
 }
 
-int MenuCheckWidthForDpi(UINT dpi) {
-  using GetSystemMetricsForDpiFn = int(WINAPI*)(int, UINT);
-  if (HMODULE user32 = ::GetModuleHandleW(L"user32.dll")) {
-    auto fn = reinterpret_cast<GetSystemMetricsForDpiFn>(
-        ::GetProcAddress(user32, "GetSystemMetricsForDpi"));
-    if (fn) return fn(SM_CXMENUCHECK, dpi);
-  }
-  return ::GetSystemMetrics(SM_CXMENUCHECK);
-}
-
 D2D1_POINT_2F Pt(float x, float y) {
   return D2D1::Point2F(x * kIconScale, y * kIconScale);
 }
@@ -637,7 +627,7 @@ void TrayMenu::HandleMeasureItem(MEASUREITEMSTRUCT& mis) const {
   const int client_w = static_cast<int>(
       std::ceil((panel_width_dip_ - kNcFrameDip * 2.0f) * scale));
   // USER32 adds SM_CXMENUCHECK to owner-drawn itemWidth even with MNS_NOCHECK.
-  const int extra = MenuCheckWidthForDpi(dpi_);
+  const int extra = ::GetSystemMetricsForDpi(SM_CXMENUCHECK, dpi_);
   mis.itemWidth = static_cast<UINT>(std::max<int>(1, client_w - extra));
   mis.itemHeight =
       static_cast<UINT>(std::max<int>(1, static_cast<int>(std::lround(
