@@ -66,7 +66,6 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
   ReminderService? _reminderService;
   StreamSubscription<void>? _reminderTapSub;
   DesktopTrayController? _tray;
-  VoidCallback? _removeTrayShutdown;
   DesktopTrayState? _pendingTrayState;
   bool _traySyncScheduled = false;
 
@@ -95,15 +94,13 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
       isWindowHidden: () => !desktopWindow.isVisible,
       showWindow: () => unawaited(desktopWindow.show()),
       newDiary: () {
-        if (!desktopWindow.locked.value && !gate) _new();
+        if (_interactive) _new();
       },
       syncNow: () {
-        if (!desktopWindow.locked.value && !gate) _syncNow();
+        if (_interactive) _syncNow();
       },
       lockApp: () {
-        if (!desktopWindow.locked.value &&
-            !gate &&
-            ref.read(appLockEnabledProvider)) {
+        if (_interactive && ref.read(appLockEnabledProvider)) {
           desktopWindow.setLocked(true);
         }
       },
@@ -111,8 +108,10 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
       requestExit: () => unawaited(desktopWindow.requestExit()),
     );
     _tray = tray;
-    _removeTrayShutdown = desktopWindow.addShutdownHook(tray.dispose);
+    desktopWindow.onDisposeTray = tray.dispose;
   }
+
+  bool get _interactive => !desktopWindow.locked.value && !gate;
 
   void _onLockedChanged() {
     _drainReminderTaps();
@@ -237,10 +236,10 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
 
   @override
   void dispose() {
-    _removeTrayShutdown?.call();
-    _removeTrayShutdown = null;
-    _tray?.dispose();
-    _tray = null;
+    if (_tray case final tray?) {
+      desktopWindow.onDisposeTray = null;
+      tray.dispose();
+    }
     desktopWindow.locked.removeListener(_onLockedChanged);
     unawaited(_reminderTapSub?.cancel());
     widget.router.routerDelegate.removeListener(_changed);
@@ -348,190 +347,16 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     }
   }
 
-  Widget _appMenuButton(
-    BuildContext context, {
-    required VoidCallback? toggleList,
-    required bool showDetailsToggle,
-    required bool appLockEnabled,
-  }) {
-    final theme = context.theme;
-    final platform = theme.platform;
-    SingleActivator key(LogicalKeyboardKey k, {bool shift = false}) =>
-        MKeys.primary(k, shift: shift, platform: platform);
-    MMenuEntry<void> entry(
-      String label,
-      IconData icon, {
-      SingleActivator? shortcut,
-      bool enabled = true,
-      VoidCallback? onSelected,
-      List<MMenuEntry<void>> submenu = const [],
-    }) => MMenuEntry(
-      value: null,
-      label: label,
-      icon: icon,
-      shortcut: shortcut,
-      enabled: enabled,
-      onSelected: onSelected,
-      submenu: submenu,
-    );
-    return Builder(
-      builder: (buttonContext) => MIconButton(
-        size: .sm,
-        icon: const Icon(LucideIcons.menu, size: 16),
-        foregroundColor: theme.colors.textMuted,
-        tooltip: context.l10n.desktop.appMenuTooltip,
-        onPressed: () {
-          final t = context.l10n;
-          final commands = _commandsKey.currentState;
-          unawaited(
-            MMenu.show<void>(
-              buttonContext,
-              entries: [
-                entry(
-                  t.app.homePageAddDiaryButton,
-                  LucideIcons.squarePen,
-                  shortcut: key(LogicalKeyboardKey.keyN),
-                  onSelected: _new,
-                ),
-                const MMenuDivider(),
-                entry(
-                  t.media.typeFile,
-                  LucideIcons.folder,
-                  submenu: [
-                    entry(
-                      t.sync.syncNow,
-                      LucideIcons.refreshCw,
-                      shortcut: key(LogicalKeyboardKey.keyS, shift: true),
-                      onSelected: _syncNow,
-                    ),
-                    entry(
-                      t.export.pageTitle,
-                      LucideIcons.arrowLeftRight,
-                      shortcut: key(LogicalKeyboardKey.keyE, shift: true),
-                      onSelected: () => _openSettings(ExportRoute.path),
-                    ),
-                    entry(
-                      t.export.importMarkdown,
-                      LucideIcons.fileInput,
-                      onSelected: () => _openSettings(ImportMarkdownRoute.path),
-                    ),
-                    entry(
-                      t.export.restoreFromBackup,
-                      LucideIcons.rotateCcw,
-                      onSelected: () => restoreBackup(
-                        _frameKey.currentContext!,
-                        ref,
-                        desktop: true,
-                      ),
-                    ),
-                    const MMenuDivider(),
-                    entry(
-                      t.sync.lanSendTitle,
-                      LucideIcons.upload,
-                      onSelected: () => unawaited(commands?.openLanSend()),
-                    ),
-                    entry(
-                      t.sync.lanReceiveTitle,
-                      LucideIcons.download,
-                      onSelected: () => _openSettings(LanReceiveRoute.path),
-                    ),
-                  ],
-                ),
-                entry(
-                  t.desktop.viewMenu,
-                  LucideIcons.panelLeft,
-                  submenu: [
-                    entry(
-                      t.desktop.sidebar,
-                      LucideIcons.panelLeft,
-                      shortcut: key(LogicalKeyboardKey.keyB, shift: true),
-                      onSelected: _sidebar,
-                    ),
-                    entry(
-                      t.desktop.toggleList,
-                      LucideIcons.columns2,
-                      shortcut: key(LogicalKeyboardKey.backslash),
-                      enabled: toggleList != null,
-                      onSelected: toggleList,
-                    ),
-                    entry(
-                      t.desktop.toggleMetadata,
-                      LucideIcons.panelRight,
-                      shortcut: key(LogicalKeyboardKey.keyI, shift: true),
-                      enabled: showDetailsToggle,
-                      onSelected: showDetailsToggle ? _metadata : null,
-                    ),
-                    entry(
-                      t.diary.knowledgeGraph,
-                      LucideIcons.network,
-                      shortcut: key(LogicalKeyboardKey.keyG),
-                      onSelected: nav.showGraph,
-                    ),
-                    const MMenuDivider(),
-                    entry(
-                      t.desktop.toggleFullScreen,
-                      LucideIcons.maximize2,
-                      shortcut: const SingleActivator(LogicalKeyboardKey.f11),
-                      onSelected: desktopWindow.toggleFullScreen,
-                    ),
-                  ],
-                ),
-                entry(
-                  t.desktop.help,
-                  LucideIcons.circleHelp,
-                  submenu: [
-                    entry(
-                      t.desktop.shortcuts,
-                      LucideIcons.keyboard,
-                      shortcut: key(LogicalKeyboardKey.slash),
-                      onSelected: () => unawaited(commands?.showShortcuts()),
-                    ),
-                    entry(
-                      t.desktop.documentation,
-                      LucideIcons.bookOpen,
-                      shortcut: const SingleActivator(LogicalKeyboardKey.f1),
-                      onSelected: () => unawaited(commands?.openDocs()),
-                    ),
-                    entry(
-                      t.desktop.showDataExplorer,
-                      LucideIcons.folderOpen,
-                      onSelected: () => unawaited(commands?.openDataFolder()),
-                    ),
-                    const MMenuDivider(),
-                    entry(
-                      t.desktop.feedback,
-                      LucideIcons.bug,
-                      onSelected: () => unawaited(commands?.openFeedback()),
-                    ),
-                  ],
-                ),
-                const MMenuDivider(),
-                entry(
-                  t.desktop.settingsMenu,
-                  LucideIcons.settings,
-                  shortcut: key(LogicalKeyboardKey.comma),
-                  onSelected: () => _openSettings(null),
-                ),
-                if (appLockEnabled)
-                  entry(
-                    t.desktop.lockNow,
-                    LucideIcons.lockKeyhole,
-                    shortcut: key(LogicalKeyboardKey.keyL, shift: true),
-                    onSelected: () => desktopWindow.setLocked(true),
-                  ),
-                const MMenuDivider(),
-                entry(
-                  t.desktop.trayQuit,
-                  LucideIcons.logOut,
-                  onSelected: () => unawaited(desktopWindow.requestExit()),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
+  Widget _appMenuButton(BuildContext context) => Builder(
+    builder: (anchor) => MIconButton(
+      size: .sm,
+      icon: const Icon(LucideIcons.menu, size: 16),
+      foregroundColor: context.theme.colors.textMuted,
+      tooltip: context.l10n.desktop.appMenuTooltip,
+      onPressed: () =>
+          unawaited(_commandsKey.currentState?.showAppMenu(anchor)),
+    ),
+  );
 
   MWindowBarLeadingRegion? _leadingRegion(
     BuildContext context, {
@@ -566,17 +391,20 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
       kvValueProvider(MoodiaryKVs.desktopMetadataVisible),
     );
     if (_tray != null) {
-      final closeBehavior = DesktopCloseBehavior.fromValue(
-        ref.watch(kvValueProvider(MoodiaryKVs.desktopCloseBehavior)),
-      );
       final trayEnabled =
-          platform == TargetPlatform.windows && closeBehavior == .tray;
+          DesktopCloseBehavior.fromValue(
+            ref.watch(kvValueProvider(MoodiaryKVs.desktopCloseBehavior)),
+          ) ==
+          .tray;
       final syncRunning =
-          trayEnabled && ref.watch(syncControllerProvider).isRunning;
+          trayEnabled &&
+          ref.watch(syncControllerProvider.select((s) => s.isRunning));
       final syncReady =
           trayEnabled &&
           (syncRunning ||
-              ref.watch(syncBackendReadyProvider).asData?.value == true);
+              ref.watch(
+                syncBackendReadyProvider.select((v) => v.asData?.value == true),
+              ));
       final t = context.l10n;
       _scheduleTraySync((
         enabled: trayEnabled,
@@ -590,7 +418,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
         newDiaryLabel: t.desktop.trayNewDiary,
         syncNowLabel: t.desktop.traySyncNow,
         lockAppLabel: t.desktop.trayLockApp,
-        settingsLabel: t.desktop.traySettings,
+        settingsLabel: t.desktop.settingsMenu,
         quitLabel: t.desktop.trayQuit,
       ));
     }
@@ -658,12 +486,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                     showSidebar: active && home,
                   ),
                   leadingMenu: active && platform == TargetPlatform.windows
-                      ? _appMenuButton(
-                          context,
-                          toggleList: toggleList,
-                          showDetailsToggle: showDetailsToggle,
-                          appLockEnabled: enabled,
-                        )
+                      ? _appMenuButton(context)
                       : null,
                   leadingAction: active && home
                       ? _sidebarButton(context, narrow: narrow)
@@ -750,6 +573,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                   modalNavigator: _modals,
                   settingsSheet: _settingsSheet,
                   close: desktopWindow.requestClose,
+                  quit: () => unawaited(desktopWindow.requestExit()),
                   lock: enabled ? () => desktopWindow.setLocked(true) : null,
                   sync: _syncNow,
                   restore: () => restoreBackup(

@@ -24,17 +24,5 @@ abstract class WindowEvents {
 @HostApi()
 abstract class WindowHost {
   int handle();
-
-  List<WindowWorkArea> workAreas();
-  void setAppearance(bool dark);
   void exitAnswered();
-}
-
-class WindowWorkArea {
-  WindowWorkArea(this.left, this.top, this.width, this.height);
-
-  double left;
-  double top;
-  double width;
-  double height;
 }

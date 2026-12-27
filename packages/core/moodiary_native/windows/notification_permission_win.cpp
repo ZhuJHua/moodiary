@@ -2,7 +2,6 @@
 
 #include "win_utils.h"
 
-#include <objbase.h>
 #include <shellapi.h>
 #include <winrt/Windows.UI.Notifications.h>
 
@@ -19,13 +18,14 @@ using winrt::Windows::UI::Notifications::NotificationSetting;
 using winrt::Windows::UI::Notifications::ToastNotificationManager;
 
 bool CheckNotificationsEnabled() {
-  ScopedComInit com(COINIT_MULTITHREADED);
+  ScopedComInit com;
   try {
     auto notifier =
         ToastNotificationManager::CreateToastNotifier(kMoodiaryAumid);
     return notifier.Setting() == NotificationSetting::Enabled;
-  } catch (...) {
-    return false;
+  } catch (const winrt::hresult_error& e) {
+    // Windows keeps no setting for an app that never showed a toast.
+    return e.code() == HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
   }
 }
 
@@ -37,14 +37,9 @@ NotificationPermissionWin::NotificationPermissionWin(
 
 void NotificationPermissionWin::IsEnabled(
     std::function<void(ErrorOr<bool> reply)> result) {
-  std::weak_ptr<UiThreadDispatcher> weak_disp = dispatcher_;
-  std::weak_ptr<bool> weak_life = lifetime_;
-  std::thread([weak_life, weak_disp, result = std::move(result)]() mutable {
-    const bool enabled = CheckNotificationsEnabled();
-    PostToUi(weak_disp, weak_life,
-             [result = std::move(result), enabled]() mutable {
-               result(enabled);
-             });
+  std::thread([dispatcher = dispatcher_, result = std::move(result)] {
+    dispatcher->Post(
+        [result, enabled = CheckNotificationsEnabled()] { result(enabled); });
   }).detach();
 }
 

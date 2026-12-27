@@ -3,29 +3,18 @@
 #include <shellapi.h>
 #include <shlobj.h>
 
+#include <utility>
+
 #include "utils.h"
 
 FileDropTarget::FileDropTarget(HWND window_hwnd,
                                HWND content_hwnd,
-                               FileDropCallbacks callbacks)
+                               FileDropHandler handler)
     : window_hwnd_(window_hwnd),
       content_hwnd_(content_hwnd),
-      callbacks_(std::move(callbacks)) {
+      handler_(std::move(handler)) {
   ::CoCreateInstance(CLSID_DragDropHelper, nullptr, CLSCTX_INPROC_SERVER,
                      IID_PPV_ARGS(&helper_));
-}
-
-FileDropTarget::~FileDropTarget() {
-  if (helper_) helper_->Release();
-}
-
-void FileDropTarget::Detach() {
-  detached_ = true;
-  callbacks_ = {};
-  active_paths_.clear();
-  has_last_pt_ = false;
-  if (helper_ && helper_active_) helper_->DragLeave();
-  helper_active_ = false;
 }
 
 HRESULT STDMETHODCALLTYPE FileDropTarget::QueryInterface(REFIID riid,
@@ -53,7 +42,6 @@ ULONG STDMETHODCALLTYPE FileDropTarget::Release() {
 std::vector<std::string> FileDropTarget::ExtractFilePaths(
     IDataObject* data_object) {
   std::vector<std::string> paths;
-  if (!data_object) return paths;
   FORMATETC format = {CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
   STGMEDIUM medium{};
   if (FAILED(data_object->GetData(&format, &medium))) return paths;
@@ -85,53 +73,31 @@ DWORD FileDropTarget::ChooseEffect(DWORD allowed) {
   return DROPEFFECT_NONE;
 }
 
-std::pair<double, double> FileDropTarget::ToLogicalPoint(
-    POINTL screen_pt) const {
-  HWND target =
-      (content_hwnd_ && ::IsWindow(content_hwnd_)) ? content_hwnd_ : window_hwnd_;
+void FileDropTarget::Notify(FileDropPhase phase,
+                            POINTL screen_pt,
+                            const std::vector<std::string>& paths) const {
   POINT client{screen_pt.x, screen_pt.y};
-  double scale = 1.0;
-  if (target && ::IsWindow(target)) {
-    ::ScreenToClient(target, &client);
-    if (const UINT dpi = ::GetDpiForWindow(target); dpi > 0) {
-      scale = static_cast<double>(dpi) / 96.0;
-    }
-  }
-  return {static_cast<double>(client.x) / scale,
-          static_cast<double>(client.y) / scale};
+  ::ScreenToClient(content_hwnd_, &client);
+  const double scale = ::GetDpiForWindow(content_hwnd_) / 96.0;
+  handler_(phase, client.x / scale, client.y / scale, paths);
 }
 
 HRESULT STDMETHODCALLTYPE FileDropTarget::DragEnter(IDataObject* data_object,
                                                     DWORD,
                                                     POINTL pt,
                                                     DWORD* effect) {
-  if (!effect) return E_INVALIDARG;
-  active_paths_.clear();
-  has_last_pt_ = false;
-  helper_active_ = false;
-  if (detached_) {
-    *effect = DROPEFFECT_NONE;
-    return S_OK;
-  }
-
   active_paths_ = ExtractFilePaths(data_object);
-  const DWORD chosen =
-      active_paths_.empty() ? DROPEFFECT_NONE : ChooseEffect(*effect);
-  *effect = chosen;
-
+  *effect = active_paths_.empty() ? DROPEFFECT_NONE : ChooseEffect(*effect);
   if (helper_) {
     POINT helper_pt{pt.x, pt.y};
-    helper_active_ = SUCCEEDED(
-        helper_->DragEnter(window_hwnd_, data_object, &helper_pt, chosen));
+    helper_->DragEnter(window_hwnd_, data_object, &helper_pt, *effect);
   }
 
-  if (chosen != DROPEFFECT_NONE) {
-    const auto [x, y] = ToLogicalPoint(pt);
-    last_pt_ = pt;
-    has_last_pt_ = true;
-    if (callbacks_.on_enter) callbacks_.on_enter(x, y, active_paths_);
-  } else {
+  if (*effect == DROPEFFECT_NONE) {
     active_paths_.clear();
+  } else {
+    last_pt_ = pt;
+    Notify(FileDropPhase::kEnter, pt, active_paths_);
   }
   return S_OK;
 }
@@ -139,37 +105,24 @@ HRESULT STDMETHODCALLTYPE FileDropTarget::DragEnter(IDataObject* data_object,
 HRESULT STDMETHODCALLTYPE FileDropTarget::DragOver(DWORD,
                                                    POINTL pt,
                                                    DWORD* effect) {
-  if (!effect) return E_INVALIDARG;
-  if (detached_ || active_paths_.empty()) {
-    *effect = DROPEFFECT_NONE;
-    return S_OK;
-  }
-
-  const DWORD chosen = ChooseEffect(*effect);
-  *effect = chosen;
-  if (helper_ && helper_active_) {
+  *effect = active_paths_.empty() ? DROPEFFECT_NONE : ChooseEffect(*effect);
+  if (helper_) {
     POINT helper_pt{pt.x, pt.y};
-    helper_->DragOver(&helper_pt, chosen);
+    helper_->DragOver(&helper_pt, *effect);
   }
-  if (chosen == DROPEFFECT_NONE) return S_OK;
-
   // OLE fires DragOver repeatedly even when stationary; skip redundant points.
-  if (!has_last_pt_ || pt.x != last_pt_.x || pt.y != last_pt_.y) {
+  if (*effect != DROPEFFECT_NONE &&
+      (pt.x != last_pt_.x || pt.y != last_pt_.y)) {
     last_pt_ = pt;
-    has_last_pt_ = true;
-    const auto [x, y] = ToLogicalPoint(pt);
-    if (callbacks_.on_update) callbacks_.on_update(x, y, active_paths_);
+    Notify(FileDropPhase::kUpdate, pt, active_paths_);
   }
   return S_OK;
 }
 
 HRESULT STDMETHODCALLTYPE FileDropTarget::DragLeave() {
-  if (helper_ && helper_active_) helper_->DragLeave();
-  helper_active_ = false;
-  has_last_pt_ = false;
-  const bool had_drag = !active_paths_.empty();
+  if (helper_) helper_->DragLeave();
+  if (!active_paths_.empty()) Notify(FileDropPhase::kExit, last_pt_, {});
   active_paths_.clear();
-  if (!detached_ && had_drag && callbacks_.on_exit) callbacks_.on_exit();
   return S_OK;
 }
 
@@ -177,29 +130,15 @@ HRESULT STDMETHODCALLTYPE FileDropTarget::Drop(IDataObject* data_object,
                                                DWORD,
                                                POINTL pt,
                                                DWORD* effect) {
-  if (!effect) return E_INVALIDARG;
-  const bool was_helper_active = helper_active_;
-  helper_active_ = false;
-  has_last_pt_ = false;
   active_paths_.clear();
-  if (detached_) {
-    *effect = DROPEFFECT_NONE;
-    return S_OK;
-  }
-
-  auto paths = ExtractFilePaths(data_object);
-  const DWORD chosen = paths.empty() ? DROPEFFECT_NONE : ChooseEffect(*effect);
-  *effect = chosen;
-  if (helper_ && was_helper_active) {
+  const auto paths = ExtractFilePaths(data_object);
+  *effect = paths.empty() ? DROPEFFECT_NONE : ChooseEffect(*effect);
+  if (helper_) {
     POINT helper_pt{pt.x, pt.y};
-    helper_->Drop(data_object, &helper_pt, chosen);
+    helper_->Drop(data_object, &helper_pt, *effect);
   }
-
-  if (chosen == DROPEFFECT_NONE || paths.empty()) {
-    if (callbacks_.on_exit) callbacks_.on_exit();
-    return S_OK;
-  }
-  const auto [x, y] = ToLogicalPoint(pt);
-  if (callbacks_.on_drop) callbacks_.on_drop(x, y, paths);
+  Notify(*effect == DROPEFFECT_NONE ? FileDropPhase::kExit
+                                    : FileDropPhase::kDrop,
+         pt, paths);
   return S_OK;
 }

@@ -29,6 +29,24 @@ HICON LoadAppIcon(HINSTANCE instance, int cx_metric, int cy_metric) {
       LR_DEFAULTCOLOR));
 }
 
+bool IsSystemDarkMode() {
+  DWORD light_mode = 1;
+  DWORD size = sizeof(light_mode);
+  return ::RegGetValueW(HKEY_CURRENT_USER, kThemeRegKey, L"AppsUseLightTheme",
+                        RRF_RT_REG_DWORD, nullptr, &light_mode, &size) ==
+             ERROR_SUCCESS &&
+         light_mode == 0;
+}
+
+void ApplyDarkMode(HWND window, bool dark) {
+  const BOOL enable = dark ? TRUE : FALSE;
+  if (FAILED(::DwmSetWindowAttribute(window, kDwmwaUseImmersiveDarkMode,
+                                     &enable, sizeof(enable)))) {
+    ::DwmSetWindowAttribute(window, kDwmwaUseImmersiveDarkModeBefore20H1,
+                            &enable, sizeof(enable));
+  }
+}
+
 }  // namespace
 
 Win32Window::Win32Window() {
@@ -42,25 +60,6 @@ Win32Window::~Win32Window() {
 
 const wchar_t* Win32Window::WindowClassName() {
   return kWindowClassName;
-}
-
-bool Win32Window::IsSystemDarkMode() {
-  DWORD light_mode = 1;
-  DWORD size = sizeof(light_mode);
-  return ::RegGetValueW(HKEY_CURRENT_USER, kThemeRegKey, L"AppsUseLightTheme",
-                        RRF_RT_REG_DWORD, nullptr, &light_mode, &size) ==
-             ERROR_SUCCESS &&
-         light_mode == 0;
-}
-
-void Win32Window::ApplyDarkMode(HWND window, bool dark) {
-  if (!window) return;
-  const BOOL enable = dark ? TRUE : FALSE;
-  if (FAILED(::DwmSetWindowAttribute(window, kDwmwaUseImmersiveDarkMode,
-                                     &enable, sizeof(enable)))) {
-    ::DwmSetWindowAttribute(window, kDwmwaUseImmersiveDarkModeBefore20H1,
-                            &enable, sizeof(enable));
-  }
 }
 
 bool Win32Window::Create(const std::wstring& title,
@@ -109,7 +108,8 @@ bool Win32Window::Create(const std::wstring& title,
       this);
   if (!window) return false;
 
-  UpdateTheme(window);
+  // nativeapi owns the frame theme once Dart is running.
+  ApplyDarkMode(window, IsSystemDarkMode());
   return OnCreate();
 }
 
@@ -160,10 +160,6 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
     case WM_ACTIVATE:
       if (child_content_) ::SetFocus(child_content_);
       return 0;
-
-    case WM_DWMCOLORIZATIONCOLORCHANGED:
-      if (!appearance_overridden_) UpdateTheme(hwnd);
-      return 0;
   }
   return ::DefWindowProcW(hwnd, message, wparam, lparam);
 }
@@ -193,13 +189,4 @@ RECT Win32Window::GetClientArea() const {
   RECT frame{};
   ::GetClientRect(window_handle_, &frame);
   return frame;
-}
-
-void Win32Window::SetAppearance(bool dark) {
-  appearance_overridden_ = true;
-  ApplyDarkMode(window_handle_, dark);
-}
-
-void Win32Window::UpdateTheme(HWND window) {
-  ApplyDarkMode(window, IsSystemDarkMode());
 }

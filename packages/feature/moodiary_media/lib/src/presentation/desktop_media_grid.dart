@@ -278,11 +278,11 @@ class _TileState extends ConsumerState<_Tile> {
     return MouseRegion(
       onEnter: (_) => setState(() => hover = true),
       onExit: (_) => setState(() => hover = false),
-      child: MTooltip(
-        message: host.multi && !ready ? context.l10n.media.waitingHint : '',
-        child: Semantics(
-          selected: active,
-          label: type.visual ? item.label : null,
+      child: Semantics(
+        selected: active,
+        label: type.visual ? item.label : null,
+        child: MTooltip(
+          message: host.multi && !ready ? context.l10n.media.waitingHint : '',
           child: Listener(
             onPointerDown: (e) {
               down = e.timeStamp;

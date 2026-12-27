@@ -175,7 +175,7 @@ void main() {
       await mount(tester, brightness: Brightness.dark);
       expect(find.byType(DesktopGeneralSettingsPage), findsOneWidget);
       expect(find.text(l10n.app.appLanguage), findsOneWidget);
-      expect(find.text(l10n.desktop.windowSection), findsNothing);
+      expect(find.text(l10n.desktop.window), findsNothing);
       expect(find.text(l10n.reminder.sectionTitle), findsOneWidget);
 
       await tap(tester, l10n.app.settingsAppearance);

@@ -1,19 +1,17 @@
 #include "win_utils.h"
 
-#include <objbase.h>
-
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
 #include <limits>
+#include <utility>
 
 namespace moodiary_native {
 
 namespace {
 
 constexpr wchar_t kDispatcherClassName[] = L"MoodiaryNativeUiDispatcherWindow";
-std::mutex g_class_mutex;
-int g_dispatcher_instances = 0;
+constexpr UINT kDispatchMessage = WM_APP + 1;
 
 HINSTANCE CurrentPluginModule() {
   HMODULE module = nullptr;
@@ -124,15 +122,7 @@ std::optional<std::wstring> ReadClipboardText() {
   return std::wstring(chars, wcsnlen(chars, alloc_size / sizeof(wchar_t)));
 }
 
-ScopedComInit::ScopedComInit(DWORD coinit)
-    : hr_(CoInitializeEx(nullptr, coinit)), should_uninit_(SUCCEEDED(hr_)) {}
-
-ScopedComInit::~ScopedComInit() {
-  if (should_uninit_) CoUninitialize();
-}
-
 bool ScopedClipboard::Open(HWND owner) {
-  if (opened_) return true;
   for (int attempt = 0; attempt < 5; ++attempt) {
     if (OpenClipboard(owner)) {
       opened_ = true;
@@ -150,32 +140,16 @@ void ScopedClipboard::Close() {
   }
 }
 
-std::shared_ptr<UiThreadDispatcher> UiThreadDispatcher::Create() {
-  auto disp = std::shared_ptr<UiThreadDispatcher>(new UiThreadDispatcher());
-  auto weak = disp->weak_from_this();
-  disp->hwnd_ = CreateWindowExW(0, kDispatcherClassName, L"", 0, 0, 0, 0, 0,
-                                HWND_MESSAGE, nullptr, disp->module_, &weak);
-  return disp;
-}
-
-UiThreadDispatcher::UiThreadDispatcher() : module_(CurrentPluginModule()) {
-  std::lock_guard<std::mutex> lock(g_class_mutex);
-  if (g_dispatcher_instances++ == 0) {
-    WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = &UiThreadDispatcher::WindowProc;
-    wc.hInstance = module_;
-    wc.lpszClassName = kDispatcherClassName;
-    RegisterClassExW(&wc);
-  }
-}
-
-UiThreadDispatcher::~UiThreadDispatcher() {
-  Shutdown();
-  std::lock_guard<std::mutex> lock(g_class_mutex);
-  if (--g_dispatcher_instances == 0) {
-    UnregisterClassW(kDispatcherClassName, module_);
-  }
+UiThreadDispatcher::UiThreadDispatcher() {
+  WNDCLASSEXW wc = {};
+  wc.cbSize = sizeof(wc);
+  wc.lpfnWndProc = &UiThreadDispatcher::WindowProc;
+  wc.hInstance = CurrentPluginModule();
+  wc.lpszClassName = kDispatcherClassName;
+  RegisterClassExW(&wc);
+  hwnd_ = CreateWindowExW(0, kDispatcherClassName, L"", 0, 0, 0, 0, 0,
+                          HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+  SetWindowLongPtrW(hwnd_, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
 }
 
 void UiThreadDispatcher::Post(std::function<void()> task) {
@@ -197,7 +171,6 @@ void UiThreadDispatcher::Shutdown() {
     target = std::exchange(hwnd_, nullptr);
     dropped.swap(queue_);
   }
-  // WM_NCDESTROY deletes the GWLP_USERDATA weak_ptr holder synchronously.
   if (target) DestroyWindow(target);
 }
 
@@ -210,35 +183,20 @@ void UiThreadDispatcher::Drain() {
       task = std::move(queue_.front());
       queue_.pop_front();
     }
-    if (task) task();
+    task();
   }
 }
 
 LRESULT CALLBACK UiThreadDispatcher::WindowProc(HWND hwnd, UINT message,
                                                 WPARAM wparam, LPARAM lparam) {
-  if (message == WM_NCCREATE) {
-    auto* cs = reinterpret_cast<CREATESTRUCTW*>(lparam);
-    if (cs && cs->lpCreateParams) {
-      auto* weak =
-          reinterpret_cast<std::weak_ptr<UiThreadDispatcher>*>(cs->lpCreateParams);
-      SetWindowLongPtrW(
-          hwnd, GWLP_USERDATA,
-          reinterpret_cast<LONG_PTR>(new std::weak_ptr<UiThreadDispatcher>(*weak)));
-    }
-    return DefWindowProcW(hwnd, message, wparam, lparam);
-  }
-  auto* holder = reinterpret_cast<std::weak_ptr<UiThreadDispatcher>*>(
-      GetWindowLongPtrW(hwnd, GWLP_USERDATA));
   if (message == kDispatchMessage) {
-    // Lock across Drain() so re-entrant teardown during modal loops cannot UAF.
-    if (auto self = holder ? holder->lock() : nullptr) {
-      self->Drain();
-    }
+    // Owning the dispatcher keeps it alive when a task's modal loop tears the
+    // plugin down.
+    const auto self = reinterpret_cast<UiThreadDispatcher*>(
+                          GetWindowLongPtrW(hwnd, GWLP_USERDATA))
+                          ->shared_from_this();
+    self->Drain();
     return 0;
-  }
-  if (message == WM_NCDESTROY) {
-    SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
-    delete holder;
   }
   return DefWindowProcW(hwnd, message, wparam, lparam);
 }

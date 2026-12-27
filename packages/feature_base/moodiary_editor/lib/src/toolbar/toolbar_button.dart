@@ -39,16 +39,16 @@ class ToolbarIconButton extends StatelessWidget {
       ),
       .plain => (null, colors.text),
     };
-    return MTooltip(
-      message: tooltip,
-      excludeFromSemantics: true,
-      child: Semantics(
-        button: true,
-        selected: tone != .plain,
-        enabled: onTap != null,
-        onTap: onTap,
-        label: tooltip,
-        excludeSemantics: true,
+    return Semantics(
+      button: true,
+      selected: tone != .plain,
+      enabled: onTap != null,
+      onTap: onTap,
+      label: tooltip,
+      excludeSemantics: true,
+      child: MTooltip(
+        message: tooltip,
+        excludeFromSemantics: true,
         child: MInkWell(
           semanticButton: false,
           onTap: onTap,
@@ -143,15 +143,15 @@ class ToolbarNameChip extends StatelessWidget {
         ? panelSelectedForeground(context)
         : colors.textMuted;
     final radius = BorderRadius.circular(MuiRadius.forHeight(36));
-    return MTooltip(
-      message: tooltip,
-      excludeFromSemantics: true,
-      child: Semantics(
-        button: true,
-        label: named ? label : placeholder,
-        hint: tooltip,
-        onTap: onTap,
-        excludeSemantics: true,
+    return Semantics(
+      button: true,
+      label: named ? label : placeholder,
+      hint: tooltip,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: MTooltip(
+        message: tooltip,
+        excludeFromSemantics: true,
         child: MInkWell(
           semanticButton: false,
           onTap: onTap,

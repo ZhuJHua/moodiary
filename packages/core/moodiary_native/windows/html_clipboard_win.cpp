@@ -129,7 +129,7 @@ void HtmlClipboardWin::Read(
 
   std::optional<std::string> html;
   if (const UINT cf_html = HtmlClipboardFormat();
-      cf_html != 0 && IsClipboardFormatAvailable(cf_html)) {
+      IsClipboardFormatAvailable(cf_html)) {
     if (HGLOBAL handle = GetClipboardData(cf_html)) {
       const size_t alloc_size = GlobalSize(handle);
       ScopedGlobalLock lock(handle);

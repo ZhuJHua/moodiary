@@ -80,114 +80,108 @@ class _MTooltipState extends State<MTooltip> {
         }
         setState(() => _focused = focused);
       },
-      child: Semantics(
-        container: true,
-        child: RawTooltip(
-          key: _tooltip,
-          semanticsTooltip: widget.excludeFromSemantics ? null : widget.message,
-          hoverDelay: const Duration(milliseconds: 500),
-          ignorePointer: true,
-          positionDelegate: (position) {
-            final preferred = positionDependentBox(
-              size: position.overlaySize,
-              childSize: position.tooltipSize,
-              target: position.target,
-              preferBelow: true,
-              verticalOffset: 24,
-            );
-            final bottomLimit =
-                position.overlaySize.height - position.tooltipSize.height;
-            if (widget.beside) {
-              final reach = position.targetSize.width / 2 + 8;
-              final end = position.target.dx + reach;
-              final start =
-                  position.target.dx - reach - position.tooltipSize.width;
-              final fitsEnd =
-                  end + position.tooltipSize.width <=
-                  position.overlaySize.width;
-              if (rtl ? start >= 0 : fitsEnd) {
-                return Offset(
-                  rtl ? start : end,
-                  (position.target.dy - position.tooltipSize.height / 2)
-                      .clamp(0.0, bottomLimit)
-                      .toDouble(),
-                );
-              }
+      child: RawTooltip(
+        key: _tooltip,
+        semanticsTooltip: widget.excludeFromSemantics ? null : widget.message,
+        hoverDelay: const Duration(milliseconds: 500),
+        ignorePointer: true,
+        positionDelegate: (position) {
+          final preferred = positionDependentBox(
+            size: position.overlaySize,
+            childSize: position.tooltipSize,
+            target: position.target,
+            preferBelow: true,
+            verticalOffset: 24,
+          );
+          final bottomLimit =
+              position.overlaySize.height - position.tooltipSize.height;
+          if (widget.beside) {
+            final reach = position.targetSize.width / 2 + 8;
+            final end = position.target.dx + reach;
+            final start =
+                position.target.dx - reach - position.tooltipSize.width;
+            final fitsEnd =
+                end + position.tooltipSize.width <= position.overlaySize.width;
+            if (rtl ? start >= 0 : fitsEnd) {
+              return Offset(
+                rtl ? start : end,
+                (position.target.dy - position.tooltipSize.height / 2)
+                    .clamp(0.0, bottomLimit)
+                    .toDouble(),
+              );
             }
-            return Offset(
-              preferred.dx,
-              preferred.dy.clamp(0.0, bottomLimit).toDouble(),
-            );
-          },
-          tooltipBuilder: (context, animation) {
-            final double minHeight = pointerDensity ? 24 : 32;
-            return _TooltipLifetime(
-              onHidden: () {
-                if (liveMouse) {
-                  _lastHidden[overlay] = (owner: _owner, at: clock.now());
-                }
-              },
-              child: ExcludeSemantics(
-                child: FadeTransition(
-                  opacity: animation,
-                  child: Container(
-                    constraints: BoxConstraints(
-                      minHeight: minHeight,
-                      maxWidth: _maxWidth,
+          }
+          return Offset(
+            preferred.dx,
+            preferred.dy.clamp(0.0, bottomLimit).toDouble(),
+          );
+        },
+        tooltipBuilder: (context, animation) {
+          final double minHeight = pointerDensity ? 24 : 32;
+          return _TooltipLifetime(
+            onHidden: () {
+              if (liveMouse) {
+                _lastHidden[overlay] = (owner: _owner, at: clock.now());
+              }
+            },
+            child: ExcludeSemantics(
+              child: FadeTransition(
+                opacity: animation,
+                child: Container(
+                  constraints: BoxConstraints(
+                    minHeight: minHeight,
+                    maxWidth: _maxWidth,
+                  ),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: pointerDensity ? 8 : 16,
+                    vertical: 4,
+                  ),
+                  decoration: MuiShape.decoration(
+                    color: theme.colors.inverse,
+                    borderRadius: BorderRadius.circular(
+                      MuiRadius.forHeight(minHeight),
                     ),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: pointerDensity ? 8 : 16,
-                      vertical: 4,
-                    ),
-                    decoration: MuiShape.decoration(
-                      color: theme.colors.inverse,
-                      borderRadius: BorderRadius.circular(
-                        MuiRadius.forHeight(minHeight),
-                      ),
-                      shadows: pointerDensity ? theme.elevations.high : null,
-                    ),
-                    child: Align(
-                      widthFactor: 1,
-                      heightFactor: 1,
-                      child: Text.rich(
-                        TextSpan(
-                          text: widget.message,
-                          children: [
-                            if (label != null)
-                              TextSpan(
-                                text: '  $label',
-                                style: theme.typography.bodySmall.withColor(
-                                  theme.colors.onInverse.withValues(
-                                    alpha: 0.72,
-                                  ),
-                                ),
+                    shadows: pointerDensity ? theme.elevations.high : null,
+                  ),
+                  child: Align(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text.rich(
+                      TextSpan(
+                        text: widget.message,
+                        children: [
+                          if (label != null)
+                            TextSpan(
+                              text: '  $label',
+                              style: theme.typography.bodySmall.withColor(
+                                theme.colors.onInverse.withValues(alpha: 0.72),
                               ),
-                          ],
-                        ),
-                        style: theme.typography.bodySmall
-                            .withColor(theme.colors.onInverse)
-                            .copyWith(
-                              fontSize: pointerDensity ? 12 : null,
-                              height: pointerDensity ? 16 / 12 : null,
                             ),
+                        ],
                       ),
+                      style: theme.typography.bodySmall
+                          .withColor(theme.colors.onInverse)
+                          .copyWith(
+                            fontSize: pointerDensity ? 12 : null,
+                            height: pointerDensity ? 16 / 12 : null,
+                          ),
                     ),
                   ),
                 ),
               ),
-            );
+            ),
+          );
+        },
+        child: MouseRegion(
+          onEnter: (_) {
+            final hidden = _lastHidden[overlay];
+            if (hidden != null &&
+                hidden.owner != _owner &&
+                clock.now().difference(hidden.at) <= _relayWindow) {
+              _tooltip.currentState?.ensureTooltipVisible();
+            }
           },
-          child: MouseRegion(
-            onEnter: (_) {
-              final hidden = _lastHidden[overlay];
-              if (hidden != null &&
-                  hidden.owner != _owner &&
-                  clock.now().difference(hidden.at) <= _relayWindow) {
-                _tooltip.currentState?.ensureTooltipVisible();
-              }
-            },
-            child: widget.child,
-          ),
+          child: widget.child,
         ),
       ),
     );

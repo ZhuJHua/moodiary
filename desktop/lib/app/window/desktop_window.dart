@@ -6,12 +6,12 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart' show ServicesBinding;
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
-import 'package:moodiary_desktop/app/window/tray_menu.g.dart';
 import 'package:moodiary_desktop/app/window/window_bounds.dart';
 import 'package:moodiary_desktop/app/window/window_events.g.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
+import 'package:nativeapi/nativeapi.dart' as na;
 import 'package:window_manager/window_manager.dart';
 
 final desktopWindow = DesktopWindow();
@@ -43,32 +43,11 @@ Future<void> presentDesktopWindow({
 }
 
 enum DesktopCloseBehavior {
-  quit('quit'),
-  tray('tray');
-
-  const DesktopCloseBehavior(this.value);
-  final String value;
+  quit,
+  tray;
 
   static DesktopCloseBehavior fromValue(String? raw) =>
-      raw == tray.value ? tray : quit;
-}
-
-TrayMenuPalette trayMenuPaletteFromTheme(MuiThemeData theme) {
-  final colors = theme.colors;
-  return TrayMenuPalette(
-    raised: colors.raised.toARGB32(),
-    border: colors.border.toARGB32(),
-    divider: colors.divider.toARGB32(),
-    fillHover: colors.fillHover.toARGB32(),
-    fillPressed: colors.fillPressed.toARGB32(),
-    text: colors.text.toARGB32(),
-    textMuted: colors.textMuted.toARGB32(),
-    disabledText: theme.disabledForeground.toARGB32(),
-    dangerSubtle: colors.danger.subtle.toARGB32(),
-    dangerSubtlePressed: colors.danger.subtlePressed.toARGB32(),
-    dangerText: colors.danger.text.toARGB32(),
-    dark: theme.isDark,
-  );
+      raw == tray.name ? tray : quit;
 }
 
 class DesktopWindow implements WindowEvents {
@@ -116,31 +95,16 @@ class DesktopWindow implements WindowEvents {
   void toggleFullScreen() => setFullScreen(!fullScreen);
   final maximized = ValueNotifier(false);
   final locked = ValueNotifier(false);
-  TrayMenuPalette? _trayPalette;
-  TrayMenuPalette? get trayPalette => _trayPalette;
-  bool? _lastDark;
-  Color? _lastBackground;
   bool canDeliver() => !locked.value;
   final lockFromSleep = ValueNotifier(false);
   Future<bool> Function()? onFlush;
   Future<void> Function()? onShutdown;
-  final _shutdownHooks = <FutureOr<void> Function()>[];
+  VoidCallback? onDisposeTray;
   Future<void>? _shutdown;
   Future<void> _runShutdown() => _shutdown ??= _shutdownOnce();
 
-  VoidCallback addShutdownHook(FutureOr<void> Function() hook) {
-    _shutdownHooks.add(hook);
-    return () => _shutdownHooks.remove(hook);
-  }
-
   Future<void> _shutdownOnce() async {
-    for (final hook in _shutdownHooks.toList()) {
-      try {
-        await Future<void>.sync(hook);
-      } catch (e, s) {
-        logger.e('Desktop shutdown hook failed', error: e, stackTrace: s);
-      }
-    }
+    onDisposeTray?.call();
     try {
       await onShutdown?.call().timeout(const Duration(seconds: 6));
     } catch (e, s) {
@@ -180,7 +144,10 @@ class DesktopWindow implements WindowEvents {
     window.addListener(_onWindowEvent);
     maximized.value = window.isMaximized;
     isFullScreen.value = window.isFullScreen;
-    syncWindowAppearance(theme);
+    syncWindowAppearance(
+      brightness: theme.brightness,
+      backgroundColor: theme.colors.background,
+    );
     AppLifecycleListener(
       onExitRequested: () async {
         try {
@@ -204,29 +171,25 @@ class DesktopWindow implements WindowEvents {
         isFullScreen.value = true;
       case WindowExitedFullScreenEvent():
         isFullScreen.value = false;
-        maximized.value = _window?.isMaximized ?? false;
         _scheduleSaveBounds();
-      case WindowMaximizedEvent():
-        maximized.value = true;
-        _scheduleSaveBounds();
-      case WindowRestoredEvent():
-        maximized.value = _window?.isMaximized ?? false;
-        _scheduleSaveBounds();
-      case WindowMovedEvent() || WindowResizedEvent():
+      case WindowMovedEvent() ||
+          WindowResizedEvent() ||
+          WindowMaximizedEvent() ||
+          WindowRestoredEvent():
         _scheduleSaveBounds();
       default:
         break;
     }
   }
 
-  Future<void> restoreBounds() async {
+  void restoreBounds() {
     final main = _window!;
-    final areas = (await WindowHost().workAreas())
-        .map(
-          (area) => Rect.fromLTWH(area.left, area.top, area.width, area.height),
-        )
-        .where((area) => !area.isEmpty && area.isFinite)
-        .toList();
+    final areas = <Rect>[];
+    for (final display in na.DisplayManager.instance.getAll()) {
+      final area = display.workArea.toRect();
+      if (area.isEmpty || !area.isFinite) continue;
+      areas.insert(display.isPrimary ? 0 : areas.length, area);
+    }
     Rect? saved;
     if (KVStore.isInstalled) {
       saved = switch ((
@@ -281,19 +244,15 @@ class DesktopWindow implements WindowEvents {
     maximized.value = main.isMaximized;
   });
 
-  void syncWindowAppearance(MuiThemeData theme) {
-    _trayPalette = trayMenuPaletteFromTheme(theme);
-    final window = _window;
-    if (window == null) return;
-    if (_lastDark != theme.isDark) {
-      _lastDark = theme.isDark;
-      unawaited(WindowHost().setAppearance(theme.isDark));
-    }
-    final background = theme.colors.background;
-    if (_lastBackground != background) {
-      _lastBackground = background;
-      window.backgroundColor = background.toNative();
-    }
+  void syncWindowAppearance({
+    required Brightness brightness,
+    required Color backgroundColor,
+  }) {
+    if (_window == null) return;
+    na.Application.instance.setBrightness(
+      brightness == Brightness.dark ? .dark : .light,
+    );
+    _window!.backgroundColor = backgroundColor.toNative();
   }
 
   void setLocked(bool value, {bool fromSleep = false}) {

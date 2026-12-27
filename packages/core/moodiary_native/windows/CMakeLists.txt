@@ -7,57 +7,9 @@ cmake_policy(VERSION 3.14...3.25)
 
 set(PLUGIN_NAME "moodiary_native_plugin")
 
-# Locate the Windows SDK built-in C++/WinRT headers (no NuGet required).
-set(_sdk_ver "${CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION}")
-if(NOT _sdk_ver AND DEFINED ENV{WindowsSDKVersion})
-  string(REGEX REPLACE "[/\\\\]+$" "" _sdk_ver "$ENV{WindowsSDKVersion}")
-endif()
-
-get_filename_component(_reg_kits_root
-  "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots;KitsRoot10]"
-  ABSOLUTE)
-set(_sdk_roots)
-foreach(_candidate
-    "$ENV{WindowsSdkDir}"
-    "${_reg_kits_root}"
-    "$ENV{ProgramFiles\(x86\)}/Windows Kits/10"
-    "C:/Program Files (x86)/Windows Kits/10")
-  string(REGEX REPLACE "[/\\\\]+$" "" _candidate "${_candidate}")
-  if(_candidate AND IS_DIRECTORY "${_candidate}")
-    list(APPEND _sdk_roots "${_candidate}")
-  endif()
-endforeach()
-list(REMOVE_DUPLICATES _sdk_roots)
-
-set(_cppwinrt_candidates)
-if(_sdk_ver)
-  foreach(_root IN LISTS _sdk_roots)
-    list(APPEND _cppwinrt_candidates "${_root}/Include/${_sdk_ver}")
-  endforeach()
-endif()
-foreach(_root IN LISTS _sdk_roots)
-  file(GLOB _ver_dirs LIST_DIRECTORIES TRUE "${_root}/Include/10.*")
-  if(_ver_dirs)
-    list(SORT _ver_dirs)
-    list(REVERSE _ver_dirs)
-    list(APPEND _cppwinrt_candidates ${_ver_dirs})
-  endif()
-endforeach()
-
-set(_cppwinrt_dir "")
-foreach(_cand IN LISTS _cppwinrt_candidates)
-  if(EXISTS "${_cand}/cppwinrt/winrt/base.h")
-    set(_cppwinrt_dir "${_cand}/cppwinrt")
-    break()
-  endif()
-endforeach()
-if(NOT _cppwinrt_dir)
-  message(FATAL_ERROR
-    "Windows SDK C++/WinRT headers (cppwinrt/winrt/base.h) not found.")
-endif()
-
 add_library(${PLUGIN_NAME} SHARED
   "include/moodiary_native/moodiary_native_plugin_c_api.h"
+  "include/moodiary_native/reminder_tap.h"
   "moodiary_native_plugin_c_api.cpp"
   "moodiary_native_plugin.cpp"
   "moodiary_native_plugin.h"
@@ -111,7 +63,6 @@ target_compile_options(${PLUGIN_NAME} PRIVATE /bigobj)
 
 target_include_directories(${PLUGIN_NAME} INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_include_directories(${PLUGIN_NAME} SYSTEM PRIVATE "${_cppwinrt_dir}")
 
 target_link_libraries(${PLUGIN_NAME} PRIVATE
   flutter

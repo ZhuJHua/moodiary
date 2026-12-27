@@ -23,7 +23,7 @@ void MoodiaryNativePlugin::RegisterWithRegistrar(
 
 MoodiaryNativePlugin::MoodiaryNativePlugin(
     flutter::PluginRegistrarWindows* registrar)
-    : dispatcher_(UiThreadDispatcher::Create()),
+    : dispatcher_(std::make_shared<UiThreadDispatcher>()),
       file_staging_(std::make_unique<FileStagingWin>(registrar, dispatcher_)),
       html_clipboard_(std::make_unique<HtmlClipboardWin>(registrar)),
       image_transfer_(
@@ -47,16 +47,7 @@ MoodiaryNativePlugin::MoodiaryNativePlugin(
 MoodiaryNativePlugin::~MoodiaryNativePlugin() {
   // Flutter detaches the messenger before destroying plugins; do not unregister
   // channels here or FlutterDesktopMessengerSetCallback will dereference null.
-  reminder_notifications_.reset();
-  notification_permission_.reset();
-  location_.reset();
-  image_transfer_.reset();
-  html_clipboard_.reset();
-  file_staging_.reset();
-  // Destroy the dispatcher HWND on the UI thread after handlers release it.
-  if (dispatcher_) {
-    dispatcher_->Shutdown();
-  }
+  dispatcher_->Shutdown();
 }
 
 }  // namespace moodiary_native

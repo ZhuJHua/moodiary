@@ -59,47 +59,6 @@ template<class T> class ErrorOr {
 
 
 
-// Generated class from Pigeon that represents data sent in messages.
-class WindowWorkArea {
- public:
-  // Constructs an object setting all fields.
-  explicit WindowWorkArea(
-    double left,
-    double top,
-    double width,
-    double height);
-
-  double left() const;
-  void set_left(double value_arg);
-
-  double top() const;
-  void set_top(double value_arg);
-
-  double width() const;
-  void set_width(double value_arg);
-
-  double height() const;
-  void set_height(double value_arg);
-
-  bool operator==(const WindowWorkArea& other) const;
-  bool operator!=(const WindowWorkArea& other) const;
-  /// Returns a hash code value for the object. This method is supported for the benefit of hash tables.
-  size_t Hash() const;
-  /// Stream output operator for formatted string representation.
-  friend std::ostream& operator<<(std::ostream& os, const WindowWorkArea& obj);
- private:
-  static WindowWorkArea FromEncodableList(const ::flutter::EncodableList& list);
-  ::flutter::EncodableList ToEncodableList() const;
-  friend class WindowEvents;
-  friend class WindowHost;
-  friend class PigeonInternalCodecSerializer;
-  double left_;
-  double top_;
-  double width_;
-  double height_;
-};
-
-
 class PigeonInternalCodecSerializer : public ::flutter::StandardCodecSerializer {
  public:
   PigeonInternalCodecSerializer();
@@ -164,8 +123,6 @@ class WindowHost {
   WindowHost& operator=(const WindowHost&) = delete;
   virtual ~WindowHost() {}
   virtual ErrorOr<int64_t> Handle() = 0;
-  virtual ErrorOr<::flutter::EncodableList> WorkAreas() = 0;
-  virtual std::optional<FlutterError> SetAppearance(bool dark) = 0;
   virtual std::optional<FlutterError> ExitAnswered() = 0;
 
   // The codec used by WindowHost.

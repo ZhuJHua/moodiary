@@ -19,15 +19,14 @@ typedef _Entry = ({List<String> packages, String text});
 /// [rustDirs] and [packages] are what this app ships beyond the shared ones.
 Future<void> buildLicenseManifest(
   List<String> args, {
-  List<String> rustDirs = const [],
-  List<String> Function(BuildInput input)? rustDirsFor,
+  List<String> Function(BuildInput input)? rustDirs,
   List<String> packages = const [],
 }) => build(args, (input, output) async {
   // Flutter tests and native desktop builds share the host target.
   if (input.userDefines['licenses'] == false) return;
   final repoRoot = input.packageRoot.resolve('../');
   final crates = [
-    for (final dir in [..._rustDirs, ...rustDirs, ...?rustDirsFor?.call(input)])
+    for (final dir in [..._rustDirs, ...?rustDirs?.call(input)])
       repoRoot.resolve('$dir/'),
   ];
   final externalManifests = _externalLicenseManifests(repoRoot, [

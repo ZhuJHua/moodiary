@@ -1,15 +1,12 @@
 #include "file_staging_win.h"
 
-#include <objbase.h>
 #include <shobjidl.h>
 
 #include <algorithm>
-#include <cstdio>
 #include <cwctype>
 #include <filesystem>
-#include <limits>
+#include <iterator>
 #include <system_error>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -29,17 +26,7 @@ bool IsSimpleExtension(std::wstring_view ext) {
          });
 }
 
-std::wstring FormatGuidHex(const GUID& g) {
-  wchar_t buf[33];
-  std::swprintf(buf, std::size(buf),
-                L"%08lx%04x%04x%02x%02x%02x%02x%02x%02x%02x%02x",
-                static_cast<unsigned long>(g.Data1), g.Data2, g.Data3,
-                g.Data4[0], g.Data4[1], g.Data4[2], g.Data4[3], g.Data4[4],
-                g.Data4[5], g.Data4[6], g.Data4[7]);
-  return buf;
-}
-
-// Caller must be on an initialized STA thread.
+// The runner initializes the UI thread as an OLE STA.
 ErrorOr<std::optional<std::string>> RunFileSaveDialog(
     HWND owner, const std::string& suggested_name) {
   auto fail = [](HRESULT hr) {
@@ -49,7 +36,7 @@ ErrorOr<std::optional<std::string>> RunFileSaveDialog(
   ComPtr<IFileSaveDialog> dialog;
   HRESULT hr = CoCreateInstance(CLSID_FileSaveDialog, nullptr,
                                 CLSCTX_INPROC_SERVER,
-                                IID_PPV_ARGS(dialog.Put()));
+                                IID_PPV_ARGS(&dialog));
   if (FAILED(hr)) return fail(hr);
 
   DWORD options = 0;
@@ -58,11 +45,8 @@ ErrorOr<std::optional<std::string>> RunFileSaveDialog(
                        FOS_FORCEFILESYSTEM | FOS_NOREADONLYRETURN);
   }
 
-  std::filesystem::path name_path(Utf8ToWide(suggested_name));
-  std::wstring file_name = name_path.filename().wstring();
-  if (file_name.empty()) file_name = L"file";
-
-  std::wstring ext = name_path.extension().wstring();
+  const std::wstring file_name = Utf8ToWide(suggested_name);
+  const std::wstring ext = std::filesystem::path(file_name).extension();
   std::wstring ext_no_dot =
       (!ext.empty() && ext.front() == L'.') ? ext.substr(1) : std::wstring();
 
@@ -80,23 +64,22 @@ ErrorOr<std::optional<std::string>> RunFileSaveDialog(
   filters.push_back({L"All Files (*.*)", L"*.*"});
 
   dialog->SetFileTypes(static_cast<UINT>(filters.size()), filters.data());
-  dialog->SetFileTypeIndex(1);
   if (simple_ext) dialog->SetDefaultExtension(ext_no_dot.c_str());
   dialog->SetFileName(file_name.c_str());
 
-  hr = dialog->Show((owner && IsWindow(owner)) ? owner : nullptr);
+  hr = dialog->Show(owner);
   if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
     return std::optional<std::string>(std::nullopt);
   }
   if (FAILED(hr)) return fail(hr);
 
   ComPtr<IShellItem> item;
-  hr = dialog->GetResult(item.Put());
-  if (FAILED(hr) || !item) return fail(hr);
+  hr = dialog->GetResult(&item);
+  if (FAILED(hr)) return fail(hr);
 
   PWSTR raw_path = nullptr;
   hr = item->GetDisplayName(SIGDN_FILESYSPATH, &raw_path);
-  if (FAILED(hr) || !raw_path) return fail(hr);
+  if (FAILED(hr)) return fail(hr);
   std::string utf8_path = WideToUtf8(raw_path);
   CoTaskMemFree(raw_path);
   return std::optional<std::string>(std::move(utf8_path));
@@ -123,47 +106,28 @@ ErrorOr<int64_t> FileStagingWin::PrepareDownloadDirectory(
   std::filesystem::create_directories(wide_path, ec);
   if (ec) return FlutterError("io_error", ec.message());
 
-  ULARGE_INTEGER free_bytes = {};
-  if (!GetDiskFreeSpaceExW(wide_path.c_str(), &free_bytes, nullptr, nullptr)) {
-    return FlutterError("io_error", FormatWin32Error(GetLastError()));
-  }
-  constexpr ULONGLONG kMaxInt64 =
-      static_cast<ULONGLONG>((std::numeric_limits<int64_t>::max)());
-  return static_cast<int64_t>((std::min)(free_bytes.QuadPart, kMaxInt64));
+  const auto space = std::filesystem::space(wide_path, ec);
+  if (ec) return FlutterError("io_error", ec.message());
+  return static_cast<int64_t>(space.available);
 }
 
 ErrorOr<std::string> FileStagingWin::ReplacementDirectory(
     const std::string& destination) {
-  std::wstring wide_dest = Utf8ToWide(destination);
-  if (wide_dest.empty()) {
-    return FlutterError("invalid_argument", "Destination path is empty.");
+  GUID guid = {};
+  wchar_t guid_text[39];
+  if (HRESULT hr = CoCreateGuid(&guid); FAILED(hr)) {
+    return FlutterError("io_error", FormatHResult(hr));
   }
-
+  StringFromGUID2(guid, guid_text, static_cast<int>(std::size(guid_text)));
+  // The save panel only returns paths in existing directories.
+  const std::filesystem::path directory =
+      std::filesystem::path(Utf8ToWide(destination)).parent_path() /
+      (std::wstring(L".moodiary-stage-") + guid_text);
   std::error_code ec;
-  std::filesystem::path parent = std::filesystem::path(wide_dest).parent_path();
-  if (parent.empty()) {
-    parent = std::filesystem::current_path(ec);
-  } else {
-    std::filesystem::create_directories(parent, ec);
+  if (!std::filesystem::create_directory(directory, ec)) {
+    return FlutterError("io_error", ec.message());
   }
-  if (ec) return FlutterError("io_error", ec.message());
-
-  for (int attempt = 0; attempt < 32; ++attempt) {
-    GUID guid = {};
-    if (HRESULT hr = CoCreateGuid(&guid); FAILED(hr)) {
-      return FlutterError("io_error", FormatHResult(hr));
-    }
-    std::filesystem::path candidate =
-        parent / (L".moodiary-stage-" + FormatGuidHex(guid));
-    if (CreateDirectoryW(candidate.c_str(), nullptr)) {
-      return WideToUtf8(candidate.wstring());
-    }
-    if (const DWORD err = GetLastError(); err != ERROR_ALREADY_EXISTS) {
-      return FlutterError("io_error", FormatWin32Error(err));
-    }
-  }
-  return FlutterError("io_error",
-                      "Unable to create a unique staging directory.");
+  return WideToUtf8(directory.wstring());
 }
 
 ErrorOr<std::optional<std::string>> FileStagingWin::PublishExport(
@@ -187,37 +151,11 @@ ErrorOr<std::optional<std::string>> FileStagingWin::PublishExport(
 void FileStagingWin::ShowSavePanel(
     const std::string& suggested_name,
     std::function<void(ErrorOr<std::optional<std::string>> reply)> result) {
-  std::weak_ptr<UiThreadDispatcher> weak_disp = dispatcher_;
-  std::weak_ptr<flutter::PluginRegistrarWindows*> weak_reg = registrar_;
-
   // Defer past Pigeon dispatch before entering a modal Win32 message loop.
-  dispatcher_->Post([reg = registrar_, weak_disp, weak_reg, suggested_name,
-                     result = std::move(result)]() mutable {
+  dispatcher_->Post([reg = registrar_, suggested_name,
+                     result = std::move(result)] {
     if (!*reg) return;
-    HWND owner = GetRootWindow(*reg);
-    ScopedComInit com(COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    if (com.changed_mode()) {
-      // Host UI thread is MTA; IFileSaveDialog requires STA.
-      std::thread([owner, suggested_name, weak_disp, weak_reg,
-                   result = std::move(result)]() mutable {
-        ScopedComInit sta(COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-        ErrorOr<std::optional<std::string>> reply =
-            sta.ok() ? RunFileSaveDialog(owner, suggested_name)
-                     : ErrorOr<std::optional<std::string>>(FlutterError(
-                           "com_init_failed", FormatHResult(sta.hr())));
-        PostToUi(weak_disp, weak_reg,
-                 [result = std::move(result), reply = std::move(reply)](
-                     flutter::PluginRegistrarWindows* r) mutable {
-                   if (r) result(std::move(reply));
-                 });
-      }).detach();
-      return;
-    }
-    if (!com.ok()) {
-      result(FlutterError("com_init_failed", FormatHResult(com.hr())));
-      return;
-    }
-    auto reply = RunFileSaveDialog(owner, suggested_name);
+    auto reply = RunFileSaveDialog(GetRootWindow(*reg), suggested_name);
     if (*reg) result(std::move(reply));
   });
 }

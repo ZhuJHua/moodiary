@@ -111,7 +111,6 @@ class _WindowFrameState extends State<WindowFrame>
               valueListenable: desktopWindow.isFullScreen,
               builder: (context, fullScreen, _) {
                 final showCaptionButtons = isWindows && !fullScreen;
-                final leftInset = isMac ? 80.0 : 0.0;
                 final rightInset = showCaptionButtons
                     ? _WindowsCaptionButtons.width
                     : 0.0;
@@ -133,7 +132,7 @@ class _WindowFrameState extends State<WindowFrame>
                         : ((expansion - 0.22) / 0.78).clamp(0.0, 1.0);
                     const toggleWidth = 28.0;
                     const windowsLeadingStart = 12.0;
-                    final hasMenu = !isMac && widget.leadingMenu != null;
+                    final hasMenu = widget.leadingMenu != null;
                     final collapsedToggleStart = isMac
                         ? 76.0
                         : hasMenu
@@ -170,8 +169,6 @@ class _WindowFrameState extends State<WindowFrame>
                       children: [
                         MWindowBar(
                           height: WindowFrame.barHeight,
-                          leftInset: leftInset,
-                          rightInset: rightInset,
                           leadingRegion: effectiveRegion,
                           onDragStart: (_) => desktopWindow.startDragging(),
                           onDoubleTap: desktopWindow.toggleZoom,
@@ -320,7 +317,6 @@ class ViewerWindowBar extends StatelessWidget {
         valueListenable: desktopWindow.isFullScreen,
         builder: (context, fullScreen, _) {
           final showCaptionButtons = isWindows && !fullScreen;
-          final leftInset = isMac ? 80.0 : 0.0;
           final rightInset = showCaptionButtons
               ? _WindowsCaptionButtons.width
               : 0.0;
@@ -329,8 +325,6 @@ class ViewerWindowBar extends StatelessWidget {
             children: [
               MWindowBar(
                 height: 56,
-                leftInset: leftInset,
-                rightInset: rightInset,
                 onDragStart: (_) => desktopWindow.startDragging(),
                 onDoubleTap: desktopWindow.toggleZoom,
               ),

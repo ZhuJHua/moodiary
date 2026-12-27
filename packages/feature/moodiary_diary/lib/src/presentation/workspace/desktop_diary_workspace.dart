@@ -1225,11 +1225,7 @@ class _DesktopDiaryPanesState extends ConsumerState<DesktopDiaryPanes> {
             value: 'delete',
             label: context.l10n.diary.recycleDiary,
             icon: LucideIcons.trash2,
-            shortcut: SingleActivator(
-              platform == TargetPlatform.windows
-                  ? LogicalKeyboardKey.delete
-                  : LogicalKeyboardKey.backspace,
-            ),
+            shortcut: MKeys.delete(platform: platform),
             isDestructive: true,
             onSelected: () => _delete(row.id),
           ),

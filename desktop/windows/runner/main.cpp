@@ -3,9 +3,10 @@
 #include <windows.h>
 #include <ole2.h>
 
-#include <utility>
+#include <cwchar>
 
 #include "flutter_window.h"
+#include "moodiary_native/reminder_tap.h"
 #include "utils.h"
 
 namespace {
@@ -20,22 +21,15 @@ struct ScopedOleInit {
   }
 };
 
-struct ScopedHandle {
-  HANDLE handle = nullptr;
-  ~ScopedHandle() {
-    if (handle) ::CloseHandle(handle);
-  }
-};
-
-void RevealExistingInstance() {
+void RevealExistingInstance(bool reminder_tap) {
   HWND existing = ::FindWindowW(Win32Window::WindowClassName(), nullptr);
   if (!existing) return;
   DWORD pid = 0;
   ::GetWindowThreadProcessId(existing, &pid);
-  if (pid != 0) ::AllowSetForegroundWindow(pid);
-  if (const UINT msg = ::RegisterWindowMessageW(kMoodiaryRevealWindowMessage)) {
-    ::PostMessageW(existing, msg, 0, 0);
-  }
+  ::AllowSetForegroundWindow(pid);
+  ::PostMessageW(
+      existing, ::RegisterWindowMessageW(moodiary_native::kRevealWindowMessage),
+      reminder_tap ? 1 : 0, 0);
 }
 
 }  // namespace
@@ -51,12 +45,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance,
   // OLE STA is required for RegisterDragDrop and platform plugins.
   ScopedOleInit ole_init;
 
-  HANDLE raw_mutex = ::CreateMutexW(nullptr, FALSE, kSingleInstanceMutexName);
-  const DWORD mutex_error = ::GetLastError();
-  ScopedHandle single_instance_mutex{raw_mutex};
-  if ((raw_mutex == nullptr && mutex_error == ERROR_ACCESS_DENIED) ||
-      (raw_mutex != nullptr && mutex_error == ERROR_ALREADY_EXISTS)) {
-    RevealExistingInstance();
+  // Held until the process exits.
+  ::CreateMutexW(nullptr, FALSE, kSingleInstanceMutexName);
+  if (const DWORD error = ::GetLastError();
+      error == ERROR_ALREADY_EXISTS || error == ERROR_ACCESS_DENIED) {
+    RevealExistingInstance(::wcsstr(command_line,
+                                    moodiary_native::kReminderTapProtocol) !=
+                           nullptr);
     return EXIT_SUCCESS;
   }
 

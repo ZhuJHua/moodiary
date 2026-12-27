@@ -2189,9 +2189,6 @@ class Translations$desktop$zh {
 	/// zh: '窗口'
 	String get window => '窗口';
 
-	/// zh: '窗口'
-	String get windowSection => '窗口';
-
 	/// zh: '关闭主窗口时'
 	String get closeBehaviorTitle => '关闭主窗口时';
 
@@ -2212,9 +2209,6 @@ class Translations$desktop$zh {
 
 	/// zh: '锁定应用'
 	String get trayLockApp => '锁定应用';
-
-	/// zh: '设置…'
-	String get traySettings => '设置…';
 
 	/// zh: '退出 Moodiary'
 	String get trayQuit => '退出 Moodiary';

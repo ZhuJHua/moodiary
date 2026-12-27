@@ -41,7 +41,6 @@ import 'package:window_manager/window_manager.dart'
 
 class _WorkspaceTrayBackend implements DesktopTrayBackend {
   int mounts = 0;
-  int updates = 0;
   int disposes = 0;
   bool active = false;
   List<DesktopTrayEntry> entries = const [];
@@ -64,7 +63,6 @@ class _WorkspaceTrayBackend implements DesktopTrayBackend {
     required String tooltip,
     required List<DesktopTrayEntry> entries,
   }) {
-    updates++;
     this.entries = entries;
   }
 
@@ -4735,7 +4733,6 @@ void main() {
 
       await openMenu();
       for (final label in [
-        l10n.app.homePageAddDiaryButton,
         l10n.media.typeFile,
         l10n.desktop.viewMenu,
         l10n.desktop.help,
@@ -4920,55 +4917,53 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
-  testWidgets(
-    'Windows workspace drives Mode 1 system tray lifecycle and menu state',
-    (tester) async {
-      final tray = _WorkspaceTrayBackend();
-      Iterable<(DesktopTrayAction, bool)> states() => tray.entries
-          .whereType<DesktopTrayItem>()
-          .map((e) => (e.action, e.enabled));
+  testWidgets('Windows workspace drives system tray lifecycle and menu state', (
+    tester,
+  ) async {
+    final tray = _WorkspaceTrayBackend();
+    Iterable<(DesktopTrayAction, bool)> states() => tray.entries
+        .whereType<DesktopTrayItem>()
+        .map((e) => (e.action, e.enabled));
 
-      await mountWorkspace(tester, configured: true, trayBackend: tray);
-      expect(tray.mounts, 0);
-      expect(tray.active, isFalse);
+    await mountWorkspace(tester, configured: true, trayBackend: tray);
+    expect(tray.mounts, 0);
+    expect(tray.active, isFalse);
 
-      MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.tray.value);
-      await tester.pumpAndSettle();
-      expect(tray.mounts, 1);
-      expect(tray.active, isTrue);
-      expect(
-        states(),
-        containsAll([
-          (DesktopTrayAction.showWindow, true),
-          (DesktopTrayAction.newDiary, true),
-          (DesktopTrayAction.syncNow, true),
-          (DesktopTrayAction.lockApp, true),
-          (DesktopTrayAction.settings, true),
-          (DesktopTrayAction.quit, true),
-        ]),
-      );
+    MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.tray.name);
+    await tester.pumpAndSettle();
+    expect(tray.mounts, 1);
+    expect(tray.active, isTrue);
+    expect(
+      states(),
+      containsAll([
+        (DesktopTrayAction.showWindow, true),
+        (DesktopTrayAction.newDiary, true),
+        (DesktopTrayAction.syncNow, true),
+        (DesktopTrayAction.lockApp, true),
+        (DesktopTrayAction.settings, true),
+        (DesktopTrayAction.quit, true),
+      ]),
+    );
 
-      desktopWindow.setLocked(true);
-      await tester.pumpAndSettle();
-      expect(
-        states(),
-        containsAll([
-          (DesktopTrayAction.showWindow, true),
-          (DesktopTrayAction.newDiary, false),
-          (DesktopTrayAction.syncNow, false),
-          (DesktopTrayAction.lockApp, false),
-          (DesktopTrayAction.settings, false),
-          (DesktopTrayAction.quit, true),
-        ]),
-      );
+    desktopWindow.setLocked(true);
+    await tester.pumpAndSettle();
+    expect(
+      states(),
+      containsAll([
+        (DesktopTrayAction.showWindow, true),
+        (DesktopTrayAction.newDiary, false),
+        (DesktopTrayAction.syncNow, false),
+        (DesktopTrayAction.lockApp, false),
+        (DesktopTrayAction.settings, false),
+        (DesktopTrayAction.quit, true),
+      ]),
+    );
 
-      desktopWindow.setLocked(false);
-      await tester.pumpAndSettle();
-      MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.quit.value);
-      await tester.pumpAndSettle();
-      expect(tray.active, isFalse);
-      expect(tray.disposes, 1);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
+    desktopWindow.setLocked(false);
+    await tester.pumpAndSettle();
+    MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.quit.name);
+    await tester.pumpAndSettle();
+    expect(tray.active, isFalse);
+    expect(tray.disposes, 1);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

@@ -7,14 +7,14 @@ import 'package:moodiary_native/moodiary_native.dart';
 import 'package:path/path.dart' as path;
 
 abstract final class FileDelivery {
-  static final illegalFileNameChars = RegExp(r'[/\\:*?"<>|\x00-\x1f\x7f]');
+  static final _illegalFileNameChars = RegExp(r'[/\\:*?"<>|\x00-\x1f\x7f]');
   static final trailingDotsOrSpaces = RegExp(r'[. ]+$');
   static final _windowsReservedName = RegExp(
     r'^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$',
     caseSensitive: false,
   );
 
-  static bool isWindowsReservedName(String name) {
+  static bool _isWindowsReservedName(String name) {
     final dot = name.indexOf('.');
     final head = (dot < 0 ? name : name.substring(0, dot)).trimRight();
     return _windowsReservedName.hasMatch(head);
@@ -22,12 +22,9 @@ abstract final class FileDelivery {
 
   static bool isValidFileName(String value) =>
       value.trim().isNotEmpty &&
-      value != '.' &&
-      value != '..' &&
-      !value.endsWith('.') &&
-      !value.endsWith(' ') &&
-      !illegalFileNameChars.hasMatch(value) &&
-      !isWindowsReservedName(value);
+      !trailingDotsOrSpaces.hasMatch(value) &&
+      !_illegalFileNameChars.hasMatch(value) &&
+      !_isWindowsReservedName(value);
 
   static Future<String?> pickDirectory() async =>
       (await FilePicker.pickDirectory())?.toFilePath();
@@ -56,14 +53,13 @@ abstract final class FileDelivery {
   static String sanitizeFileName(String name, {int number = 1}) {
     final raw = path.posix.basename(name.replaceAll('\\', '/'));
     final cleaned = raw
-        .replaceAll(illegalFileNameChars, '_')
+        .replaceAll(_illegalFileNameChars, '_')
         .replaceFirst(trailingDotsOrSpaces, '');
     final suffix = number == 1 ? '' : ' ($number)';
-    var extension = _truncate(
+    final extension = _truncate(
       path.extension(cleaned),
       255 - suffix.length - 4,
     ).replaceFirst(trailingDotsOrSpaces, '');
-    if (extension == '.') extension = '';
     final budget = 255 - utf8.encode(extension).length - suffix.length;
     var stem = _truncate(
       path
@@ -71,9 +67,9 @@ abstract final class FileDelivery {
           .replaceFirst(trailingDotsOrSpaces, ''),
       budget,
     ).replaceFirst(trailingDotsOrSpaces, '');
-    if (const {'', '.', '..'}.contains(stem)) {
+    if (stem.isEmpty) {
       stem = 'file';
-    } else if (isWindowsReservedName(stem)) {
+    } else if (_isWindowsReservedName(stem)) {
       stem = '_${_truncate(stem, budget - 1)}'.replaceFirst(
         trailingDotsOrSpaces,
         '',

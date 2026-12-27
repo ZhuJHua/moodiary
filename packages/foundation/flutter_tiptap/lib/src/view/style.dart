@@ -422,24 +422,6 @@ class TiptapEditorStyle {
   }
 
   TextStyle _resolveBlockStyle(TextStyle base, {bool code = false}) {
-    if (defaultTargetPlatform == TargetPlatform.windows) {
-      final fallbacks = code
-          ? const ['Consolas', 'Microsoft YaHei UI', 'Segoe UI Emoji']
-          : const ['Segoe UI', 'Microsoft YaHei UI', 'Segoe UI Emoji'];
-      final existing = base.fontFamilyFallback;
-      return base.copyWith(
-        fontFamily: code
-            ? (base.fontFamily == null || base.fontFamily == 'monospace'
-                  ? 'Cascadia Mono'
-                  : base.fontFamily)
-            : (base.fontFamily ?? 'Segoe UI Variable'),
-        fontFamilyFallback: [
-          ...?existing,
-          for (final family in fallbacks)
-            if (!(existing?.contains(family) ?? false)) family,
-        ],
-      );
-    }
     if (code &&
         (defaultTargetPlatform == TargetPlatform.iOS ||
             defaultTargetPlatform == TargetPlatform.macOS)) {

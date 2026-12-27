@@ -88,13 +88,13 @@ class MoodCalendar extends StatelessWidget {
         height: double.infinity,
         borderRadius: radius,
       ),
-      child: MTooltip(
-        message: description,
-        excludeFromSemantics: true,
-        child: Semantics(
-          label: description,
-          selected: selectedDay,
-          button: true,
+      child: Semantics(
+        label: description,
+        selected: selectedDay,
+        button: true,
+        child: MTooltip(
+          message: description,
+          excludeFromSemantics: true,
           child: MInkWell(
             semanticButton: false,
             enabled: !future,

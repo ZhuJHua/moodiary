@@ -6,12 +6,8 @@
 
 #include <memory>
 
-#include "tray_menu.h"
 #include "win32_window.h"
 #include "window_bridge.h"
-
-inline constexpr wchar_t kMoodiaryRevealWindowMessage[] =
-    L"cn.yooss.moodiary.revealWindow";
 
 class FlutterWindow : public Win32Window {
  public:
@@ -30,10 +26,9 @@ class FlutterWindow : public Win32Window {
   void RevealPresentedWindow(HWND hwnd);
 
   flutter::DartProject project_;
-  // Keep declared before host bridges so they detach before engine teardown.
+  // Declared before the bridge, which must detach before engine teardown.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   WindowBridge window_bridge_;
-  TrayMenu tray_menu_;
   UINT reveal_message_ = 0;
   bool has_been_presented_ = false;
 };

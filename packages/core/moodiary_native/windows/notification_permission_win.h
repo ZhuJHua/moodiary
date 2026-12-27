@@ -27,7 +27,6 @@ class NotificationPermissionWin
   std::optional<notification_permission::FlutterError> OpenSettings() override;
 
  private:
-  std::shared_ptr<bool> lifetime_ = std::make_shared<bool>(true);
   std::shared_ptr<UiThreadDispatcher> dispatcher_;
 };
 

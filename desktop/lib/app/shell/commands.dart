@@ -13,8 +13,6 @@ import 'navigation.dart';
 
 part 'shortcuts.dart';
 
-const _repoUrl = 'https://github.com/ZhuJHua/moodiary';
-
 class DesktopCommands extends StatefulWidget {
   const DesktopCommands({
     super.key,
@@ -35,6 +33,7 @@ class DesktopCommands extends StatefulWidget {
     this.settingsSheet,
     this.lock,
     this.close,
+    this.quit,
     this.sync,
     this.restore,
     this.graph,
@@ -49,6 +48,7 @@ class DesktopCommands extends StatefulWidget {
       find,
       lock,
       close,
+      quit,
       sync,
       restore,
       graph,
@@ -74,10 +74,9 @@ class DesktopCommands extends StatefulWidget {
 
 class DesktopCommandsState extends State<DesktopCommands> {
   late SingleActivator _lockShortcut;
-  late SingleActivator _selectAllShortcut;
   bool _hasPlatformMenu = false;
   Map<SingleActivator, VoidCallback> _bindings = {};
-  List<_ShortcutGroup> _groups = const [];
+  List<PlatformMenuItem> _appMenu = const [];
   BuildContext? _help;
 
   @override
@@ -127,7 +126,10 @@ class DesktopCommandsState extends State<DesktopCommands> {
     }
     if (_covered) return .ignored;
     if (!_hasPlatformMenu &&
-        _selectAllShortcut.accepts(event, HardwareKeyboard.instance)) {
+        MKeys.primary(
+          LogicalKeyboardKey.keyA,
+          platform: context.theme.platform,
+        ).accepts(event, HardwareKeyboard.instance)) {
       if (!widget.settingsOpen &&
           !_isEditableFocused() &&
           widget.selectEntries?.call() == true) {
@@ -163,9 +165,52 @@ class DesktopCommandsState extends State<DesktopCommands> {
     }
   }
 
-  Future<void> showShortcuts() => _toggleHelp(_groups);
+  /// Shows the menu bar's commands as one menu on platforms without a menu bar.
+  Future<void> showAppMenu(BuildContext anchor) async {
+    final command = await MMenu.show<VoidCallback?>(
+      anchor,
+      entries: _menuEntries(_appMenu),
+    );
+    command?.call();
+  }
 
-  Future<void> openLanSend() async {
+  // MMenu nests one level, so deeper submenus become titled groups.
+  static List<MMenuEntry<VoidCallback?>> _menuEntries(
+    List<PlatformMenuItem> items, {
+    bool nested = false,
+  }) => [
+    for (final item in items)
+      ...switch (item) {
+        PlatformMenuItemGroup(:final members) => [
+          const MMenuDivider(),
+          ..._menuEntries(members, nested: nested),
+          const MMenuDivider(),
+        ],
+        PlatformMenu(:final label, :final menus) when nested => [
+          const MMenuDivider(),
+          MMenuHeader(label),
+          ..._menuEntries(menus, nested: true),
+          const MMenuDivider(),
+        ],
+        PlatformMenu(:final label, :final menus) => [
+          MMenuEntry(
+            value: null,
+            label: label,
+            submenu: _menuEntries(menus, nested: true),
+          ),
+        ],
+        PlatformMenuItem(:final label, :final onSelected, :final shortcut) => [
+          MMenuEntry(
+            value: onSelected,
+            label: label,
+            shortcut: shortcut as SingleActivator?,
+            enabled: onSelected != null,
+          ),
+        ],
+      },
+  ];
+
+  Future<void> _openLanSend() async {
     final anchor =
         widget.modalNavigator?.currentState?.overlay?.context ?? context;
     if (await AppAuth.verify(anchor, .lanSend) &&
@@ -175,13 +220,6 @@ class DesktopCommandsState extends State<DesktopCommands> {
       widget.settings(LanSendRoute.path);
     }
   }
-
-  Future<void> openDataFolder() =>
-      _launch(Uri.directory(PlatformService.get().applicationSupportPath));
-
-  Future<void> openDocs() => _launch(Uri.parse('https://docs.moodiary.net/'));
-
-  Future<void> openFeedback() => _launch(Uri.parse('$_repoUrl/issues/new'));
 
   Future<void> _toggleHelp(List<_ShortcutGroup> groups) async {
     if (_help != null) return _closeHelp();
@@ -219,7 +257,6 @@ class DesktopCommandsState extends State<DesktopCommands> {
       bool shift = false,
       bool alt = false,
     }) => MKeys.primary(k, shift: shift, alt: alt, platform: platform);
-    _selectAllShortcut = key(LogicalKeyboardKey.keyA);
     _bindings = {
       if (!widget.settingsOpen && widget.dismissDrawer != null)
         const SingleActivator(LogicalKeyboardKey.escape): widget.dismissDrawer!,
@@ -229,7 +266,6 @@ class DesktopCommandsState extends State<DesktopCommands> {
     final diary = _ShortcutGroup(context.l10n.desktop.diaryList);
     final editing = _ShortcutGroup(context.l10n.desktop.editingFormat);
     final groups = [general, navigation, diary, editing];
-    _groups = groups;
 
     PlatformMenuItem item(
       String label,
@@ -371,14 +407,6 @@ class DesktopCommandsState extends State<DesktopCommands> {
       shortcut: key(LogicalKeyboardKey.slash),
       group: general,
     );
-    if (isWindows) {
-      item(
-        context.l10n.desktop.toggleFullScreen,
-        widget.toggleFullScreen,
-        shortcut: const SingleActivator(LogicalKeyboardKey.f11),
-        group: general,
-      );
-    }
     final app = PlatformMenu(
       label: context.l10n.common.appName,
       menus: [
@@ -404,7 +432,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
         PlatformMenu(
           label: context.l10n.sync.lanSection,
           menus: [
-            item(context.l10n.sync.lanSendTitle, openLanSend),
+            item(context.l10n.sync.lanSendTitle, _openLanSend),
             item(
               context.l10n.sync.lanReceiveTitle,
               () => widget.settings(LanReceiveRoute.path),
@@ -544,6 +572,13 @@ class DesktopCommandsState extends State<DesktopCommands> {
               ),
           ],
         ),
+        if (isWindows)
+          item(
+            context.l10n.desktop.toggleFullScreen,
+            widget.toggleFullScreen,
+            shortcut: const SingleActivator(LogicalKeyboardKey.f11),
+            group: general,
+          ),
       ],
     );
     for (final (start, end) in const [(0, 2), (3, 4), (5, 7)]) {
@@ -607,9 +642,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
     );
     diary.add(
       context.l10n.diary.recycleDiary,
-      isWindows
-          ? const SingleActivator(LogicalKeyboardKey.delete)
-          : const SingleActivator(LogicalKeyboardKey.backspace),
+      MKeys.delete(platform: platform),
     );
     diary.add(context.l10n.desktop.undoRecycle, key(LogicalKeyboardKey.keyZ));
     editing.rows.add((context.l10n.desktop.recordAudio, null, const []));
@@ -637,32 +670,42 @@ class DesktopCommandsState extends State<DesktopCommands> {
         PlatformProvidedMenuItem(type: .arrangeWindowsInFront),
       ],
     );
+    const repo = 'https://github.com/ZhuJHua/moodiary';
     final support = PlatformMenu(
       label: context.l10n.desktop.help,
       menus: [
         help,
         item(
           context.l10n.desktop.documentation,
-          openDocs,
+          () => _launch(Uri.parse('https://docs.moodiary.net/')),
           shortcut: const SingleActivator(LogicalKeyboardKey.f1),
         ),
         item(
           isWindows
               ? context.l10n.desktop.showDataExplorer
               : context.l10n.desktop.showDataFinder,
-          openDataFolder,
+          () => _launch(
+            Uri.directory(PlatformService.get().applicationSupportPath),
+          ),
         ),
         item(
           context.l10n.sync.logEntry,
           () => widget.settings(SyncLogRoute.path),
         ),
+        item(context.l10n.desktop.repository, () => _launch(Uri.parse(repo))),
         item(
-          context.l10n.desktop.repository,
-          () => _launch(Uri.parse(_repoUrl)),
+          context.l10n.desktop.feedback,
+          () => _launch(Uri.parse('$repo/issues/new')),
         ),
-        item(context.l10n.desktop.feedback, openFeedback),
       ],
     );
+    _appMenu = [
+      file,
+      view,
+      support,
+      PlatformMenuItemGroup(members: [settings, if (widget.lock != null) lock]),
+      item(context.l10n.desktop.trayQuit, widget.quit),
+    ];
     final menus = [app, file, editMenu, view, entries, window, support];
     if (hasPlatformMenu) {
       return PlatformMenuBar(menus: menus, child: widget.child);

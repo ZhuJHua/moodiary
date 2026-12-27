@@ -47,7 +47,7 @@ impl Zip {
             .as_mut()
             .ok_or_else(|| anyhow::Error::msg("Zip writer is None"))?;
 
-        writer.start_file(zip_path.replace('\\', "/"), options)?;
+        writer.start_file(zip_path, options)?;
         let mut file = File::open(Path::new(&file_path))
             .with_context(|| format!("Failed to open file {}", file_path))?;
         std::io::copy(&mut file, writer)?;
@@ -70,7 +70,7 @@ impl Zip {
             .as_mut()
             .ok_or_else(|| anyhow::Error::msg("Zip writer is None"))?;
 
-        writer.start_file(zip_path.replace('\\', "/"), options)?;
+        writer.start_file(zip_path, options)?;
         writer.write_all(&data)?;
 
         Ok(())
@@ -308,63 +308,6 @@ mod tests {
             .is_err()
         );
 
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn backslash_entry_paths_normalize_to_posix() {
-        use std::io::Read;
-
-        let dir = std::env::temp_dir().join(format!("moodiary-zip-winpath-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-
-        let src = dir.join("photo.png");
-        std::fs::write(&src, b"png-bytes").unwrap();
-
-        let zip_path = dir.join("win.zip");
-        let mut zip = Zip::new(zip_path.to_str().unwrap().to_owned()).unwrap();
-        zip.add_file(
-            src.to_str().unwrap().to_owned(),
-            r"media\image\photo.png".to_owned(),
-            None,
-            None,
-        )
-        .unwrap();
-        zip.add_bytes(
-            r"nested\sub\manifest.json".to_owned(),
-            br#"{"ok":true}"#.to_vec(),
-            None,
-        )
-        .unwrap();
-        zip.finish().unwrap();
-
-        let mut archive = ZipArchive::new(File::open(&zip_path).unwrap()).unwrap();
-        assert_eq!(archive.len(), 2);
-        for i in 0..archive.len() {
-            let entry = archive.by_index(i).unwrap();
-            assert!(
-                !entry.name().contains('\\'),
-                "backslash in {}",
-                entry.name()
-            );
-        }
-        let mut buf = Vec::new();
-        archive
-            .by_name("media/image/photo.png")
-            .unwrap()
-            .read_to_end(&mut buf)
-            .unwrap();
-        assert_eq!(buf, b"png-bytes");
-
-        buf.clear();
-        archive
-            .by_name("nested/sub/manifest.json")
-            .unwrap()
-            .read_to_end(&mut buf)
-            .unwrap();
-        assert_eq!(buf, br#"{"ok":true}"#);
-
-        drop(archive);
         std::fs::remove_dir_all(&dir).ok();
     }
 }

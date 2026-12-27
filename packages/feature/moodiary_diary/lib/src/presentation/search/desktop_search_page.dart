@@ -176,69 +176,66 @@ class _FieldState extends ConsumerState<DesktopSearchField> {
             kvValueOrProvider(MoodiaryKVs.searchHistory, const <String>[]),
           )
         : const <String>[];
-    return Semantics(
-      container: true,
-      child: OverlayPortal.overlayChildLayoutBuilder(
-        controller: portal,
-        overlayChildBuilder: (context, layout) {
-          if (state == null) return const SizedBox.shrink();
-          final origin = layout.childPaintTransform.getTranslation();
-          final width = (layout.overlaySize.width - 24).clamp(0.0, 560.0);
-          final center = origin.x + layout.childSize.width / 2;
-          return Positioned(
-            top: origin.y + layout.childSize.height + 10,
-            left: (center - width / 2).clamp(
-              12.0,
-              layout.overlaySize.width - width - 12,
-            ),
-            width: width,
-            bottom: 12,
-            child: Align(
-              alignment: .topCenter,
-              child: TextFieldTapRegion(
-                groupId: portal,
-                child: MPopover(
-                  child: SingleChildScrollView(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 12,
-                      ),
-                      child: MListGroup(
-                        children: [_panel(context, state, history)],
-                      ),
+    return OverlayPortal.overlayChildLayoutBuilder(
+      controller: portal,
+      overlayChildBuilder: (context, layout) {
+        if (state == null) return const SizedBox.shrink();
+        final origin = layout.childPaintTransform.getTranslation();
+        final width = (layout.overlaySize.width - 24).clamp(0.0, 560.0);
+        final center = origin.x + layout.childSize.width / 2;
+        return Positioned(
+          top: origin.y + layout.childSize.height + 10,
+          left: (center - width / 2).clamp(
+            12.0,
+            layout.overlaySize.width - width - 12,
+          ),
+          width: width,
+          bottom: 12,
+          child: Align(
+            alignment: .topCenter,
+            child: TextFieldTapRegion(
+              groupId: portal,
+              child: MPopover(
+                child: SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 12,
+                    ),
+                    child: MListGroup(
+                      children: [_panel(context, state, history)],
                     ),
                   ),
                 ),
               ),
             ),
-          );
-        },
-        child: Focus(
-          canRequestFocus: false,
-          onKeyEvent: _key,
-          child: ValueListenableBuilder(
-            valueListenable: widget.controller,
-            builder: (context, value, _) => MField(
-              groupId: portal,
-              minHeight: 28,
-              hintText: context.l10n.diary.searchPlaceholder,
-              focusNode: widget.focus,
-              controller: widget.controller,
-              leading: const Icon(LucideIcons.search, size: 16),
-              trailing: value.text.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 10),
-                      child: Text(
-                        focused ? 'Esc' : widget.shortcut,
-                        style: context.theme.typography.bodySmall.textMuted,
-                      ),
-                    )
-                  : null,
-              textInputAction: .search,
-              onChanged: _changed,
-              onSubmitted: (_) => _submit(),
-            ),
+          ),
+        );
+      },
+      child: Focus(
+        canRequestFocus: false,
+        onKeyEvent: _key,
+        child: ValueListenableBuilder(
+          valueListenable: widget.controller,
+          builder: (context, value, _) => MField(
+            groupId: portal,
+            minHeight: 28,
+            hintText: context.l10n.diary.searchPlaceholder,
+            focusNode: widget.focus,
+            controller: widget.controller,
+            leading: const Icon(LucideIcons.search, size: 16),
+            trailing: value.text.isEmpty
+                ? Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 10),
+                    child: Text(
+                      focused ? 'Esc' : widget.shortcut,
+                      style: context.theme.typography.bodySmall.textMuted,
+                    ),
+                  )
+                : null,
+            textInputAction: .search,
+            onChanged: _changed,
+            onSubmitted: (_) => _submit(),
           ),
         ),
       ),

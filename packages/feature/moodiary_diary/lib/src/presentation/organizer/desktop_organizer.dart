@@ -330,11 +330,7 @@ abstract class DesktopOrganizerState<T extends DesktopOrganizerPage>
           isDestructive: true,
           icon: LucideIcons.trash2,
           enabled: remove != null,
-          shortcut: SingleActivator(
-            theme.platform == TargetPlatform.windows
-                ? LogicalKeyboardKey.delete
-                : LogicalKeyboardKey.backspace,
-          ),
+          shortcut: MKeys.delete(platform: theme.platform),
           onSelected: remove,
         ),
       ],

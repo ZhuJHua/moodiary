@@ -603,18 +603,9 @@ class ExportService {
 
   @visibleForTesting
   static String sanitizeFileNameBase(String raw) {
-    var base = raw
-        .replaceAll(FileDelivery.illegalFileNameChars, '_')
-        .trim()
+    final base = _clipFileNameBase(raw.replaceAll(RegExp(r'[/\\]'), '_').trim())
         .replaceFirst(FileDelivery.trailingDotsOrSpaces, '');
-    base = _clipFileNameBase(base)
-        .replaceFirst(FileDelivery.trailingDotsOrSpaces, '');
-    if (base.isEmpty || base == '.' || base == '..') return 'diary';
-    if (FileDelivery.isWindowsReservedName(base)) {
-      base = _clipFileNameBase('_$base')
-          .replaceFirst(FileDelivery.trailingDotsOrSpaces, '');
-    }
-    return base;
+    return base.isEmpty ? 'diary' : FileDelivery.sanitizeFileName(base);
   }
 
   static String _reserveName(

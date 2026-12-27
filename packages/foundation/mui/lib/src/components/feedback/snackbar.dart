@@ -237,17 +237,10 @@ class _MSnackbarHostState extends State<MSnackbarHost> {
 
   @override
   Widget build(BuildContext context) => Overlay.wrap(
-    child: Semantics(
-      container: true,
-      child: OverlayPortal(
-        controller: _portal,
-        overlayChildBuilder: _buildOverlay,
-        child: Semantics(
-          container: true,
-          explicitChildNodes: true,
-          child: widget.child,
-        ),
-      ),
+    child: OverlayPortal(
+      controller: _portal,
+      overlayChildBuilder: _buildOverlay,
+      child: widget.child,
     ),
   );
 }

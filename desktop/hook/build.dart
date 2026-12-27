@@ -3,7 +3,7 @@ import 'package:license_hook/license_hook.dart';
 
 void main(List<String> args) => buildLicenseManifest(
   args,
-  rustDirsFor: (input) =>
+  rustDirs: (input) =>
       input.config.buildCodeAssets &&
           input.config.code.targetOS == OS.macOS &&
           input.config.code.targetArchitecture == Architecture.arm64

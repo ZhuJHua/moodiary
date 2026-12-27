@@ -2,18 +2,13 @@
 
 #include "win_utils.h"
 
-#include <objbase.h>
 #include <winrt/Windows.Devices.Geolocation.h>
 #include <winrt/Windows.Foundation.h>
 
 #include <algorithm>
 #include <chrono>
-#include <cmath>
-#include <condition_variable>
-#include <mutex>
 #include <thread>
 #include <utility>
-#include <vector>
 
 namespace moodiary_native {
 
@@ -24,82 +19,18 @@ using location::LocationAuthorization;
 using location::LocationFix;
 using winrt::Windows::Devices::Geolocation::GeolocationAccessStatus;
 using winrt::Windows::Devices::Geolocation::Geolocator;
-using winrt::Windows::Devices::Geolocation::Geoposition;
 using winrt::Windows::Devices::Geolocation::PositionAccuracy;
 using winrt::Windows::Devices::Geolocation::PositionStatus;
 using winrt::Windows::Foundation::AsyncStatus;
-using winrt::Windows::Foundation::IAsyncInfo;
 using winrt::Windows::Foundation::IAsyncOperation;
 using winrt::Windows::Foundation::TimeSpan;
 
-struct CachedFix {
-  double latitude = 0.0;
-  double longitude = 0.0;
-  int64_t initial_age_ms = 0;
-  std::chrono::steady_clock::time_point recorded_at;
-};
-
-struct InFlightOp {
-  std::mutex mutex;
-  std::condition_variable cv;
-  bool done = false;
-  bool cancelled = false;
-  AsyncStatus status = AsyncStatus::Started;
-  IAsyncInfo op{nullptr};
-};
-
-void CancelOp(const IAsyncInfo& op) {
-  if (!op) return;
-  try {
-    op.Cancel();
-  } catch (...) {
-  }
-}
-
+// Blocks an MTA thread; an operation that outlives `timeout` is cancelled.
 template <typename T>
-bool AwaitWinRtOp(const std::shared_ptr<InFlightOp>& req,
-                  const IAsyncOperation<T>& op,
-                  std::chrono::milliseconds timeout) {
-  bool cancelled = false;
-  {
-    std::lock_guard<std::mutex> lock(req->mutex);
-    cancelled = req->cancelled;
-    if (!cancelled) req->op = op;
-  }
-  if (cancelled) {
-    CancelOp(op);
-    return false;
-  }
-
-  try {
-    op.Completed([req](const IAsyncOperation<T>&, AsyncStatus status) {
-      {
-        std::lock_guard<std::mutex> lock(req->mutex);
-        req->status = status;
-        req->done = true;
-      }
-      req->cv.notify_all();
-    });
-  } catch (...) {
-    {
-      std::lock_guard<std::mutex> lock(req->mutex);
-      req->op = nullptr;
-    }
-    CancelOp(op);
-    return false;
-  }
-
-  bool ok = false;
-  {
-    std::unique_lock<std::mutex> lock(req->mutex);
-    req->cv.wait_for(lock, timeout, [&] { return req->done || req->cancelled; });
-    ok = req->done && !req->cancelled && req->status == AsyncStatus::Completed;
-  }
-  if (!ok) CancelOp(op);
-
-  std::lock_guard<std::mutex> lock(req->mutex);
-  req->op = nullptr;
-  return ok;
+std::optional<T> Await(const IAsyncOperation<T>& op, TimeSpan timeout) {
+  if (op.wait_for(timeout) == AsyncStatus::Completed) return op.GetResults();
+  op.Cancel();
+  return std::nullopt;
 }
 
 LocationAuthorization MapAccessStatus(GeolocationAccessStatus access) {
@@ -115,190 +46,92 @@ LocationAuthorization MapAccessStatus(GeolocationAccessStatus access) {
 
 }  // namespace
 
-struct LocationWin::SharedState {
-  std::mutex cache_mutex;
-  std::optional<CachedFix> last_fix;
-
-  std::mutex ops_mutex;
-  bool shutdown = false;
-  std::vector<std::weak_ptr<InFlightOp>> active_ops;
-
-  bool IsShutdown() {
-    std::lock_guard<std::mutex> lock(ops_mutex);
-    return shutdown;
-  }
-
-  void StoreFix(double lat, double lon, int64_t age_ms) {
-    std::lock_guard<std::mutex> lock(cache_mutex);
-    last_fix = CachedFix{lat, lon, age_ms, std::chrono::steady_clock::now()};
-  }
-
-  std::optional<LocationFix> ReadFix() {
-    std::lock_guard<std::mutex> lock(cache_mutex);
-    if (!last_fix) return std::nullopt;
-    const auto elapsed_ms =
-        std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now() - last_fix->recorded_at)
-            .count();
-    return LocationFix(
-        last_fix->latitude, last_fix->longitude,
-        last_fix->initial_age_ms + (std::max<int64_t>)(0, elapsed_ms));
-  }
-
-  bool RegisterOp(const std::shared_ptr<InFlightOp>& req) {
-    std::lock_guard<std::mutex> lock(ops_mutex);
-    if (shutdown) return false;
-    std::erase_if(active_ops, [](const auto& w) { return w.expired(); });
-    active_ops.push_back(req);
-    return true;
-  }
-
-  void Shutdown() {
-    std::vector<std::shared_ptr<InFlightOp>> to_cancel;
-    {
-      std::lock_guard<std::mutex> lock(ops_mutex);
-      shutdown = true;
-      for (const auto& weak : active_ops) {
-        if (auto req = weak.lock()) to_cancel.push_back(std::move(req));
-      }
-      active_ops.clear();
-    }
-    // Cancel outside ops_mutex so synchronous WinRT callbacks cannot deadlock.
-    for (const auto& req : to_cancel) {
-      IAsyncInfo op{nullptr};
-      {
-        std::lock_guard<std::mutex> lock(req->mutex);
-        req->cancelled = true;
-        op = std::exchange(req->op, nullptr);
-      }
-      CancelOp(op);
-      req->cv.notify_all();
-    }
-  }
-};
-
 LocationWin::LocationWin(std::shared_ptr<UiThreadDispatcher> dispatcher)
-    : state_(std::make_shared<SharedState>()),
-      dispatcher_(std::move(dispatcher)) {}
-
-LocationWin::~LocationWin() { state_->Shutdown(); }
+    : dispatcher_(std::move(dispatcher)) {}
 
 void LocationWin::RequestPermission(
     std::function<void(ErrorOr<LocationAuthorization> reply)> result) {
-  auto req = std::make_shared<InFlightOp>();
-  if (!state_->RegisterOp(req)) {
-    result(LocationAuthorization::kDenied);
-    return;
-  }
-
   // Must initiate on the UI thread so Windows can display the consent prompt.
   IAsyncOperation<GeolocationAccessStatus> op{nullptr};
   try {
     op = Geolocator::RequestAccessAsync();
-  } catch (...) {
+  } catch (const winrt::hresult_error&) {
     result(LocationAuthorization::kDenied);
     return;
   }
 
-  std::weak_ptr<UiThreadDispatcher> weak_disp = dispatcher_;
-  std::weak_ptr<SharedState> weak_state = state_;
-  std::thread([req, op = std::move(op), weak_state, weak_disp,
+  std::thread([op = std::move(op), dispatcher = dispatcher_,
                result = std::move(result)]() mutable {
-    ScopedComInit com(COINIT_MULTITHREADED);
+    ScopedComInit com;
     LocationAuthorization auth = LocationAuthorization::kDenied;
-    if (AwaitWinRtOp(req, op, std::chrono::seconds(30))) {
-      try {
-        auth = MapAccessStatus(op.GetResults());
-      } catch (...) {
+    try {
+      if (const auto access = Await(op, std::chrono::seconds(30))) {
+        auth = MapAccessStatus(*access);
       }
+    } catch (const winrt::hresult_error&) {
     }
-    // Release WinRT proxy before CoUninitialize() when ScopedComInit exits.
+    // Release the WinRT proxy before ScopedComInit uninitializes COM.
     op = nullptr;
-    PostToUi(weak_disp, weak_state,
-             [result = std::move(result), auth](SharedState& s) mutable {
-               if (!s.IsShutdown()) result(auth);
-             });
+    dispatcher->Post([result, auth] { result(auth); });
   }).detach();
 }
 
 void LocationWin::IsServiceEnabled(
     std::function<void(ErrorOr<bool> reply)> result) {
-  std::weak_ptr<UiThreadDispatcher> weak_disp = dispatcher_;
-  std::weak_ptr<SharedState> weak_state = state_;
-  std::thread([weak_state, weak_disp, result = std::move(result)]() mutable {
-    ScopedComInit com(COINIT_MULTITHREADED);
+  std::thread([dispatcher = dispatcher_, result = std::move(result)] {
+    ScopedComInit com;
     bool enabled = false;
     try {
       const PositionStatus status = Geolocator().LocationStatus();
       enabled = status != PositionStatus::Disabled &&
                 status != PositionStatus::NotAvailable;
-    } catch (...) {
+    } catch (const winrt::hresult_error&) {
     }
-    PostToUi(weak_disp, weak_state,
-             [result = std::move(result), enabled](SharedState& s) mutable {
-               if (!s.IsShutdown()) result(enabled);
-             });
+    dispatcher->Post([result, enabled] { result(enabled); });
   }).detach();
 }
 
 ErrorOr<std::optional<LocationFix>> LocationWin::LastKnown() {
-  return state_->ReadFix();
+  if (!last_fix_) return std::optional<LocationFix>();
+  const auto age = std::chrono::duration_cast<std::chrono::milliseconds>(
+      std::chrono::steady_clock::now() - last_fix_->taken_at);
+  return std::optional<LocationFix>(
+      LocationFix(last_fix_->latitude, last_fix_->longitude, age.count()));
 }
 
 void LocationWin::Current(
     bool precise, int64_t timeout_millis,
     std::function<void(ErrorOr<std::optional<LocationFix>> reply)> result) {
-  std::weak_ptr<UiThreadDispatcher> weak_disp = dispatcher_;
-  std::shared_ptr<SharedState> state = state_;
+  std::thread([this, dispatcher = dispatcher_, precise, timeout_millis,
+               result = std::move(result)] {
+    ScopedComInit com;
+    std::optional<CachedFix> fix;
+    try {
+      Geolocator geolocator;
+      geolocator.DesiredAccuracy(precise ? PositionAccuracy::High
+                                         : PositionAccuracy::Default);
+      if (precise) geolocator.DesiredAccuracyInMeters(100u);
 
-  std::thread([state, weak_disp, precise, timeout_millis,
-               result = std::move(result)]() mutable {
-    ScopedComInit com(COINIT_MULTITHREADED);
-    std::optional<LocationFix> fix;
-
-    auto req = std::make_shared<InFlightOp>();
-    if (state->RegisterOp(req)) {
-      try {
-        Geolocator geolocator;
-        geolocator.DesiredAccuracy(precise ? PositionAccuracy::High
-                                           : PositionAccuracy::Default);
-        if (precise) geolocator.DesiredAccuracyInMeters(100u);
-
-        const auto max_age =
-            precise
-                ? std::chrono::duration_cast<TimeSpan>(std::chrono::seconds(15))
-                : std::chrono::duration_cast<TimeSpan>(std::chrono::minutes(5));
-        const int64_t clamped_ms =
-            std::clamp<int64_t>(timeout_millis, 1000, 60000);
-        const auto timeout = std::chrono::duration_cast<TimeSpan>(
-            std::chrono::milliseconds(clamped_ms));
-
-        auto op = geolocator.GetGeopositionAsync(max_age, timeout);
-        if (AwaitWinRtOp(req, op, std::chrono::milliseconds(clamped_ms + 500))) {
-          if (Geoposition pos = op.GetResults();
-              pos && pos.Coordinate() && pos.Coordinate().Point()) {
-            const auto coord = pos.Coordinate();
-            const auto p = coord.Point().Position();
-            if (!std::isnan(p.Latitude) && !std::isnan(p.Longitude)) {
-              const int64_t age_ms = (std::max<int64_t>)(
-                  0, std::chrono::duration_cast<std::chrono::milliseconds>(
-                         winrt::clock::now() - coord.Timestamp())
-                         .count());
-              state->StoreFix(p.Latitude, p.Longitude, age_ms);
-              fix.emplace(p.Latitude, p.Longitude, age_ms);
-            }
-          }
-        }
-      } catch (...) {
-        fix.reset();
+      const TimeSpan max_age =
+          precise ? std::chrono::seconds(15) : std::chrono::minutes(5);
+      const TimeSpan timeout = std::chrono::milliseconds(timeout_millis);
+      if (const auto position =
+              Await(geolocator.GetGeopositionAsync(max_age, timeout),
+                    timeout + std::chrono::milliseconds(500))) {
+        const auto coordinate = position->Coordinate();
+        const auto point = coordinate.Point().Position();
+        const TimeSpan age = std::max(
+            TimeSpan::zero(), winrt::clock::now() - coordinate.Timestamp());
+        fix = CachedFix{point.Latitude, point.Longitude,
+                        std::chrono::steady_clock::now() - age};
       }
+    } catch (const winrt::hresult_error&) {
     }
-
-    PostToUi(weak_disp, std::weak_ptr<SharedState>(state),
-             [result = std::move(result),
-              fix = std::move(fix)](SharedState& s) mutable {
-               if (!s.IsShutdown()) result(std::move(fix));
-             });
+    dispatcher->Post([this, fix, result] {
+      if (!fix) return result(std::optional<LocationFix>());
+      last_fix_ = fix;
+      result(LastKnown());
+    });
   }).detach();
 }
 

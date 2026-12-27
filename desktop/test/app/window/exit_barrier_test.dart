@@ -415,7 +415,7 @@ void main() {
       addTearDown(KVStore.resetForTesting);
 
       // Quit mode checks active sync, cancels safely, and runs shutdown hooks.
-      MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.quit.value);
+      MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.quit.name);
       final events = <String>[];
       var stopped = false;
       final quitWindow =
@@ -429,7 +429,7 @@ void main() {
               return true;
             }
             ..onShutdown = () async => events.add('shutdown');
-      quitWindow.addShutdownHook(() => events.add('tray-dispose'));
+      quitWindow.onDisposeTray = () => events.add('tray-dispose');
       quitWindow.exitBarrier.navigatorKey = GlobalKey<NavigatorState>();
       quitWindow.exitBarrier.syncBackend = () => 'WebDAV';
       quitWindow.exitBarrier.stopSync = () => stopped = true;
@@ -462,7 +462,7 @@ void main() {
       expect(events, ['flush', 'flush', 'tray-dispose', 'shutdown', 'quit']);
 
       // Tray mode hides without blocking on active sync, then disposes on exit.
-      MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.tray.value);
+      MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.tray.name);
       events.clear();
       final trayWindow =
           DesktopWindow(
@@ -475,7 +475,7 @@ void main() {
               return true;
             }
             ..onShutdown = () async => events.add('shutdown');
-      trayWindow.addShutdownHook(() => events.add('tray-dispose'));
+      trayWindow.onDisposeTray = () => events.add('tray-dispose');
       trayWindow.exitBarrier.syncBackend = () => 'WebDAV';
 
       await trayWindow.handleMainCloseRequest();

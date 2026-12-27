@@ -1,6 +1,5 @@
 #include "image_transfer_win.h"
 
-#include <objbase.h>
 #include <shellapi.h>
 #include <wincodec.h>
 
@@ -10,6 +9,7 @@
 #include <cwchar>
 #include <cwctype>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -50,8 +50,8 @@ UINT PngClipboardFormat() {
 bool ClipboardHasRichTextWithPlainText() {
   static const UINT cf_rtf = RegisterClipboardFormatW(L"Rich Text Format");
   const UINT cf_html = HtmlClipboardFormat();
-  const bool has_rich = (cf_html != 0 && IsClipboardFormatAvailable(cf_html)) ||
-                        (cf_rtf != 0 && IsClipboardFormatAvailable(cf_rtf));
+  const bool has_rich = IsClipboardFormatAvailable(cf_html) ||
+                        IsClipboardFormatAvailable(cf_rtf);
   if (!has_rich) return false;
   auto text = ReadClipboardText();
   return text && std::any_of(text->begin(), text->end(),
@@ -102,48 +102,27 @@ void TrimTrailingPngSlack(std::vector<uint8_t>& bytes) {
   }
 }
 
-bool ReadFileExact(const std::wstring& path, size_t max_bytes,
+bool ReadFileExact(const std::filesystem::path& path, size_t max_bytes,
                    std::vector<uint8_t>& out) {
-  HANDLE file =
-      CreateFileW(path.c_str(), GENERIC_READ,
-                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                  nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-  if (file == INVALID_HANDLE_VALUE) return false;
-
-  LARGE_INTEGER size = {};
-  bool ok = GetFileType(file) == FILE_TYPE_DISK &&
-            GetFileSizeEx(file, &size) && size.QuadPart > 0 &&
-            static_cast<uint64_t>(size.QuadPart) <= max_bytes;
-  if (ok) {
-    const size_t expected = static_cast<size_t>(size.QuadPart);
-    out.resize(expected);
-    size_t total = 0;
-    while (total < expected) {
-      const DWORD chunk = static_cast<DWORD>(
-          (std::min<size_t>)(expected - total, 4u * 1024u * 1024u));
-      DWORD read_now = 0;
-      if (!ReadFile(file, out.data() + total, chunk, &read_now, nullptr) ||
-          read_now == 0) {
-        ok = false;
-        break;
-      }
-      total += read_now;
-    }
-    if (!ok) out.clear();
-  }
-  CloseHandle(file);
-  return ok;
+  std::error_code ec;
+  const auto size = std::filesystem::file_size(path, ec);
+  if (ec || size == 0 || size > max_bytes) return false;
+  out.resize(static_cast<size_t>(size));
+  std::ifstream file(path, std::ios::binary);
+  file.read(reinterpret_cast<char*>(out.data()),
+            static_cast<std::streamsize>(size));
+  return file.good();
 }
 
 bool DecodeWicFrameToBgra(IWICImagingFactory* factory,
                           IWICBitmapDecoder* decoder, BgraImage& out) {
   ComPtr<IWICBitmapFrameDecode> frame;
   ComPtr<IWICFormatConverter> converter;
-  if (FAILED(decoder->GetFrame(0, frame.Put())) ||
+  if (FAILED(decoder->GetFrame(0, &frame)) ||
       FAILED(frame->GetSize(&out.width, &out.height)) || out.width == 0 ||
       out.height == 0 || out.width > kMaxImageDimension ||
       out.height > kMaxImageDimension ||
-      FAILED(factory->CreateFormatConverter(converter.Put())) ||
+      FAILED(factory->CreateFormatConverter(&converter)) ||
       FAILED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppBGRA,
                                    WICBitmapDitherTypeNone, nullptr, 0.0,
                                    WICBitmapPaletteTypeCustom))) {
@@ -164,11 +143,11 @@ bool EncodeBgraToPng(IWICImagingFactory* factory, const BgraImage& img,
   ComPtr<IWICBitmapFrameEncode> frame;
   WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA;
   const UINT stride = img.width * 4u;
-  if (FAILED(CreateStreamOnHGlobal(nullptr, TRUE, stream.Put())) ||
+  if (FAILED(CreateStreamOnHGlobal(nullptr, TRUE, &stream)) ||
       FAILED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr,
-                                    encoder.Put())) ||
+                                    &encoder)) ||
       FAILED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache)) ||
-      FAILED(encoder->CreateNewFrame(frame.Put(), nullptr)) ||
+      FAILED(encoder->CreateNewFrame(&frame, nullptr)) ||
       FAILED(frame->Initialize(nullptr)) ||
       FAILED(frame->SetSize(img.width, img.height)) ||
       FAILED(frame->SetPixelFormat(&fmt)) ||
@@ -194,8 +173,7 @@ bool EncodeBgraToPng(IWICImagingFactory* factory, const BgraImage& img,
 bool ConvertDibToPng(const std::vector<uint8_t>& dib,
                      std::vector<uint8_t>& png_out) {
   if (dib.size() < sizeof(BITMAPINFOHEADER)) return false;
-  ScopedComInit com(COINIT_MULTITHREADED);
-  if (!com.ok()) return false;
+  ScopedComInit com;
 
   BITMAPINFOHEADER bih = {};
   std::memcpy(&bih, dib.data(), sizeof(bih));
@@ -241,7 +219,7 @@ bool ConvertDibToPng(const std::vector<uint8_t>& dib,
   }
 
   ComPtr<IStream> stream;
-  if (FAILED(CreateStreamOnHGlobal(hmem, TRUE, stream.Put()))) {
+  if (FAILED(CreateStreamOnHGlobal(hmem, TRUE, &stream))) {
     GlobalFree(hmem);
     return false;
   }
@@ -251,10 +229,10 @@ bool ConvertDibToPng(const std::vector<uint8_t>& dib,
   BgraImage img;
   if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr,
                               CLSCTX_INPROC_SERVER,
-                              IID_PPV_ARGS(factory.Put()))) ||
+                              IID_PPV_ARGS(&factory))) ||
       FAILED(factory->CreateDecoderFromStream(stream.Get(), nullptr,
                                               WICDecodeMetadataCacheOnLoad,
-                                              decoder.Put())) ||
+                                              &decoder)) ||
       !DecodeWicFrameToBgra(factory.Get(), decoder.Get(), img)) {
     return false;
   }
@@ -275,20 +253,25 @@ bool ConvertDibToPng(const std::vector<uint8_t>& dib,
 
 bool LoadImageForClipboard(const std::wstring& path,
                            EncodedClipboardImage& out) {
-  ScopedComInit com(COINIT_MULTITHREADED);
-  if (!com.ok()) return false;
+  ScopedComInit com;
 
   ComPtr<IWICImagingFactory> factory;
   ComPtr<IWICBitmapDecoder> decoder;
   BgraImage img;
   if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr,
                               CLSCTX_INPROC_SERVER,
-                              IID_PPV_ARGS(factory.Put()))) ||
+                              IID_PPV_ARGS(&factory))) ||
       FAILED(factory->CreateDecoderFromFilename(
           path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand,
-          decoder.Put())) ||
-      !DecodeWicFrameToBgra(factory.Get(), decoder.Get(), img) ||
-      !EncodeBgraToPng(factory.Get(), img, out.png)) {
+          &decoder)) ||
+      !DecodeWicFrameToBgra(factory.Get(), decoder.Get(), img)) {
+    return false;
+  }
+  GUID container = {};
+  const bool is_png = SUCCEEDED(decoder->GetContainerFormat(&container)) &&
+                      container == GUID_ContainerFormatPng;
+  if (!(is_png ? ReadFileExact(path, kMaxTotalBytes, out.png)
+               : EncodeBgraToPng(factory.Get(), img, out.png))) {
     return false;
   }
 
@@ -346,11 +329,7 @@ bool CopyClipboardHandleBytes(UINT format, size_t max_bytes,
 ImageTransferWin::ImageTransferWin(
     flutter::PluginRegistrarWindows* registrar,
     std::shared_ptr<UiThreadDispatcher> dispatcher)
-    : registrar_(
-          std::make_shared<flutter::PluginRegistrarWindows*>(registrar)),
-      dispatcher_(std::move(dispatcher)) {}
-
-ImageTransferWin::~ImageTransferWin() { *registrar_ = nullptr; }
+    : registrar_(registrar), dispatcher_(std::move(dispatcher)) {}
 
 void ImageTransferWin::ReadContentUri(
     const std::string& uri,
@@ -362,21 +341,14 @@ void ImageTransferWin::ReadContentUri(
 void ImageTransferWin::ReadClipboardImages(
     const int64_t* max_count,
     std::function<void(ErrorOr<::flutter::EncodableList> reply)> result) {
-  const int64_t limit =
-      std::clamp<int64_t>(max_count ? *max_count : 20, 0, 20);
-  if (limit == 0) {
-    result(flutter::EncodableList{});
-    return;
-  }
+  const auto limit =
+      static_cast<size_t>(std::min<int64_t>(max_count ? *max_count : 20, 20));
 
   ScopedClipboard clipboard;
-  if (!clipboard.Open(GetRootWindow(*registrar_))) {
+  if (!clipboard.Open(GetRootWindow(registrar_))) {
     result(flutter::EncodableList{});
     return;
   }
-
-  std::weak_ptr<UiThreadDispatcher> weak_disp = dispatcher_;
-  std::weak_ptr<flutter::PluginRegistrarWindows*> weak_reg = registrar_;
 
   if (IsClipboardFormatAvailable(CF_HDROP)) {
     std::vector<std::wstring> paths;
@@ -397,28 +369,23 @@ void ImageTransferWin::ReadClipboardImages(
     // Fall through to PNG/DIB while the clipboard is still open when empty.
     if (!paths.empty()) {
       clipboard.Close();
-      std::thread([paths = std::move(paths), limit, weak_disp, weak_reg,
-                   result = std::move(result)]() mutable {
+      std::thread([paths = std::move(paths), limit, dispatcher = dispatcher_,
+                   result = std::move(result)] {
         flutter::EncodableList images;
+        images.reserve(std::min(paths.size(), limit));
         size_t remaining = kMaxTotalBytes;
-        for (const std::wstring& path : paths) {
-          if (static_cast<int64_t>(images.size()) >= limit || remaining == 0) {
-            break;
-          }
-          std::filesystem::path fs_path(path);
-          const char* mime = MimeTypeForExtension(fs_path.extension().wstring());
+        for (const std::filesystem::path path : paths) {
+          if (images.size() >= limit) break;
+          const char* mime = MimeTypeForExtension(path.extension().wstring());
           std::vector<uint8_t> bytes;
           if (!mime || !ReadFileExact(path, remaining, bytes)) continue;
           remaining -= bytes.size();
-          std::string name = WideToUtf8(fs_path.filename().wstring());
-          images.push_back(flutter::CustomEncodableValue(
-              TransferredImage(bytes, mime, name.empty() ? "image.png" : name)));
+          images.push_back(flutter::CustomEncodableValue(TransferredImage(
+              bytes, mime, WideToUtf8(path.filename().wstring()))));
         }
-        PostToUi(weak_disp, weak_reg,
-                 [result = std::move(result), images = std::move(images)](
-                     flutter::PluginRegistrarWindows* r) mutable {
-                   if (r) result(std::move(images));
-                 });
+        dispatcher->Post([result, images = std::move(images)] {
+          result(images);
+        });
       }).detach();
       return;
     }
@@ -431,9 +398,8 @@ void ImageTransferWin::ReadClipboardImages(
   }
 
   std::vector<uint8_t> png_bytes;
-  if (const UINT cf_png = PngClipboardFormat();
-      cf_png != 0 &&
-      CopyClipboardHandleBytes(cf_png, kMaxTotalBytes, png_bytes)) {
+  if (CopyClipboardHandleBytes(PngClipboardFormat(), kMaxTotalBytes,
+                               png_bytes)) {
     clipboard.Close();
     TrimTrailingPngSlack(png_bytes);
     result(flutter::EncodableList{flutter::CustomEncodableValue(
@@ -441,72 +407,47 @@ void ImageTransferWin::ReadClipboardImages(
     return;
   }
 
-  std::vector<uint8_t> primary_dib;
-  std::vector<uint8_t> fallback_dib;
-  if (CopyClipboardHandleBytes(CF_DIBV5, kMaxTotalBytes, primary_dib)) {
-    CopyClipboardHandleBytes(CF_DIB, kMaxTotalBytes, fallback_dib);
-  } else {
-    CopyClipboardHandleBytes(CF_DIB, kMaxTotalBytes, primary_dib);
-  }
+  // Windows synthesizes each DIB format from the other.
+  std::vector<uint8_t> dib;
+  CopyClipboardHandleBytes(CF_DIBV5, kMaxTotalBytes, dib);
   clipboard.Close();
-
-  if (primary_dib.empty()) {
+  if (dib.empty()) {
     result(flutter::EncodableList{});
     return;
   }
 
-  std::thread([primary = std::move(primary_dib),
-               fallback = std::move(fallback_dib), weak_disp, weak_reg,
-               result = std::move(result)]() mutable {
-    std::vector<uint8_t> encoded;
-    bool ok = ConvertDibToPng(primary, encoded);
-    if (!ok && !fallback.empty()) ok = ConvertDibToPng(fallback, encoded);
+  std::thread([dib = std::move(dib), dispatcher = dispatcher_,
+               result = std::move(result)] {
+    std::vector<uint8_t> png;
     flutter::EncodableList images;
-    if (ok && !encoded.empty()) {
+    if (ConvertDibToPng(dib, png)) {
       images.push_back(flutter::CustomEncodableValue(
-          TransferredImage(encoded, "image/png", "image.png")));
+          TransferredImage(png, "image/png", "image.png")));
     }
-    PostToUi(weak_disp, weak_reg,
-             [result = std::move(result), images = std::move(images)](
-                 flutter::PluginRegistrarWindows* r) mutable {
-               if (r) result(std::move(images));
-             });
+    dispatcher->Post([result, images = std::move(images)] { result(images); });
   }).detach();
 }
 
 void ImageTransferWin::WriteClipboardImage(
     const std::string& path,
     std::function<void(ErrorOr<bool> reply)> result) {
-  std::wstring wide_path = Utf8ToWide(path);
-  if (wide_path.empty()) {
-    result(false);
-    return;
-  }
-  std::weak_ptr<UiThreadDispatcher> weak_disp = dispatcher_;
-  std::weak_ptr<flutter::PluginRegistrarWindows*> weak_reg = registrar_;
-  std::thread([wide_path = std::move(wide_path), weak_disp, weak_reg,
-               result = std::move(result)]() mutable {
+  std::thread([this, wide_path = Utf8ToWide(path), dispatcher = dispatcher_,
+               result = std::move(result)] {
     EncodedClipboardImage encoded;
     const bool decoded = LoadImageForClipboard(wide_path, encoded);
-    PostToUi(weak_disp, weak_reg,
-             [decoded, encoded = std::move(encoded),
-              result = std::move(result)](
-                 flutter::PluginRegistrarWindows* r) mutable {
-               if (!r) return;
-               ScopedClipboard clipboard;
-               if (!decoded || !clipboard.Open(GetRootWindow(r)) ||
-                   !EmptyClipboard()) {
-                 result(false);
-                 return;
-               }
-               const UINT cf_png = PngClipboardFormat();
-               const bool wrote_png =
-                   cf_png != 0 && SetClipboardBytes(cf_png, encoded.png.data(),
-                                                    encoded.png.size());
-               const bool wrote_dib = SetClipboardBytes(
-                   CF_DIB, encoded.dib.data(), encoded.dib.size());
-               result(wrote_png || wrote_dib);
-             });
+    dispatcher->Post([this, decoded, encoded = std::move(encoded), result] {
+      ScopedClipboard clipboard;
+      if (!decoded || !clipboard.Open(GetRootWindow(registrar_)) ||
+          !EmptyClipboard()) {
+        result(false);
+        return;
+      }
+      const bool wrote_png = SetClipboardBytes(
+          PngClipboardFormat(), encoded.png.data(), encoded.png.size());
+      const bool wrote_dib =
+          SetClipboardBytes(CF_DIB, encoded.dib.data(), encoded.dib.size());
+      result(wrote_png || wrote_dib);
+    });
   }).detach();
 }
 

@@ -19,7 +19,7 @@ class ImageTransferWin : public image_transfer::ImageTransferApi {
  public:
   ImageTransferWin(flutter::PluginRegistrarWindows* registrar,
                    std::shared_ptr<UiThreadDispatcher> dispatcher);
-  ~ImageTransferWin() override;
+  ~ImageTransferWin() override = default;
 
   void ReadContentUri(
       const std::string& uri,
@@ -35,7 +35,7 @@ class ImageTransferWin : public image_transfer::ImageTransferApi {
       std::function<void(image_transfer::ErrorOr<bool> reply)> result) override;
 
  private:
-  std::shared_ptr<flutter::PluginRegistrarWindows*> registrar_;
+  flutter::PluginRegistrarWindows* registrar_;
   std::shared_ptr<UiThreadDispatcher> dispatcher_;
 };
 

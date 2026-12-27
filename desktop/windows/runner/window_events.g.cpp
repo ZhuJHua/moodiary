@@ -319,135 +319,18 @@ std::string PigeonInternalToString(const ::flutter::EncodableValue& v) {
 }
 
 }  // namespace
-// WindowWorkArea
-
-WindowWorkArea::WindowWorkArea(
-  double left,
-  double top,
-  double width,
-  double height)
- : left_(left),
-    top_(top),
-    width_(width),
-    height_(height) {}
-
-double WindowWorkArea::left() const {
-  return left_;
-}
-
-void WindowWorkArea::set_left(double value_arg) {
-  left_ = value_arg;
-}
-
-
-double WindowWorkArea::top() const {
-  return top_;
-}
-
-void WindowWorkArea::set_top(double value_arg) {
-  top_ = value_arg;
-}
-
-
-double WindowWorkArea::width() const {
-  return width_;
-}
-
-void WindowWorkArea::set_width(double value_arg) {
-  width_ = value_arg;
-}
-
-
-double WindowWorkArea::height() const {
-  return height_;
-}
-
-void WindowWorkArea::set_height(double value_arg) {
-  height_ = value_arg;
-}
-
-
-EncodableList WindowWorkArea::ToEncodableList() const {
-  EncodableList list;
-  list.reserve(4);
-  list.push_back(EncodableValue(left_));
-  list.push_back(EncodableValue(top_));
-  list.push_back(EncodableValue(width_));
-  list.push_back(EncodableValue(height_));
-  return list;
-}
-
-WindowWorkArea WindowWorkArea::FromEncodableList(const EncodableList& list) {
-  WindowWorkArea decoded(
-    std::get<double>(list[0]),
-    std::get<double>(list[1]),
-    std::get<double>(list[2]),
-    std::get<double>(list[3]));
-  return decoded;
-}
-
-bool WindowWorkArea::operator==(const WindowWorkArea& other) const {
-  return PigeonInternalDeepEquals(left_, other.left_) && PigeonInternalDeepEquals(top_, other.top_) && PigeonInternalDeepEquals(width_, other.width_) && PigeonInternalDeepEquals(height_, other.height_);
-}
-
-bool WindowWorkArea::operator!=(const WindowWorkArea& other) const {
-  return !(*this == other);
-}
-
-size_t WindowWorkArea::Hash() const {
-  size_t result = 1;
-  result = result * 31 + PigeonInternalDeepHash(left_);
-  result = result * 31 + PigeonInternalDeepHash(top_);
-  result = result * 31 + PigeonInternalDeepHash(width_);
-  result = result * 31 + PigeonInternalDeepHash(height_);
-  return result;
-}
-
-std::ostream& operator<<(
-  std::ostream& os,
-  const WindowWorkArea& obj) {
-  os << "WindowWorkArea(";
-  os << "left: ";
-  os << PigeonInternalToString(obj.left_);
-  os << ", top: ";
-  os << PigeonInternalToString(obj.top_);
-  os << ", width: ";
-  os << PigeonInternalToString(obj.width_);
-  os << ", height: ";
-  os << PigeonInternalToString(obj.height_);
-  os << ")";
-  return os;
-}
-
-size_t PigeonInternalDeepHash(const WindowWorkArea& v) {
-  return v.Hash();
-}
-
 
 PigeonInternalCodecSerializer::PigeonInternalCodecSerializer() {}
 
 EncodableValue PigeonInternalCodecSerializer::ReadValueOfType(
   uint8_t type,
   ::flutter::ByteStreamReader* stream) const {
-  switch (type) {
-    case 129: {
-        return CustomEncodableValue(WindowWorkArea::FromEncodableList(std::get<EncodableList>(ReadValue(stream))));
-      }
-    default:
-      return ::flutter::StandardCodecSerializer::ReadValueOfType(type, stream);
-    }
+  return ::flutter::StandardCodecSerializer::ReadValueOfType(type, stream);
 }
 
 void PigeonInternalCodecSerializer::WriteValue(
   const EncodableValue& value,
   ::flutter::ByteStreamWriter* stream) const {
-  if (const CustomEncodableValue* custom_value = std::get_if<CustomEncodableValue>(&value)) {
-    if (custom_value->type() == typeid(WindowWorkArea)) {
-      stream->WriteByte(129);
-      WriteValue(EncodableValue(std::any_cast<WindowWorkArea>(*custom_value).ToEncodableList()), stream);
-      return;
-    }
-  }
   ::flutter::StandardCodecSerializer::WriteValue(value, stream);
 }
 
@@ -648,55 +531,6 @@ void WindowHost::SetUp(
           }
           EncodableList wrapped;
           wrapped.push_back(EncodableValue(std::move(output).TakeValue()));
-          reply(EncodableValue(std::move(wrapped)));
-        } catch (const std::exception& exception) {
-          reply(WrapError(exception.what()));
-        }
-      });
-    } else {
-      channel.SetMessageHandler(nullptr);
-    }
-  }
-  {
-    BasicMessageChannel<> channel(binary_messenger, "dev.flutter.pigeon.moodiary_desktop.WindowHost.workAreas" + prepended_suffix, &GetCodec());
-    if (api != nullptr) {
-      channel.SetMessageHandler([api](const EncodableValue& message, const ::flutter::MessageReply<EncodableValue>& reply) {
-        try {
-          ErrorOr<EncodableList> output = api->WorkAreas();
-          if (output.has_error()) {
-            reply(WrapError(output.error()));
-            return;
-          }
-          EncodableList wrapped;
-          wrapped.push_back(EncodableValue(std::move(output).TakeValue()));
-          reply(EncodableValue(std::move(wrapped)));
-        } catch (const std::exception& exception) {
-          reply(WrapError(exception.what()));
-        }
-      });
-    } else {
-      channel.SetMessageHandler(nullptr);
-    }
-  }
-  {
-    BasicMessageChannel<> channel(binary_messenger, "dev.flutter.pigeon.moodiary_desktop.WindowHost.setAppearance" + prepended_suffix, &GetCodec());
-    if (api != nullptr) {
-      channel.SetMessageHandler([api](const EncodableValue& message, const ::flutter::MessageReply<EncodableValue>& reply) {
-        try {
-          const auto& args = std::get<EncodableList>(message);
-          const auto& encodable_dark_arg = args.at(0);
-          if (encodable_dark_arg.IsNull()) {
-            reply(WrapError("dark_arg unexpectedly null."));
-            return;
-          }
-          const auto& dark_arg = std::get<bool>(encodable_dark_arg);
-          std::optional<FlutterError> output = api->SetAppearance(dark_arg);
-          if (output.has_value()) {
-            reply(WrapError(output.value()));
-            return;
-          }
-          EncodableList wrapped;
-          wrapped.push_back(EncodableValue());
           reply(EncodableValue(std::move(wrapped)));
         } catch (const std::exception& exception) {
           reply(WrapError(exception.what()));

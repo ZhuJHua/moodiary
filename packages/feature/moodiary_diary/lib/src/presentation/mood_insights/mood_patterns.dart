@@ -131,14 +131,15 @@ class MoodWeekdayPattern extends StatelessWidget {
                                     : (value - 3).abs() /
                                           span *
                                           (height / 2 - 4);
-                                return MTooltip(
-                                  excludeFromSemantics: true,
-                                  message:
-                                      value?.toStringAsFixed(1) ??
-                                      context.l10n.insights.unrecorded,
-                                  child: Semantics(
-                                    label:
-                                        '$label: ${value?.toStringAsFixed(1) ?? context.l10n.insights.unrecorded}',
+                                return Semantics(
+                                  container: true,
+                                  label:
+                                      '$label: ${value?.toStringAsFixed(1) ?? context.l10n.insights.unrecorded}',
+                                  child: MTooltip(
+                                    excludeFromSemantics: true,
+                                    message:
+                                        value?.toStringAsFixed(1) ??
+                                        context.l10n.insights.unrecorded,
                                     child: SizedBox(
                                       height: height,
                                       child: Stack(

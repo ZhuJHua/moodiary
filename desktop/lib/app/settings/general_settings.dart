@@ -44,7 +44,7 @@ class DesktopGeneralSettingsPage extends ConsumerWidget {
         ),
         if (theme.platform == TargetPlatform.windows)
           MSliverSettingGroup(
-            title: context.l10n.desktop.windowSection,
+            title: context.l10n.desktop.window,
             children: [
               MListTile.select<DesktopCloseBehavior>(
                 title: context.l10n.desktop.closeBehaviorTitle,
@@ -60,7 +60,7 @@ class DesktopGeneralSettingsPage extends ConsumerWidget {
                   ),
                 ],
                 onChanged: (value) =>
-                    MoodiaryKVs.desktopCloseBehavior.set(value.value),
+                    MoodiaryKVs.desktopCloseBehavior.set(value.name),
               ),
             ],
           ),

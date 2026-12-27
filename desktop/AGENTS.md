@@ -1,7 +1,7 @@
 # Desktop composition
 
 - `lib/main.dart` mounts one Riverpod scope. Bind ports in `lib/app/di/overrides.dart` and cover them in `test/app/di/port_overrides_test.dart`. Startup contributions run in desktop, sync, reminder, MCP, local AI order. The local AI contribution starts a watcher and drains only with an available embedder.
-- `lib/app/shell/` composes the workspace, coordinates navigation across sections and dispatches commands and shortcuts. macOS uses `PlatformMenuBar`; Windows exposes the same actions through a compact titlebar `MMenu` app menu button with `File`/`View`/`Help` submenus.
+- `lib/app/shell/` composes the workspace, coordinates navigation across sections and dispatches commands and shortcuts. macOS uses `PlatformMenuBar`; Windows shows the File, View and Help menus of the same command tree through a title bar `MMenu` button.
 - Build the router in `lib/app/router/` with shared startup gates and pointer density. `DesktopShell` (`SectionDeck`) lazily mounts and retains section roots. Its 240 px `MSidebar` morphs continuously to a 52 px `MNavRail` in sync with `WindowFrame`'s leading region (auto-collapsing below 1140 px or toggled via `Cmd/Ctrl+Shift+B`, with a floating overlay drawer in narrow windows); diary/assistant list panes (`Cmd/Ctrl+\`) and inspector/details panes (`Cmd/Ctrl+Shift+I`) collapse independently.
 - A window-wide navigator presents settings as one centered `MSheet` over the bar and content. `DesktopSettingsView` owns the nested settings router, opening on `General` (`DesktopGeneralSettingsPage`: language and Windows-only close behavior) with `Appearance` dedicated to display styling. `DesktopIdleLock` and sleep lock cover the entire stack.
 - `DesktopEditorPane` (in `moodiary_diary`) pairs the shared editor body with a customizable formatting toolbar (`DesktopToolbarPrefs` in `MoodiaryKVs.desktopEditorToolbar`, configured via drag-and-drop or `Option/Alt+Left/Right` in `DesktopEditorToolbarSettingsPage`), paragraph style menu, grouped mark/block/insert tools, `+ Insert` menu with held-selection focus restoration, `moodiary_native` image paste and rich HTML clipboard (`NSPasteboardTypeHTML` on macOS, `CF_HTML` on Windows), session save status, and a writing-stats footer shown only while actively editing.
@@ -14,10 +14,10 @@
 
 - Prerequisites: Visual Studio C++ Build Tools (with ATL), Windows SDK (C++/WinRT), CMake, Ninja (`rust_hook` sets `CMAKE_GENERATOR=Ninja`), and NASM (`turbojpeg-sys` SIMD).
 - `windows/runner/Runner.rc` omits `CompanyName` so `path_provider_windows` resolves `%APPDATA%\Moodiary` and `%LOCALAPPDATA%\Moodiary`; `runner.exe.manifest` enables `PerMonitorV2` DPI, `longPathAware` and `UTF-8` `activeCodePage` (for native C++ I/O under non-ASCII paths).
-- `windows/CMakeLists.txt` disables JNI lookup before `generated_plugins.cmake`, sets `CMAKE_INTERMEDIATE_DIR_STRATEGY=SHORT`, resolves plugin symlink include dirs for MSVC path limits, and silences coroutine deprecation warnings on `local_auth_windows_plugin`.
-- `windows/runner/main.cpp` initializes OLE for `IDropTarget` file drag-drop and enforces a single session instance via `Local\cn.yooss.moodiary.desktop` (posting `cn.yooss.moodiary.revealWindow` to restore it).
+- `windows/CMakeLists.txt` disables JNI lookup before `generated_plugins.cmake`, sets `CMAKE_INTERMEDIATE_DIR_STRATEGY=SHORT`, and silences coroutine deprecation warnings on `local_auth_windows_plugin`.
+- `windows/runner/main.cpp` initializes OLE for `IDropTarget` file drag-drop and enforces a single session instance via `Local\cn.yooss.moodiary.desktop` (posting `cn.yooss.moodiary.revealWindow` to restore it, with a non-zero `wparam` for a reminder tap). Reminder toasts launch the `moodiary-reminder:` protocol, which `moodiary_native` registers under `HKCU` with the app's AUMID.
 - `WindowFrame` and `ViewerWindowBar` render custom caption buttons (`WindowCaptionButton`, `MaximizeButtonArea` for Snap Layouts, hidden in fullscreen).
-- Tray mode (`MoodiaryKVs.desktopCloseBehavior == 'tray'`) mounts a `nativeapi` tray icon with a Win32/Direct2D `mui`-styled context menu (`pigeons/tray_menu.dart`), reveals and disposes on switch back to `'quit'`, and always disposes in `desktopWindow.onShutdown`.
+- Tray mode (`MoodiaryKVs.desktopCloseBehavior == 'tray'`) mounts a `nativeapi` tray icon with a system context menu, reveals and disposes on switch back to `'quit'`, and always disposes on shutdown.
 - Media playback uses `video_player_win` and `just_audio_windows`.
 
 ## Local inference
