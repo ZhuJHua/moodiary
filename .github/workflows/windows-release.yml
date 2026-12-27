@@ -1,0 +1,136 @@
+name: Windows Release
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit SHA or tag to build'
+        required: false
+        type: string
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Source branch, tag, or commit SHA (defaults to develop)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# Builds the per-user Inno Setup installer without publishing a release.
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Read Build Versions
+        run: |
+          $flutter = (Get-Content -Raw .fvmrc | ConvertFrom-Json).flutter
+          if (-not $flutter) { throw 'Could not read flutter version from .fvmrc' }
+          $pubspec = Get-Content -Raw desktop/pubspec.yaml
+          if ($pubspec -notmatch '(?m)^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$') {
+            throw 'Could not read version: X.Y.Z+B from desktop/pubspec.yaml'
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "FLUTTER_VERSION=$flutter"
+          Add-Content -Path $env:GITHUB_ENV -Value "APP_VERSION=$($Matches[1])"
+          Add-Content -Path $env:GITHUB_ENV -Value "APP_BUILD=$($Matches[2])"
+          Write-Output "Flutter=$flutter App=$($Matches[1])+$($Matches[2])"
+
+      - name: Set Up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      - name: Set Up Rust
+        run: |
+          $toml = Get-Content -Raw packages/foundation/fast_image/rust/rust-toolchain.toml
+          if ($toml -notmatch '(?m)^channel\s*=\s*"([^"]+)"') {
+            throw 'Could not read Rust toolchain channel'
+          }
+          $channel = $Matches[1]
+          rustup toolchain install $channel --profile minimal --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Overrides rust-toolchain.toml so rustup skips mobile/Apple/Linux targets.
+          Add-Content -Path $env:GITHUB_ENV -Value "RUSTUP_TOOLCHAIN=$channel"
+
+      - name: Install cargo-about
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.2
+
+      - name: Set Up Build Tools
+        run: |
+          foreach ($tool in 'ninja', 'nasm') {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              choco install $tool --no-progress -y
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and
+              -not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          foreach ($dir in
+            'C:\Program Files\NASM',
+            'C:\Program Files (x86)\NASM',
+            'C:\Program Files (x86)\Inno Setup 6',
+            'C:\ProgramData\chocolatey\bin') {
+            if ((Test-Path $dir) -and ($env:PATH -split ';' -notcontains $dir)) {
+              $env:PATH = "$dir;$env:PATH"
+              Add-Content -Path $env:GITHUB_PATH -Value $dir
+            }
+          }
+          ninja --version; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          nasm -v; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          iscc /? | Select-Object -First 2
+
+      - name: Install Dependencies
+        working-directory: desktop
+        run: |
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Windows Release
+        working-directory: desktop
+        run: |
+          flutter build windows --release `
+            "--build-name=$env:APP_VERSION" `
+            "--build-number=$env:APP_BUILD" `
+            --obfuscate `
+            --split-debug-info=build/windows/split-debug-info
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Inno Setup Installer
+        run: |
+          iscc `
+            "/DAppVersion=$env:APP_VERSION" `
+            "/DAppBuild=$env:APP_BUILD" `
+            desktop/windows/installer/moodiary.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setup = "desktop/build/windows/release/moodiary-$env:APP_VERSION-windows-x64-setup.exe"
+          if (-not (Test-Path $setup)) { throw "Expected installer not found: $setup" }
+          Get-FileHash $setup -Algorithm SHA256 | Format-List
+
+      - name: Upload Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-setup
+          path: desktop/build/windows/release/moodiary-*-windows-x64-setup.exe
+          if-no-files-found: error
+
+      - name: Upload Debug Symbols
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-debug-symbols
+          path: desktop/build/windows/split-debug-info/
+          if-no-files-found: warn

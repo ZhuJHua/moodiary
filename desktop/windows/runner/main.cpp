@@ -2,6 +2,7 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 #include <ole2.h>
+#include <shobjidl.h>
 
 #include "flutter_window.h"
 #include "utils.h"
@@ -10,6 +11,7 @@ namespace {
 
 constexpr wchar_t kSingleInstanceMutexName[] =
     L"Local\\cn.yooss.moodiary.desktop";
+constexpr wchar_t kAppUserModelId[] = L"cn.yooss.moodiary";
 
 struct ScopedOleInit {
   bool ok = SUCCEEDED(::OleInitialize(nullptr));
@@ -37,6 +39,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance,
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
     CreateAndAttachConsole();
   }
+
+  // Match the AUMID used by installer shortcuts and reminder toasts.
+  ::SetCurrentProcessExplicitAppUserModelID(kAppUserModelId);
 
   // OLE STA is required for RegisterDragDrop and platform plugins.
   ScopedOleInit ole_init;
