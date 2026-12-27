@@ -15,7 +15,7 @@ inline constexpr wchar_t kRevealWindowMessage[] =
 class FlutterWindow : public Win32Window {
  public:
   explicit FlutterWindow(const flutter::DartProject& project);
-  ~FlutterWindow() override = default;
+  ~FlutterWindow() override;
 
  protected:
   bool OnCreate() override;

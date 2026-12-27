@@ -8,6 +8,12 @@ FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project),
       reveal_message_(::RegisterWindowMessageW(kRevealWindowMessage)) {}
 
+FlutterWindow::~FlutterWindow() {
+  // Tear down the HWND before member destructors destroy flutter_controller_,
+  // so WM_PARENTNOTIFY cannot re-enter a half-destroyed controller.
+  Destroy();
+}
+
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) return false;
 

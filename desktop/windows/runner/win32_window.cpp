@@ -105,6 +105,7 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
   switch (message) {
     case WM_DESTROY:
       window_handle_ = nullptr;
+      child_content_ = nullptr;
       Destroy();
       if (quit_on_close_) ::PostQuitMessage(0);
       return 0;
@@ -133,11 +134,12 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
 }
 
 void Win32Window::Destroy() {
-  OnDestroy();
   if (window_handle_) {
-    ::DestroyWindow(window_handle_);
+    HWND handle = window_handle_;
     window_handle_ = nullptr;
+    ::DestroyWindow(handle);
   }
+  OnDestroy();
   if (g_active_window_count == 0 && g_class_registered) {
     ::UnregisterClassW(kWindowClassName, ::GetModuleHandleW(nullptr));
     g_class_registered = false;
