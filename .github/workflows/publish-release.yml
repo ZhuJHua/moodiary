@@ -34,10 +34,18 @@ jobs:
       ref: ${{ github.event.pull_request.merge_commit_sha }}
     secrets: inherit
 
+  build-windows:
+    if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/windows-release.yml
+    with:
+      ref: ${{ github.event.pull_request.merge_commit_sha }}
+
   # Published releases are immutable, so the draft is created only once every asset is built.
   create-draft:
     name: Create Draft Release
-    needs: [ build-android, build-macos ]
+    needs: [ build-android, build-macos, build-windows ]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -73,14 +81,22 @@ jobs:
           name: macos-dmg
           path: artifacts
 
+      - name: Download Windows Installer
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-setup
+          path: artifacts
+
       - name: Rename Artifacts & Checksums
         run: |
           apk="moodiary-${VERSION}-android-arm64.apk"
           dmg="moodiary-${VERSION}-macos-universal.dmg"
+          setup="moodiary-${VERSION}-windows-x64-setup.exe"
           mkdir release-assets
           mv artifacts/app-production-release.apk "release-assets/$apk"
           mv "artifacts/$dmg" "release-assets/$dmg"
-          (cd release-assets && sha256sum "$apk" "$dmg" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          mv "artifacts/$setup" "release-assets/$setup"
+          (cd release-assets && sha256sum "$apk" "$dmg" "$setup" > SHA256SUMS.txt && cat SHA256SUMS.txt)
 
       - name: Extract Release Notes From Changelog
         run: |

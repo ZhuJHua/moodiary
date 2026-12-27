@@ -17,7 +17,6 @@ on:
 permissions:
   contents: read
 
-# Builds the per-user Inno Setup installer without publishing a release.
 jobs:
   build:
     runs-on: windows-latest
@@ -42,7 +41,6 @@ jobs:
           Add-Content -Path $env:GITHUB_ENV -Value "FLUTTER_VERSION=$flutter"
           Add-Content -Path $env:GITHUB_ENV -Value "APP_VERSION=$($Matches[1])"
           Add-Content -Path $env:GITHUB_ENV -Value "APP_BUILD=$($Matches[2])"
-          Write-Output "Flutter=$flutter App=$($Matches[1])+$($Matches[2])"
 
       - name: Set Up Flutter
         uses: subosito/flutter-action@v2
@@ -89,9 +87,6 @@ jobs:
               Add-Content -Path $env:GITHUB_PATH -Value $dir
             }
           }
-          ninja --version; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          nasm -v; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          iscc /? | Select-Object -First 2
 
       - name: Install Dependencies
         working-directory: desktop
@@ -115,10 +110,6 @@ jobs:
             "/DAppVersion=$env:APP_VERSION" `
             "/DAppBuild=$env:APP_BUILD" `
             desktop/windows/installer/moodiary.iss
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $setup = "desktop/build/windows/release/moodiary-$env:APP_VERSION-windows-x64-setup.exe"
-          if (-not (Test-Path $setup)) { throw "Expected installer not found: $setup" }
-          Get-FileHash $setup -Algorithm SHA256 | Format-List
 
       - name: Upload Installer
         uses: actions/upload-artifact@v4

@@ -4,12 +4,6 @@
 #ifndef AppBuild
   #define AppBuild "0"
 #endif
-#ifndef SourceDir
-  #define SourceDir "..\..\build\windows\x64\runner\Release"
-#endif
-#ifndef OutputDir
-  #define OutputDir "..\..\build\windows\release"
-#endif
 
 [Setup]
 AppId={{7E4B6C92-3F1D-4A85-9C2E-8B5F1D4A6E31}
@@ -22,11 +16,8 @@ AppSupportURL=https://github.com/ZhuJHua/moodiary/issues
 AppUpdatesURL=https://github.com/ZhuJHua/moodiary/releases
 VersionInfoVersion={#AppVersion}.{#AppBuild}
 VersionInfoProductVersion={#AppVersion}
-VersionInfoCompany=ZhuJHua
-VersionInfoDescription=Moodiary Setup
 VersionInfoCopyright=Copyright (C) 2026 ZhuJHua
 DefaultDirName={autopf}\Moodiary
-DefaultGroupName=Moodiary
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -35,13 +26,11 @@ MinVersion=10.0.17763
 SetupIconFile=..\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\Moodiary.exe
 UninstallDisplayName=Moodiary
-OutputDir={#OutputDir}
+OutputDir=..\..\build\windows\release
 OutputBaseFilename=moodiary-{#AppVersion}-windows-x64-setup
-Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 ShowLanguageDialog=auto
-AppMutex=Local\cn.yooss.moodiary.desktop
 CloseApplications=yes
 CloseApplicationsFilter=*.exe
 RestartApplications=no
@@ -58,15 +47,26 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Type: filesandordirs; Name: "{app}\data"
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\Moodiary"; Filename: "{app}\Moodiary.exe"; AppUserModelID: "cn.yooss.moodiary"
 Name: "{autodesktop}\Moodiary"; Filename: "{app}\Moodiary.exe"; AppUserModelID: "cn.yooss.moodiary"; Tasks: desktopicon
 
 [Registry]
-; Pre-register AUMID for Windows toasts and remove it cleanly on uninstall.
-Root: HKCU; Subkey: "Software\Classes\AppUserModelId\cn.yooss.moodiary"; ValueType: string; ValueName: "DisplayName"; ValueData: "Moodiary"; Flags: uninsdeletekey
+; Registered by the app at runtime.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\cn.yooss.moodiary"; Flags: dontcreatekey uninsdeletekey
 
 [Run]
 Filename: "{app}\Moodiary.exe"; Description: "{cm:LaunchProgram,Moodiary}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// AppMutex would also abort silent upgrades before CloseApplications can close the app.
+function InitializeUninstall(): Boolean;
+begin
+  Result := True;
+  while Result and CheckForMutexes('Local\cn.yooss.moodiary.desktop') do
+    Result := SuppressibleMsgBox(
+      FmtMessage(SetupMessage(msgUninstallAppRunningError), ['Moodiary']),
+      mbError, MB_OKCANCEL, IDCANCEL) = IDOK;
+end;
