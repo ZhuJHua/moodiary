@@ -1,23 +1,17 @@
 import 'dart:io';
 
+import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:mui/mui.dart';
 import 'package:nativeapi/nativeapi.dart' as na;
 import 'package:path/path.dart' as p;
 
 typedef DesktopTrayState = ({
-  bool enabled,
   bool interactive,
   bool appLockEnabled,
   bool syncReady,
   bool syncRunning,
-  String tooltip,
-  String showWindowLabel,
-  String newDiaryLabel,
-  String syncNowLabel,
-  String lockAppLabel,
-  String settingsLabel,
-  String quitLabel,
+  Translations l10n,
 });
 
 class DesktopTrayController {
@@ -42,22 +36,19 @@ class DesktopTrayController {
   na.Image? _icon;
   DesktopTrayState? _mounted;
   bool _disposed = false;
+  bool get isMounted => _mounted != null;
 
-  void sync(DesktopTrayState state) {
-    if (_disposed) return;
-    if (!state.enabled) {
-      if (_mounted != null) {
-        _mounted = null;
-        _disposeNative();
-      }
+  /// Shows the tray icon for [state], or removes it when null.
+  void sync(DesktopTrayState? state) {
+    if (_disposed || state == _mounted) return;
+    if (state == null) {
+      _disposeNative();
+    } else if (_mounted != null) {
+      _updateMenu(state);
+    } else if (!_mount(state)) {
       return;
     }
-    if (_mounted == null) {
-      if (_mount(state)) _mounted = state;
-    } else if (state != _mounted) {
-      _updateMenu(state);
-      _mounted = state;
-    }
+    _mounted = state;
   }
 
   bool _mount(DesktopTrayState state) {
@@ -88,6 +79,7 @@ class DesktopTrayController {
 
   void _updateMenu(DesktopTrayState state) {
     final interactive = state.interactive;
+    final l10n = state.l10n;
     final menu = na.Menu.create()!;
     void addItem(String label, VoidCallback onTap, {bool enabled = true}) {
       final item = na.MenuItem.createWithLabelAndType(label, .normal)!
@@ -98,8 +90,8 @@ class DesktopTrayController {
       menu.addItem(item);
     }
 
-    addItem(state.showWindowLabel, _showWindow);
-    addItem(state.newDiaryLabel, () {
+    addItem(l10n.desktop.trayShowWindow, _showWindow);
+    addItem(l10n.app.homePageAddDiaryButton, () {
       _showWindow();
       _newDiary();
     }, enabled: interactive);
@@ -107,27 +99,27 @@ class DesktopTrayController {
     if (state.syncReady || state.appLockEnabled) {
       if (state.syncReady) {
         addItem(
-          state.syncNowLabel,
+          l10n.sync.syncNow,
           _syncNow,
           enabled: interactive && !state.syncRunning,
         );
       }
       if (state.appLockEnabled) {
-        addItem(state.lockAppLabel, _lockApp, enabled: interactive);
+        addItem(l10n.desktop.lockNow, _lockApp, enabled: interactive);
       }
       menu.addSeparator();
     }
-    addItem(state.settingsLabel, () {
+    addItem(l10n.desktop.settingsMenu, () {
       _showWindow();
       _openSettings();
     }, enabled: interactive);
     menu.addSeparator();
-    addItem(state.quitLabel, _requestExit);
+    addItem(l10n.desktop.trayQuit, _requestExit);
 
     // An open menu must close before its native handle goes away.
     _tray!
       ..closeContextMenu()
-      ..setTooltip(state.tooltip)
+      ..setTooltip(l10n.common.appName)
       ..setContextMenu(menu);
     _menu?.dispose();
     _menu = menu;
@@ -145,7 +137,6 @@ class DesktopTrayController {
 
   void dispose() {
     _disposed = true;
-    _mounted = null;
     _disposeNative();
   }
 }

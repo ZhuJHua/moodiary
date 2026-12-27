@@ -81,27 +81,6 @@ const char* MimeTypeForExtension(std::wstring_view ext) {
   return nullptr;
 }
 
-// GlobalAlloc rounds up allocations, leaving trailing slack bytes after IEND.
-void TrimTrailingPngSlack(std::vector<uint8_t>& bytes) {
-  static constexpr uint8_t kSig[8] = {0x89, 'P', 'N', 'G',
-                                      0x0D, 0x0A, 0x1A, 0x0A};
-  if (bytes.size() < 8 || std::memcmp(bytes.data(), kSig, 8) != 0) return;
-  for (size_t offset = 8; offset + 12 <= bytes.size();) {
-    const uint32_t len = (static_cast<uint32_t>(bytes[offset]) << 24) |
-                         (static_cast<uint32_t>(bytes[offset + 1]) << 16) |
-                         (static_cast<uint32_t>(bytes[offset + 2]) << 8) |
-                         static_cast<uint32_t>(bytes[offset + 3]);
-    const bool is_iend = std::memcmp(bytes.data() + offset + 4, "IEND", 4) == 0;
-    const size_t total = static_cast<size_t>(len) + 12u;
-    if (total > bytes.size() - offset) return;
-    offset += total;
-    if (is_iend) {
-      bytes.resize(offset);
-      return;
-    }
-  }
-}
-
 bool ReadFileExact(const std::filesystem::path& path, size_t max_bytes,
                    std::vector<uint8_t>& out) {
   std::error_code ec;
@@ -205,31 +184,21 @@ bool ConvertDibToPng(const std::vector<uint8_t>& dib,
   bfh.bfOffBits = static_cast<DWORD>(
       off_bits <= bmp_size ? off_bits : sizeof(BITMAPFILEHEADER) + bih.biSize);
 
-  HGLOBAL hmem = GlobalAlloc(GMEM_MOVEABLE, bmp_size);
-  if (!hmem) return false;
-  {
-    ScopedGlobalLock lock(hmem);
-    if (!lock) {
-      GlobalFree(hmem);
-      return false;
-    }
-    auto* dst = static_cast<uint8_t*>(lock.data());
-    std::memcpy(dst, &bfh, sizeof(bfh));
-    std::memcpy(dst + sizeof(bfh), dib.data(), dib.size());
-  }
+  // The WIC stream reads this buffer in place.
+  std::vector<uint8_t> bmp(bmp_size);
+  std::memcpy(bmp.data(), &bfh, sizeof(bfh));
+  std::memcpy(bmp.data() + sizeof(bfh), dib.data(), dib.size());
 
-  ComPtr<IStream> stream;
-  if (FAILED(CreateStreamOnHGlobal(hmem, TRUE, &stream))) {
-    GlobalFree(hmem);
-    return false;
-  }
-
+  ComPtr<IWICStream> stream;
   ComPtr<IWICImagingFactory> factory;
   ComPtr<IWICBitmapDecoder> decoder;
   BgraImage img;
   if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr,
                               CLSCTX_INPROC_SERVER,
                               IID_PPV_ARGS(&factory))) ||
+      FAILED(factory->CreateStream(&stream)) ||
+      FAILED(stream->InitializeFromMemory(bmp.data(),
+                                          static_cast<DWORD>(bmp.size()))) ||
       FAILED(factory->CreateDecoderFromStream(stream.Get(), nullptr,
                                               WICDecodeMetadataCacheOnLoad,
                                               &decoder)) ||
@@ -311,19 +280,6 @@ bool LoadImageForClipboard(const std::wstring& path,
   return true;
 }
 
-bool CopyClipboardHandleBytes(UINT format, size_t max_bytes,
-                              std::vector<uint8_t>& out) {
-  if (!IsClipboardFormatAvailable(format)) return false;
-  HGLOBAL handle = GetClipboardData(format);
-  const size_t size = handle ? GlobalSize(handle) : 0;
-  if (size == 0 || size > max_bytes) return false;
-  ScopedGlobalLock lock(handle);
-  if (!lock) return false;
-  const auto* ptr = static_cast<const uint8_t*>(lock.data());
-  out.assign(ptr, ptr + size);
-  return true;
-}
-
 }  // namespace
 
 ImageTransferWin::ImageTransferWin(
@@ -397,19 +353,16 @@ void ImageTransferWin::ReadClipboardImages(
     return;
   }
 
-  std::vector<uint8_t> png_bytes;
-  if (CopyClipboardHandleBytes(PngClipboardFormat(), kMaxTotalBytes,
-                               png_bytes)) {
+  if (const auto png_bytes = GetClipboardBytes(PngClipboardFormat());
+      !png_bytes.empty() && png_bytes.size() <= kMaxTotalBytes) {
     clipboard.Close();
-    TrimTrailingPngSlack(png_bytes);
     result(flutter::EncodableList{flutter::CustomEncodableValue(
         TransferredImage(png_bytes, "image/png", "image.png"))});
     return;
   }
 
   // Windows synthesizes each DIB format from the other.
-  std::vector<uint8_t> dib;
-  CopyClipboardHandleBytes(CF_DIBV5, kMaxTotalBytes, dib);
+  std::vector<uint8_t> dib = GetClipboardBytes(CF_DIBV5);
   clipboard.Close();
   if (dib.empty()) {
     result(flutter::EncodableList{});

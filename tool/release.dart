@@ -54,19 +54,13 @@ final class DraftReleaseInfo {
     required this.id,
     required this.tagName,
     required this.targetCommitish,
-    required this.apkSize,
-    required this.dmgSize,
-    required this.setupSize,
-    required this.checksumSize,
+    required this.assetSizes,
   });
 
   final int id;
   final String tagName;
   final String targetCommitish;
-  final int apkSize;
-  final int dmgSize;
-  final int setupSize;
-  final int checksumSize;
+  final Map<String, int> assetSizes;
 }
 
 String normalizeVersion(String raw) {
@@ -270,10 +264,6 @@ DraftReleaseInfo validateDraftRelease({
   required String version,
 }) {
   final expectedTag = 'v$version';
-  final expectedApk = 'moodiary-$version-android-arm64.apk';
-  final expectedDmg = 'moodiary-$version-macos-universal.dmg';
-  final expectedSetup = 'moodiary-$version-windows-x64-setup.exe';
-  const expectedChecksums = 'SHA256SUMS.txt';
 
   final matching = releases
       .where((r) => r['draft'] == true && r['tag_name'] == expectedTag)
@@ -316,18 +306,19 @@ DraftReleaseInfo validateDraftRelease({
     return size;
   }
 
-  final apkSize = requireUploadedAsset(expectedApk);
-  final dmgSize = requireUploadedAsset(expectedDmg);
-  final setupSize = requireUploadedAsset(expectedSetup);
-  final checksumSize = requireUploadedAsset(expectedChecksums);
   return DraftReleaseInfo(
     id: id,
     tagName: expectedTag,
     targetCommitish: target,
-    apkSize: apkSize,
-    dmgSize: dmgSize,
-    setupSize: setupSize,
-    checksumSize: checksumSize,
+    assetSizes: {
+      for (final name in [
+        'moodiary-$version-android-arm64.apk',
+        'moodiary-$version-macos-universal.dmg',
+        'moodiary-$version-windows-x64-setup.exe',
+        'SHA256SUMS.txt',
+      ])
+        name: requireUploadedAsset(name),
+    },
   );
 }
 
@@ -587,10 +578,8 @@ Future<void> _runPublish(PublishCommand cmd) async {
   Tag:    ${draft.tagName}
   ID:     ${draft.id}
   Commit: ${draft.targetCommitish}
-  APK:    moodiary-$version-android-arm64.apk (${(draft.apkSize / (1024 * 1024)).toStringAsFixed(1)} MB)
-  DMG:    moodiary-$version-macos-universal.dmg (${(draft.dmgSize / (1024 * 1024)).toStringAsFixed(1)} MB)
-  EXE:    moodiary-$version-windows-x64-setup.exe (${(draft.setupSize / (1024 * 1024)).toStringAsFixed(1)} MB)
-  SHA256: SHA256SUMS.txt (${draft.checksumSize} B)
+  附件:
+${[for (final MapEntry(:key, :value) in draft.assetSizes.entries) '    $key (${(value / 1024).ceil()} KB)'].join('\n')}
 ''');
 
   if (!cmd.yes) {

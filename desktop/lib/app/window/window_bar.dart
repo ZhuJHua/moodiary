@@ -11,7 +11,7 @@ class WindowFrame extends StatefulWidget {
   const WindowFrame({
     super.key,
     required this.child,
-    this.leadingRegion,
+    this.leadingWidth = 0,
     this.leadingMenu,
     this.leadingAction,
     this.center,
@@ -21,7 +21,7 @@ class WindowFrame extends StatefulWidget {
 
   static const barHeight = 40.0;
 
-  final MWindowBarLeadingRegion? leadingRegion;
+  final double leadingWidth;
   final Widget? leadingMenu;
   final Widget? leadingAction;
   final Widget? center;
@@ -35,13 +35,18 @@ class WindowFrame extends StatefulWidget {
 
 class _WindowFrameState extends State<WindowFrame>
     with SingleTickerProviderStateMixin {
-  late double _fromWidth = widget.leadingRegion?.width ?? 0.0;
+  late double _fromWidth = widget.leadingWidth;
   late double _targetWidth = _fromWidth;
   bool _reduced = false;
   late final AnimationController _controller = AnimationController(
     vsync: this,
     value: 1.0,
   );
+
+  late final Listenable _barChanges = Listenable.merge([
+    _controller,
+    desktopWindow.isFullScreen,
+  ]);
 
   double get _currentRegionWidth =>
       lerpDouble(_fromWidth, _targetWidth, _controller.value)!;
@@ -59,7 +64,7 @@ class _WindowFrameState extends State<WindowFrame>
   @override
   void didUpdateWidget(WindowFrame oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final nextWidth = widget.leadingRegion?.width ?? 0.0;
+    final nextWidth = widget.leadingWidth;
     if (nextWidth == _targetWidth) return;
     final reduced =
         _reduced ||
@@ -107,160 +112,133 @@ class _WindowFrameState extends State<WindowFrame>
         children: [
           SizedBox(
             height: WindowFrame.barHeight,
-            child: ValueListenableBuilder<bool>(
-              valueListenable: desktopWindow.isFullScreen,
-              builder: (context, fullScreen, _) {
-                final showCaptionButtons = isWindows && !fullScreen;
+            child: AnimatedBuilder(
+              animation: _barChanges,
+              builder: (context, _) {
+                final showCaptionButtons =
+                    isWindows && !desktopWindow.isFullScreen.value;
                 final rightInset = showCaptionButtons
                     ? _WindowsCaptionButtons.width
                     : 0.0;
-                return AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, _) {
-                    final region = widget.leadingRegion;
-                    final regionWidth = region == null
-                        ? 0.0
-                        : _currentRegionWidth;
-                    final hasSidebar = region != null && regionWidth > 0;
-                    final expansion = !hasSidebar
-                        ? 0.0
-                        : ((regionWidth - railRegion) /
-                                  (fullRegion - railRegion))
-                              .clamp(0.0, 1.0);
-                    final regionOpacity = !hasSidebar
-                        ? 0.0
-                        : ((expansion - 0.22) / 0.78).clamp(0.0, 1.0);
-                    const toggleWidth = 28.0;
-                    const windowsLeadingStart = 12.0;
-                    final hasMenu = widget.leadingMenu != null;
-                    final collapsedToggleStart = isMac
-                        ? 76.0
-                        : hasMenu
-                        ? windowsLeadingStart + toggleWidth + 4.0
-                        : windowsLeadingStart;
-                    const expandedToggleStart =
-                        MSidebar.width - 8.0 - toggleWidth;
-                    final toggleStart = lerpDouble(
-                      collapsedToggleStart,
-                      expandedToggleStart,
-                      expansion,
-                    )!;
-                    final collapsedEnd = widget.leadingAction != null
-                        ? collapsedToggleStart + toggleWidth + 8.0
-                        : hasMenu
-                        ? windowsLeadingStart + toggleWidth + 8.0
-                        : null;
-                    final mainStart = !hasSidebar
-                        ? (isMac ? 80.0 : collapsedEnd ?? 0.0)
-                        : collapsedEnd != null
-                        ? lerpDouble(collapsedEnd, fullRegion, expansion)!
-                        : regionWidth;
-                    final effectiveRegion = region == null
-                        ? null
-                        : MWindowBarLeadingRegion(
-                            width: regionWidth,
-                            color: region.color,
-                            showDivider: region.showDivider,
-                            opacity: regionOpacity,
-                            child: region.child,
-                          );
-                    return Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        MWindowBar(
-                          height: WindowFrame.barHeight,
-                          leadingRegion: effectiveRegion,
-                          onDragStart: (_) => desktopWindow.startDragging(),
-                          onDoubleTap: desktopWindow.toggleZoom,
-                        ),
-                        if (hasMenu)
-                          PositionedDirectional(
-                            start: windowsLeadingStart,
-                            top: 0,
-                            bottom: 0,
-                            child: Center(child: widget.leadingMenu),
+                final regionWidth = _currentRegionWidth;
+                final hasSidebar = regionWidth > 0;
+                final expansion = !hasSidebar
+                    ? 0.0
+                    : ((regionWidth - railRegion) / (fullRegion - railRegion))
+                          .clamp(0.0, 1.0);
+                final regionOpacity = !hasSidebar
+                    ? 0.0
+                    : ((expansion - 0.22) / 0.78).clamp(0.0, 1.0);
+                const toggleWidth = 28.0;
+                const menuStart = 12.0;
+                // Clears the traffic lights on macOS, the menu on Windows.
+                final collapsedToggleStart = isMac
+                    ? 76.0
+                    : menuStart + toggleWidth + 4.0;
+                const expandedToggleStart = MSidebar.width - 8.0 - toggleWidth;
+                final toggleStart = lerpDouble(
+                  collapsedToggleStart,
+                  expandedToggleStart,
+                  expansion,
+                )!;
+                final mainStart = hasSidebar
+                    ? lerpDouble(
+                        collapsedToggleStart + toggleWidth + 8.0,
+                        fullRegion,
+                        expansion,
+                      )!
+                    : collapsedToggleStart + 4.0;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    MWindowBar(
+                      height: WindowFrame.barHeight,
+                      leadingWidth: regionWidth,
+                      leadingOpacity: regionOpacity,
+                      onDragStart: (_) => desktopWindow.startDragging(),
+                      onDoubleTap: desktopWindow.toggleZoom,
+                    ),
+                    if (widget.leadingMenu != null)
+                      PositionedDirectional(
+                        start: menuStart,
+                        top: 0,
+                        bottom: 0,
+                        child: Center(child: widget.leadingMenu),
+                      ),
+                    if (widget.leadingAction != null)
+                      PositionedDirectional(
+                        start: toggleStart,
+                        top: 0,
+                        bottom: 0,
+                        child: Center(child: widget.leadingAction),
+                      ),
+                    if (widget.center != null || widget.actions.isNotEmpty)
+                      PositionedDirectional(
+                        start: mainStart,
+                        end: rightInset,
+                        top: 0,
+                        bottom: 0,
+                        child: CustomMultiChildLayout(
+                          delegate: _WindowBarContentDelegate(
+                            direction: Directionality.of(context),
                           ),
-                        if (widget.leadingAction != null)
-                          PositionedDirectional(
-                            start: hasSidebar
-                                ? toggleStart
-                                : isMac
-                                ? mainStart + 8
-                                : collapsedToggleStart,
-                            top: 0,
-                            bottom: 0,
-                            child: Center(child: widget.leadingAction),
-                          ),
-                        if (widget.center != null || widget.actions.isNotEmpty)
-                          PositionedDirectional(
-                            start: mainStart,
-                            end: rightInset,
-                            top: 0,
-                            bottom: 0,
-                            child: CustomMultiChildLayout(
-                              delegate: _WindowBarContentDelegate(
-                                direction: Directionality.of(context),
-                              ),
-                              children: [
-                                if (widget.center case final middle?)
-                                  LayoutId(
-                                    id: _BarSlot.center,
-                                    child: Listener(
-                                      behavior: HitTestBehavior.opaque,
-                                      child: middle,
-                                    ),
-                                  ),
-                                if (widget.actions.isNotEmpty)
-                                  LayoutId(
-                                    id: _BarSlot.actions,
-                                    child: Listener(
-                                      behavior: HitTestBehavior.opaque,
-                                      child: Padding(
-                                        padding:
-                                            const EdgeInsetsDirectional.only(
-                                              end: 12,
-                                            ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          spacing: 4,
-                                          children: widget.actions,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        if (showCaptionButtons)
-                          const PositionedDirectional(
-                            end: 0,
-                            top: 0,
-                            bottom: 0,
-                            child: _WindowsCaptionButtons(),
-                          ),
-                        if (widget.showDivider) ...[
-                          if (hasSidebar && regionOpacity < 1.0)
-                            PositionedDirectional(
-                              start: 0,
-                              width: regionWidth,
-                              bottom: 0,
-                              child: IgnorePointer(
-                                child: Opacity(
-                                  opacity: 1.0 - regionOpacity,
-                                  child: const MDivider(),
+                          children: [
+                            if (widget.center case final middle?)
+                              LayoutId(
+                                id: _BarSlot.center,
+                                child: Listener(
+                                  behavior: HitTestBehavior.opaque,
+                                  child: middle,
                                 ),
                               ),
+                            if (widget.actions.isNotEmpty)
+                              LayoutId(
+                                id: _BarSlot.actions,
+                                child: Listener(
+                                  behavior: HitTestBehavior.opaque,
+                                  child: Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: 12,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      spacing: 4,
+                                      children: widget.actions,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    if (showCaptionButtons)
+                      const PositionedDirectional(
+                        end: 0,
+                        top: 0,
+                        bottom: 0,
+                        child: _WindowsCaptionButtons(),
+                      ),
+                    if (widget.showDivider) ...[
+                      if (hasSidebar && regionOpacity < 1.0)
+                        PositionedDirectional(
+                          start: 0,
+                          width: regionWidth,
+                          bottom: 0,
+                          child: IgnorePointer(
+                            child: Opacity(
+                              opacity: 1.0 - regionOpacity,
+                              child: const MDivider(),
                             ),
-                          PositionedDirectional(
-                            start: regionWidth,
-                            end: 0,
-                            bottom: 0,
-                            child: const IgnorePointer(child: MDivider()),
                           ),
-                        ],
-                      ],
-                    );
-                  },
+                        ),
+                      PositionedDirectional(
+                        start: regionWidth,
+                        end: 0,
+                        bottom: 0,
+                        child: const IgnorePointer(child: MDivider()),
+                      ),
+                    ],
+                  ],
                 );
               },
             ),

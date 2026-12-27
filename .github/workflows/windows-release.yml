@@ -66,21 +66,9 @@ jobs:
 
       - name: Set Up Build Tools
         run: |
-          foreach ($tool in 'ninja', 'nasm') {
-            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-              choco install $tool --no-progress -y
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            }
-          }
-          foreach ($dir in
-            'C:\Program Files\NASM',
-            'C:\Program Files (x86)\NASM',
-            'C:\ProgramData\chocolatey\bin') {
-            if ((Test-Path $dir) -and ($env:PATH -split ';' -notcontains $dir)) {
-              $env:PATH = "$dir;$env:PATH"
-              Add-Content -Path $env:GITHUB_PATH -Value $dir
-            }
-          }
+          choco install ninja nasm --no-progress -y
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content -Path $env:GITHUB_PATH -Value 'C:\Program Files\NASM'
 
       - name: Install Inno Setup
         run: |
@@ -105,8 +93,6 @@ jobs:
         working-directory: desktop
         run: |
           flutter build windows --release `
-            "--build-name=$env:APP_VERSION" `
-            "--build-number=$env:APP_BUILD" `
             --obfuscate `
             --split-debug-info=build/windows/split-debug-info
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

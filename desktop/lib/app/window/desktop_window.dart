@@ -6,6 +6,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart' show ServicesBinding;
+import 'package:moodiary_desktop/app/window/desktop_tray.dart';
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
 import 'package:moodiary_desktop/app/window/window_bounds.dart';
 import 'package:moodiary_desktop/app/window/window_events.g.dart';
@@ -43,24 +44,12 @@ Future<void> presentDesktopWindow({
   }
 }
 
-enum DesktopCloseBehavior {
-  quit,
-  tray;
-
-  static DesktopCloseBehavior fromValue(String? raw) =>
-      raw == tray.name ? tray : quit;
-}
-
 class DesktopWindow implements WindowEvents {
   DesktopWindow({this._hide, this._quit});
 
-  static bool get _hideOnClose =>
+  bool get _hideOnClose =>
       defaultTargetPlatform != TargetPlatform.windows ||
-      (KVStore.isInstalled &&
-          DesktopCloseBehavior.fromValue(
-                MoodiaryKVs.desktopCloseBehavior.get(),
-              ) ==
-              .tray);
+      (tray?.isMounted ?? false);
 
   final VoidCallback? _hide;
   final VoidCallback? _quit;
@@ -69,7 +58,7 @@ class DesktopWindow implements WindowEvents {
   Window? get nativeWindow => _window;
 
   final isFullScreen = ValueNotifier(false);
-  bool get fullScreen => _window?.isFullScreen ?? isFullScreen.value;
+  bool get fullScreen => _window?.isFullScreen ?? false;
 
   void _runInIdlePhase(VoidCallback action) {
     if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle) {
@@ -81,10 +70,7 @@ class DesktopWindow implements WindowEvents {
 
   void setFullScreen(bool value) => _runInIdlePhase(() {
     final main = _window;
-    if (main == null) {
-      isFullScreen.value = value;
-      return;
-    }
+    if (main == null) return;
     main.isFullScreen = value;
     isFullScreen.value = main.isFullScreen;
   });
@@ -96,12 +82,12 @@ class DesktopWindow implements WindowEvents {
   final lockFromSleep = ValueNotifier(false);
   Future<bool> Function()? onFlush;
   Future<void> Function()? onShutdown;
-  VoidCallback? onDisposeTray;
+  DesktopTrayController? tray;
   Future<void>? _shutdown;
   Future<void> _runShutdown() => _shutdown ??= _shutdownOnce();
 
   Future<void> _shutdownOnce() async {
-    onDisposeTray?.call();
+    tray?.dispose();
     try {
       await onShutdown?.call().timeout(const Duration(seconds: 6));
     } catch (e, s) {
@@ -257,12 +243,11 @@ class DesktopWindow implements WindowEvents {
     if (value) endFileDrag();
     locked.value = value;
     final main = _window;
-    if (value &&
-        _presented &&
-        main != null &&
-        (!main.isVisible || main.isMinimized)) {
-      unawaited(show());
-    }
+    if (!value || !_presented || main == null) return;
+    // On Windows a hidden window is in the tray and still renders the lock page.
+    final hidden =
+        !main.isVisible && defaultTargetPlatform != TargetPlatform.windows;
+    if (hidden || main.isMinimized) unawaited(show());
   }
 
   Future<AppExitResponse> handleTerminateRequest() async {
@@ -276,13 +261,19 @@ class DesktopWindow implements WindowEvents {
     return .exit;
   }
 
+  void _hideWindow() {
+    // A minimized window stops rendering, so lock and tray updates would stall.
+    if (_window!.isMinimized) _window!.restore();
+    _window!.hide();
+  }
+
   Future<void> handleMainCloseRequest() async {
     if (_quitting) return;
     final hideOnly = _hideOnClose;
     final decision = await exitBarrier.request(hideOnly: hideOnly);
     if (decision == ExitDecision.cancel || _quitting) return;
     if (hideOnly && decision == ExitDecision.saved) {
-      (_hide ?? _window!.hide)();
+      (_hide ?? _hideWindow)();
       exitBarrier.blocked.value = false;
       return;
     }

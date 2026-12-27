@@ -2,7 +2,6 @@
 
 #include <shobjidl.h>
 
-#include <algorithm>
 #include <cwctype>
 #include <filesystem>
 #include <iterator>
@@ -18,13 +17,6 @@ namespace {
 
 using file_staging::ErrorOr;
 using file_staging::FlutterError;
-
-bool IsSimpleExtension(std::wstring_view ext) {
-  return !ext.empty() && ext.size() <= 16 &&
-         std::all_of(ext.begin(), ext.end(), [](wchar_t ch) {
-           return std::iswalnum(ch) || ch == L'_' || ch == L'-';
-         });
-}
 
 // The runner initializes the UI thread as an OLE STA.
 ErrorOr<std::optional<std::string>> RunFileSaveDialog(
@@ -47,24 +39,20 @@ ErrorOr<std::optional<std::string>> RunFileSaveDialog(
 
   const std::wstring file_name = Utf8ToWide(suggested_name);
   const std::wstring ext = std::filesystem::path(file_name).extension();
-  std::wstring ext_no_dot =
-      (!ext.empty() && ext.front() == L'.') ? ext.substr(1) : std::wstring();
-
   std::wstring ext_label;
   std::wstring ext_spec;
   std::vector<COMDLG_FILTERSPEC> filters;
-  const bool simple_ext = IsSimpleExtension(ext_no_dot);
-  if (simple_ext) {
-    std::wstring upper = ext_no_dot;
+  if (!ext.empty()) {
+    std::wstring upper = ext.substr(1);
     for (wchar_t& ch : upper) ch = static_cast<wchar_t>(std::towupper(ch));
-    ext_spec = L"*." + ext_no_dot;
+    ext_spec = L"*" + ext;
     ext_label = upper + L" (" + ext_spec + L")";
     filters.push_back({ext_label.c_str(), ext_spec.c_str()});
   }
   filters.push_back({L"All Files (*.*)", L"*.*"});
 
   dialog->SetFileTypes(static_cast<UINT>(filters.size()), filters.data());
-  if (simple_ext) dialog->SetDefaultExtension(ext_no_dot.c_str());
+  if (!ext.empty()) dialog->SetDefaultExtension(ext.c_str() + 1);
   dialog->SetFileName(file_name.c_str());
 
   hr = dialog->Show(owner);

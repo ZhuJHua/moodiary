@@ -8,6 +8,7 @@
 
 #include <flutter/plugin_registrar_windows.h>
 
+#include <cstdint>
 #include <deque>
 #include <functional>
 #include <memory>
@@ -15,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace moodiary_native {
 
@@ -30,6 +32,7 @@ HWND GetRootWindow(flutter::PluginRegistrarWindows* registrar);
 
 UINT HtmlClipboardFormat();
 bool SetClipboardBytes(UINT format, const void* data, size_t size);
+std::vector<uint8_t> GetClipboardBytes(UINT format);
 std::optional<std::wstring> ReadClipboardText();
 
 // Joins the current worker thread to the MTA.

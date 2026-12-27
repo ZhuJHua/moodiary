@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
-import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_router/moodiary_router.dart';
@@ -99,13 +98,8 @@ class DesktopCommandsState extends State<DesktopCommands> {
     return widget.modalNavigator?.currentState?.canPop() ?? false;
   }
 
-  bool _isEditableFocused() {
-    final focus = FocusManager.instance.primaryFocus?.context;
-    if (focus == null || !focus.mounted) return false;
-    return focus.findAncestorWidgetOfExactType<MField>() != null ||
-        focus.findAncestorStateOfType<EditableTextState>() != null ||
-        focus.findAncestorWidgetOfExactType<MoodiaryEditor>() != null;
-  }
+  bool _selectEntries() =>
+      !widget.settingsOpen && !_covered && widget.selectEntries?.call() == true;
 
   KeyEventResult _dispatch(KeyEvent event) {
     if (!widget.enabled || event is! KeyDownEvent) return .ignored;
@@ -129,13 +123,9 @@ class DesktopCommandsState extends State<DesktopCommands> {
         MKeys.primary(
           LogicalKeyboardKey.keyA,
           platform: context.theme.platform,
-        ).accepts(event, HardwareKeyboard.instance)) {
-      if (!widget.settingsOpen &&
-          !_isEditableFocused() &&
-          widget.selectEntries?.call() == true) {
-        return .handled;
-      }
-      return .ignored;
+        ).accepts(event, HardwareKeyboard.instance) &&
+        _selectEntries()) {
+      return .handled;
     }
     // Keep text editing and find-next local to the focused field.
     if (const [
@@ -297,12 +287,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
       group?.add(label, chord);
       void invoke() {
         final focus = FocusManager.instance.primaryFocus?.context;
-        if (k == LogicalKeyboardKey.keyA &&
-            !widget.settingsOpen &&
-            !_covered &&
-            widget.selectEntries?.call() == true) {
-          return;
-        }
+        if (k == LogicalKeyboardKey.keyA && _selectEntries()) return;
         if (focus == null || !focus.mounted) return;
         final bindings = focus
             .findAncestorWidgetOfExactType<Shortcuts>()

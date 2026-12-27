@@ -55,11 +55,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance,
   flutter::DartProject project(L"data");
 
   FlutterWindow window(project);
-  if (!window.Create(L"Moodiary", Win32Window::Point(10, 10),
-                     Win32Window::Size(1200, 800))) {
-    return EXIT_FAILURE;
-  }
-  window.SetQuitOnClose(true);
+  if (!window.Create(L"Moodiary")) return EXIT_FAILURE;
 
   ::MSG msg{};
   while (::GetMessageW(&msg, nullptr, 0, 0)) {

@@ -3,7 +3,6 @@
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
-#include <limits>
 #include <utility>
 
 namespace moodiary_native {
@@ -24,10 +23,7 @@ HINSTANCE CurrentPluginModule() {
 }  // namespace
 
 std::wstring Utf8ToWide(std::string_view utf8) {
-  if (utf8.empty() ||
-      utf8.size() > static_cast<size_t>((std::numeric_limits<int>::max)())) {
-    return {};
-  }
+  if (utf8.empty()) return {};
   const int src_len = static_cast<int>(utf8.size());
   const int wide_len =
       MultiByteToWideChar(CP_UTF8, 0, utf8.data(), src_len, nullptr, 0);
@@ -39,10 +35,7 @@ std::wstring Utf8ToWide(std::string_view utf8) {
 }
 
 std::string WideToUtf8(std::wstring_view wide) {
-  if (wide.empty() ||
-      wide.size() > static_cast<size_t>((std::numeric_limits<int>::max)())) {
-    return {};
-  }
+  if (wide.empty()) return {};
   const int src_len = static_cast<int>(wide.size());
   const int utf8_len = WideCharToMultiByte(CP_UTF8, 0, wide.data(), src_len,
                                            nullptr, 0, nullptr, nullptr);
@@ -110,6 +103,15 @@ bool SetClipboardBytes(UINT format, const void* data, size_t size) {
     return false;
   }
   return true;
+}
+
+std::vector<uint8_t> GetClipboardBytes(UINT format) {
+  if (!IsClipboardFormatAvailable(format)) return {};
+  HGLOBAL handle = GetClipboardData(format);
+  ScopedGlobalLock lock(handle);
+  if (!lock) return {};
+  const auto* bytes = static_cast<const uint8_t*>(lock.data());
+  return {bytes, bytes + GlobalSize(handle)};
 }
 
 std::optional<std::wstring> ReadClipboardText() {

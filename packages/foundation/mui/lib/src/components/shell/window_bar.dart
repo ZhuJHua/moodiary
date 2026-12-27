@@ -1,183 +1,62 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart'
     show DragStartBehavior, kDoubleTapSlop, kDoubleTapTimeout;
 import 'package:mui/mui.dart';
 
-@immutable
-class MWindowBarLeadingRegion {
-  const MWindowBarLeadingRegion({
-    required this.width,
-    this.color,
-    this.child,
-    this.showDivider = true,
-    this.opacity = 1.0,
-  }) : assert(width >= 0 && width < double.infinity),
-       assert(opacity >= 0.0 && opacity <= 1.0);
-
-  final double width;
-  final Color? color;
-  final Widget? child;
-  final bool showDivider;
-  final double opacity;
-}
-
-class MWindowBar extends StatelessWidget implements PreferredSizeWidget {
+/// The draggable background of a window bar; the caller stacks its controls on top.
+class MWindowBar extends StatelessWidget {
   const MWindowBar({
     super.key,
-    this.height = defaultHeight,
-    this.leadingRegion,
-    this.leading,
-    this.title,
-    this.actions = const [],
+    required this.height,
+    this.leadingWidth = 0,
+    this.leadingOpacity = 1,
     this.onDragStart,
     this.onDoubleTap,
-  }) : assert(height > 0 && height < double.infinity);
+  });
 
-  static const defaultHeight = 40.0;
   final double height;
-  final MWindowBarLeadingRegion? leadingRegion;
-  final Widget? leading;
-  final Widget? title;
-  final List<Widget> actions;
+
+  /// Width of the start area tinted to continue the sidebar below, with its divider.
+  final double leadingWidth;
+  final double leadingOpacity;
   final GestureDragStartCallback? onDragStart;
   final VoidCallback? onDoubleTap;
 
   @override
-  Size get preferredSize => Size.fromHeight(height);
-
-  Widget _dragRegion({Widget? child}) => _WindowBarDragRegion(
-    onDragStart: onDragStart,
-    onDoubleTap: onDoubleTap,
-    child: child,
-  );
-
-  @override
   Widget build(BuildContext context) {
-    final theme = context.theme;
-    final colors = theme.colors;
-    final platform = theme.platform;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final dividerStroke = MDivider.strokeOf(context);
-    final region = leadingRegion;
+    final colors = context.theme.colors;
     return SizedBox(
       height: height,
       child: MSurface(
         color: colors.background,
         radius: 0,
         clipBehavior: Clip.none,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final rawRegionWidth = region?.width ?? 0.0;
-            final regionWidth = constraints.maxWidth.isFinite
-                ? math.min(rawRegionWidth, constraints.maxWidth)
-                : rawRegionWidth;
-            final hasRegion = region != null && regionWidth > 0;
-            final windowLeftInset = platform == TargetPlatform.macOS
-                ? 80.0
-                : 0.0;
-            final windowRightInset = platform == TargetPlatform.windows
-                ? 138.0
-                : 0.0;
-            final mainLeftInset = rtl
-                ? windowLeftInset
-                : math.max(0.0, windowLeftInset - regionWidth);
-            final mainRightInset = rtl
-                ? math.max(0.0, windowRightInset - regionWidth)
-                : windowRightInset;
-            final regionLeftInset = hasRegion && !rtl
-                ? math.min(windowLeftInset, regionWidth)
-                : 0.0;
-            final regionRightInset = hasRegion && rtl
-                ? math.min(windowRightInset, regionWidth)
-                : 0.0;
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                if (hasRegion && region.opacity > 0)
-                  PositionedDirectional(
-                    start: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: regionWidth,
-                    child: IgnorePointer(
-                      child: Opacity(
-                        opacity: region.opacity,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: ColoredBox(
-                                color: region.color ?? colors.fillSubtle,
-                              ),
-                            ),
-                            if (region.showDivider)
-                              SizedBox(
-                                width: dividerStroke,
-                                child: ColoredBox(
-                                  color: MDivider.colorOf(context),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (leadingWidth > 0 && leadingOpacity > 0)
+              PositionedDirectional(
+                start: 0,
+                top: 0,
+                bottom: 0,
+                width: leadingWidth,
+                child: Opacity(
+                  opacity: leadingOpacity,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: ColoredBox(color: colors.fillSubtle)),
+                      const MDivider.vertical(),
+                    ],
                   ),
-                _dragRegion(),
-                Row(
-                  children: [
-                    if (hasRegion)
-                      SizedBox(
-                        width: regionWidth,
-                        child: region.child == null
-                            ? null
-                            : ClipRect(
-                                child: Padding(
-                                  padding: EdgeInsets.only(
-                                    left: regionLeftInset,
-                                    right: regionRightInset,
-                                  ),
-                                  child: region.child,
-                                ),
-                              ),
-                      ),
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          left: mainLeftInset,
-                          right: mainRightInset,
-                        ),
-                        child: Row(
-                          children: [
-                            if (leading != null)
-                              Listener(
-                                behavior: HitTestBehavior.opaque,
-                                child: leading,
-                              ),
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  if (title != null)
-                                    Flexible(child: _dragRegion(child: title)),
-                                  const Spacer(),
-                                ],
-                              ),
-                            ),
-                            for (final action in actions)
-                              Listener(
-                                behavior: HitTestBehavior.opaque,
-                                child: action,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
-              ],
-            );
-          },
+              ),
+            _WindowBarDragRegion(
+              onDragStart: onDragStart,
+              onDoubleTap: onDoubleTap,
+            ),
+          ],
         ),
       ),
     );
@@ -185,11 +64,10 @@ class MWindowBar extends StatelessWidget implements PreferredSizeWidget {
 }
 
 class _WindowBarDragRegion extends StatefulWidget {
-  const _WindowBarDragRegion({this.onDragStart, this.onDoubleTap, this.child});
+  const _WindowBarDragRegion({this.onDragStart, this.onDoubleTap});
 
   final GestureDragStartCallback? onDragStart;
   final VoidCallback? onDoubleTap;
-  final Widget? child;
 
   @override
   State<_WindowBarDragRegion> createState() => _WindowBarDragRegionState();
@@ -235,6 +113,5 @@ class _WindowBarDragRegionState extends State<_WindowBarDragRegion> {
     dragStartBehavior: DragStartBehavior.down,
     onPanStart: widget.onDragStart == null ? null : _handlePanStart,
     onTapUp: widget.onDoubleTap == null ? null : _handleTapUp,
-    child: widget.child,
   );
 }

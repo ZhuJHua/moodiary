@@ -10,21 +10,15 @@ abstract final class FileDelivery {
   static final _illegalFileNameChars = RegExp(r'[/\\:*?"<>|\x00-\x1f\x7f]');
   static final _trailingDotsOrSpaces = RegExp(r'[. ]+$');
   static final _windowsReservedName = RegExp(
-    r'^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$',
+    r'^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\s*(?:\.|$)',
     caseSensitive: false,
   );
-
-  static bool _isWindowsReservedName(String name) {
-    final dot = name.indexOf('.');
-    final head = (dot < 0 ? name : name.substring(0, dot)).trimRight();
-    return _windowsReservedName.hasMatch(head);
-  }
 
   static bool isValidFileName(String value) =>
       value.trim().isNotEmpty &&
       !_trailingDotsOrSpaces.hasMatch(value) &&
       !_illegalFileNameChars.hasMatch(value) &&
-      !_isWindowsReservedName(value);
+      !_windowsReservedName.hasMatch(value);
 
   static Future<String?> pickDirectory() async =>
       (await FilePicker.pickDirectory())?.toFilePath();
@@ -62,7 +56,7 @@ abstract final class FileDelivery {
     );
     final budget = 255 - utf8.encode(extension).length - suffix.length;
     var stem = path.basenameWithoutExtension(cleaned);
-    if (_isWindowsReservedName(stem)) stem = '_$stem';
+    if (_windowsReservedName.hasMatch(stem)) stem = '_$stem';
     stem = _truncate(stem, budget).replaceFirst(_trailingDotsOrSpaces, '');
     if (stem.isEmpty) stem = 'file';
     return '$stem$suffix$extension';

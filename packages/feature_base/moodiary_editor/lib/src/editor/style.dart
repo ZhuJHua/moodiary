@@ -30,11 +30,9 @@ TextStyle _textStyle({
       if (family != null) system,
       if (apple)
         'Apple Color Emoji'
-      else if (windows) ...const [
-        'Segoe UI',
-        'Microsoft YaHei UI',
-        'Segoe UI Emoji',
-      ] else
+      else if (windows)
+        ...windowsFontFallback
+      else
         'Noto Color Emoji',
     ],
     fontSize: size,

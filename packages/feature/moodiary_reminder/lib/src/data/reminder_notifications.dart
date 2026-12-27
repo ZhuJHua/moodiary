@@ -53,12 +53,19 @@ class InProcessReminderNotifications extends NativeReminderNotifications {
 
   @override
   Future<void> setSchedule(ReminderSchedule schedule) async {
+    final armed = _timer != null;
     dispose();
-    if (schedule.slots.isEmpty) return super.setSchedule(schedule);
+    if (schedule.slots.isEmpty) {
+      if (armed) await super.setSchedule(schedule);
+      return;
+    }
     _arm(schedule, DateTime.now());
   }
 
-  void dispose() => _timer?.cancel();
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
+  }
 
   void _arm(ReminderSchedule schedule, DateTime after) {
     final (at, slot) = [

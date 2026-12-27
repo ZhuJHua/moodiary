@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +6,11 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
+
+String biometricUnlockLabel(BuildContext context) =>
+    context.theme.platform == TargetPlatform.windows
+    ? context.l10n.lock.windowsHelloTitle
+    : context.l10n.lock.touchIdTitle;
 
 enum SensitiveAction {
   syncKeyChange(LucideIcons.keyRound),
@@ -142,12 +146,6 @@ class _PasscodeGateState extends ConsumerState<PasscodeGate> {
   IconData _bioIcon = LucideIcons.fingerprintPattern;
 
   bool get _biometricEnabled =>
-      (Platform.isAndroid ||
-          Platform.isIOS ||
-          Platform.isMacOS ||
-          Platform.isWindows ||
-          widget.canCheckBiometrics != null ||
-          widget.biometricAvailable != null) &&
       ref.read(kvValueProvider(MoodiaryKVs.supportBiometrics));
 
   @override
@@ -320,9 +318,7 @@ class _PasscodeGateState extends ConsumerState<PasscodeGate> {
               MButton(
                 variant: .neutral,
                 icon: Icon(_bioIcon, size: context.theme.density.icon),
-                label: context.theme.platform == TargetPlatform.windows
-                    ? context.l10n.lock.windowsHelloTitle
-                    : context.l10n.lock.touchIdTitle,
+                label: biometricUnlockLabel(context),
                 onPressed: enabled && !_authenticating ? _tryBiometric : null,
               ),
             ],

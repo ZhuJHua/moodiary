@@ -80,31 +80,19 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
 
   void _initTray() {
     if (!Platform.isWindows || desktopWindow.nativeWindow == null) return;
-    final tray = DesktopTrayController(
+    _tray = desktopWindow.tray = DesktopTrayController(
       showWindow: () => unawaited(desktopWindow.show()),
-      newDiary: () {
-        if (_interactive) _new();
-      },
-      syncNow: () {
-        if (_interactive) _syncNow();
-      },
-      lockApp: () {
-        if (_interactive && ref.read(appLockEnabledProvider)) {
-          desktopWindow.setLocked(true);
-        }
-      },
+      newDiary: _new,
+      syncNow: _syncNow,
+      lockApp: () => desktopWindow.setLocked(true),
       openSettings: () => unawaited(_openSettings(null)),
       requestExit: () => unawaited(desktopWindow.requestExit()),
     );
-    _tray = tray;
-    desktopWindow.onDisposeTray = tray.dispose;
   }
-
-  bool get _interactive => !desktopWindow.locked.value && !gate;
 
   void _onLockedChanged() {
     _drainReminderTaps();
-    if (_tray != null && mounted) setState(() {});
+    if (_tray != null) setState(() {});
   }
 
   void _bindReminderTaps() {
@@ -213,7 +201,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
   @override
   void dispose() {
     if (_tray case final tray?) {
-      desktopWindow.onDisposeTray = null;
+      desktopWindow.tray = null;
       tray.dispose();
     }
     desktopWindow.locked.removeListener(_onLockedChanged);
@@ -334,23 +322,14 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     ),
   );
 
-  MWindowBarLeadingRegion? _leadingRegion(
-    BuildContext context, {
-    required bool showSidebar,
-  }) {
-    if (!showSidebar) return null;
-    final theme = context.theme;
-    final colors = theme.colors;
-    final width = MediaQuery.sizeOf(context).width;
-    final rail = isDesktopSidebarRail(width, collapsed: nav.collapsed);
-    // Covers the sidebar and its divider so both lines share a pixel column.
-    final regionWidth =
-        (rail ? MNavRail.width : MSidebar.width) + MDivider.strokeOf(context);
-    return MWindowBarLeadingRegion(
-      width: regionWidth,
-      color: colors.fillSubtle,
-      showDivider: true,
+  // Covers the sidebar and its divider so both lines share a pixel column.
+  double _sidebarWidth(BuildContext context) {
+    final rail = isDesktopSidebarRail(
+      MediaQuery.sizeOf(context).width,
+      collapsed: nav.collapsed,
     );
+    return (rail ? MNavRail.width : MSidebar.width) +
+        MDivider.strokeOf(context);
   }
 
   @override
@@ -366,39 +345,21 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
     final metadataVisible = ref.watch(
       kvValueProvider(MoodiaryKVs.desktopMetadataVisible),
     );
-    if (_tray != null) {
-      final trayEnabled =
-          DesktopCloseBehavior.fromValue(
-            ref.watch(kvValueProvider(MoodiaryKVs.desktopCloseBehavior)),
-          ) ==
-          .tray;
-      final syncRunning =
-          trayEnabled &&
-          ref.watch(syncControllerProvider.select((s) => s.isRunning));
-      final syncReady =
-          trayEnabled &&
-          (syncRunning ||
-              ref.watch(
+    if (_tray case final tray?) {
+      final state = ref.watch(kvValueProvider(MoodiaryKVs.desktopCloseToTray))
+          ? (
+              interactive: !desktopWindow.locked.value && !gate,
+              appLockEnabled: enabled,
+              syncReady: ref.watch(
                 syncBackendReadyProvider.select((v) => v.asData?.value == true),
-              ));
-      final t = context.l10n;
-      final DesktopTrayState state = (
-        enabled: trayEnabled,
-        interactive: _interactive,
-        appLockEnabled: enabled,
-        syncReady: syncReady,
-        syncRunning: syncRunning,
-        tooltip: t.common.appName,
-        showWindowLabel: t.desktop.trayShowWindow,
-        newDiaryLabel: t.app.homePageAddDiaryButton,
-        syncNowLabel: t.sync.syncNow,
-        lockAppLabel: t.desktop.lockNow,
-        settingsLabel: t.desktop.settingsMenu,
-        quitLabel: t.desktop.trayQuit,
-      );
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _tray?.sync(state);
-      });
+              ),
+              syncRunning: ref.watch(
+                syncControllerProvider.select((s) => s.isRunning),
+              ),
+              l10n: context.l10n,
+            )
+          : null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => tray.sync(state));
     }
     final searchShortcut = MKeys.label(
       MKeys.primary(LogicalKeyboardKey.keyK, platform: platform),
@@ -459,10 +420,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                     : null;
                 final frame = WindowFrame(
                   showDivider: active,
-                  leadingRegion: _leadingRegion(
-                    context,
-                    showSidebar: active && home,
-                  ),
+                  leadingWidth: active && home ? _sidebarWidth(context) : 0,
                   leadingMenu: active && platform == TargetPlatform.windows
                       ? _appMenuButton(context)
                       : null,

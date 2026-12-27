@@ -1,19 +1,10 @@
 #include "win32_window.h"
 
-#include <flutter_windows.h>
-
 #include "resource.h"
 
 namespace {
 
 constexpr wchar_t kWindowClassName[] = L"CN_YOOSS_MOODIARY_DESKTOP_WINDOW";
-
-int g_active_window_count = 0;
-bool g_class_registered = false;
-
-int Scale(int source, double scale_factor) {
-  return static_cast<int>(source * scale_factor);
-}
 
 HICON LoadAppIcon(HINSTANCE instance, int cx_metric, int cy_metric) {
   return static_cast<HICON>(::LoadImageW(
@@ -24,60 +15,33 @@ HICON LoadAppIcon(HINSTANCE instance, int cx_metric, int cy_metric) {
 
 }  // namespace
 
-Win32Window::Win32Window() {
-  ++g_active_window_count;
-}
-
-Win32Window::~Win32Window() {
-  --g_active_window_count;
-  Destroy();
-}
-
 const wchar_t* Win32Window::WindowClassName() {
   return kWindowClassName;
 }
 
-bool Win32Window::Create(const std::wstring& title,
-                         const Point& origin,
-                         const Size& size) {
-  Destroy();
-
+bool Win32Window::Create(const wchar_t* title) {
   const HINSTANCE instance = ::GetModuleHandleW(nullptr);
-  if (!g_class_registered) {
-    HICON large_icon = LoadAppIcon(instance, SM_CXICON, SM_CYICON);
-    if (!large_icon) {
-      large_icon = ::LoadIconW(instance, MAKEINTRESOURCEW(IDI_APP_ICON));
-    }
-    HICON small_icon = LoadAppIcon(instance, SM_CXSMICON, SM_CYSMICON);
-
-    WNDCLASSEXW wc{};
-    wc.cbSize = sizeof(wc);
-    wc.style = CS_HREDRAW | CS_VREDRAW;
-    wc.lpfnWndProc = Win32Window::WndProc;
-    wc.hInstance = instance;
-    wc.hIcon = large_icon;
-    wc.hIconSm = small_icon ? small_icon : large_icon;
-    wc.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
-    wc.lpszClassName = kWindowClassName;
-    ::RegisterClassExW(&wc);
-    g_class_registered = true;
+  HICON large_icon = LoadAppIcon(instance, SM_CXICON, SM_CYICON);
+  if (!large_icon) {
+    large_icon = ::LoadIconW(instance, MAKEINTRESOURCEW(IDI_APP_ICON));
   }
+  HICON small_icon = LoadAppIcon(instance, SM_CXSMICON, SM_CYSMICON);
 
-  const POINT target = {static_cast<LONG>(origin.x),
-                        static_cast<LONG>(origin.y)};
-  const double scale =
-      FlutterDesktopGetDpiForMonitor(
-          ::MonitorFromPoint(target, MONITOR_DEFAULTTONEAREST)) /
-      96.0;
+  WNDCLASSEXW wc{};
+  wc.cbSize = sizeof(wc);
+  wc.style = CS_HREDRAW | CS_VREDRAW;
+  wc.lpfnWndProc = Win32Window::WndProc;
+  wc.hInstance = instance;
+  wc.hIcon = large_icon;
+  wc.hIconSm = small_icon ? small_icon : large_icon;
+  wc.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
+  wc.lpszClassName = kWindowClassName;
+  ::RegisterClassExW(&wc);
 
   // Created hidden; Dart themes it, restores its bounds and shows it after the first frame.
-  HWND window = ::CreateWindowW(
-      kWindowClassName, title.c_str(), WS_OVERLAPPEDWINDOW,
-      Scale(static_cast<int>(origin.x), scale),
-      Scale(static_cast<int>(origin.y), scale),
-      Scale(static_cast<int>(size.width), scale),
-      Scale(static_cast<int>(size.height), scale), nullptr, nullptr, instance,
-      this);
+  HWND window = ::CreateWindowW(kWindowClassName, title, WS_OVERLAPPEDWINDOW,
+                                CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+                                CW_USEDEFAULT, nullptr, nullptr, instance, this);
   return window && OnCreate();
 }
 
@@ -106,8 +70,8 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
     case WM_DESTROY:
       window_handle_ = nullptr;
       child_content_ = nullptr;
-      Destroy();
-      if (quit_on_close_) ::PostQuitMessage(0);
+      OnDestroy();
+      ::PostQuitMessage(0);
       return 0;
 
     case WM_DPICHANGED: {
@@ -134,16 +98,7 @@ LRESULT Win32Window::MessageHandler(HWND hwnd,
 }
 
 void Win32Window::Destroy() {
-  if (window_handle_) {
-    HWND handle = window_handle_;
-    window_handle_ = nullptr;
-    ::DestroyWindow(handle);
-  }
-  OnDestroy();
-  if (g_active_window_count == 0 && g_class_registered) {
-    ::UnregisterClassW(kWindowClassName, ::GetModuleHandleW(nullptr));
-    g_class_registered = false;
-  }
+  if (window_handle_) ::DestroyWindow(window_handle_);
 }
 
 void Win32Window::SetChildContent(HWND content) {

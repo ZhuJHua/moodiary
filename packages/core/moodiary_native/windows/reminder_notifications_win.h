@@ -3,6 +3,8 @@
 
 #include <flutter/binary_messenger.h>
 
+#include <winrt/Windows.UI.Notifications.h>
+
 #include <functional>
 #include <memory>
 #include <optional>
@@ -19,7 +21,7 @@ class ReminderNotificationsWin
  public:
   ReminderNotificationsWin(flutter::BinaryMessenger* messenger,
                            std::shared_ptr<UiThreadDispatcher> dispatcher);
-  ~ReminderNotificationsWin() override;
+  ~ReminderNotificationsWin() override = default;
 
   void SetSchedule(
       const reminder_notifications::ReminderSchedule& schedule,
@@ -40,11 +42,10 @@ class ReminderNotificationsWin
   reminder_notifications::ErrorOr<bool> ConsumeLaunchTap() override;
 
  private:
-  struct ToastState;
-
-  std::shared_ptr<reminder_notifications::ReminderNotificationsEvents> events_;
+  reminder_notifications::ReminderNotificationsEvents events_;
   std::shared_ptr<UiThreadDispatcher> dispatcher_;
-  std::shared_ptr<ToastState> state_;
+  // Keeps the shown toast alive so that Windows can deliver its activation.
+  winrt::Windows::UI::Notifications::ToastNotification active_{nullptr};
 };
 
 }  // namespace moodiary_native

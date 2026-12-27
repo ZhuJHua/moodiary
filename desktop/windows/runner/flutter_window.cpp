@@ -15,8 +15,6 @@ FlutterWindow::~FlutterWindow() {
 }
 
 bool FlutterWindow::OnCreate() {
-  if (!Win32Window::OnCreate()) return false;
-
   const RECT frame = GetClientArea();
   flutter_controller_ = std::make_unique<flutter::FlutterViewController>(
       frame.right - frame.left, frame.bottom - frame.top, project_);
@@ -35,7 +33,6 @@ void FlutterWindow::OnDestroy() {
   // Detach while the engine and messenger are still attached.
   window_bridge_.Detach();
   flutter_controller_.reset();
-  Win32Window::OnDestroy();
 }
 
 void FlutterWindow::RevealPresentedWindow(HWND hwnd) {

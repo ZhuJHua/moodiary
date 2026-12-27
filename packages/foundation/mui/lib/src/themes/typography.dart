@@ -195,6 +195,12 @@ String _platformFamily(double baseSize, TargetPlatform platform) =>
       TargetPlatform.windows => 'Segoe UI Variable',
     };
 
+const windowsFontFallback = [
+  'Segoe UI',
+  'Microsoft YaHei UI',
+  'Segoe UI Emoji',
+];
+
 TextStyle _styleOf(
   String name,
   _MuiWeight weight,
@@ -206,12 +212,7 @@ TextStyle _styleOf(
     inherit: false,
     fontFamily: font.family ?? _platformFamily(baseSize, platform),
     fontFamilyFallback: platform == TargetPlatform.windows
-        ? [
-            if (font.family != null) 'Segoe UI Variable',
-            'Segoe UI',
-            'Microsoft YaHei UI',
-            'Segoe UI Emoji',
-          ]
+        ? [if (font.family != null) 'Segoe UI Variable', ...windowsFontFallback]
         : null,
     fontSize: baseSize,
     height: height,

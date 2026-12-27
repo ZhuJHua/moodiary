@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
-import 'package:moodiary_desktop/app/window/desktop_window.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_startup/moodiary_startup.dart';
@@ -15,9 +14,6 @@ class DesktopGeneralSettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = context.theme;
     final code = ref.watch(kvValueProvider(MoodiaryKVs.language));
-    final closeBehavior = DesktopCloseBehavior.fromValue(
-      ref.watch(kvValueProvider(MoodiaryKVs.desktopCloseBehavior)),
-    );
     return DesktopSettingsPage(
       title: context.l10n.app.settingsGeneral,
       slivers: [
@@ -46,21 +42,22 @@ class DesktopGeneralSettingsPage extends ConsumerWidget {
           MSliverSettingGroup(
             title: context.l10n.desktop.window,
             children: [
-              MListTile.select<DesktopCloseBehavior>(
+              MListTile.select<bool>(
                 title: context.l10n.desktop.closeBehaviorTitle,
-                value: closeBehavior,
+                value: ref.watch(
+                  kvValueProvider(MoodiaryKVs.desktopCloseToTray),
+                ),
                 options: [
                   MSelectOption(
-                    value: .quit,
+                    value: false,
                     label: context.l10n.desktop.closeBehaviorQuit,
                   ),
                   MSelectOption(
-                    value: .tray,
+                    value: true,
                     label: context.l10n.desktop.closeBehaviorTray,
                   ),
                 ],
-                onChanged: (value) =>
-                    MoodiaryKVs.desktopCloseBehavior.set(value.name),
+                onChanged: MoodiaryKVs.desktopCloseToTray.set,
               ),
             ],
           ),

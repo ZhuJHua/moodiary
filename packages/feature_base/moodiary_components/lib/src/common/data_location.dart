@@ -15,6 +15,11 @@ String _compactPath(String text) {
   return text.replaceFirst(winHome, r'~\');
 }
 
+String showInFileManagerLabel(BuildContext context) =>
+    context.theme.platform == TargetPlatform.windows
+    ? context.l10n.storage.showInExplorer
+    : context.l10n.storage.showInFinder;
+
 class DataLocation extends StatelessWidget {
   const DataLocation({super.key, required this.directory});
   final String directory;
@@ -42,9 +47,7 @@ class DataLocation extends StatelessWidget {
         MButton(
           size: .sm,
           variant: .neutral,
-          label: theme.platform == TargetPlatform.windows
-              ? context.l10n.storage.showInExplorer
-              : context.l10n.storage.showInFinder,
+          label: showInFileManagerLabel(context),
           onPressed: () async {
             try {
               if (await launchUrl(Uri.directory(directory))) return;

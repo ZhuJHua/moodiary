@@ -130,8 +130,7 @@ HRESULT STDMETHODCALLTYPE FileDropTarget::Drop(IDataObject* data_object,
                                                DWORD,
                                                POINTL pt,
                                                DWORD* effect) {
-  active_paths_.clear();
-  const auto paths = ExtractFilePaths(data_object);
+  const auto paths = std::exchange(active_paths_, {});
   *effect = paths.empty() ? DROPEFFECT_NONE : ChooseEffect(*effect);
   if (helper_) {
     POINT helper_pt{pt.x, pt.y};
