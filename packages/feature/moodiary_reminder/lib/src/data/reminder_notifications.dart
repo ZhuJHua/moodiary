@@ -69,19 +69,12 @@ class NativeReminderNotifications
 
 /// Fires reminders in-process while the app is running (Windows).
 class InProcessReminderNotifications implements ReminderNotifications {
-  InProcessReminderNotifications(
-    this._inner, {
-    DateTime Function()? now,
-    Timer Function(Duration, VoidCallback)? createTimer,
-  }) : _now = now ?? DateTime.now,
-       _createTimer = createTimer ?? Timer.new;
+  InProcessReminderNotifications(this._inner);
 
   static const _maxTick = Duration(minutes: 1);
   static const _wakeGrace = Duration(minutes: 5);
 
   final ReminderNotifications _inner;
-  final DateTime Function() _now;
-  final Timer Function(Duration, VoidCallback) _createTimer;
 
   ReminderSchedule? _schedule;
   Timer? _timer;
@@ -103,7 +96,7 @@ class InProcessReminderNotifications implements ReminderNotifications {
       await _inner.setSchedule(schedule);
       return;
     }
-    _arm(_now());
+    _arm(DateTime.now());
   }
 
   @override
@@ -152,13 +145,13 @@ class InProcessReminderNotifications implements ReminderNotifications {
   void _scheduleTick() {
     final target = _targetAt;
     if (_disposed || target == null) return;
-    final remaining = target.difference(_now());
+    final remaining = target.difference(DateTime.now());
     final delay = remaining <= Duration.zero
         ? Duration.zero
         : remaining > _maxTick
         ? _maxTick
         : remaining;
-    _timer = _createTimer(delay, _onTick);
+    _timer = Timer(delay, _onTick);
   }
 
   void _onTick() {
@@ -167,7 +160,7 @@ class InProcessReminderNotifications implements ReminderNotifications {
     final slot = _targetSlot;
     final schedule = _schedule;
     if (_disposed || target == null || slot == null || schedule == null) return;
-    final current = _now();
+    final current = DateTime.now();
     if (current.isBefore(target)) {
       _scheduleTick();
       return;

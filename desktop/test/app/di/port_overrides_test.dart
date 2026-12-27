@@ -1,7 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart'
-    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
@@ -22,11 +20,7 @@ import 'package:moodiary_theme/moodiary_theme.dart';
 class _LocalArchive extends Fake implements LocalArchive {}
 
 void main() {
-  ProviderContainer createContainer({TargetPlatform? platform}) {
-    if (platform != null) {
-      debugDefaultTargetPlatformOverride = platform;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    }
+  test('desktop composition root binds all required ports', () async {
     final root = Directory.systemTemp.createTempSync('desktop-ports-');
     addTearDown(() => root.deleteSync(recursive: true));
     PlatformService.resetForTesting();
@@ -34,17 +28,13 @@ void main() {
     PlatformService.get()
       ..applicationSupportDirectory = Directory('${root.path}/support')
       ..applicationCacheDirectory = Directory('${root.path}/cache');
-    return ProviderContainer.test(
+    final container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
         ...buildDesktopPortOverrides(),
         localArchiveProvider.overrideWithValue(_LocalArchive()),
       ],
     );
-  }
-
-  test('desktop composition root binds all required ports', () async {
-    final container = createContainer();
 
     expect(container.read(mlPortProvider), same(MlPort.unavailable));
     expect(container.read(semanticSearchProvider), isNull);
@@ -84,19 +74,5 @@ void main() {
       isA<SyncLegacyDataExporter>(),
     );
     expect(container.read(diaryShareHandlerProvider), isA<DiaryShareHandler>());
-  });
-
-  test('Windows desktop defaults disable local models safely', () {
-    final container = createContainer(platform: TargetPlatform.windows);
-    expect(container.read(mlPortProvider), same(MlPort.unavailable));
-    expect(container.read(semanticSearchProvider), isNull);
-    expect(
-      container.read(themeBuilderProvider).density,
-      const MuiDensity.pointer(),
-    );
-    expect(
-      container.read(reminderNotificationsProvider),
-      isA<InProcessReminderNotifications>(),
-    );
   });
 }

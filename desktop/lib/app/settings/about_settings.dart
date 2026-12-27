@@ -6,8 +6,7 @@ import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-@visibleForTesting
-String formatAboutVersion(PackageInfo package, BaseDeviceInfo deviceInfo) {
+String _formatAboutVersion(PackageInfo package, BaseDeviceInfo deviceInfo) {
   final system = switch (deviceInfo) {
     MacOsDeviceInfo(:final majorVersion, :final minorVersion) =>
       'macOS $majorVersion.$minorVersion',
@@ -32,7 +31,7 @@ class _DesktopAboutSettingsPageState
   late final _info = _load();
   Future<String> _load() async {
     final package = await AppInfo.getPackageInfo();
-    return formatAboutVersion(package, await AppInfo.getInfo());
+    return _formatAboutVersion(package, await AppInfo.getInfo());
   }
 
   @override

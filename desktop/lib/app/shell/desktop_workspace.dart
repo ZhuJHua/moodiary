@@ -30,12 +30,10 @@ class DesktopWorkspace extends ConsumerStatefulWidget {
     super.key,
     required this.child,
     required this.router,
-    this.trayBackend,
   });
 
   final GoRouter router;
   final Widget child;
-  final DesktopTrayBackend? trayBackend;
 
   @override
   ConsumerState<DesktopWorkspace> createState() => _DesktopWorkspaceState();
@@ -83,14 +81,8 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
   }
 
   void _initTray() {
-    final backend =
-        widget.trayBackend ??
-        (Platform.isWindows && desktopWindow.nativeWindow != null
-            ? NativeDesktopTrayBackend()
-            : null);
-    if (backend == null) return;
+    if (!Platform.isWindows || desktopWindow.nativeWindow == null) return;
     final tray = DesktopTrayController(
-      backend: backend,
       isWindowHidden: () => !desktopWindow.isVisible,
       showWindow: () => unawaited(desktopWindow.show()),
       newDiary: () {

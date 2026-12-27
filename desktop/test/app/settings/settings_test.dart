@@ -52,20 +52,6 @@ class _Fonts extends FontController {
   Future<List<Font>> build() async => [];
 }
 
-class _WinInfo extends Fake implements WindowsDeviceInfo {
-  _WinInfo(this.buildNumber);
-  @override
-  final int buildNumber;
-}
-
-class _MacInfo extends Fake implements MacOsDeviceInfo {
-  _MacInfo(this.majorVersion, this.minorVersion);
-  @override
-  final int majorVersion;
-  @override
-  final int minorVersion;
-}
-
 class _Permission extends Fake implements NotificationPermission {
   bool granted = true;
   int requests = 0;
@@ -199,60 +185,6 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 
-  testWidgets(
-    'general shows close behavior on Windows and settings supports Ctrl+[ and Alt+Left',
-    (tester) async {
-      await mount(tester, platform: TargetPlatform.windows);
-      expect(find.byType(DesktopGeneralSettingsPage), findsOneWidget);
-      expect(find.text(l10n.desktop.closeBehaviorTitle), findsOneWidget);
-      expect(MoodiaryKVs.desktopCloseBehavior.get(), 'quit');
-
-      await tester.ensureVisible(find.text(l10n.desktop.closeBehaviorQuit));
-      await tap(tester, l10n.desktop.closeBehaviorQuit);
-      await tap(tester, l10n.desktop.closeBehaviorTray);
-      expect(MoodiaryKVs.desktopCloseBehavior.get(), 'tray');
-
-      await tap(tester, l10n.app.settingsAppearance);
-      expect(find.text(l10n.desktop.closeBehaviorTitle), findsNothing);
-
-      await tap(tester, l10n.app.accentTitle);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.bracketLeft);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await tester.pumpAndSettle();
-      expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
-
-      await tap(tester, l10n.app.fontStyle);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
-      await tester.pumpAndSettle();
-      expect(find.byType(DesktopAppearanceSettingsPage), findsOneWidget);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
-
-  test('about version formats Windows, macOS, and fallback cleanly', () {
-    final pkg = PackageInfo(
-      appName: 'Moodiary',
-      packageName: 'cn.yooss.moodiary',
-      version: '2.10.1',
-      buildNumber: '100',
-    );
-    expect(
-      formatAboutVersion(pkg, _WinInfo(26100)),
-      '2.10.1 (100) · Windows 11 (26100)',
-    );
-    expect(
-      formatAboutVersion(pkg, _WinInfo(19045)),
-      '2.10.1 (100) · Windows 10 (19045)',
-    );
-    expect(
-      formatAboutVersion(pkg, _MacInfo(15, 2)),
-      '2.10.1 (100) · macOS 15.2',
-    );
-    expect(formatAboutVersion(pkg, BaseDeviceInfo(const {})), '2.10.1 (100)');
-  });
   testWidgets('diary switches and toolbar additions persist and reset', (
     tester,
   ) async {

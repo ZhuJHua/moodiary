@@ -5,45 +5,6 @@ import 'package:mui/mui.dart';
 import 'package:nativeapi/nativeapi.dart' as na;
 import 'package:path/path.dart' as p;
 
-enum DesktopTrayAction {
-  showWindow,
-  newDiary,
-  syncNow,
-  lockApp,
-  settings,
-  quit,
-}
-
-sealed class DesktopTrayEntry {
-  const DesktopTrayEntry();
-}
-
-final class DesktopTrayItem extends DesktopTrayEntry {
-  const DesktopTrayItem({
-    required this.action,
-    required this.label,
-    this.enabled = true,
-  });
-
-  final DesktopTrayAction action;
-  final String label;
-  final bool enabled;
-
-  @override
-  bool operator ==(Object other) =>
-      other is DesktopTrayItem &&
-      other.action == action &&
-      other.label == label &&
-      other.enabled == enabled;
-
-  @override
-  int get hashCode => Object.hash(action, label, enabled);
-}
-
-final class DesktopTraySeparator extends DesktopTrayEntry {
-  const DesktopTraySeparator();
-}
-
 typedef DesktopTrayState = ({
   bool enabled,
   bool locked,
@@ -60,58 +21,8 @@ typedef DesktopTrayState = ({
   String quitLabel,
 });
 
-List<DesktopTrayEntry> buildDesktopTrayMenu(DesktopTrayState state) {
-  final interactive = !state.locked && !state.gate;
-  return [
-    DesktopTrayItem(action: .showWindow, label: state.showWindowLabel),
-    DesktopTrayItem(
-      action: .newDiary,
-      label: state.newDiaryLabel,
-      enabled: interactive,
-    ),
-    const DesktopTraySeparator(),
-    if (state.syncReady || state.appLockEnabled) ...[
-      if (state.syncReady)
-        DesktopTrayItem(
-          action: .syncNow,
-          label: state.syncNowLabel,
-          enabled: interactive && !state.syncRunning,
-        ),
-      if (state.appLockEnabled)
-        DesktopTrayItem(
-          action: .lockApp,
-          label: state.lockAppLabel,
-          enabled: interactive,
-        ),
-      const DesktopTraySeparator(),
-    ],
-    DesktopTrayItem(
-      action: .settings,
-      label: state.settingsLabel,
-      enabled: interactive,
-    ),
-    const DesktopTraySeparator(),
-    DesktopTrayItem(action: .quit, label: state.quitLabel),
-  ];
-}
-
-abstract interface class DesktopTrayBackend {
-  bool mount({
-    required String tooltip,
-    required List<DesktopTrayEntry> entries,
-    required VoidCallback onActivate,
-    required ValueChanged<DesktopTrayAction> onAction,
-  });
-  void update({
-    required String tooltip,
-    required List<DesktopTrayEntry> entries,
-  });
-  void dispose();
-}
-
 class DesktopTrayController {
   DesktopTrayController({
-    required this._backend,
     required this._isWindowHidden,
     required this._showWindow,
     required this._newDiary,
@@ -121,7 +32,6 @@ class DesktopTrayController {
     required this._requestExit,
   });
 
-  final DesktopTrayBackend _backend;
   final bool Function() _isWindowHidden;
   final VoidCallback _showWindow;
   final VoidCallback _newDiary;
@@ -130,9 +40,11 @@ class DesktopTrayController {
   final VoidCallback _openSettings;
   final VoidCallback _requestExit;
 
-  bool _disposed = false;
-  // Null while no tray icon is mounted.
+  na.TrayIcon? _tray;
+  na.Menu? _menu;
+  na.Image? _icon;
   DesktopTrayState? _mounted;
+  bool _disposed = false;
 
   void sync(DesktopTrayState state) {
     if (_disposed) return;
@@ -140,69 +52,22 @@ class DesktopTrayController {
       if (_mounted != null) {
         _mounted = null;
         if (_isWindowHidden()) _showWindow();
-        _backend.dispose();
+        _disposeNative();
       }
       return;
     }
-    final entries = buildDesktopTrayMenu(state);
     if (_mounted == null) {
-      final mounted = _backend.mount(
-        tooltip: state.tooltip,
-        entries: entries,
-        onActivate: _showWindow,
-        onAction: _dispatch,
-      );
-      if (mounted) _mounted = state;
+      if (_mount(state)) _mounted = state;
     } else if (state != _mounted) {
-      _backend.update(tooltip: state.tooltip, entries: entries);
+      _updateMenu(state);
       _mounted = state;
     }
   }
 
-  void _dispatch(DesktopTrayAction action) {
-    switch (action) {
-      case .showWindow:
-        _showWindow();
-      case .newDiary:
-        _showWindow();
-        _newDiary();
-      case .syncNow:
-        _syncNow();
-      case .lockApp:
-        _lockApp();
-      case .settings:
-        _showWindow();
-        _openSettings();
-      case .quit:
-        _requestExit();
-    }
-  }
-
-  void dispose() {
-    if (_disposed) return;
-    _disposed = true;
-    if (_mounted != null) _backend.dispose();
-    _mounted = null;
-  }
-}
-
-class NativeDesktopTrayBackend implements DesktopTrayBackend {
-  na.TrayIcon? _tray;
-  na.Menu? _menu;
-  na.Image? _icon;
-  ValueChanged<DesktopTrayAction>? _onAction;
-
-  @override
-  bool mount({
-    required String tooltip,
-    required List<DesktopTrayEntry> entries,
-    required VoidCallback onActivate,
-    required ValueChanged<DesktopTrayAction> onAction,
-  }) {
+  bool _mount(DesktopTrayState state) {
     try {
       final tray = _tray = na.TrayIcon.create();
       if (tray == null) return false;
-      _onAction = onAction;
       _icon = na.Image.fromFile(
         p.join(
           p.dirname(Platform.resolvedExecutable),
@@ -213,51 +78,68 @@ class NativeDesktopTrayBackend implements DesktopTrayBackend {
         ..icon = _icon
         ..setContextMenuTrigger(na.ContextMenuTrigger.rightClicked)
         ..addListener((event) {
-          if (event is na.TrayIconClickedEvent) onActivate();
+          if (event is na.TrayIconClickedEvent) _showWindow();
         });
-      update(tooltip: tooltip, entries: entries);
+      _updateMenu(state);
       tray.setVisible(true);
       return true;
     } catch (error, stack) {
       logger.e('System tray mount failed', error: error, stackTrace: stack);
-      dispose();
+      _disposeNative();
       return false;
     }
   }
 
-  @override
-  void update({
-    required String tooltip,
-    required List<DesktopTrayEntry> entries,
-  }) {
+  void _updateMenu(DesktopTrayState state) {
     final tray = _tray;
     if (tray == null) return;
+    final interactive = !state.locked && !state.gate;
     final menu = na.Menu.create()!;
-    for (final entry in entries) {
-      switch (entry) {
-        case DesktopTraySeparator():
-          menu.addSeparator();
-        case DesktopTrayItem(:final action, :final label, :final enabled):
-          final item = na.MenuItem.createWithLabelAndType(label, .normal)!
-            ..isEnabled = enabled
-            ..addListener((event) {
-              if (event is na.MenuItemClickedEvent) _onAction?.call(action);
-            });
-          menu.addItem(item);
-      }
+    void addItem(String label, VoidCallback onTap, {bool enabled = true}) {
+      final item = na.MenuItem.createWithLabelAndType(label, .normal)!
+        ..isEnabled = enabled
+        ..addListener((event) {
+          if (event is na.MenuItemClickedEvent) onTap();
+        });
+      menu.addItem(item);
     }
+
+    addItem(state.showWindowLabel, _showWindow);
+    addItem(state.newDiaryLabel, () {
+      _showWindow();
+      _newDiary();
+    }, enabled: interactive);
+    menu.addSeparator();
+    if (state.syncReady || state.appLockEnabled) {
+      if (state.syncReady) {
+        addItem(
+          state.syncNowLabel,
+          _syncNow,
+          enabled: interactive && !state.syncRunning,
+        );
+      }
+      if (state.appLockEnabled) {
+        addItem(state.lockAppLabel, _lockApp, enabled: interactive);
+      }
+      menu.addSeparator();
+    }
+    addItem(state.settingsLabel, () {
+      _showWindow();
+      _openSettings();
+    }, enabled: interactive);
+    menu.addSeparator();
+    addItem(state.quitLabel, _requestExit);
+
     // An open menu must close before its native handle goes away.
     tray
       ..closeContextMenu()
-      ..setTooltip(tooltip)
+      ..setTooltip(state.tooltip)
       ..setContextMenu(menu);
     _menu?.dispose();
     _menu = menu;
   }
 
-  @override
-  void dispose() {
-    _onAction = null;
+  void _disposeNative() {
     _tray?.closeContextMenu();
     _tray?.dispose();
     _menu?.dispose();
@@ -265,5 +147,12 @@ class NativeDesktopTrayBackend implements DesktopTrayBackend {
     _tray = null;
     _menu = null;
     _icon = null;
+  }
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    if (_mounted != null) _disposeNative();
+    _mounted = null;
   }
 }

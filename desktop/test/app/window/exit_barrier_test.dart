@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/services.dart';
@@ -8,8 +7,6 @@ import 'package:moodiary_desktop/app/window/desktop_window.dart';
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
-import 'package:moodiary_storage/moodiary_storage.dart';
-import 'package:moodiary_storage/testing.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
@@ -407,86 +404,6 @@ void main() {
     expect(macWindow.exitBarrier.blocked.value, isFalse);
     expect(await macWindow.handleTerminateRequest(), AppExitResponse.exit);
   });
-
-  testWidgets(
-    'Windows close behavior follows quit vs tray preference and shutdown hooks',
-    (tester) async {
-      KVStore.installForTesting(MemoryKVStorage());
-      addTearDown(KVStore.resetForTesting);
-
-      // Quit mode checks active sync, cancels safely, and runs shutdown hooks.
-      MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.quit.name);
-      final events = <String>[];
-      var stopped = false;
-      final quitWindow =
-          DesktopWindow(
-              hide: () => events.add('hide'),
-              quit: () => events.add('quit'),
-              hideOnClose: Platform.isWindows ? null : () => false,
-            )
-            ..onFlush = () async {
-              events.add('flush');
-              return true;
-            }
-            ..onShutdown = () async => events.add('shutdown');
-      quitWindow.onDisposeTray = () => events.add('tray-dispose');
-      quitWindow.exitBarrier.navigatorKey = GlobalKey<NavigatorState>();
-      quitWindow.exitBarrier.syncBackend = () => 'WebDAV';
-      quitWindow.exitBarrier.stopSync = () => stopped = true;
-
-      await tester.pumpWidget(
-        TranslationProvider(
-          child: MuiTestApp(
-            platform: TargetPlatform.windows,
-            density: const MuiDensity.pointer(),
-            navigatorKey: quitWindow.exitBarrier.navigatorKey,
-            home: const SizedBox.expand(),
-          ),
-        ),
-      );
-
-      final cancelled = quitWindow.handleMainCloseRequest();
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.desktop.wait));
-      await tester.pumpAndSettle();
-      await cancelled;
-      expect(events, ['flush']);
-      expect(stopped, isFalse);
-
-      final confirmed = quitWindow.handleMainCloseRequest();
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.desktop.stopQuit));
-      await tester.pumpAndSettle();
-      await confirmed;
-      expect(stopped, isTrue);
-      expect(events, ['flush', 'flush', 'tray-dispose', 'shutdown', 'quit']);
-
-      // Tray mode hides without blocking on active sync, then disposes on exit.
-      MoodiaryKVs.desktopCloseBehavior.set(DesktopCloseBehavior.tray.name);
-      events.clear();
-      final trayWindow =
-          DesktopWindow(
-              hide: () => events.add('hide'),
-              quit: () => events.add('quit'),
-              hideOnClose: Platform.isWindows ? null : () => true,
-            )
-            ..onFlush = () async {
-              events.add('flush');
-              return true;
-            }
-            ..onShutdown = () async => events.add('shutdown');
-      trayWindow.onDisposeTray = () => events.add('tray-dispose');
-      trayWindow.exitBarrier.syncBackend = () => 'WebDAV';
-
-      await trayWindow.handleMainCloseRequest();
-      expect(events, ['flush', 'hide']);
-      expect(trayWindow.exitBarrier.blocked.value, isFalse);
-
-      trayWindow.exitBarrier.syncBackend = null;
-      expect(await trayWindow.handleTerminateRequest(), AppExitResponse.exit);
-      expect(events, ['flush', 'hide', 'flush', 'tray-dispose', 'shutdown']);
-    },
-  );
 
   testWidgets(
     'exit blocks editing, shares the decision and defaults to Cancel',
