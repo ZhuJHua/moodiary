@@ -93,7 +93,9 @@ jobs:
               *) dart=true ;;
             esac
           done <"$files"
-          emit "$dart" "$windows" --diff=HEAD^1..HEAD <"$crates"
+          # HEAD~1 equals HEAD^1 (first parent of the merge commit) without '^',
+          # which Windows cmd.exe strips inside dart.bat.
+          emit "$dart" "$windows" --diff=HEAD~1..HEAD <"$crates"
 
   dart:
     name: Dart
