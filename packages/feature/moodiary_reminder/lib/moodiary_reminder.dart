@@ -6,7 +6,8 @@ import 'src/presentation/mobile_reminder_page.dart';
 
 export 'src/application/reminder_service.dart' hide reminderNotificationCopy;
 export 'src/application/reminder_startup.dart';
-export 'src/data/reminder.dart' hide formatReminderTime;
+export 'src/data/reminder.dart'
+    hide formatReminderTime, localReminderOccurrence;
 export 'src/data/reminder_notifications.dart';
 export 'src/presentation/desktop_reminder_edit_sheet.dart';
 export 'src/presentation/desktop_reminder_settings_page.dart';

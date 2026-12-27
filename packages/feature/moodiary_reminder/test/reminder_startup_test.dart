@@ -32,6 +32,7 @@ void main() {
     TargetPlatform.android,
     TargetPlatform.iOS,
     TargetPlatform.macOS,
+    TargetPlatform.windows,
   ]) {
     group(platform.name, () {
       setUp(() {

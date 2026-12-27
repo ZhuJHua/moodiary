@@ -25,8 +25,16 @@ typedef ReminderState = ({
 });
 
 @Riverpod(keepAlive: true)
-ReminderNotifications reminderNotifications(Ref ref) =>
-    NativeReminderNotifications();
+ReminderNotifications reminderNotifications(Ref ref) {
+  if (defaultTargetPlatform == TargetPlatform.windows) {
+    final notifications = InProcessReminderNotifications(
+      NativeReminderNotifications(),
+    );
+    ref.onDispose(notifications.dispose);
+    return notifications;
+  }
+  return NativeReminderNotifications();
+}
 
 @Riverpod(keepAlive: true)
 ReminderService reminderService(Ref ref) {
@@ -132,7 +140,11 @@ class ReminderService {
         if (!reminder.enabled || !reminder.weekdays.contains(date.weekday)) {
           continue;
         }
-        final at = _localOccurrence(date, reminder.hour, reminder.minute);
+        final at = localReminderOccurrence(
+          date,
+          reminder.hour,
+          reminder.minute,
+        );
         if (at.isAfter(reference) &&
             (earliest == null || at.isBefore(earliest))) {
           earliest = at;
@@ -140,24 +152,6 @@ class ReminderService {
       }
     }
     return earliest;
-  }
-
-  static DateTime _localOccurrence(DateTime date, int hour, int minute) {
-    final wallTime = DateTime.utc(
-      date.year,
-      date.month,
-      date.day,
-      hour,
-      minute,
-    );
-    final precedingOffset = wallTime
-        .subtract(const Duration(days: 1))
-        .toLocal()
-        .timeZoneOffset;
-    final first = wallTime.subtract(precedingOffset).toLocal();
-    if (first.timeZoneOffset == precedingOffset) return first;
-    final adjusted = wallTime.subtract(first.timeZoneOffset).toLocal();
-    return adjusted.timeZoneOffset == first.timeZoneOffset ? adjusted : first;
   }
 
   Future<void> initialize() => _initialization ??= _initialize();

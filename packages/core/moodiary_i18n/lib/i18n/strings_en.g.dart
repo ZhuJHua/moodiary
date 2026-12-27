@@ -1768,6 +1768,7 @@ class _Translations$reminder$en extends Translations$reminder$zh {
 	@override String get testSent => 'Test notification sent';
 	@override String get notificationSettings => 'Notification settings';
 	@override String get autostartHint => 'On some Android phones, allow auto-start in system settings to get reminders on time.';
+	@override String get windowsRunningHint => 'On Windows, reminders only arrive while Moodiary is running or in the system tray.';
 	@override String get create => 'New reminder';
 	@override String get edit => 'Edit reminder';
 	@override String get delete => 'Delete reminder';

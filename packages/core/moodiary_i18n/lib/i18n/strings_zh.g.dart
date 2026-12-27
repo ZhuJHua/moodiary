@@ -4831,6 +4831,9 @@ class Translations$reminder$zh {
 	/// zh: '部分安卓手机需在系统设置中允许自启动，才能按时收到提醒。'
 	String get autostartHint => '部分安卓手机需在系统设置中允许自启动，才能按时收到提醒。';
 
+	/// zh: '在 Windows 上，提醒仅在应用运行或最小化到系统托盘时触发。'
+	String get windowsRunningHint => '在 Windows 上，提醒仅在应用运行或最小化到系统托盘时触发。';
+
 	/// zh: '新建提醒'
 	String get create => '新建提醒';
 

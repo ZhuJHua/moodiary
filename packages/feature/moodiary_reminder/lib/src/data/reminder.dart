@@ -6,6 +6,19 @@ import 'package:flutter/foundation.dart';
 String formatReminderTime(int hour, int minute) =>
     '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
+@internal
+DateTime localReminderOccurrence(DateTime date, int hour, int minute) {
+  final wallTime = DateTime.utc(date.year, date.month, date.day, hour, minute);
+  final precedingOffset = wallTime
+      .subtract(const Duration(days: 1))
+      .toLocal()
+      .timeZoneOffset;
+  final first = wallTime.subtract(precedingOffset).toLocal();
+  if (first.timeZoneOffset == precedingOffset) return first;
+  final adjusted = wallTime.subtract(first.timeZoneOffset).toLocal();
+  return adjusted.timeZoneOffset == first.timeZoneOffset ? adjusted : first;
+}
+
 class Reminder {
   Reminder({
     required this.id,

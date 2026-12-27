@@ -9,6 +9,9 @@
 #include "win32_window.h"
 #include "window_bridge.h"
 
+inline constexpr wchar_t kRevealWindowMessage[] =
+    L"cn.yooss.moodiary.revealWindow";
+
 class FlutterWindow : public Win32Window {
  public:
   explicit FlutterWindow(const flutter::DartProject& project);

@@ -67,7 +67,7 @@ void main() {
     );
     expect(
       container.read(reminderNotificationsProvider),
-      isA<NativeReminderNotifications>(),
+      isA<ReminderNotifications>(),
     );
     expect(container.read(filePickerProvider), isA<NativeFilePicker>());
     expect(container.read(filePickerProvider).canTakePhoto, false);
@@ -93,6 +93,10 @@ void main() {
     expect(
       container.read(themeBuilderProvider).density,
       const MuiDensity.pointer(),
+    );
+    expect(
+      container.read(reminderNotificationsProvider),
+      isA<InProcessReminderNotifications>(),
     );
   });
 }

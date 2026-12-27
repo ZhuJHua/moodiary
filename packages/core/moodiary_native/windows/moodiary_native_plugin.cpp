@@ -31,8 +31,8 @@ MoodiaryNativePlugin::MoodiaryNativePlugin(
       location_(std::make_unique<LocationWin>(dispatcher_)),
       notification_permission_(
           std::make_unique<NotificationPermissionWin>(dispatcher_)),
-      reminder_notifications_(
-          std::make_unique<ReminderNotificationsWin>(registrar, dispatcher_)) {
+      reminder_notifications_(std::make_unique<ReminderNotificationsWin>(
+          registrar->messenger(), dispatcher_)) {
   auto* messenger = registrar->messenger();
   file_staging::FileStagingApi::SetUp(messenger, file_staging_.get());
   html_clipboard::HtmlClipboardApi::SetUp(messenger, html_clipboard_.get());

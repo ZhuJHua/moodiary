@@ -3,10 +3,7 @@
 #include <windows.h>
 #include <ole2.h>
 
-#include <cwchar>
-
 #include "flutter_window.h"
-#include "moodiary_native/reminder_tap.h"
 #include "utils.h"
 
 namespace {
@@ -21,15 +18,14 @@ struct ScopedOleInit {
   }
 };
 
-void RevealExistingInstance(bool reminder_tap) {
+void RevealExistingInstance() {
   HWND existing = ::FindWindowW(Win32Window::WindowClassName(), nullptr);
   if (!existing) return;
   DWORD pid = 0;
   ::GetWindowThreadProcessId(existing, &pid);
   ::AllowSetForegroundWindow(pid);
-  ::PostMessageW(
-      existing, ::RegisterWindowMessageW(moodiary_native::kRevealWindowMessage),
-      reminder_tap ? 1 : 0, 0);
+  ::PostMessageW(existing, ::RegisterWindowMessageW(kRevealWindowMessage), 0,
+                 0);
 }
 
 }  // namespace
@@ -49,9 +45,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance,
   ::CreateMutexW(nullptr, FALSE, kSingleInstanceMutexName);
   if (const DWORD error = ::GetLastError();
       error == ERROR_ALREADY_EXISTS || error == ERROR_ACCESS_DENIED) {
-    RevealExistingInstance(::wcsstr(command_line,
-                                    moodiary_native::kReminderTapProtocol) !=
-                           nullptr);
+    RevealExistingInstance();
     return EXIT_SUCCESS;
   }
 

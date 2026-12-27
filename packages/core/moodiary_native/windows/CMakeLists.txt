@@ -9,7 +9,6 @@ set(PLUGIN_NAME "moodiary_native_plugin")
 
 add_library(${PLUGIN_NAME} SHARED
   "include/moodiary_native/moodiary_native_plugin_c_api.h"
-  "include/moodiary_native/reminder_tap.h"
   "moodiary_native_plugin_c_api.cpp"
   "moodiary_native_plugin.cpp"
   "moodiary_native_plugin.h"

@@ -3,12 +3,10 @@
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
-#include "moodiary_native/reminder_tap.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project),
-      reveal_message_(
-          ::RegisterWindowMessageW(moodiary_native::kRevealWindowMessage)) {}
+      reveal_message_(::RegisterWindowMessageW(kRevealWindowMessage)) {}
 
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) return false;
@@ -45,8 +43,10 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd,
                                       UINT message,
                                       WPARAM wparam,
                                       LPARAM lparam) noexcept {
-  // Not returning lets moodiary_native see a reminder tap in the same message.
-  if (message == reveal_message_) RevealPresentedWindow(hwnd);
+  if (message == reveal_message_) {
+    RevealPresentedWindow(hwnd);
+    return 0;
+  }
 
   if (message == WM_WINDOWPOSCHANGED &&
       (reinterpret_cast<const WINDOWPOS*>(lparam)->flags & SWP_SHOWWINDOW)) {
