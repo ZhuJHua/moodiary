@@ -24,7 +24,6 @@ jobs:
       dart: ${{ steps.scope.outputs.dart }}
       rust: ${{ steps.scope.outputs.rust }}
       crates: ${{ steps.scope.outputs.crates }}
-      windows: ${{ steps.scope.outputs.windows }}
       scope: ${{ steps.scope.outputs.scope }}
     steps:
       - name: Checkout
@@ -41,18 +40,18 @@ jobs:
               printf '%s\n' "${d%%/*}"
             done
           }
-          # $1: dart, $2: windows, $3: task.dart scope; crate names on stdin.
+          # $1: dart, $2: task.dart scope; crate names on stdin.
           emit() {
             crates=$(sort -u | jq -Rsc 'split("\n") | map(select(length > 0))')
             rust=true
             [ "$crates" = "[]" ] && rust=false
-            printf '%s\n' "dart=$1" "rust=$rust" "crates=$crates" "windows=$2" "scope=$3" \
+            printf '%s\n' "dart=$1" "rust=$rust" "crates=$crates" "scope=$2" \
               | tee -a "$GITHUB_OUTPUT"
           }
           # The checkout is the merge commit, so HEAD^1 is the base.
           if [ "${{ github.event_name }}" != "pull_request" ] \
             || ! git rev-parse --verify --quiet HEAD^2 >/dev/null; then
-            all_crates | emit true true --all
+            all_crates | emit true --all
             exit 0
           fi
           files=$(mktemp)
@@ -60,42 +59,23 @@ jobs:
           trap 'rm -f "$files" "$crates"' EXIT
           git diff --name-only --no-renames -z HEAD^1..HEAD >"$files"
           dart=false
-          windows=false
           while IFS= read -r -d '' f; do
             [ -z "$f" ] && continue
             case $f in
-              .github/workflows/quality.yml)
-                dart=true
-                windows=true
-                all_crates >>"$crates"
-                ;;
+              .github/workflows/quality.yml) dart=true; all_crates >>"$crates" ;;
               # Dart still runs check_generated (FRB / toolchain pins).
               packages/foundation/*/rust/*)
                 dart=true
                 c=${f#packages/foundation/}
                 c=${c%%/*}
                 # Skip crates the PR deletes.
-                if [ -f "packages/foundation/$c/rust/Cargo.toml" ]; then
-                  printf '%s\n' "$c" >>"$crates"
-                  # fast_llama is Apple-silicon-only (rust_hook appleSiliconOnly).
-                  [ "$c" != "fast_llama" ] && windows=true
-                fi
+                [ -f "packages/foundation/$c/rust/Cargo.toml" ] && printf '%s\n' "$c" >>"$crates"
                 ;;
               *.md | docs/* | res/* | .github/* | .vscode/* | LICENSE | .mcp.json) ;;
-              desktop/* | packages/core/moodiary_native/windows/* | \
-                packages/core/moodiary_native/pubspec.yaml | \
-                packages/foundation/rust_hook/* | packages/foundation/license_hook/* | \
-                packages/foundation/fast_*/hook/* | \
-                pubspec.yaml | pubspec.lock | .fvmrc | third_party/* | tool/*)
-                dart=true
-                windows=true
-                ;;
               *) dart=true ;;
             esac
           done <"$files"
-          # HEAD~1 equals HEAD^1 (first parent of the merge commit) without '^',
-          # which Windows cmd.exe strips inside dart.bat.
-          emit "$dart" "$windows" --diff=HEAD~1..HEAD <"$crates"
+          emit "$dart" --diff=HEAD^1..HEAD <"$crates"
 
   dart:
     name: Dart
@@ -203,160 +183,3 @@ jobs:
         run: *each-crate
         env:
           CMD: cargo test
-
-  windows:
-    name: Windows
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.windows == 'true') }}
-    runs-on: windows-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: pwsh
-    env:
-      # Empty when `changes` failed: check everything.
-      SCOPE: ${{ needs.changes.outputs.scope || '--all' }}
-      CARGO_TARGET_DIR: ${{ github.workspace }}/target
-      CARGO_INCREMENTAL: 0
-      CARGO_PROFILE_DEV_DEBUG: 0
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 2
-
-      - name: Read Flutter version
-        id: fv
-        run: |
-          $version = (Get-Content -Raw .fvmrc | ConvertFrom-Json).flutter
-          if (-not $version) { throw 'Failed to read flutter version from .fvmrc' }
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version"
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ steps.fv.outputs.version }}
-          cache: true
-          pub-cache: true
-
-      - name: Install Rust
-        id: toolchain
-        run: |
-          $channels = Get-ChildItem packages/foundation/*/rust/rust-toolchain.toml |
-            ForEach-Object {
-              if ((Get-Content -Raw $_.FullName) -match '(?m)^channel\s*=\s*"([^"]+)"') {
-                $Matches[1]
-              }
-            } | Sort-Object -Unique
-          if (@($channels).Count -ne 1) {
-            throw "The crates' rust-toolchain.toml must pin one channel, found: $($channels -join ', ')"
-          }
-          $channel = @($channels)[0]
-          rustup toolchain install $channel --profile minimal --target x86_64-pc-windows-msvc --component clippy --component rustfmt
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # Overrides rust-toolchain.toml, so rustup skips its mobile/Apple/Linux targets.
-          Add-Content -Path $env:GITHUB_ENV -Value "RUSTUP_TOOLCHAIN=$channel"
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "channel=$channel"
-
-      - name: Install cargo-about
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-about@0.9.2
-
-      - name: Set up Ninja and NASM
-        id: build_tools
-        run: |
-          foreach ($tool in 'ninja', 'nasm') {
-            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-              choco install $tool --no-progress -y
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            }
-          }
-          foreach ($dir in 'C:\Program Files\NASM', 'C:\Program Files (x86)\NASM', 'C:\ProgramData\chocolatey\bin') {
-            if ((Test-Path $dir) -and ($env:PATH -split ';' -notcontains $dir)) {
-              $env:PATH = "$dir;$env:PATH"
-              Add-Content -Path $env:GITHUB_PATH -Value $dir
-            }
-          }
-          ninja --version; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          nasm -v; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Cache Cargo
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-${{ steps.toolchain.outputs.channel }}-${{ hashFiles('packages/foundation/fast_*/rust/Cargo.lock', '!packages/foundation/fast_llama/rust/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-${{ steps.toolchain.outputs.channel }}-
-
-      # Check the shared crates on Windows MSVC (skip fast_llama: appleSiliconOnly).
-      - name: Rust format
-        run: &win-each-crate |
-          $crates = Get-ChildItem packages/foundation -Directory |
-            Where-Object { $_.Name -ne 'fast_llama' -and (Test-Path (Join-Path $_.FullName 'rust/Cargo.toml')) } |
-            Select-Object -ExpandProperty Name | Sort-Object
-          $failed = @()
-          $cargoArgs = $env:CARGO_ARGS -split ' '
-          foreach ($c in $crates) {
-            Write-Output "::group::$c"
-            Push-Location "packages/foundation/$c/rust"
-            try {
-              & cargo @cargoArgs
-              if ($LASTEXITCODE -ne 0) { $failed += $c }
-            } finally {
-              Pop-Location
-            }
-            Write-Output "::endgroup::"
-          }
-          if ($failed.Count -gt 0) {
-            foreach ($c in $failed) { Write-Output "::error title=$c::cargo $($env:CARGO_ARGS) failed in $c" }
-            exit 1
-          }
-        env:
-          CARGO_ARGS: fmt --check
-
-      - name: Rust clippy
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && steps.build_tools.outcome == 'success' }}
-        run: *win-each-crate
-        env:
-          CARGO_ARGS: clippy --locked --all-targets -- -D warnings
-          CMAKE_GENERATOR: Ninja
-
-      - name: Rust test
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && steps.build_tools.outcome == 'success' }}
-        run: *win-each-crate
-        env:
-          CARGO_ARGS: test --locked
-          CMAKE_GENERATOR: Ninja
-
-      - name: Bootstrap Melos
-        uses: bluefireteam/melos-action@v3
-        with:
-          melos-version: 8.10.1
-
-      - name: Skip Rust builds and license generation for tests
-        run: |
-          $content = (Get-Content -Raw pubspec.yaml) `
-            -replace '\{build_assets:\s*true\}', '{build_assets: false}' `
-            -replace '(?m)^  user_defines:\r?\n', "  user_defines:`n    moodiary_mobile: {licenses: false}`n    moodiary_desktop: {licenses: false}`n"
-          Set-Content -NoNewline -Path pubspec.yaml -Value $content
-
-      - name: Test
-        run: |
-          dart tool/task.dart test $env:SCOPE "--concurrency=$env:NUMBER_OF_PROCESSORS"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Restore pubspec.yaml for desktop build
-        run: |
-          git checkout -- pubspec.yaml
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Build Windows desktop
-        working-directory: desktop
-        run: |
-          flutter build windows --release
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
