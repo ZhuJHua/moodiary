@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
@@ -17,11 +18,6 @@ import 'package:moodiary_storage/moodiary_storage.dart';
 import '../detail/diary_metadata_pickers.dart';
 
 part 'desktop_editor_details.dart';
-
-final _whitespacePattern = RegExp(r'\s+');
-
-int _nonWhitespaceCount(String? text) =>
-    text?.replaceAll(_whitespacePattern, '').length ?? 0;
 
 class DesktopEditorPane extends ConsumerStatefulWidget {
   const DesktopEditorPane({
@@ -161,7 +157,6 @@ class _DesktopEditorPaneState extends ConsumerState<DesktopEditorPane> {
           metadata: widget.metadata,
           diary: widget.diary,
           editing: widget.editing,
-          characterCount: widget.characterCount,
           incoming: links.incoming,
           outgoing: links.outgoing,
           onAddTag: widget.onAddTag,
@@ -270,17 +265,16 @@ class _DesktopEditorPaneState extends ConsumerState<DesktopEditorPane> {
                     ),
                   ),
                 ),
-                if (widget.editing)
-                  ValueListenableBuilder(
-                    valueListenable: widget.controller.focusTarget,
-                    builder: (context, target, _) {
+                if (widget.diary != null)
+                  Builder(
+                    builder: (context) {
                       final showWords = ref.watch(
                         kvValueProvider(MoodiaryKVs.showWordCount),
                       );
                       final showTime = ref.watch(
                         kvValueProvider(MoodiaryKVs.showWritingTime),
                       );
-                      if ((!showWords && !showTime) || !_writing(target)) {
+                      if (!showWords && !showTime) {
                         return const SizedBox.shrink();
                       }
                       if (FileDropRegion.hoveringOf(context)) {
@@ -295,8 +289,10 @@ class _DesktopEditorPaneState extends ConsumerState<DesktopEditorPane> {
                             child: DesktopWritingStats(
                               count: widget.characterCount,
                               elapsed: widget.session.elapsed,
-                              fallback: _nonWhitespaceCount(
-                                widget.diary?.contentText,
+                              selected:
+                                  widget.controller.selectedCharacterCount,
+                              fallback: TiptapContent.countCharacters(
+                                widget.diary?.contentText ?? '',
                               ),
                             ),
                           ),

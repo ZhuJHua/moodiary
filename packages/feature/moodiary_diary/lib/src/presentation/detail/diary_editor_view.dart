@@ -76,7 +76,8 @@ class _DiaryEditorViewState extends ConsumerState<DiaryEditorView> {
     super.initState();
     _subscribe();
     _linksSub = ref.read(diaryRepositoryProvider).diaryEvents.listen((event) {
-      if (!_session.editing) {
+      // The desktop editor lists links while it is being edited.
+      if (!_session.editing || widget.compactHeader) {
         _linksDebounce?.cancel();
         _linksDebounce = Timer(const Duration(milliseconds: 400), _loadLinks);
       }
@@ -160,6 +161,7 @@ class _DiaryEditorViewState extends ConsumerState<DiaryEditorView> {
     final pick = DiaryMetadataPickers(context, ref, widget.metadata);
     return EditorBody(
       key: const ValueKey('diary-editor'),
+      diaryId: diary.id,
       type: .fromValue(diary.type),
       initialContent: diary.content,
       initialContentText: diary.contentText,

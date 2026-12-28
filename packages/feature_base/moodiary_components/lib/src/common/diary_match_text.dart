@@ -1,8 +1,6 @@
-import 'package:flutter/foundation.dart' show internal;
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:mui/mui.dart';
 
-@internal
 class DiaryMatchText extends StatelessWidget {
   const DiaryMatchText(
     this.text, {

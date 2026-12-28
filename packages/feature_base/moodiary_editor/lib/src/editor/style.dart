@@ -56,6 +56,7 @@ ft.TiptapEditorStyle buildEditorStyle({
   double fontScale = 1,
   bool firstLineIndent = false,
   bool desktop = false,
+  double nodeViewRadius = 0,
 }) {
   final dark = brightness == Brightness.dark,
       body = (desktop ? 16 : 17) * fontScale;
@@ -140,6 +141,8 @@ ft.TiptapEditorStyle buildEditorStyle({
     taskCheckColor: surface,
     reference: TextStyle(color: textColor, fontWeight: FontWeight.w500),
     referenceBackground: container,
+    referenceHoverBackground: palette.fillPressed,
+    nodeViewRadius: nodeViewRadius,
     referencePadding: 4,
     referenceRadius: 6,
     inlineCodePadding: const Offset(.35, .1),

@@ -189,6 +189,12 @@
     "attachmentFailed": "附件保存失败",
     "insertFailed": "插入失败"
   },
+  "diaryLinks": {
+    "recent": "最近的日记",
+    "searching": "搜索中…",
+    "noMatch": "无匹配的日记",
+    "noOthers": "还没有其他日记"
+  },
   "content": {
     "audioProgress": "音频进度",
     "videoProgress": "视频进度",

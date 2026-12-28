@@ -19,8 +19,6 @@ import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
-import '../widget/diary_match_text.dart';
-
 part 'desktop_diary_selection_summary.dart';
 part 'desktop_diary_tile.dart';
 

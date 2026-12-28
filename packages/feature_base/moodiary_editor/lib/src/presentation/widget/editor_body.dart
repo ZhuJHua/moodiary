@@ -7,6 +7,7 @@ import '../../editor/editor_widget.dart' show MoodiaryEditorController;
 import 'moodiary_editor_view.dart';
 
 class EditorBody extends StatefulWidget {
+  final String? diaryId;
   final DiaryType type;
   final String initialContent;
   final String? initialContentText;
@@ -46,6 +47,7 @@ class EditorBody extends StatefulWidget {
 
   const EditorBody({
     super.key,
+    this.diaryId,
     required this.type,
     required this.initialContent,
     this.initialContentText,
@@ -112,6 +114,7 @@ class _EditorBodyState extends State<EditorBody> {
     return ValueListenableBuilder<bool>(
       valueListenable: MoodiaryKVs.firstLineIndent.getNotifier(),
       builder: (context, firstLineIndent, _) => MoodiaryEditorView(
+        diaryId: widget.diaryId,
         initialContent: _content,
         initialContentText: widget.initialContentText,
         onMetadataChanged: widget.onMetadataChanged,

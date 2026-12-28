@@ -16,7 +16,7 @@ class _ParagraphChunk {
   final List<(int, int, double, double, Color, double, double)> codeBoxes = [];
   final List<(int, int, Color, double, double)> highlightBoxes = [];
   final List<(RRect, Color)> inlineBackgrounds = [];
-  final List<(ui.Paragraph, Rect)> chipRects = [];
+  final List<(m.Node, ui.Paragraph, Rect)> chipRects = [];
   void dispose() {
     paragraph?.dispose();
     paragraph = null;

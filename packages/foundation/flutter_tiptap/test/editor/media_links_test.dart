@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
@@ -312,6 +313,125 @@ void main() {
       expect(controller.state.doc.child(0).textContent, 'a  end');
     },
   );
+
+  testWidgets(
+    'suggestions keep their list while a new query loads or text is composed',
+    (tester) async {
+      final queries = <String>[];
+      var answer = Completer<List<ft.TiptapReferenceItem>>();
+      final controller = ft.TiptapController(
+        doc: doc([p('')]),
+        referenceCandidates: (query, _) {
+          queries.add(query);
+          return answer.future;
+        },
+      );
+      final key = await mount(tester, controller, autofocus: true);
+      controller.exec('insertText', {'text': '[['});
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(queries, ['']);
+      answer.complete([
+        const ft.TiptapReferenceItem(id: '1', label: 'one'),
+        const ft.TiptapReferenceItem(id: '2', label: 'two'),
+      ]);
+      await tester.pump();
+      expect(controller.suggestion.value!.triggerRect, isNotNull);
+
+      answer = Completer();
+      final before = key.currentState!.debugInputValue;
+      final at = before.selection.extentOffset;
+      key.currentState!.debugApplyDeltas([
+        TextEditingDeltaInsertion(
+          oldText: before.text,
+          textInserted: 'xi',
+          insertionOffset: at,
+          selection: TextSelection.collapsed(offset: at + 2),
+          composing: TextRange(start: at, end: at + 2),
+        ),
+      ]);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(queries, ['']);
+      expect(controller.suggestion.value!.items, hasLength(2));
+
+      final marked = key.currentState!.debugInputValue;
+      key.currentState!.debugApplyDeltas([
+        TextEditingDeltaReplacement(
+          oldText: marked.text,
+          replacementText: '西',
+          replacedRange: TextRange(start: at, end: at + 2),
+          selection: TextSelection.collapsed(offset: at + 1),
+          composing: TextRange.empty,
+        ),
+      ]);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(queries, ['', '西']);
+      expect(controller.suggestion.value!.loading, isTrue);
+      expect(controller.suggestion.value!.items, hasLength(2));
+      expect(controller.suggestion.value!.itemsQuery, '');
+      // Enter neither picks a stale item nor breaks the line.
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(controller.state.doc.childCount, 1);
+      expect(controller.state.doc.child(0).textContent, '[[西');
+
+      answer.complete([const ft.TiptapReferenceItem(id: '3', label: '西湖')]);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      expect(controller.state.doc.child(0).child(0).attrs['id'], '3');
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.macOS}),
+  );
+
+  testWidgets('a plain click opens a reference and a drag from it selects', (
+    tester,
+  ) async {
+    final controller = ft.TiptapController(
+      doc: doc([
+        schema.node(
+          'paragraph',
+          content: [
+            schema.node('diaryLink', attrs: {'id': '42', 'label': 'A diary'}),
+            schema.node('text', text: ' and the rest'),
+          ],
+        ),
+      ]),
+    );
+    final opened = <String>[];
+    final hovered = <String?>[];
+    final key = GlobalKey<ft.TiptapEditorState>();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: ft.TiptapEditor(
+          key: key,
+          controller: controller,
+          openReferencesOnTap: true,
+          onReferenceTap: opened.add,
+          onReferenceHover: (hover) => hovered.add(hover?.id),
+        ),
+      ),
+    );
+    await tester.pump();
+    final chip =
+        tester.getTopLeft(find.byType(ft.TiptapEditor)) +
+        key.currentState!.geometry!.selectionRects(1, 2).single.center;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: chip + const Offset(0, 200));
+    await mouse.moveTo(chip);
+    expect(hovered, ['42']);
+
+    await mouse.down(chip);
+    expect(opened, isEmpty);
+    await mouse.moveBy(const Offset(80, 0));
+    await mouse.up();
+    expect(opened, isEmpty);
+    expect(controller.state.selection.empty, isFalse);
+
+    await mouse.down(chip, timeStamp: const Duration(seconds: 1));
+    await mouse.up();
+    expect(opened, ['42']);
+    await mouse.removePointer();
+    expect(hovered.last, isNull);
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets(
     'readonly links invoke the host while editable taps only place the caret',

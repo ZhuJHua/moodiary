@@ -42,13 +42,22 @@ part 'meta_options.dart';
 part 'nodes.dart';
 part 'photo_insertion.dart';
 part 'playback.dart';
+part 'reference_overlays.dart';
 part 'style.dart';
 part 'transfer.dart';
 part 'view.dart';
 
 typedef EditorFont = ({String family, String path});
 
-typedef DiaryLinkCandidate = ({String id, String label});
+/// [excerpt] shows a hit that [label] does not, with the search markers kept.
+typedef DiaryLinkCandidate = ({
+  String id,
+  String label,
+  String? date,
+  String? excerpt,
+});
+
+typedef DiaryLinkPreview = ({String text, String date, String? category});
 
 void _log(String msg, {Object? error, StackTrace? stack, int level = 0}) {
   developer.log(
@@ -88,6 +97,9 @@ class MoodiaryEditor extends ConsumerStatefulWidget {
 
   final Future<List<DiaryLinkCandidate>> Function(String query)?
   onRequestLinkCandidates;
+
+  /// Completes with null when the diary no longer exists.
+  final Future<DiaryLinkPreview?> Function(String id)? onRequestLinkPreview;
 
   final ValueChanged<String>? onOpenDiaryLink;
 
@@ -151,6 +163,7 @@ class MoodiaryEditor extends ConsumerStatefulWidget {
     this.onVideoFullscreen,
     this.onSaveImage,
     this.onRequestLinkCandidates,
+    this.onRequestLinkPreview,
     this.onOpenDiaryLink,
     this.metaJson,
     this.metaReady = true,
@@ -257,6 +270,7 @@ class MoodiaryEditorController {
   final _focus = ValueNotifier<EditorFocusTarget>(.none);
   final _search = ValueNotifier<EditorSearchState?>(null);
   final _searchOpen = ValueNotifier<bool>(false);
+  final _selectedCount = ValueNotifier<int>(0);
 
   late final ImeTarget imeTarget = _EditorImeTarget(this);
 
@@ -345,6 +359,7 @@ class MoodiaryEditorController {
     host.state.addListener(_syncState);
     host.focusTarget.addListener(_syncFocus);
     host.search.addListener(_syncSearch);
+    host._selectedCount.addListener(_syncSelectedCount);
     // Can run after a listening toolbar has built in the same frame.
     final scheduler = SchedulerBinding.instance;
     if (scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks) {
@@ -360,18 +375,22 @@ class MoodiaryEditorController {
     _syncState();
     _syncFocus();
     _syncSearch();
+    _syncSelectedCount();
   }
 
   void _syncState() => _state.value = _host?.state.value ?? EditorState.empty;
   void _syncFocus() =>
       _focus.value = _host?.focusTarget.value ?? EditorFocusTarget.none;
   void _syncSearch() => _search.value = _host?.search.value;
+  void _syncSelectedCount() =>
+      _selectedCount.value = _host?._selectedCount.value ?? 0;
 
   void _unbind(MoodiaryEditorHost host) {
     if (!identical(_host, host)) return;
     host.state.removeListener(_syncState);
     host.focusTarget.removeListener(_syncFocus);
     host.search.removeListener(_syncSearch);
+    host._selectedCount.removeListener(_syncSelectedCount);
     _host = null;
   }
 
@@ -382,6 +401,9 @@ class MoodiaryEditorController {
   ValueListenable<EditorSearchState?> get search => _search;
 
   ValueListenable<bool> get searchOpen => _searchOpen;
+
+  /// Characters in the desktop text selection; 0 without one.
+  ValueListenable<int> get selectedCharacterCount => _selectedCount;
 
   Future<void> exec(EditorCommand command, [Map<String, Object?>? args]) async {
     await _host?.exec(command, args);

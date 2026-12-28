@@ -3,13 +3,22 @@ part of 'editor_widget.dart';
 class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
     with WidgetsBindingObserver, RouteAware {
   late final MoodiaryEditorHost host;
-  // The caret has to clear the 44 px link bar floating 8 px above the bottom.
-  bool _linkBar = false;
+  // The caret has to clear what floats above the bottom: the 44 px link bar or
+  // the docked suggestions.
+  double _floatingHeight = 0;
+  final _hoveredLink = ValueNotifier<ft.TiptapReferenceHover?>(null);
 
   void _stateChanged() {
-    final state = host.state.value,
-        linkBar = state.link != null && state.selection == .caret;
-    if (linkBar != _linkBar && mounted) setState(() => _linkBar = linkBar);
+    final state = host.state.value, desktop = widget.compactHeader;
+    final height = !desktop && host.editor.suggestion.value != null
+        ? _dockedInset + _dockedMaxHeight
+        : state.selection == .caret &&
+              (state.link != null || !desktop && state.diaryLink != null)
+        ? 8.0 + 44
+        : 0.0;
+    if (height != _floatingHeight && mounted) {
+      setState(() => _floatingHeight = height);
+    }
   }
 
   bool _escape() {
@@ -28,7 +37,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
 
   ft.TiptapEditorStyle? _style;
   MuiColors? _colors;
-  (Brightness, String?, double, bool, bool)? _styleKey;
+  (Brightness, String?, double, bool, bool, double)? _styleKey;
   late final ft.TiptapCodeHighlighter _codeHighlight = _highlight;
   (String, String?)? _fontKey;
   (String?, double, String?, bool, bool, bool)? _headerKey;
@@ -74,6 +83,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
     widget.controller?._bind(host);
     host._viewChanges.addListener(_changed);
     host.state.addListener(_stateChanged);
+    host.editor.suggestion.addListener(_stateChanged);
     host.editor.onPasteConverted = _offerRestore;
     WidgetsBinding.instance.addObserver(this);
   }
@@ -163,9 +173,11 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
     moodiaryRouteObserver.unsubscribe(this);
     host._viewChanges.removeListener(_changed);
     host.state.removeListener(_stateChanged);
+    host.editor.suggestion.removeListener(_stateChanged);
     unawaited(host.flush());
     widget.controller?._unbind(host);
     host.dispose();
+    _hoveredLink.dispose();
     super.dispose();
   }
 
@@ -174,12 +186,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
     ft.TiptapContextMenuDetails details,
   ) {
     final labels = WidgetsLocalizations.of(context);
-    final pos = host.editor.state.doc.resolve(host.editor.state.selection.from);
-    final chip = pos.nodeAfter?.type == ft.referenceNodeType
-        ? pos.nodeAfter
-        : pos.nodeBefore?.type == ft.referenceNodeType
-        ? pos.nodeBefore
-        : null;
+    final chip = host._adjacentReference();
     return MTextSelectionMenu(
       anchorAbove: details.anchorAbove,
       anchorBelow: details.anchorBelow,
@@ -219,6 +226,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
       widget.fontScale,
       widget.firstLineIndent,
       widget.compactHeader,
+      context.theme.containerRadius(.group),
     );
     if (_styleKey != styleKey || _colors != colors) {
       _styleKey = styleKey;
@@ -230,6 +238,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
         fontScale: widget.fontScale,
         firstLineIndent: widget.firstLineIndent,
         desktop: widget.compactHeader,
+        nodeViewRadius: context.theme.containerRadius(.group),
       );
     }
     final fontKey = font == null ? null : (font.family, font.path);
@@ -287,7 +296,7 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
                       : context.l10n.editor.content.bodyPlaceholder,
                   // Only for the caret ring: a document that fits must not
                   // scroll.
-                  caretBottomMargin: _linkBar && !host.readOnly ? 12 + 52 : 12,
+                  caretBottomMargin: host.readOnly ? 12 : 12 + _floatingHeight,
                   onEditingTap: () => widget.controller?.panel.showKeyboard(),
                   onFind: widget.controller?.openSearch,
                   onEditLink: () =>
@@ -315,6 +324,8 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
                   contextMenuBuilder: _contextMenu,
                   onLinkTap: widget.onUrlTap,
                   onReferenceTap: widget.onOpenDiaryLink,
+                  openReferencesOnTap: widget.compactHeader,
+                  onReferenceHover: (hover) => _hoveredLink.value = hover,
                   onPasteText: parsePastedMarkdown,
                   onPasteImage: host.pasteImage,
                   onPasteClipboard: host.pasteClipboard,
@@ -322,39 +333,12 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
                 ),
               ),
             ),
-            ValueListenableBuilder<ft.TiptapReferenceSuggestion?>(
-              valueListenable: host.editor.suggestion,
-              builder: (context, suggestion, _) {
-                if (suggestion == null || host.readOnly) {
-                  return const SizedBox.shrink();
-                }
-                return Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 8,
-                  child: MSurface(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 180),
-                      child: ListView(
-                        shrinkWrap: true,
-                        children: [
-                          if (suggestion.loading)
-                            const Padding(
-                              padding: EdgeInsets.all(12),
-                              child: Center(child: MSpinner(size: MSpinner.lg)),
-                            ),
-                          for (final item in suggestion.items)
-                            MListTile(
-                              title: item.label,
-                              onTap: () => host.editor.insertReference(item),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
+            if (widget.onRequestLinkPreview case final load?
+                when widget.compactHeader)
+              Positioned.fill(
+                child: _LinkPreviewLayer(hovered: _hoveredLink, load: load),
+              ),
+            _LinkSuggestions(host: host, docked: !widget.compactHeader),
           ],
         ),
       ),

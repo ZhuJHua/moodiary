@@ -9,8 +9,6 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
-import '../widget/diary_match_text.dart';
-
 String _range(BuildContext context, DateRangePreset preset) => switch (preset) {
   .all => context.l10n.diary.rangeAll,
   .last7Days => context.l10n.diary.rangeLast7,

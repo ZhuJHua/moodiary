@@ -1016,7 +1016,6 @@ void main() {
     expect(find.text(l10n.editor.savedAt(time: '15:42')), findsOneWidget);
     expect(find.text(l10n.diary.relatedDiaries), findsOneWidget);
     expect(find.text('Sunny 18°C'), findsOneWidget);
-    expect(find.byType(DesktopWritingStats), findsNothing);
     expect(find.text(l10n.diary.wordCount(count: 0)), findsOneWidget);
     await tester.tap(find.text('Sunny 18°C'));
     await tester.pumpAndSettle();

@@ -25,6 +25,7 @@ class EditorToolbarHost extends StatefulWidget {
   final PhotoCamera? camera;
   final Widget child;
   final bool showBottomToolbar;
+  final Future<DiaryLinkPreview?> Function(String id)? onRequestLinkPreview;
 
   const EditorToolbarHost({
     super.key,
@@ -36,6 +37,7 @@ class EditorToolbarHost extends StatefulWidget {
     required this.onInsertMedia,
     required this.child,
     this.showBottomToolbar = true,
+    this.onRequestLinkPreview,
   });
 
   @override
@@ -173,16 +175,26 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
   Widget? _floating() {
     final s = _state;
     final link = s.link;
-    if (link != null &&
+    final atCaret =
         s.selection == .caret &&
         _panel.type != .custom &&
-        _c.focusTarget.value == .editor) {
+        _c.focusTarget.value == .editor;
+    if (link != null && atCaret) {
       return LinkBar(
         href: link.href,
         onOpen: () => _exec(.openLink),
         onCopy: () => _exec(.copyLink),
         onEdit: () => unawaited(_editLink()),
         onRemove: () => _exec(.unsetLink),
+      );
+    }
+    // A desktop click opens the diary, and hovering previews it.
+    if (s.diaryLink case final diary?
+        when atCaret && widget.showBottomToolbar) {
+      return DiaryLinkBar(
+        link: diary,
+        onPreview: widget.onRequestLinkPreview,
+        onOpen: () => _exec(.openLink),
       );
     }
     switch (_popover) {

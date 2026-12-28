@@ -46,6 +46,8 @@ abstract class EditorSelectedNode with _$EditorSelectedNode {
 
 typedef EditorLinkInfo = ({String href, String text});
 
+typedef EditorDiaryLink = ({String id, String label});
+
 @freezed
 abstract class EditorState with _$EditorState {
   const factory EditorState({
@@ -60,6 +62,7 @@ abstract class EditorState with _$EditorState {
     EditorSelectedNode? node,
     @Default(false) bool inTable,
     EditorLinkInfo? link,
+    EditorDiaryLink? diaryLink,
     @Default('') String selectedText,
     @Default(false) bool contentError,
   }) = _EditorState;

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
+import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
 import '../workspace/desktop_editor_pane.dart';
@@ -130,13 +131,24 @@ class _DesktopDiaryPageState extends ConsumerState<DesktopDiaryPage> {
     );
   }
 
+  Future<void> _openLinkedDiary(String id) async {
+    if (id == _session.id) return;
+    final target = await ref
+        .read(diaryRepositoryProvider)
+        .getDiaryByBusinessId(id);
+    if (!mounted) return;
+    if (target == null) {
+      toast.error(message: context.l10n.diary.linkNotFound);
+      return;
+    }
+    widget.onOpenDiary(id);
+  }
+
   Widget _body(Diary diary) => DiaryEditorView(
     diary: diary,
     stats: _stats,
     metadata: _metadata,
-    onOpenDiary: (id) {
-      if (id != _session.id) widget.onOpenDiary(id);
-    },
+    onOpenDiary: _openLinkedDiary,
     dateText: formatEditorDateTime(context, diary.time),
     compactHeader: true,
     showBottomToolbar: false,

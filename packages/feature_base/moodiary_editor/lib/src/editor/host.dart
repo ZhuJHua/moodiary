@@ -48,10 +48,7 @@ class MoodiaryEditorHost extends ChangeNotifier {
             await _configuration.onRequestLinkCandidates?.call(query) ?? [];
         return cancellation.cancelled
             ? []
-            : [
-                for (final item in result)
-                  ft.TiptapReferenceItem(id: item.id, label: item.label),
-              ];
+            : [for (final item in result) _LinkItem(item)];
       },
     );
     editor.addListener(_changed);
@@ -88,6 +85,8 @@ class MoodiaryEditorHost extends ChangeNotifier {
   final _viewChanges = ChangeNotifier();
   final _imageChanges = ChangeNotifier();
   final _count = ValueNotifier<int?>(null);
+  final _selectedCount = ValueNotifier<int>(0);
+  Timer? _selectedCountTimer;
   bool _imageNotificationScheduled = false;
   final _pendingImageHeights = <String>{};
   String? _decodedMetaJson;
@@ -316,8 +315,25 @@ class MoodiaryEditorHost extends ChangeNotifier {
       _lastDocument = doc;
       if (!_loading) _scheduleCount(debounce: true);
     }
+    _countSelection();
     _deriveState();
     notifyListeners();
+  }
+
+  // Only the desktop footer shows it.
+  void _countSelection() {
+    _selectedCountTimer?.cancel();
+    if (!_configuration.compactHeader) return;
+    final selection = editor.state.selection;
+    if (selection.empty || selection is ft.NodeSelection) {
+      _selectedCount.value = 0;
+      return;
+    }
+    _selectedCountTimer = Timer(const Duration(milliseconds: 100), () {
+      _selectedCount.value = TiptapContent.countCharacters(
+        editor.selectedText.replaceAll('\ufffc', ''),
+      );
+    });
   }
 
   void _placeAtEnd({bool newLine = false}) {
@@ -689,6 +705,7 @@ class MoodiaryEditorHost extends ChangeNotifier {
     _syncSystemPaste();
     _save?.cancel();
     _countTimer?.cancel();
+    _selectedCountTimer?.cancel();
     editor.removeListener(_changed);
     editor.searchStatus.removeListener(_searchChanged);
     editor.dispose();
@@ -700,6 +717,7 @@ class MoodiaryEditorHost extends ChangeNotifier {
     _viewChanges.dispose();
     _imageChanges.dispose();
     _count.dispose();
+    _selectedCount.dispose();
     super.dispose();
   }
 }
