@@ -9,7 +9,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::api::llama::{LlamaError, LlamaErrorKind};
 use crate::log;
-use crate::session::{self, Session};
+use crate::session::{self, ContextPlan, Session};
 
 pub type Result<T> = std::result::Result<T, LlamaError>;
 type Job = Box<dyn FnOnce(&mut Session<'_>) + Send>;
@@ -19,6 +19,10 @@ pub fn error(kind: LlamaErrorKind, message: impl Into<String>) -> LlamaError {
         kind,
         message: message.into(),
     }
+}
+
+pub fn native(e: impl std::fmt::Display) -> LlamaError {
+    error(LlamaErrorKind::Native, e.to_string())
 }
 
 /// Set by the caller of one request or by closing the whole model.
@@ -92,7 +96,7 @@ impl Worker {
                     serve(models, context_length, &cancel, ready, &queue)
                 });
             })
-            .map_err(|e| error(LlamaErrorKind::Native, e.to_string()))?;
+            .map_err(native)?;
         opened.await.unwrap_or_else(|_| Err(disposed()))?;
         Ok(worker)
     }
@@ -153,12 +157,7 @@ fn disposed() -> LlamaError {
     error(LlamaErrorKind::Disposed, "Model closed")
 }
 
-struct LoadedModels {
-    model: LlamaModel,
-    draft: Option<LlamaModel>,
-    moe_cache_bytes: usize,
-    use_mtp: bool,
-}
+type LoadedModels = (LlamaModel, Option<LlamaModel>, ContextPlan);
 
 fn load_models(
     path: &str,
@@ -175,12 +174,8 @@ fn load_models(
     }
     let plan = session::prepare_load(path, draft_path, context_length, pending_retrieval)?;
     let Some(draft_path) = draft_path else {
-        return Ok(LoadedModels {
-            model: session::load(path, plan.model, cancel, progress)?,
-            draft: None,
-            moe_cache_bytes: plan.moe_cache_bytes,
-            use_mtp: plan.use_mtp,
-        });
+        let model = session::load(path, plan.model, cancel, progress)?;
+        return Ok((model, None, plan.context));
     };
     let progress = Rc::new(RefCell::new(progress));
     let target_progress = Rc::clone(&progress);
@@ -190,12 +185,7 @@ fn load_models(
     let draft = session::load(draft_path, plan.draft, cancel, move |v| {
         (progress.borrow_mut())(0.9 + v * 0.1)
     })?;
-    Ok(LoadedModels {
-        model,
-        draft: Some(draft),
-        moe_cache_bytes: plan.moe_cache_bytes,
-        use_mtp: plan.use_mtp,
-    })
+    Ok((model, Some(draft), plan.context))
 }
 
 fn serve(
@@ -205,26 +195,14 @@ fn serve(
     ready: oneshot::Sender<Result<()>>,
     queue: &mpsc::Receiver<Job>,
 ) {
-    let LoadedModels {
-        model,
-        draft,
-        moe_cache_bytes,
-        use_mtp,
-    } = match models {
+    let (model, draft, plan) = match models {
         Ok(models) => models,
         Err(e) => {
             let _ = ready.send(Err(e));
             return;
         }
     };
-    let failure = match Session::new(
-        &model,
-        draft.as_ref(),
-        context_length,
-        moe_cache_bytes,
-        use_mtp,
-        cancel,
-    ) {
+    let failure = match Session::new(&model, draft.as_ref(), context_length, plan, cancel) {
         Ok(mut session) => {
             let _ = ready.send(Ok(()));
             while let Ok(job) = queue.recv() {

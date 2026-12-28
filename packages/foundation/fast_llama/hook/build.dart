@@ -21,26 +21,19 @@ String _cargoTargetDir(Uri packageRoot) {
   final workspace = packageRoot
       .resolve('../../../.dart_tool/fast_llama')
       .toFilePath();
-  final temp =
-      '${Directory.systemTemp.path.replaceFirst(RegExp(r'[/\\]+$'), '')}\\fl';
+  final temp = Directory.systemTemp.uri.resolve('fl').toFilePath();
   return workspace.length <= temp.length ? workspace : temp;
 }
 
-/// Found through PATH when hooks_runner strips VULKAN_SDK.
+/// Found through PATH, since hooks_runner does not pass VULKAN_SDK on.
 String _vulkanSdk() {
-  bool isSdkRoot(String root) =>
-      File('$root\\Include\\vulkan\\vulkan.hpp').existsSync() &&
-      File('$root\\Lib\\vulkan-1.lib').existsSync();
-
-  final envRoot = Platform.environment['VULKAN_SDK'];
-  if (envRoot != null && envRoot.isNotEmpty && isSdkRoot(envRoot)) {
-    return envRoot;
-  }
-  for (final raw in (Platform.environment['PATH'] ?? '').split(';')) {
-    final entry = raw.replaceFirst(RegExp(r'[/\\]+$'), '');
-    if (entry.isEmpty) continue;
-    final root = Directory(entry).parent.path;
-    if (isSdkRoot(root)) return root;
+  for (final bin in (Platform.environment['PATH'] ?? '').split(';')) {
+    if (bin.isEmpty) continue;
+    final root = Directory(bin).parent.path;
+    if (File('$root\\Include\\vulkan\\vulkan.hpp').existsSync() &&
+        File('$root\\Lib\\vulkan-1.lib').existsSync()) {
+      return root;
+    }
   }
   throw StateError('Install the Vulkan SDK and add its Bin directory to PATH.');
 }

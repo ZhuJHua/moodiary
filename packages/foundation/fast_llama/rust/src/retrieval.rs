@@ -2,7 +2,7 @@ use llama_cpp_2::token::LlamaToken;
 
 use crate::api::llama::LlamaErrorKind;
 use crate::session::{Kind, Output, POOLED_SEQUENCES, Session};
-use crate::worker::{Cancel, Result, error};
+use crate::worker::{Cancel, Result, error, native};
 
 impl Session<'_> {
     pub fn embed(&mut self, texts: &[String], cancel: &Cancel) -> Result<Vec<Vec<f32>>> {
@@ -96,7 +96,7 @@ impl Session<'_> {
                 let output = self
                     .context
                     .embeddings_seq_ith(sequence as i32)
-                    .map_err(|e| error(LlamaErrorKind::Native, e.to_string()))?;
+                    .map_err(native)?;
                 results.push(read(output)?);
             }
         }

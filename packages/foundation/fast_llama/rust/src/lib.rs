@@ -1,4 +1,5 @@
 pub mod api;
+mod draft;
 mod frb_generated;
 mod generation;
 #[cfg(any(target_os = "windows", test))]
