@@ -103,6 +103,9 @@ abstract class FastLlamaLibApiImplPlatform
   int dco_decode_i_32(dynamic raw);
 
   @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw);
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
@@ -137,9 +140,6 @@ abstract class FastLlamaLibApiImplPlatform
 
   @protected
   int dco_decode_u_32(dynamic raw);
-
-  @protected
-  BigInt dco_decode_u_64(dynamic raw);
 
   @protected
   int dco_decode_u_8(dynamic raw);
@@ -226,6 +226,9 @@ abstract class FastLlamaLibApiImplPlatform
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
@@ -266,9 +269,6 @@ abstract class FastLlamaLibApiImplPlatform
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
-
-  @protected
-  BigInt sse_decode_u_64(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_8(SseDeserializer deserializer);
@@ -342,6 +342,12 @@ abstract class FastLlamaLibApiImplPlatform
     final ptr = wire.cst_new_box_autoadd_llama_error();
     cst_api_fill_to_wire_llama_error(raw, ptr.ref);
     return ptr;
+  }
+
+  @protected
+  int cst_encode_i_64(PlatformInt64 raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.toInt();
   }
 
   @protected
@@ -424,12 +430,6 @@ abstract class FastLlamaLibApiImplPlatform
   }
 
   @protected
-  int cst_encode_u_64(BigInt raw) {
-    // Codec=Cst (C-struct based), see doc to use other codecs
-    return raw.toSigned(64).toInt();
-  }
-
-  @protected
   int cst_encode_usize(BigInt raw) {
     // Codec=Cst (C-struct based), see doc to use other codecs
     return raw.toSigned(64).toInt();
@@ -493,8 +493,8 @@ abstract class FastLlamaLibApiImplPlatform
     HardwareInfo apiObj,
     wire_cst_hardware_info wireObj,
   ) {
-    wireObj.ram_bytes = cst_encode_u_64(apiObj.ramBytes);
-    wireObj.vram_bytes = cst_encode_u_64(apiObj.vramBytes);
+    wireObj.ram_bytes = cst_encode_i_64(apiObj.ramBytes);
+    wireObj.vram_bytes = cst_encode_i_64(apiObj.vramBytes);
     wireObj.unified = cst_encode_bool(apiObj.unified);
   }
 
@@ -667,6 +667,9 @@ abstract class FastLlamaLibApiImplPlatform
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
@@ -722,9 +725,6 @@ abstract class FastLlamaLibApiImplPlatform
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_u_64(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
@@ -1100,6 +1100,7 @@ class FastLlamaLibWire implements BaseWire {
     ffi.Pointer<wire_cst_list_prim_u_8_strict> path,
     ffi.Pointer<wire_cst_list_prim_u_8_strict> draft_path,
     int context_length,
+    int pending_retrieval,
     int cancel,
     ffi.Pointer<wire_cst_list_prim_u_8_strict> progress,
   ) {
@@ -1108,6 +1109,7 @@ class FastLlamaLibWire implements BaseWire {
       path,
       draft_path,
       context_length,
+      pending_retrieval,
       cancel,
       progress,
     );
@@ -1121,6 +1123,7 @@ class FastLlamaLibWire implements BaseWire {
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
             ffi.Uint32,
+            ffi.Uint32,
             ffi.UintPtr,
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
           )
@@ -1133,6 +1136,7 @@ class FastLlamaLibWire implements BaseWire {
               int,
               ffi.Pointer<wire_cst_list_prim_u_8_strict>,
               ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              int,
               int,
               int,
               ffi.Pointer<wire_cst_list_prim_u_8_strict>,
@@ -1286,10 +1290,10 @@ final class wire_cst_generation_event extends ffi.Struct {
 }
 
 final class wire_cst_hardware_info extends ffi.Struct {
-  @ffi.Uint64()
+  @ffi.Int64()
   external int ram_bytes;
 
-  @ffi.Uint64()
+  @ffi.Int64()
   external int vram_bytes;
 
   @ffi.Bool()

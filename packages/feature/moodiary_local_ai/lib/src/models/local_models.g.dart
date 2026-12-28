@@ -15,11 +15,11 @@ final localHardwareProvider = LocalHardwareProvider._();
 final class LocalHardwareProvider
     extends
         $FunctionalProvider<
-          AsyncValue<LocalHardware?>,
-          LocalHardware?,
-          FutureOr<LocalHardware?>
+          AsyncValue<HardwareInfo?>,
+          HardwareInfo?,
+          FutureOr<HardwareInfo?>
         >
-    with $FutureModifier<LocalHardware?>, $FutureProvider<LocalHardware?> {
+    with $FutureModifier<HardwareInfo?>, $FutureProvider<HardwareInfo?> {
   LocalHardwareProvider._()
     : super(
         from: null,
@@ -36,17 +36,17 @@ final class LocalHardwareProvider
 
   @$internal
   @override
-  $FutureProviderElement<LocalHardware?> $createElement(
+  $FutureProviderElement<HardwareInfo?> $createElement(
     $ProviderPointer pointer,
   ) => $FutureProviderElement(pointer);
 
   @override
-  FutureOr<LocalHardware?> create(Ref ref) {
+  FutureOr<HardwareInfo?> create(Ref ref) {
     return localHardware(ref);
   }
 }
 
-String _$localHardwareHash() => r'5cac0bfc75c3576edf99cc33edfc300574933888';
+String _$localHardwareHash() => r'aaa5de36bd48f8b5cdce750bf58ec0b27d101a79';
 
 @ProviderFor(localModelsSupported)
 final localModelsSupportedProvider = LocalModelsSupportedProvider._();

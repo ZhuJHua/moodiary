@@ -84,7 +84,6 @@ jobs:
             "--root `"$dir`" --accept-licenses --accept-messages --confirm-command install copy_only=1" `
             -Wait -PassThru
           if ($process.ExitCode -ne 0) { exit $process.ExitCode }
-          Add-Content -Path $env:GITHUB_ENV -Value "VULKAN_SDK=$dir"
           Add-Content -Path $env:GITHUB_PATH -Value "$dir\Bin"
 
       - name: Install Inno Setup

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fast_llama/fast_llama.dart' show HardwareInfo;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_agent/moodiary_agent.dart';
 import 'package:moodiary_files/moodiary_files.dart';
@@ -319,7 +320,7 @@ class _DeleteButton extends StatelessWidget {
 String _requiredLabel(
   Translations l10n,
   ModelRole role,
-  LocalHardware? hardware,
+  HardwareInfo? hardware,
 ) {
   final t = l10n.assistant;
   if (hardware?.unified != false) return t.localRequired(gb: role.minimumGB);

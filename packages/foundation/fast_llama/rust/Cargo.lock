@@ -252,6 +252,7 @@ version = "0.1.0"
 dependencies = [
  "flutter_rust_bridge",
  "llama-cpp-2",
+ "num_cpus",
  "tokio",
  "tokio-util",
  "tracing",

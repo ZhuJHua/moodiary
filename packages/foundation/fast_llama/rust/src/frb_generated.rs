@@ -368,6 +368,7 @@ fn wire__crate__api__llama__LlamaModel_load_impl(
     path: impl CstDecode<String>,
     draft_path: impl CstDecode<Option<String>>,
     context_length: impl CstDecode<u32>,
+    pending_retrieval: impl CstDecode<u32>,
     cancel: impl CstDecode<
         RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>,
     >,
@@ -383,6 +384,7 @@ fn wire__crate__api__llama__LlamaModel_load_impl(
             let api_path = path.cst_decode();
             let api_draft_path = draft_path.cst_decode();
             let api_context_length = context_length.cst_decode();
+            let api_pending_retrieval = pending_retrieval.cst_decode();
             let api_cancel = cancel.cst_decode();
             let api_progress = progress.cst_decode();
             move |context| async move {
@@ -411,6 +413,7 @@ fn wire__crate__api__llama__LlamaModel_load_impl(
                             api_path,
                             api_draft_path,
                             api_context_length,
+                            api_pending_retrieval,
                             &*api_cancel_guard,
                             api_progress,
                         )
@@ -536,6 +539,12 @@ impl CstDecode<i32> for i32 {
         self
     }
 }
+impl CstDecode<i64> for i64 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> i64 {
+        self
+    }
+}
 impl CstDecode<crate::api::llama::LlamaErrorKind> for i32 {
     // Codec=Cst (C-struct based), see doc to use other codecs
     fn cst_decode(self) -> crate::api::llama::LlamaErrorKind {
@@ -556,12 +565,6 @@ impl CstDecode<crate::api::llama::LlamaErrorKind> for i32 {
 impl CstDecode<u32> for u32 {
     // Codec=Cst (C-struct based), see doc to use other codecs
     fn cst_decode(self) -> u32 {
-        self
-    }
-}
-impl CstDecode<u64> for u64 {
-    // Codec=Cst (C-struct based), see doc to use other codecs
-    fn cst_decode(self) -> u64 {
         self
     }
 }
@@ -706,8 +709,8 @@ impl SseDecode for crate::api::llama::GenerationEvent {
 impl SseDecode for crate::api::llama::HardwareInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_ramBytes = <u64>::sse_decode(deserializer);
-        let mut var_vramBytes = <u64>::sse_decode(deserializer);
+        let mut var_ramBytes = <i64>::sse_decode(deserializer);
+        let mut var_vramBytes = <i64>::sse_decode(deserializer);
         let mut var_unified = <bool>::sse_decode(deserializer);
         return crate::api::llama::HardwareInfo {
             ram_bytes: var_ramBytes,
@@ -721,6 +724,13 @@ impl SseDecode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_i32::<NativeEndian>().unwrap()
+    }
+}
+
+impl SseDecode for i64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_i64::<NativeEndian>().unwrap()
     }
 }
 
@@ -867,13 +877,6 @@ impl SseDecode for u32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_u32::<NativeEndian>().unwrap()
-    }
-}
-
-impl SseDecode for u64 {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        deserializer.cursor.read_u64::<NativeEndian>().unwrap()
     }
 }
 
@@ -1201,8 +1204,8 @@ impl SseEncode for crate::api::llama::GenerationEvent {
 impl SseEncode for crate::api::llama::HardwareInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <u64>::sse_encode(self.ram_bytes, serializer);
-        <u64>::sse_encode(self.vram_bytes, serializer);
+        <i64>::sse_encode(self.ram_bytes, serializer);
+        <i64>::sse_encode(self.vram_bytes, serializer);
         <bool>::sse_encode(self.unified, serializer);
     }
 }
@@ -1211,6 +1214,13 @@ impl SseEncode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_i32::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for i64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_i64::<NativeEndian>(self).unwrap();
     }
 }
 
@@ -1339,13 +1349,6 @@ impl SseEncode for u32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_u32::<NativeEndian>(self).unwrap();
-    }
-}
-
-impl SseEncode for u64 {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        serializer.cursor.write_u64::<NativeEndian>(self).unwrap();
     }
 }
 
@@ -1723,6 +1726,7 @@ mod io {
         path: *mut wire_cst_list_prim_u_8_strict,
         draft_path: *mut wire_cst_list_prim_u_8_strict,
         context_length: u32,
+        pending_retrieval: u32,
         cancel: usize,
         progress: *mut wire_cst_list_prim_u_8_strict,
     ) {
@@ -1731,6 +1735,7 @@ mod io {
             path,
             draft_path,
             context_length,
+            pending_retrieval,
             cancel,
             progress,
         )
@@ -1910,8 +1915,8 @@ mod io {
     #[repr(C)]
     #[derive(Clone, Copy)]
     pub struct wire_cst_hardware_info {
-        ram_bytes: u64,
-        vram_bytes: u64,
+        ram_bytes: i64,
+        vram_bytes: i64,
         unified: bool,
     }
     #[repr(C)]

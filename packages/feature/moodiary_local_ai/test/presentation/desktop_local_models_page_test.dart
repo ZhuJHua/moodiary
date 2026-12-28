@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io' hide HttpException;
 
 import 'package:crypto/crypto.dart';
+import 'package:fast_llama/fast_llama.dart' show HardwareInfo;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_files/moodiary_files.dart';
@@ -51,8 +52,8 @@ class _Picker extends Fake implements IFilePicker {
   }
 }
 
-LocalHardware _unified(int gb) =>
-    (ramBytes: gb << 30, vramBytes: gb << 30, unified: true);
+HardwareInfo _unified(int gb) =>
+    HardwareInfo(ramBytes: gb << 30, vramBytes: gb << 30, unified: true);
 
 void main() {
   setUpAll(setupPluralResolvers);
@@ -66,8 +67,7 @@ void main() {
   });
 
   ModelStore createStore({
-    int gb = 36,
-    LocalHardware? hardware,
+    HardwareInfo? hardware,
     List<CatalogModel>? catalog,
     Future<int> Function(String)? prepare,
   }) {
@@ -76,7 +76,7 @@ void main() {
       http: _Http(),
       tokenFactory: () async => _Token(),
       prepare: prepare ?? (_) async => 1 << 40,
-      hardware: hardware ?? _unified(gb),
+      hardware: hardware ?? _unified(36),
       catalog: catalog,
     );
     addTearDown(store.close);
@@ -295,7 +295,7 @@ void main() {
   testWidgets(
     'DesktopLocalModelsPage shows spinner while hardware loads and unsupported copy when unavailable',
     (tester) async {
-      final hardwareCompleter = Completer<LocalHardware?>();
+      final hardwareCompleter = Completer<HardwareInfo?>();
       await tester.pumpWidget(
         ProviderScope(
           retry: (_, _) => null,
@@ -328,7 +328,7 @@ void main() {
   testWidgets(
     'DesktopLocalModelsPage displays VRAM and RAM on Windows discrete GPU and remove-only requirements',
     (tester) async {
-      const hardware = (
+      const hardware = HardwareInfo(
         ramBytes: 51024044032,
         vramBytes: 16303 << 20,
         unified: false,

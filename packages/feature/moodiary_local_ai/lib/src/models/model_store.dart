@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' hide HttpException;
 
+import 'package:fast_llama/fast_llama.dart' show HardwareInfo;
 import 'package:flutter/foundation.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_http/moodiary_http.dart';
@@ -88,7 +89,7 @@ class ModelStore {
   final Future<CancelToken> Function() tokenFactory;
   final LlamaEngine Function() engineFactory;
   final Duration chatIdle;
-  LocalHardware? _hardware;
+  HardwareInfo? _hardware;
   final _installedChats = ValueNotifier<List<String>>(const []);
   ValueListenable<List<String>> get installedChats => _installedChats;
   final _importing = ValueNotifier(false);
@@ -164,6 +165,7 @@ class ModelStore {
           create: engineFactory,
           chat: role.chat,
           contextLength: () => contextTokens(role),
+          pendingRetrieval: role.chat ? _pendingRetrieval : null,
           template: download.model.template,
           idle: role.chat ? chatIdle : const Duration(minutes: 5),
           admit: role.chat ? _awaitRetired : null,
@@ -171,6 +173,11 @@ class ModelStore {
               Future.wait([for (final s in _sessions.values) s.unloadIfIdle()]),
         );
       });
+
+  /// Installed retrieval models a chat model still has to leave GPU memory for.
+  int _pendingRetrieval() => _sessions.entries
+      .where((e) => e.key.$1 == ModelRole.retrieval && !e.value.loaded)
+      .length;
 
   void _retire(ModelRole role) {
     for (final key in _sessions.keys.where((key) => key.$1 == role).toList()) {

@@ -83,6 +83,7 @@ class _ChatEngine extends Fake implements LlamaEngine {
     this.disposing,
     this.draftPaths,
     this.contextLengths,
+    this.pendingRetrievals,
     this.loadedPaths,
     this.onLoad,
     this.onDispose,
@@ -91,6 +92,7 @@ class _ChatEngine extends Fake implements LlamaEngine {
   final List<String> events;
   final List<String?>? draftPaths;
   final List<int?>? contextLengths;
+  final List<int>? pendingRetrievals;
   final List<String>? loadedPaths;
   final void Function(String path)? onLoad;
   final void Function()? onDispose;
@@ -100,12 +102,14 @@ class _ChatEngine extends Fake implements LlamaEngine {
     String? draftPath,
     bool chat = false,
     int? contextLength,
+    int pendingRetrieval = 0,
     QwenTemplate? template,
     void Function(double)? onProgress,
   }) async {
     loadedPaths?.add(path);
     draftPaths?.add(draftPath);
     contextLengths?.add(contextLength);
+    pendingRetrievals?.add(pendingRetrieval);
     events.add(
       chat
           ? 'chat'
@@ -153,6 +157,7 @@ class _Engine extends Fake implements LlamaEngine {
     String? draftPath,
     bool chat = false,
     int? contextLength,
+    int pendingRetrieval = 0,
     QwenTemplate? template,
     void Function(double)? onProgress,
   }) async {}
@@ -170,11 +175,14 @@ class _Engine extends Fake implements LlamaEngine {
   Future<void> dispose() async => stopped.complete();
 }
 
-LocalHardware _unified(int gb) =>
-    (ramBytes: gb << 30, vramBytes: gb << 30, unified: true);
+HardwareInfo _unified(int gb) =>
+    HardwareInfo(ramBytes: gb << 30, vramBytes: gb << 30, unified: true);
 
-LocalHardware _discrete(int vramGB, int ramGB) =>
-    (ramBytes: ramGB << 30, vramBytes: vramGB << 30, unified: false);
+HardwareInfo _discrete(int vramGB, int ramGB) => HardwareInfo(
+  ramBytes: ramGB << 30,
+  vramBytes: vramGB << 30,
+  unified: false,
+);
 
 void main() {
   late Directory temp;
@@ -414,7 +422,7 @@ void main() {
     expect(ModelRole.recommendedFor(_discrete(24, 48)), ModelRole.chat35q6);
 
     // BIOS/driver reservation slack matches nominal hardware while keeping (N - 1) GiB strictly below N GB.
-    const rtx5080 = (
+    const rtx5080 = HardwareInfo(
       ramBytes: 51024044032,
       vramBytes: 16303 << 20,
       unified: false,
@@ -430,19 +438,27 @@ void main() {
   test(
     'Windows UMA iGPU does not double-count RAM + VRAM and caps by Vulkan heap',
     () {
-      const capped = (ramBytes: 32 << 30, vramBytes: 8 << 30, unified: true);
+      const capped = HardwareInfo(
+        ramBytes: 32 << 30,
+        vramBytes: 8 << 30,
+        unified: true,
+      );
       expect(ModelRole.available(capped), [ModelRole.chat4, ModelRole.chat9]);
       expect(ModelRole.chat9.contextTokens(capped), 16384);
 
       // 32 GB RAM + 16 GB Vulkan budget stays unified (never counts as 48 GB).
-      const igpu32 = (ramBytes: 32 << 30, vramBytes: 16 << 30, unified: true);
+      const igpu32 = HardwareInfo(
+        ramBytes: 32 << 30,
+        vramBytes: 16 << 30,
+        unified: true,
+      );
       expect(ModelRole.available(igpu32), [
         ModelRole.chat4,
         ModelRole.chat9,
         ModelRole.chat9q6,
       ]);
 
-      const strixHalo64 = (
+      const strixHalo64 = HardwareInfo(
         ramBytes: 64 << 30,
         vramBytes: 48 << 30,
         unified: true,
@@ -475,6 +491,34 @@ void main() {
         InferenceRequest(),
       );
       expect(contextLengths, [4096, 65536]);
+    },
+  );
+
+  test(
+    'chat loads count only installed retrieval models not loaded yet',
+    () async {
+      Future<List<int>> pending({
+        required bool installed,
+        required bool loaded,
+      }) async {
+        final counts = <int>[];
+        final models = create(
+          gb: 48,
+          factory: () => _ChatEngine([], pendingRetrievals: counts),
+        );
+        if (installed) await models.download(.retrieval);
+        await models.download(.chat35);
+        final port = models.port.value;
+        if (loaded) await port.embedder!.embedQuery('q');
+        await port.chat!.countTokens(
+          ChatPrompt(ModelRole.chat35.model, [], [], true),
+          InferenceRequest(),
+        );
+        return counts;
+      }
+
+      expect(await pending(installed: false, loaded: false), [0]);
+      expect(await pending(installed: true, loaded: true), [0, 1]);
     },
   );
 

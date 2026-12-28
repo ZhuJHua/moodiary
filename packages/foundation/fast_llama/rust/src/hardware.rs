@@ -1,17 +1,15 @@
-#[cfg(any(target_os = "windows", test))]
 use llama_cpp_2::{LlamaBackendDevice, LlamaBackendDeviceType};
 
-#[cfg(any(target_os = "windows", test))]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SelectedGpu {
-    pub index: usize,
-    pub vram_bytes: u64,
-    pub unified: bool,
+use crate::api::llama::HardwareInfo;
+
+#[derive(Debug, PartialEq)]
+pub struct Hardware {
+    pub gpu_index: usize,
+    pub info: HardwareInfo,
 }
 
-#[cfg(any(target_os = "windows", test))]
-fn pick_vulkan_gpu(devices: &[LlamaBackendDevice]) -> Option<SelectedGpu> {
-    let best = |kind: LlamaBackendDeviceType| {
+fn pick(devices: &[LlamaBackendDevice]) -> Option<Hardware> {
+    let largest = |kind: LlamaBackendDeviceType| {
         devices
             .iter()
             .filter(|d| {
@@ -20,154 +18,55 @@ fn pick_vulkan_gpu(devices: &[LlamaBackendDevice]) -> Option<SelectedGpu> {
                     && d.memory_total > 0
             })
             .max_by_key(|d| d.memory_total)
-            .map(|d| SelectedGpu {
-                index: d.index,
-                vram_bytes: d.memory_total as u64,
-                unified: kind == LlamaBackendDeviceType::IntegratedGpu,
-            })
     };
-    best(LlamaBackendDeviceType::Gpu).or_else(|| best(LlamaBackendDeviceType::IntegratedGpu))
+    let gpu = largest(LlamaBackendDeviceType::Gpu)
+        .or_else(|| largest(LlamaBackendDeviceType::IntegratedGpu))?;
+    // The CPU device reports the physical memory.
+    let cpu = devices
+        .iter()
+        .find(|d| d.device_type == LlamaBackendDeviceType::Cpu)?;
+    Some(Hardware {
+        gpu_index: gpu.index,
+        info: HardwareInfo {
+            ram_bytes: cpu.memory_total as i64,
+            vram_bytes: gpu.memory_total as i64,
+            unified: gpu.device_type == LlamaBackendDeviceType::IntegratedGpu,
+        },
+    })
 }
 
+/// What the `/arch:AVX2` build of ggml executes unconditionally.
 #[cfg(target_os = "windows")]
-mod imp {
+fn cpu_supported() -> bool {
+    std::arch::is_x86_feature_detected!("avx2")
+        && std::arch::is_x86_feature_detected!("fma")
+        && std::arch::is_x86_feature_detected!("f16c")
+}
+
+/// `vulkan-1.dll` is delay-loaded, so calling into it when it is missing would crash.
+#[cfg(target_os = "windows")]
+fn has_vulkan_loader() -> bool {
     use std::ffi::{c_char, c_void};
-    use std::sync::OnceLock;
 
-    use llama_cpp_2::list_llama_ggml_backend_devices;
-
-    use super::{SelectedGpu, pick_vulkan_gpu};
-    use crate::api::llama::HardwareInfo;
-    use crate::session;
-
-    fn cpu_supported() -> bool {
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-        {
-            std::arch::is_x86_feature_detected!("avx2")
-                && std::arch::is_x86_feature_detected!("fma")
-                && std::arch::is_x86_feature_detected!("f16c")
-        }
-        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
-        {
-            false
-        }
+    unsafe extern "system" {
+        fn LoadLibraryA(name: *const c_char) -> *mut c_void;
     }
-
-    fn has_vulkan_loader() -> bool {
-        unsafe extern "system" {
-            fn LoadLibraryA(name: *const c_char) -> *mut c_void;
-            fn FreeLibrary(module: *mut c_void) -> i32;
-        }
-        let handle = unsafe { LoadLibraryA(c"vulkan-1.dll".as_ptr()) };
-        if handle.is_null() {
-            return false;
-        }
-        unsafe { FreeLibrary(handle) };
-        true
-    }
-
-    fn total_physical_memory() -> Option<u64> {
-        #[repr(C)]
-        #[derive(Default)]
-        struct MemoryStatusEx {
-            length: u32,
-            memory_load: u32,
-            total_phys: u64,
-            avail_phys: u64,
-            total_page_file: u64,
-            avail_page_file: u64,
-            total_virtual: u64,
-            avail_virtual: u64,
-            avail_extended_virtual: u64,
-        }
-        unsafe extern "system" {
-            fn GlobalMemoryStatusEx(buffer: *mut MemoryStatusEx) -> i32;
-        }
-        let mut status = MemoryStatusEx {
-            length: size_of::<MemoryStatusEx>() as u32,
-            ..Default::default()
-        };
-        let ok = unsafe { GlobalMemoryStatusEx(&raw mut status) };
-        (ok != 0 && status.total_phys > 0).then_some(status.total_phys)
-    }
-
-    pub fn physical_core_count() -> Option<i32> {
-        const RELATION_PROCESSOR_CORE: u32 = 0;
-        unsafe extern "system" {
-            fn GetLogicalProcessorInformationEx(
-                relationship: u32,
-                buffer: *mut u8,
-                returned_length: *mut u32,
-            ) -> i32;
-        }
-        let mut len = 0_u32;
-        unsafe {
-            GetLogicalProcessorInformationEx(
-                RELATION_PROCESSOR_CORE,
-                std::ptr::null_mut(),
-                &raw mut len,
-            );
-        }
-        if len == 0 {
-            return None;
-        }
-        let mut buffer = vec![0_u8; len as usize];
-        let ok = unsafe {
-            GetLogicalProcessorInformationEx(
-                RELATION_PROCESSOR_CORE,
-                buffer.as_mut_ptr(),
-                &raw mut len,
-            )
-        };
-        if ok == 0 {
-            return None;
-        }
-        let mut offset = 0_usize;
-        let mut cores = 0_i32;
-        let total = (len as usize).min(buffer.len());
-        while offset + 8 <= total {
-            let relationship = u32::from_ne_bytes(buffer[offset..offset + 4].try_into().ok()?);
-            let entry_size =
-                u32::from_ne_bytes(buffer[offset + 4..offset + 8].try_into().ok()?) as usize;
-            if entry_size < 8 || entry_size > total - offset {
-                break;
-            }
-            if relationship == RELATION_PROCESSOR_CORE {
-                cores += 1;
-            }
-            offset += entry_size;
-        }
-        (cores > 0).then_some(cores)
-    }
-
-    pub fn selected_gpu() -> Option<&'static SelectedGpu> {
-        static GPU: OnceLock<Option<SelectedGpu>> = OnceLock::new();
-        GPU.get_or_init(|| {
-            if !cpu_supported() || !has_vulkan_loader() {
-                return None;
-            }
-            pick_vulkan_gpu(&list_llama_ggml_backend_devices(session::backend()))
-        })
-        .as_ref()
-    }
-
-    pub fn probe() -> Option<HardwareInfo> {
-        let gpu = selected_gpu()?;
-        let ram_bytes = total_physical_memory()?;
-        Some(HardwareInfo {
-            ram_bytes,
-            vram_bytes: gpu.vram_bytes,
-            unified: gpu.unified,
-        })
-    }
+    !unsafe { LoadLibraryA(c"vulkan-1.dll".as_ptr()) }.is_null()
 }
 
 #[cfg(target_os = "windows")]
-pub use imp::{physical_core_count, probe, selected_gpu};
+pub fn detect() -> Option<&'static Hardware> {
+    use std::sync::LazyLock;
 
-#[cfg(not(target_os = "windows"))]
-pub fn probe() -> Option<crate::api::llama::HardwareInfo> {
-    None
+    static HARDWARE: LazyLock<Option<Hardware>> = LazyLock::new(|| {
+        if !cpu_supported() || !has_vulkan_loader() {
+            return None;
+        }
+        pick(&llama_cpp_2::list_llama_ggml_backend_devices(
+            &crate::session::BACKEND,
+        ))
+    });
+    HARDWARE.as_ref()
 }
 
 #[cfg(test)]
@@ -193,34 +92,40 @@ mod tests {
 
     #[test]
     fn picks_largest_discrete_vulkan_gpu_over_larger_integrated_gpu() {
-        let picked = pick_vulkan_gpu(&[
-            device(0, "CPU", LlamaBackendDeviceType::Cpu, 64),
-            device(1, "Vulkan", LlamaBackendDeviceType::IntegratedGpu, 32),
-            device(2, "Vulkan", LlamaBackendDeviceType::Gpu, 8),
-            device(3, "Vulkan", LlamaBackendDeviceType::Gpu, 16),
+        let picked = pick(&[
+            device(0, "Vulkan", LlamaBackendDeviceType::IntegratedGpu, 32),
+            device(1, "Vulkan", LlamaBackendDeviceType::Gpu, 8),
+            device(2, "Vulkan", LlamaBackendDeviceType::Gpu, 16),
+            device(3, "CPU", LlamaBackendDeviceType::Cpu, 64),
         ]);
         assert_eq!(
             picked,
-            Some(SelectedGpu {
-                index: 3,
-                vram_bytes: 16 << 30,
-                unified: false,
+            Some(Hardware {
+                gpu_index: 2,
+                info: HardwareInfo {
+                    ram_bytes: 64 << 30,
+                    vram_bytes: 16 << 30,
+                    unified: false,
+                },
             })
         );
     }
 
     #[test]
     fn falls_back_to_integrated_vulkan_gpu_when_no_discrete_exists() {
-        let picked = pick_vulkan_gpu(&[
-            device(0, "CPU", LlamaBackendDeviceType::Cpu, 64),
-            device(1, "Vulkan", LlamaBackendDeviceType::IntegratedGpu, 24),
+        let picked = pick(&[
+            device(0, "Vulkan", LlamaBackendDeviceType::IntegratedGpu, 24),
+            device(1, "CPU", LlamaBackendDeviceType::Cpu, 64),
         ]);
         assert_eq!(
             picked,
-            Some(SelectedGpu {
-                index: 1,
-                vram_bytes: 24 << 30,
-                unified: true,
+            Some(Hardware {
+                gpu_index: 0,
+                info: HardwareInfo {
+                    ram_bytes: 64 << 30,
+                    vram_bytes: 24 << 30,
+                    unified: true,
+                },
             })
         );
     }
@@ -228,10 +133,10 @@ mod tests {
     #[test]
     fn ignores_non_vulkan_and_zero_memory_devices() {
         assert_eq!(
-            pick_vulkan_gpu(&[
-                device(0, "CPU", LlamaBackendDeviceType::Cpu, 32),
-                device(1, "Vulkan", LlamaBackendDeviceType::Gpu, 0),
-                device(2, "CUDA", LlamaBackendDeviceType::Gpu, 24),
+            pick(&[
+                device(0, "Vulkan", LlamaBackendDeviceType::Gpu, 0),
+                device(1, "CUDA", LlamaBackendDeviceType::Gpu, 24),
+                device(2, "CPU", LlamaBackendDeviceType::Cpu, 32),
             ]),
             None
         );

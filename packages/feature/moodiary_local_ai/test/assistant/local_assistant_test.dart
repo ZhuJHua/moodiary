@@ -1284,9 +1284,9 @@ class _FakeModelStore extends Fake implements ModelStore {
     : installedChats = ValueNotifier(initial),
       _hardware = memory == null
           ? null
-          : (ramBytes: memory, vramBytes: memory, unified: true);
+          : HardwareInfo(ramBytes: memory, vramBytes: memory, unified: true);
 
-  final LocalHardware? _hardware;
+  final HardwareInfo? _hardware;
   final warmedModels = <String>[];
 
   @override

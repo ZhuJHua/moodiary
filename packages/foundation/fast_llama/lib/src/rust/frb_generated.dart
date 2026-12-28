@@ -112,6 +112,7 @@ abstract class FastLlamaLibApi extends BaseApi {
     required String path,
     String? draftPath,
     required int contextLength,
+    required int pendingRetrieval,
     required CancelToken cancel,
     RustStreamSink<double>? progress,
   });
@@ -367,6 +368,7 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
     required String path,
     String? draftPath,
     required int contextLength,
+    required int pendingRetrieval,
     required CancelToken cancel,
     RustStreamSink<double>? progress,
   }) {
@@ -376,11 +378,12 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
           var arg0 = cst_encode_String(path);
           var arg1 = cst_encode_opt_String(draftPath);
           var arg2 = cst_encode_u_32(contextLength);
-          var arg3 =
+          var arg3 = cst_encode_u_32(pendingRetrieval);
+          var arg4 =
               cst_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCancelToken(
                 cancel,
               );
-          var arg4 = cst_encode_opt_StreamSink_f_32_Dco(progress);
+          var arg5 = cst_encode_opt_StreamSink_f_32_Dco(progress);
           return wire.wire__crate__api__llama__LlamaModel_load(
             port_,
             arg0,
@@ -388,6 +391,7 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
             arg2,
             arg3,
             arg4,
+            arg5,
           );
         },
         codec: DcoCodec(
@@ -396,7 +400,14 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
           decodeErrorData: dco_decode_llama_error,
         ),
         constMeta: kCrateApiLlamaLlamaModelLoadConstMeta,
-        argValues: [path, draftPath, contextLength, cancel, progress],
+        argValues: [
+          path,
+          draftPath,
+          contextLength,
+          pendingRetrieval,
+          cancel,
+          progress,
+        ],
         apiImpl: this,
       ),
     );
@@ -405,7 +416,14 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   TaskConstMeta get kCrateApiLlamaLlamaModelLoadConstMeta =>
       const TaskConstMeta(
         debugName: "LlamaModel_load",
-        argNames: ["path", "draftPath", "contextLength", "cancel", "progress"],
+        argNames: [
+          "path",
+          "draftPath",
+          "contextLength",
+          "pendingRetrieval",
+          "cancel",
+          "progress",
+        ],
       );
 
   @override
@@ -630,8 +648,8 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
     if (arr.length != 3)
       throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return HardwareInfo(
-      ramBytes: dco_decode_u_64(arr[0]),
-      vramBytes: dco_decode_u_64(arr[1]),
+      ramBytes: dco_decode_i_64(arr[0]),
+      vramBytes: dco_decode_i_64(arr[1]),
       unified: dco_decode_bool(arr[2]),
     );
   }
@@ -640,6 +658,12 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   int dco_decode_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeI64(raw);
   }
 
   @protected
@@ -726,12 +750,6 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   int dco_decode_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
-  }
-
-  @protected
-  BigInt dco_decode_u_64(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dcoDecodeU64(raw);
   }
 
   @protected
@@ -916,8 +934,8 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   @protected
   HardwareInfo sse_decode_hardware_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_ramBytes = sse_decode_u_64(deserializer);
-    var var_vramBytes = sse_decode_u_64(deserializer);
+    var var_ramBytes = sse_decode_i_64(deserializer);
+    var var_vramBytes = sse_decode_i_64(deserializer);
     var var_unified = sse_decode_bool(deserializer);
     return HardwareInfo(
       ramBytes: var_ramBytes,
@@ -930,6 +948,12 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   int sse_decode_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getInt32();
+  }
+
+  @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getPlatformInt64();
   }
 
   @protected
@@ -1048,12 +1072,6 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   int sse_decode_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint32();
-  }
-
-  @protected
-  BigInt sse_decode_u_64(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getBigUint64();
   }
 
   @protected
@@ -1367,8 +1385,8 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   @protected
   void sse_encode_hardware_info(HardwareInfo self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.ramBytes, serializer);
-    sse_encode_u_64(self.vramBytes, serializer);
+    sse_encode_i_64(self.ramBytes, serializer);
+    sse_encode_i_64(self.vramBytes, serializer);
     sse_encode_bool(self.unified, serializer);
   }
 
@@ -1376,6 +1394,12 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   void sse_encode_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putInt32(self);
+  }
+
+  @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putPlatformInt64(self);
   }
 
   @protected
@@ -1494,12 +1518,6 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   void sse_encode_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint32(self);
-  }
-
-  @protected
-  void sse_encode_u_64(BigInt self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putBigUint64(self);
   }
 
   @protected

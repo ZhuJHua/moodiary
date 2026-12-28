@@ -17,6 +17,7 @@ tracing = { version = "=0.1.45", default-features = false, features = ["std"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 llama-cpp-2 = { git = "https://github.com/dialai-ca/llama-cpp-rs", rev = "6edb00fcd64aae49e81687e9f1b3e8634a403e38", default-features = false, features = ["vulkan", "common"] }
+num_cpus = "=1.17.0"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
