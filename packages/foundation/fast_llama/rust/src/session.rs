@@ -59,7 +59,7 @@ pub const MTP_MAX_DRAFT: usize = 1;
 #[cfg(not(target_os = "macos"))]
 pub const MTP_MAX_DRAFT: usize = 3;
 /// Caps speculative verify batch size when a discrete GPU MoE cache is active, avoiding cache thrash.
-pub const MTP_MAX_DRAFT_MOE_CACHE: usize = 2;
+pub const MTP_MAX_DRAFT_MOE_CACHE: usize = 1;
 /// Tokens that may wait to be decoded together with the next MTP draft, which saves a decode per round.
 const MTP_QUEUE_MAX: usize = 16;
 
@@ -83,7 +83,7 @@ pub struct MtpDraft<'model> {
     pub n_batch_tgt: u32,
     pub max_draft: usize,
     pub dev_rows: bool,
-    /// Tokens the context holds with the target's own states.
+    /// Next position not yet decoded into the context (`synced + queue.len() == history.len()`).
     pub synced: usize,
     /// Tokens after `synced` that are not decoded yet, each with the target state before it.
     pub queue: Vec<(LlamaToken, Vec<f32>)>,
@@ -128,16 +128,39 @@ impl MtpDraft<'_> {
 
     /// Drops the tokens from `keep` on.
     pub fn truncate(&mut self, keep: usize) {
-        if keep < self.synced {
+        if truncate_mtp_queue(
+            &mut self.synced,
+            &mut self.queue,
+            &mut self.pending_h,
+            &self.h_checkpoints,
+            keep,
+        ) {
             trim_draft(&mut self.context, keep);
-            self.synced = keep;
-        }
-        self.queue.truncate(keep - self.synced);
-        match self.h_checkpoints.get(&keep) {
-            Some(saved) => self.pending_h.copy_from_slice(saved),
-            None => self.pending_h.fill(0.0),
         }
     }
+}
+
+fn truncate_mtp_queue(
+    synced: &mut usize,
+    queue: &mut Vec<(LlamaToken, Vec<f32>)>,
+    pending_h: &mut Vec<f32>,
+    h_checkpoints: &BTreeMap<usize, Vec<f32>>,
+    keep: usize,
+) -> bool {
+    if keep < *synced {
+        *synced = keep;
+        queue.clear();
+        match h_checkpoints.get(&keep) {
+            Some(saved) => pending_h.copy_from_slice(saved),
+            None => pending_h.fill(0.0),
+        }
+        return true;
+    }
+    let keep_queued = (keep - *synced).min(queue.len());
+    if let Some((_, h)) = queue.drain(keep_queued..).next() {
+        *pending_h = h;
+    }
+    false
 }
 
 /// Clears the whole draft context when it cannot drop only the tokens from `keep` on.
@@ -291,7 +314,8 @@ pub fn prepare_load(
     // Minimum dynamic MoE cache budgets on discrete GPUs before dropping MTP or falling back.
     const MIN_MOE_CACHE_WITH_MTP: usize = 2 << 30;
     const MIN_MOE_CACHE: usize = 512 << 20;
-    const MOE_CACHE_OVERHEAD: usize = 128 << 20;
+    // Covers the persistent Vulkan runtime pool (~870 MiB on first load) so WDDM does not evict the cache.
+    const MOE_CACHE_OVERHEAD: usize = 1024 << 20;
     const GGML_LOG_LEVEL_ERROR: i32 = 4;
 
     static FIT_LOCK: Mutex<()> = Mutex::new(());
@@ -1117,5 +1141,73 @@ mod tests {
         );
         assert_eq!(clamp_context_length(131_072, 262_144, Some(65_536)), 65_536);
         assert_eq!(clamp_context_length(131_072, 262_144, Some(0)), 131_072);
+    }
+
+    #[test]
+    fn truncate_mtp_queue_recovers_pending_h_from_dropped_entry() {
+        let mut synced = 10;
+        let mut queue = vec![
+            (LlamaToken(10), vec![9.0, 9.5]),
+            (LlamaToken(11), vec![10.0, 10.5]),
+            (LlamaToken(12), vec![11.0, 11.5]),
+        ];
+        let mut pending_h = vec![12.0, 12.5];
+        let checkpoints = BTreeMap::from([(6, vec![5.0, 5.5])]);
+
+        // Truncate inside queue: keep pos 0..11 -> recovers h_10 from queue[1].
+        assert!(!truncate_mtp_queue(
+            &mut synced,
+            &mut queue,
+            &mut pending_h,
+            &checkpoints,
+            11,
+        ));
+        assert_eq!(synced, 10);
+        assert_eq!(queue.len(), 1);
+        assert_eq!(queue[0].0, LlamaToken(10));
+        assert_eq!(pending_h, vec![10.0, 10.5]);
+
+        // No-op truncate at current end keeps pending_h intact.
+        assert!(!truncate_mtp_queue(
+            &mut synced,
+            &mut queue,
+            &mut pending_h,
+            &checkpoints,
+            11,
+        ));
+        assert_eq!(pending_h, vec![10.0, 10.5]);
+
+        // Truncate at synced boundary drops remaining queue and recovers h_9 from queue[0].
+        assert!(!truncate_mtp_queue(
+            &mut synced,
+            &mut queue,
+            &mut pending_h,
+            &checkpoints,
+            10,
+        ));
+        assert!(queue.is_empty());
+        assert_eq!(pending_h, vec![9.0, 9.5]);
+
+        // Truncate before synced with checkpoint restores checkpoint and requests KV trim.
+        assert!(truncate_mtp_queue(
+            &mut synced,
+            &mut queue,
+            &mut pending_h,
+            &checkpoints,
+            6,
+        ));
+        assert_eq!(synced, 6);
+        assert_eq!(pending_h, vec![5.0, 5.5]);
+
+        // Truncate before synced without checkpoint zeros pending_h.
+        assert!(truncate_mtp_queue(
+            &mut synced,
+            &mut queue,
+            &mut pending_h,
+            &checkpoints,
+            3,
+        ));
+        assert_eq!(synced, 3);
+        assert_eq!(pending_h, vec![0.0, 0.0]);
     }
 }
