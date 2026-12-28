@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use llama_cpp_2::context::LlamaContext;
 use llama_cpp_2::context::params::{
-    KvCacheType, LlamaAttentionType, LlamaContextParams, LlamaPoolingType,
+    KvCacheType, LlamaAttentionType, LlamaContextParams, LlamaContextType, LlamaPoolingType,
 };
 use llama_cpp_2::context::session::SeqState;
 use llama_cpp_2::llama_backend::LlamaBackend;
@@ -53,12 +53,54 @@ pub struct Tokens {
     pub assistant_turn: Option<usize>,
 }
 
-pub struct Draft<'model> {
+pub const MTP_MAX_DRAFT: usize = 3;
+/// Caps speculative verify batch size when a discrete GPU MoE cache is active, avoiding cache thrash.
+pub const MTP_MAX_DRAFT_MOE_CACHE: usize = 2;
+
+pub struct LoadPlan {
+    pub model: LlamaModelParams,
+    pub draft: LlamaModelParams,
+    pub moe_cache_bytes: usize,
+    pub use_mtp: bool,
+}
+
+pub struct DflashDraft<'model> {
     pub context: LlamaContext<'model>,
     pub ubatch: usize,
     pub block_size: usize,
     pub selector_top_k: usize,
     pub mask: LlamaToken,
+}
+
+pub struct MtpDraft<'model> {
+    pub context: LlamaContext<'model>,
+    pub n_batch_tgt: u32,
+    pub max_draft: usize,
+    pub dev_rows: bool,
+    pub pending_h: Vec<f32>,
+    pub h_checkpoints: BTreeMap<usize, Vec<f32>>,
+}
+
+impl Drop for MtpDraft<'_> {
+    fn drop(&mut self) {
+        if self.dev_rows {
+            self.context.clear_context_state_source();
+        }
+    }
+}
+
+pub enum Draft<'model> {
+    Dflash(DflashDraft<'model>),
+    Mtp(MtpDraft<'model>),
+}
+
+impl<'model> Draft<'model> {
+    pub fn context_mut(&mut self) -> &mut LlamaContext<'model> {
+        match self {
+            Draft::Dflash(d) => &mut d.context,
+            Draft::Mtp(m) => &mut m.context,
+        }
+    }
 }
 
 pub struct Session<'model> {
@@ -132,15 +174,21 @@ fn classify_model(architecture: &str, pooling: Option<&str>) -> Result<Kind> {
     }
 }
 
-/// Load parameters of the main and the draft model.
+/// Load parameters and context strategy for the main and optional draft model.
 #[cfg(not(target_os = "windows"))]
 pub fn prepare_load(
     _path: &str,
-    _draft_path: Option<&str>,
+    draft_path: Option<&str>,
     _context_length: u32,
     _pending_retrieval: u32,
-) -> Result<(LlamaModelParams, LlamaModelParams)> {
-    Ok((LlamaModelParams::default(), LlamaModelParams::default()))
+) -> Result<LoadPlan> {
+    let use_mtp = draft_path.is_none();
+    Ok(LoadPlan {
+        model: LlamaModelParams::default().with_load_mtp(use_mtp),
+        draft: LlamaModelParams::default(),
+        moe_cache_bytes: 0,
+        use_mtp,
+    })
 }
 
 #[cfg(target_os = "windows")]
@@ -149,14 +197,16 @@ pub fn prepare_load(
     draft_path: Option<&str>,
     context_length: u32,
     pending_retrieval: u32,
-) -> Result<(LlamaModelParams, LlamaModelParams)> {
+) -> Result<LoadPlan> {
     use std::ffi::CString;
     use std::path::Path;
     use std::pin::Pin;
     use std::sync::{Mutex, PoisonError};
 
     use llama_cpp_2::gguf::GgufContext;
-    use llama_cpp_2::model::params::{FitError, LlamaSplitMode};
+    use llama_cpp_2::model::params::{
+        FitError, FitExtraModel, LlamaSplitMode, MemoryBreakdownKind,
+    };
 
     // Below this Vulkan budget, retrieval runs on CPU and chat uses a tighter fit margin.
     // Same slack as `_meetsGB(bytes, 12)` in moodiary_local_ai's local_models.dart.
@@ -166,8 +216,13 @@ pub fn prepare_load(
     const DEFAULT_VRAM_MARGIN: usize = 1024 << 20;
     // Weights, KV cache and compute buffers of one retrieval model.
     const RETRIEVAL_RESERVE: usize = 1536 << 20;
-    const DRAFT_BASE_OVERHEAD: usize = 256 << 20;
+    // Draft contexts share the target's compute buffers, so only weights and KV need headroom.
+    const DRAFT_BASE_OVERHEAD: usize = 128 << 20;
     const DRAFT_PER_32K_OVERHEAD: usize = 256 << 20;
+    // Minimum dynamic MoE cache budgets on discrete GPUs before dropping MTP or falling back.
+    const MIN_MOE_CACHE_WITH_MTP: usize = 2 << 30;
+    const MIN_MOE_CACHE: usize = 512 << 20;
+    const MOE_CACHE_OVERHEAD: usize = 128 << 20;
     const GGML_LOG_LEVEL_ERROR: i32 = 4;
 
     static FIT_LOCK: Mutex<()> = Mutex::new(());
@@ -210,7 +265,12 @@ pub fn prepare_load(
         } else {
             params_on(&[hardware.gpu_index])?
         };
-        return Ok((params, LlamaModelParams::default()));
+        return Ok(LoadPlan {
+            model: params,
+            draft: LlamaModelParams::default(),
+            moe_cache_bytes: 0,
+            use_mtp: false,
+        });
     }
 
     let draft = draft_path.map(read).transpose()?;
@@ -224,8 +284,13 @@ pub fn prepare_load(
     let draft_block = draft
         .as_ref()
         .map(|d| number(d, "dflash.block_size").map_or(DEFAULT_DRAFT_BLOCK, |n| n as usize));
+    let n_blocks = number(&gguf, &format!("{architecture}.block_count")).unwrap_or(0);
+    let n_nextn = number(&gguf, &format!("{architecture}.nextn_predict_layers")).unwrap_or(0);
+    let n_main = n_blocks.saturating_sub(n_nextn);
+    let has_mtp = draft_path.is_none() && n_nextn == 1 && n_main > 0;
+    let is_moe = number(&gguf, &format!("{architecture}.expert_count")).unwrap_or(0) > 1;
     // DFlash2 draft contexts require ctx_other so FitExtraModel cannot measure them;
-    // reserve the draft weights and KV/scratch budget inside the fit margin instead.
+    // reserve the draft weights and KV budget inside the fit margin instead.
     let draft_reserve = draft_path.map_or(0, |draft| {
         let weights = std::fs::metadata(draft).map_or(0, |m| m.len() as usize);
         let ctx_chunks = (context_length as usize).div_ceil(32_768);
@@ -237,16 +302,136 @@ pub fn prepare_load(
         DEFAULT_VRAM_MARGIN + pending_retrieval as usize * RETRIEVAL_RESERVE
     };
 
-    let mut main_params = params_on(&[hardware.gpu_index])?;
+    let c_path = CString::new(path).expect("the header was read from this path");
+    let gpu = hardware.gpu_index;
+
+    // Measure GPU free/used bytes via no_alloc dry-run without triggering partial-layer splits.
+    let measure_gpu = |params: &LlamaModelParams,
+                       cparams: &LlamaContextParams,
+                       mtp_cparams: Option<&LlamaContextParams>|
+     -> Option<(usize, usize)> {
+        let _guard = FIT_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+        let rows = params
+            .fit_measure(&c_path, cparams, GGML_LOG_LEVEL_ERROR)
+            .ok()?;
+        let dev = rows
+            .iter()
+            .find(|r| r.kind == MemoryBreakdownKind::Device)?;
+        if dev.free == 0 {
+            return None;
+        }
+        let mut used = dev.used();
+        if let Some(mtp_c) = mtp_cparams {
+            let mtp_rows = params
+                .fit_measure(&c_path, mtp_c, GGML_LOG_LEVEL_ERROR)
+                .ok()?;
+            if let Some(mtp_dev) = mtp_rows
+                .iter()
+                .find(|r| r.kind == MemoryBreakdownKind::Device)
+            {
+                used = used
+                    .saturating_add(mtp_dev.context)
+                    .saturating_add(mtp_dev.compute);
+            }
+        }
+        log::clear();
+        Some((dev.free, used))
+    };
+
+    // For MoE models that overflow VRAM, route all main experts to host RAM and fill the remaining
+    // VRAM with llama.cpp's ClassLRU MoE cache instead of static partial-layer offloading.
+    if is_moe && draft_path.is_none() {
+        let full_cparams = build_context_params(
+            kind,
+            context_length,
+            has_mtp.then_some(MTP_MAX_DRAFT + 1),
+            0,
+        );
+        let mtp_cparams = build_mtp_context_params(kind, context_length, full_cparams.n_ubatch());
+        let full_params = params_on(&[gpu])?.with_load_mtp(has_mtp);
+        if let Some((free, used)) =
+            measure_gpu(&full_params, &full_cparams, has_mtp.then_some(&mtp_cparams))
+            && used.saturating_add(base_margin) <= free
+        {
+            return Ok(LoadPlan {
+                model: full_params,
+                draft: params_on(&[gpu])?,
+                moe_cache_bytes: 0,
+                use_mtp: has_mtp,
+            });
+        }
+
+        if has_mtp {
+            let mut mtp_moe_params = params_on(&[gpu])?.with_load_mtp(true);
+            {
+                let mut pin = Pin::new(&mut mtp_moe_params);
+                for il in 0..n_main {
+                    let pat =
+                        CString::new(format!("blk\\.{il}\\.ffn_(up|down|gate|gate_up)_(ch|)exps"))
+                            .expect("ASCII regex has no interior NUL");
+                    pin.as_mut().add_cpu_buft_override(&pat);
+                }
+            }
+            let moe_cparams =
+                build_context_params(kind, context_length, Some(MTP_MAX_DRAFT_MOE_CACHE + 1), 0);
+            if let Some((free, used)) =
+                measure_gpu(&mtp_moe_params, &moe_cparams, Some(&mtp_cparams))
+            {
+                let surplus = free.saturating_sub(
+                    used.saturating_add(base_margin)
+                        .saturating_add(MOE_CACHE_OVERHEAD),
+                );
+                if surplus >= MIN_MOE_CACHE_WITH_MTP {
+                    return Ok(LoadPlan {
+                        model: mtp_moe_params,
+                        draft: params_on(&[gpu])?,
+                        moe_cache_bytes: surplus,
+                        use_mtp: true,
+                    });
+                }
+            }
+        }
+
+        let mut cpu_moe_params = params_on(&[gpu])?.with_load_mtp(false);
+        Pin::new(&mut cpu_moe_params).add_cpu_moe_override();
+        let plain_cparams = build_context_params(kind, context_length, None, 0);
+        if let Some((free, used)) = measure_gpu(&cpu_moe_params, &plain_cparams, None) {
+            let surplus = free.saturating_sub(
+                used.saturating_add(base_margin)
+                    .saturating_add(MOE_CACHE_OVERHEAD),
+            );
+            if surplus >= MIN_MOE_CACHE {
+                return Ok(LoadPlan {
+                    model: cpu_moe_params,
+                    draft: params_on(&[gpu])?,
+                    moe_cache_bytes: surplus,
+                    use_mtp: false,
+                });
+            }
+        }
+    }
+
+    let fit_mtp = has_mtp && !is_moe;
+    let mut main_params = params_on(&[gpu])?.with_load_mtp(fit_mtp);
+    let spec_span = draft_block.or(fit_mtp.then_some(MTP_MAX_DRAFT + 1));
+    let mut main_cparams = build_context_params(kind, context_length, spec_span, 0);
+    let mut mtp_mparams = params_on(&[gpu])?.with_load_mtp(true);
+    let mut mtp_cparams = build_mtp_context_params(kind, context_length, main_cparams.n_ubatch());
+    let extra = fit_mtp.then(|| FitExtraModel {
+        model_path: &c_path,
+        params: &mut mtp_mparams,
+        context_params: &mut mtp_cparams,
+        shares_model: true,
+    });
     let fitted = {
         // common_fit_params temporarily swaps the global llama logger.
         let _guard = FIT_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
         Pin::new(&mut main_params).fit_params(
-            &CString::new(path).expect("the header was read from this path"),
-            &mut build_context_params(kind, context_length, draft_block),
+            &c_path,
+            &mut main_cparams,
             &mut vec![base_margin + draft_reserve; llama_cpp_2::max_devices()],
             context_length,
-            None,
+            extra,
             GGML_LOG_LEVEL_ERROR,
         )
     };
@@ -265,7 +450,12 @@ pub fn prepare_load(
             ));
         }
     }
-    Ok((main_params, params_on(&[hardware.gpu_index])?))
+    Ok(LoadPlan {
+        model: main_params,
+        draft: params_on(&[gpu])?,
+        moe_cache_bytes: 0,
+        use_mtp: fit_mtp,
+    })
 }
 
 pub fn load(
@@ -377,7 +567,8 @@ fn clamp_context_length(requested: u32, target_train: u32, draft_train: Option<u
 fn build_context_params(
     kind: Kind,
     context_length: u32,
-    draft_block_size: Option<usize>,
+    spec_span: Option<usize>,
+    moe_cache_bytes: usize,
 ) -> LlamaContextParams {
     let (pooling, sequences, batch) = match kind {
         Kind::Generation => (
@@ -390,10 +581,9 @@ fn build_context_params(
         Kind::Reranking => (LlamaPoolingType::Rank, POOLED_SEQUENCES, context_length),
     };
     let threads = threads();
-    let n_rs_seq =
-        draft_block_size.map_or(0, |size| (size as u32).max(8).min(batch.saturating_sub(1)));
+    let n_rs_seq = spec_span.map_or(0, |size| (size as u32).max(8).min(batch.saturating_sub(1)));
     let kv_type = kv_cache_type(kind);
-    LlamaContextParams::default()
+    let mut params = LlamaContextParams::default()
         .with_n_ctx(NonZeroU32::new(context_length))
         .with_n_batch(batch)
         .with_n_ubatch(batch)
@@ -405,7 +595,26 @@ fn build_context_params(
         .with_n_threads(threads)
         .with_n_threads_batch(threads)
         .with_embeddings(kind != Kind::Generation)
-        .with_pooling_type(pooling)
+        .with_pooling_type(pooling);
+    if moe_cache_bytes > 0 && kind == Kind::Generation {
+        params = params.with_moe_cache_size(moe_cache_bytes);
+    }
+    params
+}
+
+fn build_mtp_context_params(kind: Kind, context_length: u32, ubatch: u32) -> LlamaContextParams {
+    let threads = threads();
+    let kv_type = kv_cache_type(kind);
+    LlamaContextParams::default()
+        .with_context_type(LlamaContextType::Mtp)
+        .with_n_ctx(NonZeroU32::new(context_length))
+        .with_n_batch(ubatch)
+        .with_n_ubatch(ubatch)
+        .with_n_seq_max(1)
+        .with_type_k(kv_type)
+        .with_type_v(kv_type)
+        .with_n_threads(threads)
+        .with_n_threads_batch(threads)
 }
 
 impl<'model> Session<'model> {
@@ -413,6 +622,8 @@ impl<'model> Session<'model> {
         model: &'model LlamaModel,
         draft_model: Option<&'model LlamaModel>,
         context_length: u32,
+        moe_cache_bytes: usize,
+        load_mtp: bool,
         cancel: &Cancel,
     ) -> Result<Self> {
         let architecture = model
@@ -423,16 +634,25 @@ impl<'model> Session<'model> {
         let draft_spec = draft_model
             .map(|draft| validate_draft(kind, draft))
             .transpose()?;
+        let use_mtp = kind == Kind::Generation
+            && draft_spec.is_none()
+            && load_mtp
+            && model.n_layer_nextn() == 1;
+        let mtp_max_draft = if moe_cache_bytes > 0 {
+            MTP_MAX_DRAFT_MOE_CACHE
+        } else {
+            MTP_MAX_DRAFT
+        };
         let context_length = clamp_context_length(
             context_length,
             model.n_ctx_train(),
             draft_spec.as_ref().map(|spec| spec.model.n_ctx_train()),
         );
-        let params = build_context_params(
-            kind,
-            context_length,
-            draft_spec.as_ref().map(|spec| spec.block_size),
-        );
+        let spec_span = draft_spec
+            .as_ref()
+            .map(|spec| spec.block_size)
+            .or(use_mtp.then_some(mtp_max_draft + 1));
+        let params = build_context_params(kind, context_length, spec_span, moe_cache_bytes);
         let ubatch = params.n_ubatch();
         let mut context = model
             .new_context(&BACKEND, params)
@@ -469,13 +689,46 @@ impl<'model> Session<'model> {
                     ));
                 }
                 draft_context.set_embeddings_nextn(true, false);
-                Some(Draft {
+                Some(Draft::Dflash(DflashDraft {
                     context: draft_context,
                     ubatch: ubatch as usize,
                     block_size: spec.block_size,
                     selector_top_k: spec.selector_top_k,
                     mask: spec.mask,
-                })
+                }))
+            }
+            None if use_mtp => {
+                context.set_embeddings_nextn(true, false);
+                let mtp_params = build_mtp_context_params(kind, context_length, ubatch);
+                match model.new_context_with_ctx_other(&BACKEND, mtp_params, &context) {
+                    Ok(mut mtp_context) => {
+                        cancel.check()?;
+                        mtp_context.set_embeddings_nextn(true, true);
+                        // SAFETY: `draft` is declared before `context` on `Session`, so `MtpDraft::drop`
+                        // clears the state source before `context` drops; both run on one worker thread.
+                        let dev_rows = context.set_embeddings_nextn_dev(true).is_ok()
+                            && unsafe { mtp_context.set_context_state_source(&mut context) }
+                                .is_ok();
+                        if !dev_rows {
+                            mtp_context.clear_context_state_source();
+                            let _ = context.set_embeddings_nextn_dev(false);
+                        }
+                        let n_embd = usize::try_from(model.n_embd_out()).unwrap_or(0);
+                        Some(Draft::Mtp(MtpDraft {
+                            context: mtp_context,
+                            n_batch_tgt: ubatch,
+                            max_draft: mtp_max_draft,
+                            dev_rows,
+                            pending_h: vec![0.0; n_embd],
+                            h_checkpoints: BTreeMap::new(),
+                        }))
+                    }
+                    Err(_) => {
+                        context.set_embeddings_nextn(false, false);
+                        log::clear();
+                        None
+                    }
+                }
             }
             None => None,
         };
@@ -496,10 +749,10 @@ impl<'model> Session<'model> {
                 .find(|t| t.0 >= 0)
                 .unwrap_or(LlamaToken(0));
             session.decode(&[&[token]], 0, Output::None)?;
-            session.inject_draft(0, 1)?;
+            session.inject_draft(&[token], 0)?;
             session.context.synchronize();
             if let Some(draft) = &mut session.draft {
-                draft.context.synchronize();
+                draft.context_mut().synchronize();
             }
             session.check_oom()?;
             session.reset();
@@ -597,36 +850,98 @@ impl<'model> Session<'model> {
         Ok(())
     }
 
-    /// Injects the first `count` target feature rows from the last decode into the draft KV cache.
-    pub fn inject_draft(&mut self, start: usize, count: usize) -> Result<()> {
-        if count == 0 {
+    /// Advances the draft context with the `tokens` just decoded by the target starting at `start`.
+    pub fn inject_draft(&mut self, tokens: &[LlamaToken], start: usize) -> Result<()> {
+        if tokens.is_empty() {
             return Ok(());
         }
         let Some(draft) = &mut self.draft else {
             return Ok(());
         };
         let rejected = |e: &dyn std::fmt::Display| error(LlamaErrorKind::Native, e.to_string());
-        let ubatch = draft.ubatch;
-        for offset in (0..count).step_by(ubatch) {
-            let chunk = ubatch.min(count - offset);
-            let mut batch = LlamaBatchExt::new(&mut draft.context);
-            for i in 0..chunk {
-                let row = offset + i;
-                let index = batch
-                    .add_embedding_row(0, row as i32)
-                    .map_err(|e| rejected(&e))?;
-                let p = (start + row) as i32;
-                batch
-                    .set_positions(index, [p, p, p, 0])
-                    .map_err(|e| rejected(&e))?;
+        match draft {
+            Draft::Dflash(draft) => {
+                let count = tokens.len();
+                let ubatch = draft.ubatch;
+                for offset in (0..count).step_by(ubatch) {
+                    let chunk = ubatch.min(count - offset);
+                    let mut batch = LlamaBatchExt::new(&mut draft.context);
+                    for i in 0..chunk {
+                        let row = offset + i;
+                        let index = batch
+                            .add_embedding_row(0, row as i32)
+                            .map_err(|e| rejected(&e))?;
+                        let p = (start + row) as i32;
+                        batch
+                            .set_positions(index, [p, p, p, 0])
+                            .map_err(|e| rejected(&e))?;
+                    }
+                    let decoded = batch.decode();
+                    if decoded.is_err() || log::out_of_memory() {
+                        self.reset();
+                        return Err(log::failure(
+                            "Decode draft features",
+                            LlamaErrorKind::Native,
+                        ));
+                    }
+                }
             }
-            let decoded = batch.decode();
-            if decoded.is_err() || log::out_of_memory() {
-                self.reset();
-                return Err(log::failure(
-                    "Decode draft features",
-                    LlamaErrorKind::Native,
-                ));
+            Draft::Mtp(mtp) => {
+                let count = tokens.len();
+                let step = mtp.n_batch_tgt as usize;
+                for offset in (0..count).step_by(step) {
+                    let chunk = &tokens[offset..count.min(offset + step)];
+                    if mtp.dev_rows {
+                        self.context
+                            .set_embeddings_nextn_rows(mtp.n_batch_tgt, &mtp.pending_h)
+                            .map_err(|e| rejected(&e))?;
+                    }
+                    let mut batch = LlamaBatchExt::new(&mut mtp.context);
+                    for (k, &token) in chunk.iter().enumerate() {
+                        let index = batch.add_token(0, token).map_err(|e| rejected(&e))?;
+                        batch
+                            .set_positions(index, [(start + offset + k) as i32, 0, 0, 0])
+                            .map_err(|e| rejected(&e))?;
+                        if mtp.dev_rows {
+                            let row = if k == 0 {
+                                mtp.n_batch_tgt as i32
+                            } else {
+                                (offset + k - 1) as i32
+                            };
+                            batch
+                                .set_embedding_state_row(index, row)
+                                .map_err(|e| rejected(&e))?;
+                        } else {
+                            let h_row = if k == 0 {
+                                mtp.pending_h.as_slice()
+                            } else {
+                                self.context
+                                    .embeddings_nextn_ith((offset + k - 1) as i32)
+                                    .map_err(|e| rejected(&e))?
+                            };
+                            batch
+                                .set_embedding_state(index, h_row)
+                                .map_err(|e| rejected(&e))?;
+                        }
+                    }
+                    let decoded = batch.decode();
+                    if decoded.is_err() || log::out_of_memory() {
+                        self.reset();
+                        return Err(log::failure("Decode MTP catch-up", LlamaErrorKind::Native));
+                    }
+                    let last_row = (offset + chunk.len() - 1) as u32;
+                    if mtp.dev_rows {
+                        self.context
+                            .embeddings_nextn_rows(last_row, &mut mtp.pending_h)
+                            .map_err(|e| rejected(&e))?;
+                    } else {
+                        let h = self
+                            .context
+                            .embeddings_nextn_ith(last_row as i32)
+                            .map_err(|e| rejected(&e))?;
+                        mtp.pending_h.copy_from_slice(h);
+                    }
+                }
             }
         }
         Ok(())
@@ -637,7 +952,14 @@ impl<'model> Session<'model> {
         self.checkpoints.clear();
         self.context.clear_kv_cache();
         if let Some(draft) = &mut self.draft {
-            draft.context.clear_kv_cache();
+            match draft {
+                Draft::Dflash(d) => d.context.clear_kv_cache(),
+                Draft::Mtp(m) => {
+                    m.context.clear_kv_cache();
+                    m.pending_h.fill(0.0);
+                    m.h_checkpoints.clear();
+                }
+            }
         }
     }
 }

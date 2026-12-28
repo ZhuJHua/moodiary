@@ -7,15 +7,17 @@ use llama_cpp_2::sampling::LlamaSampler;
 use llama_cpp_2::token::LlamaToken;
 use llama_cpp_2::token::data::LlamaTokenData;
 use llama_cpp_2::token::data_array::LlamaTokenDataArray;
+use llama_cpp_2::vocab::LlamaVocab;
 
 use crate::api::llama::{GenerationEvent, LlamaErrorKind, PromptPart};
 use crate::log;
-use crate::session::{Draft, Kind, Output, PROMPT_BATCH, Session};
+use crate::session::{DflashDraft, Draft, Kind, MtpDraft, Output, PROMPT_BATCH, Session};
 use crate::text::TextDecoder;
 use crate::worker::{Cancel, Result, error};
 
 const MAX_CHECKPOINTS: usize = 4;
 const MAX_CHECKPOINT_BYTES: usize = 256 * 1024 * 1024;
+const MTP_P_MIN: f32 = 0.25;
 
 const TOP_K: i32 = 20;
 const TOP_P: f32 = 0.95;
@@ -70,6 +72,35 @@ fn build_sampler(greedy: bool, n_vocab: i32, seed: u32) -> LlamaSampler {
 impl Draft<'_> {
     fn propose(
         &mut self,
+        vocab: &LlamaVocab<'_>,
+        anchor: LlamaToken,
+        pos: usize,
+        remaining: usize,
+        greedy: bool,
+        rng: &mut Rng,
+    ) -> Result<(Vec<LlamaToken>, Vec<TokenProbs>)> {
+        match self {
+            Draft::Dflash(draft) => {
+                let count = (draft.block_size - 1).min(remaining - 1);
+                if count == 0 {
+                    return Ok((Vec::new(), Vec::new()));
+                }
+                draft.propose(anchor, pos, count, greedy, rng)
+            }
+            Draft::Mtp(mtp) => {
+                let count = mtp.max_draft.min(remaining - 1);
+                if count == 0 {
+                    return Ok((Vec::new(), Vec::new()));
+                }
+                mtp.propose(vocab, anchor, pos, count, greedy, rng)
+            }
+        }
+    }
+}
+
+impl DflashDraft<'_> {
+    fn propose(
+        &mut self,
         anchor: LlamaToken,
         pos: usize,
         count: usize,
@@ -120,6 +151,165 @@ impl Draft<'_> {
             .map_err(|e| rejected(&e))?;
         Ok((tokens, probs))
     }
+}
+
+impl MtpDraft<'_> {
+    fn propose(
+        &mut self,
+        vocab: &LlamaVocab<'_>,
+        anchor: LlamaToken,
+        pos: usize,
+        count: usize,
+        greedy: bool,
+        rng: &mut Rng,
+    ) -> Result<(Vec<LlamaToken>, Vec<TokenProbs>)> {
+        let rejected = |e: &dyn std::fmt::Display| error(LlamaErrorKind::Native, e.to_string());
+        let mut tokens = Vec::with_capacity(count);
+        let mut probs = Vec::with_capacity(if greedy { 0 } else { count });
+        let mut cur_token = anchor;
+        let mut cur_h = self.pending_h.clone();
+        let mut decoded_steps = 0;
+
+        for step in 0..count {
+            let mut batch = LlamaBatchExt::new(&mut self.context);
+            let index = batch.add_token(0, cur_token).map_err(|e| rejected(&e))?;
+            batch
+                .set_positions(index, [(pos + step) as i32, 0, 0, 0])
+                .map_err(|e| rejected(&e))?;
+            batch
+                .set_embedding_state(index, &cur_h)
+                .map_err(|e| rejected(&e))?;
+            batch
+                .set_output_logits(index, true)
+                .map_err(|e| rejected(&e))?;
+            let decoded = batch.decode();
+            if decoded.is_err() || log::out_of_memory() {
+                return Err(log::failure("Decode MTP draft", LlamaErrorKind::Native));
+            }
+            decoded_steps += 1;
+
+            let logits = self.context.logits_ith(0);
+            if step == 0 && log::out_of_memory() {
+                return Err(log::failure("Decode MTP draft", LlamaErrorKind::Native));
+            }
+            if logits.is_empty() {
+                break;
+            }
+
+            let picked = if greedy {
+                let best = argmax(logits);
+                if !top_prob_meets_min(logits, logits[best], MTP_P_MIN) {
+                    break;
+                }
+                let token = LlamaToken(best as i32);
+                tokens.push(token);
+                token
+            } else {
+                let Some((token, step_probs)) = sample_logits_top_k(logits, TOP_K as usize, rng)
+                else {
+                    break;
+                };
+                tokens.push(token);
+                probs.push(step_probs);
+                token
+            };
+
+            if vocab.is_eog(picked) || step + 1 == count {
+                break;
+            }
+            let h = self
+                .context
+                .embeddings_nextn_ith(0)
+                .map_err(|e| rejected(&e))?;
+            cur_h.copy_from_slice(h);
+            cur_token = picked;
+        }
+
+        if decoded_steps > 0 {
+            self.context
+                .kv_cache_seq_rm(0, Some(pos as u32), None)
+                .map_err(|e| rejected(&e))?;
+        }
+        Ok((tokens, probs))
+    }
+}
+
+fn top_prob_meets_min(logits: &[f32], max_logit: f32, p_min: f32) -> bool {
+    if !max_logit.is_finite() {
+        return false;
+    }
+    let max_sum = 1.0 / p_min;
+    // Terms below `max_logit - 18` contribute at most ~1.5e-8 each (< 0.004 across a 250K vocab).
+    let cutoff = max_logit - 18.0;
+    let mut sum = 0.0_f32;
+    for &x in logits {
+        if x > cutoff {
+            sum += (x - max_logit).exp();
+            if sum > max_sum {
+                return false;
+            }
+        }
+    }
+    sum > 0.0 && sum.is_finite()
+}
+
+fn sample_logits_top_k(
+    logits: &[f32],
+    top_k: usize,
+    rng: &mut Rng,
+) -> Option<(LlamaToken, TokenProbs)> {
+    let mut top: Vec<(i32, f32)> = Vec::with_capacity(top_k + 1);
+    let mut min_pos = 0;
+    let mut min_val = f32::INFINITY;
+    for (id, &val) in logits.iter().enumerate() {
+        if top.len() < top_k {
+            if val < min_val {
+                min_val = val;
+                min_pos = top.len();
+            }
+            top.push((id as i32, val));
+        } else if val > min_val {
+            top[min_pos] = (id as i32, val);
+            min_pos = 0;
+            min_val = top[0].1;
+            for (j, &(_, v)) in top.iter().enumerate().skip(1) {
+                if v < min_val {
+                    min_val = v;
+                    min_pos = j;
+                }
+            }
+        }
+    }
+    if top.is_empty() {
+        return None;
+    }
+    let max_logit = top
+        .iter()
+        .map(|&(_, v)| v)
+        .fold(f32::NEG_INFINITY, f32::max);
+    if !top_prob_meets_min(logits, max_logit, MTP_P_MIN) {
+        return None;
+    }
+    let mut dist = Vec::with_capacity(top.len());
+    let mut sum = 0.0_f32;
+    for &(id, logit) in &top {
+        let p = ((logit - max_logit) / TEMP).exp();
+        sum += p;
+        dist.push((LlamaToken(id), p));
+    }
+    for entry in &mut dist {
+        entry.1 /= sum;
+    }
+    let mut draw = rng.next_f32();
+    let mut chosen = dist[0].0;
+    for &(token, p) in &dist {
+        draw -= p;
+        if draw < 0.0 {
+            chosen = token;
+            break;
+        }
+    }
+    Some((chosen, dist))
 }
 
 fn argmax(scores: &[f32]) -> usize {
@@ -267,7 +457,7 @@ impl Session<'_> {
                 Output::None
             };
             self.decode(&[&ids[start..end]], start, output)?;
-            self.inject_draft(start, end - start)?;
+            self.inject_draft(&ids[start..end], start)?;
             self.history.extend(&ids[start..end]);
             if end < ids.len() {
                 self.checkpoint(&boundaries);
@@ -373,16 +563,18 @@ impl Session<'_> {
             let remaining = max_tokens - generated;
             let (draft_tokens, draft_q) = {
                 let draft = self.draft.as_mut().expect("checked draft is Some");
-                let count = (draft.block_size - 1).min(remaining - 1);
-                if count == 0 {
-                    (Vec::new(), Vec::new())
-                } else {
-                    match draft.propose(pending, n_past, count, greedy, &mut draft_rng) {
-                        Ok(proposed) => proposed,
-                        Err(e) => {
-                            self.reset();
-                            return Err(e);
-                        }
+                match draft.propose(
+                    &self.vocab,
+                    pending,
+                    n_past,
+                    remaining,
+                    greedy,
+                    &mut draft_rng,
+                ) {
+                    Ok(proposed) => proposed,
+                    Err(e) => {
+                        self.reset();
+                        return Err(e);
                     }
                 }
             };
@@ -441,7 +633,7 @@ impl Session<'_> {
             };
 
             let committed = 1 + accepted;
-            self.inject_draft(n_past, committed)?;
+            self.inject_draft(&verify_batch[..committed], n_past)?;
             if accepted < draft_tokens.len()
                 && self
                     .context
@@ -488,7 +680,7 @@ impl Session<'_> {
 
     fn batch_end(&self, start: usize, total: usize, boundaries: &[usize]) -> usize {
         let end = total.min(start + PROMPT_BATCH);
-        if !self.model.is_hybrid() {
+        if !self.model.is_hybrid() && !matches!(self.draft, Some(Draft::Mtp(_))) {
             return end;
         }
         // A checkpoint can only be taken between two batches.
@@ -503,6 +695,9 @@ impl Session<'_> {
     fn rewind(&mut self, prompt: &[LlamaToken]) {
         let keep = shared_prefix(&self.history, prompt);
         self.checkpoints.retain(|&at, _| at <= keep);
+        if let Some(Draft::Mtp(mtp)) = &mut self.draft {
+            mtp.h_checkpoints.retain(|&at, _| at <= keep);
+        }
         if keep == 0 {
             self.reset();
         } else if keep < self.history.len() && !self.truncate(keep) {
@@ -519,14 +714,19 @@ impl Session<'_> {
             return false;
         }
         if let Some(draft) = &mut self.draft {
-            let pos_min = draft.context.kv_cache_seq_pos_min(0);
+            let ctx = draft.context_mut();
+            let pos_min = ctx.kv_cache_seq_pos_min(0);
             if (pos_min >= 0 && (keep as i32) < pos_min)
-                || draft
-                    .context
-                    .kv_cache_seq_rm(0, Some(keep as u32), None)
-                    .is_err()
+                || ctx.kv_cache_seq_rm(0, Some(keep as u32), None).is_err()
             {
-                draft.context.clear_kv_cache();
+                ctx.clear_kv_cache();
+            }
+            if let Draft::Mtp(mtp) = draft {
+                if let Some(saved) = mtp.h_checkpoints.get(&keep) {
+                    mtp.pending_h.copy_from_slice(saved);
+                } else {
+                    mtp.pending_h.fill(0.0);
+                }
             }
         }
         self.history.truncate(keep);
@@ -546,10 +746,20 @@ impl Session<'_> {
 
     fn checkpoint(&mut self, boundaries: &[usize]) {
         let at = self.history.len();
-        if !self.model.is_hybrid()
-            || !boundaries.contains(&at)
-            || self.checkpoints.contains_key(&at)
+        if !boundaries.contains(&at) {
+            return;
+        }
+        if let Some(Draft::Mtp(mtp)) = &mut self.draft
+            && !mtp.h_checkpoints.contains_key(&at)
         {
+            if mtp.h_checkpoints.len() == MAX_CHECKPOINTS
+                && let Some(oldest) = mtp.h_checkpoints.keys().nth(1).copied()
+            {
+                mtp.h_checkpoints.remove(&oldest);
+            }
+            mtp.h_checkpoints.insert(at, mtp.pending_h.clone());
+        }
+        if !self.model.is_hybrid() || self.checkpoints.contains_key(&at) {
             return;
         }
         let flags = LlamaStateSeqFlags::PARTIAL_ONLY;
@@ -653,5 +863,36 @@ mod tests {
                 "token {i}: observed {observed:.4} vs expected {expected:.4}"
             );
         }
+    }
+
+    #[test]
+    fn top_prob_threshold_accepts_peaked_and_rejects_flat_or_non_finite_logits() {
+        assert!(top_prob_meets_min(&[0.0, 4.0, 0.0, 0.0], 4.0, MTP_P_MIN));
+        // Five equal logits give p_top = 0.20 < 0.25.
+        assert!(!top_prob_meets_min(&[1.0; 5], 1.0, MTP_P_MIN));
+        // Four equal logits give p_top = 0.25 >= 0.25.
+        assert!(top_prob_meets_min(&[1.0; 4], 1.0, MTP_P_MIN));
+        assert!(!top_prob_meets_min(&[f32::NAN, 1.0], f32::NAN, MTP_P_MIN));
+        assert!(!top_prob_meets_min(
+            &[f32::INFINITY, 1.0],
+            f32::INFINITY,
+            MTP_P_MIN
+        ));
+    }
+
+    #[test]
+    fn sample_logits_top_k_respects_confidence_cutoff_and_normalizes_distribution() {
+        let mut rng = Rng(0xfeed_face_cafe_beef);
+        assert!(sample_logits_top_k(&[0.0; 8], 4, &mut rng).is_none());
+
+        let logits = [-20.0, 5.0, 4.0, 3.0, -20.0, -20.0];
+        let (token, dist) = sample_logits_top_k(&logits, 3, &mut rng).expect("confident logits");
+        assert_eq!(dist.len(), 3);
+        let sum: f32 = dist.iter().map(|&(_, p)| p).sum();
+        assert!((sum - 1.0).abs() < 1e-5, "sum={sum}");
+        assert!(dist.iter().any(|&(id, _)| id == token));
+        let mut ids: Vec<i32> = dist.iter().map(|&(id, _)| id.0).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, vec![1, 2, 3]);
     }
 }

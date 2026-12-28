@@ -11,13 +11,13 @@ crate-type = ["cdylib", "staticlib"]
 flutter_rust_bridge = "=2.13.0"
 # Our fork of dialai-ca/llama-cpp-rs, at llama.cpp v1.2.0. After moving its submodule, run its
 # `cargo run --bin generate-bindings`: a stale struct layout still compiles.
-llama-cpp-2 = { git = "https://github.com/ZhuJHua/llama-cpp-rs", rev = "56cd6dea59c010211e6fdc1e2fa37d7c0f165cc2", default-features = false }
+llama-cpp-2 = { git = "https://github.com/ZhuJHua/llama-cpp-rs", rev = "c74a86add1222a5ce3781fca648e771c65d49df1", default-features = false }
 tokio = { version = "=1.53.1", default-features = false, features = ["macros", "sync"] }
 tokio-util = { version = "=0.7.19", default-features = false }
 tracing = { version = "=0.1.45", default-features = false, features = ["std"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-llama-cpp-2 = { git = "https://github.com/ZhuJHua/llama-cpp-rs", rev = "56cd6dea59c010211e6fdc1e2fa37d7c0f165cc2", default-features = false, features = ["vulkan", "common"] }
+llama-cpp-2 = { git = "https://github.com/ZhuJHua/llama-cpp-rs", rev = "c74a86add1222a5ce3781fca648e771c65d49df1", default-features = false, features = ["vulkan", "common"] }
 num_cpus = "=1.17.0"
 
 [lints.rust]

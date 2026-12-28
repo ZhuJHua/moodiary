@@ -153,6 +153,13 @@ fn disposed() -> LlamaError {
     error(LlamaErrorKind::Disposed, "Model closed")
 }
 
+struct LoadedModels {
+    model: LlamaModel,
+    draft: Option<LlamaModel>,
+    moe_cache_bytes: usize,
+    use_mtp: bool,
+}
+
 fn load_models(
     path: &str,
     draft_path: Option<&str>,
@@ -160,43 +167,64 @@ fn load_models(
     pending_retrieval: u32,
     cancel: &Cancel,
     progress: impl FnMut(f32) -> bool + 'static,
-) -> Result<(LlamaModel, Option<LlamaModel>)> {
+) -> Result<LoadedModels> {
     cancel.check()?;
     session::check_files(path)?;
     if let Some(draft_path) = draft_path {
         session::check_files(draft_path)?;
     }
-    let (params, draft_params) =
-        session::prepare_load(path, draft_path, context_length, pending_retrieval)?;
+    let plan = session::prepare_load(path, draft_path, context_length, pending_retrieval)?;
     let Some(draft_path) = draft_path else {
-        return Ok((session::load(path, params, cancel, progress)?, None));
+        return Ok(LoadedModels {
+            model: session::load(path, plan.model, cancel, progress)?,
+            draft: None,
+            moe_cache_bytes: plan.moe_cache_bytes,
+            use_mtp: plan.use_mtp,
+        });
     };
     let progress = Rc::new(RefCell::new(progress));
     let target_progress = Rc::clone(&progress);
-    let model = session::load(path, params, cancel, move |v| {
+    let model = session::load(path, plan.model, cancel, move |v| {
         (target_progress.borrow_mut())(v * 0.9)
     })?;
-    let draft = session::load(draft_path, draft_params, cancel, move |v| {
+    let draft = session::load(draft_path, plan.draft, cancel, move |v| {
         (progress.borrow_mut())(0.9 + v * 0.1)
     })?;
-    Ok((model, Some(draft)))
+    Ok(LoadedModels {
+        model,
+        draft: Some(draft),
+        moe_cache_bytes: plan.moe_cache_bytes,
+        use_mtp: plan.use_mtp,
+    })
 }
 
 fn serve(
-    models: Result<(LlamaModel, Option<LlamaModel>)>,
+    models: Result<LoadedModels>,
     context_length: u32,
     cancel: &Cancel,
     ready: oneshot::Sender<Result<()>>,
     queue: &mpsc::Receiver<Job>,
 ) {
-    let (model, draft) = match models {
+    let LoadedModels {
+        model,
+        draft,
+        moe_cache_bytes,
+        use_mtp,
+    } = match models {
         Ok(models) => models,
         Err(e) => {
             let _ = ready.send(Err(e));
             return;
         }
     };
-    let failure = match Session::new(&model, draft.as_ref(), context_length, cancel) {
+    let failure = match Session::new(
+        &model,
+        draft.as_ref(),
+        context_length,
+        moe_cache_bytes,
+        use_mtp,
+        cancel,
+    ) {
         Ok(mut session) => {
             let _ = ready.send(Ok(()));
             while let Ok(job) = queue.recv() {
