@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' hide HttpException;
 
+import 'package:fast_llama/fast_llama.dart' show HardwareInfo;
 import 'package:flutter/foundation.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_http/moodiary_http.dart';
@@ -27,8 +28,8 @@ ModelStore modelStore(Ref ref) {
     http: ref.watch(httpClientProvider),
     prepare: FileStagingApi().prepareDownloadDirectory,
   );
-  ref.listen(physicalMemoryProvider, (_, memory) {
-    models._memory = memory.value;
+  ref.listen(localHardwareProvider, (_, hardware) {
+    models._hardware = hardware.value;
     models._refresh();
   }, fireImmediately: true);
   ref.onDispose(
@@ -66,7 +67,7 @@ class ModelStore {
     required this.root,
     required this.http,
     required this.prepare,
-    this._memory,
+    this._hardware,
     this.tokenFactory = createHttpCancelToken,
     this.engineFactory = LlamaEngine.new,
     this.chatIdle = const Duration(minutes: 10),
@@ -88,7 +89,7 @@ class ModelStore {
   final Future<CancelToken> Function() tokenFactory;
   final LlamaEngine Function() engineFactory;
   final Duration chatIdle;
-  int? _memory;
+  HardwareInfo? _hardware;
   final _installedChats = ValueNotifier<List<String>>(const []);
   ValueListenable<List<String>> get installedChats => _installedChats;
   final _importing = ValueNotifier(false);
@@ -147,9 +148,9 @@ class ModelStore {
     );
   }
 
-  int contextTokens(ModelRole role) => role.contextTokens(_memory);
+  int contextTokens(ModelRole role) => role.contextTokens(_hardware);
   int contextTokensFor(String model) =>
-      ModelRole.forModel(model)?.contextTokens(_memory) ?? localContextTokens;
+      ModelRole.forModel(model)?.contextTokens(_hardware) ?? localContextTokens;
   int size(ModelRole role) => _downloads[role]!.model.bytes;
   ValueListenable<ModelStatus> status(ModelRole role) =>
       _downloads[role]!.state;
@@ -164,6 +165,7 @@ class ModelStore {
           create: engineFactory,
           chat: role.chat,
           contextLength: () => contextTokens(role),
+          pendingRetrieval: role.chat ? _pendingRetrieval : null,
           template: download.model.template,
           idle: role.chat ? chatIdle : const Duration(minutes: 5),
           admit: role.chat ? _awaitRetired : null,
@@ -171,6 +173,11 @@ class ModelStore {
               Future.wait([for (final s in _sessions.values) s.unloadIfIdle()]),
         );
       });
+
+  /// Installed retrieval models a chat model still has to leave GPU memory for.
+  int _pendingRetrieval() => _sessions.entries
+      .where((e) => e.key.$1 == ModelRole.retrieval && !e.value.loaded)
+      .length;
 
   void _retire(ModelRole role) {
     for (final key in _sessions.keys.where((key) => key.$1 == role).toList()) {
@@ -189,7 +196,7 @@ class ModelStore {
         !_closed && _downloads[role]?.state.value.phase == .installed;
     final retrieval = usable(.retrieval);
     if (!retrieval) _retire(.retrieval);
-    final available = ModelRole.available(_memory);
+    final available = ModelRole.available(_hardware);
     final installed = <String>[];
     for (final role in ModelRole.chats) {
       if (available.contains(role) && usable(role)) {
@@ -240,7 +247,7 @@ class ModelStore {
     _importing.value = true;
     _importCancelled = false;
     try {
-      final allowedChats = ModelRole.available(_memory).toSet();
+      final allowedChats = ModelRole.available(_hardware).toSet();
       final bySize = <int, List<(_Download, ModelFile)>>{};
       for (final download in _downloads.values) {
         final role = download.model.role;

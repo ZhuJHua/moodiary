@@ -1,5 +1,5 @@
 name: fast_llama
-description: "llama.cpp chat, embedding and reranking for Qwen models on Apple silicon Macs, in Rust (libfastllama)."
+description: "llama.cpp chat, embedding and reranking for Qwen models on macOS (Metal) and Windows (Vulkan), in Rust (libfastllama)."
 version: 0.0.1
 publish_to: none
 
@@ -10,6 +10,7 @@ environment:
   flutter: ">=3.50.0" # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
 
 dependencies:
+  code_assets: 2.2.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   flutter:
     sdk: flutter
   flutter_rust_bridge: 2.13.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml

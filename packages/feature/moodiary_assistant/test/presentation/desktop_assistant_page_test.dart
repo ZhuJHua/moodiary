@@ -866,7 +866,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // While physicalMemory / local backend is unresolved, local draft never
+      // While localHardware / local backend is unresolved, local draft never
       // silently falls back to the configured cloud provider, while keeping the
       // canvas & banner mounted so the user could explicitly pick cloud if desired.
       expect(find.text('model-one'), findsNothing);

@@ -1,7 +1,7 @@
 # moodiary_mcp
 
 Local Model Context Protocol (MCP) server for reading, searching and editing
-diaries from an MCP client. Runs on Android and macOS.
+diaries from an MCP client. Runs on Android, macOS and Windows.
 
 Enable it under **MCP server** in Settings, then copy the endpoint and token
 into a client that supports Streamable HTTP. The endpoint is

@@ -60,6 +60,7 @@ impl Worker {
         path: String,
         draft_path: Option<String>,
         context_length: u32,
+        pending_retrieval: u32,
         cancel: CancellationToken,
         progress: impl FnMut(f32) -> bool + Send + 'static,
     ) -> Result<Worker> {
@@ -80,15 +81,15 @@ impl Worker {
             .spawn(move || {
                 let _stopped = stopped;
                 log::capture(|| {
-                    serve(
+                    let models = load_models(
                         &path,
                         draft_path.as_deref(),
                         context_length,
+                        pending_retrieval,
                         &cancel,
                         progress,
-                        ready,
-                        &queue,
-                    )
+                    );
+                    serve(models, context_length, &cancel, ready, &queue)
                 });
             })
             .map_err(|e| error(LlamaErrorKind::Native, e.to_string()))?;
@@ -155,34 +156,40 @@ fn disposed() -> LlamaError {
 fn load_models(
     path: &str,
     draft_path: Option<&str>,
+    context_length: u32,
+    pending_retrieval: u32,
     cancel: &Cancel,
     progress: impl FnMut(f32) -> bool + 'static,
 ) -> Result<(LlamaModel, Option<LlamaModel>)> {
+    cancel.check()?;
+    session::check_files(path)?;
+    if let Some(draft_path) = draft_path {
+        session::check_files(draft_path)?;
+    }
+    let (params, draft_params) =
+        session::prepare_load(path, draft_path, context_length, pending_retrieval)?;
     let Some(draft_path) = draft_path else {
-        return Ok((session::load(path, cancel, progress)?, None));
+        return Ok((session::load(path, params, cancel, progress)?, None));
     };
-    session::check_files(draft_path)?;
     let progress = Rc::new(RefCell::new(progress));
     let target_progress = Rc::clone(&progress);
-    let model = session::load(path, cancel, move |v| {
+    let model = session::load(path, params, cancel, move |v| {
         (target_progress.borrow_mut())(v * 0.9)
     })?;
-    let draft = session::load(draft_path, cancel, move |v| {
+    let draft = session::load(draft_path, draft_params, cancel, move |v| {
         (progress.borrow_mut())(0.9 + v * 0.1)
     })?;
     Ok((model, Some(draft)))
 }
 
 fn serve(
-    path: &str,
-    draft_path: Option<&str>,
+    models: Result<(LlamaModel, Option<LlamaModel>)>,
     context_length: u32,
     cancel: &Cancel,
-    progress: impl FnMut(f32) -> bool + 'static,
     ready: oneshot::Sender<Result<()>>,
     queue: &mpsc::Receiver<Job>,
 ) {
-    let (model, draft) = match load_models(path, draft_path, cancel, progress) {
+    let (model, draft) = match models {
         Ok(models) => models,
         Err(e) => {
             let _ = ready.send(Err(e));

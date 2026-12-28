@@ -85,6 +85,9 @@ abstract class FastLlamaLibApiImplPlatform
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  HardwareInfo dco_decode_box_autoadd_hardware_info(dynamic raw);
+
+  @protected
   LlamaError dco_decode_box_autoadd_llama_error(dynamic raw);
 
   @protected
@@ -94,7 +97,13 @@ abstract class FastLlamaLibApiImplPlatform
   GenerationEvent dco_decode_generation_event(dynamic raw);
 
   @protected
+  HardwareInfo dco_decode_hardware_info(dynamic raw);
+
+  @protected
   int dco_decode_i_32(dynamic raw);
+
+  @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
@@ -122,6 +131,9 @@ abstract class FastLlamaLibApiImplPlatform
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
+
+  @protected
+  HardwareInfo? dco_decode_opt_box_autoadd_hardware_info(dynamic raw);
 
   @protected
   PromptPart dco_decode_prompt_part(dynamic raw);
@@ -194,6 +206,11 @@ abstract class FastLlamaLibApiImplPlatform
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  HardwareInfo sse_decode_box_autoadd_hardware_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   LlamaError sse_decode_box_autoadd_llama_error(SseDeserializer deserializer);
 
   @protected
@@ -203,7 +220,13 @@ abstract class FastLlamaLibApiImplPlatform
   GenerationEvent sse_decode_generation_event(SseDeserializer deserializer);
 
   @protected
+  HardwareInfo sse_decode_hardware_info(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer);
+
+  @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
@@ -235,6 +258,11 @@ abstract class FastLlamaLibApiImplPlatform
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
+
+  @protected
+  HardwareInfo? sse_decode_opt_box_autoadd_hardware_info(
+    SseDeserializer deserializer,
+  );
 
   @protected
   PromptPart sse_decode_prompt_part(SseDeserializer deserializer);
@@ -297,6 +325,16 @@ abstract class FastLlamaLibApiImplPlatform
   }
 
   @protected
+  ffi.Pointer<wire_cst_hardware_info> cst_encode_box_autoadd_hardware_info(
+    HardwareInfo raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_hardware_info();
+    cst_api_fill_to_wire_hardware_info(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
   ffi.Pointer<wire_cst_llama_error> cst_encode_box_autoadd_llama_error(
     LlamaError raw,
   ) {
@@ -304,6 +342,12 @@ abstract class FastLlamaLibApiImplPlatform
     final ptr = wire.cst_new_box_autoadd_llama_error();
     cst_api_fill_to_wire_llama_error(raw, ptr.ref);
     return ptr;
+  }
+
+  @protected
+  int cst_encode_i_64(PlatformInt64 raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.toInt();
   }
 
   @protected
@@ -376,9 +420,27 @@ abstract class FastLlamaLibApiImplPlatform
   }
 
   @protected
+  ffi.Pointer<wire_cst_hardware_info> cst_encode_opt_box_autoadd_hardware_info(
+    HardwareInfo? raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null
+        ? ffi.nullptr
+        : cst_encode_box_autoadd_hardware_info(raw);
+  }
+
+  @protected
   int cst_encode_usize(BigInt raw) {
     // Codec=Cst (C-struct based), see doc to use other codecs
     return raw.toSigned(64).toInt();
+  }
+
+  @protected
+  void cst_api_fill_to_wire_box_autoadd_hardware_info(
+    HardwareInfo apiObj,
+    ffi.Pointer<wire_cst_hardware_info> wireObj,
+  ) {
+    cst_api_fill_to_wire_hardware_info(apiObj, wireObj.ref);
   }
 
   @protected
@@ -424,6 +486,16 @@ abstract class FastLlamaLibApiImplPlatform
       wireObj.kind.Failed.error = pre_error;
       return;
     }
+  }
+
+  @protected
+  void cst_api_fill_to_wire_hardware_info(
+    HardwareInfo apiObj,
+    wire_cst_hardware_info wireObj,
+  ) {
+    wireObj.ram_bytes = cst_encode_i_64(apiObj.ramBytes);
+    wireObj.vram_bytes = cst_encode_i_64(apiObj.vramBytes);
+    wireObj.unified = cst_encode_bool(apiObj.unified);
   }
 
   @protected
@@ -568,6 +640,12 @@ abstract class FastLlamaLibApiImplPlatform
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_hardware_info(
+    HardwareInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_llama_error(
     LlamaError self,
     SseSerializer serializer,
@@ -583,7 +661,13 @@ abstract class FastLlamaLibApiImplPlatform
   );
 
   @protected
+  void sse_encode_hardware_info(HardwareInfo self, SseSerializer serializer);
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
@@ -631,6 +715,12 @@ abstract class FastLlamaLibApiImplPlatform
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_hardware_info(
+    HardwareInfo? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_prompt_part(PromptPart self, SseSerializer serializer);
 
   @protected
@@ -671,6 +761,18 @@ class FastLlamaLibWire implements BaseWire {
   FastLlamaLibWire.fromLookup(
     ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName) lookup,
   ) : _lookup = lookup;
+
+  ffi.Pointer<wire_cst_hardware_info> cst_new_box_autoadd_hardware_info() {
+    return _cst_new_box_autoadd_hardware_info();
+  }
+
+  late final _cst_new_box_autoadd_hardware_infoPtr =
+      _lookup<
+        ffi.NativeFunction<ffi.Pointer<wire_cst_hardware_info> Function()>
+      >('frbgen_fast_llama_cst_new_box_autoadd_hardware_info');
+  late final _cst_new_box_autoadd_hardware_info =
+      _cst_new_box_autoadd_hardware_infoPtr
+          .asFunction<ffi.Pointer<wire_cst_hardware_info> Function()>();
 
   ffi.Pointer<wire_cst_llama_error> cst_new_box_autoadd_llama_error() {
     return _cst_new_box_autoadd_llama_error();
@@ -998,6 +1100,7 @@ class FastLlamaLibWire implements BaseWire {
     ffi.Pointer<wire_cst_list_prim_u_8_strict> path,
     ffi.Pointer<wire_cst_list_prim_u_8_strict> draft_path,
     int context_length,
+    int pending_retrieval,
     int cancel,
     ffi.Pointer<wire_cst_list_prim_u_8_strict> progress,
   ) {
@@ -1006,6 +1109,7 @@ class FastLlamaLibWire implements BaseWire {
       path,
       draft_path,
       context_length,
+      pending_retrieval,
       cancel,
       progress,
     );
@@ -1019,6 +1123,7 @@ class FastLlamaLibWire implements BaseWire {
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
             ffi.Uint32,
+            ffi.Uint32,
             ffi.UintPtr,
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
           )
@@ -1031,6 +1136,7 @@ class FastLlamaLibWire implements BaseWire {
               int,
               ffi.Pointer<wire_cst_list_prim_u_8_strict>,
               ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              int,
               int,
               int,
               ffi.Pointer<wire_cst_list_prim_u_8_strict>,
@@ -1080,6 +1186,18 @@ class FastLlamaLibWire implements BaseWire {
               int,
             )
           >();
+
+  void wire__crate__api__llama__probe_hardware(int port_) {
+    return _wire__crate__api__llama__probe_hardware(port_);
+  }
+
+  late final _wire__crate__api__llama__probe_hardwarePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Int64)>>(
+        'frbgen_fast_llama_wire__crate__api__llama__probe_hardware',
+      );
+  late final _wire__crate__api__llama__probe_hardware =
+      _wire__crate__api__llama__probe_hardwarePtr
+          .asFunction<void Function(int)>();
 }
 
 typedef DartPort = ffi.Int64;
@@ -1107,7 +1225,7 @@ final class GenerationEventKind extends ffi.Union {
 
 const int POOLED_SEQUENCES = 8;
 
-const int PROMPT_BATCH = 1024;
+const int PROMPT_BATCH = 256;
 
 final class wire_cst_GenerationEvent_Failed extends ffi.Struct {
   external ffi.Pointer<wire_cst_llama_error> error;
@@ -1169,6 +1287,27 @@ final class wire_cst_generation_event extends ffi.Struct {
   external int tag;
 
   external GenerationEventKind kind;
+}
+
+final class wire_cst_hardware_info extends ffi.Struct {
+  @ffi.Int64()
+  external int ram_bytes;
+
+  @ffi.Int64()
+  external int vram_bytes;
+
+  @ffi.Bool()
+  external bool unified;
+
+  static ffi.Pointer<wire_cst_hardware_info> $allocate(
+    ffi.Allocator $allocator, {
+    required int ram_bytes,
+    required int vram_bytes,
+    required bool unified,
+  }) => $allocator<wire_cst_hardware_info>()
+    ..ref.ram_bytes = ram_bytes
+    ..ref.vram_bytes = vram_bytes
+    ..ref.unified = unified;
 }
 
 final class wire_cst_list_String extends ffi.Struct {

@@ -21,6 +21,7 @@ class LlamaEngine {
     String? draftPath,
     bool chat = false,
     required int contextLength,
+    int pendingRetrieval = 0,
     QwenTemplate? template,
     void Function(double)? onProgress,
   }) => _loaded = () async {
@@ -38,6 +39,7 @@ class LlamaEngine {
         path: path,
         draftPath: draftPath,
         contextLength: contextLength,
+        pendingRetrieval: pendingRetrieval,
         cancel: cancel,
         progress: progress,
       );
@@ -141,6 +143,7 @@ class LlamaSession {
     this.draftPath,
     this.chat = false,
     this.contextLength,
+    this.pendingRetrieval,
     this.template,
     this.admit,
     this.create = LlamaEngine.new,
@@ -153,6 +156,7 @@ class LlamaSession {
   final LlamaEngine Function() create;
   final bool chat;
   final int Function()? contextLength;
+  final int Function()? pendingRetrieval;
   final QwenTemplate? template;
   final Future<void> Function(InferenceRequest)? admit;
   final Duration idle;
@@ -179,6 +183,7 @@ class LlamaSession {
         contextLength:
             contextLength?.call() ??
             (chat ? localContextTokens : ModelRole.retrievalContextTokens),
+        pendingRetrieval: pendingRetrieval?.call() ?? 0,
         template: template,
         onProgress: (fraction) {
           if (!active || _engine != engine) return;
@@ -255,7 +260,7 @@ class LlamaSession {
           return result;
         } on LlamaError catch (e) {
           check();
-          // Metal marks its backend permanently failed on command-buffer OOM.
+          // GPU backends can leave their context poisoned after an OOM.
           if ((e.kind == .disposed || e.kind == .outOfMemory) &&
               running != null &&
               running == _engine) {

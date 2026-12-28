@@ -12,10 +12,10 @@ class LocalModelStarter extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final models = ref.watch(localModelsProvider);
     if (models == null) return const SizedBox.shrink();
-    final memory = ref.watch(physicalMemoryProvider).value;
+    final hardware = ref.watch(localHardwareProvider).value;
     return DesktopChatModelRow(
       models,
-      ModelRole.recommendedFor(memory),
+      ModelRole.recommendedFor(hardware),
       start: true,
     );
   }

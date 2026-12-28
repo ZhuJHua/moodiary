@@ -123,6 +123,16 @@ void main() {
     expect(rustCargoEnvironment(code(OS.linux)), reproducibleEnv);
   });
 
+  test('Windows sets Ninja generator and merges extraEnv', () {
+    expect(
+      rustCargoEnvironment(
+        code(OS.windows, architecture: Architecture.x64),
+        extraEnv: const {'GGML_AVX2': 'ON'},
+      ),
+      {...reproducibleEnv, 'CMAKE_GENERATOR': 'Ninja', 'GGML_AVX2': 'ON'},
+    );
+  });
+
   test('remaps CARGO_HOME, RUSTUP_HOME and workspace root in rustflags', () {
     final env = rustCargoEnvironment(
       code(OS.android, architecture: Architecture.arm64),

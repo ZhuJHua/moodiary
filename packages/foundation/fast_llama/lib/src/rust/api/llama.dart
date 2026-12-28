@@ -10,7 +10,11 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'llama.freezed.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
+
+/// Returns Windows RAM and Vulkan GPU memory, or `None` elsewhere or if unsupported.
+Future<HardwareInfo?> probeHardware() =>
+    FastLlamaLib.instance.api.crateApiLlamaProbeHardware();
 
 // Rust type: RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LlamaModel>>
 abstract class LlamaModel implements RustOpaqueInterface {
@@ -35,16 +39,20 @@ abstract class LlamaModel implements RustOpaqueInterface {
     required CancelToken cancel,
   });
 
+  /// `pending_retrieval` counts the installed retrieval models not loaded yet. On Windows a
+  /// chat model leaves them room when they share its GPU.
   static Future<LlamaModel> load({
     required String path,
     String? draftPath,
     required int contextLength,
+    required int pendingRetrieval,
     required CancelToken cancel,
     RustStreamSink<double>? progress,
   }) => FastLlamaLib.instance.api.crateApiLlamaLlamaModelLoad(
     path: path,
     draftPath: draftPath,
     contextLength: contextLength,
+    pendingRetrieval: pendingRetrieval,
     cancel: cancel,
     progress: progress,
   );
@@ -77,6 +85,31 @@ sealed class GenerationEvent with _$GenerationEvent {
   }) = GenerationEvent_Finished;
   const factory GenerationEvent.failed({required LlamaError error}) =
       GenerationEvent_Failed;
+}
+
+/// When `unified`, `vram_bytes` is the GPU budget inside `ram_bytes`, not a separate pool.
+class HardwareInfo {
+  final PlatformInt64 ramBytes;
+  final PlatformInt64 vramBytes;
+  final bool unified;
+
+  const HardwareInfo({
+    required this.ramBytes,
+    required this.vramBytes,
+    required this.unified,
+  });
+
+  @override
+  int get hashCode => ramBytes.hashCode ^ vramBytes.hashCode ^ unified.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HardwareInfo &&
+          runtimeType == other.runtimeType &&
+          ramBytes == other.ramBytes &&
+          vramBytes == other.vramBytes &&
+          unified == other.unified;
 }
 
 class LlamaError implements FrbException {

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io' hide HttpException;
 
 import 'package:crypto/crypto.dart';
+import 'package:fast_llama/fast_llama.dart' show HardwareInfo;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_files/moodiary_files.dart';
@@ -51,6 +52,9 @@ class _Picker extends Fake implements IFilePicker {
   }
 }
 
+HardwareInfo _unified(int gb) =>
+    HardwareInfo(ramBytes: gb << 30, vramBytes: gb << 30, unified: true);
+
 void main() {
   setUpAll(setupPluralResolvers);
   late Directory temp;
@@ -62,8 +66,8 @@ void main() {
     addTearDown(() => temp.delete(recursive: true));
   });
 
-  ModelStore createStore(
-    int gb, {
+  ModelStore createStore({
+    HardwareInfo? hardware,
     List<CatalogModel>? catalog,
     Future<int> Function(String)? prepare,
   }) {
@@ -72,7 +76,7 @@ void main() {
       http: _Http(),
       tokenFactory: () async => _Token(),
       prepare: prepare ?? (_) async => 1 << 40,
-      memory: gb << 30,
+      hardware: hardware ?? _unified(36),
       catalog: catalog,
     );
     addTearDown(store.close);
@@ -90,7 +94,6 @@ void main() {
         ..writeAsBytesSync(draftBytes);
       final picker = _Picker([XFile(mainFile.path), XFile(draftFile.path)]);
       final store = createStore(
-        36,
         catalog: [
           for (final role in ModelRole.values)
             CatalogModel(
@@ -125,7 +128,7 @@ void main() {
         ProviderScope(
           retry: (_, _) => null,
           overrides: [
-            physicalMemoryProvider.overrideWith((_) async => 36 << 30),
+            localHardwareProvider.overrideWith((_) async => _unified(36)),
             localModelsProvider.overrideWithValue(store),
             filePickerProvider.overrideWithValue(picker),
             indexingPercentProvider.overrideWithValue(null),
@@ -185,7 +188,6 @@ void main() {
       final picker = _Picker([XFile(mainFile.path), XFile(draftFile.path)]);
       final unblock = Completer<int>();
       final store = createStore(
-        36,
         prepare: (_) => unblock.future,
         catalog: [
           for (final role in ModelRole.values)
@@ -224,7 +226,7 @@ void main() {
         ProviderScope(
           retry: (_, _) => null,
           overrides: [
-            physicalMemoryProvider.overrideWith((_) async => 36 << 30),
+            localHardwareProvider.overrideWith((_) async => _unified(36)),
             localModelsProvider.overrideWithValue(store),
             filePickerProvider.overrideWithValue(picker),
             indexingPercentProvider.overrideWithValue(null),
@@ -291,14 +293,14 @@ void main() {
   );
 
   testWidgets(
-    'DesktopLocalModelsPage shows spinner while memory loads and hardware-unsupported copy when unavailable',
+    'DesktopLocalModelsPage shows spinner while hardware loads and unsupported copy when unavailable',
     (tester) async {
-      final memoryCompleter = Completer<int?>();
+      final hardwareCompleter = Completer<HardwareInfo?>();
       await tester.pumpWidget(
         ProviderScope(
           retry: (_, _) => null,
           overrides: [
-            physicalMemoryProvider.overrideWith((_) => memoryCompleter.future),
+            localHardwareProvider.overrideWith((_) => hardwareCompleter.future),
             localModelsProvider.overrideWithValue(null),
           ],
           child: TranslationProvider(
@@ -313,11 +315,88 @@ void main() {
       expect(find.byType(MSpinner), findsOneWidget);
       expect(find.text(l10n.assistant.localHardwareUnsupported), findsNothing);
 
-      memoryCompleter.complete(8 << 30);
+      hardwareCompleter.complete(_unified(8));
       await tester.pumpAndSettle();
       expect(find.byType(MSpinner), findsNothing);
       expect(
         find.text(l10n.assistant.localHardwareUnsupported),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'DesktopLocalModelsPage displays VRAM and RAM on Windows discrete GPU and remove-only requirements',
+    (tester) async {
+      const hardware = HardwareInfo(
+        ramBytes: 51024044032,
+        vramBytes: 16303 << 20,
+        unified: false,
+      );
+      final hash = 'a' * 64;
+      for (final role in [ModelRole.chat27, ModelRole.chat35q6]) {
+        final dir = Directory(p.join(temp.path, role.name, hash))
+          ..createSync(recursive: true);
+        File(p.join(dir.path, '${role.name}.gguf'))
+            .writeAsBytesSync([1, 2, 3, 4]);
+      }
+      final populated = createStore(
+        hardware: hardware,
+        catalog: [
+          for (final role in ModelRole.values)
+            CatalogModel(role, [
+              (
+                name: '${role.name}.gguf',
+                bytes: 4,
+                sha256: hash,
+                sources: {.huggingFace: 'a', .modelScope: 'b'},
+              ),
+            ]),
+        ],
+      );
+
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(900, 1000);
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [
+            localHardwareProvider.overrideWith((_) async => hardware),
+            localModelsProvider.overrideWithValue(populated),
+            indexingPercentProvider.overrideWithValue(null),
+          ],
+          child: TranslationProvider(
+            child: const MuiTestApp(
+              platform: TargetPlatform.windows,
+              density: MuiDensity.pointer(),
+              home: DesktopLocalModelsPage(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(l10n.assistant.localMemoryDiscrete(vram: 16, ram: 48)),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.assistant.localRecommended), findsOneWidget);
+      expect(
+        find.textContaining(
+          l10n.assistant.localRequiredDiscrete(vram: 24, ram: 16),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          l10n.assistant.localRequiredDiscreteTotal(
+            vram: 16,
+            ram: 48,
+            total: 72,
+          ),
+        ),
         findsOneWidget,
       );
     },

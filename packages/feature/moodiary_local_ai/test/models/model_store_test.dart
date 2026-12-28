@@ -83,6 +83,7 @@ class _ChatEngine extends Fake implements LlamaEngine {
     this.disposing,
     this.draftPaths,
     this.contextLengths,
+    this.pendingRetrievals,
     this.loadedPaths,
     this.onLoad,
     this.onDispose,
@@ -91,6 +92,7 @@ class _ChatEngine extends Fake implements LlamaEngine {
   final List<String> events;
   final List<String?>? draftPaths;
   final List<int?>? contextLengths;
+  final List<int>? pendingRetrievals;
   final List<String>? loadedPaths;
   final void Function(String path)? onLoad;
   final void Function()? onDispose;
@@ -100,12 +102,14 @@ class _ChatEngine extends Fake implements LlamaEngine {
     String? draftPath,
     bool chat = false,
     int? contextLength,
+    int pendingRetrieval = 0,
     QwenTemplate? template,
     void Function(double)? onProgress,
   }) async {
     loadedPaths?.add(path);
     draftPaths?.add(draftPath);
     contextLengths?.add(contextLength);
+    pendingRetrievals?.add(pendingRetrieval);
     events.add(
       chat
           ? 'chat'
@@ -153,6 +157,7 @@ class _Engine extends Fake implements LlamaEngine {
     String? draftPath,
     bool chat = false,
     int? contextLength,
+    int pendingRetrieval = 0,
     QwenTemplate? template,
     void Function(double)? onProgress,
   }) async {}
@@ -169,6 +174,15 @@ class _Engine extends Fake implements LlamaEngine {
   @override
   Future<void> dispose() async => stopped.complete();
 }
+
+HardwareInfo _unified(int gb) =>
+    HardwareInfo(ramBytes: gb << 30, vramBytes: gb << 30, unified: true);
+
+HardwareInfo _discrete(int vramGB, int ramGB) => HardwareInfo(
+  ramBytes: ramGB << 30,
+  vramBytes: vramGB << 30,
+  unified: false,
+);
 
 void main() {
   late Directory temp;
@@ -188,7 +202,7 @@ void main() {
       tokenFactory: () async => _Token(),
       engineFactory: factory ?? () => engine,
       chatIdle: chatIdle,
-      memory: gb << 30,
+      hardware: _unified(gb),
       catalog:
           catalog ??
           [
@@ -363,15 +377,94 @@ void main() {
     'unknown memory fails closed and dynamic tiering picks recommended role',
     () {
       expect(ModelRole.available(null), isEmpty);
-      expect(ModelRole.available(15 << 30), isEmpty);
-      expect(ModelRole.available(16 << 30), [ModelRole.chat4, ModelRole.chat9]);
+      expect(ModelRole.available(_unified(15)), isEmpty);
+      expect(ModelRole.available(_unified(16)), [
+        ModelRole.chat4,
+        ModelRole.chat9,
+      ]);
 
       expect(ModelRole.recommendedFor(null), ModelRole.chat9);
-      expect(ModelRole.recommendedFor(16 << 30), ModelRole.chat9);
-      expect(ModelRole.recommendedFor(24 << 30), ModelRole.chat9q6);
-      expect(ModelRole.recommendedFor(36 << 30), ModelRole.chat27);
-      expect(ModelRole.recommendedFor(48 << 30), ModelRole.chat35);
-      expect(ModelRole.recommendedFor(64 << 30), ModelRole.chat35q6);
+      expect(ModelRole.recommendedFor(_unified(16)), ModelRole.chat9);
+      expect(ModelRole.recommendedFor(_unified(24)), ModelRole.chat9q6);
+      expect(ModelRole.recommendedFor(_unified(36)), ModelRole.chat27);
+      expect(ModelRole.recommendedFor(_unified(48)), ModelRole.chat35);
+      expect(ModelRole.recommendedFor(_unified(64)), ModelRole.chat35q6);
+    },
+  );
+
+  test('Windows discrete GPU gates on VRAM, RAM, combined memory, and reservation slack', () {
+    expect(ModelRole.available(_discrete(4, 16)), isEmpty);
+    expect(ModelRole.available(_discrete(16, 15)), isEmpty);
+
+    expect(ModelRole.available(_discrete(6, 16)), [ModelRole.chat4]);
+    expect(ModelRole.chat4.contextTokens(_discrete(6, 16)), 32768);
+
+    // 10 GB stays in the 8 GB tier; 12 + 32 = 44 < 48 blocks MoE chat35q4.
+    expect(ModelRole.recommendedFor(_discrete(10, 32)), ModelRole.chat9);
+    expect(ModelRole.recommendedFor(_discrete(12, 32)), ModelRole.chat9q6);
+    expect(ModelRole.recommendedFor(_discrete(12, 48)), ModelRole.chat35q4);
+
+    // 16 GB VRAM scales MoE roles by combined memory; dense chat27 stays gated on 24 GB VRAM.
+    expect(ModelRole.recommendedFor(_discrete(16, 32)), ModelRole.chat35q4);
+    expect(ModelRole.chat35q4.contextTokens(_discrete(16, 32)), 65536);
+    expect(ModelRole.available(_discrete(16, 48)), [
+      ModelRole.chat4,
+      ModelRole.chat9,
+      ModelRole.chat9q6,
+      ModelRole.chat35q4,
+      ModelRole.chat35,
+    ]);
+    expect(ModelRole.chat35.contextTokens(_discrete(16, 48)), 131072);
+    expect(ModelRole.recommendedFor(_discrete(24, 32)), ModelRole.chat35);
+    expect(ModelRole.available(_discrete(24, 32)), contains(ModelRole.chat27));
+    expect(ModelRole.chat27.contextTokens(_discrete(24, 32)), 32768);
+    expect(ModelRole.chat27.contextTokens(_discrete(32, 32)), 131072);
+    expect(ModelRole.recommendedFor(_discrete(24, 48)), ModelRole.chat35q6);
+
+    // BIOS/driver reservation slack matches nominal hardware while keeping (N - 1) GiB strictly below N GB.
+    const rtx5080 = HardwareInfo(
+      ramBytes: 51024044032,
+      vramBytes: 16303 << 20,
+      unified: false,
+    );
+    expect(ModelRole.recommendedFor(rtx5080), ModelRole.chat35);
+    expect(ModelRole.chat35.contextTokens(rtx5080), 131072);
+    expect(
+      ModelRole.available(_discrete(15, 32)),
+      isNot(contains(ModelRole.chat35q4)),
+    );
+  });
+
+  test(
+    'Windows UMA iGPU does not double-count RAM + VRAM and caps by Vulkan heap',
+    () {
+      const capped = HardwareInfo(
+        ramBytes: 32 << 30,
+        vramBytes: 8 << 30,
+        unified: true,
+      );
+      expect(ModelRole.available(capped), [ModelRole.chat4, ModelRole.chat9]);
+      expect(ModelRole.chat9.contextTokens(capped), 16384);
+
+      // 32 GB RAM + 16 GB Vulkan budget stays unified (never counts as 48 GB).
+      const igpu32 = HardwareInfo(
+        ramBytes: 32 << 30,
+        vramBytes: 16 << 30,
+        unified: true,
+      );
+      expect(ModelRole.available(igpu32), [
+        ModelRole.chat4,
+        ModelRole.chat9,
+        ModelRole.chat9q6,
+      ]);
+
+      const strixHalo64 = HardwareInfo(
+        ramBytes: 64 << 30,
+        vramBytes: 48 << 30,
+        unified: true,
+      );
+      expect(ModelRole.recommendedFor(strixHalo64), ModelRole.chat35q6);
+      expect(ModelRole.chat35q6.contextTokens(strixHalo64), 131072);
     },
   );
 
@@ -398,6 +491,34 @@ void main() {
         InferenceRequest(),
       );
       expect(contextLengths, [4096, 65536]);
+    },
+  );
+
+  test(
+    'chat loads count only installed retrieval models not loaded yet',
+    () async {
+      Future<List<int>> pending({
+        required bool installed,
+        required bool loaded,
+      }) async {
+        final counts = <int>[];
+        final models = create(
+          gb: 48,
+          factory: () => _ChatEngine([], pendingRetrievals: counts),
+        );
+        if (installed) await models.download(.retrieval);
+        await models.download(.chat35);
+        final port = models.port.value;
+        if (loaded) await port.embedder!.embedQuery('q');
+        await port.chat!.countTokens(
+          ChatPrompt(ModelRole.chat35.model, [], [], true),
+          InferenceRequest(),
+        );
+        return counts;
+      }
+
+      expect(await pending(installed: false, loaded: false), [0]);
+      expect(await pending(installed: true, loaded: true), [0, 1]);
     },
   );
 
@@ -614,7 +735,7 @@ void main() {
           onPrepare != null ? onPrepare(path) : Future.value(1000),
       tokenFactory: () async => _Token(),
       engineFactory: () => engine,
-      memory: 16 << 30,
+      hardware: _unified(16),
       catalog: catalog,
     );
     addTearDown(store16.close);
@@ -681,7 +802,7 @@ void main() {
       prepare: (_) async => 1 << 30,
       tokenFactory: () async => _Token(),
       engineFactory: () => engine,
-      memory: 16 << 30,
+      hardware: _unified(16),
       catalog: [
         for (final role in ModelRole.values)
           CatalogModel(role, [
@@ -728,7 +849,7 @@ void main() {
       },
       tokenFactory: () async => _Token(),
       engineFactory: () => engine,
-      memory: 16 << 30,
+      hardware: _unified(16),
       catalog: catalog,
     );
     addTearDown(freshStore.close);

@@ -46,6 +46,7 @@ class _Engine extends Fake implements LlamaEngine {
     String? draftPath,
     bool chat = false,
     int? contextLength,
+    int pendingRetrieval = 0,
     QwenTemplate? template,
     void Function(double)? onProgress,
   }) async {

@@ -1277,8 +1277,8 @@ class Translations$assistant$zh {
 	/// zh: 'Moodiary 助手由第三方大语言模型驱动，使用前请知悉： • AI 生成的内容可能不准确、不完整甚至具有误导性，请勿将其作为医疗、心理、法律、财务等专业建议，或任何重要决策的依据。 • 发送消息后，你输入的内容会被发送给你所配置的模型供应商；当助手调用日记工具时，相关的本地日记摘要也会一并发送以生成回复。是否信任该供应商由你自行判断。 • 你的 API Key 仅保存在本机安全存储，不会上传到 Moodiary 的服务器。 继续使用即代表你已知悉并接受以上风险。'
 	String get disclaimerContent => 'Moodiary 助手由第三方大语言模型驱动，使用前请知悉：\n\n• AI 生成的内容可能不准确、不完整甚至具有误导性，请勿将其作为医疗、心理、法律、财务等专业建议，或任何重要决策的依据。\n\n• 发送消息后，你输入的内容会被发送给你所配置的模型供应商；当助手调用日记工具时，相关的本地日记摘要也会一并发送以生成回复。是否信任该供应商由你自行判断。\n\n• 你的 API Key 仅保存在本机安全存储，不会上传到 Moodiary 的服务器。\n\n继续使用即代表你已知悉并接受以上风险。';
 
-	/// zh: 'Moodiary 本地助手在你的这台 Mac 上离线运行，使用前请知悉： • AI 生成的内容可能不准确、不完整甚至具有误导性，请勿将其作为医疗、心理、法律、财务等专业建议，或任何重要决策的依据。 • 所有推理均在本机完成，你的消息与日记内容不会上传至任何第三方模型供应商或 Moodiary 服务器。 继续使用即代表你已知悉并接受以上说明。'
-	String get disclaimerLocalContent => 'Moodiary 本地助手在你的这台 Mac 上离线运行，使用前请知悉：\n\n• AI 生成的内容可能不准确、不完整甚至具有误导性，请勿将其作为医疗、心理、法律、财务等专业建议，或任何重要决策的依据。\n\n• 所有推理均在本机完成，你的消息与日记内容不会上传至任何第三方模型供应商或 Moodiary 服务器。\n\n继续使用即代表你已知悉并接受以上说明。';
+	/// zh: 'Moodiary 本地助手在你的这台设备上离线运行，使用前请知悉： • AI 生成的内容可能不准确、不完整甚至具有误导性，请勿将其作为医疗、心理、法律、财务等专业建议，或任何重要决策的依据。 • 所有推理均在本机完成，你的消息与日记内容不会上传至任何第三方模型供应商或 Moodiary 服务器。 继续使用即代表你已知悉并接受以上说明。'
+	String get disclaimerLocalContent => 'Moodiary 本地助手在你的这台设备上离线运行，使用前请知悉：\n\n• AI 生成的内容可能不准确、不完整甚至具有误导性，请勿将其作为医疗、心理、法律、财务等专业建议，或任何重要决策的依据。\n\n• 所有推理均在本机完成，你的消息与日记内容不会上传至任何第三方模型供应商或 Moodiary 服务器。\n\n继续使用即代表你已知悉并接受以上说明。';
 
 	/// zh: '同意并继续'
 	String get disclaimerAgree => '同意并继续';
@@ -1346,6 +1346,12 @@ class Translations$assistant$zh {
 	/// zh: '需要 {gb} GB 以上内存'
 	String localRequired({required Object gb}) => '需要 ${gb} GB 以上内存';
 
+	/// zh: '需要 {vram} GB 显存和 {ram} GB 内存'
+	String localRequiredDiscrete({required Object vram, required Object ram}) => '需要 ${vram} GB 显存和 ${ram} GB 内存';
+
+	/// zh: '需要 {vram} GB 显存、{ram} GB 内存（合计 {total} GB）'
+	String localRequiredDiscreteTotal({required Object vram, required Object ram, required Object total}) => '需要 ${vram} GB 显存、${ram} GB 内存（合计 ${total} GB）';
+
 	/// zh: '{k}K 上下文'
 	String localContext({required Object k}) => '${k}K 上下文';
 
@@ -1370,8 +1376,8 @@ class Translations$assistant$zh {
 	/// zh: '需要配备 Apple 芯片且内存不低于 16 GB 的 Mac。'
 	String get localHardwareUnsupported => '需要配备 Apple 芯片且内存不低于 16 GB 的 Mac。';
 
-	/// zh: 'Windows 端暂不支持本地模型。'
-	String get localHardwareUnsupportedWindows => 'Windows 端暂不支持本地模型。';
+	/// zh: '需要支持 Vulkan 1.2 且显存不低于 6 GB、内存不低于 16 GB 的 Windows 设备。'
+	String get localHardwareUnsupportedWindows => '需要支持 Vulkan 1.2 且显存不低于 6 GB、内存不低于 16 GB 的 Windows 设备。';
 
 	/// zh: '原本地模型已删除，点此切换到其他已下载的本地模型'
 	String get localModelMissing => '原本地模型已删除，点此切换到其他已下载的本地模型';
@@ -1388,14 +1394,17 @@ class Translations$assistant$zh {
 	/// zh: '现有信息不足，暂时无法回答。'
 	String get localNoAnswer => '现有信息不足，暂时无法回答。';
 
-	/// zh: '内存不足，请关闭其他应用，或换用更小的模型。'
-	String get localOOM => '内存不足，请关闭其他应用，或换用更小的模型。';
+	/// zh: '显存或内存不足，请关闭其他应用，或换用更小的模型。'
+	String get localOOM => '显存或内存不足，请关闭其他应用，或换用更小的模型。';
 
 	/// zh: '本地对话只能使用本地模型。请新建对话使用云端模型。'
 	String get localOnly => '本地对话只能使用本地模型。请新建对话使用云端模型。';
 
 	/// zh: '本机内存 {gb} GB'
 	String localMemory({required Object gb}) => '本机内存 ${gb} GB';
+
+	/// zh: '显存 {vram} GB · 内存 {ram} GB'
+	String localMemoryDiscrete({required Object vram, required Object ram}) => '显存 ${vram} GB · 内存 ${ram} GB';
 
 	/// zh: '检索模型'
 	String get localSearch => '检索模型';

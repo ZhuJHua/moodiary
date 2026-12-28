@@ -4,6 +4,26 @@ use crate::api::cancel::CancelToken;
 use crate::frb_generated::StreamSink;
 use crate::worker::Worker;
 
+/// When `unified`, `vram_bytes` is the GPU budget inside `ram_bytes`, not a separate pool.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HardwareInfo {
+    pub ram_bytes: i64,
+    pub vram_bytes: i64,
+    pub unified: bool,
+}
+
+/// Returns Windows RAM and Vulkan GPU memory, or `None` elsewhere or if unsupported.
+pub fn probe_hardware() -> Option<HardwareInfo> {
+    #[cfg(target_os = "windows")]
+    {
+        crate::hardware::detect().map(|h| h.info.clone())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        None
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LlamaErrorKind {
     MissingFile,
@@ -60,10 +80,13 @@ pub struct LlamaModel {
 }
 
 impl LlamaModel {
+    /// `pending_retrieval` counts the installed retrieval models not loaded yet. On Windows a
+    /// chat model leaves them room when they share its GPU.
     pub async fn load(
         path: String,
         draft_path: Option<String>,
         context_length: u32,
+        pending_retrieval: u32,
         cancel: &CancelToken,
         progress: Option<StreamSink<f32>>,
     ) -> Result<LlamaModel, LlamaError> {
@@ -71,6 +94,7 @@ impl LlamaModel {
             path,
             draft_path,
             context_length,
+            pending_retrieval,
             cancel.inner.clone(),
             move |value| progress.as_ref().is_none_or(|sink| sink.add(value).is_ok()),
         )

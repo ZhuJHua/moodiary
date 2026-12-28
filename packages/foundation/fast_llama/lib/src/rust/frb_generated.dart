@@ -70,7 +70,7 @@ class FastLlamaLib
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1211583454;
+  int get rustContentHash => -1704268301;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -112,6 +112,7 @@ abstract class FastLlamaLibApi extends BaseApi {
     required String path,
     String? draftPath,
     required int contextLength,
+    required int pendingRetrieval,
     required CancelToken cancel,
     RustStreamSink<double>? progress,
   });
@@ -123,6 +124,8 @@ abstract class FastLlamaLibApi extends BaseApi {
     required int budget,
     required CancelToken cancel,
   });
+
+  Future<HardwareInfo?> crateApiLlamaProbeHardware();
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_CancelToken;
@@ -365,6 +368,7 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
     required String path,
     String? draftPath,
     required int contextLength,
+    required int pendingRetrieval,
     required CancelToken cancel,
     RustStreamSink<double>? progress,
   }) {
@@ -374,11 +378,12 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
           var arg0 = cst_encode_String(path);
           var arg1 = cst_encode_opt_String(draftPath);
           var arg2 = cst_encode_u_32(contextLength);
-          var arg3 =
+          var arg3 = cst_encode_u_32(pendingRetrieval);
+          var arg4 =
               cst_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCancelToken(
                 cancel,
               );
-          var arg4 = cst_encode_opt_StreamSink_f_32_Dco(progress);
+          var arg5 = cst_encode_opt_StreamSink_f_32_Dco(progress);
           return wire.wire__crate__api__llama__LlamaModel_load(
             port_,
             arg0,
@@ -386,6 +391,7 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
             arg2,
             arg3,
             arg4,
+            arg5,
           );
         },
         codec: DcoCodec(
@@ -394,7 +400,14 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
           decodeErrorData: dco_decode_llama_error,
         ),
         constMeta: kCrateApiLlamaLlamaModelLoadConstMeta,
-        argValues: [path, draftPath, contextLength, cancel, progress],
+        argValues: [
+          path,
+          draftPath,
+          contextLength,
+          pendingRetrieval,
+          cancel,
+          progress,
+        ],
         apiImpl: this,
       ),
     );
@@ -403,7 +416,14 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   TaskConstMeta get kCrateApiLlamaLlamaModelLoadConstMeta =>
       const TaskConstMeta(
         debugName: "LlamaModel_load",
-        argNames: ["path", "draftPath", "contextLength", "cancel", "progress"],
+        argNames: [
+          "path",
+          "draftPath",
+          "contextLength",
+          "pendingRetrieval",
+          "cancel",
+          "progress",
+        ],
       );
 
   @override
@@ -453,6 +473,27 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
         debugName: "LlamaModel_rerank",
         argNames: ["that", "query", "documents", "budget", "cancel"],
       );
+
+  @override
+  Future<HardwareInfo?> crateApiLlamaProbeHardware() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          return wire.wire__crate__api__llama__probe_hardware(port_);
+        },
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_opt_box_autoadd_hardware_info,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiLlamaProbeHardwareConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiLlamaProbeHardwareConstMeta =>
+      const TaskConstMeta(debugName: "probe_hardware", argNames: []);
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_CancelToken => wire
@@ -557,6 +598,12 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   }
 
   @protected
+  HardwareInfo dco_decode_box_autoadd_hardware_info(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_hardware_info(raw);
+  }
+
+  @protected
   LlamaError dco_decode_box_autoadd_llama_error(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_llama_error(raw);
@@ -595,9 +642,28 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   }
 
   @protected
+  HardwareInfo dco_decode_hardware_info(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return HardwareInfo(
+      ramBytes: dco_decode_i_64(arr[0]),
+      vramBytes: dco_decode_i_64(arr[1]),
+      unified: dco_decode_bool(arr[2]),
+    );
+  }
+
+  @protected
   int dco_decode_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeI64(raw);
   }
 
   @protected
@@ -660,6 +726,12 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   String? dco_decode_opt_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_String(raw);
+  }
+
+  @protected
+  HardwareInfo? dco_decode_opt_box_autoadd_hardware_info(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_hardware_info(raw);
   }
 
   @protected
@@ -807,6 +879,14 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   }
 
   @protected
+  HardwareInfo sse_decode_box_autoadd_hardware_info(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_hardware_info(deserializer));
+  }
+
+  @protected
   LlamaError sse_decode_box_autoadd_llama_error(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_llama_error(deserializer));
@@ -852,9 +932,28 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   }
 
   @protected
+  HardwareInfo sse_decode_hardware_info(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_ramBytes = sse_decode_i_64(deserializer);
+    var var_vramBytes = sse_decode_i_64(deserializer);
+    var var_unified = sse_decode_bool(deserializer);
+    return HardwareInfo(
+      ramBytes: var_ramBytes,
+      vramBytes: var_vramBytes,
+      unified: var_unified,
+    );
+  }
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getInt32();
+  }
+
+  @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getPlatformInt64();
   }
 
   @protected
@@ -943,6 +1042,19 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_String(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  HardwareInfo? sse_decode_opt_box_autoadd_hardware_info(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_hardware_info(deserializer));
     } else {
       return null;
     }
@@ -1215,6 +1327,15 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   }
 
   @protected
+  void sse_encode_box_autoadd_hardware_info(
+    HardwareInfo self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_hardware_info(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_llama_error(
     LlamaError self,
     SseSerializer serializer,
@@ -1262,9 +1383,23 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
   }
 
   @protected
+  void sse_encode_hardware_info(HardwareInfo self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.ramBytes, serializer);
+    sse_encode_i_64(self.vramBytes, serializer);
+    sse_encode_bool(self.unified, serializer);
+  }
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putInt32(self);
+  }
+
+  @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putPlatformInt64(self);
   }
 
   @protected
@@ -1356,6 +1491,19 @@ class FastLlamaLibApiImpl extends FastLlamaLibApiImplPlatform
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_String(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_hardware_info(
+    HardwareInfo? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_hardware_info(self, serializer);
     }
   }
 

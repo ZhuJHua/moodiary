@@ -9,50 +9,51 @@ part of 'local_models.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 
-@ProviderFor(physicalMemory)
-final physicalMemoryProvider = PhysicalMemoryProvider._();
+@ProviderFor(localHardware)
+final localHardwareProvider = LocalHardwareProvider._();
 
-final class PhysicalMemoryProvider
-    extends $FunctionalProvider<AsyncValue<int?>, int?, FutureOr<int?>>
-    with $FutureModifier<int?>, $FutureProvider<int?> {
-  PhysicalMemoryProvider._()
+final class LocalHardwareProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<HardwareInfo?>,
+          HardwareInfo?,
+          FutureOr<HardwareInfo?>
+        >
+    with $FutureModifier<HardwareInfo?>, $FutureProvider<HardwareInfo?> {
+  LocalHardwareProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'physicalMemoryProvider',
+        name: r'localHardwareProvider',
         isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$physicalMemoryHash();
+  String debugGetCreateSourceHash() => _$localHardwareHash();
 
   @$internal
   @override
-  $FutureProviderElement<int?> $createElement($ProviderPointer pointer) =>
-      $FutureProviderElement(pointer);
+  $FutureProviderElement<HardwareInfo?> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
 
   @override
-  FutureOr<int?> create(Ref ref) {
-    return physicalMemory(ref);
+  FutureOr<HardwareInfo?> create(Ref ref) {
+    return localHardware(ref);
   }
 }
 
-String _$physicalMemoryHash() => r'70e84df071536b7ec10a89c1cf20a22311abcf84';
-
-/// `fast_llama` is built for arm64 only.
+String _$localHardwareHash() => r'aaa5de36bd48f8b5cdce750bf58ec0b27d101a79';
 
 @ProviderFor(localModelsSupported)
 final localModelsSupportedProvider = LocalModelsSupportedProvider._();
 
-/// `fast_llama` is built for arm64 only.
-
 final class LocalModelsSupportedProvider
     extends $FunctionalProvider<bool, bool, bool>
     with $Provider<bool> {
-  /// `fast_llama` is built for arm64 only.
   LocalModelsSupportedProvider._()
     : super(
         from: null,
@@ -87,4 +88,4 @@ final class LocalModelsSupportedProvider
 }
 
 String _$localModelsSupportedHash() =>
-    r'3112babe44ef4afcacdb07094a23a2caf21cfd55';
+    r'039127eeb5235e3e20e462db1bcaa94f0430d1b9';
