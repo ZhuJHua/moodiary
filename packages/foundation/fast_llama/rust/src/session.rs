@@ -60,7 +60,6 @@ pub struct LoadPlan {
     pub context: ContextPlan,
 }
 
-/// The part of a load plan that applies once the model is loaded.
 #[derive(Clone, Copy)]
 pub struct ContextPlan {
     pub moe_cache_bytes: usize,
@@ -73,7 +72,6 @@ pub struct Checkpoint {
     pub draft: Option<Vec<f32>>,
 }
 
-/// Adds `token` to `batch` and returns its index.
 pub fn push_token(
     batch: &mut LlamaBatchExt<'_, '_>,
     sequence: i32,
@@ -165,7 +163,6 @@ fn classify_model(architecture: &str, pooling: Option<&str>) -> Result<Kind> {
     }
 }
 
-/// Load parameters and context strategy for the main and optional draft model.
 #[cfg(not(target_os = "windows"))]
 pub fn prepare_load(
     _path: &str,
@@ -204,7 +201,7 @@ pub fn prepare_load(
     // Below this Vulkan budget, retrieval runs on CPU and chat uses a tighter fit margin.
     // Same slack as `_meetsGB(bytes, 12)` in moodiary_local_ai's local_models.dart.
     const LOW_VRAM_LIMIT: u64 = (12 << 30) - (576 << 20);
-    // Reserve VRAM for Windows DWM, Flutter UI, and Vulkan growth not deducted by VK_EXT_memory_budget.
+    // For DWM, the Flutter UI and Vulkan growth, which VK_EXT_memory_budget does not deduct.
     const LOW_VRAM_MARGIN: usize = 768 << 20;
     const DEFAULT_VRAM_MARGIN: usize = 1536 << 20;
     // Weights, KV cache and compute buffers of one retrieval model.
@@ -212,10 +209,9 @@ pub fn prepare_load(
     // Draft contexts share the target's compute buffers, so only weights and KV need headroom.
     const DRAFT_BASE_OVERHEAD: usize = 128 << 20;
     const DRAFT_PER_32K_OVERHEAD: usize = 256 << 20;
-    // Minimum dynamic MoE cache budgets on discrete GPUs before dropping MTP or falling back.
+    // Below these, give up MTP first and then the cache.
     const MIN_MOE_CACHE_WITH_MTP: usize = 2 << 30;
     const MIN_MOE_CACHE: usize = 512 << 20;
-    // Extra headroom for MoE cache allocation overhead and Vulkan runtime growth.
     const MOE_CACHE_OVERHEAD: usize = 512 << 20;
     const GGML_LOG_LEVEL_ERROR: i32 = 4;
 
@@ -285,8 +281,7 @@ pub fn prepare_load(
     let n_main = n_blocks.saturating_sub(n_nextn);
     let has_mtp = draft_path.is_none() && n_nextn == 1 && n_main > 0;
     let is_moe = number(&gguf, &format!("{architecture}.expert_count")).unwrap_or(0) > 1;
-    // DFlash2 draft contexts require ctx_other so FitExtraModel cannot measure them;
-    // reserve the draft weights and KV budget inside the fit margin instead.
+    // FitExtraModel cannot measure a DFlash2 context, which needs `ctx_other`.
     let draft_reserve = draft_path.map_or(0, |draft| {
         let weights = std::fs::metadata(draft).map_or(0, |m| m.len() as usize);
         let ctx_chunks = (context_length as usize).div_ceil(32_768);
@@ -301,8 +296,7 @@ pub fn prepare_load(
     let c_path = CString::new(path).expect("the header was read from this path");
     let gpu = hardware.gpu_index;
 
-    // For MoE models that overflow VRAM, route all main experts to host RAM and fill the remaining
-    // VRAM with llama.cpp's ClassLRU MoE cache instead of static partial-layer offloading.
+    // A MoE model that overflows VRAM keeps its experts in RAM behind a VRAM cache.
     if is_moe && draft_path.is_none() {
         // A dry run that allocates nothing.
         let measure = |params: &LlamaModelParams, cparams: &LlamaContextParams| {
@@ -721,7 +715,6 @@ impl<'model> Session<'model> {
         Ok(())
     }
 
-    /// Advances the draft with the `tokens` just decoded by the target starting at `start`.
     pub fn advance_draft(&mut self, tokens: &[LlamaToken], start: usize) -> Result<()> {
         let Some(draft) = &mut self.draft else {
             return Ok(());

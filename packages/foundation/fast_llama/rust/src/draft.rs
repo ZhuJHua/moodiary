@@ -12,12 +12,10 @@ use crate::session::{
 };
 use crate::worker::{Cancel, Result, error, native};
 
-/// Target rows of one MTP round: the pending token and one draft. Longer drafts slow MoE models on
-/// natural prose and increase cache misses.
+/// The pending token and one draft: longer drafts slow MoE models on natural prose.
 pub const MTP_SPAN: usize = 2;
-/// The head must rate its draft at least this likely.
 const MTP_P_MIN: f32 = 0.25;
-/// Tokens that may wait to be decoded together with the next MTP draft, which saves a decode per round.
+/// Tokens that may wait for the next draft's decode, which saves one decode per round.
 const MTP_QUEUE_MAX: usize = 16;
 
 pub type TokenProbs = Vec<(LlamaToken, f32)>;
@@ -87,7 +85,6 @@ impl Draft<'_> {
         }
     }
 
-    /// Waits for all work, including what the draft held back.
     pub fn finish(&mut self) -> Result<()> {
         match self {
             Draft::Dflash(draft) => draft.context.synchronize(),
@@ -216,7 +213,6 @@ impl<'model> DflashDraft<'model> {
     }
 }
 
-/// Drafts with the MTP head built into the target model.
 pub struct MtpDraft<'model> {
     context: LlamaContext<'model>,
     /// Whether the head reads the target's states on the device instead of through the host.
@@ -358,7 +354,6 @@ impl<'model> MtpDraft<'model> {
     }
 }
 
-/// Copies the target's states from row `first` on until `output` is full.
 fn read_states(
     target: &LlamaContext<'_>,
     dev_rows: bool,
@@ -391,7 +386,6 @@ struct MtpStates {
 }
 
 impl MtpStates {
-    /// Matches the length of the session's history between two rounds.
     fn end(&self) -> usize {
         self.synced + self.queue.len()
     }
@@ -476,7 +470,6 @@ fn argmax(scores: &[f32]) -> usize {
     best
 }
 
-/// Samples one of the scored tokens at `TEMP`. Returns its index and the distribution.
 fn sample_softmax(mut scored: TokenProbs, rng: &mut Rng) -> (usize, TokenProbs) {
     let best = (1..scored.len()).fold(0, |best, k| {
         if scored[k].1 > scored[best].1 {
@@ -523,7 +516,6 @@ mod tests {
         assert_eq!((states.end(), states.pending[0]), (11, 10.0));
         assert!(!states.truncate(10, None));
         assert_eq!((states.end(), states.pending[0]), (10, 9.0));
-        // The draft context holds the tokens from here on.
         assert!(states.truncate(6, Some(&[5.0])));
         assert_eq!((states.end(), states.pending[0]), (6, 5.0));
         assert!(states.truncate(3, None));
@@ -533,9 +525,7 @@ mod tests {
     #[test]
     fn top_prob_threshold_accepts_peaked_and_rejects_flat_or_non_finite_logits() {
         assert!(top_prob_meets_min(&[0.0, 4.0, 0.0, 0.0], 4.0));
-        // Five equal logits give p_top = 0.20 < 0.25.
         assert!(!top_prob_meets_min(&[1.0; 5], 1.0));
-        // Four equal logits give p_top = 0.25 >= 0.25.
         assert!(top_prob_meets_min(&[1.0; 4], 1.0));
         assert!(!top_prob_meets_min(&[f32::NAN, 1.0], f32::NAN));
         assert!(!top_prob_meets_min(&[f32::INFINITY, 1.0], f32::INFINITY));

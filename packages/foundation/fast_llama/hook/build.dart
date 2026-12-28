@@ -11,19 +11,11 @@ void main(List<String> args) => buildRustCrate(
     return {
       'GGML_AVX2': 'ON',
       'VULKAN_SDK': _vulkanSdk(),
-      // Keep llama.cpp's nested vk-shaderc and vulkan-shaders-gen paths under Windows MAX_PATH (260).
-      'CARGO_TARGET_DIR': _cargoTargetDir(input.packageRoot),
+      // The Vulkan build nests 222 characters deep, and MSVC stops at MAX_PATH (260).
+      'CARGO_TARGET_DIR': '${Platform.environment['USERPROFILE']}\\.fl',
     };
   },
 );
-
-String _cargoTargetDir(Uri packageRoot) {
-  final workspace = packageRoot
-      .resolve('../../../.dart_tool/fast_llama')
-      .toFilePath();
-  final temp = Directory.systemTemp.uri.resolve('fl').toFilePath();
-  return workspace.length <= temp.length ? workspace : temp;
-}
 
 /// Found through PATH, since hooks_runner does not pass VULKAN_SDK on.
 String _vulkanSdk() {
