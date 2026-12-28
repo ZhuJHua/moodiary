@@ -53,13 +53,8 @@ pub struct Tokens {
     pub assistant_turn: Option<usize>,
 }
 
-/// On Metal, verifying a second draft slows the MoE models down on anything but predictable text.
-#[cfg(target_os = "macos")]
+/// Drafting beyond one token slows MoE models on natural prose and increases cache misses.
 pub const MTP_MAX_DRAFT: usize = 1;
-#[cfg(not(target_os = "macos"))]
-pub const MTP_MAX_DRAFT: usize = 3;
-/// Caps speculative verify batch size when a discrete GPU MoE cache is active, avoiding cache thrash.
-pub const MTP_MAX_DRAFT_MOE_CACHE: usize = 1;
 /// Tokens that may wait to be decoded together with the next MTP draft, which saves a decode per round.
 const MTP_QUEUE_MAX: usize = 16;
 
@@ -81,7 +76,6 @@ pub struct DflashDraft<'model> {
 pub struct MtpDraft<'model> {
     pub context: LlamaContext<'model>,
     pub n_batch_tgt: u32,
-    pub max_draft: usize,
     pub dev_rows: bool,
     /// Next position not yet decoded into the context (`synced + queue.len() == history.len()`).
     pub synced: usize,
@@ -303,9 +297,9 @@ pub fn prepare_load(
     // Below this Vulkan budget, retrieval runs on CPU and chat uses a tighter fit margin.
     // Same slack as `_meetsGB(bytes, 12)` in moodiary_local_ai's local_models.dart.
     const LOW_VRAM_LIMIT: u64 = (12 << 30) - (576 << 20);
-    // Reserve VRAM for Windows DWM, Flutter UI, and Vulkan scratch buffers.
+    // Reserve VRAM for Windows DWM, Flutter UI, and Vulkan growth not deducted by VK_EXT_memory_budget.
     const LOW_VRAM_MARGIN: usize = 768 << 20;
-    const DEFAULT_VRAM_MARGIN: usize = 1024 << 20;
+    const DEFAULT_VRAM_MARGIN: usize = 1536 << 20;
     // Weights, KV cache and compute buffers of one retrieval model.
     const RETRIEVAL_RESERVE: usize = 1536 << 20;
     // Draft contexts share the target's compute buffers, so only weights and KV need headroom.
@@ -314,8 +308,8 @@ pub fn prepare_load(
     // Minimum dynamic MoE cache budgets on discrete GPUs before dropping MTP or falling back.
     const MIN_MOE_CACHE_WITH_MTP: usize = 2 << 30;
     const MIN_MOE_CACHE: usize = 512 << 20;
-    // Covers the persistent Vulkan runtime pool (~870 MiB on first load) so WDDM does not evict the cache.
-    const MOE_CACHE_OVERHEAD: usize = 1024 << 20;
+    // Extra headroom for MoE cache allocation overhead and Vulkan runtime growth.
+    const MOE_CACHE_OVERHEAD: usize = 512 << 20;
     const GGML_LOG_LEVEL_ERROR: i32 = 4;
 
     static FIT_LOCK: Mutex<()> = Mutex::new(());
@@ -466,7 +460,7 @@ pub fn prepare_load(
                 }
             }
             let moe_cparams =
-                build_context_params(kind, context_length, Some(MTP_MAX_DRAFT_MOE_CACHE + 1), 0);
+                build_context_params(kind, context_length, Some(MTP_MAX_DRAFT + 1), 0);
             if let Some((free, used)) =
                 measure_gpu(&mtp_moe_params, &moe_cparams, Some(&mtp_cparams))
             {
@@ -731,11 +725,6 @@ impl<'model> Session<'model> {
             && draft_spec.is_none()
             && load_mtp
             && model.n_layer_nextn() == 1;
-        let mtp_max_draft = if moe_cache_bytes > 0 {
-            MTP_MAX_DRAFT_MOE_CACHE
-        } else {
-            MTP_MAX_DRAFT
-        };
         let context_length = clamp_context_length(
             context_length,
             model.n_ctx_train(),
@@ -744,7 +733,7 @@ impl<'model> Session<'model> {
         let spec_span = draft_spec
             .as_ref()
             .map(|spec| spec.block_size)
-            .or(use_mtp.then_some(mtp_max_draft + 1));
+            .or(use_mtp.then_some(MTP_MAX_DRAFT + 1));
         let params = build_context_params(kind, context_length, spec_span, moe_cache_bytes);
         let ubatch = params.n_ubatch();
         let mut context = model
@@ -810,7 +799,6 @@ impl<'model> Session<'model> {
                         Some(Draft::Mtp(MtpDraft {
                             context: mtp_context,
                             n_batch_tgt: ubatch,
-                            max_draft: mtp_max_draft,
                             dev_rows,
                             synced: 0,
                             queue: Vec::new(),

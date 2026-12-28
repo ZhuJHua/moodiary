@@ -12,7 +12,7 @@ use llama_cpp_2::vocab::LlamaVocab;
 use crate::api::llama::{GenerationEvent, LlamaErrorKind, PromptPart};
 use crate::log;
 use crate::session::{
-    DflashDraft, Draft, Kind, MtpDraft, Output, PROMPT_BATCH, Session, trim_draft,
+    DflashDraft, Draft, Kind, MTP_MAX_DRAFT, MtpDraft, Output, PROMPT_BATCH, Session, trim_draft,
 };
 use crate::text::TextDecoder;
 use crate::worker::{Cancel, Result, error};
@@ -90,7 +90,7 @@ impl Draft<'_> {
                 draft.propose(anchor, pos, count, greedy, rng)
             }
             Draft::Mtp(mtp) => {
-                let count = mtp.max_draft.min(remaining - 1);
+                let count = MTP_MAX_DRAFT.min(remaining - 1);
                 if count == 0 {
                     return Ok((Vec::new(), Vec::new()));
                 }
