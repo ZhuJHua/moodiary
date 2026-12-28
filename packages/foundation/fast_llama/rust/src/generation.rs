@@ -11,7 +11,9 @@ use llama_cpp_2::vocab::LlamaVocab;
 
 use crate::api::llama::{GenerationEvent, LlamaErrorKind, PromptPart};
 use crate::log;
-use crate::session::{DflashDraft, Draft, Kind, MtpDraft, Output, PROMPT_BATCH, Session};
+use crate::session::{
+    DflashDraft, Draft, Kind, MtpDraft, Output, PROMPT_BATCH, Session, trim_draft,
+};
 use crate::text::TextDecoder;
 use crate::worker::{Cancel, Result, error};
 
@@ -166,29 +168,11 @@ impl MtpDraft<'_> {
         let rejected = |e: &dyn std::fmt::Display| error(LlamaErrorKind::Native, e.to_string());
         let mut tokens = Vec::with_capacity(count);
         let mut probs = Vec::with_capacity(if greedy { 0 } else { count });
-        let mut cur_token = anchor;
-        let mut cur_h = self.pending_h.clone();
-        let mut decoded_steps = 0;
+        debug_assert_eq!(self.synced + self.queue.len(), pos);
+        let mut index = self.catch_up(Some(anchor))?;
 
         for step in 0..count {
-            let mut batch = LlamaBatchExt::new(&mut self.context);
-            let index = batch.add_token(0, cur_token).map_err(|e| rejected(&e))?;
-            batch
-                .set_positions(index, [(pos + step) as i32, 0, 0, 0])
-                .map_err(|e| rejected(&e))?;
-            batch
-                .set_embedding_state(index, &cur_h)
-                .map_err(|e| rejected(&e))?;
-            batch
-                .set_output_logits(index, true)
-                .map_err(|e| rejected(&e))?;
-            let decoded = batch.decode();
-            if decoded.is_err() || log::out_of_memory() {
-                return Err(log::failure("Decode MTP draft", LlamaErrorKind::Native));
-            }
-            decoded_steps += 1;
-
-            let logits = self.context.logits_ith(0);
+            let logits = self.context.logits_ith(index);
             if step == 0 && log::out_of_memory() {
                 return Err(log::failure("Decode MTP draft", LlamaErrorKind::Native));
             }
@@ -219,17 +203,29 @@ impl MtpDraft<'_> {
             }
             let h = self
                 .context
-                .embeddings_nextn_ith(0)
+                .embeddings_nextn_ith(index)
+                .map_err(|e| rejected(&e))?
+                .to_vec();
+            let mut batch = LlamaBatchExt::new(&mut self.context);
+            index = batch.add_token(0, picked).map_err(|e| rejected(&e))?;
+            batch
+                .set_positions(index, [(pos + step + 1) as i32, 0, 0, 0])
                 .map_err(|e| rejected(&e))?;
-            cur_h.copy_from_slice(h);
-            cur_token = picked;
+            batch
+                .set_embedding_state(index, &h)
+                .map_err(|e| rejected(&e))?;
+            batch
+                .set_output_logits(index, true)
+                .map_err(|e| rejected(&e))?;
+            if batch.decode().is_err() || log::out_of_memory() {
+                return Err(log::failure("Decode MTP draft", LlamaErrorKind::Native));
+            }
         }
 
-        if decoded_steps > 0 {
-            self.context
-                .kv_cache_seq_rm(0, Some(pos as u32), None)
-                .map_err(|e| rejected(&e))?;
-        }
+        // The anchor stays: only the drafts after it were decoded with the head's own states.
+        self.context
+            .kv_cache_seq_rm(0, Some(self.synced as u32), None)
+            .map_err(|e| rejected(&e))?;
         Ok((tokens, probs))
     }
 }
@@ -713,21 +709,10 @@ impl Session<'_> {
         {
             return false;
         }
-        if let Some(draft) = &mut self.draft {
-            let ctx = draft.context_mut();
-            let pos_min = ctx.kv_cache_seq_pos_min(0);
-            if (pos_min >= 0 && (keep as i32) < pos_min)
-                || ctx.kv_cache_seq_rm(0, Some(keep as u32), None).is_err()
-            {
-                ctx.clear_kv_cache();
-            }
-            if let Draft::Mtp(mtp) = draft {
-                if let Some(saved) = mtp.h_checkpoints.get(&keep) {
-                    mtp.pending_h.copy_from_slice(saved);
-                } else {
-                    mtp.pending_h.fill(0.0);
-                }
-            }
+        match &mut self.draft {
+            Some(Draft::Dflash(dflash)) => trim_draft(&mut dflash.context, keep),
+            Some(Draft::Mtp(mtp)) => mtp.truncate(keep),
+            None => {}
         }
         self.history.truncate(keep);
         true

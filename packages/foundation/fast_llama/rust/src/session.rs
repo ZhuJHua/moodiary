@@ -53,9 +53,15 @@ pub struct Tokens {
     pub assistant_turn: Option<usize>,
 }
 
+/// On Metal, verifying a second draft slows the MoE models down on anything but predictable text.
+#[cfg(target_os = "macos")]
+pub const MTP_MAX_DRAFT: usize = 1;
+#[cfg(not(target_os = "macos"))]
 pub const MTP_MAX_DRAFT: usize = 3;
 /// Caps speculative verify batch size when a discrete GPU MoE cache is active, avoiding cache thrash.
 pub const MTP_MAX_DRAFT_MOE_CACHE: usize = 2;
+/// Tokens that may wait to be decoded together with the next MTP draft, which saves a decode per round.
+const MTP_QUEUE_MAX: usize = 16;
 
 pub struct LoadPlan {
     pub model: LlamaModelParams,
@@ -77,8 +83,71 @@ pub struct MtpDraft<'model> {
     pub n_batch_tgt: u32,
     pub max_draft: usize,
     pub dev_rows: bool,
+    /// Tokens the context holds with the target's own states.
+    pub synced: usize,
+    /// Tokens after `synced` that are not decoded yet, each with the target state before it.
+    pub queue: Vec<(LlamaToken, Vec<f32>)>,
+    /// Target state of the last token, for the token after it.
     pub pending_h: Vec<f32>,
     pub h_checkpoints: BTreeMap<usize, Vec<f32>>,
+}
+
+impl MtpDraft<'_> {
+    /// Decodes the queue, then `anchor` if given. Returns the batch index of `anchor`.
+    pub fn catch_up(&mut self, anchor: Option<LlamaToken>) -> Result<i32> {
+        let rejected = |e: &dyn std::fmt::Display| error(LlamaErrorKind::Native, e.to_string());
+        let queued = self.queue.iter().map(|(token, h)| (*token, h));
+        let mut index = 0;
+        let mut position = self.synced;
+        let mut batch = LlamaBatchExt::new(&mut self.context);
+        for (token, h) in queued.chain(anchor.map(|token| (token, &self.pending_h))) {
+            index = batch.add_token(0, token).map_err(|e| rejected(&e))?;
+            batch
+                .set_positions(index, [position as i32, 0, 0, 0])
+                .map_err(|e| rejected(&e))?;
+            batch
+                .set_embedding_state(index, h)
+                .map_err(|e| rejected(&e))?;
+            position += 1;
+        }
+        if position == self.synced {
+            return Ok(index);
+        }
+        if anchor.is_some() {
+            batch
+                .set_output_logits(index, true)
+                .map_err(|e| rejected(&e))?;
+        }
+        if batch.decode().is_err() || log::out_of_memory() {
+            return Err(log::failure("Decode MTP draft", LlamaErrorKind::Native));
+        }
+        self.synced = position;
+        self.queue.clear();
+        Ok(index)
+    }
+
+    /// Drops the tokens from `keep` on.
+    pub fn truncate(&mut self, keep: usize) {
+        if keep < self.synced {
+            trim_draft(&mut self.context, keep);
+            self.synced = keep;
+        }
+        self.queue.truncate(keep - self.synced);
+        match self.h_checkpoints.get(&keep) {
+            Some(saved) => self.pending_h.copy_from_slice(saved),
+            None => self.pending_h.fill(0.0),
+        }
+    }
+}
+
+/// Clears the whole draft context when it cannot drop only the tokens from `keep` on.
+pub fn trim_draft(context: &mut LlamaContext<'_>, keep: usize) {
+    let pos_min = context.kv_cache_seq_pos_min(0);
+    if (pos_min >= 0 && (keep as i32) < pos_min)
+        || context.kv_cache_seq_rm(0, Some(keep as u32), None).is_err()
+    {
+        context.clear_kv_cache();
+    }
 }
 
 impl Drop for MtpDraft<'_> {
@@ -719,6 +788,8 @@ impl<'model> Session<'model> {
                             n_batch_tgt: ubatch,
                             max_draft: mtp_max_draft,
                             dev_rows,
+                            synced: 0,
+                            queue: Vec::new(),
                             pending_h: vec![0.0; n_embd],
                             h_checkpoints: BTreeMap::new(),
                         }))
@@ -750,6 +821,9 @@ impl<'model> Session<'model> {
                 .unwrap_or(LlamaToken(0));
             session.decode(&[&[token]], 0, Output::None)?;
             session.inject_draft(&[token], 0)?;
+            if let Some(Draft::Mtp(mtp)) = &mut session.draft {
+                mtp.catch_up(None)?;
+            }
             session.context.synchronize();
             if let Some(draft) = &mut session.draft {
                 draft.context_mut().synchronize();
@@ -886,7 +960,36 @@ impl<'model> Session<'model> {
                     }
                 }
             }
+            Draft::Mtp(mtp) if mtp.queue.len() + tokens.len() <= MTP_QUEUE_MAX => {
+                let width = mtp.pending_h.len();
+                let mut rows = vec![0.0; tokens.len() * width];
+                if mtp.dev_rows {
+                    self.context
+                        .embeddings_nextn_rows(0, &mut rows)
+                        .map_err(|e| rejected(&e))?;
+                } else {
+                    for (i, row) in rows.chunks_exact_mut(width).enumerate() {
+                        let h = self
+                            .context
+                            .embeddings_nextn_ith(i as i32)
+                            .map_err(|e| rejected(&e))?;
+                        row.copy_from_slice(h);
+                    }
+                }
+                // Drafting already decoded the first token.
+                let known = mtp.synced + mtp.queue.len() - start;
+                for (i, (&token, row)) in tokens.iter().zip(rows.chunks_exact(width)).enumerate() {
+                    let before = std::mem::replace(&mut mtp.pending_h, row.to_vec());
+                    if i >= known {
+                        mtp.queue.push((token, before));
+                    }
+                }
+            }
             Draft::Mtp(mtp) => {
+                if let Err(e) = mtp.catch_up(None) {
+                    self.reset();
+                    return Err(e);
+                }
                 let count = tokens.len();
                 let step = mtp.n_batch_tgt as usize;
                 for offset in (0..count).step_by(step) {
@@ -942,6 +1045,7 @@ impl<'model> Session<'model> {
                         mtp.pending_h.copy_from_slice(h);
                     }
                 }
+                mtp.synced = start + count;
             }
         }
         Ok(())
@@ -956,6 +1060,8 @@ impl<'model> Session<'model> {
                 Draft::Dflash(d) => d.context.clear_kv_cache(),
                 Draft::Mtp(m) => {
                     m.context.clear_kv_cache();
+                    m.synced = 0;
+                    m.queue.clear();
                     m.pending_h.fill(0.0);
                     m.h_checkpoints.clear();
                 }
