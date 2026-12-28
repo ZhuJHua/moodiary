@@ -8,7 +8,14 @@ void main(List<String> args) => buildRustCrate(
   targets: {(OS.macOS, Architecture.arm64), (OS.windows, Architecture.x64)},
   extraEnv: (input) {
     if (input.config.code.targetOS != OS.windows) return const {};
-    return {'GGML_AVX2': 'ON', 'VULKAN_SDK': _vulkanSdk()};
+    return {
+      'GGML_AVX2': 'ON',
+      'VULKAN_SDK': _vulkanSdk(),
+      // rc.exe rejects the long paths CMake gets in the default hook directory.
+      'CARGO_TARGET_DIR': input.packageRoot
+          .resolve('../../../.dart_tool/fast_llama')
+          .toFilePath(),
+    };
   },
 );
 
