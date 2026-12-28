@@ -203,7 +203,8 @@ pub fn prepare_load(
     let pooling = number(&gguf, &format!("{architecture}.pooling_type")).map(|p| p.to_string());
     let kind = classify_model(architecture, pooling.as_deref())?;
     if kind != Kind::Generation {
-        // Zero GPU layers still offloads large batches; clear the device list instead.
+        // Zero GPU layers would still offload large batches, so use no device at all. Main GPU -1
+        // keeps that true if `with_devices(&[])` ever starts meaning "default devices".
         let params = if low_vram {
             params_on(&[])?.with_main_gpu(-1)
         } else {
