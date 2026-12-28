@@ -12,7 +12,7 @@
 
 ## Windows
 
-- Prerequisites: Visual Studio C++ Build Tools (with ATL), Windows SDK (C++/WinRT), Vulkan SDK (with SPIRV-Headers and its `Bin` on `PATH`; build hooks never see `VULKAN_SDK`), CMake, Ninja (`rust_hook` sets `CMAKE_GENERATOR=Ninja`), and NASM (`turbojpeg-sys` SIMD).
+- Prerequisites: Visual Studio C++ Build Tools (with ATL), Windows SDK (C++/WinRT), Vulkan SDK (with SPIRV-Headers and its `Bin` on `PATH`; build hooks never see `VULKAN_SDK`), CMake, Ninja (`rust_hook` sets `CMAKE_GENERATOR=Ninja`), NASM (`turbojpeg-sys` SIMD), and `git config --global core.longpaths true` for cargo's llama.cpp checkout.
 - The AUMID `cn.yooss.moodiary` must match in `windows/runner/main.cpp`, `windows/installer/moodiary.iss` and `moodiary_native`'s `win_utils.h`, and the single-instance mutex in `main.cpp` and `windows/installer/ui.iss`.
 - Reminders fire in-process, so only while the app runs.
 
