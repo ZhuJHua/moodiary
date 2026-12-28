@@ -26,10 +26,16 @@ targets = [
 ignore-build-dependencies = true
 ignore-dev-dependencies = true
 
-# The crate declares only its own license.
+# The crate declares only its own license; Vulkan builds also link Shaderc.
 [llama-cpp-sys-2.clarify]
-license = "MIT"
+license = "MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause"
 
 [[llama-cpp-sys-2.clarify.files]]
 path = "llama.cpp/LICENSE"
+license = "MIT"
 checksum = "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+
+[[llama-cpp-sys-2.clarify.files]]
+path = "llama.cpp/licenses/LICENSE-shaderc"
+license = "Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause"
+checksum = "41441f1c0fbb0da00f21c706a4a7ef1bc1e83327161520d59f7ae75eaef3b256"

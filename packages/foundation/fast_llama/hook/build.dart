@@ -11,10 +11,8 @@ void main(List<String> args) => buildRustCrate(
     return {
       'GGML_AVX2': 'ON',
       'VULKAN_SDK': _vulkanSdk(),
-      // rc.exe rejects the long paths CMake gets in the default hook directory.
-      'CARGO_TARGET_DIR': input.packageRoot
-          .resolve('../../../.dart_tool/fast_llama')
-          .toFilePath(),
+      // The Vulkan build nests 222 characters deep, and MSVC stops at MAX_PATH (260).
+      'CARGO_TARGET_DIR': '${Platform.environment['USERPROFILE']}\\.fl',
     };
   },
 );
@@ -22,9 +20,12 @@ void main(List<String> args) => buildRustCrate(
 /// Found through PATH, since hooks_runner does not pass VULKAN_SDK on.
 String _vulkanSdk() {
   for (final bin in (Platform.environment['PATH'] ?? '').split(';')) {
-    if (bin.isEmpty || !File('$bin\\glslc.exe').existsSync()) continue;
+    if (bin.isEmpty) continue;
     final root = Directory(bin).parent.path;
-    if (File('$root\\Lib\\vulkan-1.lib').existsSync()) return root;
+    if (File('$root\\Include\\vulkan\\vulkan.hpp').existsSync() &&
+        File('$root\\Lib\\vulkan-1.lib').existsSync()) {
+      return root;
+    }
   }
   throw StateError('Install the Vulkan SDK and add its Bin directory to PATH.');
 }

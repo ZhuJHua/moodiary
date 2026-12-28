@@ -1,3 +1,0 @@
-# At the package root because build hooks run cargo from here, not from rust/.
-[env]
-CMAKE_PROJECT_INCLUDE = { value = "rust/cmake/ep_base.cmake", relative = true }

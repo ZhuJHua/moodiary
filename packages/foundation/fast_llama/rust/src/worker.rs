@@ -9,7 +9,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::api::llama::{LlamaError, LlamaErrorKind};
 use crate::log;
-use crate::session::{self, Session};
+use crate::session::{self, ContextPlan, Session};
 
 pub type Result<T> = std::result::Result<T, LlamaError>;
 type Job = Box<dyn FnOnce(&mut Session<'_>) + Send>;
@@ -19,6 +19,10 @@ pub fn error(kind: LlamaErrorKind, message: impl Into<String>) -> LlamaError {
         kind,
         message: message.into(),
     }
+}
+
+pub fn native(e: impl std::fmt::Display) -> LlamaError {
+    error(LlamaErrorKind::Native, e.to_string())
 }
 
 /// Set by the caller of one request or by closing the whole model.
@@ -92,7 +96,7 @@ impl Worker {
                     serve(models, context_length, &cancel, ready, &queue)
                 });
             })
-            .map_err(|e| error(LlamaErrorKind::Native, e.to_string()))?;
+            .map_err(native)?;
         opened.await.unwrap_or_else(|_| Err(disposed()))?;
         Ok(worker)
     }
@@ -153,6 +157,8 @@ fn disposed() -> LlamaError {
     error(LlamaErrorKind::Disposed, "Model closed")
 }
 
+type LoadedModels = (LlamaModel, Option<LlamaModel>, ContextPlan);
+
 fn load_models(
     path: &str,
     draft_path: Option<&str>,
@@ -160,43 +166,43 @@ fn load_models(
     pending_retrieval: u32,
     cancel: &Cancel,
     progress: impl FnMut(f32) -> bool + 'static,
-) -> Result<(LlamaModel, Option<LlamaModel>)> {
+) -> Result<LoadedModels> {
     cancel.check()?;
     session::check_files(path)?;
     if let Some(draft_path) = draft_path {
         session::check_files(draft_path)?;
     }
-    let (params, draft_params) =
-        session::prepare_load(path, draft_path, context_length, pending_retrieval)?;
+    let plan = session::prepare_load(path, draft_path, context_length, pending_retrieval)?;
     let Some(draft_path) = draft_path else {
-        return Ok((session::load(path, params, cancel, progress)?, None));
+        let model = session::load(path, plan.model, cancel, progress)?;
+        return Ok((model, None, plan.context));
     };
     let progress = Rc::new(RefCell::new(progress));
     let target_progress = Rc::clone(&progress);
-    let model = session::load(path, params, cancel, move |v| {
+    let model = session::load(path, plan.model, cancel, move |v| {
         (target_progress.borrow_mut())(v * 0.9)
     })?;
-    let draft = session::load(draft_path, draft_params, cancel, move |v| {
+    let draft = session::load(draft_path, plan.draft, cancel, move |v| {
         (progress.borrow_mut())(0.9 + v * 0.1)
     })?;
-    Ok((model, Some(draft)))
+    Ok((model, Some(draft), plan.context))
 }
 
 fn serve(
-    models: Result<(LlamaModel, Option<LlamaModel>)>,
+    models: Result<LoadedModels>,
     context_length: u32,
     cancel: &Cancel,
     ready: oneshot::Sender<Result<()>>,
     queue: &mpsc::Receiver<Job>,
 ) {
-    let (model, draft) = match models {
+    let (model, draft, plan) = match models {
         Ok(models) => models,
         Err(e) => {
             let _ = ready.send(Err(e));
             return;
         }
     };
-    let failure = match Session::new(&model, draft.as_ref(), context_length, cancel) {
+    let failure = match Session::new(&model, draft.as_ref(), context_length, plan, cancel) {
         Ok(mut session) => {
             let _ = ready.send(Ok(()));
             while let Ok(job) = queue.recv() {
