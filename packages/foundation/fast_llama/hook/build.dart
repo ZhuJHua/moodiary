@@ -11,20 +11,36 @@ void main(List<String> args) => buildRustCrate(
     return {
       'GGML_AVX2': 'ON',
       'VULKAN_SDK': _vulkanSdk(),
-      // rc.exe rejects the long paths CMake gets in the default hook directory.
-      'CARGO_TARGET_DIR': input.packageRoot
-          .resolve('../../../.dart_tool/fast_llama')
-          .toFilePath(),
+      // Keep llama.cpp's nested vk-shaderc and vulkan-shaders-gen paths under Windows MAX_PATH (260).
+      'CARGO_TARGET_DIR': _cargoTargetDir(input.packageRoot),
     };
   },
 );
 
-/// Found through PATH, since hooks_runner does not pass VULKAN_SDK on.
+String _cargoTargetDir(Uri packageRoot) {
+  final workspace = packageRoot
+      .resolve('../../../.dart_tool/fast_llama')
+      .toFilePath();
+  final temp =
+      '${Directory.systemTemp.path.replaceFirst(RegExp(r'[/\\]+$'), '')}\\fl';
+  return workspace.length <= temp.length ? workspace : temp;
+}
+
+/// Found through PATH when hooks_runner strips VULKAN_SDK.
 String _vulkanSdk() {
-  for (final bin in (Platform.environment['PATH'] ?? '').split(';')) {
-    if (bin.isEmpty || !File('$bin\\glslc.exe').existsSync()) continue;
-    final root = Directory(bin).parent.path;
-    if (File('$root\\Lib\\vulkan-1.lib').existsSync()) return root;
+  bool isSdkRoot(String root) =>
+      File('$root\\Include\\vulkan\\vulkan.hpp').existsSync() &&
+      File('$root\\Lib\\vulkan-1.lib').existsSync();
+
+  final envRoot = Platform.environment['VULKAN_SDK'];
+  if (envRoot != null && envRoot.isNotEmpty && isSdkRoot(envRoot)) {
+    return envRoot;
+  }
+  for (final raw in (Platform.environment['PATH'] ?? '').split(';')) {
+    final entry = raw.replaceFirst(RegExp(r'[/\\]+$'), '');
+    if (entry.isEmpty) continue;
+    final root = Directory(entry).parent.path;
+    if (isSdkRoot(root)) return root;
   }
   throw StateError('Install the Vulkan SDK and add its Bin directory to PATH.');
 }
