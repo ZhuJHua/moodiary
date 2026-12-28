@@ -158,7 +158,7 @@ pub fn prepare_load(
     use llama_cpp_2::gguf::GgufContext;
     use llama_cpp_2::model::params::{FitError, LlamaSplitMode};
 
-    // Below this, discrete GPUs run retrieval on CPU and use a tighter fit margin.
+    // Below this Vulkan budget, retrieval runs on CPU and chat uses a tighter fit margin.
     // Same slack as `_meetsGB(bytes, 12)` in moodiary_local_ai's local_models.dart.
     const LOW_VRAM_LIMIT: u64 = (12 << 30) - (576 << 20);
     // Reserve VRAM for Windows DWM, Flutter UI, and Vulkan scratch buffers.
@@ -178,8 +178,7 @@ pub fn prepare_load(
             "No supported Vulkan GPU available",
         ));
     };
-    let low_vram_discrete =
-        !hardware.info.unified && (hardware.info.vram_bytes as u64) < LOW_VRAM_LIMIT;
+    let low_vram = (hardware.info.vram_bytes as u64) < LOW_VRAM_LIMIT;
     let params_on = |devices: &[usize]| {
         LlamaModelParams::default()
             .with_devices(&BACKEND, devices)
@@ -204,13 +203,13 @@ pub fn prepare_load(
     let pooling = number(&gguf, &format!("{architecture}.pooling_type")).map(|p| p.to_string());
     let kind = classify_model(architecture, pooling.as_deref())?;
     if kind != Kind::Generation {
-        // Zero GPU layers would still offload large batches; an empty device list does not.
-        let devices: &[usize] = if low_vram_discrete {
-            &[]
+        // Zero GPU layers still offloads large batches; clear the device list instead.
+        let params = if low_vram {
+            params_on(&[])?.with_main_gpu(-1)
         } else {
-            &[hardware.gpu_index]
+            params_on(&[hardware.gpu_index])?
         };
-        return Ok((params_on(devices)?, LlamaModelParams::default()));
+        return Ok((params, LlamaModelParams::default()));
     }
 
     let draft = draft_path.map(read).transpose()?;
@@ -231,7 +230,7 @@ pub fn prepare_load(
         let ctx_chunks = (context_length as usize).div_ceil(32_768);
         weights + DRAFT_BASE_OVERHEAD + ctx_chunks * DRAFT_PER_32K_OVERHEAD
     });
-    let base_margin = if low_vram_discrete {
+    let base_margin = if low_vram {
         LOW_VRAM_MARGIN
     } else {
         DEFAULT_VRAM_MARGIN + pending_retrieval as usize * RETRIEVAL_RESERVE
