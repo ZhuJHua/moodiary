@@ -11,7 +11,6 @@ void main() {
     expect(radixBlue.dark.surface, const Color(0x8011213D));
     expect(radixBlue.contrast, const Color(0xFFFFFFFF));
     expect(radixAmber.contrast, const Color(0xFF21201C));
-    expect(radixSky.contrast, const Color(0xFF1C2024));
     expect(radixGray.dark.solid.first, const Color(0xFF111111));
     expect(radixMauve.light.solid.last, const Color(0xFF211F26));
   });
@@ -19,8 +18,8 @@ void main() {
   test('lists the accent and gray presets in order', () {
     expect(
       radixAccents.map((c) => c.name).join(' '),
-      'tomato red ruby crimson pink plum purple violet iris indigo blue cyan '
-      'teal jade green grass brown orange sky mint lime yellow amber gold bronze gray',
+      'orange tomato red ruby crimson pink plum purple violet iris indigo '
+      'blue cyan teal jade green grass gray',
     );
     expect(
       radixGrays.map((c) => c.name).join(' '),
@@ -40,10 +39,10 @@ void main() {
   test('pairs every accent with its Radix Themes gray', () {
     final groups = {
       radixMauve: 'tomato red ruby crimson pink plum purple violet',
-      radixSlate: 'iris indigo blue sky cyan',
-      radixSage: 'teal jade mint green',
-      radixOlive: 'grass lime',
-      radixSand: 'yellow amber orange brown gold bronze',
+      radixSlate: 'iris indigo blue cyan',
+      radixSage: 'teal jade green',
+      radixOlive: 'grass',
+      radixSand: 'orange',
       radixGray: 'gray',
     };
     final expected = {

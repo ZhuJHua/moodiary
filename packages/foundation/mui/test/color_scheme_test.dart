@@ -82,6 +82,11 @@ void main() {
                 greaterThanOrEqualTo(hc ? 7 : 2.9),
               );
               expect(
+                _ratio(c, c.accent, c.background),
+                greaterThanOrEqualTo(2.9),
+                reason: '$b $accent',
+              );
+              expect(
                 _ratio(c, c.onAccentSoft, c.accentSoft),
                 greaterThanOrEqualTo(level == 1.0 || accent == .gray ? 7 : 3.9),
               );

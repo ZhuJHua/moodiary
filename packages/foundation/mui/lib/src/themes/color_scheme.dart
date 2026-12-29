@@ -2,7 +2,10 @@ import 'package:flutter/widgets.dart';
 import 'package:mui/src/themes/color/radix_scales.dart';
 import 'package:mui/src/themes/colors.dart';
 
+/// Radix presets whose solid fill reaches about 3:1 on both page backgrounds
+/// and, except [gray], reads as a distinct hue rather than a tinted gray.
 enum MuiAccent {
+  orange,
   tomato,
   red,
   ruby,
@@ -19,17 +22,9 @@ enum MuiAccent {
   jade,
   green,
   grass,
-  brown,
-  orange,
-  sky,
-  mint,
-  lime,
-  yellow,
-  amber,
-  gold,
-  bronze,
   gray;
 
+  /// Names of removed presets may still be stored; they resolve to [gray].
   static MuiAccent fromName(String? name) =>
       values.firstWhere((accent) => accent.name == name, orElse: () => gray);
 
