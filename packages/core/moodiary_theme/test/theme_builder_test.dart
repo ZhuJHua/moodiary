@@ -22,8 +22,8 @@ void main() {
       final builder = ThemeBuilder();
       for (final (name, accent) in [
         (null, MuiAccent.gray),
-        ('amber', MuiAccent.amber),
-        ('invalid', MuiAccent.gray),
+        ('jade', MuiAccent.jade),
+        ('gold', MuiAccent.gray),
       ]) {
         if (name != null) MoodiaryKVs.themeAccent.set(name);
         final built = await builder.buildTheme();

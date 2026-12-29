@@ -11,6 +11,7 @@ MuiAccent watchAccent(WidgetRef ref) {
 
 extension AccentLabel on MuiAccent {
   String label(BuildContext context) => switch (this) {
+    .orange => context.l10n.app.accentOrange,
     .tomato => context.l10n.app.accentTomato,
     .red => context.l10n.app.accentRed,
     .ruby => context.l10n.app.accentRuby,
@@ -27,15 +28,6 @@ extension AccentLabel on MuiAccent {
     .jade => context.l10n.app.accentJade,
     .green => context.l10n.app.accentGreen,
     .grass => context.l10n.app.accentGrass,
-    .brown => context.l10n.app.accentBrown,
-    .orange => context.l10n.app.accentOrange,
-    .sky => context.l10n.app.accentSky,
-    .mint => context.l10n.app.accentMint,
-    .lime => context.l10n.app.accentLime,
-    .yellow => context.l10n.app.accentYellow,
-    .amber => context.l10n.app.accentAmber,
-    .gold => context.l10n.app.accentGold,
-    .bronze => context.l10n.app.accentBronze,
     .gray => context.l10n.app.accentGray,
   };
 }

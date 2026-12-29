@@ -81,15 +81,7 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get accentJade => 'Jade';
 	@override String get accentGreen => 'Green';
 	@override String get accentGrass => 'Grass';
-	@override String get accentBrown => 'Brown';
 	@override String get accentOrange => 'Orange';
-	@override String get accentSky => 'Sky';
-	@override String get accentMint => 'Mint';
-	@override String get accentLime => 'Lime';
-	@override String get accentYellow => 'Yellow';
-	@override String get accentAmber => 'Amber';
-	@override String get accentGold => 'Gold';
-	@override String get accentBronze => 'Bronze';
 	@override String get accentGray => 'Gray';
 	@override String get accentPreviewLight => 'Light preview';
 	@override String get accentPreviewDark => 'Dark preview';

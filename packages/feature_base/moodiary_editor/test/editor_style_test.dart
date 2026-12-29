@@ -261,8 +261,8 @@ void main() {
     );
   }
 
-  test('selection handles and caret share accent text on bright presets', () {
-    final colors = resolveColorScheme(.light, .yellow);
+  test('selection handles and caret share accent text', () {
+    final colors = resolveColorScheme(.light, .blue);
     final style = buildEditorStyle(brightness: .light, colors: colors);
     expect(style.caretColor, colors.accentText);
     expect(style.handleColor, colors.accentText);

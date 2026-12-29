@@ -128,32 +128,8 @@ class Translations$app$zh {
 	/// zh: '草绿'
 	String get accentGrass => '草绿';
 
-	/// zh: '棕色'
-	String get accentBrown => '棕色';
-
 	/// zh: '橙色'
 	String get accentOrange => '橙色';
-
-	/// zh: '天蓝'
-	String get accentSky => '天蓝';
-
-	/// zh: '薄荷绿'
-	String get accentMint => '薄荷绿';
-
-	/// zh: '青柠绿'
-	String get accentLime => '青柠绿';
-
-	/// zh: '黄色'
-	String get accentYellow => '黄色';
-
-	/// zh: '琥珀色'
-	String get accentAmber => '琥珀色';
-
-	/// zh: '金色'
-	String get accentGold => '金色';
-
-	/// zh: '古铜色'
-	String get accentBronze => '古铜色';
 
 	/// zh: '灰色'
 	String get accentGray => '灰色';

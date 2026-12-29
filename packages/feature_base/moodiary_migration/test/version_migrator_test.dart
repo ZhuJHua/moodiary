@@ -193,8 +193,7 @@ void main() {
     for (final (mode, color, expected) in <(int?, int?, String)>[
       (0, 0xFFFF0000, 'gray'),
       (1, 0xFFFF0000, 'gray'),
-      // RGB distance would pick gray for this seed. OKLab picks gold.
-      (2, 0xFF777777, 'gold'),
+      (2, 0xFF4F794A, 'green'),
       (2, 0xFF8D8D8D, 'gray'),
       (2, null, 'indigo'),
       (null, 0xFFFF0000, 'gray'),
@@ -225,16 +224,16 @@ void main() {
     test('写入静默失败时保留两个旧键，成功重试后才清理', () {
       final storage = _UnreliableStorage()
         ..set('themeAccentMode', 2)
-        ..set('themeAccentColor', 0xFF777777);
+        ..set('themeAccentColor', 0xFF4F794A);
 
       VersionMigrator.migrateThemeAccent(storage);
       expect(storage.get<String>(preset), isNull);
       expect(storage.get<int>('themeAccentMode'), 2);
-      expect(storage.get<int>('themeAccentColor'), 0xFF777777);
+      expect(storage.get<int>('themeAccentColor'), 0xFF4F794A);
 
       storage.failPresetWrites = false;
       VersionMigrator.migrateThemeAccent(storage);
-      expect(storage.get<String>(preset), 'gold');
+      expect(storage.get<String>(preset), 'green');
       expect(storage.get<int>('themeAccentMode'), isNull);
       expect(storage.get<int>('themeAccentColor'), isNull);
     });
