@@ -26,7 +26,7 @@ dependencies:
   sqlite3_simple:
     git:
       url: https://github.com/ZhuJHua/sqlite3_simple.git
-      ref: 2d4c9d602cf19e3b0e91af96a348af4af5b2879d
+      ref: d5c88ba6895feeb5499cb6ee3caf51eaf32b4709
 
 dev_dependencies:
   build_runner: 2.17.1 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
